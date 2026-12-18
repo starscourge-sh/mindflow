@@ -200,7 +200,7 @@ const makePatch = () => z.object({
   // A title past 500 letters is cut at a word: the words are all in the body.
   title: z.string().transform((title) => fittedTitle(title) ?? title).optional(),
   kind: z.enum(KINDS).optional(),
-  status: z.enum(['open', 'promoted', 'resolved', 'discarded']).optional(),
+  status: z.enum(['open', 'filed', 'promoted', 'resolved', 'discarded']).optional(),
   body: z.unknown().optional(),
   markdown: z.string().optional(),
   /** How long the capture took to write, from the box opening to saving it. */
@@ -460,6 +460,18 @@ export function registerCaptures(): void {
       // Already there.
     }
   }
+  // One kind of note (18 Dec): Writing's pages are captures, kept ('filed'), and what a page had a column for comes
+  // with it: its group in a list and its place there, its file's time when brought (`importNote`), how often it was
+  // rewritten, its star, when it was last opened, the gems a page was made of (`origins`) and the folder it was written
+  // from ("Write from this folder", folder-gems.ts). Laid down here so a new book has them (one-note.ts moves the old).
+  for (const add of ['group_id text', 'group_order real', 'source_at text', 'revisions integer not null default 0', 'starred_at text', 'last_visited_at text', 'origins text', 'written_from text']) {
+    try {
+      db.exec(`alter table captures add column ${add}`)
+    } catch {
+      // Already there.
+    }
+  }
+  db.exec('create index if not exists captures_by_group on captures(group_id, group_order)')
   // A note's words written in as bytes rather than text (a script's write, 28 Nov) read back as bytes, and every page
   // that reads them (Wrapped's recap) failed on them: kept as the text they are.
   db.exec("update captures set body = cast(body as text) where typeof(body) = 'blob'")
@@ -850,6 +862,8 @@ export function registerCaptures(): void {
       settled(key)
       void written(row!.number, markdown(patch.body))
     } else if (patch.status) checkMarkdown(key)
+    // Back in the Inbox, a note is in no folder and no group: the Inbox is a place of its own, never inside a folder.
+    if (patch.status === 'open' && was !== 'open') db.prepare("update captures set folder_id = null, group_id = null, group_order = null where id = ? and status = 'open'").run(key)
     // A copy alone changes nothing a window shows.
     if (tell && !(patch.markdown !== undefined && kept === null && !fields.length)) changed({ kind: 'capture', id: key })
     // Renamed: once the new name rests, every link to it says it (renames.ts), looked at once this has answered.
@@ -861,21 +875,64 @@ export function registerCaptures(): void {
   }
 }
 
-/** One new row, numbered after the last. */
-function insert(patch: CapturePatch & { source?: string }, capturedAt: string): { id: string; number: number } {
+/**
+ * One new row, numbered after the last. `place`: where it starts, the Inbox ('open', the usual) or kept ('filed'): in
+ * a folder, or at Writing's top with none; and a group in Writing's list, with its place there. Written with the row,
+ * so no status change is stamped as an exit (haligtree.ts `capture_exit`).
+ */
+function insert(patch: CapturePatch & { source?: string }, capturedAt: string, place: Place = {}): { id: string; number: number } {
   // A #tag typed in the name goes to the note's last line, however it came in (tags-off-name.ts).
   if (patch.body !== undefined) patch.body = tagsOffName(patch.body, patch.plainTags?.map((tag) => tag.toLowerCase())) ?? patch.body
   const id = randomUUID()
+  // Open in the Inbox only with no folder: a note in a folder is kept.
+  const status = place.status === 'filed' || place.folder ? 'filed' : 'open'
   const { number } = db
     .prepare(
       // Tagged #bit, it starts private: the one place a screen share is the risk.
-      `insert into captures (id, number, title, kind, body, captured_at, source, private, imported_at)
-       values (?, (select coalesce(max(number), 0) + 1 from captures), ?, ?, ?, ?, ?, ?, ?)
+      `insert into captures (id, number, title, kind, body, captured_at, source, private, imported_at, status, folder_id, group_id, group_order)
+       values (?, (select coalesce(max(number), 0) + 1 from captures), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        returning number`
     )
     .get(id, patch.title ?? '', patch.kind ?? 'note', JSON.stringify(patch.body ?? null), capturedAt, patch.source ?? '', tagged(JSON.stringify(patch.body ?? null), 'bit') ? 1 : 0,
-      patch.source ? new Date().toISOString() : null) as { number: number }
+      patch.source ? new Date().toISOString() : null, status, place.folder ?? null, place.group ?? null, place.group ? (place.groupOrder ?? null) : null) as { number: number }
   return { id, number }
+}
+
+/** Where a new note starts: see `insert`. */
+type Place = { status?: 'open' | 'filed'; folder?: string | null; group?: string | null; groupOrder?: number | null }
+
+/**
+ * A new note kept in Writing, never in the Inbox: in `folder`, or at Writing's top with none, and in a group of
+ * Writing's list when given. What "New page" makes, a page from gems or from a note caught again and again, and "Write
+ * from this folder". Named by its title when one is given (`named`), else by its first line, as every note is. Its
+ * Markdown copy is written as any note's is. Gives back its id and number.
+ */
+export function keptNote(note: { title?: string; body?: unknown; folder?: string | null; group?: string | null; groupOrder?: number | null; origins?: string[]; writtenFrom?: string | null }): { id: string; number: number } {
+  const title = (note.title ?? '').trim()
+  const made = insert({ title, kind: 'note', body: (note.body ?? null) as never }, new Date().toISOString(), { status: 'filed', folder: note.folder ?? null, group: note.group ?? null, groupOrder: note.groupOrder ?? null })
+  db.prepare('update captures set named = ?, origins = ?, written_from = ? where id = ?').run(title ? 1 : 0, note.origins?.length ? JSON.stringify(note.origins) : null, note.writtenFrom ?? null, made.id)
+  if (note.body != null) void writeMarkdown(made.number, typeof note.body === 'string' ? note.body : markdown(note.body as never))
+  return made
+}
+
+/**
+ * A note brought whole from another app (Apple Notes, a Word file, an EPUB's chapter): named by its title, dated as
+ * the app had it, its words the Markdown it came as (a window turns them into a document once: `imports:pending`).
+ * In the Inbox until the import files it in its folder (note-imports.ts `fileIntoGroups`), as a note filed by hand.
+ */
+export function importedNote(note: { title: string; markdown: string; source: string; at?: string; edited?: string; private?: boolean }): string {
+  const at = note.at ?? new Date().toISOString()
+  const { id, number } = insert({ title: note.title, kind: 'note', body: note.markdown as never, source: note.source }, at)
+  db.prepare('update captures set named = 1, private = max(private, ?), edited_at = ? where id = ?').run(note.private ? 1 : 0, note.edited ?? at, id)
+  void writeMarkdown(number, note.markdown)
+  return id
+}
+
+/** Which table a note lives in: Writing's and the Inbox's notes in `captures`, gems, cards, questions and goals in `nuggets`. Null for neither. */
+export function noteTable(id: string): 'captures' | 'nuggets' | null {
+  if (db.prepare('select 1 from captures where id = ?').get(id)) return 'captures'
+  if (db.prepare('select 1 from nuggets where id = ?').get(id)) return 'nuggets'
+  return null
 }
 
 /** A window was shown. */
@@ -1206,10 +1263,10 @@ export function importAnki(text: string): number {
   return added
 }
 
-/** The vault note at this path, if it came in before: a capture, or an article. */
+/** The vault note at this path, if it came in before: a note (its bare id), or a gem (`nugget:` and its id). */
 export function alreadyImported(path: string): Imported | null {
   const row = (db.prepare("select id as link, title from captures where source = ? and named = 1").get(path) ??
-    db.prepare("select case when tier = 'article' then 'article:' else 'nugget:' end || id as link, title from nuggets where tier in ('article', 'nugget') and source = ?").get(path)) as { link: string; title: string } | undefined
+    db.prepare("select 'nugget:' || id as link, title from nuggets where tier = 'nugget' and source = ?").get(path)) as { link: string; title: string } | undefined
   return row ? { ...row, path } : null
 }
 
@@ -1218,9 +1275,10 @@ export function alreadyImported(path: string): Imported | null {
  * to be updated in place (`importNote`). One brought before the time was kept takes this time as where changes count.
  */
 export function sourceChanged(path: string, modified: Date): boolean {
-  const row = db.prepare("select id, source_at as at from nuggets where tier in ('article', 'nugget') and source = ?").get(path) as { id: string; at: string | null } | undefined
+  const row = (db.prepare("select 'captures' as tbl, id, source_at as at from captures where source = ? and named = 1").get(path) ??
+    db.prepare("select 'nuggets' as tbl, id, source_at as at from nuggets where tier = 'nugget' and source = ?").get(path)) as { tbl: 'captures' | 'nuggets'; id: string; at: string | null } | undefined
   if (!row) return false
-  if (!row.at) return (db.prepare('update nuggets set source_at = ? where id = ?').run(modified.toISOString(), row.id), false)
+  if (!row.at) return (db.prepare(`update ${row.tbl} set source_at = ? where id = ?`).run(modified.toISOString(), row.id), false)
   return row.at < modified.toISOString()
 }
 
@@ -1228,14 +1286,14 @@ export function sourceChanged(path: string, modified: Date): boolean {
 export type Imported = { link: string; title: string; path: string; private?: boolean }
 
 /**
- * A whole note as one capture: what an Obsidian vault is made of, where each
+ * A whole note as one note: what an Obsidian vault is made of, where each
  * file is a page rather than a list of jottings. A note in a `permanent`
- * folder becomes an article instead. Named after its file, dated by its own
+ * folder is kept in Writing at once, out of the Inbox. Named after its file, dated by its own
  * `created:` line or the file's, with every property its frontmatter has.
  * A note already imported from the same path is "already here", whatever
  * linking has since done to its words; a file with nothing in it is "empty".
  */
-/** `toWriting`: an article in Pages, not yet sorted, whatever folder it is in (an import that files folders into groups). */
+/** `toWriting`: brought as an import that files its folders (index.ts `fileIntoGroups`), changed ones read again in place. */
 export function importNote(path: string, text: string, modified: Date, hidden = false, toWriting = false): Imported | 'empty' | 'already here' | 'updated' {
   const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text)
   const fields = propertiesOf(front?.[1] ?? '')
@@ -1255,34 +1313,46 @@ export function importNote(path: string, text: string, modified: Date, hidden = 
   if (!body && !Object.keys(fields).length) return 'empty'
   const at = createdOf(text) ?? modified.toISOString()
   const kept = Object.keys(fields).length ? JSON.stringify(fields) : null
-  // A Zettelkasten's permanent notes are finished thinking in your own words:
-  // they arrive as articles, not as an inbox to triage.
-  if (toWriting || /(^|\/)permanent\//.test(path)) {
+  // A Zettelkasten's permanent notes are finished thinking in your own words: kept in Writing as they arrive, not an
+  // inbox to triage. Every other note comes in as the Inbox's, until an import that files its folders files it.
+  const permanent = /(^|\/)permanent\//.test(path)
+  if (toWriting || permanent) {
     // Brought before: the same note, never a second copy. Changed in the source since, and not written in here since
     // it came (its saved time is still the file's), its words are the new ones; wherever the person moved it, it stays.
-    // The file's own time when it was last brought (`source_at`, folders.ts lays the column down): a later one is a change.
-    const had = db.prepare("select id, source_at as at from nuggets where tier in ('article', 'nugget') and source = ?").get(path) as { id: string; at: string | null } | undefined
+    // The file's own time when it was last brought (`source_at`): a later one is a change.
+    const had = (db.prepare("select 'captures' as tbl, id, number, source_at as at from captures where source = ? and named = 1").get(path) ??
+      db.prepare("select 'nuggets' as tbl, id, null as number, source_at as at from nuggets where tier = 'nugget' and source = ?").get(path)) as { tbl: 'captures' | 'nuggets'; id: string; number: number | null; at: string | null } | undefined
     if (had) {
       const now = modified.toISOString()
       // Brought before the time was kept: this import's time is where changes count from.
-      if (!had.at) db.prepare('update nuggets set source_at = ? where id = ?').run(now, had.id)
+      if (!had.at) db.prepare(`update ${had.tbl} set source_at = ? where id = ?`).run(now, had.id)
       if (!had.at || had.at >= now) return 'already here'
       // Its words before, kept in its history (the versions an edit keeps, notes.ts), whatever the ten-minute rule says:
       // the file's new words are a change made elsewhere, never a keystroke.
-      db.prepare("insert into versions (item_id, body, saved_at) select id, body, ? from nuggets where id = ? and body is not null and body not in ('null', '\"\"')").run(new Date().toISOString(), had.id)
-      db.prepare('update nuggets set body = ?, updated_at = ?, source_at = ? where id = ?').run(JSON.stringify(body), new Date().toISOString(), now, had.id)
+      db.prepare(`insert into versions (item_id, body, saved_at) select id, body, ? from ${had.tbl} where id = ? and body is not null and body not in ('null', '""')`).run(new Date().toISOString(), had.id)
+      if (had.tbl === 'captures') {
+        db.prepare('update captures set body = ?, edited_at = ?, source_at = ? where id = ?').run(JSON.stringify(body), new Date().toISOString(), now, had.id)
+        if (had.number) void writeMarkdown(had.number, body)
+      } else db.prepare('update nuggets set body = ?, updated_at = ?, source_at = ? where id = ?').run(JSON.stringify(body), new Date().toISOString(), now, had.id)
       changed()
       return 'updated'
     }
-    const id = randomUUID()
     // A note of one line the capture box would call a quote or a word comes in as a gem of that kind (import.ts
-    // `kindOf`); anything else, or unsure, is a page, as a long note always is.
+    // `kindOf`); anything else, or unsure, is a note, as a long one always is.
     const guess = toWriting && !body.includes('\n') ? kindOf(body.trim()) : null
     const gem = guess === 'quote' || guess === 'word' ? guess : null
-    db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, source, fields, private, unsorted, source_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, gem ? 'nugget' : 'article', gem ?? 'note', gem ? '' : title, JSON.stringify(body), new Date(at).toISOString(), modified.toISOString(), path, kept, secret ? 1 : 0, toWriting ? 1 : 0, modified.toISOString())
-    if (aliases) db.prepare('update nuggets set aliases = ? where id = ?').run(aliases, id)
-    return { link: `${gem ? 'nugget' : 'article'}:${id}`, title, path, private: secret }
+    if (gem) {
+      const id = randomUUID()
+      db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, source, fields, private, unsorted, source_at) values (?, 'nugget', ?, '', ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(id, gem, JSON.stringify(body), new Date(at).toISOString(), modified.toISOString(), path, kept, secret ? 1 : 0, toWriting ? 1 : 0, modified.toISOString())
+      if (aliases) db.prepare('update nuggets set aliases = ? where id = ?').run(aliases, id)
+      return { link: `nugget:${id}`, title, path, private: secret }
+    }
+    const { id, number } = insert({ title, kind: 'note', body, source: path }, new Date(at).toISOString(), { status: permanent && !toWriting ? 'filed' : 'open' })
+    db.prepare('update captures set named = 1, fields = ?, private = max(private, ?), aliases = coalesce(?, aliases), edited_at = ?, source_at = ? where id = ?')
+      .run(kept, secret ? 1 : 0, aliases, modified.toISOString(), modified.toISOString(), id)
+    void writeMarkdown(number, body)
+    return { link: id, title, path, private: secret }
   }
   if (db.prepare('select 1 from captures where source = ? and named = 1').get(path)) return 'already here'
   // A kind of ours, as an export from here writes it, comes back as that kind with its fields.
@@ -1322,7 +1392,7 @@ export function linkImported(made: Imported[], byName: Map<string, string>, know
   }
   let linked = 0
   for (const { link, path } of made) {
-    const [table, id] = link.startsWith('article:') ? ['nuggets', link.slice(8)] : link.startsWith('nugget:') ? ['nuggets', link.slice(7)] : ['captures', link]
+    const [table, id] = link.startsWith('nugget:') ? ['nuggets', link.slice(7)] : ['captures', link]
     const row = db.prepare(`select body from ${table} where id = ?`).get(id) as { body: string } | undefined
     const body = row && (JSON.parse(row.body) as unknown)
     if (typeof body !== 'string') continue
@@ -1411,7 +1481,7 @@ export function registerImportConversion(): void {
   ipcMain.handle('haligtree:properties:drop-duplicate-tags', () => dropDuplicateTags())
   ipcMain.handle('haligtree:imports:pending', () => importing ? [] : [
     ...db.prepare("select 'captures' as tbl, id from captures where named = 1 and body like '\"%'").all(),
-    ...db.prepare("select 'nuggets' as tbl, id from nuggets where tier in ('article', 'nugget') and source != '' and body like '\"%'").all()
+    ...db.prepare("select 'nuggets' as tbl, id from nuggets where tier = 'nugget' and source != '' and body like '\"%'").all()
   ])
   ipcMain.handle('haligtree:imports:body', (_event, tbl: unknown, id: unknown) =>
     (db.prepare(`select body from ${tbl === 'nuggets' ? 'nuggets' : 'captures'} where id = ?`).get(String(id)) as { body: string } | undefined)?.body ?? null)

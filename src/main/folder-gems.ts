@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
-import { changed, database } from './captures'
+import { changed, database, keptNote } from './captures'
 import { caps, shaped } from './understand'
 import { kindOf, saidBy } from './import'
 import { cut } from './clip'
@@ -18,7 +18,7 @@ import { LEARN_TAG } from './name'
  *   and what the person highlighted; said which. Each line, once kept or let go, is never offered again, and the
  *   folder's quiet line is shown once (note_groups.gems_offered). Nothing is sent off the Mac.
  * - "Write from this folder": a new page in Writing, made beside the folder (it stays a folder), whose margin holds
- *   the folder's gems and highlights to quote from (captures.written_from; marginalia.tsx `FolderMargin`).
+ *   the folder's gems and highlights to quote from (nuggets.written_from; marginalia.tsx `FolderMargin`).
  */
 
 type Node = { type?: string; text?: string; marks?: { type: string }[]; attrs?: { label?: string }; content?: Node[] }
@@ -76,7 +76,7 @@ const keyOf = (line: string): string => line.toLowerCase().replace(/[“”"'’
 
 export function registerFolderGems(): void {
   const db = database()
-  for (const definition of ['note_groups add column gems_offered integer not null default 0', 'nuggets add column written_from text', 'captures add column written_from text']) {
+  for (const definition of ['note_groups add column gems_offered integer not null default 0', 'nuggets add column written_from text']) {
     try {
       db.exec(`alter table ${definition}`)
     } catch {
@@ -93,7 +93,9 @@ export function registerFolderGems(): void {
     const seen = new Set((db.prepare('select line from folder_gem_seen where folder_id = ?').all(folder) as { line: string }[]).map((row) => row.line))
     const gems = db.prepare("select title, passage from nuggets where tier in ('nugget', 'card') and binned_at is null").all() as { title: string | null; passage: string | null }[]
     for (const gem of gems) for (const said of [gem.title, gem.passage]) if (said) seen.add(keyOf(said))
-    const notes = db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status = 'filed' and archived_at is null and kind != 'quote'").all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[]
+    const notes = [
+      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and kind != 'quote'").all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
+    ]
     const all: GemIdea[] = []
     const ruled: GemIdea[] = []
     for (const note of notes) {
@@ -173,10 +175,8 @@ export function registerFolderGems(): void {
   handle('folders:write-from', (folder: string) => {
     const named = (db.prepare(`select name from note_groups where id = ? and list = '${LIST}'`).get(folder) as { name: string } | undefined)?.name
     if (!named) return null
-    const id = randomUUID()
-    // A note kept at the top of Writing, as every page is.
-    db.prepare("insert into captures (id, number, title, named, kind, status, body, written_from, captured_at, edited_at) values (?, (select coalesce(max(number), 0) + 1 from captures), ?, 1, 'note', 'filed', ?, ?, ?, ?)")
-      .run(id, `On ${named}`, JSON.stringify(''), folder, now(), now())
+    // A note kept at Writing's top (every page is a note: captures.ts `keptNote`), its id a note's.
+    const { id } = keptNote({ title: `On ${named}`, body: '', writtenFrom: folder })
     changed()
     return id
   })
@@ -185,7 +185,9 @@ export function registerFolderGems(): void {
     const folder = db.prepare(`select g.id, g.name from captures n join note_groups g on g.id = n.written_from and g.list = '${LIST}' where n.id = ?`).get(page) as { id: string; name: string } | undefined
     if (!folder) return null
     const gems = (db.prepare("select 'nugget' as type, id, kind, coalesce(nullif(trim(title), ''), '') as label, medium, attribution as who from nuggets where folder_id = ? and tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null order by created_at desc limit 40").all(folder.id) as FolderQuote[])
-    const notes = db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status = 'filed' and archived_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[]
+    const notes = [
+      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[])
+    ]
     const highlights: FolderQuote[] = notes.flatMap((note) => linesOf(note.body).marked.map((label, at) => ({ type: note.type, id: note.id, kind: `mark-${at}`, label, medium: note.title, who: null }))).slice(0, 40)
     return { folder, gems, highlights }
   })

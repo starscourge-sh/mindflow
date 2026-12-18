@@ -1,18 +1,15 @@
 import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
-import { atomically, changed, database } from './captures'
+import { atomically, changed, database, noteTable } from './captures'
 import { FOLDER_DEPTH, LIST, offerArchive } from './folders'
 
 /**
  * Notes brought in from another app (Apple Notes, an Obsidian vault) land in
- * Writing, a group for each folder they were in, and every one of them "not
- * yet sorted" (`nuggets.unsorted`) until it is kept, tagged, moved out of its
- * group or put in the Bin. Each group shows how many are left; "Sort these"
- * goes through them one at a time.
- *
- * A folder is a group named for it ("Recipes"), its subfolders groups inside
- * it, as deep as groups go.
+ * Folders, a folder for each folder they were in, kept there (filed) like any
+ * note filed by hand. A gem brought in is "not yet sorted" (`nuggets.unsorted`)
+ * until it is kept, tagged, moved or put in the Bin; a note is not yet sorted
+ * while it is in the Inbox.
  */
 
 /** Where every import of a kind lands, at the top of Folders: one folder named after where things came from. */
@@ -23,8 +20,8 @@ export type ImportKind = 'Obsidian' | 'Notion' | 'Markdown' | 'Apple Notes' | 'A
  * "Apple Notes", "Anki", "Markdown", "Files"), and inside it the source's own folders at their own paths, as deep as
  * folders go (deeper ones come into the last level, named by the rest of their path, "Acme / 2024"). A second import
  * of the same kind goes into the same folder: a folder of that name already in the same place takes them in. A path
- * of [] is the kind's folder itself, for things at the source's top. `ids` are pages and gems (gems); `captures`
- * are notes from the Inbox, which leave it for their folder, as filing one by hand does (folders.ts `fileThings`).
+ * of [] is the kind's folder itself, for things at the source's top. `ids` and `captures` are notes or gems, either:
+ * a note leaves the Inbox for its folder, as filing one by hand does (folders.ts `fileThings`).
  */
 /** `made`: given, the folders it had to make are added to it, outermost first. */
 export function fileIntoGroups(folders: { path: string[]; ids: string[]; captures?: string[] }[], made?: string[], source: ImportKind = 'Markdown'): { name: string; count: number }[] {
@@ -56,8 +53,8 @@ export function fileIntoGroups(folders: { path: string[]; ids: string[]; capture
           made?.push(id)
         }
       }
-      for (const note of one.ids) put.run(id, note)
-      for (const note of captures) putCapture.run(id, note)
+      // A note (captures) or a gem (nuggets): each is in one table, so set in both.
+      for (const note of [...one.ids, ...captures]) (put.run(id, note), putCapture.run(id, note))
       named.push({ name: path.join(' › '), count: one.ids.length + captures.length })
     }
   })
@@ -94,28 +91,33 @@ export function filedSaid(groups: { name: string; count: number }[], made: numbe
 
 export function registerNoteImports(): void {
   const db = database()
-  // Kept, or put back to sort again by Undo.
+  // Kept, or put back to sort again by Undo: a gem's mark, or a note's place (kept in Writing, or in the Inbox again
+  // when it is in no folder; one in a folder stays kept there).
   ipcMain.handle('haligtree:imports:sorted', (_event, ids: unknown, sorted: unknown) => {
     const list = Array.isArray(ids) ? ids.map(String) : []
     const set = db.prepare('update nuggets set unsorted = ? where id = ?')
-    atomically(() => list.forEach((id) => set.run(sorted ? 0 : 1, id)))
+    const keep = db.prepare(sorted ? "update captures set status = 'filed' where id = ? and status = 'open'" : "update captures set status = 'open', group_id = null, group_order = null where id = ? and status = 'filed' and folder_id is null")
+    atomically(() => list.forEach((id) => (set.run(sorted ? 0 : 1, id), keep.run(id))))
     changed()
     return true
   })
   // Moved, which sorts it: into another of Writing's groups, or out of every group (null).
   // What it was comes back, for Undo to put it where it was, not yet sorted again.
-  type Was = { id: string; group: string | null; order: number | null; unsorted: number }
+  // `unsorted` for a gem; `status` for a note (captures), its place in or out of the Inbox.
+  type Was = { id: string; group: string | null; order: number | null; unsorted: number; status?: string }
   ipcMain.handle('haligtree:imports:move', (_event, id: unknown, group: unknown) => {
-    const was = db.prepare('select id, group_id as "group", group_order as "order", unsorted from nuggets where id = ?').get(String(id)) as Was | undefined
-    if (!was) return null
+    const table = noteTable(String(id))
+    if (!table) return null
+    const was = db.prepare(`select id, group_id as "group", group_order as "order", ${table === 'nuggets' ? 'unsorted' : "0 as unsorted, status"} from ${table} where id = ?`).get(String(id)) as Was
     const into = typeof group === 'string' ? group : null
-    const end = into ? ((db.prepare('select max(group_order) as at from nuggets where group_id = ?').get(into) as { at: number | null }).at ?? -1) + 1 : null
-    db.prepare('update nuggets set group_id = ?, group_order = ?, unsorted = 0 where id = ?').run(into, end, was.id)
+    const end = into ? ((db.prepare(`select max(group_order) as at from ${table} where group_id = ?`).get(into) as { at: number | null }).at ?? -1) + 1 : null
+    db.prepare(`update ${table} set group_id = ?, group_order = ?${table === 'nuggets' ? ', unsorted = 0' : ", status = case when status = 'open' then 'filed' else status end"} where id = ?`).run(into, end, was.id)
     changed()
     return was
   })
   ipcMain.handle('haligtree:imports:unmove', (_event, was: Was) => {
-    db.prepare('update nuggets set group_id = ?, group_order = ?, unsorted = ? where id = ?').run(was.group, was.order, was.unsorted, was.id)
+    if (was.status !== undefined) db.prepare('update captures set group_id = ?, group_order = ?, status = ? where id = ?').run(was.group, was.order, was.status, was.id)
+    else db.prepare('update nuggets set group_id = ?, group_order = ?, unsorted = ? where id = ?').run(was.group, was.order, was.unsorted, was.id)
     changed()
     return true
   })

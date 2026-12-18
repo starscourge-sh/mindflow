@@ -116,8 +116,14 @@ try {
   check('the picture is copied into Haligtree', /haligtree:\/\/assets\/[0-9a-f]{64}\.png/.test(second ?? ''), second)
   const kept = await folderList()
   const top = kept.find((one) => one.name === 'Apple Notes' && !one.parent)
-  const named = kept.filter((one) => top && one.parent === top.id).map((one) => `${one.name}:${one.pages}`)
+  // Every note is one kind (18 Dec): a folder counts what it holds as notes, pages being notes.
+  const named = kept.filter((one) => top && one.parent === top.id).map((one) => `${one.name}:${one.pages + one.notes}`)
   check('a folder per Notes folder under “Apple Notes”, each with its notes', !!top && ['Recipes:20', 'Trips:18', 'Work:11'].every((one) => named.includes(one)), named.join(', '))
+  // One kind of note (the owner, 18 Dec: "fix ... future imports"): an import writes notes, never Writing's old pages,
+  // and each is kept in its folder (out of the Inbox), as a note filed by hand is.
+  const notesIn = (await h.evaluate(() => window.api.captures.list())).filter((one) => /^(Recipes|Trips|Work) note/.test(one.label))
+  check('Apple Notes writes 49 notes, each kept in its folder, and no page of the old kind', (await v('items', 'article')).length === 0 && notesIn.length === 49 && notesIn.every((one) => one.status === 'filed'),
+    JSON.stringify({ pages: (await v('items', 'article')).length, notes: notesIn.length, statuses: [...new Set(notesIn.map((one) => one.status))] }))
 
   // 3. The Inbox shows what is left to sort, in all: imported notes wait there until sorted (Writing held them until
   // 18 Dec). (A window wide enough that the button is not folded into the page's “…”.)
@@ -250,10 +256,14 @@ try {
   const keptNow = await folderList()
   const obsidianTop = keptNow.find((one) => one.name === 'Obsidian' && !one.parent)
   // The sandbox's own “Obsidian” folder already holds “Old reading notes”; the import adds to it.
-  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.pages}`)
+  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.pages + one.notes}`)
   check('a folder per chosen folder under “Obsidian”; Archive left out', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
   const vaultNotes = (await articles()).filter((one) => /^(Daily|Projects|Archive) \d|^Top note/.test(one.title))
   check('the chosen notes are in, not yet sorted; Archive stayed out', vaultNotes.length === 8 && vaultNotes.every((one) => one.unsorted === 1) && !vaultNotes.some((one) => one.title.startsWith('Archive')), vaultNotes.map((one) => one.title).join(', '))
+  // The vault's notes too are notes, kept in their folders: still no page of the old kind after a second import.
+  const vaultIn = (await h.evaluate(() => window.api.captures.list())).filter((one) => /^(Daily|Projects) \d|^Top note/.test(one.label))
+  check('Obsidian writes its 8 notes as notes kept in their folders, and no page of the old kind', (await v('items', 'article')).length === 0 && vaultIn.length === 8 && vaultIn.every((one) => one.status === 'filed'),
+    JSON.stringify({ notes: vaultIn.length, statuses: [...new Set(vaultIn.map((one) => one.status))] }))
   check('no page errors', !c.errors.length, c.errors.join(' | '))
 
   // Dark, for the look.

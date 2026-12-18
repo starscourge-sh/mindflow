@@ -1369,9 +1369,69 @@ try {
     await shot('gems-folders')
   }
 
-  // Every note one kind (18 Dec): an everyday user keeps four pages of Writing and three Inbox notes in one folder. The
-  // folder shows seven rows of one kind, and seven picked offer one menu: “Make 7 tasks”, a gem, the Bin. “Take out”
-  // on a former page and on a former Inbox note sends both to the top of Writing, never back to the Inbox.
+  // One kind of note (the owner, 18 Dec: "there still seems to be some artificial seperateion between notes in inbox and
+  // notes in writing and sometimes both coexistin in writing folders", then "fix all and consequeneces"). An everyday
+  // user keeps a note from Writing's top and one from the Inbox in one folder: both are kept notes, and each takes every
+  // exit from its own row's menu there: a gem (once), a task, the Bin and back with ⌘Z, and "Take out of" leaves it at
+  // Writing's top, never back in the Inbox.
+  {
+    await c.size(1180, 800); await wait(400)
+    const notes = await h.evaluate(() => window.api.captures.list())
+    const top = new Set((await c.v('folders:items', 'unfiled')).map((one) => one.id))
+    const plainNote = (one) => one.kind === 'note' && !one.private && one.label && one.label.length > 3
+    const written = notes.find((one) => top.has(one.id) && one.status === 'filed' && plainNote(one))?.id
+    const caught = notes.find((one) => one.status === 'open' && plainNote(one))?.id
+    const status = async (id) => (await h.evaluate((one) => window.api.captures.get(one), id))?.status
+    const whereIs = async (id) => (await c.v('folders:of', 'captures'))[id] ?? null
+    check('the sandbox has no page of the old kind: Writing\'s top lists notes', (await c.v('items', 'article')).length === 0 && !!written && !!caught, JSON.stringify({ pages: (await c.v('items', 'article')).length, written, caught }))
+    const kind = await c.v('folders:make', 'One kind', null, 'writing')
+    await c.v('folders:file', [{ type: 'capture', id: written }, { type: 'capture', id: caught }], kind)
+    check('kept in one folder, the note from Writing and the one from the Inbox are both kept notes', (await status(written)) === 'filed' && (await status(caught)) === 'filed' && (await whereIs(caught)) === kind)
+    await c.go('articles'); await wait(800)
+    await h.locator(`[data-side-folder="${kind}"]`).first().click(); await wait(1200)
+    const row = (id) => h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`)
+    check('both stand on the folder\'s page', (await row(written).count()) === 1 && (await row(caught).count()) === 1)
+    const pick = async (id, line) => {
+      await row(id).click({ button: 'right' }); await wait(400)
+      const item = h.locator('[role="menu"] [role="menuitem"]', { hasText: line })
+      if (!(await item.count())) {
+        const rows = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+        await h.keyboard.press('Escape'); await wait(300)
+        return rows.join(' / ') || 'no menu'
+      }
+      await item.first().click(); await wait(900)
+      return null
+    }
+    for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
+      const missing = await pick(id, /^(Make a gem|Keep as a gem)/)
+      const gems = (await c.v('items', 'nugget')).filter((one) => one.captureId === id)
+      check(`a note ${from}, kept in a folder: its menu makes it a gem, once, and it stays in the folder`, !missing && gems.length === 1 && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ gems: gems.length, status: await status(id) }))
+      // Asked again, it says so and makes no second gem.
+      await pick(id, /^(Make a gem|Keep as a gem)/)
+      check(`asked again, the note ${from} makes no second gem`, (await c.v('items', 'nugget')).filter((one) => one.captureId === id).length === 1)
+      await h.keyboard.press('Escape'); await wait(300)
+    }
+    {
+      const missing = await pick(written, /^Make it a task/)
+      check('"Make it a task" on a kept note makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
+      await h.keyboard.press('Escape'); await wait(300)
+    }
+    {
+      const missing = await pick(caught, /^Move to the Bin/)
+      check('"Move to the Bin" on a kept note takes it to the Bin and off the folder\'s page', !missing && (await until(async () => (await status(caught)) === 'discarded')) && (await until(async () => (await row(caught).count()) === 0)), missing ?? String(await status(caught)))
+      await h.keyboard.press('Meta+z'); await wait(900)
+      check('⌘Z brings it back kept in its folder, not in the Inbox', (await until(async () => (await status(caught)) === 'filed')) && (await whereIs(caught)) === kind, String(await status(caught)))
+    }
+    {
+      const missing = await pick(caught, /^Take out of One kind/)
+      check('"Take out of One kind" leaves the note kept at Writing\'s top, never back in the Inbox', !missing && (await until(async () => !(await whereIs(caught)))) && (await status(caught)) === 'filed' &&
+        (await c.v('folders:items', 'unfiled')).some((one) => one.id === caught), missing ?? JSON.stringify({ status: await status(caught), folder: await whereIs(caught) }))
+    }
+    await shot('one-kind')
+  }
+
+  // Every note one kind (18 Dec), picked together: four notes made in a folder and three Inbox notes kept there show
+  // seven rows of one kind, and seven picked offer one menu: “Make 7 tasks”, a gem, the Bin.
   {
     const seven = await c.v('folders:make', 'Seven', null, 'writing')
     const sevenId = typeof seven === 'string' ? seven : seven.id
@@ -1403,17 +1463,6 @@ try {
     check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
     await h.keyboard.press('Escape')
     await wait(300)
-    const statusOf = (id) => h.evaluate((one) => window.api.captures.list().then((all) => all.find((row) => row.id === one)?.status ?? 'gone'), id)
-    const folderOf = async (id) => (await c.v('folders:of', 'captures'))[id] ?? null
-    for (const [what, id] of [['a former page', pages[0]], ['a former Inbox note', inbox[0]]]) {
-      await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`), /^Take out of Seven/)
-      check(`“Take out” on ${what}: out of the folder, at the top of Writing, not in the Inbox`, await until(async () => (await folderOf(id)) === null && (await statusOf(id)) === 'filed'), `${await folderOf(id)} ${await statusOf(id)}`)
-    }
-    const gemsBefore = (await c.v('items', 'nugget')).length
-    await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${pages[1]}"]`), /gem/i)
-    check('a gem made from a former page', await until(async () => (await c.v('items', 'nugget')).length === gemsBefore + 1))
-    await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${inbox[1]}"]`), /Bin/)
-    check('the Bin takes a former Inbox note from its folder', await until(async () => (await statusOf(inbox[1])) === 'discarded'))
   }
 
   // Writing takes files dragged in from Finder (made in the page: a DataTransfer holding them, never the real Finder):

@@ -22,7 +22,7 @@ import { reviewsADay } from './review-cost'
 import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
 
 import { rollOver } from './held'
-import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, movedOn, owedNoMore, quietly, type Change } from './captures'
+import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, type Change } from './captures'
 import { fileThings } from './folders'
 import { forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
@@ -90,13 +90,14 @@ import { ROT_AT_ONCE, backOf, type BackDials } from './come-back'
 export { cardWords, plain }
 
 /**
- * Everything past the capture: gems and articles, the review queue, tasks,
- * tags, pins, privacy, the numbers, and the five settings the plan allows.
+ * Everything past the capture: gems, the review queue, tasks, tags, pins,
+ * privacy, the numbers, and the five settings the plan allows.
  *
- * Gems and articles share one table, `nuggets`, told apart by `tier`: they
- * carry the same prompt, schedule and surfacing fields, and an article is a
- * gem with a title and more words. Every channel here starts `haligtree:`, and
- * the preload passes only those through.
+ * Every note is a capture, in the Inbox ('open') or kept in Writing ('filed');
+ * a page of Writing is a note like any other (one-note.ts, 18 Dec). Gems,
+ * cards, questions and goals share one table, `nuggets`, told apart by `tier`.
+ * Every channel here starts `haligtree:`, and the preload passes only those
+ * through.
  */
 
 const now = (): string => new Date().toISOString()
@@ -2057,20 +2058,18 @@ export function registerHaligtree(): void {
     } })
     return write(ids.length)
   })
-  // One task from several captures: each is linked from it, so the task can
-  // say why it exists, and each has taken its exit.
-  // Only captures still in the inbox take it: one already promoted, resolved
-  // or let go keeps the exit it took, and `resolved` says which did, so the
-  // undo opens those and no others.
+  // One task from several notes: each is linked from it, so the task can say why it exists. Any note not in the Bin
+  // takes part, wherever it is kept; only one still in the Inbox is moved on by it (its exit, 'resolved'), and
+  // `resolved` says which were, so the undo opens those and no others (the owner, 18 Dec: no "artificial seperateion").
   handle('tasks:from', (ids: string[], text: string) => {
-    const open = ids.filter((id) => (db.prepare('select status from captures where id = ?').get(id) as { status: string } | undefined)?.status === 'open')
+    const status = (id: string): string | undefined => (db.prepare('select status from captures where id = ?').get(id) as { status: string } | undefined)?.status
+    const open = ids.filter((id) => { const now = status(id); return !!now && now !== 'discarded' })
     if (!open.length) return null
+    const inbox = open.filter((id) => status(id) === 'open')
     const task = addTask(String(text), open[0])
     if (open.length === 1) carryBody(task, open[0])
-    for (const id of open) {
-      db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(task.id, id)
-      db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-    }
+    for (const id of open) db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(task.id, id)
+    for (const id of inbox) db.prepare("update captures set status = 'resolved' where id = ? and status = 'open'").run(id)
     // A new one's notes list each capture as a link, so what it is made of is one click away.
     if (!task.existed && open.length > 1) {
       const rows = open.map((id) => db.prepare(`select id, number, ${LABEL} as label from captures where id = ?`).get(id) as { id: string; number: number | null; label: string })
@@ -2081,7 +2080,7 @@ export function registerHaligtree(): void {
       ] }
       db.prepare('update tasks set notes = ? where id = ? and notes is null').run(JSON.stringify(notes), task.id)
     }
-    return write({ ...task, resolved: open })
+    return write({ ...task, resolved: inbox })
   })
   handle('capture:set', (id: string, field: keyof typeof CAPTURE_FIELDS, value: string | number | null) => {
     const column = CAPTURE_FIELDS[field]
@@ -2123,8 +2122,11 @@ export function registerHaligtree(): void {
   const promote = (id: string, line?: string, bare = false): string | null => {
     const capture = db.prepare(`select kind, body, private, attribution, medium, status, fields, ${LABEL} as title from captures where id = ?`).get(id) as Record<string, string> | undefined
     if (!capture) return null
-    // An exit is taken from the inbox only: promoted twice is two gems.
-    if (capture.status !== 'open') return 'not-open'
+    // Any note not in the Bin makes a gem, wherever it is kept; once only: made twice would be two gems of one note.
+    // (A gem of words lifted out of it has the `passage` they were, and is no gem of the whole note.) From the Inbox
+    // it leaves it ('promoted'); a note kept in Writing stays where it is (the owner, 18 Dec).
+    if (capture.status === 'discarded' || db.prepare("select 1 from nuggets where capture_id = ? and passage is null and tier in ('nugget', 'card', 'goal') and binned_at is null limit 1").get(id)) return 'not-open'
+    const exit = db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'")
     // A quote's whole claim is "someone said this", so it does not become a
     // gem until it says who. A name in its words ("…" - Alan Kay) is only
     // offered as the answer when asked, never saved without asking.
@@ -2141,7 +2143,7 @@ export function registerHaligtree(): void {
       const goal = randomUUID()
       db.prepare("insert into nuggets (id, capture_id, tier, kind, title, body, why, goal_at, goal_from, goal_color, private, created_at, updated_at) values (?, ?, 'goal', 'note', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .run(goal, id, cut(String(capture.title ?? '').trim(), 300) || 'Untitled', capture.body ?? 'null', line?.trim() || null, target, dayKey(), freeGoalColor(), capture.private, now(), now())
-      db.prepare("update captures set status = 'promoted' where id = ?").run(id)
+      exit.run(id)
       goalPassed(goal)
       goalsTold()
       return write(goal)
@@ -2179,19 +2181,19 @@ export function registerHaligtree(): void {
     db.prepare('update nuggets set fields = (select fields from captures where id = ?), medium = ? where id = ?').run(id, capture.medium || null, gem)
     // A word's line was its meaning, written into it above; anything else's is a gloss.
     if (line?.trim() && capture.kind !== 'word') db.prepare('insert into glosses (id, item_id, body, created_at) values (?, ?, ?, ?)').run(randomUUID(), gem, line.trim(), now())
-    // The capture is kept as it was, only marked: the gem is a copy, edited
-    // on its own, and each points at the other.
-    db.prepare("update captures set status = 'promoted' where id = ?").run(id)
+    // The note is kept as it was, only marked if it was in the Inbox: the gem is a copy, edited on its own, and each
+    // points at the other.
+    exit.run(id)
     return write(gem)
   }
   handle('promote', promote)
-  // Promotion taken back: the gem it made goes (with its glosses), and the
-  // capture is open again, as if it had never been kept.
+  // Promotion taken back: the gem it made goes (with its glosses), and a note it took out of the Inbox is in the Inbox
+  // again, as if it had never been kept; a note kept in Writing stays where it is.
   // A source asked for only to promote it (`forgetWho`) goes too: it had none before.
   handle('promote:undo', (captureId: string, gemId: string, forgetWho = false) => {
     db.prepare('delete from glosses where item_id = ?').run(gemId)
     db.prepare('delete from nuggets where id = ? and capture_id = ?').run(gemId, captureId)
-    db.prepare("update captures set status = 'open' where id = ?").run(captureId)
+    db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(captureId)
     if (forgetWho) db.prepare('update captures set attribution = null where id = ?').run(captureId)
     return write(true)
   })
@@ -2238,12 +2240,15 @@ export function registerHaligtree(): void {
         ...(db.prepare('select tier as type, id, title, private from nuggets where id = (select origin_id from captures where id = ?) or (id != ? and body like ?)').all(id, id, keptIn) as never[]),
         // A task made from another's subtask: that task.
         ...(db.prepare("select 'task' as type, id, title, 0 as private from tasks where id = (select origin_capture_id from tasks where id = ?)").all(id) as never[]),
-        ...(JSON.parse((db.prepare('select origins from nuggets where id = ?').get(id) as { origins: string | null } | undefined)?.origins ?? '[]') as string[])
+        // The gems a note or a gem was made from (a page from gems: `article`).
+        ...(JSON.parse((db.prepare('select origins from captures where id = ? union all select origins from nuggets where id = ?').get(id, id) as { origins: string | null } | undefined)?.origins ?? '[]') as string[])
           .map((origin) => db.prepare('select tier as type, id, title, private from nuggets where id = ?').get(origin) as never)
           .filter(Boolean)
       ]),
       became: once([
         ...(db.prepare("select tier as type, id, title, private from nuggets where capture_id = ? or origins like ?").all(id, `%"${id}"%`) as never[]),
+        // A note made from it (a gem in a page made from gems).
+        ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where origins like ?`).all(`%"${id}"%`) as never[]),
         // Its own task, or one it became part of with others.
         ...(db.prepare("select 'task' as type, id, title, 0 as private from tasks where origin_capture_id = ? or id in (select task_id from task_links where item_id = ?)").all(id, id) as never[]),
         ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where origin_id = ?`).all(id) as never[]),
@@ -2308,7 +2313,7 @@ export function registerHaligtree(): void {
         }
         const text = child.text ?? ''
         if (hit.from > 0) next.push({ ...child, text: text.slice(0, hit.from) })
-        // A gem or article is linked as `tier:id`, the way @ links them. The words stay as written ("protocols").
+        // A gem is linked as `tier:id`, the way @ links them; a note by its bare id. The words stay as written ("protocols").
         next.push({ type: 'noteLink', attrs: { id: me.link, label: me.title, key: me.key, ...(hit.words !== me.title ? { text: hit.words } : {}) } })
         if (hit.to < text.length) next.push({ ...child, text: text.slice(hit.to) })
         done = true
@@ -2334,15 +2339,14 @@ export function registerHaligtree(): void {
     return write(true)
   })
 
-  // What @ offers besides captures: gems and articles by name.
+  // What @ offers besides notes: gems, questions and goals by name.
   // Every gem's and page's name is read for it, so it is asked of the reading thread (reader.ts, book-find.ts).
   handle('items:find', (query: unknown) => askReader('items', [query]))
-  // A page of your own from nothing: notes on linear algebra, say. An article
-  // with no gems behind it, there to be written in.
-  handle('article:new', () => {
-    const id = randomUUID()
-    db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at) values (?, 'article', 'note', 'Untitled', 'null', ?, ?)").run(id, now(), now())
-    return write(id)
+  // "New page" in Writing: a note of your own from nothing (notes on linear algebra, say), kept in Writing, never in the
+  // Inbox: in the folder you are in (`folder`), or at Writing's top. Its id is a note's (a capture's), opened as one.
+  handle('article:new', (folder?: string | null) => {
+    const inFolder = typeof folder === 'string' && db.prepare("select 1 from note_groups where id = ? and list = 'folders'").get(folder) ? folder : null
+    return write(keptNote({ folder: inFolder }).id)
   })
   // Resolve elsewhere: the capture becomes a task, and remembers it did.
   // `plain`: words the box was told to keep as plain text ("tomorrow", "p1"),
@@ -2554,7 +2558,7 @@ export function registerHaligtree(): void {
     const counted = countSpan(db, from, to)
     // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
     // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
-    const lifted = db.prepare(`select count(*) passages, count(distinct capture_id) notes from nuggets where created_at >= ? and created_at <= ? and tier in ('nugget', 'article') and binned_at is null and archived_at is null and capture_id is not null
+    const lifted = db.prepare(`select count(*) passages, count(distinct capture_id) notes from nuggets where created_at >= ? and created_at <= ? and tier = 'nugget' and binned_at is null and archived_at is null and capture_id is not null
       and substr(created_at, 1, 16) in (select substr(created_at, 1, 16) from nuggets where created_at >= ? and created_at <= ? and capture_id is not null group by 1 having count(*) >= 10)`).get(from, to, from, to) as { passages: number; notes: number }
     return { lifted, caught: counted.captures, kept: counted.gems + counted.pages, pages: counted.pages, reviewed: counted.reviews, finished: counted.tasksDone, from }
   }
@@ -2776,6 +2780,14 @@ export function registerHaligtree(): void {
     // A calendar event goes by the same door (events.ts).
     if (eventToBin(id)) return true
     if (practiceToBin(id)) return true
+    // A note (every page of Writing is one): 'discarded', from wherever it was kept, which the one record says (before-bin.ts).
+    const note = db.prepare("select 1 from captures where id = ? and status != 'discarded'").get(id)
+    if (note) {
+      noteBeforeBin(db, 'capture', id)
+      db.prepare("update captures set status = 'discarded' where id = ?").run(id)
+      checkMarkdown(id)
+      return true
+    }
     const done = itemIntoBin(db, id, now())
     goalLog('to the Bin', id, `(${how}${done ? '' : ', no row changed'})`)
     return done
@@ -2787,7 +2799,8 @@ export function registerHaligtree(): void {
     else if (type === 'event' || type === 'calendar') eventFromBin(id)
     else if (type === 'practice') practiceFromBin(id)
     else if (type === 'media') mediaFromBin(id)
-    else putBackFromBin(db, 'item', id)
+    // A note asked back by an older name of its kind is a note all the same.
+    else if (!putBackFromBin(db, 'item', id)) putBackFromBin(db, 'capture', id)
   }
   // A note's group left with fewer than two notes comes apart as the note goes to the Bin, and is back with it (groups.ts).
   handle('bin:put', (id: string) => {
@@ -2859,17 +2872,14 @@ export function registerHaligtree(): void {
     return write(gone)
   })
   handle('item', (id: string) => {
-    // Its own title, not the name lists give it: an untitled article's title
-    // box stays empty rather than showing its first line as if it were set.
+    // Its own title, not the name lists give it: an untitled one's title box stays empty rather than showing its
+    // first line as if it were set.
     // Whether it is in the Bin too: a sticky of it says so and comes down (sticky-note.tsx).
     const row = db.prepare(`select ${ITEM}, title as own, body, origins, binned_at as binnedAt from nuggets where id = ?`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
     const glosses = db.prepare(`select id, body, author, created_at as createdAt, source_id as sourceId,
       (select '${NOTE_KEY}-' || number from captures where id = glosses.source_id) as sourceKey from glosses where item_id = ? order by created_at`).all(id)
-    // A page of Writing with none is called by its first line, as everywhere else ("New note" while empty);
-    // `line` says it has no title of its own, so its title field stays empty.
-    const unnamed = row.tier === 'article' && row.line != null
-    return { ...body(row), title: unnamed ? row.title || 'New note' : row.own, origins: JSON.parse((row.origins as string) ?? '[]'), glosses }
+    return { ...body(row), title: row.own, origins: JSON.parse((row.origins as string) ?? '[]'), glosses }
   })
   handle('item:save', (id: string, patch: { body?: unknown; base?: unknown; words?: Uint8Array; wordsBase?: Uint8Array; title?: string; prompt?: string | null; kind?: string; suspended?: boolean; attribution?: string | null; medium?: string | null; context?: string | null; mode?: string; why?: string | null; answer?: string | null }) => {
     // The words as they are kept, and the words they were made from: an editor's arrive that way, as bytes, and a
@@ -2940,8 +2950,8 @@ export function registerHaligtree(): void {
     // Said to be this item, so lists of captures do not read every body again.
     return write(moved ? { conflict: true, body: moved.body } : true, { kind: 'item', id })
   })
-  // An article from gems: their bodies in order, the first one's title, and
-  // the derivation edge kept so the article knows what it was made from.
+  // A page from gems, a note kept in Writing: their bodies in order, the first one's title, and the derivation edge
+  // kept (`origins`) so the note knows what it was made from.
   handle('article', (ids: string[]) => {
     const parts = ids.map((id) => db.prepare('select title, body, fields, attribution from nuggets where id = ?').get(id) as { title: string; body: string; fields: string | null; attribution: string | null })
     // Your glosses on each: the words already in your own voice are where a page starts.
@@ -2960,11 +2970,8 @@ export function registerHaligtree(): void {
     const tagsOf = (part: (typeof parts)[number]): string[] => noteTags(part.title, part.body, part.fields)
     const shared = parts.length > 1 ? parts.slice(1).reduce((common, part) => common.filter((tag) => tagsOf(part).includes(tag)), tagsOf(parts[0]))[0] : undefined
     const title = parts.length > 1 ? (shared ? `On ${shared.replace(/[-_]/g, ' ')}` : `On ${parts[0].title}`) : (parts[0]?.title ?? 'Untitled')
-    const id = randomUUID()
-    db.prepare(
-      `insert into nuggets (id, tier, kind, title, body, origins, created_at, updated_at) values (?, 'article', 'note', ?, ?, ?, ?, ?)`
-    ).run(id, title, JSON.stringify(text), JSON.stringify(ids), now(), now())
-    resolveWaiting(linkOf('nuggets', id))
+    const { id } = keptNote({ title, body: text, origins: ids })
+    resolveWaiting(linkOf('captures', id))
     return write(id)
   })
   // A gem from selected words: the excerpt, with the note it came from and
@@ -3145,7 +3152,7 @@ export function registerHaligtree(): void {
     for (const one of linking) changed(changeOf({ table: one.table, id: one.id }))
     // Its words put in whole: an editor showing it opens it again from here. Unchanged, only what the list shows.
     // Where to show it: the divider's name when one was put in, and how the note kept opens (its tier, or a capture).
-    const opens = keep.table === 'captures' ? 'capture' : (['article', 'question', 'goal'].includes(String(a.tier)) ? String(a.tier) : 'nugget')
+    const opens = keep.table === 'captures' ? 'capture' : (['question', 'goal'].includes(String(a.tier)) ? String(a.tier) : 'nugget')
     return write({ token: joinsMade, added, links, mark: grew && added ? mark : null, opens }, changeOf(keep, grew))
   })
   /** A block's words, all of them, to tell whether a note already holds it. */
@@ -3262,48 +3269,38 @@ export function registerHaligtree(): void {
     }
     return write(id)
   })
-  // Captures moved to Writing: a page each with its words, name, properties, source, privacy and date, in the folder
-  // named (one of Writing's) or loose. Taken from the Inbox only, like every exit. The capture is kept behind it, as
-  // with a question made from one, so every link to it still opens (now on the page: `lineage`, `became`). A pin or
-  // a reminder follows the note to its page, so the sidebar's pin opens what it became. One or many in one write:
-  // fifty picked are one change to every list, not fifty.
+  // Notes moved to Writing: each note itself, kept ('filed'), in the folder named or at Writing's top with none, or in
+  // one of Writing's groups when a group is named. Every note is one kind now (the owner, 18 Dec), so nothing is
+  // copied: its id, number, links, pin and reminder are the note's own. From the Inbox, or from a folder (carried onto
+  // Writing's top, it is out of the folder: the owner, 14 Dec, "moving pages out of a folder and onto the top level is
+  // buggy"). Gives back, for each, where it was, for the Undo. One or many in one write.
+  type ToWriting = { capture: string; id: string; folder: string | null; from: string | null; status: string; group: string | null; order: number | null }
   handle('capture:toWriting', (captureIds: string | string[], folder?: string | null) => {
-    const group = folder ? (db.prepare("select id, name from note_groups where id = ? and list = 'article'").get(folder) as { id: string; name: string } | undefined) : undefined
-    const read = db.prepare('select title, named, body, status, folder_id, private, fields, attribution, medium, aliases, captured_at, pinned_at, remind_at from captures where id = ?')
-    // Named by its first line, as every page is, unless it came with a name of its own.
-    const add = db.prepare("insert into nuggets (id, tier, kind, title, body, capture_id, private, fields, attribution, medium, aliases, group_id, pinned_at, remind_at, created_at, updated_at) values (?, 'article', 'note', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    // It leaves any folder it was kept in too: the page is where it went, and the folder would list both.
-    const leave = db.prepare("update captures set status = 'promoted', folder_id = null, pinned_at = null, remind_at = null where id = ?")
-    const made: { capture: string; id: string; folder: string | null; from: string | null }[] = []
+    const target = folder ? (db.prepare('select id, name, list from note_groups where id = ?').get(folder) as { id: string; name: string; list: string } | undefined) : undefined
+    const isFolder = target?.list === 'folders'
+    const group = target && !isFolder ? target : undefined
+    const read = db.prepare('select status, folder_id as folder, group_id as "group", group_order as "order" from captures where id = ?')
+    const end = group ? ((db.prepare('select max(group_order) as at from captures where group_id = ?').get(group.id) as { at: number | null }).at ?? -1) : -1
+    const put = db.prepare("update captures set status = 'filed', folder_id = ?, group_id = ?, group_order = ? where id = ?")
+    const made: ToWriting[] = []
     atomically(() => {
       for (const captureId of [captureIds].flat()) {
-        const from = read.get(captureId) as { title: string; named: number; body: string | null; status: string; folder_id: string | null; private: number; fields: string | null; attribution: string | null; medium: string | null; aliases: string | null; captured_at: string; pinned_at: string | null; remind_at: string | null } | undefined
-        // A note kept in a folder ('filed') goes as one in the Inbox does: carried from its folder in the sidebar onto
-        // Writing's top, the card said "Move to Writing" and it only left the folder, back to the Inbox and out of
-        // sight (the owner, 14 Dec: "moving pages out of a folder and onto the top level is buggy").
+        const from = read.get(captureId) as { status: string; folder: string | null; group: string | null; order: number | null } | undefined
+        // A note in the Bin, or one that left the Inbox as a gem or tasks, stays where it went.
         if (!from || (from.status !== 'open' && from.status !== 'filed')) continue
-        const id = randomUUID()
-        add.run(id, from.named && from.title ? from.title : 'Untitled', from.body ?? 'null', captureId, from.private, from.fields, from.attribution, from.medium, from.aliases, group?.id ?? null, from.pinned_at, from.remind_at, from.captured_at, now())
-        leave.run(captureId)
-        made.push({ capture: captureId, id, folder: group?.name ?? null, from: from.status === 'filed' ? from.folder_id : null })
+        put.run(isFolder ? target!.id : null, group?.id ?? null, group ? end + 1 + made.length : null, captureId)
+        made.push({ capture: captureId, id: captureId, folder: target?.name ?? null, from: from.folder, status: from.status, group: from.group, order: from.order })
       }
     })
-    // Links written by name before these pages existed now find them (after the write: it makes its own).
-    if (made.length) resolveWaiting(...made.map((one) => linkOf('nuggets', one.id)))
     return made.length ? write(made) : made
   })
-  // Taken back: each page goes and its capture is open again, as it was, its pin and reminder with it.
-  handle('capture:toWriting:undo', (pairs: { capture: string; id: string; from?: string | null }[]) => {
-    const page = db.prepare("select pinned_at, remind_at from nuggets where id = ? and capture_id = ? and tier = 'article'")
-    const drop = db.prepare("delete from nuggets where id = ? and capture_id = ? and tier = 'article'")
-    // Back where it was: in the Inbox, or kept in its folder again.
-    const back = db.prepare("update captures set status = case when ? is null then 'open' else 'filed' end, folder_id = ?, pinned_at = coalesce(pinned_at, ?), remind_at = coalesce(remind_at, ?) where id = ? and status = 'promoted'")
+  // Taken back: each note where it was, in the Inbox or its folder and group, as it stood.
+  handle('capture:toWriting:undo', (pairs: { capture: string; from?: string | null; status?: string; group?: string | null; order?: number | null }[]) => {
+    const back = db.prepare('update captures set status = ?, folder_id = ?, group_id = ?, group_order = ? where id = ? and status = \'filed\'')
     atomically(() => {
       for (const one of pairs) {
-        const was = page.get(one.id, one.capture) as { pinned_at: string | null; remind_at: string | null } | undefined
-        if (!was) continue
-        drop.run(one.id, one.capture)
-        back.run(one.from ?? null, one.from ?? null, was.pinned_at, was.remind_at, one.capture)
+        const status = one.status === 'open' || one.status === 'filed' ? one.status : one.from ? 'filed' : 'open'
+        back.run(status, status === 'open' ? null : one.from ?? null, one.group ?? null, one.order ?? null, one.capture)
       }
     })
     return write(true)
