@@ -1039,8 +1039,17 @@ try {
         !faults.length && named, JSON.stringify({ faults, day: row[c]?.day, tip: read.tip, spreadBy: Math.max(0, ...by.map(Math.abs).filter(Number.isFinite)), movedStrokes: by.filter((one) => one !== 0).length }))
       await yearShot(state, { x: Math.max(0, x - 80), y: (wide.bands[0]?.top ?? 0) - 6, width: 160, height: (wide.bands[0]?.bottom ?? 0) - (wide.bands[0]?.top ?? 0) + 12 })
     }
-    // The pointer away, and the swell given the time it takes to go down before the strip is read again.
-    await h.mouse.move(5, 5); await wait(1200)
+    // The pointer away, and the swell given the time it takes to go down before the strip is read again. The day's tip
+    // fades out where it stood, saying what it said, never gone at once (the owner, 18 Dec: "i remember complaining about
+    // the transition here being abrupt"); with motion reduced it may go at once.
+    await h.mouse.move(5, 5)
+    const tipNow = () => h.evaluate(() => { const tip = document.querySelector('[data-year-marks] [data-stroke-tip]'); return { opacity: tip ? Number(getComputedStyle(tip).opacity) : null, words: tip?.textContent ?? '', still: matchMedia('(prefers-reduced-motion: reduce)').matches } })
+    const leaving = await tipNow()
+    await wait(400)
+    const left = await tipNow()
+    check("Journal › Year strokes: the pointer leaving, the day's tip fades out where it stood, still naming its day, and is gone after",
+      left.opacity !== null && left.opacity < 0.05 && (leaving.still || (leaving.opacity !== null && leaving.opacity > 0.3 && /\d/.test(leaving.words))), JSON.stringify({ leaving, left }))
+    await wait(800)
     // Pinched, as a trackpad sends it (wheel events with ctrlKey at the pointer), one event at a time with the strip read
     // after each: no step of a pinch shows two gaps inside a month or two month spaces, and each rests the same way.
     const mid = { x: ((wide.bands[0]?.left ?? 0) + (wide.bands[0]?.right ?? 0)) / 2 / wide.scale, y: (wide.bands[0]?.bottom ?? 0) - 5 }

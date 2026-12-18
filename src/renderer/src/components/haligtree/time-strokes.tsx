@@ -8,7 +8,7 @@
  * lib/stroke-places.ts, for everything that asks. Heat maps and day grids draw
  * small squares instead, and the Goals road dots (time-dots.tsx).
  */
-import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TIP } from '@/lib/float'
 import type { Places } from '@/lib/stroke-places'
 
@@ -167,11 +167,17 @@ export function StrokeRule({ children, className = '' }: { children: ReactNode; 
  * The line under a row of strokes naming the one pointed at, "10 Nov · click for its page": `x` is that stroke's place
  * in the row, `width` the row's, and the tip stays inside it. Placed in the row's own positioned box.
  */
-export function StrokeTip({ x, width, glide, children }: { x: number; width: number; /** Glides between strokes: a strip whose strokes stand apart, so the tip moves in steps. A book's page strip leaves it off: its page picture follows the pointer itself, and the tip keeps with it. */ glide?: boolean; children: ReactNode }): React.JSX.Element {
+export function StrokeTip({ x, width, glide, shown = true, children }: { x: number; width: number; /** Glides between strokes: a strip whose strokes stand apart, so the tip moves in steps. A book's page strip leaves it off: its page picture follows the pointer itself, and the tip keeps with it. */ glide?: boolean; /** Off, the tip fades out where it stands, still saying what it said: the pointer left the strokes. */ shown?: boolean; children: ReactNode }): React.JSX.Element {
+  // Coming back after it faded, it fades in where the pointer now is, never gliding there from where it was left.
+  const [was, setWas] = useState(shown)
+  if (was !== shown) setWas(shown)
+  const back = shown && !was
   return (
-    // It glides from stroke to stroke and fades in, never jumps (the owner, 18 Dec: "switch is jolting, instead of fluid").
-    <span data-stroke-tip className={`pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap ${glide ? 'animate-in fade-in-0 transition-[left] duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none' : ''} ${TIP}`}
-      style={{ left: Math.max(70, Math.min(Math.max(width, 140) - 70, x)), top: '100%', marginTop: 4 }}>
+    // It glides from stroke to stroke and fades in and out, never jumps or blinks (the owner, 18 Dec: "switch is jolting,
+    // instead of fluid", and again that evening: "i remember complaining about the transition here being abrupt").
+    <span data-stroke-tip data-stroke-tip-shown={shown || undefined} aria-hidden={!shown || undefined}
+      className={`pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap ${glide ? `animate-in fade-in-0 ${back ? 'transition-opacity' : 'transition-[left,opacity]'} duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none` : ''} ${TIP}`}
+      style={{ left: Math.max(70, Math.min(Math.max(width, 140) - 70, x)), top: '100%', marginTop: 4, opacity: shown ? 1 : 0 }}>
       {children}
     </span>
   )
