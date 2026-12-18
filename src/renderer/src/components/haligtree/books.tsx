@@ -83,8 +83,8 @@ export function colourBook(book: Book, hue: Hue | null): void {
 }
 
 /** A book's nine as swatches, the one worn ticked: in its right-click menu, its row's menu in Settings and the sidebar's book menu. */
-export const colourSwatches = (book: Book): { color: string; label: string; on: boolean; run: () => void }[] =>
-  NINE.map(({ hue, label, ink }) => ({ color: ink, label, on: hue === book.color, run: () => colourBook(book, hue) }))
+export const colourSwatches = (book: Book): { color: string; label: string; on: boolean; own: boolean; run: () => void }[] =>
+  NINE.map(({ hue, label, ink }) => ({ color: ink, label, on: hue === book.color, own: hue === null, run: () => colourBook(book, hue) }))
 
 /** “Book colour…” in ⌘K: the nine as its second step, each marked as the book would be, the one worn said. */
 export const colourChoices = (book: Book): { label: string; note?: string; mark: React.JSX.Element; run: () => void }[] =>

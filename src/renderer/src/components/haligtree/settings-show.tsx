@@ -1139,7 +1139,7 @@ export function AccentSwatches({ book, className = '' }: { book: Pick<Book, 'id'
             onPointerEnter={() => tryOn(hue)} onFocus={() => tryOn(hue)} onBlur={() => tryOn(undefined)}
             onClick={() => (on ? chime('nope') : (chime('tap'), pickBookColor(book, hue)))}
             className={`flex cursor-pointer items-center gap-1.5 rounded-md outline-none hover:bg-accent focus-visible:bg-accent p-1.5 ${hue ? '' : 'pr-2'}`}>
-            <ColourSwatch color={markInk(hue)} on={on} />
+            <ColourSwatch color={markInk(hue)} on={on} own={!hue} />
             {!hue && <span className={`text-control ${on ? 'text-foreground' : 'text-muted-foreground'}`}>The theme’s own</span>}
           </button>
         )

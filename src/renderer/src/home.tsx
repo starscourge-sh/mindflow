@@ -3773,7 +3773,7 @@ export function Home(): React.JSX.Element {
                     {colourSwatches(openBook).map((one) => (
                       <DropdownMenuItem key={one.label} aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (event.preventDefault(), one.run())}
                         className="flex size-6 min-h-0 items-center justify-center rounded-md p-0 focus:bg-accent">
-                        <Swatch color={one.color} on={one.on} />
+                        <Swatch color={one.color} on={one.on} own={one.own} />
                       </DropdownMenuItem>
                     ))}
                   </div>

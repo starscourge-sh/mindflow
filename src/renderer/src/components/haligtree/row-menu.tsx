@@ -52,7 +52,7 @@ export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: React
   /** A row of colour swatches, the one in use ticked (an event's colour). Or a row of quick picks, each its icon
    *  (`icon`), named on pointing, as Todoist's task menu sets a date or a priority in one press; a pick that `closes`
    *  shuts the menu as a line does. `name` says what the row is, for a screen reader. */
-  | { swatches: { color: string; label: string; on: boolean; run: () => void; icon?: ReactNode; closes?: boolean; /** Its name, small under its icon: a row of bare icons read as a code (the user, 26 Nov: "cryptic"). */ word?: string }[]; name?: string; /** Drawn as one menu line instead: these words, then the picks as a small segmented control at its right (a two-way choice: the sidebar's side, its style). */ row?: string }
+  | { swatches: { color: string; label: string; on: boolean; run: () => void; own?: boolean; icon?: ReactNode; closes?: boolean; /** Its name, small under its icon: a row of bare icons read as a code (the user, 26 Nov: "cryptic"). */ word?: string }[]; name?: string; /** Drawn as one menu line instead: these words, then the picks as a small segmented control at its right (a two-way choice: the sidebar's side, its style). */ row?: string }
 export type Shown = Exclude<RowItem, false | null | undefined>
 
 /**
@@ -169,10 +169,12 @@ export const flat = (items: RowItem[]): MenuItem[] => {
 }
 
 /** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
-export const Swatch = ({ color, on }: { color: string; on: boolean }): React.JSX.Element => (
-  <span aria-hidden data-swatch={on ? 'on' : ''} className={`flex size-4 shrink-0 items-center justify-center rounded-full ${on ? 'outline-2 outline-offset-1 outline-foreground/60' : ''}`} style={{ background: color }}>
+/** `own`: no colour of its own, the theme's: a ring of the theme's colour, never a round filled with it. Filled, a book's
+ * "No colour" stood beside "Blue" as a second blue dot in a blue theme (the owner, 18 Dec). */
+export const Swatch = ({ color, on, own }: { color: string; on: boolean; own?: boolean }): React.JSX.Element => (
+  <span aria-hidden data-swatch={on ? 'on' : ''} data-swatch-own={own ? '' : undefined} className={`flex size-4 shrink-0 items-center justify-center rounded-full ${on ? 'outline-2 outline-offset-1 outline-foreground/60' : ''}`} style={own ? { boxShadow: `inset 0 0 0 2px ${color}` } : { background: color }}>
     {/* Its tick in whichever of dark and light reads on it: the page's own colour was lost on a pale yellow. */}
-    {on && <svg viewBox="0 0 12 12" className="size-3" style={{ color: `oklch(from ${color} clamp(0.25, (0.72 - l) * 1000, 0.98) 0 h)` }}><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+    {on && <svg viewBox="0 0 12 12" className="size-3" style={{ color: own ? color : `oklch(from ${color} clamp(0.25, (0.72 - l) * 1000, 0.98) 0 h)` }}><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
   </span>
 )
 
@@ -207,7 +209,7 @@ export const lines =(items: Shown[]): React.ReactNode =>
           <Tip key={one.label} label={one.label}>
             <ContextMenuItem aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (one.closes || event.preventDefault(), one.run())}
               className={`flex items-center justify-center ${one.word || one.icon ? 'rounded-md' : 'rounded-full'} p-0 focus:bg-accent ${one.word ? `h-11 flex-col gap-1 px-1 ${one.on ? 'bg-accent' : ''}` : one.icon ? `size-8 ${one.on ? 'bg-accent' : ''}` : 'size-6'}`}>
-              {one.icon ?? <Swatch color={one.color} on={one.on} />}
+              {one.icon ?? <Swatch color={one.color} on={one.on} own={one.own} />}
               {one.word && <span className="text-[0.65rem] leading-none whitespace-nowrap text-muted-foreground">{one.word}</span>}
             </ContextMenuItem>
           </Tip>
