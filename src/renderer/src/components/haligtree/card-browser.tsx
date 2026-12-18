@@ -102,6 +102,10 @@ const SORTS: Choice[] = [
 ]
 /** Dates and the like, compared as they are written: localeCompare skips punctuation, so it misorders times. */
 const plain = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+// Words as a reader orders them, with one collator made once: localeCompare given options makes one for every pair, and
+// sorting 30,000 cards A to Z took 790 ms of the window (40 ms with this).
+const WORDS = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+const NAMES = new Intl.Collator()
 const ORDER: Record<string, (a: BrowsedCard, b: BrowsedCard) => number> = {
   // Due first, then new (never asked), then paused.
   due: (a, b) => plain(a.paused ? '~' : a.dueAt ?? '9', b.paused ? '~' : b.dueAt ?? '9'),
@@ -110,8 +114,8 @@ const ORDER: Record<string, (a: BrowsedCard, b: BrowsedCard) => number> = {
   hard: (a, b) => (b.difficulty ?? -1) - (a.difficulty ?? -1),
   slow: (a, b) => (b.seconds ?? -1) - (a.seconds ?? -1),
   forgot: (a, b) => b.lapses - a.lapses,
-  az: (a, b) => a.prompt.localeCompare(b.prompt, undefined, { sensitivity: 'base', numeric: true }),
-  page: (a, b) => Number(!a.source) - Number(!b.source) || a.source.localeCompare(b.source) || spot(a) - spot(b)
+  az: (a, b) => WORDS.compare(a.prompt, b.prompt),
+  page: (a, b) => Number(!a.source) - Number(!b.source) || NAMES.compare(a.source, b.source) || spot(a) - spot(b)
 }
 
 const GROUPS: Choice[] = [
