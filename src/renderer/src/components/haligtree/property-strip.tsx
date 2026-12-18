@@ -10,7 +10,8 @@ import { chime, step } from '@/lib/sound'
 import { notes, refuseIfLocked, type NoteTable } from '@/lib/notes'
 import { haligtree, splitTags, useLive } from '@/lib/haligtree'
 import { headword } from '@/lib/headword'
-import type { Answer, Defined } from '../../../../main/define'
+import type { Answer } from '../../../../main/define'
+import { wikiMeaning } from '@/lib/wiki'
 import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { PROP_TYPES, readValue, type PropType } from '../../../../main/property-words'
@@ -99,17 +100,21 @@ const askDictionary = (word: string): Promise<Answer> => {
   void one.then((answer) => void (!(answer && ('found' in answer || 'miss' in answer)) && asked.delete(key)))
   return one
 }
-/** What the dictionary says for a word with no meaning yet: its meaning (`spelt`: the spelling it is for), or a near spelling to ask about. */
-type Offer = { found: Defined; spelt: string } | { fix: string }
+/** What the dictionary (or, with nothing there, Wikipedia) says for a word with no meaning yet: its meaning, where it
+ * came from and the spelling it is for (`spelt`), or a near spelling to ask about. */
+type Offer = { text: string; from: 'mac' | 'web' | 'wikipedia'; spelt: string; url?: string } | { fix: string }
 
 /**
  * A word whose "Meaning or answer" is empty asks the dictionary once (define.ts: the Mac's own first, offline), and its
  * meaning is offered in the field's place, faint and labelled with where it came from, never written until “Use it”
- * (the owner, 19 Dec: "why is there no way to retroactively retrieve the definition?"). No answer, offline, or the
- * “Word meanings” setting off: nothing is said and the field stays Empty. Put away, it never comes back for that word.
+ * (the owner, 19 Dec: "why is there no way to retroactively retrieve the definition?"). Nothing there (a phrase such as
+ * "Ebbinghaus bug", a name): the first lines of its own Wikipedia article, labelled so (lib/wiki.ts `wikiMeaning`).
+ * No answer, offline, or the “Word meanings” setting off: nothing is said and the field stays Empty. Put away, it never
+ * comes back for that word.
  */
 function useMeaningOffer(word: string | null): { offer: Offer | null; hide: () => void; askFix: (fix: string) => void } {
-  const key = word?.trim().toLowerCase() || null
+  const term = word?.trim() || null
+  const key = term?.toLowerCase() ?? null
   const [, setShutSeen] = useState(0)
   useEffect(() => {
     const seen = (): void => setShutSeen((n) => n + 1)
@@ -119,15 +124,20 @@ function useMeaningOffer(word: string | null): { offer: Offer | null; hide: () =
   const shut = !!key && offerShut().includes(key)
   const [said, setSaid] = useState<{ key: string; offer: Offer } | null>(null)
   useEffect(() => {
-    if (!key || shut) return
+    if (!key || !term || shut) return
     let live = true
-    void haligtree.settings().then((now) => (now.wordMeanings === 'off' ? null : askDictionary(key))).then((answer) => {
-      if (!live || !answer) return
-      if ('found' in answer) setSaid({ key, offer: { found: answer.found, spelt: key } })
-      else if ('miss' in answer && answer.fix) setSaid({ key, offer: { fix: answer.fix } })
-    }, () => undefined)
+    void haligtree.settings().then(async (now) => {
+      if (now.wordMeanings === 'off') return
+      const answer = await askDictionary(key)
+      if (!live) return
+      if (answer && 'found' in answer) return setSaid({ key, offer: { text: answer.found.definition, from: answer.found.source ?? 'web', spelt: key } })
+      const wiki = await wikiMeaning(term)
+      if (!live) return
+      if (wiki) setSaid({ key, offer: { text: wiki.text, from: 'wikipedia', spelt: key, url: wiki.page.url } })
+      else if (answer && 'miss' in answer && answer.fix) setSaid({ key, offer: { fix: answer.fix } })
+    }).catch(() => undefined)
     return () => void (live = false)
-  }, [key, shut])
+  }, [key, term, shut])
   const hide = (): void => {
     if (!key) return
     try { localStorage.setItem(NO_OFFER, JSON.stringify([...offerShut(), key].slice(-1000))) } catch { /* offered again next time, which does no harm */ }
@@ -136,7 +146,7 @@ function useMeaningOffer(word: string | null): { offer: Offer | null; hide: () =
   }
   // "Did you mean …?" asked: that spelling's meaning, offered as that spelling's, never as the word's own.
   const askFix = (fix: string): void => void askDictionary(fix).then((answer) => {
-    if (key && answer && 'found' in answer) (chime('tap'), setSaid({ key, offer: { found: answer.found, spelt: fix.toLowerCase() } }))
+    if (key && answer && 'found' in answer) (chime('tap'), setSaid({ key, offer: { text: answer.found.definition, from: answer.found.source ?? 'web', spelt: fix.toLowerCase() } }))
     else chime('nope')
   })
   return { offer: key && !shut && said?.key === key ? said.offer : null, hide, askFix }
@@ -429,10 +439,10 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
               {shown.map((prop) => {
                 // The dictionary's meaning, offered while the word's meaning is empty and its editor is not open (typing your own puts it away).
                 const offered = prop === meaningRow && open !== prop.key ? offer : null
-                const found = offered && 'found' in offered ? offered : null
+                const found = offered && 'text' in offered ? offered : null
                 const use = (): void => {
                   if (!found) return
-                  void save(prop.key, found.found.definition, prop.label).then(() => strip.current?.querySelector<HTMLElement>(`[data-property="${prop.key}"]`)?.focus())
+                  void save(prop.key, found.text, prop.label).then(() => strip.current?.querySelector<HTMLElement>(`[data-property="${prop.key}"]`)?.focus())
                 }
                 const field = (
                   <Popover open={open === prop.key} onOpenChange={(next) => setOpen(next ? prop.key : null)}>
@@ -445,7 +455,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                           else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), hideOffer())
                         } : undefined}
                         className={`inline-flex ${panel ? 'min-h-8 py-1.5' : prop.type === 'text' ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
-                        {found ? <span data-meaning-offer className="mf-report-in private-text text-muted-foreground italic hyphens-auto [overflow-wrap:break-word]">{found.found.definition}</span>
+                        {found ? <span data-meaning-offer className="mf-report-in private-text text-muted-foreground italic hyphens-auto [overflow-wrap:break-word]">{found.text}</span>
                           : prop.value === undefined || prop.value === '' ? <span className="text-muted-foreground">Empty</span>
                           : prop.type === 'text' && typeof prop.value === 'string' && !/^\d{4}-\d\d-\d\dT/.test(prop.value) ? <LongValue text={prop.value} />
                           : <span className={`private-text text-foreground ${panel ? 'line-clamp-2 hyphens-auto [overflow-wrap:break-word]' : 'truncate'}`}>{prop.type === 'link' ? <LinkName link={String(prop.value)} /> : said(prop)}</span>}
@@ -468,9 +478,13 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                         {field}
                         {offered && (
                           // The app's words, not yours: where they came from said beside them, and nothing kept until “Use it”.
-                          <span data-meaning-from={found ? found.found.source ?? 'web' : 'fix'} className={`mf-report-in flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${size.pad} pb-1 text-meta text-muted-foreground`}>
+                          <span data-meaning-from={found ? found.from : 'fix'} className={`mf-report-in flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${size.pad} pb-1 text-meta text-muted-foreground`}>
                             {found ? <>
-                              <span data-meaning-source>{found.found.source === 'mac' ? 'Dictionary' : 'Free Dictionary'}{found.spelt !== head?.word.trim().toLowerCase() && <>, for “{found.spelt}”</>}</span>
+                              {found.url ? (
+                                // Its words are Wikipedia's, under its licence: the label is the way to the article.
+                                <a data-meaning-source href={found.url} title="Text from Wikipedia, CC BY-SA" onClick={(event) => (event.preventDefault(), window.open(found.url))}
+                                  className="cursor-pointer underline decoration-foreground/25 underline-offset-2 hover:text-foreground">Wikipedia</a>
+                              ) : <span data-meaning-source>{found.from === 'mac' ? 'Dictionary' : 'Free Dictionary'}{found.spelt !== head?.word.trim().toLowerCase() && <>, for “{found.spelt}”</>}</span>}
                               <button type="button" data-meaning-use onClick={use}
                                 className="cursor-pointer rounded-full border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground">Use it<AskKey label="Return">↵</AskKey></button>
                             </> : (

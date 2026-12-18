@@ -56,3 +56,24 @@ export const sameTitle = (title: string, name: string): boolean => {
  * very name on to ("Napoleon Bonaparte" to "Napoleon"). Never a guess from words that merely look alike.
  */
 export const pageFor = (page: WikiPage, name: string): boolean => sameTitle(page.title, name) || (!!page.from && sameTitle(page.from, name))
+
+/** Asked once per term in this window; only an answer (a page, or none) is kept, so offline is asked again next time. */
+const meanings = new Map<string, Promise<{ text: string; page: WikiPage } | null>>()
+/**
+ * A term's meaning from Wikipedia, for when the dictionary has none (a name, a phrase: "Ebbinghaus bug"): the first
+ * lines of its own article only (`pageFor`), never a page that merely looks alike; null with none, or not reached.
+ * The one way both ask it: a word's empty "Meaning or answer" (property-strip.tsx) and the Look Up card.
+ */
+export const wikiMeaning = (term: string): Promise<{ text: string; page: WikiPage } | null> => {
+  const key = term.trim().toLowerCase()
+  const known = meanings.get(key)
+  if (known) return known
+  let answered = false
+  const one = call<WikiAnswer>('wiki', term.trim()).then((said) => {
+    answered = !!said && ('extract' in said || 'missing' in said)
+    return said && 'extract' in said && said.extract.trim() && pageFor(said, term) ? { text: firstSentences(said.extract), page: said } : null
+  }, () => null)
+  meanings.set(key, one)
+  void one.then(() => void (!answered && meanings.delete(key)))
+  return one
+}

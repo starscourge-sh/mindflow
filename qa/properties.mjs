@@ -3,7 +3,8 @@
 // line back is the editor's own), "Add property" and ⌥⌘P, a value's type
 // changed, a super tag (#book) bringing its fields, a property given to every
 // note of a tag, `name:value` in ⌘K and the Inbox's search, and a card line
-// (question :: answer) left a card, and a word with no meaning offered the dictionary's.
+// (question :: answer) left a card, and a word with no meaning offered the dictionary's (or
+// Wikipedia's, for a term of two words).
 //
 //   npx electron-vite build --outDir out-x
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 SHOTS=<dir> node qa/properties.mjs
@@ -15,14 +16,22 @@ process.env.QA_ARGS ??= '--sandbox'
 // two words still without a meaning, Sonder and Hiraeth, are looked up without the internet.
 const { createServer } = await import('node:http')
 const MEANINGS = { sonder: 'The realization that each passer-by has a life as vivid and complex as your own.', hiraeth: 'A homesickness for a home to which you cannot return.' }
+// Wikipedia too, for a term the dictionary cannot have: two words.
+const ARTICLES = { 'ebbinghaus bug': { type: 'standard', title: 'Ebbinghaus bug', extract: 'The Ebbinghaus bug is a made-up fault in a study app that forgets on schedule. It exists only in this test.', content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Ebbinghaus_bug' } } } }
 const lookups = createServer((req, res) => {
-  const word = decodeURIComponent(req.url.replace(/^\/dict\//, '')).toLowerCase()
   res.setHeader('content-type', 'application/json')
+  if (req.url.startsWith('/wiki/')) {
+    const article = ARTICLES[decodeURIComponent(req.url.slice(6).split('?')[0]).replace(/_/g, ' ').toLowerCase()]
+    if (!article) return void ((res.statusCode = 404), res.end('{}'))
+    return void setTimeout(() => res.end(JSON.stringify(article)), 150)
+  }
+  const word = decodeURIComponent(req.url.replace(/^\/dict\//, '')).toLowerCase()
   if (!MEANINGS[word]) return void ((res.statusCode = 404), res.end('{}'))
   setTimeout(() => res.end(JSON.stringify([{ word, meanings: [{ partOfSpeech: 'noun', definitions: [{ definition: MEANINGS[word] }] }] }])), 150)
 })
 await new Promise((ready) => lookups.listen(0, '127.0.0.1', ready))
 process.env.HALIGTREE_QA_DICT = `http://127.0.0.1:${lookups.address().port}/dict/`
+process.env.HALIGTREE_QA_WIKI = `http://127.0.0.1:${lookups.address().port}/wiki/`
 
 const { check, done } = checks()
 const s = await sandbox({ width: 1200, height: 820 })
@@ -198,6 +207,16 @@ try {
   const back = await offerFor(hiraeth)
   check('7. opened again, the word put away stays Empty, with nothing offered', !back?.offer && /Empty/.test(back?.words ?? ''), JSON.stringify(back))
   await shot('7-put-away')
+  // A term of two words the dictionary cannot answer (the owner's own "Ebbinghaus bug"): its Wikipedia article's first
+  // lines are offered instead, labelled Wikipedia, and “Use it” keeps them the same way.
+  const bug = await h.evaluate(() => window.api.captures.create({ kind: 'word', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ebbinghaus bug' }] }] } }))
+  const fromWiki = await offerFor(bug)
+  check('7. a two-word term gets the first lines of its Wikipedia article, labelled Wikipedia', /forgets on schedule/.test(fromWiki?.offer ?? '') && fromWiki?.from === 'Wikipedia', JSON.stringify(fromWiki))
+  await h.evaluate(() => [...document.querySelectorAll('[data-meaning-use]')].find((one) => one.offsetParent !== null)?.click())
+  await h.waitForTimeout(900)
+  const wikiUsed = await field()
+  check('7. “Use it” keeps Wikipedia\'s lines as its meaning', /forgets on schedule/.test(wikiUsed?.words ?? '') && !wikiUsed?.offer && !wikiUsed?.empty, JSON.stringify(wikiUsed))
+  await shot('7-wikipedia')
   check('no page errors', errors.length === 0, errors.join(' | '))
 } finally {
   await s.close()
