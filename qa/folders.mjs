@@ -487,7 +487,7 @@ try {
   check('its row in the tree wears the board sign', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 1))
   await shot('new-board')
   await h.keyboard.press('Meta+Alt+KeyB')
-  check('turned back to a plain note, the row wears the note's sign again', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 0 && (await boardRow.locator('[data-icon]').count()) === 1))
+  check('turned back to a plain note, the row wears the note’s sign again', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 0 && (await boardRow.locator('[data-icon]').count()) === 1))
   await wait(400)
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
