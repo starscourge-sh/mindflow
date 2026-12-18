@@ -1150,7 +1150,7 @@ try {
       const alpha = empty ? getComputedStyle(empty, '::before').color : null
       return { boxes, rows, example: alpha }
     })
-    check('Journal › Year: a part\'s ten questions are one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 10 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|oklab\(.*\/\s*0?\.\d+\)/.test(asked.example ?? ''), JSON.stringify(asked))
+    check('Journal › Year: a part\'s ten questions are one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 10 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|\/\s*0?\.\d+\)$/.test(asked.example ?? ''), JSON.stringify(asked))
     const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
     // What differs from the Day's, page by page: the whole of each look ran past the log's line.
     const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))
