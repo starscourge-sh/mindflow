@@ -1,0 +1,25 @@
+# Found on 18 Dec: what broke, and where it stands
+
+One row a problem. Fixed means on main with a check that fails without it; not fixed means still open.
+
+## Fixed (on main)
+
+- Brain dump read only the owner's own sentences: a fresh dump gave 7 of 13 tasks, 2 wrong ("Upload the bank on the app"). Now every sentence counts unless it only sets the scene; five fresh dumps by different people give all their tasks, none wrong. test/day-lines.test.ts.
+- Brain dump of short sentences came back word for word ("Maybe book a physio", "Renew it"): it was not read as a paragraph. Fixed. test/fixtures/brain-dump-short.txt.
+- ⌘W in quick capture did nothing (its window cannot close). It now puts the box away, words kept. qa/break-pages.mjs pages-capture step 6.
+- ⌃⌘N with notes picked in a list made an empty folder. Fixed. break-pages pages-lists step 3.
+- The grip did not show between two list items or columns (the drag library found no block in the gap). Patched in patches/, applied on every install. qa/editor-walk.mjs.
+- ⌘K: the owner's 16 cuts and 8 moves, and one “Import…” row in place of four.
+
+## Not fixed
+
+- Dragging pages in a list broke: a page dropped on a sidebar folder does not show inside it; 7 of 15 steps fail (1 before). Being traced.
+- The drag grip often belongs to the wrong block: pointing at a picture or a line with a margin note, the grip lifts a table or list far away, or moves off as the pointer reaches it. Likely my grip patch reaching too far. Being traced.
+
+- Sending from quick capture with ⌘↵ after pasting a picture: nothing reaches the Inbox. Cause not proven; the next run's step 8 says what the box held.
+- A picture's caption with Vim on: typed letters do not go in (the other session's editor-walk, 1 of 156).
+- The margin room beside a line with a margin note: no grip shows there.
+- Dropping a block lands 24 to 30px from where its line showed.
+- The formula block: the drop line cuts through "E = mc²".
+- Brain dump: "the hedge is overgrown" (names no job) and "I'm out of coffee, so groceries, milk, bread and coffee" (gives only "Buy coffee").
+- Start fresh step: "Week of 2026-12-18: none of its 0 archived notes", likely an old step; run again.
