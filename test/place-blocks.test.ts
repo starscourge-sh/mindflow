@@ -68,3 +68,14 @@ test('a line let go between a toggle\'s title and its body goes in at the top of
   assert.equal(details.child(0).textContent, 'Toggle words', 'its title kept')
   assert.deepEqual(outline(details.child(1)), ['paragraph:Carried line', 'paragraph:Inside toggle words'])
 })
+
+test('a task let go on a closed toggle goes in as its last line, still a task', () => {
+  // As Notion does it (the owner, 18 Dec): block-carry.tsx nestInto lets go at the end of the toggle's body and opens it.
+  const toggle = schema.nodeFromJSON({ type: 'doc', content: [{ type: 'details', attrs: { open: false }, content: [{ type: 'detailsSummary', content: [{ type: 'text', text: 'Toggle words' }] }, { type: 'detailsContent', content: [p('Inside toggle words')] }] }, p('Plain words')] })
+  const tasks = schema.nodeFromJSON({ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [p('Task words')] }] })
+  const tr = EditorState.create({ doc: toggle }).tr
+  placeBlocks(tr, toggle.child(0).nodeSize - 2, Fragment.from(tasks.child(0)), tasks)
+  tr.doc.check()
+  assert.deepEqual(outline(tr.doc.child(0).child(1)), ['paragraph:Inside toggle words', 'taskList:Task words'])
+  assert.deepEqual(outline(tr.doc).slice(1), ['paragraph:Plain words'], 'nothing left outside it')
+})
