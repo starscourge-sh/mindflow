@@ -70,9 +70,9 @@ test('everyday user deletes a folder keeping what it held, then Undo: the same f
   db.prepare("insert into note_groups (id, list, name, icon, created_at, parent_id, starred, cover) values ('trips', 'folders', 'Trips', 'plane', '2026-11-01T00:00:00.000Z', null, 1, 'cover.png')").run()
   db.prepare("insert into note_groups (id, list, name, created_at, parent_id) values ('japan', 'folders', 'Japan', '2026-11-02T00:00:00.000Z', 'trips')").run()
   db.prepare("insert into note_order (list, id, position) values ('folders', 'g:trips', 7)").run()
-  // A page, a deck, a page in the Bin, a filed note, a note in the Bin, a task, and a calendar.
-  db.prepare("insert into nuggets (id, tier, folder_id) values ('page', 'article', 'trips'), ('deck', 'deck', 'trips')").run()
-  db.prepare("insert into nuggets (id, tier, folder_id, binned_at) values ('old', 'article', 'trips', '2026-12-01T00:00:00.000Z')").run()
+  // A gem, a deck, a gem in the Bin, a kept note (a page is one), a note in the Bin, a task, and a calendar.
+  db.prepare("insert into nuggets (id, tier, folder_id) values ('gem', 'nugget', 'trips'), ('deck', 'deck', 'trips')").run()
+  db.prepare("insert into nuggets (id, tier, folder_id, binned_at) values ('old', 'nugget', 'trips', '2026-12-01T00:00:00.000Z')").run()
   db.prepare("insert into captures (id, status, folder_id) values ('filed', 'filed', 'trips'), ('binned', 'discarded', 'trips')").run()
   db.prepare("insert into tasks (id, title, folder_id) values ('pack', 'Pack', 'trips')").run()
   db.prepare("insert into calendars (id, folder_id) values ('flights', 'trips')").run()
@@ -82,7 +82,8 @@ test('everyday user deletes a folder keeping what it held, then Undo: the same f
 
   const was = removeFolder(db, 'trips')!
   assert.deepEqual(held(), [])
-  assert.equal((db.prepare("select status from captures where id = 'filed'").get() as { status: string }).status, 'open')
+  // Out of every folder, a kept note stays kept, at Writing's top: never back in the Inbox (the owner, 18 Dec).
+  assert.equal((db.prepare("select status from captures where id = 'filed'").get() as { status: string }).status, 'filed')
   assert.equal((db.prepare("select parent_id from note_groups where id = 'japan'").get() as { parent_id: string | null }).parent_id, null)
   // Meanwhile the list is written again without it (another folder moved).
   db.prepare("delete from note_order where id = 'g:trips'").run()

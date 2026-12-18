@@ -197,6 +197,11 @@ async function takeArrivals(): Promise<number> {
           // What it was lifted from stayed behind.
           copy.origin_id = null
         } else copy.capture_id = null
+        // Its folder and group were the other book's: one this book does not have is left, so a kept note lands at
+        // Writing's top (still kept) and a gem loose on Gems, never in a place nothing shows.
+        const here = (id: unknown): boolean => typeof id === 'string' && !!db.prepare('select 1 from note_groups where id = ?').get(id)
+        if ('folder_id' in copy && !here(copy.folder_id)) copy.folder_id = null
+        if ('group_id' in copy && !here(copy.group_id)) (copy.group_id = null, copy.group_order = null)
         put(table, copy)
         for (const gloss of glosses ?? []) put('glosses', { ...gloss, id: randomUUID(), item_id: copy.id })
         made++

@@ -1,8 +1,7 @@
 import { ipcMain } from 'electron'
 import { ask } from './reader'
-import { randomUUID } from 'crypto'
 
-import { LABEL, changed, database } from './captures'
+import { LABEL, changed, database, keptNote } from './captures'
 import { dayjs, num } from './dates'
 import { gate } from './haligtree'
 import { noteTags } from './book-tags'
@@ -17,7 +16,6 @@ import { noteTags } from './book-tags'
  * Every channel here starts `haligtree:`, so the preload passes it through.
  */
 
-const now = (): string => new Date().toISOString()
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
     return (JSON.parse(text ?? 'null') as T) ?? fallback
@@ -122,9 +120,8 @@ export function registerIssues(): void {
         { type: 'paragraph' }
       ]
     }
-    const id = randomUUID()
-    db.prepare("insert into nuggets (id, tier, kind, title, body, origins, created_at, updated_at) values (?, 'article', 'note', ?, ?, '[]', ?, ?)")
-      .run(id, (rows[0] ? cut(rows[0].title, 120) : 'Untitled'), JSON.stringify(body), now(), now())
+    // A note kept in Writing (every page is a note: captures.ts `keptNote`), its id a note's.
+    const { id } = keptNote({ title: rows[0] ? cut(rows[0].title, 120) : '', body })
     changed()
     return id
   })

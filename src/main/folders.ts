@@ -9,16 +9,17 @@ import { copyBook } from './books'
 import { dayKey } from './dates'
 import { freshTable } from './start-fresh'
 import { archiveFolders, bringBack } from './archive'
-import { dissolveSmallGroups, reviveGroups } from './groups'
+import { WRITING, dissolveSmallGroups, reviveGroups } from './groups'
 import { removeFolder, restoreFolder, type FolderGone } from './folder-gone'
 
 /**
- * Folders: one tree for the whole book, where a thing lives, of any kind (a page, a gem, a note from the Inbox, a
- * task). A folder is a row of note_groups with list 'folders'; a thing's place is its own `folder_id`. Groups (the ⌘G
- * panels) stay in Writing and Gems, in `nuggets.group_id`, so one thing can be in one folder and one group at once.
+ * Folders: one tree for the whole book, where a thing lives, of any kind (a note, a gem, a task). A folder is a row of
+ * note_groups with list 'folders'; a thing's place is its own `folder_id`. Groups (the ⌘G panels) stay in Writing and
+ * Gems, in `group_id`, so one thing can be in one folder and one group at once.
  *
- * Filing a note from the Inbox takes it out: its status becomes 'filed', and taking it out of the folder puts it back
- * to 'open', in the Inbox again. Every count that reads 'open' stays true.
+ * Every note is one kind (`captures`): filing one from the Inbox takes it out, its status 'filed', and taking it out
+ * of its folder leaves it kept, at Writing's top (filed, in no folder), never back in the Inbox: going back there is
+ * its own move. Every count that reads 'open' stays true.
  */
 
 export const LIST = 'folders'
@@ -26,7 +27,7 @@ export const LIST = 'folders'
 export const FOLDER_DEPTH = 6
 
 /** What a thing is, as the windows open it. */
-export type Kind = 'article' | 'nugget' | 'question' | 'capture' | 'task'
+export type Kind = 'nugget' | 'question' | 'capture' | 'task'
 export type Thing = { type: Kind; id: string }
 /** Where a thing was, for Undo to put it back. */
 export type Was = Thing & { folder: string | null; status?: string; /** A note's group, left as it moved to another place. */ group?: string | null; order?: number | null }
@@ -110,7 +111,7 @@ export function settleSides(): void {
     const one = held.get(top) ?? { gems: 0, other: 0 }
     held.set(top, { gems: one.gems + gems, other: one.other + other })
   }
-  for (const row of db.prepare(`select folder_id as id, sum(tier = 'nugget') as gems, sum(tier in ('article', 'question')) as other from nuggets
+  for (const row of db.prepare(`select folder_id as id, sum(tier = 'nugget') as gems, sum(tier = 'question') as other from nuggets
       where folder_id is not null and binned_at is null and superseded_by is null group by 1`).all() as { id: string; gems: number; other: number }[]) add(row.id, row.gems, row.other)
   for (const row of db.prepare("select folder_id as id, count(*) as n from captures where folder_id is not null and status != 'discarded' group by 1").all() as { id: string; n: number }[]) add(row.id, 0, row.n)
   const set = db.prepare('update note_groups set side = ? where id = ?')
@@ -141,7 +142,6 @@ export function listFolders(): Folder[] {
       where folder_id is not null and tier != 'deck' and binned_at is null and superseded_by is null group by 1, 2, 3`).all() as { id: string; tier: string; archived: number; n: number }[]) {
     const one = tally(row.id)
     if (row.archived) one.hidden += row.n
-    else if (row.tier === 'article') one.pages += row.n
     else one.gems += row.n
   }
   for (const row of db.prepare(`select folder_id as id, archived_at is not null as archived, count(*) as n from captures
@@ -164,13 +164,14 @@ export function listFolders(): Folder[] {
 /** What a folder holds itself (not its folders'), newest first: archived ones too, said so, for "Show archived". */
 export function folderItems(id: string): { type: Kind; id: string; title: string; at: string; archived: number; private: number }[] {
   const db = database()
-  // Writing's top level: the pages in no folder, loose beside its folders, a view, not a folder. Gems are the Gems page's,
-  // never listed in Writing too (the owner, 17 Dec: "shouldnt we keep gems and writing seperate").
+  // Writing's top level: the notes kept in no folder, loose beside its folders, a view, not a folder. The Inbox's are
+  // not kept yet, so not here. Gems are the Gems page's, never listed in Writing too (the owner, 17 Dec: "shouldnt we
+  // keep gems and writing seperate").
   if (id === 'unfiled')
-    return db.prepare(`select 'article' as type, id, gem_name(title, body) as title, coalesce(updated_at, created_at) as at, 0 as archived, private
-      from nuggets where folder_id is null and tier = 'article' and binned_at is null and archived_at is null and superseded_by is null
-      order by coalesce(updated_at, created_at) desc`).all() as { type: Kind; id: string; title: string; at: string; archived: number; private: number }[]
-  const kept = db.prepare(`select case when tier = 'article' then 'article' when tier = 'question' then 'question' else 'nugget' end as type, id,
+    return db.prepare(`select 'capture' as type, id, label(title, body, named) as title, coalesce(edited_at, captured_at) as at, 0 as archived, private
+      from captures where folder_id is null and status = 'filed' and archived_at is null
+      order by coalesce(edited_at, captured_at) desc`).all() as { type: Kind; id: string; title: string; at: string; archived: number; private: number }[]
+  const kept = db.prepare(`select case when tier = 'question' then 'question' else 'nugget' end as type, id,
       gem_name(title, body) as title, coalesce(updated_at, created_at) as at, created_at as made, kind, attribution, medium, archived_at is not null as archived, private from nuggets
       where folder_id = ? and tier != 'deck' and binned_at is null and superseded_by is null`).all(id)
   const notes = db.prepare(`select 'capture' as type, id, gem_name(title, body) as title, coalesce(edited_at, captured_at) as at, captured_at as made, kind, archived_at is not null as archived, private from captures
@@ -214,17 +215,19 @@ export function fileThings(things: Thing[], folder: string | null): Was[] {
       if (!row) continue
       was.push({ ...thing, folder: row.folder, ...(row.status !== undefined ? { status: row.status } : {}) })
       db.prepare(`update ${table} set folder_id = ? where id = ?`).run(folder, thing.id)
-      // Out of the Inbox once it has a place; back in it when it has none.
-      if (table === 'captures') db.prepare(`update captures set status = ? where id = ? and status = ?`).run(folder ? 'filed' : 'open', thing.id, folder ? 'open' : 'filed')
-      // An imported page moved into a folder is sorted: it has a place now.
+      // Out of the Inbox once it has a place: a folder, or Writing's top (null). Taken out of a folder, it stays kept,
+      // at Writing's top: never back in the Inbox (the owner, 18 Dec: no "artificial seperateion" of notes).
+      if (table === 'captures') db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(thing.id)
+      // An imported gem moved into a folder is sorted: it has a place now.
       if (table === 'nuggets' && folder) db.prepare('update nuggets set unsorted = 0 where id = ?').run(thing.id)
-      if (table !== 'nuggets' || row.folder === folder) continue
-      const grouped = db.prepare('select group_id as "group", group_order as "order" from nuggets where id = ?').get(thing.id) as { group: string | null; order: number | null }
+      if (table === 'tasks' || row.folder === folder) continue
+      const alive = table === 'captures' ? "status != 'discarded'" : 'binned_at is null'
+      const grouped = db.prepare(`select group_id as "group", group_order as "order" from ${table} where id = ?`).get(thing.id) as { group: string | null; order: number | null }
       if (!grouped.group) continue
-      const rest = db.prepare('select id from nuggets where group_id = ? and binned_at is null').all(grouped.group) as { id: string }[]
+      const rest = db.prepare(`select id from ${table} where group_id = ? and ${alive}`).all(grouped.group) as { id: string }[]
       if (rest.every((one) => going.has(one.id))) continue
       Object.assign(was[was.length - 1], grouped)
-      db.prepare('update nuggets set group_id = null, group_order = null where id = ?').run(thing.id)
+      db.prepare(`update ${table} set group_id = null, group_order = null where id = ?`).run(thing.id)
       left.add(grouped.group)
     }
   })
@@ -241,7 +244,7 @@ export function unfile(was: Was[]): void {
       const table = tableOf(one.type)
       db.prepare(`update ${table} set folder_id = ? where id = ?`).run(one.folder, one.id)
       if (table === 'captures' && one.status) db.prepare('update captures set status = ? where id = ?').run(one.status, one.id)
-      if (one.group) db.prepare('update nuggets set group_id = ?, group_order = ? where id = ?').run(one.group, one.order ?? null, one.id)
+      if (one.group && table !== 'tasks') db.prepare(`update ${table} set group_id = ?, group_order = ? where id = ?`).run(one.group, one.order ?? null, one.id)
     }
   })
   reviveGroups(was.filter((one) => one.group).map((one) => one.id))
@@ -261,7 +264,9 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
   const all = () => db.prepare('select id, list, name, parent_id as parent, icon, color, folded, created_at as made, folder from note_groups').all() as Row[]
   // Only Writing's and Gems' old folders: a project (Tasks, also kept as a folder-shaped group) is never one of them. Taken
   // for one, every project became a folder at the next start, its tasks with it (the user, 23 Nov: "No projects yet").
-  const oldOne = (one: { folder: unknown; list: string }): boolean => !!one.folder && (one.list === 'article' || one.list === 'nugget')
+  // Writing's not-yet-moved folders keep the list's old name, 'article' (one-note.ts renames only its groups).
+  const writing = (list: string): boolean => list === WRITING || list === 'article'
+  const oldOne = (one: { folder: unknown; list: string }): boolean => !!one.folder && (writing(one.list) || one.list === 'nugget')
   if (!all().some(oldOne)) return { moved: false, why: 'nothing to move' }
   if (setting<{ undone?: string } | null>('folderMove', null)?.undone) return { moved: false, why: 'nothing to move' }
   const dir = join(backupDir(), 'database')
@@ -284,11 +289,11 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
     const isOldFolder = (id: string | null): boolean => !!id && !!byId.get(id) && oldOne(byId.get(id)!)
     const record = db.prepare('insert into folder_move (thing, what, was) values (?, ?, ?)')
     // The old order of Writing's and Gems' lists, whole: the move drops the folders' keys from them.
-    const orders = db.prepare("select list, id, position from note_order where list in ('article', 'nugget')").all()
+    const orders = db.prepare(`select list, id, position from note_order where list in ('${WRITING}', 'article', 'nugget')`).all()
     record.run('order', 'order', JSON.stringify(orders))
     // Each folder's place in the sidebar as it was: Writing's first, then Gems', each in its list's order.
     const position = new Map((orders as { list: string; id: string; position: number }[]).map((one) => [`${one.list}:${one.id}`, one.position]))
-    old.sort((a, b) => (a.list === b.list ? (position.get(`${a.list}:g:${a.id}`) ?? 1e12) - (position.get(`${b.list}:g:${b.id}`) ?? 1e12) || (a.made < b.made ? -1 : 1) : a.list === 'article' ? -1 : 1))
+    old.sort((a, b) => (a.list === b.list ? (position.get(`${a.list}:g:${a.id}`) ?? 1e12) - (position.get(`${b.list}:g:${b.id}`) ?? 1e12) || (a.made < b.made ? -1 : 1) : writing(a.list) ? -1 : 1))
     // Merged by name at the top level: the first of a name is kept, the others' contents go into it.
     const into = new Map<string, string>()
     const kept = new Map<string, string>()
@@ -318,16 +323,17 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
       for (let at = id, steps = 0; at && steps < 12; at = byId.get(at)?.parent ?? null, steps++) if (isOldFolder(at)) return target(at)
       return null
     }
-    const note = db.prepare("select id, group_id as 'group', group_order as 'order', folder_id as folder from nuggets where group_id = ?")
-    const put = db.prepare('update nuggets set folder_id = ?, group_id = ?, group_order = ? where id = ?')
+    // Writing's notes are captures, Gems' gems: a group's notes are read from the table of its list.
+    const note = (list: string) => db.prepare(`select id, group_id as 'group', group_order as 'order', folder_id as folder from ${writing(list) ? 'captures' : 'nuggets'} where group_id = ?`)
+    const put = (list: string) => db.prepare(`update ${writing(list) ? 'captures' : 'nuggets'} set folder_id = ?, group_id = ?, group_order = ?${writing(list) ? ", status = case when status = 'open' then 'filed' else status end" : ''} where id = ?`)
     for (const group of rows.filter((one) => one.list !== LIST)) {
       const home = folderAbove(group.id)
       if (!home) continue
       const isFolder = isOldFolder(group.id)
-      for (const one of note.all(group.id) as { id: string; group: string | null; order: number | null; folder: string | null }[]) {
+      for (const one of note(group.list).all(group.id) as { id: string; group: string | null; order: number | null; folder: string | null }[]) {
         record.run(one.id, 'note', JSON.stringify(one))
         // A note right in a folder leaves its group column; one in a group keeps its group, and is filed in the folder.
-        isFolder ? put.run(home, null, null, one.id) : put.run(home, one.group, one.order, one.id)
+        isFolder ? put(group.list).run(home, null, null, one.id) : put(group.list).run(home, one.group, one.order, one.id)
         things++
       }
       // A group right inside a folder goes to the top of its list.
@@ -336,7 +342,7 @@ export async function moveFolders(copy: (to: string) => Promise<void> = (to) => 
         db.prepare('update note_groups set parent_id = null where id = ?').run(group.id)
       }
     }
-    db.prepare(`delete from note_order where list in ('article', 'nugget') and id in (${old.map(() => '?').join(', ')})`).run(...old.map((one) => 'g:' + one.id))
+    db.prepare(`delete from note_order where list in ('${WRITING}', 'article', 'nugget') and id in (${old.map(() => '?').join(', ')})`).run(...old.map((one) => 'g:' + one.id))
     db.prepare("insert or replace into settings (key, value) values ('folderMove', ?)").run(JSON.stringify({ at: now(), folders, things, backup, told: false }))
   })
   changed()

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
-import { changed, database } from './captures'
+import { changed, database, keptNote } from './captures'
 import { caps, shaped } from './understand'
 import { kindOf, saidBy } from './import'
 import { cut } from './clip'
@@ -176,15 +176,14 @@ export function registerFolderGems(): void {
   handle('folders:write-from', (folder: string) => {
     const named = (db.prepare(`select name from note_groups where id = ? and list = '${LIST}'`).get(folder) as { name: string } | undefined)?.name
     if (!named) return null
-    const id = randomUUID()
-    db.prepare("insert into nuggets (id, tier, kind, title, body, written_from, created_at, updated_at) values (?, 'article', 'note', ?, ?, ?, ?, ?)")
-      .run(id, `On ${named}`, JSON.stringify(''), folder, now(), now())
+    // A note kept at Writing's top (every page is a note: captures.ts `keptNote`), its id a note's.
+    const { id } = keptNote({ title: `On ${named}`, body: '', writtenFrom: folder })
     changed()
     return id
   })
   // A page's margin from its folder: the folder's gems, then the words highlighted in its notes, each with its note.
   handle('folders:quotes', (page: string) => {
-    const folder = db.prepare(`select g.id, g.name from nuggets n join note_groups g on g.id = n.written_from and g.list = '${LIST}' where n.id = ?`).get(page) as { id: string; name: string } | undefined
+    const folder = db.prepare(`select g.id, g.name from captures n join note_groups g on g.id = n.written_from and g.list = '${LIST}' where n.id = ?`).get(page) as { id: string; name: string } | undefined
     if (!folder) return null
     const gems = (db.prepare("select 'nugget' as type, id, kind, coalesce(nullif(trim(title), ''), '') as label, medium, attribution as who from nuggets where folder_id = ? and tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null order by created_at desc limit 40").all(folder.id) as FolderQuote[])
     const notes = [

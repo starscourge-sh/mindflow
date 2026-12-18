@@ -1,4 +1,5 @@
 import { atomically, database } from './captures'
+import { WRITING } from './groups'
 
 /**
  * The headings made by hand in 0.4.0-beta.102 (note_sections) are groups now,
@@ -16,7 +17,8 @@ export function registerSections(): void {
   const hasColumn = (db.prepare('pragma table_info(nuggets)').all() as { name: string }[]).some((one) => one.name === 'section_id')
   atomically(() => {
     for (const one of old) {
-      const list = one.list === 'question' ? 'article' : one.list
+      // Writing's list (once 'article', its questions with it) is 'writing' now (groups.ts).
+      const list = one.list === 'question' || one.list === 'article' ? WRITING : one.list
       db.prepare('insert or ignore into note_groups (id, list, name, folded, parent_id, folder, created_at) values (?, ?, ?, ?, ?, 0, ?)').run(one.id, list, one.name, one.folded, one.folder, one.createdAt)
       // Only the notes still in its folder were in it (a note moved to another folder had left it).
       if (hasColumn) db.prepare("update nuggets set group_id = ? where section_id = ? and coalesce(group_id, '') = ?").run(one.id, one.id, one.folder ?? '')
