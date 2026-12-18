@@ -38,14 +38,28 @@ export function useShieldedOpen(props: { open?: boolean; defaultOpen?: boolean; 
   return [props.open ?? own, React.useCallback((open: boolean) => (setOwn(open), onOpenChange?.(open)), [onOpenChange])]
 }
 
+/**
+ * A menu open when ⌘K's search comes (search.tsx sends "haligtree:palette" as it opens) goes first: one layer at a time,
+ * never a menu left standing over the search box (break-pages, 18 Dec). Its open state is held here, so it can be shut.
+ */
+export function useShutForSearch(open: boolean, onOpenChange: (open: boolean) => void): void {
+  React.useEffect(() => {
+    if (!open) return
+    const shut = (): void => onOpenChange(false)
+    window.addEventListener('haligtree:palette', shut)
+    return () => window.removeEventListener('haligtree:palette', shut)
+  }, [open, onOpenChange])
+}
+
 function ContextMenu({
   modal = true,
   children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   const [open, onOpenChange] = useShieldedOpen(props)
+  useShutForSearch(open, onOpenChange)
   return (
-    <ContextMenuPrimitive.Root data-slot="context-menu" {...props} modal={false} onOpenChange={onOpenChange}>
+    <ContextMenuPrimitive.Root data-slot="context-menu" {...props} open={open} modal={false} onOpenChange={onOpenChange}>
       {modal && <MenuShield open={open} />}
       {children}
     </ContextMenuPrimitive.Root>

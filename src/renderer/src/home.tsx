@@ -402,6 +402,8 @@ const stepOf = (type: string, id: string): View =>
 const DATED = ['day', 'weekpage', 'monthpage', 'yearpage']
 /** Sections whose focus is a place inside them, not another thing: asked at another place, their open tab moves there. */
 const PLACES_IN = ['review', 'stats', 'settings', 'feed', 'calendar']
+/** Pages whose open note takes the list's place (folder-view.tsx `beside`): asked for again, they show the list. */
+const LIST_UNDER_NOTE = ['articles', 'folders', 'nuggets']
 const atNow = (view: View): boolean => {
   const at = view.focus
   if (!DATED.includes(view.id) || !at) return true
@@ -912,7 +914,10 @@ export function Home(): React.JSX.Element {
       // Nor is the section you are in, asked for again: what is open stays.
       // A day's, week's or month's page asked for by name goes to now, from any other day it is on.
       // A tab asked for (the Inbox's "Show dealt with too", from an Everything link) is a change of its own.
-      if (here.id === next.id && here.folder === next.folder && (here.focus === next.focus || (next.focus === undefined && atNow(here))) && here.nonce === next.nonce && (next.tab === undefined || next.tab === here.tab)) return trail
+      // But Writing, Gems or a folder asked for while one of its pages has the page to itself is its list again: the
+      // sidebar's “Writing” pressed from a page did nothing (break-pages, 18 Dec).
+      const listUnder = !!here.focus && next.focus === undefined && LIST_UNDER_NOTE.includes(here.id)
+      if (!listUnder && here.id === next.id && here.folder === next.folder && (here.focus === next.focus || (next.focus === undefined && atNow(here))) && here.nonce === next.nonce && (next.tab === undefined || next.tab === here.tab)) return trail
       if (here.id === next.id && next.focus === undefined && !atNow(here)) chime(here.id === 'day' ? 'page' : 'season')
       // One sound a move: a place reached by something that already spoke (a map dot, ⌘K's Year) stays quiet.
       // A note opened on another page is heard as its page turn alone.

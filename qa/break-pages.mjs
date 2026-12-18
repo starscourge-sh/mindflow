@@ -87,7 +87,9 @@ const wordsOverWords = (scope) => h.evaluate((scope) => {
   const clipOf = (el) => {
     if (clips.has(el)) return clips.get(el)
     let box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
-    for (let e = el.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+    // From the words' own box up: a title cut with "…" or clamped to two lines clips itself, and its hidden rest (the
+    // third line under a clamp, the tail past the "…") is not on screen (Home's "A year ago today" title over its “Open”).
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
       const st = getComputedStyle(e)
       if (st.overflowX !== 'visible' || st.overflowY !== 'visible' || st.clipPath !== 'none') {
         const r = e.getBoundingClientRect()
@@ -585,8 +587,10 @@ async function partLists() {
       names.mixed !== MIXED && `the mixed name was kept as “${names.mixed}”`
     ]
   })
-  await writing()
-  await step('2. in Writing’s list the 300-letter name stays on its row, cut with “…”; the emoji and Hebrew name shows whole', async () => {
+  await step('2. “Writing” pressed in the sidebar from the page just made shows Writing’s list; the 300-letter name stays on its row, cut with “…”; the emoji and Hebrew name shows whole', async () => {
+    // The last page made is still open: the sidebar's “Writing” must bring the list back (it did nothing, 18 Dec).
+    await writing()
+    if (!(await waitFor(() => shown(`${LIST} button[data-row]`), 3000))) return ['“Writing” pressed in the sidebar with one of its pages open did not show Writing’s list']
     const long = await reveal(rowSel(ids.long))
     const mixed = await reveal(rowSel(ids.mixed))
     const plain = await reveal(rowSel(ids.plain))
@@ -610,8 +614,11 @@ async function partLists() {
   // 3. A folder by ⌃⌘N, as a power user makes one, named in place.
   let folder = null
   await step('3. ⌃⌘N on Writing makes a folder, named in place, that shows in the sidebar under Writing', async () => {
-    const b = await h.locator(LIST).boundingBox()
-    await h.mouse.move(b.x + b.width / 2, b.y + b.height - 60)
+    // ⌃⌘N over a row makes a folder for that row (items-view.tsx); over no row, an empty folder named in place. The
+    // pointer rests on the page's top edge, over no row, and nothing is picked.
+    if (!(await shown(`${LIST} button[data-row]`))) await writing()
+    const b = await h.locator(LIST).first().boundingBox()
+    await h.mouse.move(b.x + b.width / 2, b.y + 6)
     await h.keyboard.press('Control+Meta+n')
     const byKey = await waitFor(() => shown('input[data-folder-name]'), 2500)
     if (!byKey) {
@@ -1020,31 +1027,52 @@ async function partHome() {
     return [!/That's all for today/.test(end) && `the Feed's foot says “${end.slice(0, 60)}”`, ...out]
   }, { scope: FEED })
 
-  await step('7. each button on a post, pressed once: each does something you can see; Reply keeps the words under the post', async () => {
-    const post = h.locator(`${FEED} [data-feed-post="nugget"]`).first()
-    if (!(await post.count())) return ['no gem post in the Feed']
-    await post.scrollIntoViewIfNeeded()
-    const labels = await post.locator('button').evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => (one.getAttribute('aria-label') || one.textContent).replace(/\s+/g, ' ').trim()).filter(Boolean))
+  /** Back to the Feed's own list: out of a post's page (its ← , as Esc does) and back from anywhere a button went. */
+  const feedList = async () => {
+    if (!(await onPage('feed'))) { await h.keyboard.press('Meta+BracketLeft'); await waitFor(() => onPage('feed'), 4000) }
+    if (!(await onPage('feed'))) await cmdk('Feed')
+    for (let i = 0; i < 3 && (await shown('[data-feed-thread]')); i++) { await h.locator('[data-feed-back]').first().click({ timeout: 2000 }).catch(() => {}); await wait(500) }
+  }
+  // The buttons under a post (its action row: “Add a thought”, “Say it again”, Like, “Read later”, “More”), each
+  // pressed once on the same post, found again by its id after every press: a press that opens the post's own page
+  // (its date, a reply) is followed back to the list first, so the next button is pressed where a person sees it.
+  await step('7. each button on a post, pressed once: each does something you can see; “Add a thought” keeps the words under the post', async () => {
+    const first = h.locator(`${FEED} [data-feed-post="nugget"]`).first()
+    if (!(await first.count())) return ['no gem post in the Feed']
+    const id = await first.getAttribute('data-feed-id')
+    const post = () => h.locator(`${FEED} [data-feed-post][data-feed-id=${q(id)}]`).first()
+    const buttons = () => post().locator('[data-feed-actions] button')
+    await post().scrollIntoViewIfNeeded()
+    const labels = await buttons().evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => (one.getAttribute('aria-label') || one.textContent).replace(/\s+/g, ' ').trim()).filter(Boolean))
     const out = []
     for (const label of [...new Set(labels)].filter((one) => !LEAVES.test(one)).slice(0, 8)) {
-      const was = await sign()
-      const before = await h.evaluate(() => document.querySelector('[data-page="feed"]')?.textContent.length ?? 0)
-      await post.locator('button').filter({ hasText: label }).first().click({ timeout: 2000 }).catch(async () => post.locator(`button[aria-label=${q(label)}]`).first().click({ timeout: 2000 }))
+      await feedList()
+      const button = post().locator(`[data-feed-actions] button[aria-label=${q(label)}]`).or(buttons().filter({ hasText: label })).first()
+      if (!(await button.count())) { out.push(`“${label}” is gone from the post after the buttons before it`); continue }
+      await button.scrollIntoViewIfNeeded().catch(() => {})
+      // What a person sees change: the window's layers and pages, or the post itself (a like filled, “Read later” kept).
+      const look = async () => `${await sign()}${await post().evaluate((el) => el.outerHTML.replace(/\s(style|data-state|data-fluid-hover-active|aria-describedby)="[^"]*"/g, '')).catch(() => 'gone')}`
+      const was = await look()
+      await button.click({ timeout: 2000 })
       await wait(600)
       const writing = await h.evaluate(() => document.activeElement?.matches('input, textarea, [contenteditable="true"]') ?? false)
-      if (writing && /Reply/i.test(label)) {
-        await type('Break the feed reply'); await h.keyboard.press('Enter'); await wait(1200)
-        if (!(await post.locator('[data-feed-hanging]').innerText().catch(() => '')).includes('Break the feed reply')) out.push('Reply took the words, but they do not hang under the post')
-      } else if ((await sign()) === was && (await h.evaluate(() => document.querySelector('[data-page="feed"]')?.textContent.length ?? 0)) === before) out.push(`“${label}” changed nothing on screen`)
+      if (/Add a thought/i.test(label)) {
+        if (!writing) out.push('“Add a thought” left nowhere to type')
+        else {
+          await type('Break the feed reply'); await h.keyboard.press('Enter'); await wait(1200)
+          await feedList()
+          if (!(await post().locator('[data-feed-hanging]').innerText().catch(() => '')).includes('Break the feed reply')) out.push('“Add a thought” took the words, but they do not hang under the post')
+        }
+      } else if ((await look()) === was) out.push(`“${label}” changed nothing on screen`)
       await putAway()
-      if (writing) { await h.keyboard.press('Escape'); await wait(200) }
-      if (!(await onPage('feed'))) { await h.keyboard.press('Meta+BracketLeft'); await waitFor(() => onPage('feed'), 4000) }
+      if (await h.evaluate(() => document.activeElement?.matches('input, textarea, [contenteditable="true"]') ?? false)) { await h.keyboard.press('Escape'); await wait(200) }
     }
+    await feedList()
     return [!labels.length && 'the post has no buttons', ...out]
   }, { scope: FEED })
 
   await step('8. a quote opened from the Feed and ⌘[ back: the Feed is where it was, at once and two seconds later', async () => {
-    if (!(await onPage('feed'))) await cmdk('Feed')
+    await feedList()
     const quote = h.locator('[data-feed-quote]').nth(1)
     if (!(await quote.count())) return ['no quote in the Feed']
     await quote.scrollIntoViewIfNeeded(); await wait(400)
