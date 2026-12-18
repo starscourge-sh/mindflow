@@ -113,6 +113,12 @@
    chips keep their width; the name gives way and wraps. The faint "+ date" and "+ time" are not among them: they take
    only the room left (tasks-view.tsx TaskChips), or kept whole they squeezed the name to nothing in a narrow pane. */
 [data-row] > [data-task-title] > :not([data-title], [data-task-rename], [data-task-rename-box], [data-chip-ghosts]) { flex-shrink: 0; white-space: nowrap; }
+/* A task's name in a list keeps at least 60% of its row, as wide as its words and no wider, so a short name keeps its
+   chip beside it: a real chip (its length, its day) that would leave it less goes onto the line under it (tasks-view.tsx
+   TaskRow, data-name-room). Beside a task's page "~4 h 50 min" kept its room and the name read "Send the…" (19 Dec).
+   Its grow is far above the faint ghosts' (TaskChips), so the room left on its line goes to the name first. A board's
+   card (compact) wraps its own way. */
+[data-name-room] > :is([data-title], [data-task-rename-box]) { flex: 1000 1 60%; max-width: max-content; }
 /* A task whose day picker is open, from its menu or a chip on it: held lit as the open one is, so the day is plainly its.
    Read from aria-expanded: the chip's tip sits round its picker's trigger and its own data-state ("closed") won, so the
    row was never lit and a ghost went out while its picker was open (tasks-tabs-walk, 18 Dec). */

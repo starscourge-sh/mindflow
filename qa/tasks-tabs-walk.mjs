@@ -203,6 +203,19 @@ try {
   const inList = await rowOf('list')
   await h.locator(`[data-task-row][data-id="${parent.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
   const onPage = await rowOf('page')
+  // In the narrow list beside the page, the subtask with a length chip keeps its name readable: at least 60% of its row's
+  // text width (or all of its words, where they are shorter), the chip going under the name rather than squeezing it to
+  // "Send the…" beside "~4 h 50 min" (19 Dec frames).
+  const squeezed = await h.evaluate((id) => {
+    const row = document.querySelector(`[data-task-row][data-id="${id}"] [data-row]`)
+    const name = row?.querySelector('[data-task-title] > [data-title]')
+    if (!row || !name) return { row: !!row, name: !!name }
+    const width = row.getBoundingClientRect().width, own = name.getBoundingClientRect().width
+    // Shorter words stand on one line, whole: they need no more room than they have.
+    const oneLine = name.getBoundingClientRect().height < parseFloat(getComputedStyle(name).lineHeight) * 1.5
+    return { share: Math.round((own / width) * 100), oneLine, width: Math.round(width), chip: row.querySelector('[data-length-chip]')?.textContent.trim() ?? null }
+  }, oxy.id)
+  check('…and in the narrow list beside it, the subtask\'s name keeps at least 60% of its row beside its length chip', (squeezed.share >= 60 || squeezed.oneLine) && !!squeezed.chip, JSON.stringify(squeezed))
   check('a subtask on its task\'s page has its row\'s parts: the High ring in the same colour, the length chip right after its name, its time spent under it',
     !!inList && !!onPage && onPage.priority === '2' && onPage.ring === inList.ring && onPage.gap !== null && onPage.gap < 24 && !!onPage.spent && onPage.spent === inList.spent, JSON.stringify({ inList, onPage }))
   // Its task's tag is said once, on the task (the owner, 13 Dec: "dev" on every one of six subtasks under a "dev" task).

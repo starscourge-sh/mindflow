@@ -3202,8 +3202,10 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
           onClick={naming ? undefined : (event: React.MouseEvent) => (renames ? (event.detail === 1 && pressed(), openUnlessRenamed(event, () => onRow(event))) : onRow(event))}
           className={`-my-2 flex w-full min-w-0 flex-col items-start gap-1 py-2 text-left ${naming ? '' : 'cursor-pointer'}`}>
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
-              cuts the name short (work list 274). */}
-          <span data-task-title className={`flex max-w-full items-center gap-2 ${compact ? 'flex-wrap gap-y-1' : ''}`}>
+              cuts the name short (work list 274). In a list the name keeps at least 60% of the row (data-name-room,
+              main.css): a real chip that would squeeze it goes onto the line under it, as in the narrow list beside a
+              task's page, where "~4 h 50 min" left "Send the…" two words (tasks-tabs-walk, 19 Dec). */}
+          <span data-task-title data-name-room={compact ? undefined : ''} className="flex max-w-full flex-wrap items-center gap-2 gap-y-1">
             {frog && <FrogChip />}
             {naming
               ? <TaskRename task={task} onDone={named} />
