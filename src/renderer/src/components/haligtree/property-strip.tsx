@@ -23,6 +23,7 @@ import { cn } from '@/lib/cn'
 import { hoverNote } from './note-preview'
 import { FLOAT } from '@/lib/float'
 import { useSuperTags } from './note-extras'
+import { useNoteLocked } from './page-looks'
 import { tagTint } from './tag-icon'
 import { quoted } from '../../../../main/clip'
 import { num } from '../../../../main/dates'
@@ -121,6 +122,8 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
    */
   panel?: boolean
 }): React.JSX.Element | null {
+  // A locked note's properties stay in sight as they are, and nothing in them takes a change until it is unlocked.
+  const locked = useNoteLocked(table, id)
   // The tags as the book reads them (book-tags.ts noteTags): its name and words, then those kept in Properties. From the
   // words it is given, so the first frame has the real row; a note too long to walk here (a whole book) waits for the read.
   const known = useMemo(() => {
@@ -197,10 +200,10 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     }
   }, [panel])
 
-  // ⌥⌘P adds one, in the page the keys are in (or the only one open).
+  // ⌥⌘P adds one, in the page the keys are in (or the only one open): never to a locked note.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.altKey || event.code !== 'KeyP') return
+      if (!event.metaKey || !event.altKey || event.code !== 'KeyP' || locked) return
       // Only a block you can see: the one under the title steps aside while the details hold it.
       if (!strip.current || strip.current.offsetParent === null) return
       const here = strip.current.closest('.note-pane, [data-note-page], main') ?? null
@@ -215,7 +218,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [locked])
 
   const save = async (key: string, value: Value | null, label = key): Promise<void> => {
     const was = values[key] ?? null
@@ -328,9 +331,9 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     </span>
   )
   return (
-    <div data-property-strip data-in-panel={panel ? '' : undefined} data-properties-open={shut ? undefined : ''} ref={strip}
+    <div data-property-strip data-in-panel={panel ? '' : undefined} data-properties-open={shut ? undefined : ''} ref={strip} inert={locked || undefined} data-locked={locked || undefined}
       className={panel ? 'mb-2 flex flex-col border-b border-border/60 pb-2 text-control' : '@container/props flex flex-col pt-1 pb-5 text-meta'} onMouseDown={(event) => event.stopPropagation()}>
-      {empty ? <div className="flex flex-wrap items-center gap-1">{addButton}{addTagButton}</div> : (
+      {empty ? (locked ? null : <div className="flex flex-wrap items-center gap-1">{addButton}{addTagButton}</div>) : (
         <>
           {panel ? (
             // As the details' other groups head themselves: a chevron, the name, folded by a click.

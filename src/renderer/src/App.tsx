@@ -65,7 +65,8 @@ import { Search } from './components/search'
 import { InboxBinned, InboxZero, useJustCleared } from './components/haligtree/inbox-zero'
 import { keepTyped } from './lib/keep-typed'
 import { notePromoted } from './lib/promote'
-import { noteActions, useOpenNote } from './lib/notes'
+import { lockRow, lockedNotice, noteActions, setNoteLock, useOpenNote } from './lib/notes'
+import { useNoteLocked } from './components/haligtree/page-looks'
 import { askTaskLinks, haligtree, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
 import { markFromBox } from './lib/milestones'
 import { makeListTasks, makeTask, makeTasks, onTodayIn, oneTask, picked, taskName } from './lib/tasks'
@@ -633,7 +634,6 @@ export default function App(): React.JSX.Element {
   // Once, on a first start after Vim stopped being on for everyone: see `settleVim`.
   useEffect(() => (void settleVim(), onVimChange(setVimOn)), [])
 
-  const [locked, setLocked] = useState(false)
 
   // The heading outline down the right edge. Dimmed button means hidden.
   // Remembered, so an outline left open is open on the next launch.
@@ -905,6 +905,15 @@ export default function App(): React.JSX.Element {
   // A capture opened from the list on the right. Edits save to it as they
   // happen; Cmd+Enter puts it down and brings back the box you had.
   const [editing, setEditing] = useState<{ id: string; body: JSONContent } | null>(null)
+  // Read only until unlocked. A kept note's lock is kept with it (lib/notes.ts `setNoteLock`), so it is locked here and
+  // in the main window alike; a draft not yet kept has a lock of its own, for the draft only.
+  const [draftLocked, setDraftLocked] = useState(false)
+  const keptLocked = useNoteLocked(editing ? 'captures' : undefined, editing?.id ?? '')
+  const locked = editing ? keptLocked : draftLocked
+  // The footer's switch: it shows the change itself, so nothing is said.
+  const setLocked = (on: boolean): void => void (editing ? setNoteLock('captures', editing.id, on, { sound: false, said: false }) : setDraftLocked(on))
+  // Typed into while locked: said once, with the way to unlock it.
+  const lockedKey = (): void => lockedNotice(() => void (editing ? setNoteLock('captures', editing.id, false) : (setDraftLocked(false), toast('Note unlocked'))))
   // Another note, or a fresh box: who and where go back out of sight until asked for.
   useEffect(() => (setAskSource(false), setOffersAll(false)), [editing?.id])
   // Closed again whenever a different capture opens or the box is put down.
@@ -1494,8 +1503,8 @@ export default function App(): React.JSX.Element {
   const quietOpen = useRef(false)
   const openCapture = (id: string, travelling = false, quiet = false): void => {
     quietOpen.current = quiet
-    // A lock is for the note it was set on, not the next one.
-    setLocked(false)
+    // A draft's lock is for the draft, not the next note; a kept note's stays with it.
+    setDraftLocked(false)
     if (!travelling) cameBy.current = 0
     // The same one again is not a step back to take.
     if (!travelling) setTrail((now) => (now.stack[now.at] === id ? now : { stack: [...now.stack.slice(0, now.at + 1), id], at: now.at + 1 }))
@@ -1662,7 +1671,7 @@ export default function App(): React.JSX.Element {
     // A small window's note put down (Close note, sent to the Bin, opened in a window of its own): the window goes
     // with it, the note kept where it lives.
     if (SMALL) return void window.close()
-    setLocked(false)
+    setDraftLocked(false)
     if (!travelling) cameBy.current = 0
     if (!travelling) setTrail({ stack: [null], at: 0 })
     if (!keepDraft) localStorage.removeItem('capture-draft')
@@ -2387,7 +2396,8 @@ export default function App(): React.JSX.Element {
             ...(reading ? [] : [{ label: 'Copy as Markdown', hint: 'This note', first: true, keys: '⇧⌘C', run: copyMarkdown }]),
             ...(reading ? [] : [{ label: 'Attach a screenshot', hint: 'The screen as you see it, without quick capture', first: true, keys: '⇧⌘2', cue: null, run: () => setTimeout(() => void attachScreenshot(), 200) }]),
             ...(editing ? [{ label: 'Stick on the desktop', hint: 'This note', cue: null, run: () => stickOnDesktop('capture', editing.id) }] : []),
-            ...(reading ? [] : [{ label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', cue: locked ? 'off' as const : 'on' as const, run: () => (setLocked(!locked), toast(locked ? 'Note unlocked' : 'Note locked: read only', () => setLocked(locked))) },
+            // A kept note's lock is among its own rows (noteActions, below), as in the main window; a draft's is here.
+            ...(reading ? [] : [...(editing ? [] : [lockRow(draftLocked, (on) => (setDraftLocked(on), toast(on ? 'Note locked: read only' : 'Note unlocked', () => setDraftLocked(!on))))]),
             { label: secret ? 'Make it not private' : 'Make it private', hint: 'This note', cue: secret ? 'off' as const : 'on' as const, run: () => {
               const set = (on: boolean): void => {
                 setSecret(on)
@@ -2611,6 +2621,7 @@ export default function App(): React.JSX.Element {
               initial={editing?.body ?? readDraft()}
               pill={pill}
               locked={locked}
+              onLockedKey={lockedKey}
               outline={outline}
               autofocus={!quietOpen.current}
               // Named as its tab and lists name it: a vault note by its own title, not a first line that says something else.
@@ -3138,6 +3149,7 @@ const CapturePrompt = ({
   initial,
   pill = false,
   locked,
+  onLockedKey,
   outline,
   onChange,
   onReady,
@@ -3168,6 +3180,8 @@ const CapturePrompt = ({
   /** The one-line pill: nothing to find in one line, so ⌘F opens no Find bar over it. */
   pill?: boolean
   locked: boolean
+  /** Typed into while locked (haligtree-editor.tsx `onLockedKey`). */
+  onLockedKey: () => void
   outline: boolean
   onChange: (doc: JSONContent, editor: Editor) => void
   onReady: (editor: Editor) => void
@@ -3228,6 +3242,7 @@ const CapturePrompt = ({
         onGone={(gone) => (setEditor((now) => (now === gone ? null : now)), onGone(gone))}
         showSource={false}
         readOnly={locked}
+        onLockedKey={onLockedKey}
 
         // --- the app around it ---
         host={window.api}

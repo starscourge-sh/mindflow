@@ -32,6 +32,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useGroups, type NoteGroup as Group } from '@/lib/groups'
 import { moveToBin } from '@/lib/to-bin'
 import { toast } from './ui'
+import { useNoteLocked } from './page-looks'
+import { refuseLocked } from '@/lib/notes'
 import { TagRow } from './pass'
 import { TagChip } from './tag-icon'
 import { howLong, num, plural } from '../../../../main/dates'
@@ -274,6 +276,8 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   const [pageEditor, setPageEditor] = useState<{ id: string; editor: Editor } | null>(null)
   const caret = useRef<number | null>(null)
   const item = items[at]
+  // Locked (“Lock this note”, kept with it): E does not open it for writing here either.
+  const itemLocked = useNoteLocked(item && item.body === undefined ? (item.type === 'capture' ? 'captures' : 'nuggets') : undefined, item?.id ?? '')
   // Its length, from the editor drawing this page alone: the page before's says nothing of this one.
   const size = useCounts(pageEditor && item && pageEditor.id === item.id ? pageEditor.editor : null)
   // What the composer under the page adds to: the note in front of you. A question's own page takes clues.
@@ -390,6 +394,8 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
     tag: (name: string): void => {
       if (!item) return
       const id = item.id
+      // A tag is written into its words: a locked note says so and keeps them.
+      if (refuseLocked(item.type === 'capture' ? 'captures' : 'nuggets', id, itemLocked)) return
       // A save the page still has waiting goes first, or it would land after the tag and write over it.
       flush()
       void haligtree.passTag(id, name, true).then((doc) => {
@@ -827,7 +833,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
                     shape="document"
                     // The same powers as its page in Pages; locked, words can still be kept.
                     {...(own && shown
-                      ? notePowers({ table: item.type === 'capture' ? 'captures' : 'nuggets', id: item.id, kind: shown.kind ?? item.type, fields: shown.fields, text: shown.label, titled: !!shown.title, created: shown.created, updated: shown.updated, origin: item.type === 'capture' ? { captureId: item.id, from: item.id } : { captureId: shown.captureId, attribution: shown.attribution, from: item.id }, onOpen: (type, id) => (type === 'tag' ? openTag(id) : window.api.openInHome(type, id)), reading: !writing })
+                      ? notePowers({ table: item.type === 'capture' ? 'captures' : 'nuggets', id: item.id, kind: shown.kind ?? item.type, fields: shown.fields, text: shown.label, titled: !!shown.title, created: shown.created, updated: shown.updated, locked: itemLocked, origin: item.type === 'capture' ? { captureId: item.id, from: item.id } : { captureId: shown.captureId, attribution: shown.attribution, from: item.id }, onOpen: (type, id) => (type === 'tag' ? openTag(id) : window.api.openInHome(type, id)), reading: !writing })
                       // A clue is read only: no dock of block tools (headings, lists, align). Left to its default, the
                       // editor's dock sat at the foot of the clue's short box, over its first words, as if words were
                       // picked on open (item 338).

@@ -759,6 +759,12 @@ export interface HaligtreeEditorProps {
    */
   readOnly?: boolean
   /**
+   * The note is read only because the person locked it: a key that would write in it (a letter, ⏎, ⌫) or a paste, with
+   * the note's words picked, calls this, once for a run of tries, and goes nowhere else (a list's ⌫ would otherwise
+   * take the open note to the Bin). Only with `readOnly`.
+   */
+  onLockedKey?: () => void
+  /**
    * Plain words only (presets.tsx PlainField): nothing typed or pasted turns into a list, a heading, a quote or a
    * link, so the words given back are the words typed ("- milk" stays "- milk").
    *
@@ -892,6 +898,7 @@ function Surface({
   onPropertyLine,
   foot,
   readOnly = false,
+  onLockedKey,
   plain = false,
   host,
   shape = "document",
@@ -2162,6 +2169,53 @@ function Surface({
     return () => (back(), dom.removeEventListener("keydown", onKey, true), dom.removeEventListener("blur", back))
   }, [page, editor])
 
+  // A locked note (`onLockedKey`): its words do not take focus, so a key meant for them reaches the window. Heard first,
+  // while the picked words are the note's and nothing else has focus, and kept from the list and the rest (the notice
+  // itself is said once for a run of tries, lib/notes.ts `lockedNotice`). Arrows, ⌘C and the rest still do their part.
+  const lockedNow = useRef(onLockedKey)
+  useLayoutEffect(() => void (lockedNow.current = onLockedKey))
+  const lockSaid = !!onLockedKey && readOnly
+  useEffect(() => {
+    const dom = page
+    if (!dom || !lockSaid) return
+    const inNote = (): boolean => {
+      const active = document.activeElement
+      // A control of its own in focus (a callout's fold, a link in it) keeps its keys.
+      if (active && active !== document.body && active !== dom) return false
+      const at = window.getSelection()?.anchorNode
+      return !!at && dom.contains(at)
+    }
+    const tell = (event: Event): void => {
+      event.preventDefault()
+      event.stopPropagation()
+      lockedNow.current?.()
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.metaKey || event.ctrlKey || event.isComposing || (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Delete" && event.key !== "Enter")) return
+      if (inNote()) tell(event)
+    }
+    const onPaste = (event: ClipboardEvent): void => void (inNote() && tell(event))
+    // Anything carried in from outside (a file from Finder, a picture, words from another app) and let go over the
+    // note, its margin or its foot: no drop place of the page's own on the way (taken here, so the drop comes here),
+    // and refused with the notice. The note's own drags (a block's grip, a sticker) are the pointer's, not these, and
+    // stop on their own on a note that cannot change.
+    const over = (event: DragEvent): boolean => !!wrapperRef.current && event.target instanceof Node && wrapperRef.current.contains(event.target)
+    const onDragOver = (event: DragEvent): void => void (over(event) && (event.preventDefault(), event.stopPropagation()))
+    const onDrop = (event: DragEvent): void => void (over(event) && tell(event))
+    window.addEventListener("keydown", onKey, true)
+    window.addEventListener("paste", onPaste, true)
+    window.addEventListener("dragenter", onDragOver, true)
+    window.addEventListener("dragover", onDragOver, true)
+    window.addEventListener("drop", onDrop, true)
+    return () => {
+      window.removeEventListener("keydown", onKey, true)
+      window.removeEventListener("paste", onPaste, true)
+      window.removeEventListener("dragenter", onDragOver, true)
+      window.removeEventListener("dragover", onDragOver, true)
+      window.removeEventListener("drop", onDrop, true)
+    }
+  }, [page, lockSaid])
+
   // Unmount covers switching notes with a `key`; `pagehide` covers closing the
   // window, which never unmounts anything.
   // `editable` above is read when the editor is built, so a caller that
@@ -2684,8 +2738,9 @@ function Surface({
         <ImageLook editor={editor} />
 
         {shape === "document" && <TableOfContents editor={editor} shown={outline} documentId={documentId} />}
-        <TableControls editor={editor} />
-        {floats && <TableMenu editor={editor} />}
+        {/* A table's grips, its "+" bars and its menu change it: none on a note that cannot be changed. */}
+        {!readOnly && <TableControls editor={editor} />}
+        {floats && !readOnly && <TableMenu editor={editor} />}
 
         {handles && floats && (
           <DragHandle

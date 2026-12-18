@@ -17,7 +17,7 @@ process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
 const c = await sandbox({ width: 1100, height: 760 })
-const { page, h, v, send, both, electron, boxUp, boxAway } = c
+const { page, h, v, send, both, electron, boxUp, boxAway, mainUp } = c
 // The box's line, light and dark, to read by eye beside each other (QA_SHOTS).
 const shot = (name) => (process.env.QA_SHOTS ? both(join(process.env.QA_SHOTS, `box-parity-${name}`), page) : undefined)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
@@ -240,8 +240,8 @@ try {
   check('quick capture: “Quote” from the / menu on an empty line quotes that line, never the thought above it', blocks[0]?.type === 'paragraph' && /progress/.test(blocks[0]?.text ?? '') && blocks.some((one) => one.type === 'blockquote'), JSON.stringify(blocks))
   await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
 
-  // Everyday user: a callout from Obsidian and a drawing in a note in quick capture, then ⌘K “Lock this note” (only quick
-  // capture offers it: in the main window the same words found no command and were kept as a new note, round 14). The
+  // Everyday user: a callout from Obsidian and a drawing in a note in quick capture, then ⌘K “Lock this note” (the main
+  // window's own lock is walked below). The
   // blocks read the lock as they are drawn: the locked note's callout title took typing, its icon still changed, and its
   // drawing stayed open to draw in. Unlocked again, the title types.
   await typed('')
@@ -288,6 +288,88 @@ try {
     await page.locator(`${EDITOR} p`).last().click().catch(() => {})
     await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace'); await page.waitForTimeout(300)
     if (await page.evaluate((sel) => { const ed = document.querySelector(sel); return !!ed && !ed.textContent.trim() && !ed.querySelector('.tiptap-callout, .tiptap-excalidraw') }, EDITOR)) break
+  }
+
+  // Everyday user, the lock in the main window too (the owner, 18 Dec: "add the lock to the main window too"): a note
+  // kept from the box, opened in the main window from ⌘K, locked from its ⋯ menu. Typing there changes nothing and says
+  // so once, with “Unlock”; the note opened in quick capture's Inbox is still locked (the lock is kept with the note);
+  // unlocked from ⌘K there, back in the main window it types again. Before, only quick capture had a lock, and it was
+  // forgotten as soon as another note opened.
+  {
+    const WORDS = 'Ferns unfurl in a spiral'
+    await typed(WORDS)
+    await page.keyboard.press('Meta+Enter'); await page.waitForTimeout(1500)
+    const kept = (await h.evaluate((w) => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').trim() === w)), WORDS)) ?? null
+    await boxAway(); await mainUp(); await h.keyboard.press('Escape')
+    await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
+    await h.keyboard.type('Ferns unfurl', { delay: 25 }); await h.waitForTimeout(900)
+    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Ferns unfurl' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(2000)
+    const NOTE = `[data-pane-front] [data-open="${kept?.id}"]`
+    const words = () => h.evaluate((sel) => document.querySelector(`${sel} .tiptap.ProseMirror`)?.textContent?.trim() ?? null, NOTE)
+    const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
+    // Its ⋯, “Lock this note” in its Edit group.
+    await h.locator(`${NOTE} [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(600)
+    const lockLine = h.locator('[role="menuitem"][data-menu-line="Lock this note"]').first()
+    const offered = await lockLine.isVisible().catch(() => false)
+    await lockLine.click({ timeout: 2000 }).catch(() => h.keyboard.press('Escape')); await h.waitForTimeout(1200)
+    const sign = await h.locator(`${NOTE} [data-note-head] [data-note-lock]`).first().isVisible().catch(() => false)
+    const signCursor = sign ? await h.locator(`${NOTE} [data-note-lock]`).first().evaluate((one) => getComputedStyle(one).cursor) : null
+    // A word typed into it, as a person who forgot it was locked.
+    const before = await words()
+    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('Meta+ArrowRight')
+    await h.keyboard.type(' nope', { delay: 40 }); await h.waitForTimeout(800)
+    const after = await words()
+    const told = await notice()
+    const stored = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.label ?? ''
+    check('main window: “Lock this note” in the open note\'s ⋯; locked, the lock shows by its tools (the hand on it), a word typed changes nothing, kept or shown, and one notice says “This note is locked” with “Unlock”',
+      !!kept && offered && sign && signCursor === 'pointer' && before === WORDS && after === WORDS && stored.trim() === WORDS && told.length === 1 && told[0].unlock,
+      JSON.stringify({ kept: kept?.id, offered, sign, signCursor, before, after, stored, told }))
+    // A picture from Finder let go over the locked note (the drop a person makes without thinking): refused, nothing
+    // put in its words, and the notice says why. Once the typing's notice has gone (capped at 10 s), so the one after
+    // the drop is the drop's own.
+    for (let i = 0; i < 40 && (await notice()).length; i++) await h.waitForTimeout(250)
+    await h.waitForTimeout(300)
+    const dropped = await h.evaluate((sel) => {
+      const at = document.querySelector(`${sel} .tiptap.ProseMirror p`)
+      if (!at) return null
+      const dt = new DataTransfer()
+      dt.items.add(new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'leaf.png', { type: 'image/png' }))
+      const box = at.getBoundingClientRect()
+      const how = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: box.left + 10, clientY: box.top + box.height / 2 }
+      at.dispatchEvent(new DragEvent('dragenter', how)); at.dispatchEvent(new DragEvent('dragover', how))
+      const drop = new DragEvent('drop', how)
+      at.dispatchEvent(drop)
+      return { refused: drop.defaultPrevented }
+    }, NOTE)
+    await h.waitForTimeout(1200)
+    const afterDrop = await h.evaluate((sel) => ({ words: document.querySelector(`${sel} .tiptap.ProseMirror`)?.textContent?.trim() ?? null, pictures: document.querySelectorAll(`${sel} .tiptap.ProseMirror img`).length }), NOTE)
+    const toldDrop = await notice()
+    const storedDrop = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.body ?? '')
+    check('main window: a picture dropped on the locked note is refused: nothing put in it, kept or shown, and “This note is locked” says why',
+      !!dropped?.refused && afterDrop.words === WORDS && afterDrop.pictures === 0 && !storedDrop.includes('"image"') && toldDrop.length === 1,
+      JSON.stringify({ dropped, afterDrop, toldDrop }))
+    await shot('locked-main')
+    // The same note in quick capture: its Inbox row clicked; still read only there, and ⌘K offers “Unlock this note”.
+    await boxUp(); await page.waitForTimeout(500)
+    await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+1'); await page.waitForTimeout(900)
+    await page.locator(`[data-box-tab="inbox"] [data-row][data-id="${kept?.id}"]`).first().click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1500)
+    const boxLocked = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)
+    const boxWords = await page.evaluate((sel) => document.querySelector(sel)?.textContent?.trim() ?? null, EDITOR)
+    const freed = await command('Unlock this note')
+    await page.waitForTimeout(600)
+    const boxOpen = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)
+    check('quick capture: the note locked in the main window opens there locked too; ⌘K there unlocks it',
+      boxWords === WORDS && boxLocked === 'false' && freed && boxOpen === 'true', JSON.stringify({ boxWords, boxLocked, freed, boxOpen }))
+    // Back in the main window: the sign is gone and the words take typing again, kept.
+    await boxAway(); await mainUp(); await h.waitForTimeout(1200)
+    const signGone = !(await h.locator(`${NOTE} [data-note-lock]`).first().isVisible().catch(() => false))
+    await h.locator(`${NOTE} .tiptap.ProseMirror p`).first().click({ timeout: 3000 }).catch(() => {}); await h.keyboard.press('Meta+ArrowRight')
+    await h.keyboard.type(' again', { delay: 40 }); await h.waitForTimeout(2000)
+    const typedAgain = await words()
+    const keptAgain = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.label ?? ''
+    check('main window: unlocked in quick capture, the note here loses its lock sign and types again, kept',
+      signGone && typedAgain === `${WORDS} again` && keptAgain.trim() === `${WORDS} again`, JSON.stringify({ signGone, typedAgain, keptAgain }))
+    await boxUp()
   }
 
   // 7. ">place" decides what a capture becomes, and saving it plays one sound, the one for where it went (the owner,

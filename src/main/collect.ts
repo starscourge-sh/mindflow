@@ -2,7 +2,7 @@ import { BrowserWindow, ClipboardItem, ipcMain, nativeImage, type WebContents } 
 import { execFile } from 'child_process'
 import { createHash } from 'crypto'
 import { pasteboard, whenWritten } from './pasteboard'
-import { addToNote, collectNote, noteNow, putNoteBack } from './captures'
+import { addToNote, collectNote, lockedNote, noteNow, putNoteBack } from './captures'
 import { clock, dayMonth } from './dates'
 
 /**
@@ -240,6 +240,8 @@ async function keep(copied: Copied): Promise<void> {
   landed = { key, at: Date.now() }
   const blocks = await blocksOf(copied)
   if (!blocks || !now) return
+  // The note was locked while collecting: it takes nothing more, so collecting stops and says why.
+  if (lockedNote('captures', now.id)) return void stop(undefined, true)
   // The note was deleted while collecting: nothing to collect into, so it stops.
   const wrote = addToNote(now.id, blocks)
   if (wrote === null) return void stop()
@@ -337,7 +339,7 @@ export function startCollect(into?: string): Collecting | null {
 }
 
 /** What a stop leaves, for its notice: the note, how many copies went in, and whether the note was kept. */
-export type Stopped = Collecting & { kept: boolean }
+export type Stopped = Collecting & { kept: boolean; /** Stopped because the note was locked. */ locked?: boolean }
 /** Kept for Undo: the words each note had before collecting began. */
 const undoable = new Map<string, { before: string | null; made: boolean; after: string | null }>()
 
@@ -345,7 +347,7 @@ const undoable = new Map<string, { before: string | null; made: boolean; after: 
  * Stop collecting. A note made for it that took no copies is not kept. Said (its notice, with Undo) by the window
  * that asked, else the one in front, else the main window.
  */
-export function stop(asker?: WebContents): Stopped | null {
+export function stop(asker?: WebContents, locked = false): Stopped | null {
   clearInterval(look)
   look = undefined
   const was = now
@@ -356,7 +358,7 @@ export function stop(asker?: WebContents): Stopped | null {
   const left = !kept && !putNoteBack(was.id, null, true, was.after)
   if (kept || left) undoable.set(was.id, { before: was.before, made: was.made, after: was.after })
   tell()
-  const stopped: Stopped = { id: was.id, title: was.title, count: was.count, made: was.made, kept }
+  const stopped: Stopped = { id: was.id, title: was.title, count: was.count, made: was.made, kept, ...(locked ? { locked } : {}) }
   const to = asker && !asker.isDestroyed() ? asker : speaker()
   to?.send('collect:stopped', stopped)
   return stopped

@@ -157,8 +157,10 @@ window.addEventListener('haligtree:collect-cue', () => cue('collect-item'))
 
 // Stopped: what was kept, with Open and Undo, said by the one window main chose.
 window.addEventListener('haligtree:collect-stopped', (event) => {
-  const done = (event as CustomEvent<Collecting & { kept: boolean }>).detail
+  const done = (event as CustomEvent<Collecting & { kept: boolean; locked?: boolean }>).detail
   if (!done) return
+  // Locked while collecting: it took nothing more, and says so (the copies before the lock stay in it).
+  if (done.locked) return toast(`“${done.title}” was locked, so collecting stopped`, undefined, 'info', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', done.id) })
   if (!done.kept) return toast('Nothing copied, so no note was kept', undefined, 'info')
   if (!done.count) return toast(`Nothing copied into “${done.title}”`, undefined, 'info')
   // Written in since the copies came, the note is left as it is: its words are never taken back with the copies.

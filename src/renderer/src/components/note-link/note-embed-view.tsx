@@ -15,6 +15,7 @@ import { Orb } from "@/components/haligtree/orb"
 import { toast } from "@/components/haligtree/ui"
 import { quoted } from '../../../../main/clip'
 import { useEditable } from "@/lib/editable"
+import { useNoteLocked } from "@/components/haligtree/page-looks"
 
 /**
  * The notes already open around this one, outermost first: a note shown in
@@ -52,6 +53,8 @@ export function EmbeddedNote({ link, label, onUnembed, powers = false, reading =
 }): React.JSX.Element {
   const around = useContext(Around)
   const { table, id } = partsOf(link)
+  // Its own lock (“Lock this note”, kept with it): written here is written there, so locked there is read only here.
+  const locked = useNoteLocked(table, id)
   const [note, setNote] = useState<{ body: unknown; title: string; powers: Omit<Powers, "onOpen"> } | null | undefined>(undefined)
   // Its words put in whole by the book (two notes joined, and that taken back): read again (the one loader meanwhile), its editor made anew.
   const [rev, setRev] = useState(0)
@@ -112,8 +115,8 @@ export function EmbeddedNote({ link, label, onUnembed, powers = false, reading =
               findNotes={findCaptures}
               findHeadings={findHeadings}
               onOpenNote={(to) => openNote(to)}
-              readOnly={reading}
-              {...(powers ? notePowers({ ...note.powers, reading, onOpen: (type, at) => (onLeave?.(), window.api.openInHome(type, at)) }) : {})}
+              readOnly={reading || locked}
+              {...(powers ? notePowers({ ...note.powers, reading, locked, onOpen: (type, at) => (onLeave?.(), window.api.openInHome(type, at)) }) : {})}
               onReady={words.ready}
               onChange={words.save}
             />
@@ -159,6 +162,8 @@ function EmbeddedLine({ link, block, label, onUnsync, onRemove, reading = false 
   onRemove?: () => void
 }): React.JSX.Element {
   const { table, id } = partsOf(link)
+  // The line's own note locked (“Lock this note”): its words read only here too.
+  const locked = useNoteLocked(table, id)
   const [note, setNote] = useState<{ title: string; line: JSONContent | null } | null | undefined>(undefined)
   const editor = useRef<Editor | null>(null)
   const shown = useRef("")
@@ -233,7 +238,7 @@ function EmbeddedLine({ link, block, label, onUnsync, onRemove, reading = false 
             findNotes={findCaptures}
             findHeadings={findHeadings}
             onOpenNote={(to) => openNote(to)}
-            readOnly={reading}
+            readOnly={reading || locked}
             onGone={(gone) => void (editor.current === gone && (editor.current = null))}
             onReady={(ready) => void ((editor.current = ready), (shown.current = JSON.stringify(note.line?.content ?? [])))}
             onChange={save}

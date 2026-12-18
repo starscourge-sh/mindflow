@@ -52,6 +52,7 @@ import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
 import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
+import { useNoteLocked } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -74,7 +75,8 @@ import { NoteSize } from '@/components/count/note-size'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, notes, pinMany, privateMany, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { lockedIn } from '@/lib/page-look-keys'
 import { actsOn, keepLines, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
@@ -1112,6 +1114,7 @@ export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], tu
         folder: () => askFolder(things),
         kind: item.tier === 'nugget' ? () => void changeKind('nuggets', item.id, item.kind) : undefined,
         private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
+        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) },
         archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
       }),
       ...keep
@@ -1141,6 +1144,11 @@ export function ItemDetail(props: { item: ItemFull; onOpen?: (type: string, id: 
 function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode; board?: BoardPlace }): React.JSX.Element {
   // What is around its words (who links to it, its map, the notes like it) comes the frame after them.
   const later = useAfterFirstPaint()
+  // Locked (“Lock this note”, kept with it): its words read only.
+  const locked = useNoteLocked('nuggets', item.id)
+  // Its question and where it came from are the note's too: locked, they say so and take no change.
+  const refused = (): boolean => refuseLocked('nuggets', item.id, locked)
+  const lockedKeys = (event: React.KeyboardEvent): void => void (writesKey(event) && (event.preventDefault(), refused()))
   // A card whose words start with its who (a deck's "Artist?" card answers "Max Ernst") does not say the name again in the margin; "Open Max Ernst's page" stays under it.
   const leadIsWho = typeof item.body === 'string' && !!item.attribution?.trim() && item.body.split('\n').find((line) => line.trim())?.trim() === item.attribution.trim()
   const [prompt, setPrompt] = useState(item.prompt ?? '')
@@ -1230,6 +1238,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // item of a list says what blanking it teaches (lib/blanks.ts).
   const [blankNotes, setBlankNotes] = useState<string[]>([])
   const cloze = (): void => {
+    if (refused()) return
     const view = editor.current
     const { from, to } = view?.state.selection ?? { from: 0, to: 0 }
     const words = view?.state.doc.textBetween(from, to).trim()
@@ -1350,7 +1359,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           backToTop
           // A new page with no name starts in its words: its first line is its name.
           // A tag opens its page: everything carrying it.
-          {...notePowers({ table: 'nuggets', id: item.id, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
+          {...notePowers({ table: 'nuggets', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
           caretOnOpen
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
@@ -1365,7 +1374,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             {/* Why it was kept, a line of your own: what the Feed brings back with it. */}
             {/* No question yet: the way into Review, said once under the words. */}
             {/* Offered on the day it was kept only: after that, it is not asked again. */}
-            {item.tier === 'nugget' && !prompt && !item.supersededBy && recallOffered(item.createdAt) && (
+            {item.tier === 'nugget' && !prompt && !item.supersededBy && !locked && recallOffered(item.createdAt) && (
               <AskLine onAsk={(question) => {
                 setPrompt(question)
                 chime('promote')
@@ -1477,6 +1486,9 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             onBlur={savePrompt}
+            readOnly={locked}
+            onKeyDown={locked ? lockedKeys : undefined}
+            onPaste={locked ? (event) => (event.preventDefault(), refused()) : undefined}
             rows={3}
             placeholder="A question this answers"
             data-ghost-field={prompt ? undefined : ""}
@@ -1489,7 +1501,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           </Tip>
           {prompt.includes(BLANK) && editor.current && (
             <BlankPanel key={prompt} id={item.id} prompt={prompt} text={editor.current.getText()} body={editor.current.getJSON()} notes={blankNotes}
-              onPrompt={(next) => (setPrompt(next), void haligtree.saveItem(item.id, { prompt: next }))} />
+              onPrompt={(next) => void (refused() || (setPrompt(next), void haligtree.saveItem(item.id, { prompt: next })))} />
           )}
           {item.dueAt && <Prop icon={Calendar}>Next review {whenInLine(item.dueAt, false)}</Prop>}
           {!!item.reviewed && <div className="px-2 py-1.5 text-muted-foreground"><ReviewHistory id={item.id} /></div>}
@@ -1549,7 +1561,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
         </Island>
         <Island compact title="Where it came from" filled={!!(item.attribution?.trim() || item.medium?.trim() || pdf)}>
           {/* Who said it opens their page in Sources; the pencil turns it into its field. */}
-          <SourceRow icon={Quote} name="source" editing={editingWho} setEditing={setEditingWho}
+          <SourceRow icon={Quote} name="source" editing={editingWho} setEditing={(on) => void ((on && refused()) || setEditingWho(on))}
             label={item.attribution?.trim() ?? ''} tip="Open their page in Sources"
             open={() => (chime('page'), openSource('attribution', item.attribution ?? ''))}>
             {/* Asked the way its kind asks it (Who said it, Who made it), with the names used before offered. */}
@@ -1557,7 +1569,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
               placeholder={asksFor(item.kind as CaptureType, item.title).who ?? 'Who, or where from'}
               className="min-w-0 flex-1 bg-transparent text-control outline-none placeholder:text-muted-foreground"
               onChange={setSource}
-              onKeyDown={leaveOnKeys(() => setSource(item.attribution ?? ''))}
+              readOnly={locked}
+              onKeyDown={locked ? lockedKeys : leaveOnKeys(() => setSource(item.attribution ?? ''))}
               onBlur={() => {
                 setEditingWho(false)
                 if (escaped.current) return void (escaped.current = false)
@@ -1566,7 +1579,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
                 if (next !== (item.attribution ?? null)) void haligtree.saveItem(item.id, { attribution: next }).then(() => chime('noted')) }} />
           </SourceRow>
           {/* Where it came from (a book, a site): a PDF opens at its page (⌥ beside this one), with its pages previewed on hover; any other source opens its page in Sources. */}
-          <SourceRow icon={BookOpen} name="where" editing={editingWhere} setEditing={setEditingWhere}
+          <SourceRow icon={BookOpen} name="where" editing={editingWhere} setEditing={(on) => void ((on && refused()) || setEditingWhere(on))}
             label={pdf ? `${bookOf(item.medium) || pdf.name.replace(/\.pdf$/i, '')}, p. ${pdf.page}` : item.medium?.trim() ?? ''}
             tip={pdf ? `Open it at p. ${pdf.page}. ⌥-click opens it beside this` : 'Open its page in Sources'}
             peek={pdf ?? undefined}
@@ -1575,7 +1588,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
               placeholder={asksFor(item.kind as CaptureType, item.title).where ?? 'Where from'}
               className="min-w-0 flex-1 bg-transparent text-control outline-none placeholder:text-muted-foreground"
               onChange={setWhere}
-              onKeyDown={leaveOnKeys(() => setWhere(item.medium ?? ''))}
+              readOnly={locked}
+              onKeyDown={locked ? lockedKeys : leaveOnKeys(() => setWhere(item.medium ?? ''))}
               onBlur={() => { setEditingWhere(false); if (escaped.current) return void (escaped.current = false); const next = where.trim() || null; if (next !== (item.medium ?? null)) void haligtree.saveItem(item.id, { medium: next }).then(() => chime('noted')) }} />
           </SourceRow>
         </Island>

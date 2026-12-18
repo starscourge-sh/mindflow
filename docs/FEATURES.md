@@ -212,7 +212,7 @@ Haligtree outside its own window.
 | Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it: one switch for every window. | Before you share your screen, turn on “Hide from recordings” in Settings, or from ⌘K. |  |  | wired |
 | Safe mode `safe` | One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder. | Press ⌥⌘S, and again to come back. | ⌥⌘S |  | wired |
 | The bubble in the notch `notch` | On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. | Start a focus session on a Mac with a notch. |  |  | wired |
-| Lock a note `lock` | Lock the note open in quick capture as read only, so a stray key cannot change it. | In quick capture, open the gear menu at the top right and choose “Lock”. |  |  | wired |
+| Lock a note `lock` | Lock a note as read only, so a stray key cannot change it. The lock is kept with the note, so it stays locked in every window until unlocked; typing into it says “This note is locked”, with “Unlock”. | In the main window, the note's ⋯ menu › “Lock this note”, or ⌘K; a lock by the note's tools unlocks it. In quick capture, ⌘K or the gear menu's “Lock”. |  |  | wired |
 | One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
 | What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
 
