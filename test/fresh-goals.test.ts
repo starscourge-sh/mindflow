@@ -56,9 +56,18 @@ test('a book that started fresh before projects were archived: its old projects 
   add.run('before', 'projects', 'From before', FRESH, FRESH)
   add.run('new', 'projects', 'Garden', '2026-12-18T10:00:00Z', null)
   add.run('thesis', 'folders', 'Thesis', '2026-10-25T13:00:00Z', null)
+  db.prepare("update settings set value = ? where key = 'startFresh'").run(JSON.stringify({ at: FRESH, project: 'before' }))
+  db.exec("create table tasks (id text primary key, status text, project_id text, step_of text, due_at text, priority integer default 0, recurrence text, deadline_at text, plan_for text, completed_at text)")
+  const task = db.prepare("insert into tasks (id, status, project_id, completed_at) values (?, ?, ?, ?)")
+  task.run('loose-done', 'done', null, '2026-12-10T09:00:00Z')
+  task.run('done-after', 'done', null, '2026-12-18T11:00:00Z')
+  task.run('open-new', 'open', null, null)
   const away = () => (db.prepare("select id from note_groups where archived_at is not null order by id").all() as { id: string }[]).map((one) => one.id)
   assert.equal(archiveProjectsLeft(db, '2026-12-18T15:30:00Z'), 2)
   assert.deepEqual(away(), ['before', 'health', 'work'])
+  // Finished before it in no project: into "From before", done; one finished after, and an open one, stay.
+  assert.deepEqual(Object.fromEntries((db.prepare('select id, project_id from tasks order by id').all() as { id: string; project_id: string | null }[]).map((one) => [one.id, one.project_id])),
+    { 'done-after': null, 'loose-done': 'before', 'open-new': null })
   // The person brings "work" back: the next start leaves it in sight.
   db.prepare("update note_groups set archived_at = null where id = 'work'").run()
   assert.equal(archiveProjectsLeft(db, '2026-12-19T08:00:00Z'), 0)

@@ -195,8 +195,10 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     }
     // Every open task: on hold, in "From before" (archived), where it was kept for when it comes back.
     const open = db.prepare(`select id, project_id as project, task_group as 'group', held_at as held from tasks where status = 'open' and not ${LIGHT}`).all() as { id: string; project: string | null; group: string | null; held: string | null }[]
+    // Finished tasks in no project, too: they stood in Tasks' “All” › Done after Start fresh. Into "From before", done.
+    const doneLoose = (db.prepare(`select id from tasks where status = 'done' and project_id is null and not ${LIGHT}`).all() as { id: string }[]).map((one) => one.id)
     let project = said?.project && db.prepare("select 1 from note_groups where id = ? and list = 'projects'").get(said.project) ? said.project : null
-    if (open.length && !project) {
+    if ((open.length || doneLoose.length) && !project) {
       project = randomUUID()
       db.prepare("insert into note_groups (id, list, name, parent_id, folder, starred, created_at, archived_at) values (?, 'projects', 'From before', null, 1, 0, ?, ?)").run(project, at, at)
       place('projects', project)
@@ -210,6 +212,11 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       record.run('task', one.id, JSON.stringify({ project: one.project, group: one.group, held: one.held }), at)
       db.prepare('update tasks set project_id = ?, task_group = null, held_at = coalesce(held_at, ?) where id = ?').run(project, at, one.id)
       for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
+      away++
+    }
+    for (const id of doneLoose) {
+      record.run('task', id, JSON.stringify({ project: null, group: null, held: null }), at)
+      db.prepare('update tasks set project_id = ? where id = ?').run(project, id)
       away++
     }
     // Every project, done tasks and all: archived where it stands, under Projects' “Archived” (the owner, 18 Dec, "work"

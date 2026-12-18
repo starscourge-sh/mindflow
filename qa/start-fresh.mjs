@@ -375,6 +375,10 @@ try {
     // Projects too: every project, done tasks and all, under “Archived”, so the page shows its example (the owner, 18 Dec,
     // "work" with "3 in Maybe" and 11 done after Start fresh: "not going all the way").
     await check('Projects shows no project of the old book, only its example', examples.includes('projects'), `examples: ${examples.join(', ')}; not empty: ${passed.join(', ')}`)
+    // Nor their finished tasks: All's “Done” listed every old project's done tasks, and those in no project.
+    await c.go('alltasks'); await wait(900)
+    const done = await h.locator('[data-done-fold]').filter({ visible: true }).count()
+    await check('Tasks’ “All” has no “Done” of the old book', done === 0, `${done} Done headings: "${await h.locator('[data-done-fold]').first().textContent().catch(() => '')}"`)
   }
   // A page's main action is filled, as Calendar's “New event” is, never one more outlined button in a row of them (the
   // owner, 18 Dec, Review's “Make a card” beside “Add many at once”: "isnt the call to action suppose to look different here").

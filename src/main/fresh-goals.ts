@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { LIGHT } from './light-subtask.ts'
 
 /** What Start fresh put away, each with where it was (start-fresh.ts). */
 export const AWAY = 'fresh_away'
@@ -56,12 +57,20 @@ export function archiveProjectsLeft(db: DatabaseSync, now: string): number {
   if (typeof at !== 'string' || read(db, 'freshProjects') === at) return 0
   db.exec(`create table if not exists ${AWAY} (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id))`)
   const ids = (db.prepare("select id from note_groups where list = 'projects' and archived_at is null and created_at < ?").all(at) as { id: string }[]).map((one) => one.id)
+  // Tasks finished before it in no project go into its "From before" (archived), done, as Start fresh now puts them.
+  const before = (read(db, 'startFresh') as { project?: unknown } | null)?.project
+  const into = typeof before === 'string' && db.prepare("select 1 from note_groups where id = ? and list = 'projects'").get(before) ? before : null
+  const done = into ? (db.prepare(`select id from tasks where status = 'done' and project_id is null and not ${LIGHT} and completed_at < ?`).all(at) as { id: string }[]).map((one) => one.id) : []
   const own = !db.isTransaction
   if (own) db.exec('begin')
   try {
     for (const id of ids) {
       db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values ('project', ?, '{}', ?)`).run(id, now)
       db.prepare('update note_groups set archived_at = ? where id = ?').run(now, id)
+    }
+    for (const id of done) {
+      db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values ('task', ?, ?, ?)`).run(id, JSON.stringify({ project: null, group: null, held: null }), now)
+      db.prepare('update tasks set project_id = ? where id = ?').run(into, id)
     }
     db.prepare("insert or replace into settings (key, value) values ('freshProjects', ?)").run(JSON.stringify(at))
     if (own) db.exec('commit')

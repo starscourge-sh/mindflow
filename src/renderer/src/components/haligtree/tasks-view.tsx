@@ -1198,11 +1198,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const listsHidden = mode === 'alltasks' && !project
   const day = useToday()
   const every = useMemo(() => (listsHidden || showHidden || unloaded(everyOne) ? everyOne : everyOne.filter((task) => !snoozed(task))), [everyOne, listsHidden, showHidden, day]) // eslint-disable-line react-hooks/exhaustive-deps
-  const real = useMemo(() => (keep && !unloaded(every) ? every.filter(keep) : every), [every, keep])
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
   const taskGroups = useTaskGroups()
   const taskSections = useTaskSections()
   const allProjects = useProjects()
+  // Outside a project's own page, an archived project's tasks are put away with it: All's “Done” listed every old
+  // project's finished tasks after Start fresh archived them (the owner, 18 Dec: "not going all the way").
+  const away = useMemo(() => new Set(allProjects.filter((one) => one.archived).map((one) => one.id)), [allProjects])
+  const real = useMemo(() => (unloaded(every) ? every : every.filter((task) => (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))), [every, keep, project, away])
   const projectOwn = allProjects.find((one) => one.id === project)
   // Its sub-projects, said by its empty page ("1 sub-project above"), where its own list is empty.
   const projectSubs = project ? allProjects.filter((one) => one.parent === project && !one.archived).length : 0
