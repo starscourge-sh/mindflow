@@ -3,6 +3,7 @@ import { database } from './captures'
 import { dayjs, dayKey } from './dates'
 import { bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
+import { tagsBeside } from './property-tags'
 import { gate, plain } from './haligtree'
 import { ask } from './reader'
 import { keyIds } from './book-feed'
@@ -390,11 +391,11 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // feed no digest; its notes, words, hours and reviews count for nothing (the owner, 18 Dec: "ive just started afresh...?").
   const from = sinceFresh(db, asked)
   const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
-  const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
-    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
-  const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at,
+  const notes = db.prepare(`select id, title, body, kind, private, captured_at as at, fields from captures
+    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string; fields: string | null }[]
+  const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at, fields,
       coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
-    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
+    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; fields: string | null; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
   const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join nuggets n on n.id = g.item_id
     where g.author = 'user' and n.binned_at is null and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
@@ -465,7 +466,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const tagCounts = new Map<string, number>()
   // The notes each tag is on, for a picture of its own (the digest's tag stamp prints one of them).
   const tagNotes = new Map<string, string[]>()
-  for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`)) {
+  for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsBeside(tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`), one.fields)) {
     tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
     ;(tagNotes.get(tag) ?? tagNotes.set(tag, []).get(tag)!).push(one.id)
   }

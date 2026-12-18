@@ -17,6 +17,7 @@
 // draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
 // Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
 // and found going on, a lower-case note named in lower case, “was” under it, “Rename all N” and one Undo for the lot.
+// Tags: a note's offered tag taken with “Add the tag” goes in its Properties, never its words; its page lists it; ✕ takes it off.
 // The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
 // notification so i know its ready"): out on Home on Sunday, and said in a notification (under test only asked for:
 // wrap:told); opened from Home, it has Hal AI's read of the week, set apart as Hal AI's; Settings' "Hal AI's read, in
@@ -1637,6 +1638,41 @@ try {
     const notes = shownRows.filter((one) => one.id in undone)
     const stuck = notes.filter((one) => undone[one.id] !== one.was.trim())
     check('…and one Undo puts every name back', notes.length > 0 && !stuck.length, JSON.stringify({ notes: notes.length, stuck: stuck.slice(0, 3).map((one) => ({ was: one.was.slice(0, 40), now: undone[one.id]?.slice(0, 40) })) }))
+  })
+  // ---- An everyday user takes the tag a note is offered: it goes in the note's Properties and nowhere else (the owner, 18
+  // Dec, of “Add the tag” leaving a new last line "#ideas": "why not just add to properities?"). The words stay as
+  // typed, the Tags row shows it, the tag's page lists the note, and ✕ on its chip takes it off again.
+  await chapter('Tags', async () => {
+    await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
+    await h.keyboard.type('Garden ideas', { delay: 4 }); await h.keyboard.press('Enter')
+    await h.keyboard.type('Raised beds along the fence, and a bench under the pear tree.', { delay: 4 })
+    const words = () => h.evaluate(() => [...document.querySelectorAll('[data-page] .ProseMirror')].sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0]?.innerText.trim() ?? '')
+    // Hal AI's stand-in picks #ideas, the book's own tag the words hold. Any other offer asked first is put away, as a person would.
+    const seen = []
+    for (let i = 0; i < 4 && !(await h.locator('[data-note-offer="tag"]').count()); i++) {
+      const other = await h.waitForSelector('[data-note-offer]', { timeout: 9000 }).then((one) => one.getAttribute('data-note-offer'), () => null)
+      if (!other || other === 'tag') continue
+      seen.push(other)
+      await h.locator('[data-note-offer] [data-offer-away]').first().click().catch(() => {}); await wait(1500)
+    }
+    const offer = h.locator('[data-note-offer="tag"]').first()
+    const offered = (await offer.innerText().catch(() => '')).replace(/\s+/g, ' ')
+    check('Tags: a note about garden ideas is offered #ideas', /#ideas/.test(offered), JSON.stringify({ offered, seen }))
+    const before = await words()
+    await offer.locator('[data-offer-action="tag"]').click(); await wait(1500)
+    const after = await words()
+    const chip = h.locator('[data-tag-chip="ideas"]').first()
+    check('…“Add the tag”: the Tags row shows #ideas', (await chip.count()) > 0 && (await chip.isVisible()))
+    check('…and the note\'s words are as typed, with no "#ideas" line added', after === before && !after.includes('#ideas'), JSON.stringify({ before, after }))
+    const id = await h.evaluate(async () => (await window.api.haligtree('items', 'article')).find((one) => (one.title ?? '').trim() === 'Garden ideas')?.id ?? null)
+    const listed = async () => JSON.stringify(await h.evaluate(() => window.api.haligtree('tag', 'ideas'))).includes(String(id))
+    await chip.locator('[data-tag-open="ideas"]').click(); await wait(1800)
+    const page = await h.locator('[data-tag-page]').first().innerText().catch(() => '')
+    check('…its chip opens #ideas\' page, which lists the note', !!id && page.includes('Garden ideas') && (await listed()), JSON.stringify({ id, onPage: page.includes('Garden ideas') }))
+    await h.keyboard.press('Meta+['); await wait(1500)
+    await h.locator('[data-tag-chip="ideas"] button[aria-label="Remove #ideas"]').first().click(); await wait(1500)
+    const left = await h.locator('[data-tag-chip="ideas"]').count()
+    check('…✕ on the chip takes #ideas off: gone from the row and from the tag\'s page, the words untouched', !left && !(await listed()) && (await words()) === before, JSON.stringify({ left }))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

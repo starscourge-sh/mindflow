@@ -44,7 +44,7 @@ import { addressInWords, nameInWords } from './page-address'
 import { retireKinds, tagged as hasTag } from './kinds'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
-import { cleanTag, keptWith, tagsKept } from './property-tags'
+import { TAGS_KEY, cleanTag, isTagsName, keptWith, tagsBeside, tagsKept } from './property-tags'
 import { defineWord } from './wordnet'
 import { startMcp, stopMcp } from './mcp-server'
 import { layoutBook, type ExportPreview } from './premium-export'
@@ -2766,15 +2766,15 @@ export function registerHaligtree(): void {
       return { type, id, title: one.name, kind: 'practice', body: one.note ?? null, private: false, madeAt: one.madeAt, binnedAt: one.binnedAt, attribution: null, tags: tagsIn(one.name), facts }
     }
     const row = (type === 'capture'
-      ? db.prepare(`select ${LABEL} as title, kind, body, private, captured_at as madeAt, exited_at as binnedAt, attribution from captures where id = ?`).get(id)
+      ? db.prepare(`select ${LABEL} as title, kind, body, private, captured_at as madeAt, exited_at as binnedAt, attribution, fields from captures where id = ?`).get(id)
       : type === 'task'
-        ? db.prepare("select title, 'todo' as kind, notes as body, 0 as private, created_at as madeAt, completed_at as binnedAt, null as attribution from tasks where id = ?").get(id)
-        : db.prepare("select gem_name(title, body) as title, kind, body, private, created_at as madeAt, binned_at as binnedAt, attribution from nuggets where id = ?").get(id)) as
-      { title: string; kind: string; body: string | null; private: number; madeAt: string; binnedAt: string | null; attribution: string | null } | undefined
+        ? db.prepare("select title, 'todo' as kind, notes as body, 0 as private, created_at as madeAt, completed_at as binnedAt, null as attribution, null as fields from tasks where id = ?").get(id)
+        : db.prepare("select gem_name(title, body) as title, kind, body, private, created_at as madeAt, binned_at as binnedAt, attribution, fields from nuggets where id = ?").get(id)) as
+      { title: string; kind: string; body: string | null; private: number; madeAt: string; binnedAt: string | null; attribution: string | null; fields: string | null } | undefined
     if (!row) return null
     let doc: unknown = row.body
     try { doc = JSON.parse(row.body ?? 'null') } catch { /* Markdown, as it is */ }
-    return { type, id, title: row.title ?? '', kind: row.kind, body: doc, private: !!row.private, madeAt: row.madeAt, binnedAt: row.binnedAt, attribution: row.attribution, tags: tagsIn(`${row.title ?? ''} ${plain(doc)}`), facts }
+    return { type, id, title: row.title ?? '', kind: row.kind, body: doc, private: !!row.private, madeAt: row.madeAt, binnedAt: row.binnedAt, attribution: row.attribution, tags: tagsBeside(tagsIn(`${row.title ?? ''} ${plain(doc)}`), row.fields), facts }
   })
   // What it was before the Bin (pinned, already archived), so taking it out puts both back.
   column('nuggets', 'binned_was text')
@@ -3574,7 +3574,7 @@ export function registerHaligtree(): void {
       if (!tags.size) return false
       let words = body ?? ''
       try { words = plain(JSON.parse(words)) } catch { /* Markdown, as it is */ }
-      return tagsIn(`${row.title ?? ''} ${words}`).some((tag) => tags.has(tag))
+      return tagsBeside(tagsIn(`${row.title ?? ''} ${words}`), row.fields).some((tag) => tags.has(tag))
     }
   }
   // The cards' own stamp: it moves with a write to a card (a row that asks), a review, a deck's rules, a thought on
@@ -3638,7 +3638,7 @@ export function registerHaligtree(): void {
   // Only what deciding which cards come reads: a card's name as lists show it, its misses and its thoughts are read for
   // the cards put up (`shownRows`). Read with all of that, every card of a 30,000-card deck took 300 ms; this, 60.
   const CARD_ROW = `select id, title, prompt, body, state, due_at as dueAt, created_at as createdAt, suspended, archived_at as archivedAt,
-      superseded_by as supersededBy, source as origin, line_of as lineOf, starred_at as starredAt
+      superseded_by as supersededBy, source as origin, line_of as lineOf, starred_at as starredAt, fields
     from nuggets where coalesce(prompt, '') != ''`
   const CARD_SHOWN = `select ${ITEM}, body, state, source as origin,
       (select grade from review_log where item_id = nuggets.id order by reviewed_at desc limit 1) as last,
@@ -3682,7 +3682,7 @@ export function registerHaligtree(): void {
     return cardsRead.rows
   }
   /** A kept card's tags, from its name, question and answer: worked out once for each card read. */
-  const tagsOfCard = (kept: CardKept): string[] => (kept.tags ??= tagsIn(`${kept.row.title ?? ''} ${kept.row.prompt ?? ''} ${plain(JSON.parse((kept.row.body as string) ?? 'null'))}`))
+  const tagsOfCard = (kept: CardKept): string[] => (kept.tags ??= tagsBeside(tagsIn(`${kept.row.title ?? ''} ${kept.row.prompt ?? ''} ${plain(JSON.parse((kept.row.body as string) ?? 'null'))}`), kept.row.fields))
   // Today's cards in Review's order, without the four grades' days each one shows (worked out only for Review's own
   // queue): Home, the menu bar's count and the Feed want which cards and how many, and working the days out for
   // every card due took most of 150 to 300 ms of main a time on a big book.
@@ -3756,7 +3756,7 @@ export function registerHaligtree(): void {
     const tagNew = new Map((db.prepare('select tag, new_per_day as n from tag_meta where new_per_day is not null').all() as { tag: string; n: number }[]).map((row) => [row.tag, row.n]))
     const tagsOf = (row: Record<string, unknown>): string[] => {
       const words = typeof row.body === 'string' ? (() => { try { return plain(JSON.parse(row.body as string)) } catch { return row.body as string } })() : ''
-      return tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${words}`)
+      return tagsBeside(tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${words}`), row.fields)
     }
     const startedToday = tagNew.size ? tested.filter((one) => metToday.has(one.row.id as string)).map((one) => tagsOf(one.row)) : []
     const fresh = withinTagLimits([...mine, ...unseen.filter((one) => !one.exam && shared(one))], (one) => (tagNew.size ? tagsOf(one.row) : []), tagNew, startedToday)
@@ -3901,13 +3901,13 @@ export function registerHaligtree(): void {
     if (!own.size) return () => null
     return (row) => {
       const words = typeof row.body === 'string' ? (() => { try { return plain(JSON.parse(row.body as string)) } catch { return row.body as string } })() : ''
-      const found = tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${words}`).flatMap((tag) => [...own].filter(([deck]) => tag === deck || tag.startsWith(`${deck}-`)).map(([, rate]) => rate))
+      const found = tagsBeside(tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${words}`), row.fields).flatMap((tag) => [...own].filter(([deck]) => tag === deck || tag.startsWith(`${deck}-`)).map(([, rate]) => rate))
       return found.length ? Math.max(...found) : null
     }
   }
   const ruleOf = (rules: Map<string, 'paused' | 'maintaining'>, row: Record<string, unknown>): 'paused' | 'maintaining' | null => {
     const words = typeof row.body === 'string' ? JSON.parse(row.body ?? 'null') : row.body
-    const found = tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(words)}`).map((tag) => rules.get(tag)).filter(Boolean)
+    const found = tagsBeside(tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(words)}`), row.fields).map((tag) => rules.get(tag)).filter(Boolean)
     return found.includes('paused') ? 'paused' : found.includes('maintaining') ? 'maintaining' : null
   }
 
@@ -4363,7 +4363,7 @@ export function registerHaligtree(): void {
   handle('tag:cards', (tag: string) => {
     const alias = new Map((db.prepare('select tag, alias_of from tag_meta where alias_of is not null').all() as { tag: string; alias_of: string }[]).map((row) => [row.tag, row.alias_of]))
     return (db.prepare(`select ${ITEM}, body from nuggets where coalesce(prompt, '') != '' and archived_at is null and superseded_by is null order by created_at`).all() as Record<string, unknown>[])
-      .filter((row) => tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(JSON.parse((row.body as string) ?? 'null'))}`).some((one) => (alias.get(one) ?? one) === tag))
+      .filter((row) => tagsBeside(tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(JSON.parse((row.body as string) ?? 'null'))}`), row.fields).some((one) => (alias.get(one) ?? one) === tag))
       .map(body)
   })
 
@@ -4610,7 +4610,7 @@ export function registerHaligtree(): void {
     const alias = new Map((db.prepare('select tag, alias_of from tag_meta where alias_of is not null').all() as { tag: string; alias_of: string }[]).map((row) => [row.tag, row.alias_of]))
     return (row) => {
       const words = typeof row.body === 'string' ? JSON.parse(row.body ?? 'null') : row.body
-      const tags = new Set(tagsIn(`${row.title ?? ''} ${plain(words)}`).map((tag) => alias.get(tag) ?? tag))
+      const tags = new Set(tagsBeside(tagsIn(`${row.title ?? ''} ${plain(words)}`), row.fields).map((tag) => alias.get(tag) ?? tag))
       return exams.find((one) => tags.has(one.tag)) ?? null
     }
   }
@@ -4825,28 +4825,31 @@ export function registerHaligtree(): void {
   handle('pass:seen', (id: string) => write(db.prepare('update captures set passed_at = ? where id = ? and back_at is null').run(now(), id)))
   handle('pass:state', (id: string) =>
     db.prepare('select back_at as backAt, tidied_at as tidiedAt, passed_at as passedAt from captures where id = ?').get(id) ?? null)
-  // A tag put on or taken off one capture, in its words, since that is where
-  // tags live: added at the end of its first line, where its row reads them;
-  // taken off wherever it is written. Gives the words as they now are.
+  // A tag put on or taken off one capture (or a note in Pages being sorted, an import's, which a tag sorts). Put on, it
+  // is kept in Properties, as the Tags row's "+" keeps one, and the words are left as they are (the owner, 18 Dec);
+  // taken off, it goes from Properties and from wherever the words have it written. Gives the words as they now are
+  // and the tags kept in Properties.
   handle('pass:tag', (id: string, raw: string, on: boolean) => {
     const tag = String(raw).replace(/^#/, '').toLowerCase()
     if (!isTagWord(tag)) return null
-    // A capture, or a note in Pages being sorted (an import's), which a tag sorts.
     const table = db.prepare('select 1 from captures where id = ?').get(id) ? 'captures' : 'nuggets'
-    const row = db.prepare(`select body from ${table} where id = ?`).get(id) as { body: string } | undefined
+    const row = db.prepare(`select body, fields from ${table} where id = ?`).get(id) as { body: string; fields: string | null } | undefined
     if (!row) return null
     let doc = JSON.parse(row.body ?? 'null')
-    const written = tagWritten(tag)
+    let fields = row.fields
     type Node = { type?: string; text?: string; content?: Node[] }
     if (on) {
-      if (tagsIn(`${plain(doc)}`).includes(tag)) return doc
-      const first = (doc?.content ?? []).findIndex((block: Node) => ['paragraph', 'heading'].includes(block.type ?? '') && block.content?.length)
-      doc = doc && typeof doc === 'object'
-        ? first >= 0
-          ? { ...doc, content: doc.content.map((block: Node, index: number) => (index === first ? { ...block, content: [...(block.content ?? []), { type: 'text', text: ` #${tag}` }] } : block)) }
-          : { ...doc, content: [{ type: 'paragraph', content: [{ type: 'text', text: `#${tag}` }] }, ...(doc.content ?? [])] }
-        : String(doc ?? '').replace(/^([^\n]*)/, (line) => `${line} #${tag}`.trim())
+      if (!tagsIn(`${plain(doc)}`).includes(tag)) fields = keptWith(row.fields, tag).fields
+      // #bit makes it private, as typed does.
+      if (tag === 'bit' && table === 'captures') (db.prepare('update captures set private = 1 where id = ?').run(id), checkMarkdown(id))
     } else {
+      let own: Record<string, unknown> = {}
+      try { own = JSON.parse(row.fields ?? '{}') ?? {} } catch { /* left as it was */ }
+      const left = tagsKept(own).filter((one) => one !== tag)
+      const rest = Object.fromEntries(Object.entries(own).filter(([key]) => key !== TAGS_KEY && !isTagsName(key)))
+      const next = left.length ? { ...rest, [TAGS_KEY]: left } : rest
+      fields = Object.keys(next).length ? JSON.stringify(next) : null
+      const written = tagWritten(tag)
       const strip = (node: Node): Node => ({
         ...node,
         ...(node.text !== undefined ? { text: node.text.replace(written, '') } : {}),
@@ -4854,9 +4857,9 @@ export function registerHaligtree(): void {
       })
       doc = doc && typeof doc === 'object' ? strip(doc) : String(doc ?? '').replace(written, '')
     }
-    if (table === 'nuggets') db.prepare(`update nuggets set body = ?, updated_at = ?${on ? ', unsorted = 0' : ''} where id = ?`).run(JSON.stringify(doc), now(), id)
-    else db.prepare('update captures set body = ? where id = ?').run(JSON.stringify(doc), id)
-    return write(doc)
+    if (table === 'nuggets') db.prepare(`update nuggets set body = ?, fields = ?, updated_at = ?${on ? ', unsorted = 0' : ''} where id = ?`).run(JSON.stringify(doc), fields, now(), id)
+    else db.prepare('update captures set body = ?, fields = ? where id = ?').run(JSON.stringify(doc), fields, id)
+    return write({ doc, kept: tagsKept(fields) })
   })
 
   // --- the reader card (Settings): the counts behind its stamps, and the day the book began
@@ -4914,7 +4917,7 @@ export function registerHaligtree(): void {
     }
     // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's captures, reviews and kinds count for nothing.
     const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
-    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at from captures where captured_at >= ? and captured_at < ? and archived_at is null`).all(since, until) as { title: string; body: string; status: string; attribution: string | null; private: number; at: string }[]
+    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at, fields from captures where captured_at >= ? and captured_at < ? and archived_at is null`).all(since, until) as { title: string; body: string; fields: string | null; status: string; attribution: string | null; private: number; at: string }[]
     // Counted whole, but a private one never named: its tags and source stay out.
     const open = rows.filter((row) => !row.private)
     const top = (values: string[], limit = 5): { name: string; n: number }[] =>
@@ -4951,7 +4954,7 @@ export function registerHaligtree(): void {
       // Each hour of the day, its captures in the span (local time): when ideas tend to come, for Wrapped.
       hours: rows.reduce((counts, row) => (counts[new Date(row.at).getHours()] += 1, counts), Array<number>(24).fill(0)),
       busiestMonth: busiestMonth && { name: monthName(Number(busiestMonth.name)), n: busiestMonth.n },
-      tags: top(open.flatMap((row) => tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`))),
+      tags: top(open.flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))),
       sources: top(open.map((row) => row.attribution ?? '').filter(Boolean)),
       kept: rows.filter((row) => row.status === 'promoted').length,
       resolved: rows.filter((row) => row.status === 'resolved').length,
@@ -5460,7 +5463,7 @@ export function registerHaligtree(): void {
     const sides = ((db.prepare('select sides from tag_meta where tag = ?').get(tag) as { sides: string | null } | undefined)?.sides?.split('|') ?? ['Front', 'Back']) as [string, string]
     const rows = (db.prepare(`select prompt, title, body, fields from nuggets where coalesce(prompt, '') != '' and archived_at is null and binned_at is null and superseded_by is null and deck is null`).all() as { prompt: string; title: string | null; body: string | null; fields: string | null }[])
       .map((row) => ({ ...row, answer: cardWords(row.body ?? 'null') }))
-      .map((row) => ({ ...row, tags: tagsIn(`${row.title ?? ''} ${row.prompt} ${row.answer}`) }))
+      .map((row) => ({ ...row, tags: tagsBeside(tagsIn(`${row.title ?? ''} ${row.prompt} ${row.answer}`), row.fields) }))
       .filter((row) => row.tags.some((one) => one === tag || one.startsWith(`${tag}-`)))
     const pictureOnly = rows.filter((row) => /"occlusion"/.test(row.fields ?? '')).length
     const PICTURE = /!\[[^\]]*\]\(((?:haligtree|mindflow):\/\/assets\/([^)\s]+))\)/g
@@ -5525,6 +5528,17 @@ export function registerHaligtree(): void {
         if (next === row.v) continue
         rows.push({ table, text, id: row.id, was: row.v })
         db.prepare(`update ${table} set ${text} = ? where id = ?`).run(next, row.id)
+      }
+    }
+    // Kept in a note's Properties too: renamed there, once each.
+    for (const table of ['captures', 'nuggets']) {
+      for (const row of db.prepare(`select id, fields as v from ${table} where fields like ?`).all(`%${from}%`) as { id: string; v: string }[]) {
+        const had = tagsKept(row.v)
+        if (!had.includes(from)) continue
+        const own = JSON.parse(row.v) as Record<string, unknown>
+        const rest = Object.fromEntries(Object.entries(own).filter(([key]) => key !== TAGS_KEY && !isTagsName(key)))
+        rows.push({ table, text: 'fields', id: row.id, was: row.v })
+        db.prepare(`update ${table} set fields = ? where id = ?`).run(JSON.stringify({ ...rest, [TAGS_KEY]: [...new Set(had.map((tag) => (tag === from ? clean : tag)))] }), row.id)
       }
     }
     // Its colour, and whether it makes tasks, go with it; a merge keeps the colour of the tag merged into.
@@ -5917,8 +5931,8 @@ export function registerHaligtree(): void {
       stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
       firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', month).days,
       // Private notes' tags are not counted: a tag can say as much as a title.
-      tagsMonth: (db.prepare('select title, body from captures where captured_at >= ? and private = 0 and archived_at is null').all(month) as { title: string; body: string }[])
-        .flatMap((row) => tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`))
+      tagsMonth: (db.prepare('select title, body, fields from captures where captured_at >= ? and private = 0 and archived_at is null').all(month) as { title: string; body: string; fields: string | null }[])
+        .flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))
         .reduce<Record<string, number>>((counts, tag) => ({ ...counts, [tag]: (Object.hasOwn(counts, tag) ? counts[tag] : 0) + 1 }), {}),
       retention: settings().retention,
       // Estimates set beside the time spent, only for tasks done this month that were both estimated and worked on in

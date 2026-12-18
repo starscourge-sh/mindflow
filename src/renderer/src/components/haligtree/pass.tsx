@@ -10,7 +10,7 @@ import { chime, type Cue } from '@/lib/sound'
 import { useSameWords } from '@/lib/same-words'
 import { EXITS, exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
-import { archive, changeKind, refuseIfLocked } from '@/lib/notes'
+import { archive, changeKind, notes, refuseIfLocked } from '@/lib/notes'
 import { useLive, haligtree, type PassItem, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { AskKey, Island, POP_ISLANDS, Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
@@ -22,6 +22,7 @@ import { PinnedQuestions, clueInto } from './pinned-questions'
 import { dayjs, num, weekdayName, plural } from '../../../../main/dates'
 import { moment } from '@/lib/clock'
 import { isTagWord, tagsIn } from '../../../../main/tag-words'
+import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { Brush, X } from '@/components/ui/icons'
 import { useVim } from '@/lib/vim'
 import { FLOAT } from '@/lib/float'
@@ -130,7 +131,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
   const finished = !!items && at >= items.length
   // The words as stored now, read fresh for the page in front of you; `rev`
   // opens the editor again on words changed under it (a tag put on).
-  const [page, setPage] = useState<{ id: string; body: JSONContent | string | null; rev: number } | null>(null)
+  // `kept`: the tags kept in its Properties, beside those its words hold.
+  const [page, setPage] = useState<{ id: string; body: JSONContent | string | null; rev: number; kept: string[] } | null>(null)
   // Come back to this, per capture, as the pass has set it.
   const [back, setBack] = useState<Record<string, string | null>>({})
   // What each capture became in the deciding pass, said on its page if you step back to it.
@@ -154,7 +156,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
     touched.current = false
     editor.current = null
     setPage(null)
-    void window.api.captures.get(item.id).then((found) => current && setPage({ id: item.id, body: (found?.body as JSONContent) ?? null, rev: 0 }))
+    void window.api.captures.get(item.id).then((found) => current && setPage({ id: item.id, body: (found?.body as JSONContent) ?? null, rev: 0, kept: tagsKept(found?.fields) }))
     setBack((all) => (item.id in all ? all : { ...all, [item.id]: item.backAt }))
     return () => void (current = false)
   }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -188,22 +190,29 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
     setAt(to)
   }
 
-  // A tag on or off, written into its words and the page opened again on them.
+  // A tag on, kept in its Properties with the words left as they are; off, from there and from its words, the page
+  // opened again on them.
   const tag = async (id: string, name: string, on: boolean, quiet = false): Promise<void> => {
-    // A tag is written into its words: a locked note says so and keeps them.
+    // A locked note says so and keeps its tags.
     if (await refuseIfLocked('captures', id)) return
     await flush()
-    // The words as they were, so a tag taken off goes back where it was
+    // The words and tags as they were, so a tag taken off goes back where it was
     // written (mid-sentence, a later line), not onto the end of the first line.
-    const before = on ? undefined : (await window.api.captures.get(id))?.body
-    const doc = await haligtree.passTag(id, name, on)
-    if (doc === null) return void chime('nope')
-    setPage((now) => (now && now.id === id ? { ...now, body: doc as JSONContent, rev: now.rev + 1 } : now))
+    const was = on ? undefined : await window.api.captures.get(id)
+    const before = was?.body
+    const done = await haligtree.passTag(id, name, on) as { doc: JSONContent; kept: string[] } | null
+    if (done === null) return void chime('nope')
+    const { doc, kept } = done
+    setPage((now) => (now && now.id === id ? { ...now, kept, ...(on ? {} : { body: doc, rev: now.rev + 1 }) } : now))
     if (quiet) return
     if (on) tagged.current.add(id)
     chime(on ? 'tag' : 'untag')
     const putBack = async (): Promise<void> => {
-      if (before === undefined) return tag(id, name, !on, true)
+      if (!was) return tag(id, name, !on, true)
+      const keptWas = tagsKept(was.fields)
+      if (keptWas.includes(name)) await notes.setField('captures', id, TAGS_KEY, keptWas)
+      setPage((now) => (now && now.id === id ? { ...now, kept: keptWas } : now))
+      if (JSON.stringify(before) === JSON.stringify(doc)) return
       // Only over the words the tag left (src/main/saved-words.ts): written in since, the tag stays and that is said.
       const answer = await window.api.captures.save(id, { body: before, base: doc } as never) as { conflict?: boolean } | undefined
       if (answer?.conflict) return void toast('The note was written in after the tag went, so the tag was left off', undefined, 'warning')
@@ -353,7 +362,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
     : `${num(items.length)} looked at${(() => { const rest = counted([...Object.entries(ways).map(([way, n]): [number, string, string] => [n, ...(SUMMED[way] ?? [way.toLowerCase(), way.toLowerCase()])]), [later.current.size, 'back next week', 'back next week']]); return rest ? `: ${rest}` : '' })()}`
   // One next thing, on Enter: the cards due today.
   const next = due > 0 ? { said: `Review ${plural(due, 'card')}`, run: () => (onClose(), window.api.openInHome('view', 'review', ':today')) } : null
-  const tags = page ? tagsIn(textOf(page.body)) : []
+  const tags = page ? [...new Set([...tagsIn(textOf(page.body)), ...page.kept])] : []
   const why = item?.why === 'back' ? `You set this aside to come back to` : item?.why === 'untidied' ? `${ageOf(item.capturedAt)} old, and not tidied yet` : item?.why === 'longest' ? 'Waiting the longest, and not opened in a while' : null
   const deciding = settings?.weeklyReview !== false && dayjs().day() === settings?.weeklyDay
   const lead = tidy

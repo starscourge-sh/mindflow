@@ -7,7 +7,7 @@ import type { Editor } from '@tiptap/react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { chime, step } from '@/lib/sound'
-import { notes, type NoteTable } from '@/lib/notes'
+import { notes, refuseIfLocked, type NoteTable } from '@/lib/notes'
 import { haligtree, useLive } from '@/lib/haligtree'
 import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
@@ -418,12 +418,30 @@ const editorOf = (node: HTMLElement | null): Editor | null =>
   (((node?.closest('.ProseMirror') ?? node?.closest('.mf-details')?.parentElement?.querySelector('.ProseMirror')) as (HTMLElement & { editor?: Editor }) | null | undefined)?.editor ?? null)
 
 /**
- * A tag put into a note's words, as the offer under a note takes one and quick capture's box does: written as a #tag
- * after the last one there. With none yet, on a line of its own at the end, never in the note's name (its first line);
- * `inWords`, the box, puts it where the caret rests, and the box's send moves it off the name (main/tags-off-name.ts).
- * One step ⌘Z takes back. The Properties row does not use this: a tag added there stays in Properties.
+ * Tags put on a note in its Properties, never into its words, as the Tags row's "+" keeps one: what "Add the tag" under a
+ * note does (the owner, 18 Dec: "why not just add to properities?"). A tag typed as #word in the words still counts the
+ * same everywhere. Those the note holds already, either way and in any case, are left. Gives the tags added and a way to
+ * take back just those; null when none was (all held, or the note is locked, which says so).
  */
-export function putTag(editor: Editor, tag: string | string[], inWords = false): boolean {
+export async function keepTags(table: NoteTable, id: string, raw: string | string[], words = ''): Promise<{ added: string[]; undo: () => Promise<void> } | null> {
+  if (await refuseIfLocked(table, id)) return null
+  const was = tagsKept(await notes.fields(table, id))
+  const held = new Set([...was, ...tagsIn(words)])
+  const added = [...new Set([raw].flat().map(cleanTag).filter((tag): tag is string => !!tag && !held.has(tag)))]
+  if (!added.length || !(await notes.setField(table, id, TAGS_KEY, [...was, ...added]))) return null
+  const undo = async (): Promise<void> => {
+    const left = tagsKept(await notes.fields(table, id)).filter((tag) => !added.includes(tag))
+    await notes.setField(table, id, TAGS_KEY, left.length ? left : null)
+  }
+  return { added, undo }
+}
+
+/**
+ * A tag put into the words of quick capture's box, which has no Properties yet: after the last #tag there, or where
+ * the caret rests, and the box's send moves it off the name (main/tags-off-name.ts). One step ⌘Z takes back. A note's
+ * own offers and its Tags row keep tags in Properties instead (`keepTags`).
+ */
+export function putTag(editor: Editor, tag: string | string[]): boolean {
   // Several at once (an offer's ticked tags) go in together, one edit that one ⌘Z takes back.
   // A tag its words hold already is never written twice: “Add the tag” pressed on an offer that came back wrote
   // "#study #study #study" (the owner, 18 Dec).
@@ -435,11 +453,6 @@ export function putTag(editor: Editor, tag: string | string[], inWords = false):
   })
   const name = [tag].flat().map((one) => one.trim().replace(/^#+/, '').replace(/\s+/g, '-')).filter((one) => one && !held.has(one.toLowerCase())).join(' #')
   if (!name) return false
-  if (at < 0 && !inWords) {
-    const { doc, schema } = editor.state
-    editor.view.dispatch(editor.state.tr.insert(doc.content.size, schema.nodes.paragraph.create(null, schema.text(`#${name}`))))
-    return true
-  }
   if (at < 0) {
     const first = editor.state.doc.firstChild
     at = first?.isTextblock ? first.nodeSize - 1 : editor.state.doc.content.size

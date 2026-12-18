@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { tagsIn } from './tag-words.ts'
+import { tagsKept } from './property-tags.ts'
 import { QUESTIONS } from './journal-words.ts'
 
 /**
@@ -57,6 +58,12 @@ const stemOf = (title: string, id: string, taken: Set<string>): string => {
 }
 
 const depthOf = (path: string): string => '../'.repeat(path.split('/').length - 1)
+
+/** The tags kept in a note's Properties, as the frontmatter's `tags` list; those written as #tags stay in its words. */
+const keptTags = (fields: unknown): string[] | null => {
+  const tags = tagsKept(fields)
+  return tags.length ? tags : null
+}
 
 /** [[Name]], [[Name#here]] and [[Name|shown]], the name only. */
 const linked = (text: string): string[] => [...text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)].map((hit) => hit[1].trim()).filter(Boolean)
@@ -130,7 +137,7 @@ export function layoutBook(
       }
       rows.push({
         id: String(row.id), kind: 'note', title: title || 'Note', body: row.body, folder: row.folder ? String(row.folder) : null, source: null, deck: null,
-        front: { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium }
+        front: { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
       })
     }
   }
@@ -143,7 +150,7 @@ export function layoutBook(
       rows.push({
         id: String(row.id), kind, title: title || (kind === 'card' ? 'Card' : 'Page'), body: row.body, folder: row.folder ? String(row.folder) : null,
         source: row.source ? String(row.source) : null, deck: row.deck ? String(row.deck) : null,
-        front: { kind: row.kind ?? tier, private: row.private ? true : null, created: row.at, who: row.attribution }
+        front: { kind: row.kind ?? tier, private: row.private ? true : null, created: row.at, who: row.attribution, tags: keptTags(row.fields) }
       })
     }
   }

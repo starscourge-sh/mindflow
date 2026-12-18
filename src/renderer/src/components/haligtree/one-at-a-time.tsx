@@ -25,6 +25,7 @@ import { Signed } from './signature'
 import { dequeue, finish, moveSaid, openLink, readingQueue, type QueueRow } from '@/lib/reading-queue'
 import { QueuePanel } from './queue-panel'
 import { TAG, tagsIn } from '../../../../main/tag-words'
+import { tagsBeside } from '../../../../main/property-tags'
 import { ArrowDown, ArrowUp, X as ReadDone } from '@/components/ui/icons'
 import { ChevronDown, Link2, ListVideo, Lock, LockOpen, Plus } from 'lucide-react'
 import { EmbeddedNote } from '@/components/note-link/note-embed-view'
@@ -94,8 +95,8 @@ type Page = { id: string; title?: string; body: JSONContent | string | null; met
   /** What the property strip and the selection bar need, as every note surface has them (note-powers.tsx). */
   kind?: string; fields?: string | null; label?: string; created?: string | null; updated?: string | null; captureId?: string; attribution?: string | null; /** Who said it, for a quote: signed under the words. */ who?: string; /** Where it is from: its source's year signs it too. */ where?: string | null }
 
-/** The #tags in a note's words, the first few, for the line under its title. */
-const tagsOf = (body: unknown): string[] => {
+/** The #tags in a note's words, then those kept in its Properties, the first few, for the line under its title. */
+const tagsOf = (body: unknown, fields?: unknown): string[] => {
   const words: string[] = []
   const walk = (node: JSONContent | null | undefined): void => {
     if (!node) return
@@ -104,7 +105,7 @@ const tagsOf = (body: unknown): string[] => {
   }
   if (typeof body === 'string') words.push(body)
   else walk(body as JSONContent)
-  return tagsIn(words.join(' ')).map((tag) => `#${tag}`).slice(0, 4)
+  return tagsBeside(tagsIn(words.join(' ')), fields).map((tag) => `#${tag}`).slice(0, 4)
 }
 
 /** What it is, when it came, where from, and its tags: the quiet line under the title. */
@@ -390,7 +391,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
     tag: (name: string): void => {
       if (!item) return
       const id = item.id
-      // A tag is written into its words: a locked note says so and keeps them.
+      // A tag is kept in its Properties: a locked note says so and keeps its tags.
       if (refuseLocked(item.type === 'capture' ? 'captures' : 'nuggets', id, itemLocked)) return
       // A save the page still has waiting goes first, or it would land after the tag and write over it.
       flush()
@@ -681,7 +682,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   }
   // Its tags read live from the words, so one typed in shows here at once.
   // How long it takes to read, as the note's bar says it (note-size.tsx) and the Feed's pages do: after its date.
-  const metaParts = shown ? [...(shown.meta ?? []), ...(size?.words ? [`${howLong(minutesToRead(size.words))} read`] : []), ...tagsOf(shown.body)] : []
+  const metaParts = shown ? [...(shown.meta ?? []), ...(size?.words ? [`${howLong(minutesToRead(size.words))} read`] : []), ...tagsOf(shown.body, shown.fields)] : []
   const meta = metaParts.join(' · ')
   const linked = own && inPlace && shown ? linkedIn(shown.body, item.type === 'capture' ? item.id : `${item.type}:${item.id}`) : []
   // Over the whole window, not inside the pane it was opened from: no
