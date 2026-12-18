@@ -1042,8 +1042,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               onChange={(next) => (words.save(next), readNames(editor))}
               foot={(editor) => <SessionFooter editor={editor} note={`capture-${open.id}`} whole={false} />}
             />
-            {/* Proofread when asked from the note's menu, never checking as you write. */}
-            <Proofread editor={editor} ask />
+            {/* Proofread when asked from the note's menu in the Inbox; a note kept in Writing is checked as you write, as a
+                page of Writing always was. */}
+            <Proofread editor={editor} ask={!writingNote} />
             </div>
             )}
             {boardShown && <Board key={`${open.id}-${rev}`} editor={editor} id={open.id} tools={tools} />}
