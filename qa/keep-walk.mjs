@@ -210,9 +210,27 @@ try {
     const tidyRow = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).find((one) => /^\s*Tidy\b.*captures/.test(one)) ?? ''
     await h.keyboard.press('Escape'); await wait(400)
     check('⌘K\'s tidy says which captures it walks (this week\'s), not one more "Tidy captures"', /week/i.test(tidyRow), tidyRow.replace(/\s+/g, ' '))
+    // "Decide what to keep" left ⌘K (the owner, 18 Dec: "yes cut", a second weekly pass beside Tidy): it is reached from the
+    // Inbox's “Go through…”, and ⌘K no longer offers it.
+    {
+      await h.keyboard.press('Meta+k'); await wait(600)
+      await h.keyboard.type('Decide what to keep', { delay: 20 }); await wait(900)
+      const offered = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).filter((one) => /Decide what to keep/.test(one))
+      await h.keyboard.press('Escape'); await wait(400)
+      check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
+    }
+    const goThrough = async () => {
+      if (!(await h.locator('button[aria-label="Go through…"]').first().isVisible().catch(() => false))) await cmdk('Inbox')
+      const button = h.locator('button[aria-label="Go through…"]').first()
+      if (!(await button.isVisible().catch(() => false))) return false
+      await button.click(); await wait(500)
+      const row = h.getByRole('menuitem', { name: /^Decide what to keep/ }).first()
+      if (!(await row.count())) { await h.keyboard.press('Escape'); return false }
+      await row.click(); await wait(1200); return true
+    }
     for (const [words, label, aria] of [['Tidy', /^Tidy\b.*captures/, 'Tidy'], ['Decide what to keep', 'Decide what to keep', 'Deciding']]) {
-      const found = await cmdk(words, label)
-      check(`⌘K has "${label}"`, found)
+      const found = aria === 'Tidy' ? await cmdk(words, label) : await goThrough()
+      check(aria === 'Tidy' ? `⌘K has "${label}"` : 'The Inbox\'s “Go through…” has "Decide what to keep"', found)
       if (!found) continue
       const up = await waitFor(async () => (await anyDialog()).includes(aria), 4000)
       if (!up) { check(`"${label}" opens its pass or says why not`, (await h.locator('[data-toast]').count()) > 0, await said()); continue }

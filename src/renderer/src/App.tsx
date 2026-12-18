@@ -2398,7 +2398,6 @@ export default function App(): React.JSX.Element {
             { label: 'Stick Today on the desktop', hint: 'Today’s tasks on a sticky note, over every window', cue: null, run: () => stickOnDesktop('today', 'today') },
             { label: 'Stick all goals', hint: 'On the desktop, each goal in its own colour, with a legend', words: 'desktop sticky stickies one', cue: null, run: () => stickOnDesktop('goals', 'all') },
             { label: 'Tidy this week’s captures', hint: 'Each capture from the last seven days not tidied yet; the Inbox’s “Today’s tidy” is a few older ones', words: 'tidy captures', run: () => openPass('tidy') },
-            { label: 'Decide what to keep', hint: 'Once a week, look over what waited', run: () => openPass('decide') },
             { label: 'Read the Inbox', hint: 'From the top, one at a time', run: () => setReadList({ items: captures.filter((one) => one.status === 'open' && !one.archivedAt).map((one) => ({ type: 'capture', id: one.id })), start: 0 }) },
             // What acts on the box's own note is offered only while that note is on screen: with a task, goal or gem open
             // here in its place, Copy, Lock, Private, the outline and the count acted on the draft hidden behind it.
