@@ -56,13 +56,44 @@ export const ownCount = (db: DatabaseSync): number => (db.prepare(`select count(
  * cards (a shared deck's left out), and only their reviews read.
  */
 export function everyCard(db: DatabaseSync, own = false): CardListed[] {
+  const reading = cardsRead(db, own)
+  let step = reading.next()
+  while (!step.done) step = reading.next()
+  return step.value
+}
+
+/**
+ * The same, read a part at a time with a breath between (`breathe`): on the reading thread a short ask (Home's, Decks')
+ * is answered between two parts, where it waited for all 30,000 cards to be made, 0.7 to 2 s, after an import.
+ */
+export async function everyCardInParts(db: DatabaseSync, own: boolean, breathe: () => Promise<void>): Promise<CardListed[]> {
+  const reading = cardsRead(db, own)
+  let step = reading.next()
+  while (!step.done) {
+    await breathe()
+    step = reading.next()
+  }
+  return step.value
+}
+
+/** Every card, as parts: each part a query or a thousand cards made, a pause (`yield`) between two. */
+function* cardsRead(db: DatabaseSync, own: boolean): Generator<void, CardListed[]> {
   const theirs = own ? `item_id in (select id from nuggets where ${OWN_CARD})` : '1'
   // Known (remembered across 15 days or more) and the seconds a card takes, each review counted as 60 at most.
   const known = new Set((db.prepare(`select distinct item_id as id from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log where ${theirs}) where grade > 1 and gap >= 15`).all() as { id: string }[]).map((row) => row.id))
+  yield
   const pace = new Map((db.prepare(`select item_id as id, avg(min(ms, 60000)) ms, count(ms) n from review_log where ms is not null and ${theirs} group by item_id`).all() as { id: string; ms: number; n: number }[]).filter((row) => row.n >= 2).map((row) => [row.id, Math.round(row.ms / 1000)]))
+  yield
   // Forgotten after being learnt: each Again on a card seen before.
   const lapses = new Map((db.prepare(`select item_id as id, count(*) n from review_log where grade = 1 and first = 0 and ${theirs} group by item_id`).all() as { id: string; n: number }[]).map((row) => [row.id, row.n]))
-  return (db.prepare(own ? `${CARD_READ} and ${OWN_CARD}` : CARD_READ).all() as CardRead[]).map((row) => cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0))
+  yield
+  const rows = db.prepare(own ? `${CARD_READ} and ${OWN_CARD}` : CARD_READ).all() as CardRead[]
+  const out: CardListed[] = []
+  for (let at = 0; at < rows.length; at += 1000) {
+    yield
+    for (const row of rows.slice(at, at + 1000)) out.push(cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0))
+  }
+  return out
 }
 
 /** A card Review's end counts: one that asks, kept, and not the example book's own. */

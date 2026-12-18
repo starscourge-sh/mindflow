@@ -18,7 +18,10 @@ import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
 import { cut } from './clip'
-import { everyCard, everyProof, rememberedByDay, studyRead } from './book-cards'
+import { everyCardInParts, everyProof, rememberedByDay, studyRead } from './book-cards'
+
+/** A turn of the event loop between two parts of a long read: the next ask waiting is answered there. */
+const breathe = (): Promise<void> => new Promise((done) => setImmediate(done))
 
 /**
  * Everything the reading thread can be asked (reader.ts), by name: search,
@@ -124,9 +127,9 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       cards: (_gone: Gone) => db.prepare(`select id, kind, body from captures where (kind = 'link' or body like '%"bookmark"%')
         and not exists (select 1 from card_tries t where t.id = captures.id and t.body = captures.body)`).all() as { id: string; kind: string; body: string }[],
       /** Every card as the card browser lists it (book-cards.ts, haligtree.ts `cards:all`). */
-      'cards:all': (_gone: Gone) => everyCard(db),
+      'cards:all': (_gone: Gone) => everyCardInParts(db, false, breathe),
       /** Your own cards only (book-cards.ts), when there are many of them (haligtree.ts `cards:own`). */
-      'cards:own': (_gone: Gone) => everyCard(db, true),
+      'cards:own': (_gone: Gone) => everyCardInParts(db, true, breathe),
       /** Review's end: each card's first proof of being remembered, and how many were remembered on each day before `today` (haligtree.ts `review:grown`). */
       'grown:proofs': (_gone: Gone) => everyProof(db),
       'grown:days': (_gone: Gone, today: string) => rememberedByDay(db, today),
