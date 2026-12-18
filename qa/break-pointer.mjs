@@ -94,7 +94,8 @@ const find = (spec) => h.evaluate(([ED, spec]) => {
   let hit = null
   view.state.doc.descendants((node, pos) => {
     if (hit) return false
-    if (spec.words && node.isText && node.text.includes(spec.words)) hit = { pos: pos + node.text.indexOf(spec.words), text: true }
+    // Read a line whole: a margin note tied to a word splits its text in pieces (break-drag, 18 Dec).
+    if (spec.words && node.isTextblock && node.textContent.includes(spec.words)) hit = { pos: pos + 1 + node.textContent.indexOf(spec.words), text: true }
     else if (!spec.words && node.type.name === spec.kind) hit = { pos, text: false }
     return !hit
   })
