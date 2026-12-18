@@ -788,8 +788,13 @@ try {
     // Only the frames from the close on: the left pane gone, the right one's tab starts moving.
     const from = raw.seen.findIndex((x) => x !== raw.before)
     const fill = { before: raw.before, seen: from < 0 ? [] : raw.seen.slice(from), after: raw.seen[raw.seen.length - 1], how: from < 0 ? raw.how.slice(-4) : raw.how.slice(Math.max(0, from - 2), from + 4) }
+    // The ride's first frame stands where the tab stood, so it is not among these (the frames read from the first that
+    // differs): the first one read is a frame into a quick ease out (200 ms, fast at first, panes.tsx FILL_EASE). It
+    // rides if that first one is still well short of the end and at least three frames are on the way. Asking the first
+    // three all to stay 60px short passed while the ride started by the pane's edge, past the tab by the window's buttons
+    // (r20, the ride from the tab's own spot: 793, then 613, 458, 426, to 387).
     const early = fill.seen.slice(0, 3)
-    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after, how: fill.how }))
+    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early[0] > fill.after + 60 && fill.seen.filter((x) => x > fill.after + 1).length >= 3 && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after, how: fill.how }))
     await wait(500)
     // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
     for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
