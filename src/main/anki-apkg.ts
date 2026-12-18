@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'fs/promis
 import { Stopped } from './jobs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { zstdDecompressSync } from 'zlib'
 import { Unzip, UnzipInflate } from 'fflate'
 import { createEmptyCard, type Card, type Grade } from 'ts-fsrs'
@@ -290,6 +290,26 @@ const deckNames = (full: string[]): string[] => {
  * version of a deck changes its cards in place (matched by Anki's note id and
  * the card's place in it) and keeps their progress here.
  */
+/**
+ * How long the import holds the main process at a time before the window is let answer: a part of the cards' writes,
+ * or of a read. Read or written whole, an AnKing deck held the app 200 ms a read and the window's frames stalled with it.
+ */
+const PART_MS = 40
+const breath = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve))
+/** Every row a read gives, a part at a time. */
+async function rowsOf<T>(statement: StatementSync, ...params: (string | number)[]): Promise<T[]> {
+  const rows: T[] = []
+  let since = performance.now()
+  for (const row of statement.iterate(...params)) {
+    rows.push(row as T)
+    if (performance.now() - since > PART_MS) {
+      await breath()
+      since = performance.now()
+    }
+  }
+  return rows
+}
+
 export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgCounts> {
   const files = await unpackedFiles(path, (done, total) => steps.progress?.(done, total, 'opening'), steps.signal)
   const collection = files['collection.anki21b'] ?? files['collection.anki21'] ?? files['collection.anki2']
@@ -303,15 +323,16 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
     const source = new DatabaseSync(file, { readOnly: true })
     try {
       const { models, decks } = shapesOf(source)
-      const cards = source.prepare('select c.id, c.ord, c.did, c.queue, n.id as nid, n.guid, n.mid, n.flds, n.tags from cards c join notes n on n.id = c.nid order by c.id').all() as
-        { id: number; ord: number; did: number; queue: number; nid: number; guid: string | null; mid: number; flds: string; tags: string }[]
+      const cards = await rowsOf<{ id: number; ord: number; did: number; queue: number; nid: number; guid: string | null; mid: number; flds: string; tags: string }>(
+        source.prepare('select c.id, c.ord, c.did, c.queue, n.id as nid, n.guid, n.mid, n.flds, n.tags from cards c join notes n on n.id = c.nid order by c.id'))
       const reviewed = (source.prepare('select count(distinct cid) n from revlog where ease between 1 and 4').get() as { n: number }).n
       const used = [...new Set(cards.map((card) => decks.get(String(card.did)) ?? ''))].filter((name) => name && name !== 'Default')
       counts.names = deckNames(used.length ? used : [...new Set(cards.map((card) => decks.get(String(card.did)) ?? ''))].filter(Boolean))
       // Asked before anything is kept: a shared deck's reviews are a stranger's.
       // Only cards new to this book count: a newer version of a deck already here asks nothing.
-      const here = database().prepare('select 1 from nuggets where source = ? or source = ?')
-      const incoming = cards.filter((card) => !here.get(`anki:${card.guid}:${card.ord}`, `anki:${card.id}`)).length
+      // The cards already here, read in one go: asked card by card, 30,000 reads.
+      const here = new Set((await rowsOf<{ source: string }>(database().prepare("select source from nuggets where source like 'anki:%'"))).map((row) => row.source))
+      const incoming = cards.filter((card) => !here.has(`anki:${card.guid}:${card.ord}`) && !here.has(`anki:${card.id}`)).length
       // Held only when there are topics to start one at a time: a single list (a times table) trickles in at the new-card pace instead.
       const topics = new Set(cards.map((card) => card.did)).size
       const holdable = incoming > HOLD_OVER && topics > 1
@@ -367,7 +388,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
       // Every past review read once, by card, in order: a read per card was 30,000 reads on an AnKing deck.
       const reviewsBy = new Map<number, { id: number; ease: number; time: number; type: number }[]>()
       if (choice.keepReviews)
-        for (const one of source.prepare('select cid, id, ease, time, type from revlog where ease between 1 and 4 and type != 4 order by cid, id').all() as { cid: number; id: number; ease: number; time: number; type: number }[]) {
+        for (const one of await rowsOf<{ cid: number; id: number; ease: number; time: number; type: number }>(source.prepare('select cid, id, ease, time, type from revlog where ease between 1 and 4 and type != 4 order by cid, id'))) {
           const list = reviewsBy.get(one.cid)
           if (list) list.push(one)
           else reviewsBy.set(one.cid, [one])
@@ -376,17 +397,19 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
       const replay = scheduler()
       const usedDecks = new Set<number>()
       const now = new Date().toISOString()
-      // Written 500 cards to a transaction, and between each the window is let answer: one write over 30,000 cards
-      // held the app still for the whole import. Each part lands whole; an import cut short (the app quit) leaves the
-      // parts written, and importing the deck again adds only the cards still missing (the same card is never added twice).
-      const CHUNK = 500
+      // Written a part at a time (PART_MS), and between each the window is let answer: one write over 30,000 cards held
+      // the app still for the whole import, and 500 cards a part with their past reviews held it 100 to 250 ms a part,
+      // more on a busy Mac. Each part lands whole; an import cut short (the app quit) leaves the parts written, and
+      // importing the deck again adds only the cards still missing (the same card is never added twice).
+      let since = performance.now()
       db.exec('begin')
       try {
         for (const [at, card] of cards.entries()) {
-          if (at && at % CHUNK === 0) {
+          if (performance.now() - since > PART_MS) {
             db.exec('commit')
-            await new Promise<void>((resolve) => setImmediate(resolve))
+            await breath()
             db.exec('begin')
+            since = performance.now()
           }
           steps.progress?.(at + 1, cards.length, 'cards')
           const model = models.get(String(card.mid)) ?? { name: '', cloze: false, fields: [], templates: [] }
