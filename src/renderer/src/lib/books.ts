@@ -325,7 +325,7 @@ export const moveToBookItem = (refs: BookRef[], kinds: MovedKind[]): { label: st
 /** The same line for one thing by its type, where a menu knows only that (the sidebar, a folder's page, Pinned, search): a note, gem, page or question. Never a task, day or folder. */
 export const moveOneToBookItem = (type: string, id: string, status?: string): ReturnType<typeof moveToBookItem> =>
   type === 'capture' ? (status !== 'discarded' && moveToBookItem([{ table: 'captures', id }], [{ type, id, status }]))
-    : type === 'nugget' || type === 'article' || type === 'question' ? moveToBookItem([{ table: 'nuggets', id }], [{ type, id }])
+    : type === 'nugget' || type === 'question' ? moveToBookItem([{ table: 'nuggets', id }], [{ type, id }])
       : false
 // Read once as the window opens and on every change, so a menu built in a moment knows the books.
 if (typeof window !== 'undefined' && window.api) {

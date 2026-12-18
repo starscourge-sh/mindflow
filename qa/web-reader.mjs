@@ -81,7 +81,7 @@ try {
     { type: 'bookmark', attrs: { href: `${SITE}/article`, title: 'The Garden Essay', site: 'Probe Times' } },
     { type: 'paragraph' }
   ] } })
-  await c.send('article', note); await wait(1400)
+  await c.send('capture', note); await wait(1400)
   const noteType = await h.evaluate(() => {
     const p = document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain) p')
     const s = p && getComputedStyle(p)
@@ -251,7 +251,7 @@ try {
 
   // Offline, the gem's link opens the kept article with the highlight lit.
   await net({ blocked: true, hits: 0 })
-  await c.send('article', note); await wait(1200)
+  await c.send('capture', note); await wait(1200)
   await h.evaluate((href) => document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain)').editor.chain().focus('end').insertContent(`<p><a href="${href}">back to the essay</a></p>`).run(), `haligtree://article?href=${encodeURIComponent(`${SITE}/article`)}&mark=${marks[0]?.id}`)
   await wait(400)
   const linkBox = await h.evaluate(() => { const r = [...document.querySelectorAll('[data-open] .tiptap:not(.is-line):not(.is-plain) a')].find((one) => one.textContent === 'back to the essay').getBoundingClientRect(); return { x: r.left + 10, y: r.top + r.height / 2 } })
@@ -293,7 +293,7 @@ try {
     { type: 'bookmark', attrs: { href: `${SITE}/second`, title: 'A Second Essay', site: 'Probe Times' } },
     { type: 'paragraph' }
   ] } })
-  await c.send('article', note); await wait(1400)
+  await c.send('capture', note); await wait(1400)
   await h.locator('.tiptap-bookmark').nth(0).hover(); await wait(300)
   await h.keyboard.down('Alt'); await h.locator(button).nth(0).click(); await h.keyboard.up('Alt')
   await h.waitForSelector('.web-reader-body p', { timeout: 10000 }).catch(() => {})

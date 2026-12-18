@@ -118,7 +118,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.keyboard.press('Escape'); await wait(300)
   }
   const open = async () => {
-    await c.send('article', id)
+    await c.send('capture', id)
     await h.waitForFunction((ED) => document.querySelector(ED)?.editor?.state.doc.childCount > 10, ED, { timeout: 20000 })
     await wait(700)
   }

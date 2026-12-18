@@ -153,7 +153,7 @@ try {
   await h.evaluate(() => { localStorage.setItem('pdf-paper', '0'); window.dispatchEvent(new CustomEvent('haligtree:pdf-paper')) })
   const id = await v('article:new')
   await v('item:save', id, { title: 'With a PDF', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
-  await c.send('article', id); await wait(1400)
+  await c.send('capture', id); await wait(1400)
   const bytes = await makePdf()
   // A slow disk, stood in for: for the next few seconds a book's bytes come a second and a half late. While they are
   // read, the block shows the one wait sign, never a blank page-sized box (13 Dec, read in a test's frames).
@@ -786,7 +786,7 @@ try {
   }, slashBook)
   const fresh = await v('article:new')
   await v('item:save', fresh, { title: 'Slash PDF', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
-  await c.send('article', fresh); await wait(1400)
+  await c.send('capture', fresh); await wait(1400)
   // Two notes are open side by side now: type in the fresh one.
   const FRESH = `[data-open="${fresh}"] .tiptap:not(.is-line):not(.is-plain)`
   await h.click(`${FRESH} p`)
@@ -846,7 +846,7 @@ try {
   writeFileSync(finderFile, Buffer.from(bytes))
   const pasted = await v('article:new')
   await v('item:save', pasted, { title: 'Pasted PDF', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
-  await c.send('article', pasted); await wait(1400)
+  await c.send('capture', pasted); await wait(1400)
   const PASTED = `[data-open="${pasted}"] .tiptap:not(.is-line):not(.is-plain)`
   // As Finder's ⌘C then ⌘V hands it to the page: the file, with its place on disk (qa/pasteboard.mjs).
   await h.click(`${PASTED} p`); await paste(h, { paths: [finderFile] })

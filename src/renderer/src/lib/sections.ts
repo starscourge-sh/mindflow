@@ -61,10 +61,10 @@ export function useProjectLook(id: string): ['list' | 'board', (look: 'list' | '
   return [now, set]
 }
 
-/** A folder's notes and pages, newest first: what a project's page shows of its working folder. */
+/** A folder's notes, newest first: what a project's page shows of its working folder. */
 export function useFolderNotes(folder: string | null | undefined): FolderItem[] {
   const items = useLive(() => (folder ? folders.items(folder) : Promise.resolve([] as FolderItem[])), [] as FolderItem[], [folder], undefined, `folders:items:${folder ?? ''}`)
-  return items.filter((one) => !one.archived && (one.type === 'capture' || one.type === 'article')).sort((a, b) => b.at.localeCompare(a.at))
+  return items.filter((one) => !one.archived && one.type === 'capture').sort((a, b) => b.at.localeCompare(a.at))
 }
 /** Opened beside the page, as a note opens from any list; on its own where there is no room to split. */
 export const openNote = (type: string, id: string, onOpen?: (type: string, id: string) => void): void => (chime('open'), canSplit() ? openAside(type, id) : onOpen?.(type, id))

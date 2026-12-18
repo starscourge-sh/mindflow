@@ -117,7 +117,7 @@ const everyKind = () => ({ type: 'doc', content: [
 const openNote = async (title, body, min) => {
   const id = await v('article:new')
   await v('item:save', id, { title, body })
-  await c.send('article', id)
+  await c.send('capture', id)
   await h.waitForFunction(([ED, min, title]) => document.querySelector(ED)?.editor?.state.doc.childCount >= min && document.querySelector('[data-open]')?.textContent.includes(title.slice(0, 12)), [ED, min, title], { timeout: 60000 })
   await h.waitForTimeout(600)
   return install()

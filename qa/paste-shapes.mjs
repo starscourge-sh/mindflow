@@ -16,7 +16,7 @@ const EDITOR = '[data-open] .tiptap:not(.is-line):not(.is-plain)'
 const paste = async (words, html = '') => {
   const id = await v('article:new')
   await v('item:save', id, { title: 'Pasted', body: { type: 'doc', content: [{ type: 'paragraph' }] } })
-  await c.send('article', id); await wait(1400)
+  await c.send('capture', id); await wait(1400)
   await h.evaluate(([sel, words, html]) => {
     const ed = document.querySelector(sel).editor
     ed.commands.focus('end')
@@ -83,7 +83,7 @@ try {
   const fenced = '```json\n{\n  "a": 1\n}\n```\n\n\n'
   const id = await v('article:new')
   await v('item:save', id, { title: 'Code', body: { type: 'doc', content: [{ type: 'codeBlock', attrs: { language: 'json' } }] } })
-  await c.send('article', id); await wait(1400)
+  await c.send('capture', id); await wait(1400)
   const code = await h.evaluate(([sel, words]) => {
     const ed = document.querySelector(sel).editor
     ed.commands.setTextSelection(1)

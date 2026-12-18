@@ -66,10 +66,10 @@ export const exampleArchived = (): CaptureMeta[] => [
   capture(1, { kind: 'quote', label: 'To be, or not to be, that is the question', attribution: 'William Shakespeare', archivedAt: minutesAgo(6000), status: 'promoted' })
 ]
 
-/** The reading queue: a gem, a page and a link, in the order you would read them. */
+/** The reading queue: a gem and two notes, in the order you would read them. */
 export const exampleQueue = (): QueueRow[] => [
   { id: `${EXAMPLE}queue-1`, type: 'nugget', itemId: `${EXAMPLE}queue-1`, title: 'Naming a fear out loud makes it smaller.', kind: 'note', private: false, addedAt: minutesAgo(40), doneAt: null, url: null, bare: false },
-  { id: `${EXAMPLE}queue-2`, type: 'article', itemId: `${EXAMPLE}queue-2`, title: 'Why Victor never names his creature', kind: 'note', private: false, addedAt: minutesAgo(90), doneAt: null, url: null, bare: false },
+  { id: `${EXAMPLE}queue-2`, type: 'capture', itemId: `${EXAMPLE}queue-2`, title: 'Why Victor never names his creature', kind: 'note', private: false, addedAt: minutesAgo(90), doneAt: null, url: null, bare: false },
   { id: `${EXAMPLE}queue-3`, type: 'capture', itemId: `${EXAMPLE}queue-3`, title: 'The Hero with a Thousand Faces, a summary', kind: 'note', private: false, addedAt: minutesAgo(200), doneAt: null, url: null, bare: false }
 ]
 
@@ -122,13 +122,6 @@ export const exampleIdeas = (): Item[] => [
   item(5, { tier: 'nugget', kind: 'quote', title: 'While thou livest, while it is in thy power, be good.', attribution: 'Marcus Aurelius, Meditations', mode: 'pushed' })
 ]
 
-/** Writing: your own pages, built from ideas. */
-export const exampleWriting = (): Item[] => [
-  item(1, { tier: 'article', title: 'What Frankenstein gets right about ambition', attribution: 'From 3 gems' }),
-  item(2, { tier: 'article', title: 'Why Hamlet waits', attribution: 'An essay, half done' }),
-  item(3, { tier: 'article', title: 'A beginner\'s guide to reading Dune' })
-]
-
 /** Questions: held for as long as it takes, gathering clues. */
 export const exampleQuestions = (): Item[] => [
   item(1, { tier: 'question', title: 'Why do I finish books I am not enjoying?', clues: 3, createdAt: at(-40) }),
@@ -169,8 +162,8 @@ export const exampleMap = (): NoteMap => {
   const nodes = [
     node('austen', 'Pride and Prejudice', 'note'), node('first', 'First impressions are often wrong', 'note', 'nugget'),
     node('darcy', 'Mr Darcy, misjudged', 'note'), node('bath', 'Visit Bath', 'todo'), node('ball', 'The Netherfield ball', 'note'),
-    node('frank', 'Frankenstein', 'note'), node('nameless', 'The creature has no name', 'note', 'nugget'), node('ambition', 'What Frankenstein gets right about ambition', 'note', 'article'),
-    node('hamlet', 'Hamlet', 'note'), node('waits', 'Why Hamlet waits', 'note', 'article'), node('soliloquy', 'Soliloquy', 'word'), node('mad', 'Is Hamlet mad?', 'note', 'question'),
+    node('frank', 'Frankenstein', 'note'), node('nameless', 'The creature has no name', 'note', 'nugget'), node('ambition', 'What Frankenstein gets right about ambition', 'note'),
+    node('hamlet', 'Hamlet', 'note'), node('waits', 'Why Hamlet waits', 'note'), node('soliloquy', 'Soliloquy', 'word'), node('mad', 'Is Hamlet mad?', 'note', 'question'),
     node('dune', 'Decided: read Dune before the film', 'note'), node('fear', 'Naming a fear makes it smaller', 'quote', 'nugget'), node('yoda', 'Yoda shows, then stops talking', 'note'),
     node('matrix', 'The Matrix', 'note'), node('pill', 'Red pill or blue pill?', 'note', 'nugget')
   ]

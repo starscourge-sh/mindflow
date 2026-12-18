@@ -43,7 +43,7 @@ export function SimilarNotes({ id, onOpen }: { id: string; onOpen?: (type: strin
   }
   // Every note this one already links to, read in one walk of the note: written out whole once per offered note, a long
   // note was turned to text five times on each draw.
-  // A link's id is the note's own, or its kind and id (`article:…`), as other ways of linking write it.
+  // A link's id is the note's own, or its kind and id (`nugget:…`), as other ways of linking write it.
   let linked: Set<string> | undefined
   const linkedIds = (): Set<string> => {
     const ids = new Set<string>()

@@ -717,7 +717,7 @@ try {
     await h.getByRole('menuitem', { name: /Move to the Bin/ }).first().click({ timeout: 3000 }).catch(() => {})
     await h.waitForTimeout(900)
     const binnedFirst = !!(await v('item', gone))?.binnedAt
-    await c.send('article', kept)
+    await c.send('capture', kept)
     await h.waitForFunction((ED) => /orbital/.test(document.querySelector(ED)?.textContent ?? ''), ED, { timeout: 8000 }).catch(() => {})
     await h.waitForTimeout(500)
     // The word picked with the pointer (a double-click), as a person picks it: no key pressed in the note.

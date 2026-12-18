@@ -47,7 +47,7 @@ type Binned = { type: string; id: string; title: string; kind: string; at: strin
 /** A binned thing's type as @ links name its kind, for its icon: a gem is an idea there. */
 const LINK_KIND: Record<string, string> = { nugget: 'idea' }
 
-const KIND_SAID: Record<string, string> = { media: 'File', capture: 'Capture', task: 'Task', nugget: 'Gem', article: 'Page', question: 'Question', goal: 'Goal', card: 'Card', event: 'Event', calendar: 'Calendar', practice: 'Practice' }
+const KIND_SAID: Record<string, string> = { media: 'File', capture: 'Capture', task: 'Task', nugget: 'Gem', question: 'Question', goal: 'Goal', card: 'Card', event: 'Event', calendar: 'Calendar', practice: 'Practice' }
 
 export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string) => void; /** Ids just binned (a toast's click), picked and shown once they are here. */ focus?: string }): React.JSX.Element {
   const binned = useLive(haligtree.bin, [] as Binned[])

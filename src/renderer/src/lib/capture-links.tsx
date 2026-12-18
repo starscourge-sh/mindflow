@@ -12,7 +12,7 @@ import { chime, binSound } from '@/lib/sound'
 import { binFlight, leaveRoom, lift, liftNow, type Flight, type Home } from '@/lib/fly-home'
 import { expectBack } from '@/lib/room'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
-import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { openApart, smallHolds } from '@/lib/apart'
 import { canSplit, openAside, openNewTab, takeClick } from '@/lib/split'
 import { headingsIn } from '@/components/toc/headings'
@@ -68,16 +68,16 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
   return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Done with', discarded: 'In the Bin', filed: '' } as Record<string, string>)[status] ?? status
 }
 
-/** What a kind of thing is called on screen: the code's gem is a gem; one article is a Page (the list of them is Writing). */
+/** What a kind of thing is called on screen: the code's gem is a gem; a note kept in Writing is a note like any other. */
 export const typeSaid = (type: string): string =>
-  ({ capture: 'Capture', nugget: 'Gem', article: 'Page', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', pdf: 'PDF', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
+  ({ capture: 'Capture', nugget: 'Gem', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', pdf: 'PDF', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
 
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
   // Their colours mean the same everywhere: kept, done, let go.
   { key: 'p', status: 'promoted', label: 'Keep it to see again', done: 'Saved as a gem', tint: 'purple', what: 'Kept as a gem: it can come back to you, and be tested' },
   // Not a status of its own either: the capture is kept behind a page in Writing with its words.
-  { key: 'w', status: 'writing', label: 'Write it out', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it becomes a page in Writing, to be written out. Links to it open the page' },
+  { key: 'w', status: 'writing', label: 'Write it out', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it moves to Writing, out of the Inbox, to be written out. Links to it still open it' },
   { key: 'r', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
   { key: 'd', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' },
   // Not a status of its own: the capture is kept, inside a new question. H for
@@ -133,12 +133,12 @@ const lifts = (ids: string[], home: Home): (() => void)[] => {
 }
 
 /**
- * Captures moved to Writing, into one of its folders (`folder`, its id) or loose: the one way every button, menu,
- * key and drop does it. Each becomes a page with its words, all in one write; one notice says where they went, with
- * Undo, and a single one offers to open its page. Only captures still in the Inbox go. True once any went.
+ * Notes moved from the Inbox to Writing, into one of its folders (`folder`, its id) or loose: the one way every button,
+ * menu, key and drop does it. Each stays the note it is (its id, its number, its links), kept now, all in one write; one
+ * notice says where they went, with Undo, and a single one offers to open it. Only notes still in the Inbox go.
  */
 export async function toWriting(ids: string[], folder?: string | null, onUndo?: () => void): Promise<boolean> {
-  // Their pictures taken first, while they are still on screen; they fly once the pages are made.
+  // Their pictures taken first, while they are still on screen; they fly once they are moved.
   const lands = lifts(ids, 'question')
   const made = await haligtree.toWriting(ids, folder ?? null)
   if (!made.length) return (refuse(NOT_OPEN), false)
@@ -147,7 +147,7 @@ export async function toWriting(ids: string[], folder?: string | null, onUndo?: 
   const where = made[0].folder ? quoted(made[0].folder, 40) : 'Writing'
   toast(made.length === 1 ? `Moved to ${where}` : `Moved ${num(made.length)} to ${where}`,
     () => void (expectBack(ids), haligtree.undoWriting(made)).then(() => onUndo?.()), 'success',
-    made.length === 1 ? { label: 'Open', key: 'O', run: () => window.api.openInHome('article', made[0].id) } : undefined)
+    made.length === 1 ? { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', made[0].capture) } : undefined)
   return true
 }
 
@@ -298,7 +298,6 @@ let kinds: Record<string, LinkKind & { group: string }> | null = null
 export const linkKinds = (): Record<string, LinkKind & { group: string }> => (kinds ??= {
   ...Object.fromEntries(CAPTURE_TYPES.map((type) => [type.id, { label: type.label, group: type.many, icon: type.icon, color: /text-(\w+)/.exec(type.tint)?.[1] ?? 'gray' }])),
   idea: { label: 'Gem', group: 'Gems', icon: Gem, color: 'pink' },
-  article: { label: 'Writing', group: 'Writing', icon: signOf('article'), color: 'brown' },
   question: { label: 'Question', group: 'Questions', icon: Orbit, color: 'gray' },
   goal: { label: 'Goal', group: 'Goals', icon: Flag, color: 'orange' },
   task: { label: 'Task', group: 'Tasks', icon: ListChecks, color: 'green' },
@@ -391,7 +390,7 @@ setLinkKinds({
   }
 })
 
-/** What a link points at, as stored: a capture's body, or a gem's, an article's or a question's. */
+/** What a link points at, as stored: a capture's body, or a gem's or a question's. */
 async function bodyOf(link: string): Promise<unknown> {
   if (/^(pdf|web):/.test(link)) return null
   const [type, id] = link.includes(':') ? [link.slice(0, link.indexOf(':')), link.slice(link.indexOf(':') + 1)] : ['capture', link]
@@ -468,14 +467,14 @@ export async function findCaptures(query: string, { exact = false }: { exact?: b
   // forgive one, by name, among every note and page; only then, so a right spelling never lists near ones.
   // Never for an exact name: every note's name read and forgiven, per link, made a note of unresolved links slow to open.
   if (!exact && words.length >= 3 && !captures.length && !items.length) {
-    const [notes, ...lists] = await Promise.all([window.api.captures.list().catch(() => []), ...(['nugget', 'article', 'question'] as const).map((tier) => haligtree.items(tier).catch(() => []))])
+    const [notes, ...lists] = await Promise.all([window.api.captures.list().catch(() => []), ...(['nugget', 'question'] as const).map((tier) => haligtree.items(tier).catch(() => []))])
     captures.push(...notes.filter((one) => one.status !== 'discarded' && one.label && forgives(words, one.label)).slice(0, 6))
-    items.push(...lists.flat().filter((one) => !one.archivedAt && forgives(words, one.title)).slice(0, 6).map((one) => ({ id: one.id, tier: one.tier as 'nugget' | 'article' | 'question', title: one.title, updatedAt: one.updatedAt ?? undefined })))
+    items.push(...lists.flat().filter((one) => !one.archivedAt && forgives(words, one.title)).slice(0, 6).map((one) => ({ id: one.id, tier: one.tier as 'nugget' | 'question', title: one.title, updatedAt: one.updatedAt ?? undefined })))
   }
   const rows = [
     // A quiet word to choose by: when it was last written in.
     ...captures.map((capture) => row(capture.kind in linkKinds() ? capture.kind : 'note', { id: capture.id, ...byName(capture.label, capture.aliases, words), key: captureKey(capture.number), hint: edited(capture.editedAt ?? capture.capturedAt) })),
-    // A gem's or article's link carries its tier, so a click knows where to go.
+    // A gem's or question's link carries its tier, so a click knows where to go.
     ...items.map((item) => goalMarked(item, row(item.tier === 'nugget' ? 'idea' : item.tier, { id: `${item.tier}:${item.id}`, ...byName(item.title, item.aliases, words), hint: edited(item.updatedAt) }))),
     // Open ones first, as the list already has them.
     ...tasks.filter((task) => task.title.toLowerCase().includes(words)).slice(0, 4)
@@ -512,7 +511,7 @@ export async function findHeadings(link: string): Promise<string[]> {
 }
 
 /**
- * Follow an @ link: a capture's id alone, or `nugget:` / `article:` and an id.
+ * Follow an @ link: a note's id alone, or `nugget:` and a gem's id.
  * A link to a heading lands on it, in the note already open if it is.
  */
 /** `beside`: open it in a pane beside the one named (the pane the click came from), or in a new tab if ⌘-clicked. */
@@ -556,7 +555,7 @@ export const keptAs = async (id: string): Promise<{ type: string; id: string }> 
   }
   if (capture.status !== 'promoted') return { type: 'capture', id }
   const { became } = await haligtree.lineage(id)
-  const made = became.find((one) => ['article', 'nugget', 'goal', 'question'].includes(one.type))
+  const made = became.find((one) => ['nugget', 'goal', 'question'].includes(one.type))
   return made ? { type: made.type, id: made.id } : { type: 'capture', id }
 }
 

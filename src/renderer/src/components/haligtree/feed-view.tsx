@@ -103,9 +103,9 @@ const SAMPLE_POSTS: FeedPost[] = ([
 }))
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
-const KIND_WORD: Record<FeedPost['type'], string> = { nugget: 'Gem', capture: 'Note', article: 'Page', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
+const KIND_WORD: Partial<Record<FeedPost['type'], string>> = { nugget: 'Gem', capture: 'Note', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
 // A capture is called by its kind ("Term", "Link"), as its mark shows it: a term headed "Note" beside a bookmark read as two kinds.
-export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type])
+export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type] ?? 'Note')
 
 /**
  * What stands in the avatar's place on a post of your own: what it is, as a mark in the round the Feed's own cards
@@ -134,7 +134,6 @@ const markOf = (post: FeedPost): Face => {
   if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
   if (post.type === 'nugget' && post.kind !== 'quote') return { icon: Gem }
   if (post.type === 'question') return ASKING
-  if (post.type === 'article') return { icon: signOf('article') }
   if (post.type === 'day') return { icon: CalendarCheck }
   return kind ? { icon: kind.icon, tint: kind.tint } : { icon: signOf(post.type, post.kind) }
 }
@@ -1072,7 +1071,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
                     {/* A note, gem, question or Page opens as every note named in an offer does (note-offers.tsx OfferNote): beside
                         the Feed when there is room for a split, ⌘-click in a new tab, its card saying so. A Page opened in
                         place of the Feed (3 Dec: a Stretch on "How Florence learned perspective" took the Feed away). */}
-                    {one.type === 'capture' || one.type === 'nugget' || one.type === 'question' || one.type === 'article'
+                    {one.type === 'capture' || one.type === 'nugget' || one.type === 'question'
                       ? <OfferNote link={`${one.type}:${one.id}`} onOpen={onOpen} className={look}>{name}</OfferNote>
                       : <button type="button" onClick={() => openSource(one)} className={look}>{name}</button>}
                   </li>

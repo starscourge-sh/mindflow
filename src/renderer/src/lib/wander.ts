@@ -53,9 +53,11 @@ async function arrive(open: Open, type: string, id: string, title: string, steps
 }
 
 export async function wander(open: Open): Promise<void> {
-  const [pages, gems] = await Promise.all([haligtree.items('article'), haligtree.items('nugget')])
-  const kept = [...pages, ...gems].filter((one) => !(one as { archivedAt?: string | null }).archivedAt && !(one as { binnedAt?: string | null }).binnedAt && !one.private)
+  const [notes, gems] = await Promise.all([window.api.captures.list(), haligtree.items('nugget')])
+  // Writing's notes (kept, filed) and gems: what is yours to wander through.
+  const kept = [...notes.filter((one) => one.status === 'filed').map((one) => ({ tier: 'capture', id: one.id, title: one.label, archivedAt: one.archivedAt, private: one.private })), ...gems]
+    .filter((one) => !(one as { archivedAt?: string | null }).archivedAt && !(one as { binnedAt?: string | null }).binnedAt && !one.private)
   const one = pickOne(kept)
-  if (!one) return void toast('No pages or gems yet to pick from', undefined, 'info')
-  await arrive(open, one.tier === 'article' ? 'article' : 'nugget', one.id, nameOf(one), 0)
+  if (!one) return void toast('No notes in Writing or gems yet to pick from', undefined, 'info')
+  await arrive(open, one.tier === 'capture' ? 'capture' : 'nugget', one.id, nameOf(one as Item), 0)
 }

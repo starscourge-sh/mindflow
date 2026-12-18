@@ -96,8 +96,8 @@ export function DayBrief({ day, onOpen, between }: {
     run: () => void issues.repeatArticle(repeat[1].ids.map((one) => one.id)).then((article) => {
       chime('promote')
       toast(`Gathered ${num(repeat[1].n)} notes of the same idea into one page`,
-        () => void haligtree.toBin(article).then(() => haligtree.forgetBinned('article', article)),
-        'success', { label: 'Open', key: 'o', run: () => onOpen?.('article', article) })
+        () => void haligtree.toBin(article).then(() => haligtree.forgetBinned('capture', article)),
+        'success', { label: 'Open', key: 'o', run: () => onOpen?.('capture', article) })
     })
   } : clue ? {
     key: 'clue',

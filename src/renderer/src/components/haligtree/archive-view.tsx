@@ -40,11 +40,11 @@ import { quoted } from '../../../../main/clip'
 
 /** Each kind's own sign, as its rows show it in Writing, Gems and the folders' trees: a note's and a page's by `signOf`, the rest here. */
 const ICON: Partial<Record<Thing['type'], Entry['icon']>> = { gem: Gem, question: HelpCircle, card: Layers }
-const OPENS: Record<Thing['type'], string> = { page: 'article', gem: 'nugget', question: 'question', card: 'card', note: 'capture' }
+const OPENS: Record<string, string> = { page: 'capture', gem: 'nugget', question: 'question', card: 'card', note: 'capture' }
 /** What Archive holds when nothing is archived yet, as an example: a note, a page and a gem, each put away a while ago. */
 const EXAMPLES = (): Entry[] => [
   { id: 'example:arch-note', type: 'capture', title: 'Notes from last spring’s conference', tags: [], icon: signOf('capture', 'note'), tint: kindOf('note').tint, sub: 'Archived 3 months ago' },
-  { id: 'example:arch-page', type: 'article', title: 'Packing list for the walk to Santiago', tags: [], icon: signOf('article'), sub: 'Archived 5 weeks ago' },
+  { id: 'example:arch-page', type: 'capture', title: 'Packing list for the walk to Santiago', tags: [], icon: signOf('capture', 'note'), tint: kindOf('note').tint, sub: 'Archived 5 weeks ago' },
   { id: 'example:arch-gem', type: 'nugget', title: 'The map is not the territory', tags: [], icon: Gem, tint: kindOf('note').tint, sub: 'Archived 2 weeks ago' }
 ]
 /** Past this many, a folder's rows are drawn only near the screen (VirtualList), as Writing's big groups are. */

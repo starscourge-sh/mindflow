@@ -322,7 +322,7 @@ type Signs = {
 async function read(): Promise<Signs> {
   const [state, items, tasks, tags, captures, year] = await Promise.all([
     onboarding.state(),
-    Promise.all((['nugget', 'article', 'question', 'goal'] as const).map((tier) => haligtree.items(tier))).then((all) => all.flat()),
+    Promise.all((['nugget', 'question', 'goal'] as const).map((tier) => haligtree.items(tier))).then((all) => all.flat()),
     haligtree.tasks(),
     haligtree.tags(),
     window.api.captures.list(),

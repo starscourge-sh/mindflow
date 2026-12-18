@@ -94,7 +94,7 @@ const OUTSIDE = 24
 const START = 8
 
 /** Several of one kind, as the card carrying them says it. */
-const MANY: Record<string, string> = { nugget: 'gems', article: 'pages', question: 'questions', task: 'tasks', card: 'cards' }
+const MANY: Record<string, string> = { nugget: 'gems', question: 'questions', task: 'tasks', card: 'cards' }
 
 /** What can be carried from where the pointer went down, or null for anything else. */
 function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Carried; column: boolean; edgeOnly?: boolean; /** No list drags it (a note under a folder in the sidebar: the folder's row refuses a press inside it, lib/own-press.ts): the card is carried from the first move, over places or not. */ solo?: boolean; /** Several picked, carried by the one in hand: only sidebar places take them, never a split. */ many?: number } | null {
@@ -209,7 +209,7 @@ const SPRING_MS = 700
 /** Whether a sidebar place takes what is carried: Pinned takes a note (never a task or a list's row), the Queue anything but a task. */
 /** What carried things can go to the Bin, as the Bin's one way takes them (lib/to-bin.ts): a row of any list, or a note,
  * gem, page or task carried by what it opens; never a tab, a book or a place. */
-const BINNABLE = ['task', 'capture', 'nugget', 'article', 'question', 'goal', 'deck', 'card']
+const BINNABLE = ['task', 'capture', 'nugget', 'question', 'goal', 'deck', 'card']
 const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
   if (carried.tab) return null
   if (carried.row) {
@@ -222,7 +222,7 @@ const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: stri
 }
 
 /** What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question, from any list or by what it opens. */
-const PINNABLE = ['capture', 'nugget', 'article', 'question']
+const PINNABLE = ['capture', 'nugget', 'question']
 const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
   const ref = binRefOf({ ...carried, tab: undefined }, node)
   return ref && PINNABLE.includes(ref.type) ? ref : null
@@ -246,11 +246,11 @@ const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefin
   return true
 }
 
-/** A capture carried over Writing's row or one of its folders: letting go makes it a page there. What the card says, or null. */
+/** A note carried over Writing's row or one of its folders: letting go keeps it there. What the card says, or null. */
 const toWritingSaid = (place: HTMLElement | null, node: HTMLElement | undefined): string | null => {
   if (!place || node?.dataset.type !== 'capture') return null
   if (place.dataset.writingDrop !== undefined) return 'Write it out'
-  return place.dataset.folderList === 'article' ? `Move to “${place.dataset.folderName ?? 'this folder'}”` : null
+  return place.dataset.folderList === 'writing' ? `Move to “${place.dataset.folderName ?? 'this folder'}”` : null
 }
 
 /** The picked rows of the list a carried row came from, when it is one of them (else none). */
@@ -262,7 +262,9 @@ const pickedWith = (carried: Carried): HTMLElement[] => {
 
 /** A sidebar folder of one list, and a row of the other carried over it. */
 const wrongFolder = (place: HTMLElement, node: HTMLElement | undefined): boolean =>
-  !!place.dataset.folderList && !!node?.dataset.type && node.dataset.type !== place.dataset.folderList && !toWritingSaid(place, node)
+  !!place.dataset.folderList && !!node?.dataset.type && node.dataset.type !== rowKindOf(place.dataset.folderList) && !toWritingSaid(place, node)
+/** The row kind a sidebar list's folders hold: Writing's hold notes, Gems' gems. */
+const rowKindOf = (list: string): string => (list === 'writing' ? 'capture' : list)
 
 /** `reach`: the card and everything between it and its side of the page, top to bottom: the pointer at the very edge is in it too. */
 type Zone = { key: string; side: Side; at: number; left: number; top: number; width: number; height: number; reach: { left: number; right: number; top: number; bottom: number } }
@@ -835,7 +837,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         else if (queue?.dataset.projectDrop === 'none') setSaid(carriesTask(down?.source) ? 'Take out of its project' : null)
         else if (queue?.dataset.projectDrop) setSaid(carriesTask(down?.source) ? `Move to “${queue.dataset.folderName ?? 'this project'}”` : 'Projects hold tasks')
         else if (down?.source.node.dataset.type === 'capture' && queue?.dataset.writingDrop !== undefined) setSaid(toWritingSaid(queue, down.source.node))
-        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (!inAFolder(down?.source) ? 'Already in no folder' : down?.source.node.dataset.type === 'article' || down?.source.carried.open?.startsWith('article:') ? 'Move to the top of Writing' : 'Take out of its folder') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
+        else if (queue?.dataset.keepDrop) setSaid(carriesTask(down?.source) ? 'Folders keep notes: tasks go in projects' : queue.dataset.keepDrop === 'none' ? (!inAFolder(down?.source) ? 'Already in no folder' : down?.source.node.dataset.type === 'capture' || down?.source.carried.open?.startsWith('capture:') ? 'Move to the top of Writing' : 'Take out of its folder') : `Move into “${queue.dataset.folderName ?? 'this folder'}”`)
         else if (down?.source.node.dataset.type === 'capture') setSaid(toWritingSaid(queue, down.source.node))
         else setSaid(undefined)
       }
@@ -1197,13 +1199,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (ref) window.dispatchEvent(new CustomEvent('haligtree:side-drop', { detail: { refs: picked.length ? picked : [ref] } }))
         if (ref) return (swallowClick(), settleIn(room ?? spot ?? null))
       } else if (!side && what.row && toWritingSaid(queued, down.source.node)) {
-        // A capture onto Writing or one of its folders: a page there, with every picked capture if it is one (captures-view.tsx).
+        // A note onto Writing or one of its folders: kept there, with every picked note if it is one (captures-view.tsx).
         dropListDrag()
         event.preventDefault()
         window.dispatchEvent(new CustomEvent('haligtree:to-writing', { detail: { ids: [what.row.id], folder: queued?.dataset.folderDrop ?? null } }))
       } else if (!side && !what.row && what.open?.startsWith('capture:') && queued?.dataset.writingDrop !== undefined) {
-        // A note carried from under its folder in the sidebar onto Writing's top: a page there, as the card said ("Move to
-        // Writing"). It was only taken out of the folder, back to the Inbox, and left the sidebar (the owner, 14 Dec).
+        // A note carried from under its folder in the sidebar onto Writing's top: kept there, as the card said ("Move to
+        // Writing"), never back to the Inbox (the owner, 14 Dec).
         dropListDrag()
         event.preventDefault()
         void toWriting([what.open.slice('capture:'.length)], null)
@@ -1250,7 +1252,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         event.preventDefault()
         const opened = !what.row && what.open ? [what.open.slice(0, what.open.indexOf(':')), what.open.slice(what.open.indexOf(':') + 1)] : null
         const type = opened ? opened[0] : down.source.node?.dataset.type
-        const thing = { type: (['article', 'nugget', 'question', 'capture', 'task'].includes(type ?? '') ? type : down.source.node?.closest('[data-task-row]') ? 'task' : 'nugget') as FolderKind, id: opened ? opened[1] : what.row!.id }
+        const thing = { type: (['nugget', 'question', 'capture', 'task'].includes(type ?? '') ? type : down.source.node?.closest('[data-task-row]') ? 'task' : 'nugget') as FolderKind, id: opened ? opened[1] : what.row!.id }
         const folder = queued.dataset.keepDrop === 'none' ? null : { id: queued.dataset.keepDrop, name: queued.dataset.folderName ?? 'the folder' }
         // Every picked row with it, from any list (the Inbox's captures too), one notice and one Undo.
         const many = pickedWith(what).map((row) => ({ type: (row.dataset.type ?? thing.type) as FolderKind, id: row.dataset.id! }))
@@ -1259,7 +1261,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         dropListDrag()
         event.preventDefault()
         const gems = queued.dataset.folderList === 'nugget'
-        return turnDown(gems ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold writing: make it a page first')
+        return turnDown(gems ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold notes: make it a note first')
       } else if (!side && queued?.dataset.folderDrop && what.row) {
         // Onto a folder in the sidebar: into that group, with every picked row if it is one (items-view.tsx).
         dropListDrag()

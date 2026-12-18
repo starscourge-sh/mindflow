@@ -29,6 +29,7 @@ import { EntryRow, type Entry } from './note-list'
 import { signOf } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { FOLDER_DEPTH, askFolderFor, folders, gatherItem, writeFrom, pathOf, useFolders, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
+import { moveToBin } from '@/lib/to-bin'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 
 /** Folders shown under Writing in the sidebar before the rest fold behind "Show all". */
@@ -677,7 +678,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
           const block = ({ group, entries, parts }: Extract<Part, { group: unknown }>, inner = false): React.JSX.Element => (
             <GroupBlock key={group.id} group={group} entries={entries} parts={parts} inner={inner} start={0} cursor={-1} estimate={40} carried={false} row={(entry) => row(entry.id)}
               sub={(sub) => block(sub, true)} renaming={round.folds?.renaming === group.id} born={round.folds?.born === group.id} suggested={round.folds?.suggested?.id === group.id ? round.folds.suggested.name : null}
-              onRenaming={(on) => round.folds?.onRenaming(on ? group.id : null)} onFold={(open) => round.folds?.onFold(group, open)} onNewNote={(id) => onOpenItem('article', id, listOf ?? one.id)} noun={round.folds?.noun} />
+              onRenaming={(on) => round.folds?.onRenaming(on ? group.id : null)} onFold={(open) => round.folds?.onFold(group, open)} onNewNote={(id) => onOpenItem(side === 'gems' ? 'nugget' : 'capture', id, listOf ?? one.id)} noun={round.folds?.noun} />
           )
           return inGroups([...held.keys()]).map((part) => (typeof part === 'string' ? row(part) : block(partOf(part) as Extract<Part, { group: unknown }>)))
           })()}
@@ -742,14 +743,14 @@ export function usePageFolds(): { anyOpen: boolean; set: (open: boolean, ids: st
   return { anyOpen: open.size > 0, set: (to, ids) => PAGE_FOLDS.set(to ? new Set(ids) : new Set()) }
 }
 
-/** A new page in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"). */
+/** A new note in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"). */
 async function addPageIn(folder: Folder, open: (type: string, id: string, folder?: string) => void): Promise<void> {
-  const id = await haligtree.newArticle()
-  const was = await folders.file([{ type: 'article', id }], folder.id)
+  const id = await haligtree.newPage(folder.id)
   chime('promote')
-  // Opened in the folder's own page, where it is listed (Writing's top lists only the pages in no folder).
-  open('article', id, folder.id)
-  quietly(() => void folders.unfile(was))
+  // Opened in the folder's own page, where it is listed (Writing's top lists only the notes in no folder).
+  open('capture', id, folder.id)
+  // Undone, the note goes to the Bin, as one made by hand and left would.
+  quietly(() => void moveToBin([{ type: 'capture', id, status: 'filed' }]))
 }
 
 /** Each thing's own sign, as its rows show it elsewhere: a note's by its kind and a page's (`signOf`), the rest here. */

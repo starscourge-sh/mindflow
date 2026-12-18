@@ -17,7 +17,7 @@ import type { LucideIcon } from 'lucide-react'
 const ICON = { nugget: Gem, task: ListTodo, question: Orbit }
 /** A thing's sign: a note's by its kind and a page's (`signOf`), the rest by what it is. */
 const signFor = (one: One): LucideIcon => ICON[one.type as keyof typeof ICON] ?? signOf(one.type, one.kind)
-const NAME: Record<string, string> = { capture: 'capture', nugget: 'gem', article: 'article', task: 'task', question: 'question' }
+const NAME: Record<string, string> = { capture: 'capture', nugget: 'gem', task: 'task', question: 'question' }
 
 type Lin = Awaited<ReturnType<typeof haligtree.lineage>>
 
@@ -71,7 +71,7 @@ type Family = { me: One; from: Kin[]; became: Kin[] }
 /** How far the tree reaches each way: enough for a capture, the task made from it, and the note after. */
 const DEPTH = 3
 /** Each kind in the colour its cards have elsewhere. */
-const TINT: Record<string, string> = { capture: 'blue', task: 'green', nugget: 'pink', article: 'brown', question: 'gray' }
+const TINT: Record<string, string> = { capture: 'blue', task: 'green', nugget: 'pink', question: 'gray' }
 
 /** The note, everything it came from and everything it became, each a few steps out. */
 async function readFamily(id: string): Promise<Family> {

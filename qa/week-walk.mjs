@@ -1380,7 +1380,7 @@ try {
     await apply.click(); await wait(1500)
     // Notes and pages both: the note typed with ⌘N is a page.
     const labels = async () => Object.fromEntries(await h.evaluate(async () => [...(await window.api.captures.list()).map((one) => [one.id, (one.label ?? '').trim()]),
-      ...(await window.api.haligtree('items', 'article')).map((one) => [one.id, (one.title ?? '').trim()])]))
+      ...(await window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed').map((one) => ({ ...one, title: one.label })))).map((one) => [one.id, (one.title ?? '').trim()])]))
     const renamed = await labels()
     const lowNote = shownRows.find((one) => one.was.startsWith('for images on notes'))
     check('“Rename all”: the lower-case note now goes by its lower-case short name', !!lowNote && renamed[lowNote.id] === lowTo, JSON.stringify({ now: lowNote && renamed[lowNote.id], lowTo }))

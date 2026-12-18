@@ -20,19 +20,19 @@ import { refuse, toast } from './ui'
  * "why are you failing to literally copy?"). Nothing about a note in a folder is worked out twice now.
  */
 
-/** A page, gem or question, or a saved note (`capture`) told in the same facts, so one sort, one filter and one search serve all. */
+/** A gem or question, or a note (`capture`) told in the same facts, so one sort, one filter and one search serve all. */
 export type Kept = Omit<Item, 'tier'> & { tier: Item['tier'] | 'capture'; capture?: CaptureMeta }
 const asItem = (one: Kept): Item => one as Item
-export const kindOfKept = (one: Kept): FolderKind => (one.tier === 'capture' || one.tier === 'article' || one.tier === 'question' ? one.tier : 'nugget')
-const fromCapture = (one: CaptureMeta): Kept => ({
+export const kindOfKept = (one: Kept): FolderKind => (one.tier === 'capture' || one.tier === 'question' ? one.tier : 'nugget')
+/** A note as the kept lists read it: one sort, one filter, one search for every kind. */
+export const fromCapture = (one: CaptureMeta): Kept => ({
   id: one.id, tier: 'capture', capture: one, kind: one.kind, title: one.label, createdAt: one.capturedAt, updatedAt: one.editedAt,
   private: one.private, pinnedAt: one.pinnedAt, archivedAt: one.archivedAt, attribution: one.attribution, medium: one.medium, fields: one.fields
 } as unknown as Kept)
 
-/** Every page, gem, question and saved note, by id, and where each is kept. `on` false reads nothing. */
+/** Every gem, question and note, by id, and where each is kept. `on` false reads nothing. */
 export function useKept(on = true): { byId: Map<string, Kept>; homes: Record<string, string>; folders: Folder[]; inView: Set<string> } {
-  const read = (tier: 'nugget' | 'article' | 'question') => (): Promise<Item[]> => (on ? haligtree.items(tier) : Promise.resolve([]))
-  const pages = useLive(read('article'), [] as Item[], [on], ['item'], 'kept:article')
+  const read = (tier: 'nugget' | 'question') => (): Promise<Item[]> => (on ? haligtree.items(tier) : Promise.resolve([]))
   const gems = useLive(read('nugget'), [] as Item[], [on], ['item'], 'kept:nugget')
   const questions = useLive(read('question'), [] as Item[], [on], ['item'], 'kept:question')
   const captures = useCaptures(true, on)
@@ -40,7 +40,7 @@ export function useKept(on = true): { byId: Map<string, Kept>; homes: Record<str
   const ofCaptures = useCaptureFolderOf()
   const folders = useFolders()
   const pinned = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>)
-  const byId = useMemo(() => new Map<string, Kept>([...pages, ...gems, ...questions, ...captures.map(fromCapture)].map((one) => [one.id, one])), [pages, gems, questions, captures])
+  const byId = useMemo(() => new Map<string, Kept>([...gems, ...questions, ...captures.map(fromCapture)].map((one) => [one.id, one])), [gems, questions, captures])
   const homes = useMemo(() => ({ ...ofItems, ...ofCaptures }), [ofItems, ofCaptures])
   return { byId, homes, folders, inView: new Set(pinned.map((one) => one.id)) }
 }
@@ -50,9 +50,9 @@ export function placeLines(these: { type: FolderKind; id: string }[], homes: Rec
   const n = these.length
   const kept = [...new Set(these.map((one) => homes[one.id]).filter(Boolean))]
   const types = [...new Set(these.map((one) => one.type))]
-  const stays = { capture: 'Back to the Inbox', article: 'Stays in Writing', nugget: 'Stays in Gems', question: 'Stays in Questions', task: 'Stays in Tasks' }
-  // Only what is written in Writing or Gems has a copy made of it or its links read (main/groups.ts).
-  const written = these.every((one) => one.type !== 'capture' && one.type !== 'task')
+  const stays = { capture: 'Stays in Writing, at its top', nugget: 'Stays in Gems', question: 'Stays in Questions', task: 'Stays in Tasks' }
+  // Only gems have a copy made of them or their links read here (main/groups.ts); a note's own menu has its own.
+  const written = these.every((one) => one.type === 'nugget' || one.type === 'question')
   const ids = these.map((one) => one.id)
   return [
     kept.length > 0 && {
@@ -63,9 +63,9 @@ export function placeLines(these: { type: FolderKind; id: string }[], homes: Rec
     written && 'separator',
     written && {
       label: n > 1 ? `Duplicate ${num(n)} notes` : 'Duplicate',
-      // Each beside its own, in its own list's order: a gem among Gems, the rest among Writing.
-      run: () => void Promise.all((['nugget', 'article'] as const).map((list) => {
-        const mine = these.filter((one) => (one.type === 'nugget') === (list === 'nugget')).map((one) => one.id)
+      // Each beside its own, in its own list's order: a gem among Gems, a question among Questions.
+      run: () => void Promise.all((['nugget', 'question'] as const).map((list) => {
+        const mine = these.filter((one) => one.type === list).map((one) => one.id)
         return mine.length ? groups.clone(list, mine) : []
       })).then((lists) => lists.flat()).then((made) => (chime('copy'), done(), toast(n > 1 ? `Duplicated ${num(n)} notes` : 'Duplicated', () => void groups.unclone(made))))
     },

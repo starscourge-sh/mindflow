@@ -88,7 +88,7 @@ function linkedIn(body: unknown, self: string): string[] {
 /**
  * Read one note, its linked notes open in place, from a menu anywhere: the
  * main window shows it; another window asks it to (home.tsx, `read`). A
- * link is a capture's id alone, or `nugget:` / `article:` and an id.
+ * link is a note's id alone, or `nugget:` and a gem's id.
  */
 export function openRead(link: string): void {
   if (new URLSearchParams(location.search).get('view') === 'home') window.dispatchEvent(new CustomEvent('haligtree:read', { detail: link }))
@@ -278,7 +278,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
   const [sortedHere, setSortedHere] = useState<string[]>([])
   const [tagging, setTagging] = useState(false)
   const [moving, setMoving] = useState(false)
-  const groups = useGroups('article')
+  const groups = useGroups('writing')
   /** The next page that way not in the Bin, or -1 at the end. */
   const stepFrom = (from: number, by: 1 | -1, skip = [...binned, ...sortedHere]): number => {
     for (let n = from + by; n >= 0 && n < items.length; n += by) if (!skip.includes(items[n].id)) return n
@@ -418,12 +418,16 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     setTimeout(() => chime('wrapped'), 200)
     onClose()
   }
+  // An imported note waiting in the Inbox is sorted by leaving it, kept in Writing (main note-imports.ts: a note filed,
+  // a gem or question by its own mark).
+  const note = item?.type === 'capture'
+  const sorted = (id: string, on: boolean): Promise<unknown> => haligtree.sorted([id], on)
   const sort = {
     keep: (): void => {
       if (!item) return
       const id = item.id
       chime('done')
-      void haligtree.sorted([id], true).then(() => settled(id, 'Kept, and sorted', () => haligtree.sorted([id], false)))
+      void sorted(id, true).then(() => settled(id, note ? 'Kept in Writing, and sorted' : 'Kept, and sorted', () => sorted(id, false)))
     },
     tag: (name: string): void => {
       if (!item) return
@@ -433,7 +437,8 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
       void haligtree.passTag(id, name, true).then((doc) => {
         if (doc === null) return void chime('nope')
         chime('tag')
-        settled(id, `Tagged #${name}, and sorted`, () => Promise.all([haligtree.passTag(id, name, false), haligtree.sorted([id], false)]))
+        void (note ? sorted(id, true) : Promise.resolve())
+        settled(id, `Tagged #${name}, and sorted`, () => Promise.all([haligtree.passTag(id, name, false), sorted(id, false)]))
       })
     },
     move: (group: string | null, name: string): void => {
@@ -503,7 +508,7 @@ export function ReadThrough({ items: given, start = 0, onClose, queue: started, 
     if (item.body !== undefined) return setPage({ id: item.id, title: item.title, body: item.body })
     const load: Promise<Omit<Page, 'id'> | null> = item.type === 'capture'
       ? window.api.captures.get(item.id).then((found) => found && { body: found.body as JSONContent, private: !!found.private, ...said(found.kind, found.attribution), where: found.medium, meta: metaOf(found.kind, found.capturedAt, [said(found.kind, found.attribution).who ? null : found.attribution, found.medium, found.source]), kind: found.kind, fields: found.fields, label: found.label, created: found.capturedAt, updated: found.editedAt })
-      : haligtree.item(item.id).then((found) => found && { title: found.tier === 'article' || found.tier === 'question' ? found.title : undefined, body: found.body as JSONContent, private: !!found.private, ...said(found.kind, found.attribution), where: found.medium, meta: metaOf(found.kind, found.createdAt, [said(found.kind, found.attribution).who ? null : found.attribution, wordsOf(behindOf(found))]), pictures: picturesIn(behindOf(found)), kind: found.kind, fields: found.fields, label: found.title, created: found.createdAt, updated: found.updatedAt, captureId: found.captureId ?? undefined, attribution: found.attribution })
+      : haligtree.item(item.id).then((found) => found && { title: found.tier === 'question' ? found.title : undefined, body: found.body as JSONContent, private: !!found.private, ...said(found.kind, found.attribution), where: found.medium, meta: metaOf(found.kind, found.createdAt, [said(found.kind, found.attribution).who ? null : found.attribution, wordsOf(behindOf(found))]), pictures: picturesIn(behindOf(found)), kind: found.kind, fields: found.fields, label: found.title, created: found.createdAt, updated: found.updatedAt, captureId: found.captureId ?? undefined, attribution: found.attribution })
     let current = true
     void load.then((next) => current && setPage({ id: item.id, ...(next ?? { body: null }) }))
     return () => void (current = false)
@@ -1146,7 +1151,7 @@ function SortBar({ left, tagging, moving, groups, own, onTagging, onMoving, onKe
             ))}
             {own && others.length > 0 && <DropdownMenuSeparator />}
             {own && <DropdownMenuItem data-move-out="" onSelect={() => onMove(null, 'Writing')}>No group</DropdownMenuItem>}
-            {!own && !others.length && <DropdownMenuItem disabled>No other groups in Pages</DropdownMenuItem>}
+            {!own && !others.length && <DropdownMenuItem disabled>No other groups in Writing</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
         <button type="button" data-sort-bin="" onClick={onBin} className={button}>Bin</button>

@@ -24,15 +24,15 @@ import { Count, Tip, quietly, refuse, sayNow, toast } from './ui'
 import '@/lib/carry-cursor'
 
 /** A new, empty folder, in Folders (one tree for the whole book), named as it is made. */
-export const newFolder = (list: 'article' | 'nugget', parent: string | null = null): void => newFolderHere(parent, list === 'nugget' ? 'gems' : 'writing')
+export const newFolder = (list: 'writing' | 'nugget', parent: string | null = null): void => newFolderHere(parent, list === 'nugget' ? 'gems' : 'writing')
 
 /**
  * A folder named as a tag is (case aside, "Money" and #money), once: an offer
  * to move that tag's notes of this list in, never done unasked.
  */
-export async function offerTag(list: 'article' | 'nugget' | null, id: string, name: string): Promise<void> {
+export async function offerTag(list: 'writing' | 'nugget' | null, id: string, name: string): Promise<void> {
   // Named in the list itself, whose list is the one holding it.
-  list ??= (await groups.list('article')).some((one) => one.id === id) ? 'article' : 'nugget'
+  list ??= (await groups.list('writing')).some((one) => one.id === id) ? 'writing' : 'nugget'
   const tag = (await haligtree.tags()).find((one) => one.tag.toLowerCase() === name.trim().toLowerCase())?.tag
   if (!tag) return
   const seen = `folder-tag-offer:${id}:${tag.toLowerCase()}`
@@ -61,7 +61,7 @@ export async function offerTag(list: 'article' | 'nugget' | null, id: string, na
  * it, in the list's own order, as in Finder's sidebar.
  */
 export function SideFolders({ list, counted, open, shown, here, onOpen, onUnfold, onNewPage }: {
-  list: 'article' | 'nugget'
+  list: 'writing' | 'nugget'
   /** Each folder's count shown, as the sidebar's own counts are (Customize sidebar). */
   counted: boolean
   /** Unfolded under the row. */
@@ -340,7 +340,7 @@ type Drag = { carried: string | null; aim: Aim | null; carry: (event: React.Poin
 
 
 function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen, onNest, onNewPage, drag }: {
-  list: 'article' | 'nugget'
+  list: 'writing' | 'nugget'
   group: NoteGroup
   depth: number
   /** Its count, or null with the counts off. */
@@ -477,7 +477,7 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
  * opens its folders and groups as a menu, folders first, each folder holding its subfolders as a submenu (the
  * tree, kept). A click opens one, as its row in the full sidebar does.
  */
-export function RailFolders({ list, onOpen }: { list: 'article' | 'nugget'; onOpen: (id: string) => void }): React.JSX.Element | null {
+export function RailFolders({ list, onOpen }: { list: 'writing' | 'nugget'; onOpen: (id: string) => void }): React.JSX.Element | null {
   const all = useGroups(list)
   if (!all.some(isFolder)) return null
   const under = (parent: string | null): RowItem[] => all.filter((one) => isFolder(one) && (one.parent ?? null) === parent).map((group) => {
@@ -488,9 +488,9 @@ export function RailFolders({ list, onOpen }: { list: 'article' | 'nugget'; onOp
   const items: RowItem[] = [
     { heading: 'Folders' } as RowItem, ...under(null)
   ]
-  const name = list === 'article' ? 'Writing' : 'Gems'
+  const name = list === 'writing' ? 'Writing' : 'Gems'
   // Each list's own folder: a pen for Writing's, a heart for Gems', each named on hover, so the two are never one icon twice.
-  const Icon = list === 'article' ? FolderPen : FolderHeart
+  const Icon = list === 'writing' ? FolderPen : FolderHeart
   return (
     <RowMenu items={items}>
       <div className="flex w-full">

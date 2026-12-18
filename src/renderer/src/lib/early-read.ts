@@ -27,7 +27,6 @@ const READERS: Record<string, (id: string) => Promise<unknown>> = {
   capture: readCapture,
   task: (id) => haligtree.task(id),
   nugget: (id) => haligtree.item(id),
-  article: (id) => haligtree.item(id),
   question: (id) => haligtree.item(id),
   goal: (id) => haligtree.item(id)
 }

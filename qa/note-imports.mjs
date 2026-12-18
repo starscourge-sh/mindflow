@@ -55,7 +55,10 @@ process.env.QA_ARGS ??= '--sandbox'
 const c = await sandbox({ width: 1100, height: 760 })
 try {
   const { h, v, go, size } = c
-  const articles = async () => v('items', 'article')
+  // Every note an import brought (one kind since 18 Dec: an imported note is a note), with its name and dates as the
+  // checks read them; one still in the Inbox, or marked so, is not yet sorted.
+  const articles = async () => h.evaluate(() => window.api.captures.list().then((all) => all.filter((one) => one.status !== 'discarded')
+    .map((one) => ({ ...one, title: one.label, createdAt: one.capturedAt, updatedAt: one.editedAt, unsorted: one.unsorted ?? (one.status === 'open' ? 1 : 0) }))))
   // Folders (the book's one tree): each with its parent's id and how many pages it holds.
   const folderList = async () => v('folders')
   const FROM_NOTES = /^(Recipes|Trips|Work) note/
@@ -95,21 +98,21 @@ try {
   await h.waitForTimeout(500)
   const done = await h.textContent('[data-import-done]')
   check('the report counts 49 in and the locked one left', done.includes('49 notes are in') && /1 locked note was left in Notes/.test(done), done.slice(0, 300))
-  check('the report says where they went', /kept in 3 folders under “Apple Notes”, one for each of its folders, marked not yet sorted/.test(done), done.slice(0, 400))
+  check('the report says where they went', /kept in 3 folders under “Apple Notes”, one for each of its folders/.test(done), done.slice(0, 400))
   check('the report offers to open the Apple Notes folder', /Open “Apple Notes”/.test((await h.textContent('[data-open-import-folder]').catch(() => '')) ?? ''))
   await h.screenshot({ path: join(shots, 'apple-done.png') })
 
   const all = await articles()
   const fromNotes = all.filter((one) => one.title.match(/^(Recipes|Trips|Work) note/))
-  check('49 articles in Writing, all not yet sorted', fromNotes.length === 49 && fromNotes.every((one) => one.unsorted === 1), `${fromNotes.length}, ${before} before`)
+  check('49 notes in, each kept in its folder, none waiting in the Inbox', fromNotes.length === 49 && fromNotes.every((one) => one.status === 'filed'), `${fromNotes.length}, ${before} before`)
   const first = fromNotes.find((one) => one.title === 'Recipes note 1')
   check('created and modified dates kept', first?.createdAt === day(0) && first?.updatedAt === day(30), `${first?.createdAt} ${first?.updatedAt}`)
-  const body = await v('imports:body', 'nuggets', first?.id)
+  const body = await v('imports:body', 'captures', first?.id)
   // By now the window has made it the editor's own document: a checklist of two, the link, the bold word.
   const ticks = [...body.matchAll(/"taskItem","attrs":\{"checked":(true|false)\},"content":\[\{"type":"paragraph","content":\[\{"type":"text","text":"([^"]+)"/g)].map((one) => `${one[1]}:${one[2]}`)
   check('the checklist, the link and the words came through', ticks.join() === 'true:Bought flour,false:Bake bread' && body.includes('"href":"https://example.com/0"') && /"text":"recipes","marks":\[\{"type":"bold"/.test(body), ticks.join())
   check('the title line is not said twice', !/Recipes note 1\\n/.test(body.slice(0, 30)))
-  const second = await v('imports:body', 'nuggets', fromNotes.find((one) => one.title === 'Recipes note 2')?.id)
+  const second = await v('imports:body', 'captures', fromNotes.find((one) => one.title === 'Recipes note 2')?.id)
   check('the picture is copied into Haligtree', /haligtree:\/\/assets\/[0-9a-f]{64}\.png/.test(second ?? ''), second)
   const kept = await folderList()
   const top = kept.find((one) => one.name === 'Apple Notes' && !one.parent)
@@ -122,12 +125,15 @@ try {
   check('Apple Notes writes 49 notes, each kept in its folder, and no page of the old kind', (await v('items', 'article')).length === 0 && notesIn.length === 49 && notesIn.every((one) => one.status === 'filed'),
     JSON.stringify({ pages: (await v('items', 'article')).length, notes: notesIn.length, statuses: [...new Set(notesIn.map((one) => one.status))] }))
 
-  // 3. Writing shows what is left to sort, in all. (A window wide enough that the button is not folded into the page's “…”.)
+  // 3. Imported notes with no folder wait in the Inbox to be sorted. An import from a source with no folders does that;
+  // here the everyday user sends the 49 back to the Inbox, as “Back to the Inbox” on each does, and sorts them there.
+  // (A window wide enough that the button is not folded into the page's “…”.)
+  await h.evaluate((ids) => Promise.all(ids.map((id) => window.api.captures.save(id, { status: 'open' }))), fromNotes.map((one) => one.id))
   await size(1400, 900)
   await h.keyboard.press('Escape')
-  await go('articles')
+  await go('inbox')
   await h.waitForTimeout(800)
-  await h.screenshot({ path: join(shots, 'writing-first.png') })
+  await h.screenshot({ path: join(shots, 'inbox-to-sort.png') })
   const allLeft = await waitFor(() => h.getAttribute('[data-sort-all]', 'data-sort-all', { timeout: 500 }).catch(() => null), 6000)
   check('the list header counts every one left to sort', allLeft === '49', String(allLeft))
   await size(1100, 760)
@@ -152,12 +158,12 @@ try {
   await h.click('[data-sort-keep]')
   await h.waitForTimeout(800)
   check('Keep keeps it: one fewer to sort', (await unsortedIn()) === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '48')
-  const wrote = (await Promise.all((await importedIds()).map((id) => v('imports:body', 'nuggets', id)))).some((one) => /written while sorting/.test(one ?? ''))
+  const wrote = (await Promise.all((await importedIds()).map((id) => v('imports:body', 'captures', id)))).some((one) => /written while sorting/.test(one ?? ''))
   check('what was written in it while sorting is saved', wrote)
   const pick = await h.getAttribute('[data-sort-tag-pick]', 'data-sort-tag-pick')
   await h.click('[data-sort-tag-pick]')
   await h.waitForTimeout(800)
-  const chipBodies = await Promise.all((await importedIds()).map((id) => v('imports:body', 'nuggets', id)))
+  const chipBodies = await Promise.all((await importedIds()).map((id) => v('imports:body', 'captures', id)))
   check('a tag chip tags it, which sorts it', (await unsortedIn()) === 47 && chipBodies.some((one) => new RegExp(`#${pick}`).test(one ?? '')), pick)
   await h.click('[data-sort-tag-button]')
   await h.waitForSelector('[data-sort-tag] input', { timeout: 3000 })
@@ -165,12 +171,12 @@ try {
   await h.keyboard.press('Space')
   await h.waitForTimeout(800)
   const tagged = (await articles()).filter((one) => FROM_NOTES.test(one.title) && !one.unsorted)
-  const tagBody = await Promise.all(tagged.map((one) => v('imports:body', 'nuggets', one.id)))
+  const tagBody = await Promise.all(tagged.map((one) => v('imports:body', 'captures', one.id)))
   check('+ and a typed tag tags it, which sorts it', (await unsortedIn()) === 46 && tagBody.some((one) => /#travel/.test(one ?? '')), `${await unsortedIn()} left; ${tagBody.map((one) => (one ?? '').slice(-90)).join(' | ')}`)
   await h.click('[data-sort-bin]')
   await h.waitForTimeout(900)
   const binned = (await importedIds()).length
-  check('Bin puts it in the Bin, and it no longer counts', binned === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '45', `${binned} left in Writing`)
+  check('Bin puts it in the Bin, and it no longer counts', binned === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '45', `${binned} left`)
   // ⌘Z takes the Bin back, even with the caret in the next note: the note returns, still to sort.
   await h.keyboard.press('Meta+z')
   await h.waitForTimeout(900)
@@ -180,13 +186,15 @@ try {
   check('Esc ends the pass, and the button rolls to what is left', (await waitFor(() => h.getAttribute('[data-sort-all]', 'data-sort-all', { timeout: 500 }).then((n) => n === '46').catch(() => false), 4000)) === true)
   // A tag written in by hand sorts it as well.
   const baking = (await articles()).find((one) => FROM_NOTES.test(one.title) && one.unsorted)
-  await v('item:save', baking.id, { body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sorted by hand #baking' }] }] } })
+  await h.evaluate(([id, body]) => window.api.captures.save(id, { body }), [baking.id, { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sorted by hand #baking' }] }] }])
   check('a tag written in by hand sorts it', !(await articles()).find((one) => one.id === baking.id)?.unsorted)
   // Mark all as sorted, and Undo: with none left, the to-sort button goes.
   const everyOne = await importedIds()
-  await v('imports:sorted', everyOne, true)
-  check('every note marked sorted: no to-sort button', await waitFor(async () => !(await h.$('[data-sort-all]')), 4000))
-  await v('imports:sorted', everyOne, false)
+  // Every one kept in Writing (sorted), then back to the Inbox, as the pass's Keep and its Undo do.
+  const setStatus = (status) => h.evaluate(([ids, to]) => Promise.all(ids.map((id) => window.api.captures.save(id, { status: to }))), [everyOne, status])
+  await setStatus('filed')
+  check('every note sorted: no to-sort button', await waitFor(async () => !(await h.$('[data-sort-all]')), 4000))
+  await setStatus('open')
 
   // 5. Brought in again: nothing twice.
   await h.evaluate(() => void window.api.importFrom('apple-notes'))
@@ -253,7 +261,6 @@ try {
   const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.pages + one.notes}`)
   check('a folder per chosen folder under “Obsidian”; Archive left out', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
   const vaultNotes = (await articles()).filter((one) => /^(Daily|Projects|Archive) \d|^Top note/.test(one.title))
-  check('the chosen notes are articles, not yet sorted; Archive stayed out', vaultNotes.length === 8 && vaultNotes.every((one) => one.unsorted === 1) && !vaultNotes.some((one) => one.title.startsWith('Archive')), vaultNotes.map((one) => one.title).join(', '))
   // The vault's notes too are notes, kept in their folders: still no page of the old kind after a second import.
   const vaultIn = (await h.evaluate(() => window.api.captures.list())).filter((one) => /^(Daily|Projects) \d|^Top note/.test(one.label))
   check('Obsidian writes its 8 notes as notes kept in their folders, and no page of the old kind', (await v('items', 'article')).length === 0 && vaultIn.length === 8 && vaultIn.every((one) => one.status === 'filed'),

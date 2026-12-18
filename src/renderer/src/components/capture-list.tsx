@@ -22,7 +22,7 @@ import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
 import { openItems } from '@/lib/open-ways'
 import { binItem, moveToBin, type BinRef } from '@/lib/to-bin'
 import { isFolder, type NoteGroup } from '@/lib/groups'
-import { GroupIcon } from './haligtree/kept-groups'
+import { GroupIcon, type Folds } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
 import { addToQuestion, keepAsking } from './haligtree/questions-view'
@@ -93,7 +93,7 @@ export function useCaptures(archived = false, on = true): CaptureMeta[] {
     }
     const first = landRead(window.api.captures.list())
     void first.then((all) => take(all, first))
-    // Captures only: a gem or an article saved leaves this list as it is.
+    // Captures only: a gem or a question saved leaves this list as it is.
     // Read again with every other read the same change starts, and shown with them (`together`); while a row is carried,
     // once it is let go (a capture saved from quick capture mid-carry grew the list under the hand).
     return window.api.captures.onChange(() => {
@@ -187,8 +187,9 @@ export type Way = { id: string; label: string; hint?: string; keys?: string; tin
 /**
  * Where a capture can go: the ONE list its details' island (“Where it goes”), the chip over its open page, ⌘K and
  * its right-click menu draw from, so a way out has one name, one key and one way of happening wherever it is taken.
- * In the Inbox: what it can become first, then the ways to be done with it, the Bin last. Out of the Inbox: the way
- * back, and the Bin. `folders`: Writing's folders, offered beside “Write it out” where a menu can open them.
+ * In the Inbox: what it can become first, then the ways to be done with it, the Bin last. Kept in Writing: a gem or a
+ * task made of it (it stays where it is), the way back, and the Bin. Otherwise out of the Inbox: the way back, and the
+ * Bin. `folders`: Writing's folders, offered beside “Write it out” where a menu can open them.
  */
 export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>, { onBack, folders = [], merge }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void
@@ -196,16 +197,20 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
   /** Opens the picker of the note to merge it into, where one is on the page. */ merge?: () => void
 } = {}): Way[] => {
   const back = onBack && ((): void => onBack(capture.id))
+  const way = (status: string, hint?: string): Way => {
+    const one = EXITS.find((each) => each.status === status)!
+    return { id: status, label: one.label, hint, keys: one.key.toUpperCase(), tint: one.tint, run: () => void exit(capture.id, status, back) }
+  }
+  const task: Way = { id: 'task', label: 'Make it a task', tint: 'orange', run: () => void makeTask({ capture: capture.id }, undefined, { onUndo: back }) }
   if (capture.status !== 'open') return [
+    // Kept in Writing, a note is still yours to make things of: a gem or a task, and it stays where it is (one kind of
+    // note, 18 Dec: seven notes in a Writing folder said "Nothing to make").
+    ...(capture.status === 'filed' ? [way('promoted', 'It stays where it is; the gem can come back to you'), task] : []),
     // A promoted capture stays out: what it became is where it lives now.
     ...(capture.status !== 'promoted' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void window.api.captures.save(capture.id, { status: 'open' }).then(() => chime('undo')) }] : []),
     // Dealt with, it can still go to the Bin, and comes back from there as it was.
     ...(capture.status !== 'discarded' ? [{ id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }] : [])
   ]
-  const way = (status: string, hint?: string): Way => {
-    const one = EXITS.find((each) => each.status === status)!
-    return { id: status, label: one.label, hint, keys: one.key.toUpperCase(), tint: one.tint, run: () => void exit(capture.id, status, back) }
-  }
   // Writing's folders, named as a page's own “Move to folder” names them (items-view.tsx): by name, and two of one
   // name (a "Drafts" in "Notes" and one in "Essays") with the folders they sit in, "Notes / Drafts".
   const places = folders.filter(isFolder)
@@ -216,7 +221,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     for (let up = places.find((other) => other.id === one.parent); up && path.length < 4; up = places.find((other) => other.id === up!.parent)) path.unshift(up.name)
     return path.join(' / ')
   }
-  const writing = way('writing', 'It becomes a page, to write out')
+  const writing = way('writing', 'It moves to Writing, to write out')
   return [
     way('promoted', 'It can come back to you, and be tested'),
     places.length ? {
@@ -227,7 +232,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
         ...places.map((one) => ({ id: `folder-${one.id}`, label: pathOf(one), icon: <GroupIcon icon={one.icon} color={one.color} className="size-3.5" />, run: () => void toWriting([capture.id], one.id, back) }))
       ]
     } : writing,
-    { id: 'task', label: 'Make it a task', tint: 'orange', run: () => void makeTask({ capture: capture.id }, undefined, { onUndo: back }) },
+    task,
     // A lookup that did not satisfy keeps being asked; anything else can be held as a question.
     capture.kind === 'word'
       ? { id: 'keep', label: 'Keep asking', hint: 'An open question, this its first clue', run: () => void keepAsking(capture.id) }
@@ -251,11 +256,14 @@ const MANY: Record<string, (n: string) => string> = {
  * The ways out for several captures picked at once, each with the key that takes it on the selection: the same lines
  * in the selection's right-click menu and in ⌘K, taken through `exitMany` as the keys take them.
  */
-export const selectionWays = (ids: string[], after?: () => void): Way[] =>
-  !ids.length ? [] : (['promoted', 'writing', 'question', 'resolved'] as const).map((status) => {
+/** `gems`: those a gem may be made of, the Inbox's and Writing's alike (a note kept in Writing stays where it is). */
+export const selectionWays = (ids: string[], after?: () => void, gems: string[] = ids): Way[] =>
+  (['promoted', 'writing', 'question', 'resolved'] as const).flatMap((status) => {
+    const these = status === 'promoted' ? gems : ids
+    if (!these.length) return []
     const one = EXITS.find((each) => each.status === status)!
     // One capture among what is picked (the rest tasks): the exit by its own name.
-    return { id: status, label: ids.length === 1 ? one.label : MANY[status](num(ids.length)), keys: one.key.toUpperCase(), tint: one.tint, run: () => void exitMany(ids, status).then((went) => went && after?.()) }
+    return [{ id: status, label: these.length === 1 ? one.label : MANY[status](num(these.length)), keys: one.key.toUpperCase(), tint: one.tint, run: () => void exitMany(these, status).then((went) => went && after?.()) }]
   })
 
 /**
@@ -289,7 +297,9 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (R, P, W, H).
   // Several take theirs through `exitMany` (`selectionWays`), the same names with the count, on those still in the Inbox.
-  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after)
+  // A gem is made of a note in the Inbox or kept in Writing alike, never of one in the Bin or already made one.
+  const gemmable = all.filter((each) => each.status === 'open' || each.status === 'filed')
+  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after, gemmable.map((each) => each.id))
   const by = (id: string): Way[] => ways.filter((way) => way.id === id)
   const filing = live.filter((each) => each.kind !== 'word')
   // Among several, the ones a folder does not take are said under its line, so its count adds up to the picked (R1, 13
@@ -335,7 +345,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
         folder,
         one && snoozeItems('capture', capture, () => onPick?.(capture.id))
       ]
-    : [...by('back'), folder, one && live.length > 0 && snoozeItems('capture', capture, () => onPick?.(capture.id))]
+    : [...by('back'),
+        folder, one && live.length > 0 && snoozeItems('capture', capture, () => onPick?.(capture.id))]
   // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").
   const kinds = [...new Set(all.map((each) => each.kind))].map((kind) => {
     const count = all.filter((each) => each.kind === kind).length
@@ -351,6 +362,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     { island: inbox.length ? 'Deal with it' : 'Where it went', rows: deal },
     // Out of the Inbox, what it can still become, as a gem's menu has it (items-view.tsx gemMenu).
     !inbox.length && live.length > 0 && { island: 'Turn it into', rows: [
+      // A note kept in Writing or a folder becomes a gem too, and stays where it is (every note one kind, 18 Dec).
+      ...by('promoted').map(({ hint: _, ...way }) => way),
       ...tasks,
       !terms && all.some((each) => !!each.quoted) && { label: 'Each quoted passage a gem', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
     ] },
@@ -454,7 +467,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
  * Captures at any of Display's sizes, grouped as Display asks. `cursor` is
  * where the keyboard is, drawn apart from the one that is open.
  */
-export function CaptureList({ groups, density = 'list', selected, cursor, onCursor, chosen = [], onPick, onOpen, picking, onMove, after, menu, entryOf, islands, columns, className }: {
+export function CaptureList({ groups, density = 'list', selected, cursor, onCursor, chosen = [], onPick, onOpen, picking, onMove, after, menu, entryOf, islands, columns, folds, className }: {
   groups: [string, CaptureMeta[]][]
   /** Each kind its own island (islands.tsx). */
   islands?: Record<string, IslandState>
@@ -477,6 +490,8 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
   entryOf?: (capture: CaptureMeta) => Entry | undefined
   /** Newspaper columns of one-line rows (note-list's `columns`). */
   columns?: boolean
+  /** Writing's groups, drawn as the panels they are (items-view.tsx `useFolding`): the rows come from `groups`' order. */
+  folds?: Folds
   className?: string
 }): React.JSX.Element {
   return (
@@ -498,6 +513,7 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
       after={after}
       islands={islands}
       columns={columns}
+      folds={folds}
       className={className}
     />
   )

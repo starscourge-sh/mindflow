@@ -199,7 +199,7 @@ const undoTo = async (before, times = 4) => {
 // --- opening the note
 let noteId = null, otherId = null
 const openIt = async (id, words) => {
-  await c.send('article', id)
+  await c.send('capture', id)
   await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
   await frame()
 }
@@ -1165,7 +1165,7 @@ try {
   }
 
   if (ONLY.includes('break-sweep')) {
-    const pages = (await c.v('items', 'article')) ?? []
+    const pages = (await c.writing()) ?? []
     const until = Date.now() + 230_000
     let opened = 0
     const bad = []
@@ -1173,7 +1173,7 @@ try {
       if (Date.now() > until) break
       const errorsAt = c.errors.length
       try {
-        await c.send('article', one.id)
+        await c.send('capture', one.id)
         await h.waitForFunction((ED) => [...document.querySelectorAll(ED)].some((e) => e.editor && e.checkVisibility()), ED, { timeout: 5000 })
         await wait(350)
       } catch { bad.push(`${one.title ?? one.id}: did not open`); continue }

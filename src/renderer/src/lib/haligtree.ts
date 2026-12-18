@@ -40,14 +40,13 @@ export type PeriodPage = { period: string; exists: boolean; fields: Record<strin
 export type PinnedQuestion = { id: string; title: string; pinnedAt: string; clues: number }
 
 
-/** A gem or an article: the same row, told apart by `tier`. */
 /** One thing in the Bin as its preview shows it (bin:peek). */
 export type BinPeek = { type: string; id: string; title: string; kind: string; body: unknown; private: boolean; madeAt: string; binnedAt: string | null; attribution: string | null; tags: string[]; facts?: string[] }
 
 export type Item = {
   id: string
   /** A card is a "question :: answer" line written in a note (lineOf says which), or a study card made while reading: in Review only. */
-  tier: 'nugget' | 'article' | 'question' | 'goal' | 'card' | 'deck'
+  tier: 'nugget' | 'question' | 'goal' | 'card' | 'deck'
   kind: string
   title: string
   /** Still called the “Untitled” it began with: its first line, for lists to show in muted ink instead. */
@@ -276,7 +275,7 @@ export const isSession = (focus: Pick<Focus, 'taskId' | 'kind'>): boolean => !!f
 /** A session running in another book: which book, its name and colour, for the pill to name. */
 export type Elsewhere = Focus & { book: string; bookName: string; color: string | null }
 
-export type Pin = { id: string; type: 'capture' | 'nugget' | 'article'; kind: string; title: string; pinnedAt: string; private: number }
+export type Pin = { id: string; type: 'capture' | 'nugget'; kind: string; title: string; pinnedAt: string; private: number }
 /** Stats (main/haligtree.ts `stats`): every count of a span from counts.ts, one way (work list 303). */
 export type Stats = {
   spans: Record<SpanName, Counts>
@@ -424,15 +423,16 @@ export const haligtree = {
   /** Notes sharing tags with this one and not linked to it, rarest tags first. */
   related: (id: string) => call<{ type: string; id: string; title: string; excerpt: string; private: boolean; at: string; shared: string[] }[]>('related', id),
   lineage: (id: string) => call<Record<'from' | 'became', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
-  newArticle: () => call<string>('article:new'),
-  findItems: (query: string) => call<{ id: string; tier: 'nugget' | 'article' | 'question'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
+  /** A new note of your own in Writing (filed, not in the Inbox), in `folder` when given: its id, to open with its title ready. */
+  newPage: (folder?: string | null) => call<string>('article:new', folder ?? null),
+  findItems: (query: string) => call<{ id: string; tier: 'nugget' | 'question'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
   /** `whole`: one task however many lines; otherwise a list makes a task a line, and a page of mixed lines comes back to be sorted. */
   toTask: (id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean) => call<Made | null | 'not-open' | { mixed: string }>('toTask', id, plain, whole),
-  items: (tier: 'nugget' | 'article' | 'question' | 'goal') => call<Item[]>('items', tier),
+  items: (tier: 'nugget' | 'question' | 'goal') => call<Item[]>('items', tier),
   /** A question, from nothing or from a capture whose words become its first clue; `dropQuestion` takes it back. */
   newQuestion: (title: string, captureId?: string) => call<string>('question:new', title, captureId),
   dropQuestion: (id: string) => call<boolean>('question:drop', id),
-  /** Captures moved to Writing, a page each, into a folder of Writing's or loose: what was made, none for those already out of the Inbox. `undoWriting` takes them back. */
+  /** Inbox notes moved to Writing (kept, the same notes), into a folder of Writing's or loose: each moved (`capture` and `id` both its id), none for those already out of the Inbox. `undoWriting` takes them back. */
   toWriting: (captureIds: string[], folder?: string | null) => call<{ capture: string; id: string; folder: string | null; from: string | null }[]>('capture:toWriting', captureIds, folder),
   undoWriting: (made: { capture: string; id: string; from?: string | null }[]) => call<boolean>('capture:toWriting:undo', made),
   /** A dated clue: your words, or a capture's (which then leaves the inbox). Gives back its id, for `dropClue`. */
@@ -476,6 +476,7 @@ export const haligtree = {
     await call('item:save', id, { context: text?.trim() || null })
     await call('item:save', id, { why: null })
   },
+  /** A note in Writing started from these gems: their words, in order. Its id (a note's, opened as `capture`). */
   article: (ids: string[]) => call<string>('article', ids),
   /** A dated thought on any item or capture; gives back its id, for `dropGloss`. */
   gloss: (id: string, text: string) => call<string>('gloss', id, text),
@@ -742,7 +743,7 @@ export const haligtree = {
 /**
  * The stand-in a list starts as, before its first answer comes back. An empty
  * list then means "not read yet", not "there is none": a view asks `unloaded`
- * before saying "No articles yet", so the empty page never flashes on the way
+ * before saying "Nothing here yet", so the empty page never flashes on the way
  * to a full one. Kept by the object itself, so nothing else has to be passed on.
  */
 const STAND_INS = new WeakSet<object>()

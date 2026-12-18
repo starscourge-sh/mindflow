@@ -261,7 +261,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
    * changed (the owner, 16 Dec: Wide "suited those pages because content felt cramped on some pages given the
    * element and the fact that you enabled the margin. only do wide on those pages").
    */
-  const asCommonplace = async (table: 'captures' | 'nuggets', id: string): Promise<void> => {
+  const asCommonplace = async (table: 'captures', id: string): Promise<void> => {
     await call('notes:fields:set', table, id, '_margin', true)
     await call('notes:fields:set', table, id, '_width', 'wide')
   }
@@ -270,10 +270,14 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     await window.api.captures.save(id, { body: laid(doc(markdown), look), fetched: true })
     if (look.margins?.length) await asCommonplace('captures', id)
   }
+  /** A note of your own in Writing (kept, never in the Inbox), as Writing's “New page” makes it. */
+  const newPage = (): Promise<string> => call<string>('article:new')
+  /** Its name and words, said as the app's own filling-in, not an edit of yours. */
+  const savePage = (id: string, patch: Parameters<typeof window.api.captures.save>[1]): Promise<unknown> => window.api.captures.save(id, { ...patch, fetched: true })
   /** A page of writing (a Writing note), laid out the same way. */
   const pageOf = async (id: string, title: string, markdown: string, look: Laid): Promise<void> => {
-    await call('item:save', id, { title, body: laid(doc(markdown), look) })
-    if (look.margins?.length) await asCommonplace('nuggets', id)
+    await savePage(id, { title, body: laid(doc(markdown), look) })
+    if (look.margins?.length) await asCommonplace('captures', id)
   }
 
   // Practice tasks never send a notification, and nothing celebrates while
@@ -429,13 +433,13 @@ Tycho had the best numbers in Europe and would not share them. Kepler got them o
   await call('item:save', overfitting, { title: 'Overfitting' })
   gems++
 
-  // An article: a page of your own, written from what you kept.
+  // A note of your own in Writing, written from what you kept.
   // One subject to a page, as the owner's Hobonichi pages keep one (15 Dec, of the old version, one huge marble head over
   // plain paragraphs: "for a commonplace book, it falls short"): the lines copied word for word at the top, where each is
   // from in the margin, the keeper's own thoughts in a hand, the head cut out and stuck across the margin's rule, a small
   // painting in a frame of its own. Hesiod in Evelyn-White's English (1914), Ebbinghaus in Ruger and Bussenius's (1913),
   // each line checked against that edition.
-  const article = await call<string>('article:new')
+  const article = await newPage()
   await pageOf(article, "Mnemosyne's problem: how memory fades", `
 - “Them in Pieria did Mnemosyne (Memory), who reigns over the hills of Eleuther, bear of union with the father, the son of Cronos, a forgetting of ills and a rest from sorrow.”
 - “And again, he loved Mnemosyne with the beautiful hair: and of her the nine gold-crowned Muses were born who delight in feasts and the pleasures of song.”
@@ -719,7 +723,7 @@ Each of these is done on one of their notes. Open it from the link, do the one t
 - **Lines into tasks.** In ${link(saturday, 'Saturday saturday')}, select the three lines under “And if there is time” and choose “3 tasks” in the bar. Each line is then ticked with its task, here or in Today.
 - **Tasks in plain words.** Press G then T for Today, press A, and type *feed the cat tomorrow 8am*: the date comes out of the words. Tick it off with its circle, or press E on it.
 - **A focus session.** In Today, open *Run the Voight-Kampff test*, and under “Sessions” choose “Start a focus session”. 25 minutes is filled in; press ↵.
-- **A page from what you kept.** ${link(article, "Mnemosyne's problem", 'article')} is writing made from kept things, linked both ways. Press ⌘K and type *study* to find the task it made, then tick it off.
+- **A page from what you kept.** ${link(article, "Mnemosyne's problem")} is writing made from kept things, linked both ways. Press ⌘K and type *study* to find the task it made, then tick it off.
 - **Reading closely.** In *The creature's three books*, under Writing, select a few words and press ⌘⇧H to highlight them, or type “/” and choose “Cite a source”.
 - **The day's page.** Open today's page, write one line about how the day went, then tick “Mark looked back”.
 - **Pictures no note holds.** A picture taken out of a note is not lost: open Files and choose “Unlinked” to keep it or move it to the Bin.
@@ -1591,7 +1595,7 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
     ['Rain all week', [link(petrichor, 'Petrichor', 'nugget')]],
     ['Swam in the lake', [noteLink('First cold morning')]],
     ['Hunch: the 3pm slump', [link(walk, 'Does a ten-minute walk shrink the slump?'), noteLink('Ten-minute walk')]],
-    ["Hermione's method", [link(article, "Mnemosyne's problem", 'article'), noteLink('Started a list of the words')]],
+    ["Hermione's method", [link(article, "Mnemosyne's problem"), noteLink('Started a list of the words')]],
     ['A Remembrall', [link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget'), noteLink("Hermione's method")]],
     ['Rosetta Stone', [link(gilgamesh, 'Gilgamesh came home with a story'), link(akkadian, 'Learn enough Akkadian?')]],
     ["Ada Lovelace's Note G", [noteLink('The Antikythera mechanism'), link(overfitting, 'Overfitting', 'nugget')]],
@@ -1615,16 +1619,16 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
 
   // --- writing of your own: short pieces, each built from things kept ------------------
   const essay = async (title: string, markdown: string): Promise<string> => {
-    const id = await call<string>('article:new')
-    await call('item:save', id, { title, body: doc(markdown) })
-    gems++
+    const id = await newPage()
+    await savePage(id, { title, body: doc(markdown) })
+    captures++
     return id
   }
   // A film page (the owner's Past Lives page, 15 Dec): its name in spaced capitals, one line from it, and the oldest
   // version of the same story beside it: Plato's cave, in Jowett's English (1871, checked against it) and in Saenredam's
   // engraving (1604, the National Gallery of Art, CC0). The film's own stills are not ours to use.
-  const matrix = await call<string>('article:new')
-  gems++
+  const matrix = await newPage()
+  captures++
   await pageOf(matrix, 'What The Matrix gets right about choosing', `
 T H E   M A T R I X
 
@@ -1662,8 +1666,8 @@ Nobody offers me pills. The small version is the note I would rather not reread,
   })
   // A diary page, written straight through on the last day of term: one running hand, the list ticked as it was kept, and
   // an aside at the end, opened by a sticker, the way a pocket diary carries one.
-  const hermione = await call<string>('article:new')
-  gems++
+  const hermione = await newPage()
+  captures++
   await pageOf(hermione, "Hermione's method, a term later", `
 Last lecture of term, written on the steps outside because the library was full.
 
@@ -1676,7 +1680,7 @@ At the start of term I wrote down ${noteLink("Hermione's method")}: read the boo
 
 The lecture stopped being the first time I heard anything. It was the second reading, and the second time is when things stick. I sat in the front row twice, which past me would not believe.
 
-By the way: reading ahead does not stop forgetting. ${noteLink('A Remembrall')} turns red and never says what you forgot. That is what Review is for, the way ${link(article, "Mnemosyne's problem", 'article')} says: ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times and still holds.
+By the way: reading ahead does not stop forgetting. ${noteLink('A Remembrall')} turns red and never says what you forgot. That is what Review is for, the way ${link(article, "Mnemosyne's problem")} says: ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times and still holds.
 `, {
     hand: ['Last lecture of term', 'At the start of term', 'The lecture stopped', 'By the way'],
     stickers: [['By the way', { src: rocket, x: 500, y: -30, w: 52, r: 8 }]]
@@ -1685,8 +1689,8 @@ By the way: reading ahead does not stop forgetting. ${noteLink('A Remembrall')} 
   // the top in a display hand, each line with who said it and where under it, thin rules between, the pocket watch stuck
   // on, and one line set large in my own hand. Long (1862), Thoreau (1854) and the King James (1611), checked word for word;
   // Middle-earth's wizard is in copyright, so his scene is in my words.
-  const timeGiven = await call<string>('article:new')
-  gems++
+  const timeGiven = await newPage()
+  captures++
   await pageOf(timeGiven, 'On Gandalf and the time given us', `
 Time, given
 
@@ -1722,12 +1726,12 @@ ${link(aurelius, 'Very little is needed for a happy life', 'nugget')}, he says e
     stickers: [['Nobody picks their time', { src: watchSticker, x: 420, y: -40, w: 82, r: 14 }]]
   })
   // The scene it is about is in The Fellowship of the Ring: its where, so Gandalf's "in The Fellowship of the Ring" opens a page with it.
-  await call('item:save', timeGiven, { medium: characters.find(([who]) => who === 'Gandalf')![1] })
+  await savePage(timeGiven, { medium: characters.find(([who]) => who === 'Gandalf')![1] })
 
   // A page about one object, as a museum visit is written up: the words he is said to have shouted, with the margin saying
   // who told it, his portrait small beside my lines, and an eye of Horus amulet (the Met, CC0) stuck across the margin's rule.
-  const rosetta = await call<string>('article:new')
-  gems++
+  const rosetta = await newPage()
+  captures++
   await pageOf(rosetta, 'The Rosetta Stone and the key in plain sight', `
 ${noteLink('Rosetta Stone')} was the note. This is the longer version, because the story is better than the stone.
 
@@ -2039,10 +2043,10 @@ He was twenty-four, with three years left. Everyone who painted in Florence afte
   ] as const) renAges.push({ glossAt: at(n, '22:40'), id: await call<string>('gloss', vasariGoal, text) })
   gems++
 
-  // The three articles, made first so each can link to the others.
-  const florence = await call<string>('article:new')
-  const notebooks = await call<string>('article:new')
-  const ceiling = await call<string>('article:new')
+  // The three Writing notes, made first so each can link to the others.
+  const florence = await newPage()
+  const notebooks = await newPage()
+  const ceiling = await newPage()
   gems += 3
   // Laid out as the book's other pages are: the Latin with its book in the margin, pictures kept to the column, and the
   // reader's own last word in a hand.
@@ -2096,7 +2100,7 @@ Fifty years on, painters could build a whole city on a panel with nobody in it, 
 
 ## Still open
 
-${link(perspectiveQ, 'Why did linear perspective arrive in Florence and not elsewhere?', 'question')} Money, guilds and one stubborn goldsmith explain some of it. Leonardo, a generation later, took it as the first rule: ${link(gateway, 'perspective is the guide and the gateway', 'nugget')}. More on him in ${link(notebooks, 'Leonardo kept a commonplace book', 'article')}.
+${link(perspectiveQ, 'Why did linear perspective arrive in Florence and not elsewhere?', 'question')} Money, guilds and one stubborn goldsmith explain some of it. Leonardo, a generation later, took it as the first rule: ${link(gateway, 'perspective is the guide and the gateway', 'nugget')}. More on him in ${link(notebooks, 'Leonardo kept a commonplace book')}.
 
 Before the seminar: ${link(brancacci, 'Brancacci Chapel')}, where Masaccio did the same with light. #renaissance
 
@@ -2142,7 +2146,7 @@ He told every painter to carry one:
 1. **Catch first, sort later.** He copied things in, hoping to arrange them "later each in its place". The Inbox is that later.
 2. **Draw as well as write.** Many of his notes are drawings, and the drawing is the note.
 3. **Come back to it.** ${link(sfumato, 'Sfumato', 'nugget')} took him years of returning to the same faces.
-4. **Theory and practice together.** ${link(gateway, 'Perspective is the guide and the gateway', 'nugget')}, which he learnt from the Florentines: ${link(florence, 'How Florence learned perspective', 'article')}.
+4. **Theory and practice together.** ${link(gateway, 'Perspective is the guide and the gateway', 'nugget')}, which he learnt from the Florentines: ${link(florence, 'How Florence learned perspective')}.
 
 <!-- columns -->
 
@@ -2154,7 +2158,7 @@ pen and ink, about 1490. Gallerie dell'Accademia, Venice, and hardly ever shown:
 
 The proportions are from Vitruvius, a Roman architect; the drawing, and the mirror writing above and below it, are Leonardo's.
 
-Next: ${link(vasariGoal, "Read Vasari's Lives of Leonardo and Michelangelo", 'goal')}, and the ceiling read the same way: ${link(ceiling, "Michelangelo's Sistine ceiling", 'article')}. #renaissance
+Next: ${link(vasariGoal, "Read Vasari's Lives of Leonardo and Michelangelo", 'goal')}, and the ceiling read the same way: ${link(ceiling, "Michelangelo's Sistine ceiling")}. #renaissance
 
 <!-- /columns -->
 `, {
@@ -2209,13 +2213,13 @@ Four years on a scaffold, 1508 to 1512, standing and bending backwards, not lyin
 
 - “This work, in truth, has been and still is the lamp of our art”
 
-High praise from a friend, and Vasari was one. Still, eighty years after ${link(florence, "Masaccio's hole in the wall", 'article')}, the whole ceiling seems to open onto the sky. #renaissance
+High praise from a friend, and Vasari was one. Still, eighty years after ${link(florence, "Masaccio's hole in the wall")}, the whole ceiling seems to open onto the sky. #renaissance
 `, {
     margins: [['“This work, in truth', 'book, 1568\nfrom the Life of Michelangelo, in Vasari’s Lives']],
     hand: ['One figure from the ceiling', 'High praise from a friend']
   })
   // The question, closed over its clues, points on to where it was written up.
-  await call('item:save', perspectiveQ, { body: doc(`It began with ${link(pierced, 'a line of Vasari', 'nugget')}, and grew into ${link(florence, 'How Florence learned perspective', 'article')}. #renaissance`) })
+  await call('item:save', perspectiveQ, { body: doc(`It began with ${link(pierced, 'a line of Vasari', 'nugget')}, and grew into ${link(florence, 'How Florence learned perspective')}. #renaissance`) })
   // A study task from the article, as ⌘K's "Study" makes one.
   await call('study', florence, 'Reread How Florence learned perspective before the seminar')
   tasks++
@@ -2230,7 +2234,7 @@ High praise from a friend, and Vasari was one. Still, eighty years after ${link(
   })())
   await write(lastYearTrip, `Florence, Santa Maria Novella. Stood in the nave where Masaccio meant you to stand, and the vault in the Trinity really does go back into the wall. Nobody else in the church was looking at it. #renaissance
 
-Later: ${link(florence, 'How Florence learned perspective', 'article')}`)
+Later: ${link(florence, 'How Florence learned perspective')}`)
 
   renAges.push(
     { createdAt: at(-19, '21:25'), gemId: pierced }, { exitedAt: at(-19, '21:25'), captureId: vasariMasaccio },
@@ -2380,7 +2384,7 @@ host: en.wikipedia.org
     for (const [text, when] of said) threadAges.push({ glossAt: when, id: await call<string>('gloss', id, text) })
   }
   // A page with a picture, from a trip two summers ago, not opened since: it comes back "From the archives".
-  const urbino = await call<string>('article:new')
+  const urbino = await newPage()
   // A diary page from the trip, written that evening in one dense hand: a picture of the painting pasted in, and an aside
   // after it, the way a pocket diary carries one.
   await pageOf(urbino, 'Urbino in the rain', `
@@ -2438,25 +2442,25 @@ By the way, I wanted to find out who painted it, and nobody knows. It was given 
 - [x] Pride and Prejudice #classic
 - [x] Frankenstein
 `)
-  await call('notes:fields:set', 'nuggets', shelf, 'kanban-plugin', 'board')
+  await call('notes:fields:set', 'captures', shelf, 'kanban-plugin', 'board')
   // Begun a month ago, so it sits under the newer pages.
   threadAges.push({ createdAt: at(-34, '21:00'), gemId: shelf })
 
   // Folders in Writing and Gems, as the sidebar shows them: an icon each, one three deep, one still empty. Made as
   // folders are made now (folders.ts), never the old folder-shaped groups: those only became folders at the next start,
   // so a fresh sandbox showed two kinds side by side, the old ones opening inside Writing's list (the owner, 25 Nov).
-  const folder = async (list: 'article' | 'nugget', name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
+  const folder = async (list: 'capture' | 'nugget', name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
     // Gems keep their own folders, apart from Writing's (folders.ts `settleSides`): Space and Lines from books are the Gems page's.
     const id = await call<string>('folders:make', name, parent, list === 'nugget' ? 'gems' : 'writing')
     await call('folders:set', id, { icon })
     if (ids.length) await call('folders:file', ids.map((one) => ({ type: list, id: one })), id)
     return id
   }
-  await folder('article', 'Films and books', '🎬', [matrix, timeGiven, hermione, shelf])
-  const history = await folder('article', 'History', '🏛️', [rosetta, article])
-  const renaissanceFolder = await folder('article', 'Renaissance', '🎨', [florence, ceiling], history)
-  await folder('article', 'Leonardo', '📐', [notebooks], renaissanceFolder)
-  await folder('article', 'Trips to write up', '🧳', [])
+  await folder('capture', 'Films and books', '🎬', [matrix, timeGiven, hermione, shelf])
+  const history = await folder('capture', 'History', '🏛️', [rosetta, article])
+  const renaissanceFolder = await folder('capture', 'Renaissance', '🎨', [florence, ceiling], history)
+  await folder('capture', 'Leonardo', '📐', [notebooks], renaissanceFolder)
+  await folder('capture', 'Trips to write up', '🧳', [])
   await folder('nugget', 'Space', '🔭', [schwarzschild, lagrange])
   await folder('nugget', 'Lines from books', '📖', [walden, eyre, emerson, wilde, gandalf, aurelius])
   await folder('nugget', 'Words worth knowing', '🌧️', [petrichor])
@@ -2616,7 +2620,7 @@ view: 0, 12, 0, 12
 From ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} to this: gravity again, $F = \\frac{G M m}{r^2}$. #astrophysics
 `)
   const vanishing = await essay("Masaccio's floor: one point where every line meets", `
-In ${link(florence, 'How Florence learned perspective', 'article')}, Brunelleschi's rule is simple: lines that run straight away from you all meet at one point on the horizon. Move $h$ and the whole floor swings to follow it, the way the vault in the Trinity bends toward the viewer's eye.
+In ${link(florence, 'How Florence learned perspective')}, Brunelleschi's rule is simple: lines that run straight away from you all meet at one point on the horizon. Move $h$ and the whole floor swings to follow it, the way the vault in the Trinity bends toward the viewer's eye.
 
 \`\`\`graph
 y = 3 {brown}
@@ -2667,8 +2671,8 @@ view: 0, 6, 0, 4
     // The drawing stands where the words say "(the drawing)", as a block of its own.
     return { ...body, content: (body.content ?? []).map((node) => (node.type === 'paragraph' && node.content?.[0]?.text === '(the drawing)' ? { type: 'excalidraw', attrs: { scene: { elements, files: {} }, height: 340 } } : node)) }
   }
-  const euclid = await call<string>('article:new')
-  await call('item:save', euclid, { title: 'Euclid, drawn: why a² + b² = c²', body: stuck(drawn(`
+  const euclid = await newPage()
+  await savePage(euclid, { title: 'Euclid, drawn: why a² + b² = c²', body: stuck(drawn(`
 Book I of Euclid's *Elements*, about 300 BC, ends on its 47th proposition: in a right-angled triangle, the square on the long side equals the two squares on the others. Every step before it builds toward this one. #maths #history
 
 (the drawing)
@@ -2812,8 +2816,8 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
   const person = (name: string): string => `[[@person:${name}|${name}]]`
   const character = (name: string): string => `[[@character:${name}|${name}]]`
   const frankensteinPlate = await picture(frankensteinPlateUrl)
-  const creatureReads = await call<string>('article:new')
-  await call('item:save', creatureReads, {
+  const creatureReads = await newPage()
+  await savePage(creatureReads, {
     title: "The creature's three books",
     body: cited(doc(`
 ![Theodor von Holst, the frontispiece to the 1831 Frankenstein: Victor runs from what he made|260](${frankensteinPlate})
@@ -2876,7 +2880,7 @@ Frankenstein book club: my three questions
 
 My answer to the first, before they talk me out of it: the one who left the room.
 
-My notes for it: ${link(creatureReads, "The creature's three books", 'article')}.
+My notes for it: ${link(creatureReads, "The creature's three books")}.
 `), ['My answer to the first']), fetched: true })
   await call('event:note:link', club, clubNote)
   // Something still to come today, whatever the hour it is set out (an hour or so ahead, on the half hour), and two
@@ -2902,7 +2906,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
 
   // --- the journal, most days of the last six weeks: morning pages, what I read, one thing I am glad of
   for (const [n, words] of [
-    [-2, `Morning pages before the alarm. Three pages of nothing, and one idea on the third, which is the usual rate.\n\n**Read:** Frankenstein, chapter 15 again, for the club. Wrote it up as ${link(creatureReads, "The creature's three books", 'article')}. ${person('Mary Shelley')} was eighteen.\n\n**Glad of:** the bakery opening early.`],
+    [-2, `Morning pages before the alarm. Three pages of nothing, and one idea on the third, which is the usual rate.\n\n**Read:** Frankenstein, chapter 15 again, for the club. Wrote it up as ${link(creatureReads, "The creature's three books")}. ${person('Mary Shelley')} was eighteen.\n\n**Glad of:** the bakery opening early.`],
     [-3, "Book club at Sam's, on Dorian Gray. Everyone hated Lord Henry and quoted him all night.\n\n**Glad of:** people who argue kindly."],
     [-4, `**Read:** ${person('Giorgio Vasari')} on Michelangelo, the ceiling chapter.\n\nReview before coffee: the Penelope card again. I keep typing Helen.\n\n**Glad of:** a seat on the bus both ways.`],
     [-6, `The drawings room at the museum. Red chalk is smaller than you expect, and better than any print.\n\nOn the bus home the Prometheus question came together: ${link(prometheusQ, 'Why is Frankenstein subtitled The Modern Prometheus?', 'question')}.`],
@@ -2952,7 +2956,7 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
   }
   await call('period:save', `week:${weekBack(1)}`, { base: null,
     fields: { theme: 'Myths and monsters', summary: 'Frankenstein for the club, the Prometheus question answered, the drawings room.', projects: 'Book club, the Greek myth deck', people: 'Sam, Mary Shelley' },
-    body: doc(`Closed ${link(prometheusQ, 'the Prometheus question', 'question')} and wrote ${link(creatureReads, "The creature's three books", 'article')}.`)
+    body: doc(`Closed ${link(prometheusQ, 'the Prometheus question', 'question')} and wrote ${link(creatureReads, "The creature's three books")}.`)
   })
   await call('period:save', `week:${weekBack(2)}`, {
     fields: { theme: 'Say it in a sentence', summary: 'Physics deck begun; Dorian Gray finished.', projects: 'Physics cards, twelve books', people: 'Oscar Wilde' }
@@ -3012,10 +3016,10 @@ My notes for it: ${link(creatureReads, "The creature's three books", 'article')}
 
   // --- brought in from Obsidian: a vault's notes, filed in a folder of their own, the folder given a cover ----------
   const imported = async (title: string, markdown: string, extra: JSONContent[] = []): Promise<string> => {
-    const id = await call<string>('article:new')
+    const id = await newPage()
     const body = doc(markdown)
-    await call('item:save', id, { title, body: { ...body, content: [...(body.content ?? []), ...extra] } })
-    gems++
+    await savePage(id, { title, body: { ...body, content: [...(body.content ?? []), ...extra] } })
+    captures++
     return id
   }
   // A code block names its file in its header and numbers its lines.
@@ -3040,8 +3044,8 @@ The code block says which file it is in its header, and numbers its lines.
   // Brought in plain, then made a page in the book's own way: the two oldest descriptions of the habit copied out with
   // where they are from in the margin (Seneca in Gummere's English, 1920; Leonardo in Richter's, 1883: both checked), and
   // what I make of them in my hand.
-  const commonplace = await call<string>('article:new')
-  gems++
+  const commonplace = await newPage()
+  captures++
   await pageOf(commonplace, 'What a commonplace book is', `
 - “We should follow, men say, the example of the bees, who flit about and cull the flowers that are suitable for producing honey, and then arrange and assort in their cells all that they have brought in”
 - “We must digest it; otherwise it will merely enter the memory and not the reasoning power.”
@@ -3060,8 +3064,8 @@ A commonplace book is a notebook of the lines you want to keep, each copied unde
   // A reading tracker as a bullet journal keeps one (the owner's "25 Series in 2025" page, 15 Dec): the books ranked, a
   // square for each part read with what each square means under it, a taped-in list of re-reads with its boxes, and two
   // first editions' title pages stuck on as covers (both public domain, in the reading shelf too).
-  const reading2024 = await call<string>('article:new')
-  gems++
+  const reading2024 = await newPage()
+  captures++
   await pageOf(reading2024, 'Reading list, the year before', `
 Four books, one year
 
@@ -3090,8 +3094,8 @@ Four is not many. But I finished every one I started, which has never happened b
   const obsidian = await call<string>('folders:make', 'Obsidian', null)
   await call('folders:set', obsidian, { icon: '🪨', color: 'purple', cover: await picture(hayWainUrl) })
   const vaultOld = await call<string>('folders:make', 'Old reading notes', obsidian)
-  await call('folders:file', [wordCount, commonplace].map((id) => ({ type: 'article', id })), obsidian)
-  await call('folders:file', [{ type: 'article', id: reading2024 }], vaultOld)
+  await call('folders:file', [wordCount, commonplace].map((id) => ({ type: 'capture', id })), obsidian)
+  await call('folders:file', [{ type: 'capture', id: reading2024 }], vaultOld)
 
   // --- recordings in Files: a few short ones, so the crate of records shows. Silence: they are never played here ------
   const silence = (seconds: number): Uint8Array => {
@@ -3130,11 +3134,11 @@ Four is not many. But I finished every one I started, which has never happened b
 
   // Opened lately, a little ahead of the rest: three notes with pictures, so Home's "Jump back in" leans to them
   // without being only pictures. Then this morning's two, so Home's first tiles are the Matrix piece and the card it grew from.
-  await call('home:opened', 'article', urbino)
+  await call('home:opened', 'capture', urbino)
   await call('home:opened', 'capture', dorian)
-  await call('home:opened', 'article', creatureReads)
+  await call('home:opened', 'capture', creatureReads)
   await call('home:opened', 'nugget', redPill)
-  await call('home:opened', 'article', matrix)
+  await call('home:opened', 'capture', matrix)
 
   return { captures, gems, tasks }
 }

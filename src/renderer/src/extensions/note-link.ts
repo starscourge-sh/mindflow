@@ -342,16 +342,16 @@ export async function bringFromVault(label: string, path?: string): Promise<Brou
   const ask = typeof window !== "undefined" ? window.api?.haligtree : undefined
   const brought = ((await ask?.("vault:bring", label, path).catch(() => null)) ?? null) as Brought | null
   if (brought?.found !== "brought") return brought
-  const id = brought.link.replace(/^article:/, "")
+  // A note, its link its bare id (every note one kind, 18 Dec).
+  const id = brought.link
   // Its words a document before it opens, as an import's become once its links are in; then read, as a press on a row
   // reads its note, so its tab and its page name it from their first frame.
-  const type = brought.link.startsWith("article:") ? "article" : "capture"
-  await import("@/lib/convert-imports").then(({ convertOne }) => convertOne(type === "article" ? "nuggets" : "captures", id)).catch(() => undefined)
-  await import("@/lib/early-read").then(({ whenRead }) => whenRead(type, id, 1000)).catch(() => undefined)
+  await import("@/lib/convert-imports").then(({ convertOne }) => convertOne("captures", id)).catch(() => undefined)
+  await import("@/lib/early-read").then(({ whenRead }) => whenRead("capture", id, 1000)).catch(() => undefined)
   // Undo: back to where it was asked for, if it is on show (home.tsx), then the note goes again, its links waiting for its name once more.
   // The folders filing it made go with it, once they hold nothing.
   const undo = (): void => (window.dispatchEvent(new CustomEvent("haligtree:unbrought", { detail: id })), void ask?.("vault:unbring", brought.link, brought.groups ?? []))
-  void import("@/components/haligtree/ui").then(({ toast }) => toast("Brought in from your Obsidian vault", undo, "success", undefined, { type: brought.link.startsWith("article:") ? "article" : "capture", id, title: brought.title }))
+  void import("@/components/haligtree/ui").then(({ toast }) => toast("Brought in from your Obsidian vault", undo, "success", undefined, { type: "capture", id, title: brought.title }))
   return brought
 }
 
@@ -501,7 +501,7 @@ export function embedNote(editor: Editor): void {
 }
 
 /**
- * A row "Sync a note here" can show whole: a note (its bare id) or a page, gem or question (`article:`, `nugget:`,
+ * A row "Sync a note here" can show whole: a note (its bare id) or a gem or question (`nugget:`,
  * `question:` and its id). Not a person, a character, a tag, a task, a PDF or a web page: none has words of its own to
  * show. Pages were once left out with them (every id holding a colon), so a page's name found nothing and ↵ made a
  * second, empty note of the same name.

@@ -6,7 +6,7 @@ import { useBeforePaint } from '@/lib/before-paint'
 import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
 import { chime } from '@/lib/sound'
@@ -76,7 +76,7 @@ import { ArrowRight, BookOpen, Check, Gem, ChevronLeft, ChevronRight, Orbit, Boo
  * count to clear.
  */
 
-type Kind = 'capture' | 'nugget' | 'article' | 'question' | 'task'
+type Kind = 'capture' | 'nugget' | 'question' | 'task'
 type Card = { type: Kind; id: string; title: string; kind: string; private: number; at: string; excerpt?: string; sub?: string; clue?: string | null; count?: number; foot?: ReactNode; who?: string | null; where?: string | null; year?: string | null }
 type HomeData = {
   opened: Card[]
@@ -96,22 +96,22 @@ const home = (): Promise<HomeData> => window.api.haligtree<HomeData>('home')
 const CHIPS = [
   { id: 'all', label: 'All', keep: () => true },
   { id: 'notes', label: 'Notes', keep: (type: Kind) => type === 'capture' },
-  { id: 'nuggets', label: 'Gems', keep: (type: Kind) => type === 'nugget' || type === 'article' },
+  { id: 'nuggets', label: 'Gems', keep: (type: Kind) => type === 'nugget' },
   { id: 'questions', label: 'Questions', keep: (type: Kind) => type === 'question' },
   { id: 'tasks', label: 'Tasks', keep: (type: Kind) => type === 'task' }
 ] as const
 type Chip = (typeof CHIPS)[number]['id']
 
 /** A note opening turns a page, which is its one sound. */
-const turns = (type: string): boolean => type === 'capture' || type === 'nugget' || type === 'article' || type === 'question'
-const KIND_NAME: Record<Kind, string> = { capture: 'Note', nugget: 'Gem', article: 'Page', question: 'Question', task: 'Task' }
+const turns = (type: string): boolean => type === 'capture' || type === 'nugget' || type === 'question'
+const KIND_NAME: Record<Kind, string> = { capture: 'Note', nugget: 'Gem', question: 'Question', task: 'Task' }
 const kindOf = (card: Pick<Card, 'type' | 'kind'>): (typeof CAPTURE_TYPES)[number] =>
   CAPTURE_TYPES.find((type) => type.id === (card.type === 'task' ? 'todo' : card.kind)) ?? CAPTURE_TYPES[0]
 /** A kept thing's colour is its tier's, as the sidebar gives Gems and Pages theirs. */
 const tintOf = (card: Pick<Card, 'type' | 'kind'>): string =>
-  card.type === 'nugget' ? 'var(--tt-color-text-pink)' : card.type === 'article' ? 'var(--tt-color-text-brown)' : card.type === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
-/** The icon that goes with its label: a Gem's gem, a Page's page sign (the one plain notes share, `signOf`), a note's kind. */
-const iconOf = (card: Pick<Card, 'type' | 'kind'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : card.type === 'article' ? signOf('article') : kindOf(card).icon)
+  card.type === 'nugget' ? 'var(--tt-color-text-pink)' : card.type === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
+/** The icon that goes with its label: a Gem's gem, a question's orbit, a note's kind. */
+const iconOf = (card: Pick<Card, 'type' | 'kind'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : kindOf(card).icon)
 const kindLabel = (card: Card): string => (card.type === 'capture' ? kindOf(card).label : KIND_NAME[card.type])
 /** A card's name without its `#tags`: the heading over it says those. */
 const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text || card.title || 'New note'
@@ -204,7 +204,7 @@ const menuFor = (card: Card, { open, read, menu, task, note }: Actions, list: Ca
     return menu ? menu(card, own) : own
   }
   // A note or a gem can be pinned and linked to from here, as from its own list.
-  const table = card.type === 'capture' ? 'captures' : card.type === 'nugget' || card.type === 'article' ? 'nuggets' : null
+  const table = card.type === 'capture' ? 'captures' : card.type === 'nugget' ? 'nuggets' : null
   const own: MenuItem[] = [
     { label: 'Open', run: () => open(card) },
     ...openItems(card.type, card.id),
@@ -838,7 +838,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       seen.add(key)
       const meta = captures.find((one) => one.id === id)
       const card: Card = found.article
-        ? { type: 'article', id: found.article.id, title: found.article.title, kind: 'note', private: 0, at: meta?.capturedAt ?? '', count: found.n, sub: 'You wrote a page on it' }
+        ? { type: 'capture', id: found.article.id, title: found.article.title, kind: 'note', private: 0, at: meta?.capturedAt ?? '', count: found.n, sub: 'You wrote a note in Writing on it' }
         : { type: 'capture', id, title: found.ids[0]?.title ?? '', kind: meta?.kind ?? 'note', private: 0, at: meta?.capturedAt ?? '', count: found.n }
       return [card]
     }).slice(0, 5)
@@ -904,7 +904,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     letter && { card: { type: 'capture', id: letter.id, title: letter.label, kind: letter.kind, private: letter.private, at: letter.capturedAt, excerpt: '' } as Card, line: backSaid(letter) },
     data.memory && { card: data.memory, line: data.memory.memory },
     // Not a due card: those are Coming back's, once on the page (the owner, 29 Nov: the same cards in three places).
-    data.article && { card: data.article, line: 'Your newest page' }
+    data.article && { card: data.article, line: 'Your newest in Writing' }
   ].find((one) => one && keep(one.card.type)) || null
 
   const dated = (card: Card): Card => ({ ...card, sub: card.sub ?? whenInLine(card.at) })

@@ -301,7 +301,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       if (folder?.dataset.folderDrop) {
         const listKind = folder.dataset.folderList
         const row = document.querySelector<HTMLElement>(`[data-row][data-id="${CSS.escape(id)}"]`)
-        const wrong = !!listKind && !!row?.dataset.type && row.dataset.type !== listKind
+        const wrong = !!listKind && !!row?.dataset.type && row.dataset.type !== (listKind === 'writing' ? 'capture' : listKind)
         const called = folder.dataset.folderName || 'this folder'
         lightShelf(folder)
         return aimAt({

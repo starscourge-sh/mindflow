@@ -139,6 +139,8 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     console.log(`(owner setup: ${Object.keys(OWNER.look).length} keys of book ${OWNER.book}'s look, vim=${OWNER.look.vim ?? 'unset'}, theme=${OWNER.look.theme ?? 'unset'}, window ${width}x${height})`)
   }
   const v = (channel, ...args) => h.evaluate(([c, a]) => window.api.haligtree(c, ...a), [channel, args])
+  /** Writing's notes: every note kept (filed), its name as `title`, as a page of Writing was once listed. */
+  const writing = () => h.evaluate(() => window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed').map((one) => ({ ...one, title: one.label }))))
   if (seeded) await untilSeeded(() => v('sandbox:state').catch(() => null), h)
   // The sandbox's reminder ("Call Mr Wolf", set by the seed for tomorrow at 9:00) pins itself once it is due, on the
   // app's one-minute look at reminders (src/main/haligtree.ts). A seeded copy kept for days has it overdue, so a minute
@@ -258,5 +260,5 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     const shut = close
     close = async () => (clearInterval(timer), await shoot(), tell(), shut())
   }
-  return { qa, electron, page, h, errors, v, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp }
+  return { qa, electron, page, h, errors, v, writing, go, send, size, theme, look, both, close, now, boxShown, boxUp, boxAway, mainUp }
 }

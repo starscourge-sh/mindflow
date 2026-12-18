@@ -5,13 +5,13 @@ import { SimilarNotes } from './similar-notes'
 import { SameBook, pdfIn } from '@/components/pdf/same-book'
 import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn } from '@/lib/reads-in'
-import { cloneElement, Fragment, startTransition, useEffect, useRef, useState } from 'react'
+import { cloneElement, Fragment, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
 import { spring, still } from '@/lib/motion'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, CalendarDays, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
+import { Archive, CalendarDays, Plus, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { motion } from 'motion/react'
 
@@ -21,6 +21,9 @@ import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
 import { writerMenu } from './writer-tools'
+import { RoomFoot, useWritingRoom } from './writing-room'
+import { useWritingSound } from './writing-sound'
+import { FolderMargin, Marginalia, namesIn } from './marginalia'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -34,7 +37,9 @@ import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, ex
 import { hoursSaid } from '@/lib/day-plan'
 import { useKept, useNav as useNavNow } from '@/lib/nav'
 import { Switch } from '@/components/ui/switch'
-import { splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
+import { splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, type Item, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
+/** Writing's own list, whose groups and order are kept under this name (main groups.ts `WRITING`). */
+const WRITING_LIST = 'writing'
 import { makeTasks, oneTask, picked, taskName } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
@@ -51,10 +56,11 @@ import { Act, MenuRows, Empty, NoMatch, focusField, Island, Page, Prop, Props, R
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
-import { RemindMe, SourceRow, sourceField } from './items-view'
+import { RemindMe, SourceRow, sourceField, useFolding } from './items-view'
+import { fromCapture } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
-import { BookOpen, Quote, TextSelect, Waypoints } from 'lucide-react'
+import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
 import { keepAsking } from './questions-view'
 import { ReadThrough } from './read-through'
 import { enqueue, readQueue } from '@/lib/reading-queue'
@@ -112,8 +118,15 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false, newNote, writingGroups }: {
   title: string
+  /**
+   * Writing's groups (⌘G, a note dropped on a note), drawn here as the panels they are, as Gems draws its own: at
+   * Writing's top (`folder` null) or in one of its folders (items-view.tsx `useFolding`, one way for both lists).
+   */
+  writingGroups?: { folder: string | null }
+  /** Writing and its folders: “New page”, a note kept there (not in the Inbox), opened with its first line ready. */
+  newNote?: () => void
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
   menu?: React.ReactNode
   /** The Words page: its words read as tiles until you choose another size. Only a page that is words by what it is,
@@ -138,6 +151,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   onOpen?: (type: string, id: string) => void
 }): React.JSX.Element {
   const all = useCaptures(true)
+  // Imported notes still in the Inbox, not yet sorted: the Inbox's “N to sort” (they waited in Writing until 18 Dec).
+  const toSort = useMemo(() => (inboxPage && !unloaded(all) ? all.filter((one) => one.status === 'open' && !!one.importedAt && !one.archivedAt).map((one) => one.id) : []), [all, inboxPage])
+  const [sorting, setSorting] = useState<string[] | null>(null)
   // "Show dealt with too", kept in the step: off each time the Inbox is opened, on for a link to
   // something sorted (home.tsx sends Everything's links here with tab 'sorted'); Back finds it as it was.
   const nav = useNavNow()
@@ -256,7 +272,20 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // The older ones fold and show more on their own: an older note open in another tab, shown past "Show more" among
   // them, opened the recent ones' island of the same kind as well ("Show 1 more" was "Show fewer" back on that tab).
   const olderIsland = useIslands(`captures:${title}:older`, islandsOn(view) && (density === 'list' || density === 'compact'))
-  const { groups, islands } = (olderShown ? olderIsland : island)(narrowed, query)
+  const { groups: islanded, islands } = (olderShown ? olderIsland : island)(narrowed, query)
+  // x selects, as in Linear, for an exit on many at once.
+  const [chosen, setChosen] = useState<string[]>([])
+  // Writing's groups: its notes read as kept things (inside-folders.tsx `fromCapture`) so Gems' own grouping serves both,
+  // the panels drawn in the list, the rows in the order it draws them. Only as rows (list or compact) and unsearched.
+  const ownWriting = useOwnOrder(WRITING_LIST)
+  const asKept = (list: Row[]): Item[] => list.filter((one) => !one.task).map((one) => fromCapture(one as CaptureMeta) as unknown as Item)
+  const keptAll = useMemo(() => asKept(kept), [kept]) // eslint-disable-line react-hooks/exhaustive-deps
+  const grouping = !!writingGroups && (density === 'list' || density === 'compact') && !query.trim() && !olderShown
+  const shownKept = useMemo(() => (grouping ? asKept(narrowed.flatMap(([, list]) => list)) : null), [grouping, narrowed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const folding = useFolding(WRITING_LIST, keptAll, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, shownKept,
+    view.sort === 'manual', () => setChosen([]), chosen, () => undefined, undefined, undefined, undefined, undefined, !!writingGroups?.folder)
+  const rowById = new Map(kept.map((one) => [one.id, one]))
+  const groups: [string, Row[]][] = folding.rows ? [['', folding.rows.flatMap((one) => rowById.get(one.id) ?? [])]] : islanded
   // Counted whole, islands or not: a folded island still holds its notes.
   const counted = narrowed.reduce((sum, [, list]) => sum + list.length, 0)
   // Graph, beside the Inbox's kinds: what you have been capturing, as a map.
@@ -413,11 +442,32 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const readable = everything ? shown.filter((one) => !one.task) : shown
   const readStart = (): number => startAt(readable, open?.id, Math.max(0, readable.indexOf(shown[cursor])))
   useReadKey(() => setReadFrom(readStart()), readable.length)
-  // x selects, as in Linear, for an exit on many at once.
-  const [chosen, setChosen] = useState<string[]>([])
   // ⌥↑ and ⌥↓ (or ⌥K and ⌥J) move the row under the cursor in your own order.
   // Split, only the pane in front answers keys.
   const here = useHere()
+  // ⌘G groups the picked notes where they are, as Figma does (⌘K's "Group the picked notes" too); ⇧⌘G takes apart the
+  // group they, or the row under the cursor, are in: Writing's groups, as Gems' (items-view.tsx).
+  const groupKeys = useRef<(ungroup: boolean) => void>(() => undefined)
+  groupKeys.current = (ungroup) => {
+    if (!folding.rows) return
+    const these = chosen.length ? chosen : shown[cursor] ? [shown[cursor].id] : []
+    if (!these.length) return
+    if (ungroup) folding.ungroup(these)
+    else folding.groupNew(these)
+  }
+  useEffect(() => {
+    if (!writingGroups) return
+    const onGroup = (event: Event): void => void (here() && groupKeys.current(!!(event as CustomEvent<boolean>).detail))
+    const onKey = (event: KeyboardEvent): void => {
+      if (!here() || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG' || !folding.rows) return
+      event.preventDefault()
+      event.stopPropagation()
+      groupKeys.current(event.shiftKey)
+    }
+    window.addEventListener('haligtree:group', onGroup)
+    window.addEventListener('keydown', onKey, true)
+    return () => (window.removeEventListener('haligtree:group', onGroup), window.removeEventListener('keydown', onKey, true))
+  }, [writingGroups, !!folding.rows]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
@@ -593,6 +643,23 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // capture, another window), so it opens from ⌘K or a notice before the list has heard of it.
   const hiddenOpen = useLive(() => (open && !listedOpen && !unloaded(all) ? window.api.captures.get(open.id) : Promise.resolve(null)), null as Capture | null, [open?.id, !listedOpen && !unloaded(all)])
   const meta = listedOpen ?? (unloaded(all) ? open ?? undefined : hiddenOpen?.id === open?.id ? hiddenOpen : undefined)
+  // A note kept in Writing (filed) is written there: the quiet room, the folder it was written from in its margin, and
+  // who it names beside it, as a page of Writing had them before every note was one kind (18 Dec).
+  const writingNote = meta?.status === 'filed'
+  const room = useWritingRoom(writingNote ? editor : null)
+  useWritingSound(editor, room.on)
+  const [named, setNamed] = useState<string[]>([])
+  const naming = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(naming.current), [])
+  const readNames = (instance: Editor | null, wait = 600): void => {
+    clearTimeout(naming.current)
+    if (!writingNote || !instance || instance.isDestroyed) return
+    naming.current = setTimeout(() => setNamed((was) => {
+      const next = instance.isDestroyed ? was : namesIn(instance.state.doc, meta?.attribution)
+      return next.join('\n') === was.join('\n') ? was : next
+    }), wait)
+  }
+  useEffect(() => readNames(editor, 0), [editor, writingNote]) // eslint-disable-line react-hooks/exhaustive-deps
   // Sent here for one note: the list comes in whole beside it once drawn (Page's `apart`).
   const sent = !!focus && (coming ?? open?.id) === focus
   // Your own order too: drawn before it is read, a list in Custom order showed newest first for a frame.
@@ -630,6 +697,25 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     else setOpen(null)
   }, [open?.id, status, belongs]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A row's right-click menu: one builder for one note and for several picked (capture-list.tsx `captureMenu`).
+  const rowMenu = (capture: CaptureMeta): RowItem[] => {
+      const on = actsOn(capture.id, chosen)
+      const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
+      const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
+      const waiting = madeTasks.filter((one) => one.status === 'open')
+      const lines = captureMenu(rows, {
+        onPick: pickRow,
+        after: () => setChosen([]),
+        pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => picking.toggle(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) },
+        also: madeTasks.length ? { rows: [
+          waiting.length > 0 && { label: waiting.length === 1 ? 'Mark the task done' : `Mark ${num(waiting.length)} tasks done`, keys: 'E', run: doneEach },
+          ...manyTaskItems(madeTasks.map((one) => one.id), { mixed: true, after: () => setChosen([]) }),
+          'separator'
+        ], refs: madeTasks.map((one) => ({ type: 'task', id: one.id, status: one.status })) } : undefined
+      })
+    // Writing's group lines after the rest, as Gems' rows have them (items-view.tsx `useFolding` `menu`).
+    return folding.rows ? [...lines, 'separator', ...folding.menu(on)] : lines
+  }
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx): never the note, then the list.
     <ReadsIn className="contents">
@@ -662,6 +748,18 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         count={chosen.length || (title === 'Inbox' ? undefined : counted)}
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
+        main={inboxPage && toSort.length > 0 && !chosen.length ? (
+          // Imported notes still to sort wait here, in the Inbox, with the one pass through them (read-through.tsx `sorting`).
+          <Act variant="outline" icon={Inbox} label={`${num(toSort.length)} to sort`} tip="Go through every imported note not yet sorted: keep, tag or bin each" data-sort-all={toSort.length} onSelect={() => setSorting(toSort)}>
+            {`${num(toSort.length)} to sort`}
+          </Act>
+        ) : newNote && !chosen.length ? (
+          <Button variant="ghost" size="default" data-new-writing="note" onClick={newNote}>
+            <Plus className="size-3.5" />
+            {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
+            <span className="@max-[36rem]/line:sr-only">New page</span>
+          </Button>
+        ) : undefined}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the tools always behind the one ⋯, never moved onto the line or off it.
         tools={chosen.length ? undefined : (
           <>
@@ -756,28 +854,19 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
         {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null :
-          <CaptureList groups={groups} islands={islands} density={density} selected={spread ? peek ?? undefined : coming ?? open?.id ?? task?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
+          <CaptureList groups={groups} islands={folding.rows ? undefined : islands} density={density} selected={spread ? peek ?? undefined : coming ?? open?.id ?? task?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} entryOf={entryOf}
+            // Writing's groups as panels, each row the note's own, with its own menu (items-view.tsx `useFolding` `folds`).
+            folds={folding.rows ? { ...folding.folds((item) => (rowById.get(item.id) ? rowMenu(rowById.get(item.id) as CaptureMeta) : []), (item) => {
+              const row = rowById.get(item.id) as CaptureMeta
+              const entry = entryOf?.(row) ?? captureEntry(row, pickRow)
+              return { ...entry, menu: rowMenu(row) }
+            }), onNewNote: pickRow } : undefined}
             // One builder for one note and for several picked (capture-list.tsx `captureMenu`): right-clicked among several
             // picked, the same islands and lines speak for all of them. Tasks among them: done together, with their day,
             // priority and tags as one task's menu has them, at the head; the Bin takes them too.
-            menu={(capture) => {
-              const on = actsOn(capture.id, chosen)
-              const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
-              const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
-              const waiting = madeTasks.filter((one) => one.status === 'open')
-              return captureMenu(rows, {
-                onPick: pickRow,
-                after: () => setChosen([]),
-                pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => picking.toggle(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) },
-                also: madeTasks.length ? { rows: [
-                  waiting.length > 0 && { label: waiting.length === 1 ? 'Mark the task done' : `Mark ${num(waiting.length)} tasks done`, keys: 'E', run: doneEach },
-                  ...manyTaskItems(madeTasks.map((one) => one.id), { mixed: true, after: () => setChosen([]) }),
-                  'separator'
-                ], refs: madeTasks.map((one) => ({ type: 'task', id: one.id, status: one.status })) } : undefined
-              })
-            }}
+            menu={rowMenu}
             // A drag reorders in your own order, and in the list's own first sort (the Inbox's Newest), where it switches to
             // your own order with Undo, as ⌥↑ does. In a sort you chose (Name, Untouched) it refuses: a drag in a folder
             // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,
@@ -831,6 +920,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         {windowed && !olderShown && older.length > 0 && <OlderLine days={days} older={older.length} onFlip={() => showOlder(true)} />}
       </Page>
       )}
+      {sorting && <ReadThrough items={sorting.map((id) => ({ type: 'capture', id }))} sorting onClose={() => setSorting(null)} />}
       {readFrom !== null && (
         <ReadThrough
           items={readable.map((one) => ({ type: 'capture', id: one.id }))}
@@ -852,7 +942,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         {/* Slides to where the list leaves it room, when the list folds or comes back. */}
         <motion.div layout={still() ? false : 'position'} transition={spring.slow} data-open={open.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
           {/* A board stands as tall as the window, even above the properties in a narrow one. */}
-          <div data-voice={meta.kind === 'todo' ? undefined : voiceOf({ type: 'capture', kind: meta.kind, attribution: meta.attribution, medium: meta.medium, label: meta.label, location: fieldOf(meta.fields, 'location') })} data-voice-edge className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
+          <div data-voice={meta.kind === 'todo' ? undefined : voiceOf({ type: 'capture', kind: meta.kind, attribution: meta.attribution, medium: meta.medium, label: meta.label, location: fieldOf(meta.fields, 'location') })} data-voice-edge {...room.room} className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
             {/* What you first caught, kept from the first edit on: read it
                 beside what it has become, never lost to an edit. One click
                 into the dots, so the row stays quiet. */}
@@ -872,8 +962,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               pinned={!!meta.pinnedAt} onPin={() => pin('captures', meta.id, !meta.pinnedAt)} copyKey={noteLinkText(meta.id, meta.label)}
               menu={[
                 open.original ? { label: 'See the original', hint: 'As it was first written', run: () => (chime('rewind'), setFirst(open.original)) } : null,
-                // Proofread in its “Writing tools”, as every note's “…” has it: never a line of its own beside them.
-                { label: 'Writing tools', items: writerMenu(editor, (text) => toast(text, undefined, 'info'), false) },
+                // Proofread in its “Writing tools”, as every note's “…” has it: never a line of its own beside them. A note
+                // in Writing has the quiet room too, and checking as you write.
+                ...(writingNote && !boardShown ? [{ label: room.on ? 'Leave the quiet room' : 'Quiet room', keys: '⇧⌘↵', run: room.toggle }] : []),
+                { label: 'Writing tools', items: writerMenu(editor, (text) => toast(text, undefined, 'info'), writingNote) },
                 ...(boardShown ? [
                   'separator' as const,
                   { label: listOut ? 'Hide the list' : 'Show the list', run: () => (chime('tap'), setListOut(!listOut)) },
@@ -908,6 +1000,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   </Tip>
                 </span>
               ) : undefined} />
+            {room.on && <RoomFoot editor={editor} title={meta.label} id={open.id} proof />}
             {/* Over its words: the event it is for, "Keep asking" for a word, why a note made by a link is empty. */}
             <CaptureLead capture={meta} onOpen={onOpen} />
             {past ? (
@@ -939,7 +1032,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 <NoteFoot id={open.id} editor={editor} related={later} onOpen={(type, id) => (type === 'capture' ? pick(id) : onOpen?.(type, id))} />
               </ReadsIn>}
               onReady={(ready) => (words.ready(ready), setEditor(ready))}
-              onChange={words.save}
+              onChange={(next) => (words.save(next), readNames(editor))}
               foot={(editor) => <SessionFooter editor={editor} note={`capture-${open.id}`} whole={false} />}
             />
             {/* Proofread when asked from the note's menu, never checking as you write. */}
@@ -951,7 +1044,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {/* From the first frame: its height is the same whatever it holds, and coming a frame late it pushed the page up. */}
             <ThoughtDock id={open.id} hidden={boardShown} />
           </div>
-          {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={onOpen} fold={!boardShown} onBack={comeBack} />}
+          {/* Written from a folder: what it keeps beside the note to quote from, while its details are put away. */}
+          {writingNote && !boardShown && <FolderMargin beside id={open.id} editor={() => editor} />}
+          {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={onOpen} fold={!boardShown} onBack={comeBack}
+            margin={writingNote ? <><Marginalia id={open.id} names={named} editor={() => editor} /><FolderMargin id={open.id} editor={() => editor} /></> : undefined} />}
         </motion.div>
         </Apart></ShowInListContext.Provider>
       ) : null}
@@ -1110,7 +1206,7 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
  * beside “Write it out”. One that has left the Inbox says where it went, with the way back.
  */
 export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'>; onBack?: (id: string) => void }): React.JSX.Element {
-  const folders = useGroups('article')
+  const folders = useGroups('writing')
   const [merging, setMerging] = useState(false)
   // ⌘K's “Merge into another note…” opens the picker here, on the capture it is about.
   useEffect(() => {
@@ -1141,7 +1237,8 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
 }
 
 /** Status and the exits, then what the capture is, then where it came from. */
-export function CaptureProps({ capture, onOpen, className, fold, onBack }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void; className?: string; /** Beside the open note: put away until asked for. */ fold?: boolean; /** That way out undone: back on it. */ onBack?: (id: string) => void }): React.JSX.Element {
+export function CaptureProps({ capture, onOpen, className, fold, onBack, margin }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void; className?: string; /** Beside the open note: put away until asked for. */ fold?: boolean; /** That way out undone: back on it. */ onBack?: (id: string) => void
+  /** A note in Writing: who it names, and what the folder it was written from keeps, under its properties. */ margin?: React.ReactNode }): React.JSX.Element {
   const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
   // Kept in a folder, it says which (its 'filed' status says nothing on screen), read live as the chip above reads it.
   const folderOf = useCaptureFolderOf()[capture.id]
@@ -1189,6 +1286,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack }: { cap
     <Props className={className} fold={fold}>
       {/* Beside its page, the note's properties head its details, as Linear's issues have them. */}
       {fold && <PropertyStrip panel table="captures" id={capture.id} kind={capture.kind} fields={capture.fields} text={capture.label} created={capture.capturedAt} updated={capture.editedAt} cited={!!capture.medium?.trim()} />}
+      {margin}
       {/* Where it can go, open to see; where it is now is the island's own state, at its heading's end, never a row
           among the things to press. Folded by hand, it stays folded. */}
       <Island compact name="Status" filled title="Where it goes"
