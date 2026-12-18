@@ -4,6 +4,7 @@ import { withoutStickers } from './first-pictures'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
 import { occlusionOf } from './occlusion'
+import { decksList } from './deck-tree'
 import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
@@ -1475,7 +1476,10 @@ export function registerHaligtree(): void {
   db.exec(`create index if not exists review_log_by_item on review_log(item_id);
     create index if not exists review_log_by_time on review_log(reviewed_at);
     create index if not exists glosses_by_item on glosses(item_id, created_at);
-    create index if not exists hint_events_by_time on hint_events(shown_at)`)
+    create index if not exists hint_events_by_time on hint_events(shown_at);
+    create index if not exists review_log_by_item_time on review_log(item_id, reviewed_at, grade, first, ms)`)
+  // Above: each card's reviews in order, with all the card browser, Known and lapses read, so those walk the index
+  // and never sort or open the log (30,000 cards, 100,000 reviews: Known 112 to 73 ms, lapses 28 to 7, pace 45 to 22).
   db.exec('create table if not exists task_links (task_id text not null, item_id text not null, primary key (task_id, item_id))')
   // A tag's colour, and whether it makes a task: the plan's labels, a colour
   // and a string with one behaviour you choose. Seeded with the four labels
@@ -2352,8 +2356,11 @@ export function registerHaligtree(): void {
   handle('toTask', (id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean) => {
     const capture = db.prepare(`select ${LABEL} as title, status, kind, body from captures where id = ?`).get(id) as { title: string; status: string; kind: string; body: string | null } | undefined
     if (!capture) return null
-    // From the inbox only: a capture that took another exit keeps it.
-    if (capture.status !== 'open') return 'not-open'
+    // A note in the Bin makes nothing. One filed out of the Inbox (kept in a folder, made a gem) still makes its
+    // tasks, linked to it, and stays where it was: only an Inbox capture is moved on by becoming a task (the owner,
+    // 18 Dec: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
+    if (capture.status === 'discarded') return 'not-open'
+    const filed = capture.status !== 'open'
     let doc: unknown = null
     try { doc = JSON.parse(capture.body ?? 'null') } catch { /* Markdown or nothing: one task */ }
     // The tags a name dropped onto the note's last line (tags-off-name.ts), bare ("work"): every task made here has them
@@ -2383,8 +2390,8 @@ export function registerHaligtree(): void {
         land(task, line.text, tail)
         return task
       })
-      db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-      return write({ ...made[0], resolved: [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) })
+      if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
+      return write({ ...made[0], resolved: filed ? [] : [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) })
     }
     const task = addTask(capture.title, id, false, keptIn(capture.title, plain))
     // Its tags read from its last line too: a name drops the tags that end it (tags-off-name.ts), so "Fix the
@@ -2393,8 +2400,8 @@ export function registerHaligtree(): void {
     // earlier fix still found no day (powers-claims-a, 27 Nov). Passed as tags.
     land(task, capture.title, tail)
     carryBody(task, id)
-    db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-    return write({ ...task, resolved: [id] })
+    if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
+    return write({ ...task, resolved: filed ? [] : [id] })
   })
   // Before quick capture sends a task, for its "This will" line: the open task it would join (toTask's own addTask),
   // the note named as it will be (label(), its first line), or null.
@@ -3674,9 +3681,12 @@ export function registerHaligtree(): void {
   // Bury: not today. The timing is wrong, the item is fine, and the schedule is
   // left as it was; it is simply back tomorrow.
   handle('review:bury', (id: string) => {
+    const listed = cardsCurrent()
     keepForUndo(id, null)
     const tomorrow = new Date(startOfDay(1)).toISOString()
-    return write(db.prepare('update nuggets set due_at = ? where id = ?').run(tomorrow, id))
+    const result = db.prepare('update nuggets set due_at = ? where id = ?').run(tomorrow, id)
+    cardsTouched([id], listed)
+    return write(result)
   })
   // The last grade or Not today, kept so ⌘Z in Review can take it back: one
   // step, the way Anki's undo works. The card's schedule as it was, and the
@@ -3690,8 +3700,10 @@ export function registerHaligtree(): void {
     const was = lastGrade
     if (!was || was.id !== id) return false
     lastGrade = null
+    const listed = cardsCurrent()
     db.prepare('update nuggets set state = ?, due_at = ?, edited_since_review = ? where id = ?').run(was.state, was.due, was.edited, id)
     if (was.log !== null) db.prepare('delete from review_log where rowid = ?').run(was.log)
+    cardsTouched([id], listed)
     return write(true)
   })
   // The same cards a session would start with, exam sweep and limits included.
@@ -3705,6 +3717,7 @@ export function registerHaligtree(): void {
   // Only a graded review moves a schedule: not opening, not searching.
   // Hints taken before the answer (Review's "Give me a hint") bring it back sooner (study-ai.ts hintedTimes); the log keeps your own grade and the hints.
   handle('review:grade', (id: string, grade: Grade, ms: number, hints = 0, shown?: string | null) => {
+    const listed = cardsCurrent()
     const row = db.prepare(`select ${ITEM}, body, state from nuggets where id = ?`).get(id) as Record<string, unknown> & { state: string | null }
     const before = db.prepare('select state, due_at, edited_since_review from nuggets where id = ?').get(id) as { state: string | null; due_at: string | null; edited_since_review: number }
     const { card } = scheduler(retentionOf()(row)).next(cardOf(row.state), new Date(), grade)
@@ -3723,6 +3736,7 @@ export function registerHaligtree(): void {
     const example = String(row.body ?? '').endsWith(`#${EXAMPLE_TAG}"`)
     const logged = example ? null : db.prepare('insert into review_log (item_id, grade, reviewed_at, ms, first, hints) values (?, ?, ?, ?, ?, ?)').run(id, grade, now(), ms, row.state ? 0 : 1, hints)
     keepForUndo(id, logged?.lastInsertRowid ?? null, before)
+    cardsTouched([id], listed)
     return write(due.toISOString())
   })
   // A card's own past: each review, its grade, and when it is next due.
@@ -3798,8 +3812,19 @@ export function registerHaligtree(): void {
   })
 
   // --- days in a row with something reviewed, rest days banked (study.ts)
+  // The days before today change only when a past review comes in or goes (an import, a reset), never with a grade:
+  // kept by the day and how many reviews there are before it, so Review's every change reads only today's.
+  const pastKept = <T>(make: (today: string) => T): ((today: string) => T) => {
+    let kept: { key: string; value: T } | null = null
+    return (today) => {
+      const key = `${dayKey()} ${(db.prepare('select count(*) n from review_log where reviewed_at < ?').get(today) as { n: number }).n}`
+      return (kept?.key === key ? kept : (kept = { key, value: make(today) })).value
+    }
+  }
+  const pastDays = pastKept((today) => (db.prepare("select distinct date(reviewed_at, 'localtime') as day from review_log where reviewed_at < ?").all(today) as { day: string }[]).map((one) => one.day))
   handle('review:days', () => {
-    const days = (db.prepare("select distinct date(reviewed_at, 'localtime') as day from review_log").all() as { day: string }[]).map((one) => one.day)
+    const today = new Date(startOfDay(0)).toISOString()
+    const days = db.prepare('select 1 from review_log where reviewed_at >= ? limit 1').get(today) ? [...pastDays(today), dayKey()] : pastDays(today)
     return daysInARow(days, dayKey(), awayDays())
   })
 
@@ -3807,6 +3832,7 @@ export function registerHaligtree(): void {
   // Known: remembered across a gap of 15 days or more (as Stats counts it), now and a month ago. Remembered
   // today: cards seen before, graded anything but Again. Best: the most remembered on any earlier day, and
   // how many days there were to beat, so a record is only called one when there was a real past to set it against.
+  const pastRemembered = pastKept((today) => db.prepare("select date(reviewed_at, 'localtime') day, count(distinct case when first = 0 and grade > 1 then item_id end) n from review_log where reviewed_at < ? group by day").all(today) as { day: string; n: number }[])
   handle('review:grown', () => {
     const proofs = (db.prepare(`select min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
       where grade > 1 and gap >= 15 and item_id in (select id from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null) group by item_id`).all() as { at: string }[])
@@ -3814,7 +3840,7 @@ export function registerHaligtree(): void {
     const monthAgo = startOfDay(-29)
     const today = new Date(startOfDay(0)).toISOString()
     const remembered = (db.prepare('select count(distinct item_id) n from review_log where first = 0 and grade > 1 and reviewed_at >= ?').get(today) as { n: number }).n
-    const before = db.prepare("select date(reviewed_at, 'localtime') day, count(distinct case when first = 0 and grade > 1 then item_id end) n from review_log where reviewed_at < ? group by day").all(today) as { day: string; n: number }[]
+    const before = pastRemembered(today)
     return {
       known: proofs.length,
       knownMonthAgo: proofs.filter((at) => at < monthAgo).length,
@@ -3902,7 +3928,8 @@ export function registerHaligtree(): void {
     return out
   })
   handle('cards:list:undo', (ids: string[]) => {
-    for (const id of ids ?? []) db.prepare("delete from nuggets where id = ? and tier in ('nugget', 'card') and line_of is null and state is null").run(id)
+    const drop = db.prepare("delete from nuggets where id = ? and tier in ('nugget', 'card') and line_of is null and state is null")
+    atomically(() => { for (const id of ids ?? []) drop.run(id) })
     return write(true)
   })
 
@@ -3991,39 +4018,81 @@ export function registerHaligtree(): void {
   }))
 
   // --- the card browser: every card, with what it is filtered and sorted by
-  handle('cards:all', keptTill(() => {
+  // --- the card browser: every card, with what it is filtered and sorted by
+  type CardRead = { id: string; prompt: string; title: string | null; body: string | null; state: string | null; dueAt: string | null; createdAt: string; suspended: number; medium: string | null; passage: string | null; deck: string | null; lineOf: string | null; fields: string | null }
+  const CARD_READ = `select id, prompt, title, body, state, due_at as dueAt, created_at as createdAt, suspended, medium, passage, deck, line_of as lineOf, fields from nuggets
+      where coalesce(prompt, '') != '' and archived_at is null and binned_at is null and superseded_by is null`
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+  const cardOfRow = (row: CardRead, known: boolean, seconds: number | null, lapses: number) => {
+    // The first picture on the card, for its face in the grid.
+    const picture = /!\[[^\]]*\]\(([^)\s]+)\)|"src":"([^"]+)"/.exec(`${row.prompt} ${withoutStickers(row.body ?? '')}`)
+    // Where it was made: a page of a PDF, a line of a note, a shared deck, or typed.
+    const made = row.deck ? 'deck' : /haligtree:\/\/pdf|"pdf"/.test(row.body ?? '') || /^p\. ?\d/.test(row.passage ?? '') ? 'pdf' : row.lineOf ? 'line' : 'typed'
+    // As words: a snip's picture and its "Title, p. N" link read as what they are, never as Markdown.
+    const answer = cardWords(row.body ?? 'null')
+    const pictured = /!\[[^\]]*\]\(|"type":"image"/.test(row.body ?? '')
+    const card = row.state ? (JSON.parse(row.state) as { difficulty?: number; reps?: number; state?: number }) : null
+    return {
+      id: row.id, prompt: row.prompt, title: row.title ?? '', answer: `${pictured ? 'Picture · ' : ''}${answer.replace(/\s+/g, ' ').trim()}`.replace(/ · $/, '').slice(0, 240),
+      tags: tagsIn(`${row.title ?? ''} ${row.prompt} ${answer}`), dueAt: row.dueAt, createdAt: row.createdAt, paused: !!row.suspended,
+      // How hard it has been, 1 to 10 (FSRS's difficulty); a card never reviewed has none yet.
+      difficulty: card?.difficulty ?? null, reviews: card?.reps ?? 0,
+      // Where it stands, in the words Anki users know: new, still being learnt (or relearnt after a miss), or learnt.
+      stage: !card ? 'new' : card.state === 1 || card.state === 3 ? 'learning' : 'learnt',
+      known, things: thingsIn(answer), seconds,
+      lapses, leech: lapses >= LEECH_AT,
+      // The book or video it came from, and where in it ("p. 3", "12:40").
+      source: row.deck || row.medium || '', at: row.deck ? '' : row.passage ?? '', made, picture: picture ? picture[1] ?? picture[2] : null,
+      // A card made by covering a picture: its picture and covers, so the list and the grid show it as Study does.
+      occlusion: occlusionOf(row.fields)
+    }
+  }
+  type CardListed = ReturnType<typeof cardOfRow>
+  // Kept until the book is written to or a new day comes, as keptTill keeps; a write that touched a few cards (a
+  // grade, Not today, a pause) reads only those cards again (`cardsTouched`), so grading in Review never reads the
+  // whole log again (30,000 cards and 100,000 reviews: about 300 ms a time, every grade).
+  let cardsKept: { at: number; day: string; list: CardListed[]; place: Map<string, number> } | null = null
+  const cardsCurrent = (): boolean => cardsKept?.at === bookStamp() && cardsKept.day === dayKey()
+  const allCards = (): CardListed[] => {
+    if (cardsCurrent()) return cardsKept!.list
     // Known (remembered across 15 days or more) and the seconds a card takes, each review counted as 60 at most.
     const known = new Set((db.prepare(`select distinct item_id as id from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) where grade > 1 and gap >= 15`).all() as { id: string }[]).map((row) => row.id))
     const pace = new Map((db.prepare('select item_id as id, avg(min(ms, 60000)) ms, count(ms) n from review_log where ms is not null group by item_id').all() as { id: string; ms: number; n: number }[]).filter((row) => row.n >= 2).map((row) => [row.id, Math.round(row.ms / 1000)]))
     // Forgotten after being learnt: each Again on a card seen before.
     const lapses = new Map((db.prepare('select item_id as id, count(*) n from review_log where grade = 1 and first = 0 group by item_id').all() as { id: string; n: number }[]).map((row) => [row.id, row.n]))
-    return (db.prepare(`select id, prompt, title, body, state, due_at as dueAt, created_at as createdAt, suspended, medium, passage, deck, line_of as lineOf, fields from nuggets
-      where coalesce(prompt, '') != '' and archived_at is null and binned_at is null and superseded_by is null`).all() as { id: string; prompt: string; title: string | null; body: string | null; state: string | null; dueAt: string | null; createdAt: string; suspended: number; medium: string | null; passage: string | null; deck: string | null; lineOf: string | null }[])
-      .map((row) => {
-        // The first picture on the card, for its face in the grid.
-        const picture = /!\[[^\]]*\]\(([^)\s]+)\)|"src":"([^"]+)"/.exec(`${row.prompt} ${withoutStickers(row.body ?? '')}`)
-        // Where it was made: a page of a PDF, a line of a note, a shared deck, or typed.
-        const made = row.deck ? 'deck' : /haligtree:\/\/pdf|"pdf"/.test(row.body ?? '') || /^p\. ?\d/.test(row.passage ?? '') ? 'pdf' : row.lineOf ? 'line' : 'typed'
-        // As words: a snip's picture and its "Title, p. N" link read as what they are, never as Markdown.
-        const answer = cardWords(row.body ?? 'null')
-        const pictured = /!\[[^\]]*\]\(|"type":"image"/.test(row.body ?? '')
-        const card = row.state ? (JSON.parse(row.state) as { difficulty?: number; reps?: number; state?: number }) : null
-        return {
-          id: row.id, prompt: row.prompt, title: row.title ?? '', answer: `${pictured ? 'Picture · ' : ''}${answer.replace(/\s+/g, ' ').trim()}`.replace(/ · $/, '').slice(0, 240),
-          tags: tagsIn(`${row.title ?? ''} ${row.prompt} ${answer}`), dueAt: row.dueAt, createdAt: row.createdAt, paused: !!row.suspended,
-          // How hard it has been, 1 to 10 (FSRS's difficulty); a card never reviewed has none yet.
-          difficulty: card?.difficulty ?? null, reviews: card?.reps ?? 0,
-          // Where it stands, in the words Anki users know: new, still being learnt (or relearnt after a miss), or learnt.
-          stage: !card ? 'new' : card.state === 1 || card.state === 3 ? 'learning' : 'learnt',
-          known: known.has(row.id), things: thingsIn(answer), seconds: pace.get(row.id) ?? null,
-          lapses: lapses.get(row.id) ?? 0, leech: (lapses.get(row.id) ?? 0) >= LEECH_AT,
-          // The book or video it came from, and where in it ("p. 3", "12:40").
-          source: row.deck || row.medium || '', at: row.deck ? '' : row.passage ?? '', made, picture: picture ? picture[1] ?? picture[2] : null,
-          // A card made by covering a picture: its picture and covers, so the list and the grid show it as Study does.
-          occlusion: occlusionOf((row as { fields?: string | null }).fields ?? null)
-        }
-      })
-  }))
+    const list = (db.prepare(CARD_READ).all() as CardRead[]).map((row) => cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0))
+    cardsKept = { at: bookStamp(), day: dayKey(), list, place: new Map(list.map((one, at) => [one.id, at])) }
+    return list
+  }
+  /**
+   * After a write that touched only `ids`, made while the browser's list was current (`wasCurrent`, read before the
+   * write): those cards alone are read again, by the log's per-card index, and the list stays current. More than a
+   * couple of hundred cards, or a list already out of date, is left to be read whole when next asked.
+   */
+  const cardsTouched = (ids: string[], wasCurrent: boolean): void => {
+    if (!wasCurrent || !cardsKept || ids.length > 200) return
+    const kept = cardsKept
+    const one = db.prepare(`${CARD_READ} and id = ?`)
+    const knownOf = db.prepare('select count(*) n from (select grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (order by reviewed_at)) gap from review_log where item_id = ?) where grade > 1 and gap >= 15')
+    const paceOf = db.prepare('select avg(min(ms, 60000)) ms, count(ms) n from review_log where item_id = ? and ms is not null')
+    const lapsesOf = db.prepare('select count(*) n from review_log where item_id = ? and grade = 1 and first = 0')
+    let gone = false
+    for (const id of ids) {
+      const row = one.get(id) as CardRead | undefined
+      const at = kept.place.get(id)
+      if (!row) {
+        if (at !== undefined) (kept.list.splice(at, 1), (gone = true))
+        continue
+      }
+      const pace = paceOf.get(id) as { ms: number | null; n: number }
+      const card = cardOfRow(row, (knownOf.get(id) as { n: number }).n > 0, pace.n >= 2 && pace.ms !== null ? Math.round(pace.ms / 1000) : null, (lapsesOf.get(id) as { n: number }).n)
+      if (at === undefined) kept.place.set(id, kept.list.push(card) - 1)
+      else kept.list[at] = card
+    }
+    if (gone) kept.place = new Map(kept.list.map((card, at) => [card.id, at]))
+    kept.at = bookStamp()
+  }
+  handle('cards:all', () => allCards())
   // A tag put on, or taken off, several cards at once: in the answer's words, where a card's tags live.
   // What each answer was is handed back, for one Undo.
   handle('cards:retag', (ids: string[], tag: string, on: boolean) => {
@@ -4033,8 +4102,13 @@ export function registerHaligtree(): void {
     type Doc = { type?: string; text?: string; content?: Doc[] }
     const strip = (text: string): string => text.replace(tagWritten(word), '$1').replace(/[ \t]{2,}/g, ' ')
     const without = (node: Doc): Doc => ({ ...node, ...(node.text !== undefined ? { text: strip(node.text) } : {}), ...(node.content ? { content: node.content.map(without) } : {}) })
-    for (const id of ids ?? []) {
-      const row = db.prepare('select body, prompt, title from nuggets where id = ?').get(id) as { body: string | null; prompt: string | null; title: string | null } | undefined
+    // One statement each way and one transaction, for any number of cards: 30,000 took 13 s one by one.
+    const read = db.prepare('select body, prompt, title from nuggets where id = ?')
+    const save = db.prepare('update nuggets set body = ?, updated_at = ? where id = ?')
+    const at = now()
+    const listed = cardsCurrent()
+    atomically(() => { for (const id of ids ?? []) {
+      const row = read.get(id) as { body: string | null; prompt: string | null; title: string | null } | undefined
       if (!row) continue
       const body = JSON.parse(row.body ?? 'null') as string | Doc | null
       const has = tagsIn(`${row.title ?? ''} ${row.prompt ?? ''} ${plain(body)}`).includes(word)
@@ -4045,60 +4119,54 @@ export function registerHaligtree(): void {
           : `${(typeof body === 'string' ? body : '').trimEnd()}\n\n#${word}`.trim()
         : typeof body === 'string' ? strip(body).trim() : body ? without(body) : body
       before.push({ id, body: row.body })
-      db.prepare('update nuggets set body = ?, updated_at = ? where id = ?').run(JSON.stringify(next), now(), id)
-    }
+      save.run(JSON.stringify(next), at, id)
+    } })
+    cardsTouched(before.map((one) => one.id), listed)
     return write(before)
   })
   handle('cards:retag:undo', (before: { id: string; body: string | null }[]) => {
-    for (const one of before ?? []) db.prepare('update nuggets set body = ?, updated_at = ? where id = ?').run(one.body, now(), one.id)
+    const save = db.prepare('update nuggets set body = ?, updated_at = ? where id = ?')
+    const at = now()
+    const listed = cardsCurrent()
+    atomically(() => { for (const one of before ?? []) save.run(one.body, at, one.id) })
+    cardsTouched((before ?? []).map((one) => one.id), listed)
     return write(true)
   })
   // Progress forgotten: back to a new card, asked as new. What it was is handed back, for Undo.
   handle('cards:reset', (ids: string[]) => {
-    const before = (ids ?? []).map((id) => db.prepare('select id, state, due_at as dueAt from nuggets where id = ?').get(id) as { id: string; state: string | null; dueAt: string | null } | undefined).filter(Boolean)
-    for (const one of before) db.prepare('update nuggets set state = null, due_at = null where id = ?').run(one!.id)
+    const read = db.prepare('select id, state, due_at as dueAt from nuggets where id = ?')
+    const reset = db.prepare('update nuggets set state = null, due_at = null where id = ?')
+    const listed = cardsCurrent()
+    const before = atomically(() => (ids ?? []).flatMap((id) => {
+      const one = read.get(id) as { id: string; state: string | null; dueAt: string | null } | undefined
+      if (one) reset.run(one.id)
+      return one ? [one] : []
+    }))
+    cardsTouched(before.map((one) => one.id), listed)
     return write(before)
   })
   handle('cards:reset:undo', (before: { id: string; state: string | null; dueAt: string | null }[]) => {
-    for (const one of before ?? []) db.prepare('update nuggets set state = ?, due_at = ? where id = ?').run(one.state, one.dueAt, one.id)
+    const put = db.prepare('update nuggets set state = ?, due_at = ? where id = ?')
+    const listed = cardsCurrent()
+    atomically(() => { for (const one of before ?? []) put.run(one.state, one.dueAt, one.id) })
+    cardsTouched((before ?? []).map((one) => one.id), listed)
     return write(true)
   })
-  // Several paused or brought back at once.
+  // Several paused or brought back at once: one statement, one transaction ("Pause" on 30,000 cards took 13 s one by one).
   handle('cards:pause', (ids: string[], on: boolean) => {
-    for (const id of ids ?? []) db.prepare('update nuggets set suspended = ? where id = ?').run(on ? 1 : 0, id)
+    const pause = db.prepare('update nuggets set suspended = ? where id = ?')
+    const listed = cardsCurrent()
+    atomically(() => { for (const id of ids ?? []) pause.run(on ? 1 : 0, id) })
+    // Only "paused" moved: the list's rows say so in place, whatever the number.
+    if (listed && cardsKept) {
+      for (const id of ids ?? []) { const at = cardsKept.place.get(id); if (at !== undefined) cardsKept.list[at] = { ...cardsKept.list[at], paused: on } }
+      cardsKept.at = bookStamp()
+    }
     return write(true)
   })
 
   // --- the Decks shelf: shared decks on their own, each with its cover, counts and topics.
-  handle('decks:list', () => {
-    const rows = db.prepare(`select deck, tier, prompt, state, due_at as dueAt, suspended, held from nuggets where deck is not null and binned_at is null and archived_at is null order by created_at, rowid`).all() as
-      { deck: string; tier: string; prompt: string | null; state: string | null; dueAt: string | null; suspended: number; held: number }[]
-    type Topic = { deck: string; label: string; cards: number; held: number }
-    type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; shown: boolean; topics: Topic[] }
-    const shelves = new Map<string, Shelf>()
-    const at = now()
-    for (const row of rows) {
-      const [top, ...rest] = row.deck.split('::').map((part) => part.trim())
-      const shelf = shelves.get(top) ?? { name: top, cover: null, sample: '', pictures: 0, cards: 0, fresh: 0, due: 0, held: 0, shown: false, topics: [] }
-      shelves.set(top, shelf)
-      const picture = /!\[[^\]]*\]\(((?:haligtree|mindflow):\/\/assets\/[^)\s]+)\)/.exec(row.prompt ?? '')?.[1] ?? null
-      shelf.cover ??= picture
-      if (picture) shelf.pictures += 1
-      // A deck with no pictures shows its first question as its cover, as a card would ask it.
-      shelf.sample ||= (row.prompt ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
-      shelf.cards += 1
-      if (row.held) shelf.held += 1
-      else if (!row.suspended && !row.state) shelf.fresh += 1
-      else if (!row.suspended && row.dueAt && row.dueAt <= at) shelf.due += 1
-      if (row.tier !== 'deck') shelf.shown = true
-      const label = rest.join(': ') || top
-      let topic = shelf.topics.find((one) => one.deck === row.deck)
-      if (!topic) shelf.topics.push((topic = { deck: row.deck, label, cards: 0, held: 0 }))
-      topic.cards += 1
-      if (row.held) topic.held += 1
-    }
-    return [...shelves.values()]
-  })
+  handle('decks:list', () => decksList(db, now()))
   // A deck's pictures as a gallery: each card's picture, in the deck's own order, each opening its card.
   handle('decks:pictures', (deck: string) =>
     (db.prepare(`select id, prompt, attribution from nuggets where (deck = ? or deck like ? || '::%') and binned_at is null and prompt like '%://assets/%' order by created_at, rowid`).all(deck, deck) as { id: string; prompt: string; attribution: string | null }[])
@@ -4157,7 +4225,8 @@ export function registerHaligtree(): void {
     const where = "(deck = ? or deck like ? || '::%')"
     // Holding takes only cards not yet started: one already being learnt keeps its place in Review.
     const ids = (db.prepare(`select id from nuggets where ${where} and held = ? ${on ? '' : 'and state is null and suspended = 0'}`).all(deck, deck, on ? 1 : 0) as { id: string }[]).map((row) => row.id)
-    for (const id of ids) db.prepare('update nuggets set held = ?, suspended = ? where id = ?').run(on ? 0 : 1, on ? 0 : 1, id)
+    const hold = db.prepare('update nuggets set held = ?, suspended = ? where id = ?')
+    atomically(() => { for (const id of ids) hold.run(on ? 0 : 1, on ? 0 : 1, id) })
     return write(ids.length)
   })
   // An imported deck's cards, every one (held, paused or not): what "Delete deck" sends to the Bin.
@@ -4262,7 +4331,7 @@ export function registerHaligtree(): void {
   // the ones that have slipped, set aside or not.
   handle('review:slipping', () =>
     db.prepare(`select ${ITEM} from nuggets where coalesce(prompt, '') != '' and archived_at is null and superseded_by is null
-      and (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) >= ? order by lapses desc, created_at`).all(LEECH_AT))
+      and id in (select item_id from review_log where grade = 1 and first = 0 group by item_id having count(*) >= ?) order by lapses desc, created_at`).all(LEECH_AT))
   // Split: this card asks something narrower (its own answer unchanged), and
   // the rest becomes a new card, carrying the same tags and pointing back here.
   handle('review:split', (id: string, narrower: string, question: string, answer: string) => {
@@ -4306,12 +4375,15 @@ export function registerHaligtree(): void {
   // Review (due now, if they were due later), and the blurt is kept on the day's page.
   handle('blurt:sooner', (ids: string[]) => {
     let moved = 0
-    for (const id of ids ?? []) {
-      const row = db.prepare("select due_at from nuggets where id = ? and coalesce(prompt, '') != '' and state is not null and suspended = 0").get(id) as { due_at: string | null } | undefined
-      if (!row || (row.due_at && row.due_at <= now())) continue
-      db.prepare('update nuggets set due_at = ? where id = ?').run(now(), id)
+    const read = db.prepare("select due_at from nuggets where id = ? and coalesce(prompt, '') != '' and state is not null and suspended = 0")
+    const sooner = db.prepare('update nuggets set due_at = ? where id = ?')
+    const at = now()
+    atomically(() => { for (const id of ids ?? []) {
+      const row = read.get(id) as { due_at: string | null } | undefined
+      if (!row || (row.due_at && row.due_at <= at)) continue
+      sooner.run(at, id)
       moved++
-    }
+    } })
     return write(moved)
   })
   handle('blurt:keep', (tag: string, text: string, missed: string[]) => {

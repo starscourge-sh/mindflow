@@ -354,7 +354,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
         }))
         steps.progress?.(Math.min(at + 8, entries.length), entries.length, 'pictures')
       }
-      // The last chance to stop: the cards go in as one write that cannot be cut short.
+      // The last chance to stop: once the cards start going in they all go in.
       if (steps.signal?.aborted) await stopped()
       after.push(() => looks.forEach((one) => lookAhead(one)))
 
@@ -364,12 +364,30 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
       const add = db.prepare("insert into nuggets (id, kind, tier, deck, held, title, body, prompt, source, state, due_at, suspended, created_at, updated_at, attribution, medium, fields) values (?, 'note', 'deck', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       const update = db.prepare('update nuggets set title = ?, body = ?, prompt = ?, updated_at = ?, attribution = coalesce(?, attribution), medium = coalesce(?, medium), fields = ? where id = ?')
       const log = db.prepare('insert into review_log (item_id, grade, reviewed_at, ms, first) values (?, ?, ?, ?, ?)')
-      const reviewsOf = source.prepare('select id, ease, time, type from revlog where cid = ? order by id')
+      // Every past review read once, by card, in order: a read per card was 30,000 reads on an AnKing deck.
+      const reviewsBy = new Map<number, { id: number; ease: number; time: number; type: number }[]>()
+      if (choice.keepReviews)
+        for (const one of source.prepare('select cid, id, ease, time, type from revlog where ease between 1 and 4 and type != 4 order by cid, id').all() as { cid: number; id: number; ease: number; time: number; type: number }[]) {
+          const list = reviewsBy.get(one.cid)
+          if (list) list.push(one)
+          else reviewsBy.set(one.cid, [one])
+        }
+      // One schedule for the whole replay (each made anew read the settings again, once a review).
+      const replay = scheduler()
       const usedDecks = new Set<number>()
       const now = new Date().toISOString()
+      // Written 500 cards to a transaction, and between each the window is let answer: one write over 30,000 cards
+      // held the app still for the whole import. Each part lands whole; an import cut short (the app quit) leaves the
+      // parts written, and importing the deck again adds only the cards still missing (the same card is never added twice).
+      const CHUNK = 500
       db.exec('begin')
       try {
         for (const [at, card] of cards.entries()) {
+          if (at && at % CHUNK === 0) {
+            db.exec('commit')
+            await new Promise<void>((resolve) => setImmediate(resolve))
+            db.exec('begin')
+          }
           steps.progress?.(at + 1, cards.length, 'cards')
           const model = models.get(String(card.mid)) ?? { name: '', cloze: false, fields: [], templates: [] }
           const raw = card.flds.split('\x1f')
@@ -446,12 +464,12 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
             continue
           }
           // Its past reviews, replayed only when the person keeps them: the schedule it had, carried over.
-          const reviews = choice.keepReviews ? (reviewsOf.all(card.id) as { id: number; ease: number; time: number; type: number }[]).filter((one) => one.ease >= 1 && one.ease <= 4 && one.type !== 4) : []
+          const reviews = reviewsBy.get(card.id) ?? []
           let state: Card | null = null
           const id = randomUUID()
           for (const [index, review] of reviews.entries()) {
             const when = new Date(Math.min(review.id, Date.now()))
-            state = scheduler().next(state ?? createEmptyCard(when), when, review.ease as Grade).card
+            state = replay.next(state ?? createEmptyCard(when), when, review.ease as Grade).card
             log.run(id, review.ease, when.toISOString(), review.time || null, index ? 0 : 1)
           }
           // A big deck's new cards wait, held, until their topic is started from Review's Decks shelf.
@@ -464,7 +482,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
         }
         db.exec('commit')
       } catch (error) {
-        db.exec('rollback')
+        if (db.isTransaction) db.exec('rollback')
         throw error
       }
       counts.decks = usedDecks.size

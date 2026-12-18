@@ -287,7 +287,19 @@ try {
     await wait(400)
     await pageRow.click({ button: 'right' }); await wait(400)
     const both = await menuRows()
-    await h.keyboard.press('Escape'); await wait(300)
+    // Two pages kept in a folder, made tasks from the menu: tasks are made and the pages stay in the folder (18 Dec,
+    // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
+    const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Make 2 tasks/ })
+    if (await make.count()) {
+      await make.first().click(); await wait(900)
+      const said = await h.evaluate(() => [...document.querySelectorAll('[role=status][aria-live]')].map((one) => one.textContent.trim()).join(' | '))
+      const stay = await h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`).count()
+      check('two pages in a folder, "Make 2 tasks": tasks are made and both pages stay in the folder', /tasks made|Now a task|Made /.test(said) && !/Nothing to make|None of those/.test(said) && stay === 1, JSON.stringify({ said, stay }))
+      await h.keyboard.press('Meta+z'); await wait(600)
+    } else {
+      check('two pages in a folder, "Make 2 tasks": tasks are made and both pages stay in the folder', false, 'no "Make 2 tasks" in the menu: ' + both.join(' / '))
+      await h.keyboard.press('Escape'); await wait(300)
+    }
     await h.keyboard.press('Escape'); await wait(400)
     const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Keep (2 )?in folder…/, 'folder'], [/^Make (it|2) (not )?private/, 'private'],
       [/^(Un)?[Aa]rchive(?![a-z])/, 'archive'], [/^Take out of /, 'take-out'], [/^Remove from group/, 'leave-group'], [/^Ungroup/, 'ungroup'],

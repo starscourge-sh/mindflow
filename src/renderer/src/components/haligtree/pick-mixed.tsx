@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
@@ -92,15 +92,21 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
 } {
   const [chosen, setChosen] = useState<string[]>([])
   // One thing shows in two places on Home: picked once, counted once.
-  const all = [...new Map(shown.map((one) => [keyOf(one), one])).values()]
-  const live = chosen.filter((key) => all.some((one) => keyOf(one) === key))
-  const list = all.filter((one) => live.includes(keyOf(one)))
-  const picking = usePicking(all.map(keyOf), live, setChosen)
+  // Each read once per list and per pick, by key, so a page of 30,000 cards picks all with ⌘A and asks "is this one
+  // picked?" of each row at once (a list's includes per row was 450 million compares there, 18 Dec).
+  const { all, byKey, order } = useMemo(() => {
+    const byKey = new Map(shown.map((one) => [keyOf(one), one]))
+    return { all: [...byKey.values()], byKey, order: [...byKey.keys()] }
+  }, [shown])
+  const live = useMemo(() => chosen.filter((key) => byKey.has(key)), [chosen, byKey])
+  const liveSet = useMemo(() => new Set(live), [live])
+  const list = useMemo(() => live.map((key) => byKey.get(key)!), [live, byKey])
+  const picking = usePicking(order, live, setChosen)
   const toggle = (one: Pick<Pickable, 'type' | 'id'>): void => picking.toggle(keyOf(one))
   const clear = (): void => (chime('off'), setChosen([]))
   // ⌫ on what is picked (or the row with the focus): to the Bin at once, with Undo.
   const refsOf = (keys: string[]): { type: string; id: string; status?: string }[] =>
-    all.filter((one) => keys.includes(keyOf(one)) && BINNABLE.includes(one.type)).map((one) => ({ type: one.type, id: one.id, status: one.status }))
+    keys.map((key) => byKey.get(key)).filter((one): one is Pickable => !!one && BINNABLE.includes(one.type)).map((one) => ({ type: one.type, id: one.id, status: one.status }))
   const toBin = (keys: string[]): void => {
     const refs = refsOf(keys)
     if (!refs.length) return
@@ -110,8 +116,9 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
     const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-pick], [data-drag-open]')
     return row?.dataset.pick ?? row?.dataset.dragOpen
   }
-  const selectAll = useSelectAll(() => all.map(keyOf), live, setChosen, { here, enabled: keys, onDelete: toBin, current: focused, titleOf: (key) => all.find((one) => keyOf(one) === key)?.title })
-  const allPicked = all.length > 0 && all.every((one) => live.includes(keyOf(one)))
+  const selectAll = useSelectAll(() => order, live, setChosen, { here, enabled: keys, onDelete: toBin, current: focused, titleOf: (key) => byKey.get(key)?.title })
+  // Every key picked is one on show (live), so all are picked when the counts meet.
+  const allPicked = all.length > 0 && live.length === all.length
   const now = useRef(live)
   now.current = live
   useEffect(() => {
@@ -159,7 +166,7 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
           <Button variant="ghost" size="sm" onClick={(event) => keepAll(event.currentTarget)}>{filed.length === live.length ? 'Keep in folder…' : `Keep ${num(filed.length)} in folder…`}</Button>
         </Tip>
       )}
-      {refsOf(live).length > 0 && (
+      {list.some((one) => BINNABLE.includes(one.type)) && (
         <Tip label={`Into the Bin, where ${live.length === 1 ? 'it' : 'they'} can come back${keys ? '  ⌫' : ''}`}>
           <Button variant="ghost" size="sm" onClick={() => toBin(live)}>Move to the Bin</Button>
         </Tip>
@@ -172,11 +179,11 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
   // Among several picked of mixed kinds, the lines every list shares, in the same words and order as one row's menu
   // says them, with the count (lib/one-or-many.ts): what they can become, where they go, the tasks' own day and
   // priority, picking, the Bin last.
-  const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => live.includes(keyOf(one)) && live.length > 1
+  const menu = (one: Pick<Pickable, 'type' | 'id'>): RowItem[] | null => liveSet.has(keyOf(one)) && live.length > 1
     ? manyMenu(list, { pick: { picked: true, all: allPicked, toggle: () => toggle(one), selectAll, clear }, after: () => setChosen([]), keys }) : null
   // What a single row's menu adds: picking it, the same lines as above for one.
-  const rowItems = (one: Pick<Pickable, 'type' | 'id'>): MenuItem[] => ['separator', ...pickLines(1, { picked: live.includes(keyOf(one)), all: allPicked, toggle: () => toggle(one), selectAll, clear }).map((line) => (line.id === 'select' ? { ...line, keys: '⌘-click' } : line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line))]
-  return { picked: (one) => live.includes(keyOf(one)), toggle, click: (event, one) => picking.click(event, keyOf(one)), extend: (from, to) => picking.extend(from && keyOf(from), keyOf(to)), count: live.length, selectAll, clear, bar, barWith, menu, rowItems }
+  const rowItems = (one: Pick<Pickable, 'type' | 'id'>): MenuItem[] => ['separator', ...pickLines(1, { picked: liveSet.has(keyOf(one)), all: allPicked, toggle: () => toggle(one), selectAll, clear }).map((line) => (line.id === 'select' ? { ...line, keys: '⌘-click' } : line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line))]
+  return { picked: (one) => liveSet.has(keyOf(one)), toggle, click: (event, one) => picking.click(event, keyOf(one)), extend: (from, to) => picking.extend(from && keyOf(from), keyOf(to)), count: live.length, selectAll, clear, bar, barWith, menu, rowItems }
 }
 
 /** How a picked card or row looks anywhere: the accent's tint and a ring in it, plain in every theme. */

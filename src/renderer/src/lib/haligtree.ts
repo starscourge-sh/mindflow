@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
@@ -992,10 +992,30 @@ export function warmLive<T>(read: () => Promise<T>, deps: unknown[] = [], keep?:
 }
 
 /**
+ * Reads held still: inside it (a study session, a card in front), a write anywhere is noted and not read again until
+ * the hold lets go, then read once. A grade is one small write; without this it read again every count, streak and
+ * list on the page (30,000 cards' worth) after every card. A read whose deps change (the next card's own history)
+ * still reads at once: only reading again for a write waits.
+ */
+export const LiveHeld = createContext(false)
+
+/**
  * Something read from the main process, read again whenever any window writes.
  * The one way every view stays current without each one wiring it up.
+ * `hold`: as LiveHeld, for a view's own reads (it cannot sit inside the hold it gives).
  */
-export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: ('capture' | 'item')[], keep?: string): T {
+export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] = [], kinds?: ('capture' | 'item')[], keep?: string, hold = false): T {
+  const held = useContext(LiveHeld) || hold
+  const heldNow = useRef(held)
+  heldNow.current = held
+  // A write heard while held: the read it owes, made once the hold lets go.
+  const owed = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (held || !owed.current) return
+    const run = owed.current
+    owed.current = null
+    run()
+  }, [held])
   // A page opened again starts on what this same read last said, and reads
   // afresh as always: it is drawn whole at once, not empty and then again.
   // Only a read that is the same function each time (haligtree.tasks, not an
@@ -1069,9 +1089,10 @@ export function useLive<T>(read: () => Promise<T>, initial: T, deps: unknown[] =
     // is waiting for, and the main process answers one at a time.
     const later = last !== undefined ? afterPaint(() => load()) : (load(), undefined)
     // `kinds`: what it shows, so a save of something else leaves it be.
-    const off = window.api.captures.onChange(() => load(true), kinds)
+    const off = window.api.captures.onChange(() => (heldNow.current ? void (owed.current = () => load(true)) : load(true)), kinds)
     return () => {
       gone = true
+      owed.current = null
       later?.()
       off()
     }

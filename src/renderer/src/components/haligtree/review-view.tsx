@@ -13,7 +13,7 @@ import { Unfold } from './glide'
 import { HaligtreeEditor } from '../haligtree'
 import { textOf } from '../rot-cards'
 import { chime, fold } from '@/lib/sound'
-import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive } from '@/lib/haligtree'
+import { interval, unloaded, haligtree, when, whenInLine, type Due, type Exam, type Item, type Settings, useLive, LiveHeld } from '@/lib/haligtree'
 import { exampleCard } from '@/lib/examples'
 import { Example } from './example'
 import { Empty, Kbd, Page, Rolling, SectionHead, sayNow, toast, Typed, typing, refuse, quietly } from './ui'
@@ -207,28 +207,33 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     if (tag || !queue) return
     keepLeftOff({ day: dayKey(), round, queue: round ? queue : [], at, reviewed: [...reviewed], card: queue[at]?.id ?? null, said })
   }, [tag, queue, round, at, reviewed, said])
-  // Nothing has a question to be tested on yet: an example card shows what Review does with one.
-  const ideas = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'])
   const card = queue?.[at]
+  // A card in front: every read on the page is held (LiveHeld) until the session lets go of it, so a grade is one
+  // small write, never a reload of every count and list behind the card. What the ending shows is read once, then.
+  const held = !!card
   // One count of what is due, the one the sidebar and Home show: a card that came due after the sitting was taken
   // (missed a few minutes ago and back now, or brought sooner) is taken up again, never "Done for today" over it.
-  const dueNow = useLive(haligtree.dueCount, null as number | null, [], ['item'])
+  const dueNow = useLive(haligtree.dueCount, null as number | null, [], ['item'], undefined, held)
   const ended = !!queue && !card && !round && !learning && !slipping && !tag
   useEffect(() => {
     if (ended && dueNow) void takeQueue().then((cards) => void (cards.length && fresh(cards, null)))
   }, [ended, dueNow]) // eslint-disable-line react-hooks/exhaustive-deps
   // Exams ahead, nearest first, each with how ready it is.
-  const exams = useLive(haligtree.exams, [] as Exam[])
+  const exams = useLive(haligtree.exams, [] as Exam[], [], undefined, undefined, held)
   // What the line over the card, the shelf under it and the ending are drawn from, read here too (each read is
   // kept, so they start on it): drawn before, "2 days in a row" came a beat late and pushed the card down.
-  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'])
-  const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], ['item'])
+  // Every card that can come up, by how sure you are of it: none at all, and an example card shows what Review does.
+  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'], undefined, held)
+  const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], ['item'], undefined, held)
   // How strictly each tag's typed answers are checked, set on the tag's page.
-  const tagStudy = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'])
-  const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
-  const slipping_ = useLive(haligtree.slipping, [] as Item[], [], ['item'])
-  const inboxLeft = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox')
-  const reading = unloaded(ideas) || unloaded(exams) || !counts || !days || unloaded(slipping_) || inboxLeft === null
+  const tagStudy = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'], undefined, held)
+  const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'], undefined, held)
+  const slipping_ = useLive(haligtree.slipping, [] as Item[], [], ['item'], undefined, held)
+  const inboxLeft = useLive(inboxOpen, null as number | null, [], undefined, 'review-inbox', held)
+  // Waited for only by what is drawn: a deck's or a round's card needs none of it (its line is the round's own), the
+  // day's card its line over it, the ending all of it. A deep deck's first card never waits on the whole book's counts.
+  const reading = card ? !round && (!counts || !days || unloaded(exams)) : unloaded(exams) || !counts || !days || unloaded(slipping_) || inboxLeft === null
+  const noCards = !!counts && !(counts.weak + counts.learning + counts.old + counts.fresh + counts.new)
   // The card you just missed, its source open to reread.
   const [source, setSource] = useState<Source | null>(null)
   // The source of the card just missed, there for R until the next grade.
@@ -441,7 +446,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   }
   // A card written in a note: R opens the note at its line.
   const lineCard = card?.lineOf ? card : null
-  const lineFrom = useLive(() => (lineCard?.lineOf ? haligtree.linkTitle(lineCard.lineOf) : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.linkTitle>> | null, [lineCard?.lineOf])
+  const lineFrom = useLive(() => (lineCard?.lineOf ? haligtree.linkTitle(lineCard.lineOf) : Promise.resolve(null)), null as Awaited<ReturnType<typeof haligtree.linkTitle>> | null, [lineCard?.lineOf], undefined, undefined, held)
   // S: a star on the card, for a round of its own.
   const star = (): void => {
     if (!card) return
@@ -676,7 +681,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     return (
       <Page title="Review" lead={lead} actions={actions}>
         <div className="page-sheet mx-auto w-full">
-        {queue.length || !(!unloaded(ideas) && !ideas.some((one) => one.prompt)) ? (
+        {queue.length || !noCards ? (
           // The end of the day's cards, or a day with none due: an ending, then the one way on.
           <Finished count={reviewed.size} total={reviewed.size} later={round ? 0 : new Set(queue.map((one) => one.id)).size - reviewed.size} compact={compact} onPick={startRound} onLearn={() => setLearning(true)} />
         ) : (
@@ -691,6 +696,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     )
 
   return (
+    <LiveHeld.Provider value={held}>
     <Page title="Review" lead={lead} actions={actions}>
       {/* One card at a time in the middle of the page, never a narrow card with an empty half beside it. */}
       <div className="page-sheet mx-auto w-full">
@@ -1031,6 +1037,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
           first card of every session, a second thing to do while the first was in hand. */}
       </div>
     </Page>
+    </LiveHeld.Provider>
   )
 }
 
