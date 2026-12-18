@@ -10,7 +10,6 @@ import TrashIcon from "@/components/ui/trash-icon"
 import { crumpleAway } from "@/lib/fly-home"
 import { chime } from "@/lib/sound"
 import { toast } from "@/components/haligtree/ui"
-import { pictureLeft } from "@/lib/media-files"
 import { startCaption } from "@/extensions/caption"
 import { host } from "@/lib/host"
 import MagnifierIcon from "@/components/ui/magnifier-icon"
@@ -423,10 +422,9 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                       toast("Could not remove the picture", undefined, "error")
                       return
                     }
-                    // Out of its last note, its file goes to the Bin by itself; one still held stays (cut list #89).
-                    const src = String(node!.attrs.src ?? "")
-                    if (/^(haligtree|mindflow):\/\/assets\//.test(src)) void pictureLeft(editor, src)
-                    else toast("Picture removed", () => (editor.chain().focus().undo().run(), chime("undo")), "success")
+                    // A stored picture is said by the editor itself, its file to the Bin when no other note holds it
+                    // (haligtree-editor.tsx, the image's plugin; cut list #89); a picture from the web only leaves.
+                    if (!/^(haligtree|mindflow):\/\/assets\//.test(String(node!.attrs.src ?? ""))) toast("Picture removed", () => (editor.chain().focus().undo().run(), chime("undo")), "success")
                   }
                   if (bar) bar.style.visibility = ""
                   editor.commands.blur()

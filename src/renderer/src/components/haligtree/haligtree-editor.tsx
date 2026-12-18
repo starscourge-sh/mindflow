@@ -6,7 +6,7 @@ import { afterPaint } from "@/lib/haligtree"
 import { createPortal } from "react-dom"
 import { getAttributesFromExtensions, getRenderedAttributes, type Attributes, type Extensions, type JSONContent } from "@tiptap/core"
 import { Fragment, Slice } from "@tiptap/pm/model"
-import { NodeSelection, Selection as PMSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
+import { NodeSelection, Plugin, Selection as PMSelection, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { pressUnderLastLine } from "@/lib/press-under"
 import { BodyHint, hintLineAt, startBody } from "@/extensions/body-hint"
 import { edgeScroll } from "@/lib/edge-scroll"
@@ -1696,18 +1696,27 @@ function Surface({
             },
           }
         },
-        // ⌫ on a picture picked takes it out as "Remove from note" does: said, with Undo, and its file to the Bin when no
-        // other note holds it (cut list #89). A cut is in the hand, not let go, and keeps its file where it is.
-        addKeyboardShortcuts() {
-          const away = (): boolean => {
-            const { selection } = this.editor.state
-            const src = selection instanceof NodeSelection && selection.node.type.name === this.name ? String(selection.node.attrs.src ?? "") : ""
-            if (!this.editor.isEditable || !/^(haligtree|mindflow):\/\/assets\//.test(src)) return false
-            if (!this.editor.commands.deleteSelection()) return false
-            void pictureLeft(this.editor, src)
-            return true
+        // A stored picture taken out of the note by any edit of the person's (“Remove from note”, its toolbar's bin, ⌫ on
+        // it, Vim's dd, a selection deleted or typed over): said, with Undo, and its file to the Bin when no other note
+        // holds it (cut list #89). Decided here, once, by what left the note: the menus and keys only delete. A cut is in
+        // the hand, not let go; ⌘Z and ⌘⇧Z, a page shown again from disk, and a block moved within the note leave it be.
+        addProseMirrorPlugins() {
+          const editor = this.editor
+          const stored = (doc: EditorState["doc"]): Set<string> => {
+            const all = new Set<string>()
+            doc.descendants((node) => void (node.type.name === this.name && /^(haligtree|mindflow):\/\/assets\//.test(String(node.attrs.src ?? "")) && all.add(String(node.attrs.src))))
+            return all
           }
-          return { Backspace: away, Delete: away }
+          const byHand = (tr: Transaction): boolean => tr.docChanged && tr.getMeta("uiEvent") !== "cut" && tr.getMeta("addToHistory") !== false && !tr.getMeta("preventUpdate") && !tr.getMeta("history$")
+          return [...(this.parent?.() ?? []), new Plugin({
+            appendTransaction: (trs, before, after) => {
+              if (!editor.isEditable || !trs.some(byHand) || trs.some((tr) => tr.docChanged && !byHand(tr))) return null
+              const now = stored(after.doc)
+              const gone = [...stored(before.doc)].filter((src) => !now.has(src))
+              if (gone.length) queueMicrotask(() => void pictureLeft(editor, gone))
+              return null
+            },
+          })]
         },
         // A <figcaption> with a picture beside it is that picture's caption
         // (see Caption), so it is not read a second time as a line of text.

@@ -653,8 +653,11 @@ try {
     const mine = all.find((one) => one.monday === monday)
     const read = all.find((one) => !one.kept)
     const tipOf = async (at) => {
-      await h.locator(`[data-cal-level] [data-week-number="${at}"]`).first().hover()
-      const tip = () => h.evaluate(() => [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).find((one) => /^Week \d/.test(one)) ?? '')
+      const number = h.locator(`[data-cal-level] [data-week-number="${at}"]`).first()
+      const n = (await number.innerText()).trim()
+      await number.hover()
+      // This week's own tip, by its number: the last week's tip can still be fading out as this one comes.
+      const tip = () => h.evaluate((n) => [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).find((one) => one.startsWith(`Week ${n}`)) ?? '', n)
       let said = ''
       for (let i = 0; i < 20 && !(said = await tip()); i++) await wait(200)
       await h.mouse.move(5, 5); await wait(300)

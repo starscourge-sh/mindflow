@@ -44,7 +44,7 @@ import { isWebPage, openArticle } from "@/components/pdf/web-reader"
 import { canSplit } from "@/lib/split"
 import { cardQuestion, cardSource, openLineCard } from "@/extensions/line-cards"
 import { ClickedRows, type Clicked } from "./clicked"
-import { isKept, keepInFiles, letGoSaid, noteTitle, pictureLeft, putAtEnd } from "@/lib/media-files"
+import { isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
 import { MOVE_TO, MOVES_HEARD, duplicatePicked, pickRun, pickedBlocks } from "@/extensions/picked-blocks"
 import { blocksOf } from "@/extensions/columns"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
@@ -1214,7 +1214,7 @@ export function BlockMenu({
               to the Bin by itself, unless kept in Files (cut list #89, the owner 18 Dec); a file stays in Files. */}
           {stored && editor.isEditable && matches("Remove from note") ? (
             <DropdownMenuItem asChild variant="destructive">
-              <button type="button" data-remove-from-note onClick={() => at(() => remove() && (storedWhat === "Picture" ? void pictureLeft(editor, stored, undoRemove) : letGoSaid(stored, storedWhat, undoRemove)))}>
+              <button type="button" data-remove-from-note onClick={() => at(() => remove() && storedWhat !== "Picture" && letGoSaid(stored, storedWhat, undoRemove))}>
                 <Hinted label="Remove from note" hint={storedWhat === "Picture" && !kept ? "To the Bin if no other note has it" : "It stays in Files"} nameClass="tiptap-slash-menu-title" />
               </button>
             </DropdownMenuItem>

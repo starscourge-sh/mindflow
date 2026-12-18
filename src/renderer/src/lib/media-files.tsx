@@ -251,30 +251,37 @@ export function letGoSaid(src: string, what: 'Picture' | 'File', undoNote: () =>
 }
 
 /**
- * A picture taken out of a note ("Remove from note", its toolbar's bin, ⌫ on it picked), once it is out: when no note
- * holds it any more, its file goes to the Bin by itself, with one Undo that puts the picture back and the file out of
- * the Bin (cut list #89, the owner 18 Dec). A copy still in this note, one another note holds, or one kept in Files on
- * purpose stays, and is said to. Decided by the removal itself: a cut is in the hand, not let go, and never comes here.
+ * Stored pictures taken out of a note by the person's own edit (the editor's image plugin sees them go): when no note
+ * holds one any more, its file goes to the Bin by itself, with one notice and one Undo for the edit that puts the
+ * pictures back and their files out of the Bin (cut list #89, the owner 18 Dec). One still in this note, one another
+ * note holds, or one kept in Files on purpose stays, and is said to.
  */
-export async function pictureLeft(editor: Editor, src: string, undoNote = (): void => void editor.chain().focus().undo().run()): Promise<void> {
-  let here = false
-  editor.state.doc.descendants((node) => !(here ||= node.type.name === 'image' && node.attrs.src === src))
-  // The note saved first, without it, so the Bin never reads it as still held there and hands it back (main, mediaInBin);
-  // and the note named, should its saved words still hold it.
-  if (!here) window.dispatchEvent(new Event('haligtree:flush'))
+export async function pictureLeft(editor: Editor, srcs: string[]): Promise<void> {
+  const undoNote = (): void => void editor.chain().focus().undo().run()
+  const held = new Set<string>()
+  editor.state.doc.descendants((node) => void (node.type.name === 'image' && held.add(String(node.attrs.src))))
+  const out = srcs.filter((src) => !held.has(src))
+  // The note saved first, without them, so the Bin never reads them as still held there and hands them back (main,
+  // mediaInBin); and the note named, should its saved words still hold them.
+  if (out.length) window.dispatchEvent(new Event('haligtree:flush'))
   const note = /^(?:capture|item|day)-(.+)$/.exec(editor.view.dom.closest('[data-document]')?.getAttribute('data-document') ?? '')?.[1] ?? ''
   type Left = { binned: boolean; others?: number; failed?: boolean }
-  const { binned, others, failed }: Left = here ? { binned: false } : await call<Left>('media:let-go', src, note).catch((): Left => ({ binned: false, failed: true }))
-  if (!binned) {
-    chime('off')
-    const said = here ? 'Picture removed. Another copy of it stays in this note'
-      : failed ? 'Picture removed from the note. Its file could not be moved to the Bin'
-      : others ? `Picture removed from the note. ${others === 1 ? 'Another note still has it' : `${num(others)} other notes still have it`}`
-      : 'Picture removed from the note. It stays in Files'
-    return void toast(said, () => (undoNote(), chime('undo')), 'success')
+  const left = await Promise.all(out.map((src) => call<Left>('media:let-go', src, note).catch((): Left => ({ binned: false, failed: true }))))
+  const binned = out.filter((_, n) => left[n].binned)
+  const what = srcs.length === 1 ? 'Picture' : `${num(srcs.length)} pictures`
+  if (binned.length) {
+    binSound()
+    const rest = srcs.length - binned.length
+    return void toast(rest ? `${what} removed. ${num(binned.length)} moved to the Bin, ${num(rest)} still in use` : `${what} removed and moved to the Bin`,
+      () => (undoNote(), void call('media:unbin', binned).then(() => chime('undo'))), 'success', seeTheBin)
   }
-  binSound()
-  toast('Picture removed and moved to the Bin', () => (undoNote(), void call('media:unbin', [src]).then(() => chime('undo'))), 'success', seeTheBin)
+  chime('off')
+  const [first] = left
+  const said = !out.length ? `${what} removed. Another copy stays in this note`
+    : left.some((one) => one.failed) ? `${what} removed from the note. ${srcs.length === 1 ? 'Its file' : 'Their files'} could not be moved to the Bin`
+    : srcs.length === 1 && first?.others ? `Picture removed from the note. ${first.others === 1 ? 'Another note still has it' : `${num(first.others)} other notes still have it`}`
+    : srcs.length === 1 ? 'Picture removed from the note. It stays in Files' : `${what} removed from the note. They stay in use or in Files`
+  toast(said, () => (undoNote(), chime('undo')), 'success')
 }
 
 /** "Move all to the Bin" on Unlinked: every attachment no note holds, one notice and one Undo for them all. */
