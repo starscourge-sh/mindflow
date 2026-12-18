@@ -3800,11 +3800,18 @@ export function registerHaligtree(): void {
   // How many of today's cards are new ones, from the queue itself, for Home's line.
   handle('review:new-today', () => reviewOrder().filter((one) => one.first).length)
   // One card as a session would show it, for a quiz post in the Feed: never one suspended, private or in the Bin.
+  // The book's days ahead are read once until a card is written: read for each quiz card, at every look at the Feed,
+  // they took 40 ms a card on 30,000 cards.
+  let quizLoad: { at: number; day: string; load: DayLoad } | null = null
+  const loadNow = (): DayLoad => {
+    if (quizLoad?.at !== cardStamp() || quizLoad.day !== dayKey()) quizLoad = { at: cardStamp(), day: dayKey(), load: dueLoad() }
+    return quizLoad.load
+  }
   quizCard = (id) => {
     const row = db.prepare(`select ${ITEM}, body, state from nuggets where id = ? and coalesce(prompt, '') != '' and suspended = 0 and private = 0 and archived_at is null and binned_at is null`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
     const exam = examOf()(row)
-    return { ...body(row), state: undefined, intervals: preview(row.state as string | null, (when) => capped(when, exam), retentionOf()(row)) }
+    return { ...body(row), state: undefined, intervals: preview(row.state as string | null, (when) => capped(when, exam), retentionOf()(row), loadNow()) }
   }
   // Bury: not today. The timing is wrong, the item is fine, and the schedule is
   // left as it was; it is simply back tomorrow.
@@ -4104,7 +4111,7 @@ export function registerHaligtree(): void {
   // --- study stats: reviews a day, how often you remembered, what falls due, and a year of review days
   // Review's and Stats' numbers over every review ever made: read again only once the book is written to, or a new day
   // comes (each was asked twice as Review opened: 30,000 reviews held main 244 to 323 ms a time).
-  // Review's year and the Stats page's Remembering, read on the reading thread (book-cards.ts `studyRead`): every review
+  // Review's year and the Stats page's Remembering, read on the reading thread (book-cards.ts `studyReadInParts`): every review
   // the book holds is gone through, 700 ms of main on a 100,000-review book, again after every write. Main adds what only
   // it knows: today's due count (the day's limits in) and the run of days (the days the Mac was away).
   let statsKept: { at: number; day: string; value: Promise<StudyRead> } | null = null

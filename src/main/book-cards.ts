@@ -115,10 +115,24 @@ export function rememberedByDay(db: DatabaseSync, today: string): { day: string;
 
 /**
  * Review's year and the Stats page's Remembering (haligtree.ts `study:stats`), read on the reading thread: every review
- * the book holds is gone through, 700 ms on a 100,000-review book. Main adds today's due count and the run of days.
+ * the book holds is gone through, 500 ms on a 90,000-review book. Main adds today's due count and the run of days.
+ * Read a part at a time with a breath between (`breathe`): Home's and Decks' short asks (the notes' pictures, the
+ * decks) are answered between two parts, where they waited for the whole of it after an import and as a study session
+ * was left (Home came 1.5 s after it was asked).
  */
+export async function studyReadInParts(db: DatabaseSync, breathe: () => Promise<void>): Promise<StudyRead> {
+  const reading = studyParts(db)
+  let step = reading.next()
+  while (!step.done) {
+    await breathe()
+    step = reading.next()
+  }
+  return step.value
+}
+
+/** Review's year, as parts: a pause (`yield`) after each long read. */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-export function studyRead(db: DatabaseSync) {
+function* studyParts(db: DatabaseSync) {
   const day = (offset: number): string => new Date(startOfDay(offset)).toISOString()
   // Each review's day on your calendar, the clock's offset asked once an hour, not once a review: 100,000 reviews each
   // made a date of their own.
@@ -143,6 +157,7 @@ export function studyRead(db: DatabaseSync) {
     everDays.add(key)
     if (row.at >= yearFrom) perDay.set(key, (perDay.get(key) ?? 0) + 1)
   }
+  yield
   // The last 30 days, oldest first, today last.
   const month = Array.from({ length: 30 }, (_, at) => { const key = local(day(at - 29)); return { day: key, reviews: perDay.get(key) ?? 0 } })
   // Remembered: any grade but Again, on a card seen before (a first look is learning, not remembering).
@@ -155,6 +170,7 @@ export function studyRead(db: DatabaseSync) {
   // memory. Of every card. Each card's first proof, read once for the count and for the weeks it grew in.
   const knownAt = everyProof(db).map((row) => Date.parse(row.at))
   const known = knownAt.length
+  yield
   const cards = (db.prepare(`select count(*) n from nuggets where ${ASKED_CARD} and superseded_by is null`).get() as { n: number }).n
   // Seconds a card, each counted as 60 at most, and the share of days since the first review (up to a year) with any.
   const pace = (db.prepare('select avg(min(ms, 60000)) ms from review_log where ms is not null and reviewed_at >= ?').get(day(-29)) as { ms: number | null }).ms
@@ -175,19 +191,35 @@ export function studyRead(db: DatabaseSync) {
     from.set(row.source, (from.get(row.source) ?? 0) + 1)
   }
   const sources = [...from].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name: name || 'Typed in', n }))
+  yield
   // Twelve weeks, oldest first: known cards at the end of each week (first known on the review that proved it) beside every card made by then.
+  // Each time read once and counted by halving, not every card's date read again for each week (30,000 cards: 70 ms).
+  const sorted = (times: number[]): number[] => times.filter((at) => !Number.isNaN(at)).sort((a, b) => a - b)
+  const before = (times: number[], end: number): number => {
+    let low = 0
+    let high = times.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (times[mid] < end) low = mid + 1
+      else high = mid
+    }
+    return low
+  }
+  const knownTimes = sorted(knownAt)
+  const madeTimes = sorted(live.map((row) => Date.parse(row.at)))
   const weekEnds = Array.from({ length: 12 }, (_, at) => startOfDay((at - 11) * 7 + 1))
-  const growth = weekEnds.map((end) => ({ end: new Date(end - 1).toISOString().slice(0, 10), known: knownAt.filter((at) => at < end).length, made: live.filter((row) => Date.parse(row.at) < end).length }))
+  const growth = weekEnds.map((end) => ({ end: new Date(end - 1).toISOString().slice(0, 10), known: before(knownTimes, end), made: before(madeTimes, end) }))
   // Notes and gems kept in each of the last six months, oldest first.
   const months = Array.from({ length: 6 }, (_, at) => dayjs().startOf('month').subtract(5 - at, 'month'))
-  // Each from “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's months count none.
-  const keptIn = months.map((start) => ({
-    month: start.format('YYYY-MM'),
-    notes: (db.prepare("select count(*) n from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").get(sinceFresh(db, start.toISOString()), start.add(1, 'month').toISOString()) as { n: number }).n,
-    gems: (db.prepare("select count(*) n from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").get(sinceFresh(db, start.toISOString()), start.add(1, 'month').toISOString()) as { n: number }).n
-  }))
+  // Each from “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's months count none. The six months
+  // read in one pass each, not twelve counts over every card (80 ms on 30,000 cards).
+  const spans = months.map((start) => ({ from: sinceFresh(db, start.toISOString()), to: start.add(1, 'month').toISOString() }))
+  const inSpan = (times: string[], at: number): number => times.filter((one) => one >= spans[at].from && one < spans[at].to).length
+  const noteTimes = (db.prepare("select captured_at as at from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(spans[0].from, spans[5].to) as { at: string }[]).map((row) => row.at)
+  const gemTimes = (db.prepare("select created_at as at from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").all(spans[0].from, spans[5].to) as { at: string }[]).map((row) => row.at)
+  const keptIn = months.map((start, at) => ({ month: start.format('YYYY-MM'), notes: inSpan(noteTimes, at), gems: inSpan(gemTimes, at) }))
   // Reviews on an average day studied, as Anki's heatmap counts it (days off are in the share of days studied).
   const average = reviewedDays ? Math.round([...perDay].filter(([key]) => key >= local(day(1 - span))).reduce((sum, [, n]) => sum + n, 0) / reviewedDays) : 0
   return { average, month, year: Object.fromEntries(perDay), checked: kept.n, recalled: kept.recalled, due, known, cards, seconds: pace ? Math.round(pace / 1000) : null, days: { reviewed: reviewedDays, of: span }, minutes, stages, sources, growth, kept: keptIn, everDays: [...everDays], today: local(day(0)) }
 }
-export type StudyRead = ReturnType<typeof studyRead>
+export type StudyRead = ReturnType<typeof studyParts> extends Generator<unknown, infer Read> ? Read : never
