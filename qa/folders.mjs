@@ -412,8 +412,15 @@ try {
   check('"Add words" puts the caret in the words', focused)
   if (!focused) await h.locator('[data-folder-words] .ProseMirror').click()
   // Opened by mistake and left empty (the user, 22 Nov: "how do I get out of this"): Esc and it is gone, nothing kept.
+  const errorsBefore = c.errors.length
   await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(500)
   check('"Add words" left empty: Esc and the field goes, nothing kept, no Vim chip under it', (await h.locator('[data-folder-words]').count()) === 0 && !(await c.v('folders')).find((one) => one.id === thesis.id)?.front)
+  // …and the page goes on whole: leaving the words threw React's "Maximum update depth exceeded" (#185) on every run
+  // since r13, the sandbox's and the owner's alike, from the editor's own state store. Under +dev the message names the
+  // component in the loop.
+  await wait(500)
+  const loop = c.errors.slice(errorsBefore).filter((one) => /#185|Maximum update depth/.test(one))
+  check('…and leaving them throws nothing: no update loop on the page', !loop.length, loop.map((one) => one.slice(0, 600)).join(' | '))
   await h.locator('[data-folder-head], [data-folder-actions]').first().hover(); await wait(300)
   await h.locator('[data-folder-words-add]').click(); await wait(500)
   if (!(await h.evaluate(() => !!document.activeElement?.closest('[data-folder-words]')))) await h.locator('[data-folder-words] .ProseMirror').click()
