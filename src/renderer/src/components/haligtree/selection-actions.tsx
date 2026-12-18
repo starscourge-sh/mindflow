@@ -73,7 +73,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
           </>}
           <CopyAsPicture editor={editor} />
           {/* Apple Intelligence on this Mac, all in one place (⌃⌘W): only the keeping ones on a note locked for reading. */}
-          <WritingHelp editor={editor} reading={reading} />
+          <WritingHelp editor={editor} reading={reading} lookUp={(from, to, words) => lookUpIn(editor, from, to, words, origin.captureId)} />
           {/* What is switched off (Settings, or a right-click on the bar), still a click away. */}
           <BarMore editor={editor} />
         </ToolbarGroup>
@@ -193,7 +193,7 @@ function CopyAsPicture({ editor, always = false }: { editor: Editor; always?: bo
 
 /**
  * The bar over words picked in a code block: the code's own few actions, each with its word. Copy (the words as
- * text), Copy as picture (the whole block), and Ask about this (Writing help's question, on a Mac with Apple
+ * text), Copy as picture (the whole block), and Make a question from it (Writing help's question, on a Mac with Apple
  * Intelligence).
  */
 export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
@@ -216,12 +216,12 @@ export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
       {ask && (
         <Tooltip delay={200}>
           <TooltipTrigger asChild>
-            <button type="button" className={BUTTON} aria-label="Ask about this" data-code-ask data-keep-word
+            <button type="button" className={BUTTON} aria-label="Make a question from it" data-code-ask data-keep-word
               onClick={() => helpWith('ask', editor)}>
-              <Sparkles /> <span className="tiptap-button-text">Ask about this</span>
+              <Sparkles /> <span className="tiptap-button-text">Make a question from it</span>
             </button>
           </TooltipTrigger>
-          <TooltipContent><TipText text={`Ask about this\nA question this code raises, to hold and gather clues: Hal AI, on this Mac`} /></TooltipContent>
+          <TooltipContent><TipText text={`Make a question from it\nThe question this code raises, held in Questions with the code as its first clue: Hal AI, on this Mac`} /></TooltipContent>
         </Tooltip>
       )}
     </ToolbarGroup>

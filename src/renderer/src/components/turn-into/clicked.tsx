@@ -454,8 +454,9 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
         chime("noted")
       },
     },
-    // Apple Intelligence on this Mac, the bar's Writing help (writing-help.tsx): not drawn on a Mac without it.
-    helpLines(editor, from, to).length > 0 && { label: "Writing help", hint: "On this Mac", data: "writing-help", run: () => undefined, sub: helpLines(editor, from, to) },
+    // Apple Intelligence on this Mac, the bar's Writing help (writing-help.tsx): not drawn on a Mac without it. One line
+    // that fits the words (a locked note's phrase: only its question) stands in the menu itself, never a submenu of one.
+    ...((help) => (help.length > 1 ? [{ label: "Writing help", hint: "On this Mac", data: "writing-help", run: () => undefined, sub: help }] : help))(helpLines(editor, from, to)),
     editor.isEditable && editor.extensionManager.extensions.some((one) => one.name === "highlight") && { label: "Highlight", data: "highlight", run: () => void editor.chain().focus().setTextSelection({ from, to }).toggleHighlight().run() },
     { label: "Copy", data: "copy-words", run: () => void copyRange(editor.view, from, to) },
     editor.isEditable && { label: "Cut", data: "cut-words", run: () => (editor.chain().focus().setTextSelection({ from, to }).run(), document.execCommand("cut")) },

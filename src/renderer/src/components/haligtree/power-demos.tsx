@@ -2069,7 +2069,7 @@ const WritingHelpDemo: Demo = ({ live }) => {
       <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5 text-meta text-muted-foreground">
         <Sparkles className="size-3.5 shrink-0" />
         <b className="font-medium text-foreground">{at === 0 ? 'Writing help' : 'Fix it'}</b>
-        <span className="ml-auto flex items-center gap-1.5">{at === 2 ? <><Btn>Use this</Btn>↵</> : at === 1 ? 'Fixing it…' : 'Fix it · Ask me about this · Pull the quote'}</span>
+        <span className="ml-auto flex items-center gap-1.5">{at === 2 ? <><Btn>Use this</Btn>↵</> : at === 1 ? 'Fixing it…' : 'Fix it · Make a question from it · Pull the quote'}</span>
       </div>
     </Col>
   )

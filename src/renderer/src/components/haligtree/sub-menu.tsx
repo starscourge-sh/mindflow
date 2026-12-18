@@ -61,8 +61,7 @@ export function BarMenu({ label, lit, icon: Shown, bare, column, text, tip, open
   }, [open, label])
   const panel = useRef<HTMLDivElement | null>(null)
   // Placed on the page, not inside the bar, which clips what hangs off it:
-  // beneath the button and the words it acts on (above it with no room
-  // below), kept as every menu is
+  // hung from its button (below it, or above it, see under), kept as every menu is
   // from the window's edges (MENU_ROOM: 52 under the title bar, 12 elsewhere);
   // where neither side has room for all of it, on the roomier side, as tall as
   // that room, its rows scrolling. Measured before it is painted, so it never
@@ -72,19 +71,23 @@ export function BarMenu({ label, lit, icon: Shown, bare, column, text, tip, open
     if (!open || !box.current || !panel.current) return setAt(null)
     const button = box.current.getBoundingClientRect()
     const { offsetWidth: width, scrollHeight: height } = panel.current
-    const left = Math.min(Math.max(12, column ? button.left : button.left + button.width / 2 - width / 2), window.innerWidth - width - 12)
-    // From its button, on the side away from the picked words, so it never hides what it acts on: a bar over the words
-    // opens its menu upward, a bar under them downward. Only where that side has no room for it all does it go under
-    // the words instead (opened downward from the button, it sat on them; opened under the words, it hung detached).
+    // A list hangs from its button's left edge, or its right edge where the window ends first; a row of icons is
+    // centred on it.
+    const left = Math.max(12, column
+      ? (button.left + width <= window.innerWidth - 12 ? button.left : button.right - width)
+      : Math.min(button.left + button.width / 2 - width / 2, window.innerWidth - width - 12))
+    // From its button, always. A bar over the picked words opens it upward where that room holds it all, so it does not
+    // hide them; else it hangs under the button. Never from the words themselves: a title picked whole reaches into
+    // the Properties under it, and a menu hung from the words' foot opened 450 px below its button, in empty page
+    // (the owner, 19 Dec, as on 25 Nov).
     const words = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0).getBoundingClientRect() : null
     const over = !!words && words.height > 0 && words.top >= button.bottom - 1
     const above = button.top - 6 - 52
     if (over && height <= above) return setAt({ left, top: button.top - 6 - height })
-    const from = over && words.bottom < window.innerHeight - 12 ? words.bottom : button.bottom
-    const below = window.innerHeight - 12 - (from + 6)
+    const below = window.innerHeight - 12 - (button.bottom + 6)
     const down = height <= below || below >= above
     const tall = Math.min(height, down ? below : above)
-    setAt({ left, top: down ? from + 6 : button.top - 6 - tall, tall: tall < height ? tall : undefined })
+    setAt({ left, top: down ? button.bottom + 6 : button.top - 6 - tall, tall: tall < height ? tall : undefined })
   }, [open, column])
   // Gone on a click anywhere else, or Escape.
   useEffect(() => {

@@ -38,7 +38,7 @@ type Row = { id: Help; label: string; does: string; working: string; /** It chan
 export const HELPS: Row[] = [
   { id: 'fix', label: 'Fix it', does: 'Spelling, grammar and punctuation, as few of your words changed as it can', working: 'Fixing it on this Mac…', edits: true },
   { id: 'card', label: 'Make it a card', does: 'A question and its answer, for Review', working: 'Writing a card on this Mac…' },
-  { id: 'ask', label: 'Ask me about this', does: 'A question you hold, to gather clues', working: 'Finding its question on this Mac…' },
+  { id: 'ask', label: 'Make a question from it', does: 'The question these words raise, held in Questions with them as its first clue', working: 'Finding its question on this Mac…' },
   { id: 'quote', label: 'Pull the quote', does: 'The line worth keeping, as a gem', working: 'Finding the line worth keeping on this Mac…' }
 ]
 
@@ -47,6 +47,32 @@ export const HELPS: Row[] = [
  * card from it"), which asks the Mac's model for its question where it can; Writing help kept a second copy of it.
  */
 export const HELP_LINES = HELPS.filter((one) => one.id !== 'card')
+
+/** What was picked: a term (one to three words), a sentence or more (a sentence's end, several lines, or a dozen
+ * words), or the words between. */
+export function pickOf(words: string): 'term' | 'phrase' | 'sentence' {
+  const text = words.trim()
+  const count = text.split(/\s+/).filter(Boolean).length
+  if (text.includes('\n') || count >= 12 || (count > 3 && /[.!?…]["”’')\]]*$/.test(text))) return 'sentence'
+  return count <= 3 ? 'term' : 'phrase'
+}
+
+/** A menu line: one of the helps, or "Look up" (the dictionary and Wikipedia, every Mac's) for a picked term. */
+type Line = Pick<Row, 'label' | 'does' | 'edits'> & { id: Help | 'look' }
+const LOOK: Line = { id: 'look', label: 'Look up', does: 'Its meaning and Wikipedia, here' }
+
+/**
+ * The lines that fit what was picked (the owner, 19 Dec: a word's title offered "Pull the quote"): "Fix it" where the
+ * words can change; "Look up" on a term; "Make a question from it" always; "Pull the quote" only from a sentence or more.
+ */
+export function linesFor(words: string, { edits, look }: { edits: boolean; look: boolean }): Line[] {
+  const pick = pickOf(words)
+  return [
+    ...HELP_LINES.filter((one) => one.id === 'fix' && edits),
+    ...(look && pick === 'term' ? [LOOK] : []),
+    ...HELP_LINES.filter((one) => one.id === 'ask' || (one.id === 'quote' && pick === 'sentence'))
+  ]
+}
 
 type Said = { text: string } | { question: string; answer: string } | { error: string }
 /**
@@ -150,7 +176,7 @@ function leave(back = true): void {
   if (back && was.editor && !was.editor.isDestroyed) was.editor.chain().focus().setTextSelection({ from: was.from, to: was.to }).run()
 }
 
-/** The note round the words, for "Ask me about this": asked from the picked words and the note they sit in, nothing else. */
+/** The note round the words, for "Make a question from it": asked from the picked words and the note they sit in, nothing else. */
 const noteText = (editor: Editor, from: number, to: number): string =>
   editor.state.doc.textBetween(Math.max(0, from - 1500), Math.min(editor.state.doc.content.size, to + 1500), '\n')
 
@@ -292,16 +318,26 @@ addEventListener('pointerdown', (event) => {
   if (asked && !(event.target as HTMLElement | null)?.closest?.('[data-writing-help]')) leave(false)
 }, true)
 
-/** "Writing help" on the selection bar: the eight, by name, each with its number; nothing at all on a Mac without Apple Intelligence. */
-export function WritingHelp({ editor, reading = false }: { editor: Editor; reading?: boolean }): React.JSX.Element | null {
+/**
+ * "Writing help" on the selection bar: the lines that fit the picked words (linesFor), by name, each with its number;
+ * nothing at all on a Mac without Apple Intelligence. `lookUp` opens the one Look Up card under the words.
+ */
+export function WritingHelp({ editor, reading = false, lookUp }: { editor: Editor; reading?: boolean; lookUp?: (from: number, to: number, words: string) => void }): React.JSX.Element | null {
   const has = useHas('ai')
   useEffect(() => (bars.add(editor), () => void bars.delete(editor)), [editor])
   if (!has) return null
-  const rows = HELP_LINES.filter((one) => !reading || !one.edits)
   return (
     <BarMenu label="Writing help" text="Writing help" icon={Sparkles} lit={false} column openOn={opener(editor)}
-      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Ask me about this”, “Pull the quote”</span></>}>
-      {(close) => <Rows rows={rows} pick={(id) => (close(), helpWith(id, editor))} close={close} />}
+      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Make a question from it”; “Look up” a word, “Pull the quote” from a sentence</span></>}>
+      {(close) => {
+        // Read as it opens: the words picked now, and what they are.
+        const { from, to } = editor.state.selection
+        const words = editor.state.doc.textBetween(from, to, ' ').trim()
+        const rows = linesFor(words, { edits: !reading, look: !!lookUp })
+        const title = words.split(/\s+/).length === 1 ? 'Picked word' : 'Picked words'
+        return <Rows rows={rows} title={title} close={close}
+          pick={(id) => (close(), id === 'look' ? lookUp?.(from, to, words) : helpWith(id, editor, { from, to }))} />
+      }}
     </BarMenu>
   )
 }
@@ -311,7 +347,7 @@ export function WritingHelp({ editor, reading = false }: { editor: Editor; readi
  * none is, and the pointer lights the one it moves onto); ↑ ↓ move the light, 1 to 8 pick theirs, Esc closes the menu
  * and leaves the words picked. Taken before the note hears them, so ↵ never replaces the words.
  */
-function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; close: () => void }): React.JSX.Element {
+function Rows({ rows, title, pick, close }: { rows: Line[]; title: string; pick: (id: Line['id']) => void; close: () => void }): React.JSX.Element {
   const [lit, setLit] = useState(() => (byKeys() ? 0 : -1))
   const shown = useRef<HTMLButtonElement | null>(null)
   // The lit row in sight, where a short window lets the menu show only some of them: the menu scrolls, nothing else.
@@ -334,39 +370,38 @@ function Rows({ rows, pick, close }: { rows: Row[]; pick: (id: Help) => void; cl
     addEventListener('keydown', keys, true)
     return () => removeEventListener('keydown', keys, true)
   })
-  // Two islands, as the list's Display popover groups its rows: what fixes your words, then what keeps something
-  // from them. The numbers run on across both.
-  const groups = ([['Fix', rows.filter((one) => one.edits)], ['Keep from it', rows.filter((one) => !one.edits)]] as const).filter(([, list]) => list.length)
+  // One island named for what was picked: "Fix it" alone made an island of one row (no sparse menus).
   return (
     <div className={`flex w-60 flex-col p-1 ${POP_ISLANDS}`}>
-      {groups.map(([title, list]) => (
-        <Island key={title} compact title={title}>
-          <div className="flex flex-col p-1">
-            {list.map((one) => {
-              const n = rows.indexOf(one)
-              const Icon = menuIcon(one.label)
-              return (
-                <button key={one.id} ref={n === lit ? shown : undefined} type="button" role="menuitem" tabIndex={-1} data-help={one.id}
-                  data-highlighted={n === lit ? 'true' : undefined} onPointerMove={() => setLit(n)} onClick={() => pick(one.id)}
-                  className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground transition-colors duration-80 data-[highlighted]:bg-accent">
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{one.label}</span>
-                  {/* Its key as every menu shows one, a keycap, never a bare grey number. */}
-                  <Kbd className="shrink-0 tabular-nums">{n + 1}</Kbd>
-                </button>
-              )
-            })}
-          </div>
-        </Island>
-      ))}
+      <Island compact title={title}>
+        <div className="flex flex-col p-1">
+          {rows.map((one, n) => {
+            const Icon = menuIcon(one.label)
+            return (
+              <button key={one.id} ref={n === lit ? shown : undefined} type="button" role="menuitem" tabIndex={-1} data-help={one.id}
+                data-highlighted={n === lit ? 'true' : undefined} onPointerMove={() => setLit(n)} onClick={() => pick(one.id)}
+                className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground transition-colors duration-80 data-[highlighted]:bg-accent">
+                <Icon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{one.label}</span>
+                {/* Its key as every menu shows one, a keycap, never a bare grey number. */}
+                <Kbd className="shrink-0 tabular-nums">{n + 1}</Kbd>
+              </button>
+            )
+          })}
+        </div>
+      </Island>
     </div>
   )
 }
 
-/** The same eight in the right click on picked words (turn-into/clicked.tsx): none on a Mac without Apple Intelligence. */
+/**
+ * The same lines in the right click on picked words (turn-into/clicked.tsx), but "Look up", which that menu has of its
+ * own: none on a Mac without Apple Intelligence.
+ */
 export function helpLines(editor: Editor, from: number, to: number): { label: string; hint: string; data: string; run: () => void }[] {
   if (!meets(capsNow(), 'ai')) return []
-  return HELP_LINES.filter((one) => !one.edits || editor.isEditable).map((one) => ({ label: one.label, hint: one.does, data: `help-${one.id}`, run: () => helpWith(one.id, editor, { from, to }) }))
+  return linesFor(editor.state.doc.textBetween(from, to, ' '), { edits: editor.isEditable, look: false })
+    .flatMap((one) => (one.id === 'look' ? [] : [{ label: one.label, hint: one.does, data: `help-${one.id}`, run: () => helpWith(one.id as Help, editor, { from, to }) }]))
 }
 
 // --- the card by the words -------------------------------------------------------

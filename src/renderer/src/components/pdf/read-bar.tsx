@@ -13,8 +13,8 @@ import { BLANK } from "@/lib/blanks"
 import { chime } from "@/lib/sound"
 import { quoted } from '../../../../main/clip'
 
-/** "Ask me about this" wears the icon every menu gives it. */
-const AskIcon = menuIcon("Ask me about this")
+/** "Make a question from it" wears the icon every menu gives it. */
+const AskIcon = menuIcon("Make a question from it")
 
 /**
  * A highlight's colours, as readers keep them (Apple Books, Zotero,
@@ -298,7 +298,7 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
           helpWords("ask", about().words, { ...actions.written!, rect: range ?? { left: innerWidth / 2 - 180, top: innerHeight / 3, bottom: innerHeight / 3 } })
         }}>
           <AskIcon />
-          Ask me about this
+          Make a question from it
         </ContextMenuItem>
       )}
       <ContextMenuItem data-peek="cite" onSelect={actions.copy}>

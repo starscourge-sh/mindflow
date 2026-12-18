@@ -8,6 +8,8 @@ import { mkdirSync } from 'fs'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
+// Hal AI stood in (main/write.ts answers), so Writing help is on the selection bar on any Mac and no step waits on a model.
+process.env.HALIGTREE_QA_CAPS ??= 'ai'
 
 const SHOTS = process.env.SHOTS ?? ''
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
@@ -355,6 +357,50 @@ try {
     const gemsAfter = (await v('items', 'nugget')).filter((one) => /^Paint/.test(one.title ?? '')).length
     check('“Keep as…” › “Gem” keeps the words at once, with no card to reword them first', !cards.length && gemsAfter === gemsBefore + 1 && (await read()).text.includes('Paint'),
       JSON.stringify({ cards, gemsBefore, gemsAfter }))
+  }
+
+  // An everyday reader picks a word's name, whole, and opens Writing help to find what it means (the owner, 19 Dec: on
+  // the Inbox word "Ebbinghaus bug" the menu hung 450 px below its button in empty page, and offered “Pull the quote”
+  // and a vague “Ask me about this” for one term). The menu hangs from its button; a term is offered “Look up” and no
+  // quote; a whole sentence is offered “Pull the quote”.
+  {
+    const id = await h.evaluate((body) => window.api.captures.create({ kind: 'word', title: 'Apophenia', body }),
+      doc(para('Apophenia'), para('Seeing a pattern in noise is how a busy mind keeps itself company.')))
+    await c.send('capture', id); await wait(900)
+    const pickAndOpen = async (start) => {
+      const line = h.locator('[data-open] .ProseMirror p', { hasText: start }).first()
+      const at = await line.boundingBox()
+      await h.mouse.move(at.x + 2, at.y + at.height / 2)
+      await h.mouse.down()
+      await h.mouse.move(at.x + at.width - 2, at.y + at.height / 2, { steps: 8 })
+      await h.mouse.up()
+      await wait(400)
+      const sparkle = h.locator('[data-selection-bar] button[aria-label="Writing help"]').first()
+      if (!(await sparkle.count())) return { noButton: true }
+      await sparkle.click(); await wait(400)
+      return h.evaluate(() => {
+        const menu = document.querySelector('[role="menu"][aria-label="Writing help"]')
+        const button = document.querySelector('[data-selection-bar] button[aria-label="Writing help"]')
+        if (!menu || !button) return { noMenu: true }
+        const m = menu.getBoundingClientRect()
+        const b = button.getBoundingClientRect()
+        return {
+          rows: [...menu.querySelectorAll('[data-help]')].map((one) => one.getAttribute('data-help')),
+          // Hung from the button: its top just under the button's foot, or (over the words, with room above) its foot just over the button's top.
+          hangs: Math.abs(m.top - b.bottom) <= 12 || Math.abs(b.top - m.bottom) <= 12,
+          across: m.left < b.right && m.right > b.left,
+          gap: { under: Math.round(m.top - b.bottom), over: Math.round(b.top - m.bottom), left: Math.round(m.left - b.left) }
+        }
+      })
+    }
+    const term = await pickAndOpen(/^Apophenia$/)
+    check('a word\'s name picked whole: Writing help hangs from its button, offers “Look up” and no “Pull the quote”',
+      !!term.rows && term.hangs && term.across && term.rows.includes('look') && term.rows.includes('ask') && !term.rows.includes('quote'), term)
+    await h.keyboard.press('Escape'); await wait(300)
+    const sentence = await pickAndOpen(/^Seeing a pattern/)
+    check('a whole sentence picked: Writing help offers “Pull the quote”, and no “Look up”',
+      !!sentence.rows && sentence.hangs && sentence.rows.includes('quote') && !sentence.rows.includes('look'), sentence)
+    await h.keyboard.press('Escape'); await wait(300)
   }
 
   await c.go('settings')
