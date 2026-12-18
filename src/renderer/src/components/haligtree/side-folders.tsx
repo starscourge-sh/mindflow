@@ -60,7 +60,7 @@ export async function offerTag(list: 'article' | 'nugget' | null, id: string, na
  * dropped by another's top or bottom edge, it moves to just before or after
  * it, in the list's own order, as in Finder's sidebar.
  */
-export function SideFolders({ list, counted, open, shown, here, onOpen, onUnfold, onNewPage }: {
+export function SideFolders({ list, counted, open, shown, here, onOpen, onUnfold, onNewPage, onNewBoard }: {
   list: 'article' | 'nugget'
   /** Each folder's count shown, as the sidebar's own counts are (Customize sidebar). */
   counted: boolean
@@ -74,6 +74,8 @@ export function SideFolders({ list, counted, open, shown, here, onOpen, onUnfold
   onUnfold: () => void
   /** Writing's folders: a page made inside one, by its + or its menu (Notion's "Add a page inside"). */
   onNewPage?: (folder: string) => void
+  /** “New board inside”, beside “New page inside”: a page already a board, made in this folder. */
+  onNewBoard?: (folder: string) => void
 }): React.JSX.Element | null {
   const all = useGroups(list)
   const [naming, setNaming] = useState<string | null>(null)
@@ -309,7 +311,7 @@ export function SideFolders({ list, counted, open, shown, here, onOpen, onUnfold
         {these.flatMap((group) => {
           const inner = rows(group.id, depth + 1)
           return [
-            <Folder key={group.id} list={list} group={group} depth={depth} n={counted ? count(group) : null} here={here === group.id} naming={naming === group.id} onNamed={() => setNaming(null)} onRename={() => setNaming(group.id)} onNewPage={onNewPage} onOpen={onOpen} onNest={nest} drag={drag} />,
+            <Folder key={group.id} list={list} group={group} depth={depth} n={counted ? count(group) : null} here={here === group.id} naming={naming === group.id} onNamed={() => setNaming(null)} onRename={() => setNaming(group.id)} onNewPage={onNewPage} onNewBoard={onNewBoard} onOpen={onOpen} onNest={nest} drag={drag} />,
             inner && <div key={`${group.id}:in`} data-no-twig="">{inner}</div>
           ]
         })}
@@ -339,7 +341,7 @@ type Aim = { target: string; how: 'into' | 'before' | 'after'; /** Its line, whe
 type Drag = { carried: string | null; aim: Aim | null; carry: (event: React.PointerEvent, id: string) => void }
 
 
-function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen, onNest, onNewPage, drag }: {
+function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen, onNest, onNewPage, onNewBoard, drag }: {
   list: 'article' | 'nugget'
   group: NoteGroup
   depth: number
@@ -352,6 +354,8 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
   onOpen: (id: string) => void
   onNest: (id: string, parent: string | null) => void
   onNewPage?: (folder: string) => void
+  /** “New board inside”, beside “New page inside”: a page already a board, made in this folder. */
+  onNewBoard?: (folder: string) => void
   drag: Drag
 }): React.JSX.Element {
   const [picking, setPicking] = useState(false)
@@ -390,6 +394,7 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
       { label: 'Change icon…', run: () => setPicking(true) },
       group.parent ? { label: 'Move to the top', run: () => onNest(group.id, null) } : null,
       onNewPage && { label: 'New page inside', run: () => onNewPage(group.id) },
+      onNewBoard && { label: 'New board inside', run: () => onNewBoard(group.id) },
       depth < DEPTH - 1 && { label: 'New folder inside', run: () => newFolder(list, group.id) }
     ] },
     'separator',

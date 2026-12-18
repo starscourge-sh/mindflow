@@ -1229,7 +1229,7 @@ const dayName = (day: string): string => dayjs(day).format(dayjs(day).year() ===
  */
 const lookOf = (capture: Capture): { icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string } =>
   capture.type === 'goal' ? goalLook(capture.kind) : capture.type === 'task' ? TASK_KIND : capture.type === 'event' ? EVENT_KIND : capture.type === 'day' ? DAY_KIND : capture.type === 'pdf' ? PDF_KIND : capture.type === 'highlight' ? HIGHLIGHT_KIND : capture.type === 'web' ? WEB_KIND : capture.type === 'media' ? MEDIA_KIND : capture.type === 'work' ? WORK_KIND
-    : { icon: signOf(capture.type, capture.kind), tint: kindOf(capture.kind).tint }
+    : { icon: signOf(capture.type, capture.kind, capture.id), tint: kindOf(capture.kind).tint }
 
 /** The plain words of a body's first block, to tell whether it already starts with the result's name. */
 const firstWords = (body: unknown): string => {

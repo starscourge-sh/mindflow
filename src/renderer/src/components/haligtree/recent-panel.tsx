@@ -137,7 +137,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
         <AnimatePresence initial={false}>
           {list?.map((one, index) => {
             const kind = CAPTURE_TYPES.find((type) => type.id === one.kind)
-            const Mark = TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind)
+            const Mark = TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind, one.id)
             const header = index === 0 || dayKey(list[index - 1].at) !== dayKey(one.at)
             const task = one.type === 'task' ? tasks.find((t) => t.id === one.id) : undefined
             const name = itemName(one.type, one.title)
