@@ -16,6 +16,10 @@ import { copiedText } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
+// The owner's own book (+owner): what only the example book lays down (Lines from books, the Rosetta Stone, Petrichor) is
+// not there, so those steps say so and are skipped, never failed. The example book still fails without them.
+const OWNER = !!process.env.OWNER_SETUP
+const notInBook = (what) => console.log(`(not in the owner's book, skipped: ${what})`)
 const shots = process.env.QA_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const c = await sandbox({ width: 1180, height: 800 })
@@ -732,7 +736,14 @@ try {
     // kept tab at 793 in all 600 frames: the left pane ("Thesis") was still there afterwards and the next step closed the
     // right one instead ("Closed “The responsibility of creation”, and its split"). What stops a press is said now.
     const missed = []
-    for (let i = 0; i < Math.max(firstTabs, 1) + 1 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
+    // A pane holding pinned tabs (the owner's own) stands while they do: each is unpinned from its menu first, as a person
+    // would (18 Dec, +owner: the ✕s were all pressed and the pane stood on with its two pinned tabs).
+    const pinnedTabs = await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:not(:has([data-tab-close]))').count()
+    for (let i = 0; i < pinnedTabs; i++) {
+      await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:not(:has([data-tab-close]))').first().click({ button: 'right', timeout: 2000 }).catch(() => {}); await wait(300)
+      await h.locator('[role="menuitem"]', { hasText: 'Unpin tab' }).first().click({ timeout: 2000 }).catch((error) => missed.push(`unpin: ${String(error.message ?? error).split('\n')[0]}`)); await wait(400)
+    }
+    for (let i = 0; i < Math.max(firstTabs + pinnedTabs, 1) + 1 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
       const tab = h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:has([data-tab-close])').first()
       await tab.hover({ timeout: 2000 }).catch(() => {})
       await tab.locator('[data-tab-close]').click({ timeout: 2000 }).catch((error) => missed.push(String(error.message ?? error).split('\n').slice(0, 3).join(' ')))
@@ -1032,9 +1043,11 @@ try {
     const beside = await h.evaluate(() => {
       const nav = [...document.querySelectorAll('.mf-rail[data-wide]')].find((one) => one.getClientRects().length)
       const words = nav && [...document.querySelectorAll('.ProseMirror')].find((one) => one.getClientRects().length && nav.offsetParent.contains(one))
-      return words ? { nav: Math.round(nav.getBoundingClientRect().left), words: Math.round(words.getBoundingClientRect().right - parseFloat(getComputedStyle(words).paddingRight)) } : null
+      // No contents at all for a note with fewer than two headings (the owner's book's notes, +owner): nothing to stand clear.
+      const heads = [...document.querySelectorAll('[data-split-area] .ProseMirror')].filter((one) => one.getClientRects().length).reduce((n, one) => n + one.querySelectorAll('h1, h2, h3').length, 0)
+      return words ? { nav: Math.round(nav.getBoundingClientRect().left), words: Math.round(words.getBoundingClientRect().right - parseFloat(getComputedStyle(words).paddingRight)) } : { rail: !!nav, heads }
     })
-    check('“On this page” stands clear of the words once the page beside it has moved', !!beside && beside.nav >= beside.words, JSON.stringify(beside))
+    check('“On this page” stands clear of the words once the page beside it has moved', beside?.nav !== undefined ? beside.nav >= beside.words : beside?.rail === false && beside.heads < 2, JSON.stringify(beside))
     // Every name in the List keeps room to be read, however deep, and the top level stands on one left edge.
     const list = await h.evaluate(() => {
       const left = (one) => Math.round(one.getBoundingClientRect().left)
@@ -1092,10 +1105,12 @@ try {
       // The keys gone on to the next row: the one they are on shows its name too.
       await h.mouse.move(900, 500); await h.keyboard.press('ArrowDown'); await wait(400)
       // One not open: the open page's name is plain by design (main.css `[data-private][data-open]`).
-      const veiled = await closed.evaluate((row) => row.matches('[data-private]') && [...row.querySelectorAll('.private-text')].some((one) => /blur\(/.test(getComputedStyle(one).filter)))
+      // With “Blur private notes” off in Settings (the owner's book) a private name shows plainly by their choice: marked
+      // private, never blurred.
+      const veiled = await closed.evaluate((row) => row.matches('[data-private]') && (document.documentElement.hasAttribute('data-noblur') || [...row.querySelectorAll('.private-text')].some((one) => /blur\(/.test(getComputedStyle(one).filter))))
       await shot('list-private-in-folder')
       const veilSaid = veiled || await closed.evaluate((row) => ({ html: row.outerHTML.slice(0, 260), focus: row.contains(document.activeElement), at: document.activeElement?.outerHTML.slice(0, 140), hover: row.matches(':hover'), menu: document.querySelectorAll('[role="menu"]').length, names: [...row.querySelectorAll('.private-text')].map((one) => getComputedStyle(one).filter), settings: document.documentElement.outerHTML.slice(0, 300) })).catch((error) => String(error))
-      check('…made private, its name is blurred there', veiled, JSON.stringify(veilSaid))
+      check('…made private, its name is blurred there (plain, if “Blur private notes” is off)', veiled, JSON.stringify(veilSaid))
       await closed.click({ button: 'right' }); await wait(300)
       await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click(); await wait(600)
       // Search, asked for from far down the list: the field takes the words, and only what matches stands, in folders too.
@@ -1123,8 +1138,11 @@ try {
       return icon && Number.isFinite(x) ? { id, icon: [Math.round(icon.left), Math.round(icon.right)], off: Math.round((box.getBoundingClientRect().left + x - (icon.left + icon.width / 2)) * 10) / 10 } : null
     }).filter(Boolean))
     check('in the List, every folder\'s line drops from the middle of its own icon, at every depth', trunks.length > 0 && trunks.every((one) => Math.abs(one.off) <= 2), JSON.stringify(trunks))
-    await openNamed('Mona Lisa')
-    const openId = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((one) => /^Mona Lisa/.test(one.textContent?.trim() ?? ''))?.getAttribute('data-id') ?? null)
+    // The example book's Mona Lisa; in another book (the owner's) its oldest titled note still in the Inbox.
+    const inbox = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'open' && !one.private && (one.label ?? '').trim().length > 5)
+    const old = inbox.find((one) => /^Mona Lisa/.test(one.label)) ?? [...inbox].sort((a, b) => String(a.capturedAt).localeCompare(String(b.capturedAt)))[0]
+    if (old) await openNamed(old.label.trim())
+    const openId = old?.id ?? null
     const inboxSeen = openId ? await seen(`[data-page] [data-row][data-id="${openId}"]`) : { drawn: false }
     check('an old note in the Inbox, opened with ⌘K, shows its row in the list beside it', !!inboxSeen.on, JSON.stringify(inboxSeen))
     await shot('inbox-reveals-note')
@@ -1257,47 +1275,53 @@ try {
   // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
   // that folder at the row's right: the example book's “Isolation turns hurt into cruelty.”, in Writing's “Wisdom” as it is
   // laid down (welcome-stories.ts), never filed there behind the app's back (the owner's rule, 12 Dec).
-  const old = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).first()
-  const oldGem = await old.getAttribute('data-id').catch(() => null)
-  check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
-  // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
-  // nothing else on the row moves.
-  const label = () => h.evaluate((id) => {
-    const row = document.querySelector(`[data-page="nuggets"] button[data-row][data-id="${id}"]`)
-    const end = row?.querySelector('[data-row-end]')
-    const title = row?.querySelector('.private-text')
-    if (!row) return null
-    const r = row.getBoundingClientRect(), e = end?.getBoundingClientRect(), t = title?.getBoundingClientRect()
-    return { shown: !!end, right: e ? Math.round(r.right - e.right) : null, centre: e ? Math.round(Math.abs((e.top + e.bottom) / 2 - (r.top + r.bottom) / 2)) : null, lines: e ? Math.round(e.height) : null, title: t ? [Math.round(t.left), Math.round(t.top)] : null }
-  }, oldGem)
-  const at = await label()
-  check('its folder label sits at the row\'s right edge, centred, on one line', at?.shown && at.right <= 24 && at.centre <= 2 && at.lines <= 20, JSON.stringify(at))
-  if (shots) for (const look of ['light', 'dark']) { await c.look(look); await wait(300); await h.screenshot({ path: `${shots}/folders-row-end-${look}.png` }) }
-  await c.look('light')
-  await h.keyboard.press('f'); await wait(500)
-  await h.locator('[data-show-folder]').click(); await wait(400)
-  await h.keyboard.press('Escape'); await wait(300)
-  const off = await label()
-  check('Display › "Show folder" off hides it, the title where it was', off && !off.shown && JSON.stringify(off.title) === JSON.stringify(at?.title), JSON.stringify(off))
-  if (shots) await h.screenshot({ path: `${shots}/folders-row-end-off.png` })
-  await h.keyboard.press('f'); await wait(500)
-  await h.locator('[data-show-folder]').click(); await wait(400)
-  await h.keyboard.press('Escape'); await wait(300)
-  check('and on again shows it', (await label())?.shown === true)
+  if (OWNER && !(await until(async () => (await h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).count()) > 0))) notInBook('the example gem kept in Writing\'s “Wisdom”')
+  else {
+    const old = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).first()
+    const oldGem = await old.getAttribute('data-id').catch(() => null)
+    check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
+    // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
+    // nothing else on the row moves.
+    const label = () => h.evaluate((id) => {
+      const row = document.querySelector(`[data-page="nuggets"] button[data-row][data-id="${id}"]`)
+      const end = row?.querySelector('[data-row-end]')
+      const title = row?.querySelector('.private-text')
+      if (!row) return null
+      const r = row.getBoundingClientRect(), e = end?.getBoundingClientRect(), t = title?.getBoundingClientRect()
+      return { shown: !!end, right: e ? Math.round(r.right - e.right) : null, centre: e ? Math.round(Math.abs((e.top + e.bottom) / 2 - (r.top + r.bottom) / 2)) : null, lines: e ? Math.round(e.height) : null, title: t ? [Math.round(t.left), Math.round(t.top)] : null }
+    }, oldGem)
+    const at = await label()
+    check('its folder label sits at the row\'s right edge, centred, on one line', at?.shown && at.right <= 24 && at.centre <= 2 && at.lines <= 20, JSON.stringify(at))
+    if (shots) for (const look of ['light', 'dark']) { await c.look(look); await wait(300); await h.screenshot({ path: `${shots}/folders-row-end-${look}.png` }) }
+    await c.look('light')
+    await h.keyboard.press('f'); await wait(500)
+    await h.locator('[data-show-folder]').click(); await wait(400)
+    await h.keyboard.press('Escape'); await wait(300)
+    const off = await label()
+    check('Display › "Show folder" off hides it, the title where it was', off && !off.shown && JSON.stringify(off.title) === JSON.stringify(at?.title), JSON.stringify(off))
+    if (shots) await h.screenshot({ path: `${shots}/folders-row-end-off.png` })
+    await h.keyboard.press('f'); await wait(500)
+    await h.locator('[data-show-folder]').click(); await wait(400)
+    await h.keyboard.press('Escape'); await wait(300)
+    check('and on again shows it', (await label())?.shown === true)
+  }
   // Cards in your own words are in Review, not Gems; a gem that asks a question shows it over its words (the owner, 16 Dec:
   // "how is this a gem?", the red pill's answer alone in Gems).
   await wait(800)
   const gemNames = await h.locator('[data-page="nuggets"] button[data-row]').allInnerTexts()
   check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
-  // Petrichor, kept in Gems' “Words worth knowing”, found by its name.
-  const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
-  // Found as a person finds a gem by name: ⌘K, its name, Enter.
-  await h.keyboard.press('Meta+k'); await wait(500)
-  await h.keyboard.type('Petrichor'); await wait(1200)
-  await h.keyboard.press('Enter'); await wait(1800)
-  const reached = true
-  const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
-  check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), JSON.stringify({ reached, asked, words: words?.id, side: await h.evaluate(() => [...document.querySelectorAll('aside [data-side-folder], aside [data-folder-open]')].map((one) => one.getAttribute('data-folder-name')).join(', ')), page: await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(' ')) }))
+  if (OWNER && !(await c.v('folders')).some((one) => one.name === 'Words worth knowing')) notInBook('Petrichor, a gem that asks a question')
+  else {
+    // Petrichor, kept in Gems' “Words worth knowing”, found by its name.
+    const words = (await c.v('folders')).find((one) => one.name === 'Words worth knowing')
+    // Found as a person finds a gem by name: ⌘K, its name, Enter.
+    await h.keyboard.press('Meta+k'); await wait(500)
+    await h.keyboard.type('Petrichor'); await wait(1200)
+    await h.keyboard.press('Enter'); await wait(1800)
+    const reached = true
+    const asked = await h.locator('[data-card-question]').first().innerText().catch(() => '')
+    check('a gem that asks a question shows it over its words', /Petrichor/.test(asked) && /Asks/.test(asked), JSON.stringify({ reached, asked, words: words?.id, side: await h.evaluate(() => [...document.querySelectorAll('aside [data-side-folder], aside [data-folder-open]')].map((one) => one.getAttribute('data-folder-name')).join(', ')), page: await h.evaluate(() => [...document.querySelectorAll('[data-page]')].map((one) => one.getAttribute('data-page')).join(' ')) }))
+  }
   await c.go('settings')
   await h.getByRole('button', { name: 'Import and backups' }).first().click().catch(() => h.getByText('Import and backups').first().click())
   await wait(500)
@@ -1439,7 +1463,8 @@ try {
       await row.click(); await wait(2000)
       const frames = await h.evaluate(() => window.__opened)
       check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', frames.length > 3 && new Set(frames).size === 1, JSON.stringify([...new Set(frames)]))
-    } else check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', false, 'no Rosetta row on the folder page')
+    } else if (OWNER) notInBook('the Rosetta Stone note in its folder')
+    else check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', false, 'no Rosetta row on the folder page')
   }
   // Scrolled down the Inbox's list beside a note, its round ↓ and its "Top" stand on one line at one size (the owner,
   // 17 Dec: "does this look right to you", "Top" set higher and bigger beside the ↓).
@@ -1452,12 +1477,14 @@ try {
     await h.locator('[data-probe-list] button[data-id]').nth(2).click(); await h.waitForTimeout(2000)
     const list = await h.evaluate(() => { const r = [...document.querySelectorAll('[data-more-room]')].find((b) => !b.closest('aside') && b.scrollHeight > b.clientHeight + 50)?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height } })
     await h.mouse.move(list.x + list.width / 2, list.y + list.height / 2)
-    for (let turn = 0; turn < 3; turn++) { await h.mouse.wheel(0, 900); await h.waitForTimeout(80) }
-    await h.waitForTimeout(900)
-    const feet = await h.evaluate(() => {
+    // A little at a time until both stand: a shorter list (the owner's Inbox, 42 notes in folded groups) reached its end
+    // in three long turns, where the ↓ rightly goes (18 Dec, +owner).
+    const footOf = () => h.evaluate(() => {
       const box = (label) => { const one = [...document.querySelectorAll(`button[aria-label="${label}"]`)].find((b) => !b.closest('aside')); if (!one) return null; const r = one.getBoundingClientRect(); return { bottom: Math.round(r.bottom), height: Math.round(r.height) } }
       return { down: box('More below'), top: box('Back to top') }
     })
+    let feet = await footOf()
+    for (let turn = 0; turn < 12 && !(feet.down && feet.top); turn++) { await h.mouse.wheel(0, 300); await h.waitForTimeout(500); feet = await footOf() }
     check('the list\'s ↓ and "Top" stand on one line at one size', !!feet.down && !!feet.top && Math.abs(feet.down.bottom - feet.top.bottom) <= 1 && feet.down.height === feet.top.height, JSON.stringify(feet))
   }
 
@@ -1468,19 +1495,22 @@ try {
   {
     await c.size(1180, 800); await wait(400)
     const lines = (await c.v('folders')).find((one) => one.name === 'Lines from books')
-    check('the sandbox lays "Lines from books" down as a Gems folder', lines?.side === 'gems', JSON.stringify(lines ?? null))
-    const held = Object.entries(await c.v('folders:of', 'nuggets')).filter(([, folder]) => folder === lines?.id).map(([id]) => id)
-    await c.go('nuggets'); await wait(1200)
-    // Shown as a row at the page's top when the sidebar's tree is not beside it; beside it, in the sidebar's tree.
-    const linesRow = h.locator(`[data-page="nuggets"] [data-folder-open="${lines?.id}"], aside [data-side-folder="${lines?.id}"], aside [data-folder-open="${lines?.id}"]`)
-    check('Gems shows "Lines from books" as a folder', await until(async () => (await linesRow.count()) > 0))
-    const loose = await h.$$eval('[data-page="nuggets"] button[data-row][data-id]', (all) => all.map((one) => one.getAttribute('data-id')))
-    check('its six gems are not in Gems\' loose list', held.length === 6 && !held.some((id) => loose.includes(id)), JSON.stringify({ held: held.length, shown: held.filter((id) => loose.includes(id)).length }))
-    await linesRow.first().click(); await wait(1200)
-    const path = (await h.locator('[data-page="folders"] [data-folder-path]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')
-    check('opened, its path reads "Gems › Lines from books"', /^Gems\b/.test(path.trim()) && /Lines from books/.test(path) && !/Writing/.test(path), path)
-    await c.go('articles'); await wait(1200)
-    check('Writing\'s page and its sidebar tree no longer show it', (await h.locator(`[data-page="articles"] [data-folder-open="${lines?.id}"], aside [data-side-tab-tree="articles"] [data-side-folder="${lines?.id}"], aside [data-side-folders-section] [data-side-folder="${lines?.id}"]`).count()) === 0)
+    if (OWNER && !lines) notInBook('the example book\'s “Lines from books” Gems folder')
+    else {
+      check('the sandbox lays "Lines from books" down as a Gems folder', lines?.side === 'gems', JSON.stringify(lines ?? null))
+      const held = Object.entries(await c.v('folders:of', 'nuggets')).filter(([, folder]) => folder === lines?.id).map(([id]) => id)
+      await c.go('nuggets'); await wait(1200)
+      // Shown as a row at the page's top when the sidebar's tree is not beside it; beside it, in the sidebar's tree.
+      const linesRow = h.locator(`[data-page="nuggets"] [data-folder-open="${lines?.id}"], aside [data-side-folder="${lines?.id}"], aside [data-folder-open="${lines?.id}"]`)
+      check('Gems shows "Lines from books" as a folder', await until(async () => (await linesRow.count()) > 0))
+      const loose = await h.$$eval('[data-page="nuggets"] button[data-row][data-id]', (all) => all.map((one) => one.getAttribute('data-id')))
+      check('its six gems are not in Gems\' loose list', held.length === 6 && !held.some((id) => loose.includes(id)), JSON.stringify({ held: held.length, shown: held.filter((id) => loose.includes(id)).length }))
+      await linesRow.first().click(); await wait(1200)
+      const path = (await h.locator('[data-page="folders"] [data-folder-path]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')
+      check('opened, its path reads "Gems › Lines from books"', /^Gems\b/.test(path.trim()) && /Lines from books/.test(path) && !/Writing/.test(path), path)
+      await c.go('articles'); await wait(1200)
+      check('Writing\'s page and its sidebar tree no longer show it', (await h.locator(`[data-page="articles"] [data-folder-open="${lines?.id}"], aside [data-side-tab-tree="articles"] [data-side-folder="${lines?.id}"], aside [data-side-folders-section] [data-side-folder="${lines?.id}"]`).count()) === 0)
+    }
     // A new folder made on the Gems page, from its list's right-click, stays a Gems folder, empty or not.
     await c.go('nuggets'); await wait(1000)
     const before = (await c.v('folders')).map((one) => one.id)
