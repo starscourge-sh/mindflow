@@ -8,6 +8,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { closeHistory } from '@tiptap/pm/history'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Button as BarButton } from '@/components/tiptap-ui-primitive/button'
 import { ShortcutDisplay } from '@/components/tiptap-ui-primitive/button/button'
 import { menuIcon } from '@/components/ui/menu-icon'
 import { chime } from '@/lib/sound'
@@ -57,21 +58,14 @@ export function pickOf(words: string): 'term' | 'phrase' | 'sentence' {
   return count <= 3 ? 'term' : 'phrase'
 }
 
-/** A menu line: one of the helps, or "Look up" (the dictionary and Wikipedia, every Mac's) for a picked term. */
-type Line = Pick<Row, 'label' | 'does' | 'edits'> & { id: Help | 'look' }
-const LOOK: Line = { id: 'look', label: 'Look up', does: 'Its meaning and Wikipedia, here' }
-
 /**
  * The lines that fit what was picked (the owner, 19 Dec: a word's title offered "Pull the quote"): "Fix it" where the
- * words can change; "Look up" on a term; "Make a question from it" always; "Pull the quote" only from a sentence or more.
+ * words can change; "Make a question from it" always; "Pull the quote" only from a sentence or more. A term is looked
+ * up from the bar's own "Look up", one button for it.
  */
-export function linesFor(words: string, { edits, look }: { edits: boolean; look: boolean }): Line[] {
+export function linesFor(words: string, { edits }: { edits: boolean }): Row[] {
   const pick = pickOf(words)
-  return [
-    ...HELP_LINES.filter((one) => one.id === 'fix' && edits),
-    ...(look && pick === 'term' ? [LOOK] : []),
-    ...HELP_LINES.filter((one) => one.id === 'ask' || (one.id === 'quote' && pick === 'sentence'))
-  ]
+  return HELP_LINES.filter((one) => (one.id === 'fix' ? edits : one.id === 'ask' || pick === 'sentence'))
 }
 
 type Said = { text: string } | { question: string; answer: string } | { error: string }
@@ -320,23 +314,47 @@ addEventListener('pointerdown', (event) => {
 
 /**
  * "Writing help" on the selection bar: the lines that fit the picked words (linesFor), by name, each with its number;
- * nothing at all on a Mac without Apple Intelligence. `lookUp` opens the one Look Up card under the words.
+ * where only one fits (a phrase in a note locked for reading), the button does that one at once, named in its tip,
+ * never a menu of one row. Nothing at all on a Mac without Apple Intelligence.
  */
-export function WritingHelp({ editor, reading = false, lookUp }: { editor: Editor; reading?: boolean; lookUp?: (from: number, to: number, words: string) => void }): React.JSX.Element | null {
+export function WritingHelp({ editor, reading = false }: { editor: Editor; reading?: boolean }): React.JSX.Element | null {
   const has = useHas('ai')
   useEffect(() => (bars.add(editor), () => void bars.delete(editor)), [editor])
+  const picked = (): string => editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').trim()
+  const [words, setWords] = useState(picked)
+  useEffect(() => {
+    const read = (): void => setWords(picked())
+    editor.on('selectionUpdate', read)
+    return () => void editor.off('selectionUpdate', read)
+  })
+  const lines = linesFor(words, { edits: !reading })
+  const only = lines.length === 1 ? lines[0] : null
+  // ⌃⌘W does the one, as the click does.
+  useEffect(() => {
+    if (!only) return
+    const run = (): void => helpWith(only.id, editor)
+    addEventListener(opener(editor), run)
+    return () => removeEventListener(opener(editor), run)
+  }, [only, editor])
   if (!has) return null
+  if (only) return (
+    <BarButton type="button" variant="ghost" data-active-state="off" tabIndex={-1} aria-label="Writing help" data-help-only={only.id}
+      tooltip={<>{only.label} <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: {only.does}</span></>}
+      onMouseDown={(event) => event.preventDefault()} onClick={() => helpWith(only.id, editor)}>
+      <Sparkles className="tiptap-button-icon" />
+      <span className="tiptap-button-text">Writing help</span>
+    </BarButton>
+  )
   return (
     <BarMenu label="Writing help" text="Writing help" icon={Sparkles} lit={false} column openOn={opener(editor)}
-      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Make a question from it”; “Look up” a word, “Pull the quote” from a sentence</span></>}>
+      tip={<>Writing help <ShortcutDisplay shortcuts={['⌃⌘W']} /><span className="block text-muted-foreground">Hal AI on this Mac: “Fix it”, “Make a question from it”, and “Pull the quote” from a sentence</span></>}>
       {(close) => {
         // Read as it opens: the words picked now, and what they are.
         const { from, to } = editor.state.selection
         const words = editor.state.doc.textBetween(from, to, ' ').trim()
-        const rows = linesFor(words, { edits: !reading, look: !!lookUp })
+        const rows = linesFor(words, { edits: !reading })
         const title = words.split(/\s+/).length === 1 ? 'Picked word' : 'Picked words'
-        return <Rows rows={rows} title={title} close={close}
-          pick={(id) => (close(), id === 'look' ? lookUp?.(from, to, words) : helpWith(id, editor, { from, to }))} />
+        return <Rows rows={rows} title={title} close={close} pick={(id) => (close(), helpWith(id, editor, { from, to }))} />
       }}
     </BarMenu>
   )
@@ -347,7 +365,7 @@ export function WritingHelp({ editor, reading = false, lookUp }: { editor: Edito
  * none is, and the pointer lights the one it moves onto); ↑ ↓ move the light, 1 to 8 pick theirs, Esc closes the menu
  * and leaves the words picked. Taken before the note hears them, so ↵ never replaces the words.
  */
-function Rows({ rows, title, pick, close }: { rows: Line[]; title: string; pick: (id: Line['id']) => void; close: () => void }): React.JSX.Element {
+function Rows({ rows, title, pick, close }: { rows: Row[]; title: string; pick: (id: Help) => void; close: () => void }): React.JSX.Element {
   const [lit, setLit] = useState(() => (byKeys() ? 0 : -1))
   const shown = useRef<HTMLButtonElement | null>(null)
   // The lit row in sight, where a short window lets the menu show only some of them: the menu scrolls, nothing else.
@@ -394,14 +412,11 @@ function Rows({ rows, title, pick, close }: { rows: Line[]; title: string; pick:
   )
 }
 
-/**
- * The same lines in the right click on picked words (turn-into/clicked.tsx), but "Look up", which that menu has of its
- * own: none on a Mac without Apple Intelligence.
- */
+/** The same lines in the right click on picked words (turn-into/clicked.tsx): none on a Mac without Apple Intelligence. */
 export function helpLines(editor: Editor, from: number, to: number): { label: string; hint: string; data: string; run: () => void }[] {
   if (!meets(capsNow(), 'ai')) return []
-  return linesFor(editor.state.doc.textBetween(from, to, ' '), { edits: editor.isEditable, look: false })
-    .flatMap((one) => (one.id === 'look' ? [] : [{ label: one.label, hint: one.does, data: `help-${one.id}`, run: () => helpWith(one.id as Help, editor, { from, to }) }]))
+  return linesFor(editor.state.doc.textBetween(from, to, ' '), { edits: editor.isEditable })
+    .map((one) => ({ label: one.label, hint: one.does, data: `help-${one.id}`, run: () => helpWith(one.id, editor, { from, to }) }))
 }
 
 // --- the card by the words -------------------------------------------------------

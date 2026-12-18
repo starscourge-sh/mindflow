@@ -16,6 +16,8 @@ import { pauseLine } from '@/lib/wiki'
 
 /** Two to four words, as a phrase is picked: what WordNet is asked for (one word goes to the dictionary). */
 export const PHRASE = /^\p{L}[\p{L}'-]*(?:\s+\p{L}[\p{L}'-]*){1,3}$/u
+/** One to three words: a term, which the selection bar offers to look up ("Ebbinghaus bug"). */
+export const TERM = /^\p{L}[\p{L}'-]{1,40}(?:\s+\p{L}[\p{L}'-]{0,40}){0,2}$/u
 
 /** The word already in your library: its Lookup (since when), else a gem by that name. */
 type Known = { type: "capture" | "nugget"; id: string; title: string; since: string } | null
@@ -26,7 +28,8 @@ const dayOf = (at: string): string => {
   return day.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })
 }
 
-type Wiki = { title: string; description: string; extract: string; url: string; picture?: string | null } | { missing: true } | { offline: true } | { failed: true } | { resting: number } | null
+/** `near`: no article by the words asked, so the closest title Wikipedia's search found (main/pdf-highlights.ts). */
+type Wiki = { title: string; description: string; extract: string; url: string; picture?: string | null; near?: true } | { missing: true } | { offline: true } | { failed: true } | { resting: number } | null
 
 /** Where the words were looked up: said on the Lookup kept, with a link back to the very place. */
 export type LookedUpIn = { where: string; link: string; sentence?: string; /** From a PDF: the book alone, and the page, kept apart so the book is one source. */ source?: string; page?: number; /** The note it was looked up in, when it was: the Lookup points back to it. */ origin?: string | null }
@@ -94,7 +97,9 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   const page = wiki !== "looking" && wiki && "extract" in wiki ? wiki : null
   // Already in your library: said under the headword, and Keep adds this place to it rather than a second Lookup.
   const [known, setKnown] = useState<Known>(null)
-  const pageTitle = page?.title
+  // The closest article is not the words' own: the headword, Keep and the library's check stay on the words asked.
+  const named = found || !page || page.near ? words : page.title
+  const pageTitle = page && !page.near ? page.title : undefined
   useEffect(() => {
     let live = true
     void call<Known>("word:known", [words, ...(pageTitle ? [pageTitle] : [])]).then((one) => live && setKnown(one))
@@ -126,7 +131,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
       setKept({ id, asking: true })
       return said(`Kept in Lookups: ${quoted(words, 80)}, to answer later`, true, { type: "capture", id, title: words }, { cue: "saved" })
     }
-    const word = found ? words : page!.title
+    const word = named
     const text = (value: string, link?: string): Record<string, unknown> => ({ type: "text", text: value, ...(link ? { marks: [{ type: "link", attrs: { href: link } }] } : {}) })
     // The words hold only what was read: the name and the sentence it was found in (owner 28 Nov, "we need to
     // gracefully handle these cases"). Where it came from is its source and page (properties, the margin's card and
@@ -164,8 +169,8 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   }
   const putInNote = (): void => {
     if (!put) return
-    const from = found ? (found.source === "web" ? "a dictionary" : phrase ? "WordNet" : "the Mac's dictionary") : "Wikipedia"
-    const undo = put(`${found || !page ? words : page.title}${found?.part ? ` (${found.part})` : ""}: ${meaningText} From ${from}.`)
+    const from = found ? (found.source === "web" ? "a dictionary" : phrase ? "WordNet" : "the Mac's dictionary") : page?.near ? `Wikipedia's ${quoted(page.title, 80)}, the closest article` : "Wikipedia"
+    const undo = put(`${named}${found?.part ? ` (${found.part})` : ""}: ${meaningText} From ${from}.`)
     setUsed(true)
     toast("The meaning is under the line", undo)
     onClose()
@@ -187,7 +192,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
       onMouseDown={(event) => void ((event.target as Element).closest?.("button, a") && event.preventDefault())}
     >
       {/* The word itself, as a dictionary prints it. */}
-      <h3 className="look-up-headword">{found || !page ? words : page.title}</h3>
+      <h3 className="look-up-headword">{named}</h3>
       {known && !kept && (
         // A link to it, as rows open: click in the page, ⌥-click to the side.
         <button
@@ -219,7 +224,8 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
       {wiki === "looking" ? (
         <p className="look-up-waiting"><Orb label="Asking Wikipedia…" /></p>
       ) : page ? (
-        <div className="look-up-wiki" data-look="wikipedia">
+        <div className="look-up-wiki" data-look="wikipedia" data-look-near={page.near ? "" : undefined}>
+          {page.near && <p className="look-up-quiet">No article named {quoted(words, 80)}. The closest:</p>}
           {/* Shown once it has come, and left out if it never does: while it came, or offline, an empty framed square sat
               beside the title (13 Dec, read in a test's frames). */}
           {page.picture && <img key={page.picture} className="look-up-picture" data-coming="" src={page.picture} alt="" draggable={false} onLoad={(event) => event.currentTarget.removeAttribute("data-coming")} onError={(event) => (event.currentTarget.hidden = true)} />}

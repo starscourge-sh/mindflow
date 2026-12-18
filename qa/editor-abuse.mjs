@@ -361,11 +361,12 @@ try {
 
   // An everyday reader picks a word's name, whole, and opens Writing help to find what it means (the owner, 19 Dec: on
   // the Inbox word "Ebbinghaus bug" the menu hung 450 px below its button in empty page, and offered “Pull the quote”
-  // and a vague “Ask me about this” for one term). The menu hangs from its button; a term is offered “Look up” and no
-  // quote; a whole sentence is offered “Pull the quote”.
+  // and a vague “Ask me about this” for one term; and "why is there no way to retroactively retrieve the definition?").
+  // The menu hangs from its button and offers no quote for a term; the bar's own “Look up” is there for the two-word
+  // name (one button for it, not a second in the menu); a whole sentence is offered “Pull the quote”.
   {
-    const id = await h.evaluate((body) => window.api.captures.create({ kind: 'word', title: 'Apophenia', body }),
-      doc(para('Apophenia'), para('Seeing a pattern in noise is how a busy mind keeps itself company.')))
+    const id = await h.evaluate((body) => window.api.captures.create({ kind: 'word', title: 'Ebbinghaus bug', body }),
+      doc(para('Ebbinghaus bug'), para('Seeing a pattern in noise is how a busy mind keeps itself company.')))
     await c.send('capture', id); await wait(900)
     const pickAndOpen = async (start) => {
       const line = h.locator('[data-open] .ProseMirror p', { hasText: start }).first()
@@ -385,6 +386,7 @@ try {
         const m = menu.getBoundingClientRect()
         const b = button.getBoundingClientRect()
         return {
+          lookUp: !!document.querySelector('[data-selection-bar] [data-look-up]'),
           rows: [...menu.querySelectorAll('[data-help]')].map((one) => one.getAttribute('data-help')),
           // Hung from the button: its top just under the button's foot, or (over the words, with room above) its foot just over the button's top.
           hangs: Math.abs(m.top - b.bottom) <= 12 || Math.abs(b.top - m.bottom) <= 12,
@@ -393,13 +395,13 @@ try {
         }
       })
     }
-    const term = await pickAndOpen(/^Apophenia$/)
-    check('a word\'s name picked whole: Writing help hangs from its button, offers “Look up” and no “Pull the quote”',
-      !!term.rows && term.hangs && term.across && term.rows.includes('look') && term.rows.includes('ask') && !term.rows.includes('quote'), term)
+    const term = await pickAndOpen(/^Ebbinghaus bug$/)
+    check('a word\'s two-word name picked whole: the bar has “Look up”; Writing help hangs from its button, with no “Look up” or “Pull the quote” of its own',
+      !!term.rows && term.lookUp && term.hangs && term.across && term.rows.includes('ask') && !term.rows.includes('look') && !term.rows.includes('quote'), term)
     await h.keyboard.press('Escape'); await wait(300)
     const sentence = await pickAndOpen(/^Seeing a pattern/)
-    check('a whole sentence picked: Writing help offers “Pull the quote”, and no “Look up”',
-      !!sentence.rows && sentence.hangs && sentence.rows.includes('quote') && !sentence.rows.includes('look'), sentence)
+    check('a whole sentence picked: Writing help offers “Pull the quote”, and the bar no “Look up”',
+      !!sentence.rows && sentence.hangs && sentence.rows.includes('quote') && !sentence.lookUp, sentence)
     await h.keyboard.press('Escape'); await wait(300)
   }
 

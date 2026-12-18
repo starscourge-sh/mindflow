@@ -8,7 +8,7 @@ import { makeTask } from '@/lib/tasks'
 import { lineTasksSaid, linesIn, makeLineTasks } from '@/lib/line-tasks'
 import { makeLineCaptures } from '@/lib/line-captures'
 import { lookUpIn } from '@/components/turn-into/clicked'
-import { PHRASE } from '@/components/pdf/look-up'
+import { PHRASE, TERM } from '@/components/pdf/look-up'
 import { haligtree } from '@/lib/haligtree'
 import { host, keepPicked, once, type Origin } from './keep-as'
 import { markKept } from '@/extensions/kept'
@@ -73,7 +73,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
           </>}
           <CopyAsPicture editor={editor} />
           {/* Apple Intelligence on this Mac, all in one place (⌃⌘W): only the keeping ones on a note locked for reading. */}
-          <WritingHelp editor={editor} reading={reading} lookUp={(from, to, words) => lookUpIn(editor, from, to, words, origin.captureId)} />
+          <WritingHelp editor={editor} reading={reading} />
           {/* What is switched off (Settings, or a right-click on the bar), still a click away. */}
           <BarMore editor={editor} />
         </ToolbarGroup>
@@ -228,7 +228,7 @@ export function CodeActions({ editor }: { editor: Editor }): React.JSX.Element {
   )
 }
 
-/** One word or a question picked: "Look up", kept in Lookups. */
+/** A term of one to three words, a phrase or a question picked: "Look up", kept in Lookups. */
 function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origin; button: string }): React.JSX.Element | null {
   // Kept with the selection's own words, not read as the bar draws: the editor no longer draws its
   // bars again on every keystroke, so two one-line picks in a row must still tell "Look up" apart.
@@ -254,8 +254,9 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
   }, [words, lines])
   // Several lines: nothing here; "Keep as…" › "Each line a capture" makes one a line (cut list #86).
   if (lines > 1) return null
-  // A single word, or a question: what is looked up. Other words keep the bar as it was.
-  if (!words || words.length > 200 || !(/^\p{L}[\p{L}'-]{1,40}$/u.test(words) || /\?$/.test(words) || phrase === words)) return null
+  // A term of one to three words (the owner, 19 Dec, of "Ebbinghaus bug": "why is there no way to retroactively retrieve
+  // the definition?"), a phrase WordNet holds, or a question: what is looked up. Other words keep the bar as it was.
+  if (!words || words.length > 200 || !(TERM.test(words) || /\?$/.test(words) || phrase === words)) return null
   return (
     <Tooltip delay={200}>
       <TooltipTrigger asChild>

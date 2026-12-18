@@ -353,7 +353,26 @@ export function unjoinGem(db: DatabaseSync, gem: string, was: string, now: strin
  * seconds Wikipedia gave), or failed. Asked as ⌘K asks the free sites (free-sites.ts `ask`), so a 429 "too many
  * requests" is kept to by both and said as a pause, never as "did not answer".
  */
-async function wikiOnline(term: string): Promise<{ missing: true } | { offline: true } | { failed: true } | { resting: number } | { title: string; description: string; extract: string; picture: string | null; pictures: number; url: string; from: string | null }> {
+type WikiSummary = { title: string; description: string; extract: string; picture: string | null; pictures: number; url: string; from: string | null; /** No article by the words asked: this is the closest title Wikipedia's search found, said as such. */ near?: true }
+
+async function wikiOnline(term: string): Promise<{ missing: true } | { offline: true } | { failed: true } | { resting: number } | WikiSummary> {
+  const answer = await wikiSummary(term)
+  // Several words with no article of their own ("Ebbinghaus bug"): the closest title Wikipedia's own search finds
+  // ("Forgetting curve", by its other name "Ebbinghaus curve"), marked as the closest, never passed off as the words'.
+  // A test's Wikipedia stand-in (HALIGTREE_QA_WIKI) has no search: its search is asked only of the sites' stand-in.
+  const standIn = process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_WIKI && !process.env.HALIGTREE_QA_SITES
+  if (standIn || !('missing' in answer) || !/\s/.test(term)) return answer
+  try {
+    const response = await askSite(`https://en.wikipedia.org/w/rest.php/v1/search/title?q=${encodeURIComponent(term)}&limit=1`, 5000)
+    const key = ((await response.json()) as { pages?: { key?: string }[] }).pages?.[0]?.key
+    const near = key ? await wikiSummary(key.replace(/_/g, ' ')) : null
+    return near && 'extract' in near ? { ...near, from: term, near: true } : answer
+  } catch {
+    return answer
+  }
+}
+
+async function wikiSummary(term: string): Promise<{ missing: true } | { offline: true } | { failed: true } | { resting: number } | WikiSummary> {
   const base = (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_WIKI) || 'https://en.wikipedia.org/api/rest_v1/page/summary/'
   try {
     const url = `${base}${encodeURIComponent(term.replace(/ /g, '_'))}?redirect=true`

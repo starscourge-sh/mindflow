@@ -36,7 +36,7 @@ const PARTS: Part[] = [
   // and the list named buttons the bar did not have (the owner, 17 Dec: "something is off here").
   { id: 'keep', label: 'Keep as…', icon: Gem, word: true },
   { id: 'task', label: 'Task', icon: ListTodo },
-  { id: 'lines', label: 'Look up', icon: Search, when: 'On one word or a question' },
+  { id: 'lines', label: 'Look up', icon: Search, when: 'On one to three words or a question' },
   { id: 'move', label: 'Move out', icon: FileOutput },
   { id: 'picture', label: 'Copy as picture', icon: Camera, when: 'On code, a table or numbers' },
   { id: 'help', label: 'Writing help', icon: Sparkles }
