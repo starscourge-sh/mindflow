@@ -423,6 +423,11 @@ try {
     const cardsFrames = await meterStop()
     TIMES('All cards: first cards drawn', cardsMs, 1000)
     TIMES('All cards opening: longest frame gap', cardsFrames.max, 200)
+    // Where the wait went, by the marks the card browser sets (card-browser.tsx, card-shelves.tsx): asked to came is the
+    // reading thread's read, main and the 30,000 cards sent over; came to the first run drawn is the window's own work.
+    const marks = await inPage(() => Object.fromEntries(['cards:asked', 'cards:came', 'cards:first-run'].map((name) => [name, performance.getEntriesByName(name).at(-1)?.startTime ?? -1])))
+    TIMES('All cards: asked to the cards come (thread, main, sending)', Math.round(marks['cards:came'] - marks['cards:asked']))
+    TIMES('All cards: cards come to the first run drawn (the window)', Math.round(marks['cards:first-run'] - marks['cards:came']))
     await verify(`${who} opens All cards and sees cards within a second (${cardsMs} ms)`, cardsMs > 0 && cardsMs < 1000, cardsMs)
     const after = await cardCounts()
     await verify(`All cards counts every card: ${fmt(before.all + deck.cards)} (said ${fmt(after.all)})`, after.all === before.all + deck.cards, after.text)
