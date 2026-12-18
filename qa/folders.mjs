@@ -1662,8 +1662,9 @@ try {
     await until(async () => (await rows.count()) === 7)
     const kinds = await rows.evaluateAll((all) => all.map((one) => one.dataset.type))
     check('seven notes in one folder: seven rows, all of one kind', kinds.length === 7 && kinds.every((one) => one === 'capture'), kinds.join())
-    await rows.first().click()
-    await rows.last().click({ modifiers: ['Shift'] })
+    // Picked as in Finder, each with ⌘, none opened: a plain click opens the note, and with the folder's notes in the
+    // sidebar a folder's page then draws no list of its own, so the rows to pick from were gone (r18).
+    for (let n = 0; n < 7; n++) await rows.nth(n).click({ modifiers: ['Meta'] })
     await wait(300)
     await rows.nth(3).click({ button: 'right' })
     await wait(300)

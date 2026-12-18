@@ -174,13 +174,26 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
   const places = useRef(new Map<string, { left: number; right: number }>())
   const keys = panes.map((one) => one.key).join(' ')
   const count = useRef(panes.length)
+  // Where each pane and its first tab stand, read from the page still on screen as the render that closes one runs:
+  // the size watch's places are only read when a pane's size changes, and a pane that moved without one kept an old
+  // place, so the one left was laid out at its new room at once, its tab leaping across with no ride (18 Dec, the
+  // owner's setup: the tab went from 1155 to 338 in one frame).
+  const leaving = useRef<Map<string, { left: number; right: number; tab?: number }> | null>(null)
+  if (panes.length < count.current && !leaving.current) {
+    leaving.current = new Map([...(box.current?.querySelectorAll<HTMLElement>(':scope > [data-pane]') ?? [])].map((pane) => {
+      const at = pane.getBoundingClientRect()
+      return [pane.dataset.pane ?? '', { left: at.left, right: at.right, tab: pane.querySelector('[data-tab]')?.getBoundingClientRect().left }]
+    }))
+  }
   useLayoutEffect(() => {
     const fewer = panes.length < count.current
     count.current = panes.length
+    const read = leaving.current
+    leaving.current = null
     // By keys too (⌘W): Dia's split fills its room however it was closed (the owner, 16 Dec: "nope, i dont feel it").
     if (!fewer || still()) return
     for (const pane of box.current?.querySelectorAll<HTMLElement>(':scope > [data-pane]') ?? []) {
-      const was = places.current.get(pane.dataset.pane ?? '')
+      const was = read?.get(pane.dataset.pane ?? '') ?? places.current.get(pane.dataset.pane ?? '')
       const now = pane.getBoundingClientRect()
       if (!was || (was.left - now.left < 1 && now.right - was.right < 1)) continue
       const from = `inset(0px ${Math.max(0, now.right - was.right)}px 0px ${Math.max(0, was.left - now.left)}px round 0.75rem)`
@@ -191,8 +204,12 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
       const edge = was.left - now.left
       const middle = (was.left + was.right) / 2 - (now.left + now.right) / 2
       const ride = (el: Element, by: number): void => void (Math.abs(by) >= 1 && el.animate([{ transform: `translateX(${by}px)` }, { transform: 'translateX(0px)' }], { duration: 200, easing: FILL_EASE }))
+      // The tab row rides from where its first tab stood, measured: the first pane's row also takes the window's own
+      // buttons in front of its tabs, so the pane's edge alone is not where its tab was.
+      const tabWas = was && 'tab' in was ? was.tab : undefined
+      const tabNow = pane.querySelector('[data-tab]')?.getBoundingClientRect().left
       for (const part of pane.children) {
-        if (!part.hasAttribute('data-pane-card')) ride(part, edge)
+        if (!part.hasAttribute('data-pane-card')) ride(part, tabWas !== undefined && tabNow !== undefined && part.querySelector('[data-tab]') ? tabWas - tabNow : edge)
         else for (const inner of part.children) ride(inner, middle)
       }
     }
