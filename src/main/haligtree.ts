@@ -4927,9 +4927,10 @@ export function registerHaligtree(): void {
   // What is hidden until a later day, tasks and notes: counted for the box that shows them anyway, and kept off Home.
   handle('snoozed', () => (db.prepare(`select id from tasks where status = 'open' and snoozed_until > date('now', 'localtime')
     union all select id from captures where status != 'discarded' and snoozed_until > date('now', 'localtime')`).all() as { id: string }[]).map((one) => one.id))
-  // The same, with the day each comes back and its name: for the calendar and a day still to come.
-  handle('snoozed:back', () => db.prepare(`select 'task' as type, id, title, snoozed_until as day from tasks where status = 'open' and snoozed_until > date('now', 'localtime')
-    union all select 'capture', id, case when private then 'Private note' else ${LABEL} end, snoozed_until from captures where status != 'discarded' and snoozed_until > date('now', 'localtime')`).all())
+  // The same, with the day each comes back and its name: for the calendar and a day still to come. Nothing put away: a
+  // task in Maybe (held) or an archived note, as Start fresh leaves the old book's, never says "Back:" on a day.
+  handle('snoozed:back', () => db.prepare(`select 'task' as type, id, title, snoozed_until as day from tasks where status = 'open' and held_at is null and snoozed_until > date('now', 'localtime')
+    union all select 'capture', id, case when private then 'Private note' else ${LABEL} end, snoozed_until from captures where status != 'discarded' and archived_at is null and snoozed_until > date('now', 'localtime')`).all())
   // `plain`: places in the words kept as plain text in the box ("today" kept as a word), never read as a date.
   handle('task:add', (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]) => {
     const made = write(addTask(String(text), origin ?? null, today, (Array.isArray(plain) ? plain : []).filter((one) => Number.isInteger(one?.from) && Number.isInteger(one?.to)).map(({ from, to }) => ({ from, to }))))

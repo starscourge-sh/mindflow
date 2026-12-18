@@ -286,7 +286,8 @@ function aboutYou(from: string, to: string): AboutYou | null {
 
   // 2. What you wrote about against what you did: words on three or more journal days of the span, and the tasks closed with that word.
   const closed = db.prepare(`select t.title, count(*) n from task_done d join tasks t on t.id = d.task_id where date(d.done_at, 'localtime') between ? and ? and t.status != 'dropped' group by t.id`).all(from, to) as { title: string; n: number }[]
-  const open = db.prepare("select title from tasks where status = 'open'").all() as { title: string }[]
+  // Not one in Maybe (held): after Start fresh the old book's tasks are put away, never "still open" in a digest.
+  const open = db.prepare("select title from tasks where status = 'open' and held_at is null").all() as { title: string }[]
   const closedBy = new Map<string, number>()
   for (const one of closed) for (const stem of stems(withoutTags(one.title), 4)) closedBy.set(stem, (closedBy.get(stem) ?? 0) + one.n)
   const openBy = new Map<string, string>()

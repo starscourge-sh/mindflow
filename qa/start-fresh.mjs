@@ -123,6 +123,60 @@ try {
   walk('feed', await v('feed'), '')
   walk('home', await v('home'), '')
   await check('the Feed and Home show nothing put away', found.length === 0, found.slice(0, 6).join('; '))
+
+  // --- The Calendar after Start fresh (18 Dec). The owner held “Start fresh” on their book and asked "ive just started
+  // afresh...?": the Calendar still said "23 late", the old tasks stood on their days, and old notes and pictures on
+  // 9, 12 and 16 Dec. An everyday user opens the Calendar by keys and looks: no late count, none of the tasks now in
+  // Maybe on their days, no day wearing a picture only archived notes held, and in Week, with the Inbox shown, none of
+  // the archived notes at the minute they were caught.
+  {
+    const rows = (query) => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(query).all() } finally { db.close() } }
+    const pad = (k) => String(k).padStart(2, '0')
+    const dayOf = (at) => (/^\d{4}-\d{2}-\d{2}$/.test(at) ? at : ((d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`)(new Date(at)))
+    const today = dayOf(new Date().toISOString())
+    const months = (key) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7))
+    const press = async (key, times = 1) => { for (let i = 0; i < times; i++) (await h.keyboard.press(key), await wait(500)) }
+    const held = rows(`select id, due_at as at from tasks where status = 'open' and held_at is not null and due_at is not null and not ${LIGHT} order by due_at desc`)
+    const late = held.filter((one) => dayOf(one.at) < today)
+    await c.go('calendar')
+    await h.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {})
+    await press('m'); await wait(400)
+    const pill = await h.locator('[data-late-pill]').count()
+    await check('the Calendar counts nothing late: the old book’s late tasks are in Maybe', late.length > 0 && pill === 0, `${late.length} late tasks held; "${await h.locator('[data-late-pill]').first().textContent().catch(() => 'no pill')}"`)
+    // The month of the latest late one, stepped back to as a person steps (←).
+    const month = dayOf(late[0]?.at ?? new Date().toISOString())
+    await press('ArrowLeft', months(today) - months(month)); await wait(400)
+    const inMonth = held.filter((one) => dayOf(one.at).slice(0, 7) === month.slice(0, 7)).map((one) => one.id)
+    const standing = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-plan-task="${id}"], [data-cal-task-bar="${id}"]`)), inMonth)
+    await check(`its month (${month.slice(0, 7)}) shows none of the ${inMonth.length} tasks in Maybe on their days`, inMonth.length > 0 && standing.length === 0,
+      `"${await h.locator('[data-cal-title]').first().textContent().catch(() => '?')}"; still on their days: ${standing.join(', ')}`)
+    // A day wears a picture only a note in sight holds: the days whose pictures only archived notes held stay bare (a
+    // day where a note in sight holds a picture, or a picture both kinds hold, is not judged).
+    const notes = rows(`select archived_at is not null as away, captured_at as at, body from captures where status != 'discarded' and body like '%://assets/%'
+      union all select archived_at is not null, created_at, body from nuggets where binned_at is null and superseded_by is null and tier not in ('card', 'deck') and body like '%://assets/%'
+      union all select 0, day, body from day_pages where body like '%://assets/%'`)
+    const pics = (body) => body.match(/:\/\/assets\/[\w.-]+\.(?:png|jpe?g|webp|heic|avif)/gi) ?? []
+    const inSight = new Set(notes.filter((one) => !one.away).flatMap((one) => pics(one.body)))
+    const notJudged = new Set(notes.filter((one) => !one.away || pics(one.body).some((src) => inSight.has(src))).map((one) => dayOf(one.at)))
+    const bare = [...new Set(notes.filter((one) => one.away && pics(one.body).some((src) => !inSight.has(src))).map((one) => dayOf(one.at)))].filter((day) => !notJudged.has(day))
+    const pictured = await h.evaluate((days) => days.filter((day) => document.querySelector(`[data-day="${day}"] [data-day-picture]`)), bare)
+    await check('no day wears a picture only archived notes held', pictured.length === 0, `${bare.length} such days; pictured: ${pictured.join(', ')}`)
+    // Week, the Inbox's notes shown at their minute (⋯ › “What waits in the Inbox, when it was caught”), at the week of the
+    // latest note put away: none of the archived ones is there.
+    const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status = 'open' order by c.captured_at desc")
+    const monday = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
+    await press('t'); await press('w'); await wait(400)
+    await h.click('[data-day-show]'); await wait(400)
+    const marks = h.locator('[data-day-captures-switch]')
+    if ((await marks.getAttribute('data-state')) !== 'checked') (await marks.click(), await wait(300))
+    await h.keyboard.press('Escape'); await wait(400)
+    const week = away[0] ? dayOf(away[0].at) : today
+    await press('ArrowLeft', Math.round((monday(today) - monday(week)) / (7 * 864e5)))
+    const thatWeek = away.filter((one) => monday(dayOf(one.at)).getTime() === monday(week).getTime()).map((one) => one.id)
+    const marked = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-cal-capture="${id}"]`)), thatWeek)
+    await shot('calendar-week')
+    await check(`Week of ${week}: none of its ${thatWeek.length} archived notes shows at the minute it was caught`, thatWeek.length > 0 && marked.length === 0, `still marked: ${marked.join(', ')}`)
+  }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
 } finally {

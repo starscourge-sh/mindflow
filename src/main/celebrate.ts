@@ -223,11 +223,11 @@ function emptied(): Moment | null {
   return { id, kind: 'inbox', rank: 40, headline: 'Inbox empty', line: `${cleared} captures dealt with today.`, mark: '0', tint: TINT.green }
 }
 
-/** Every task due today done, on a day with three or more done: once a day. */
+/** Every task due today done, on a day with three or more done: once a day. One in Maybe (held) is never late, so never in the way. */
 function finished(): Moment | null {
   const id = `tasks:${dayKey()}`
   const end = new Date(startOfDay(1)).toISOString()
-  if (fired(id) || count("select count(*) as n from tasks where status = 'open' and due_at is not null and due_at < ?", end)) return null
+  if (fired(id) || count("select count(*) as n from tasks where status = 'open' and held_at is null and due_at is not null and due_at < ?", end)) return null
   const done = count("select count(distinct task_id) as n from task_done where done_at >= ? and task_id not in (select id from tasks where status = 'dropped')", today())
   // Only a day that had something due counts, not a quiet one with odd jobs done.
   const due = count('select count(*) as n from tasks where due_at >= ? and due_at < ?', today(), end) +
