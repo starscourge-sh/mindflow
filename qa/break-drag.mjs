@@ -399,7 +399,8 @@ const settle = () => h.evaluate(() => new Promise((done) => {
   }
   requestAnimationFrame(tick)
 }))
-const margins = () => h.evaluate((ED) => { const out = []; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.state.doc.descendants((node) => { if (node.attrs?.margin) out.push(`${node.textContent.slice(0, 20)} ⇒ ${node.attrs.margin}`) }); return out.sort() }, ED)
+// A note on a whole block (an attribute) or tied to its words (a mark), as notes are now.
+const margins = () => h.evaluate((ED) => { const out = []; [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.state.doc.descendants((node, pos, parent) => { if (node.attrs?.margin) out.push(`${node.textContent.slice(0, 20)} ⇒ ${node.attrs.margin}`); for (const mark of node.marks ?? []) if (mark.attrs?.margin) { const one = `${parent.textContent.slice(0, 20)} ⇒ ${mark.attrs.margin}`; if (!out.includes(one)) out.push(one) } }); return out.sort() }, ED)
 const motionOff = () => h.evaluate(() => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches)
 const vimMode = () => h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.getAttribute('data-vim-mode') ?? null, ED)
 
