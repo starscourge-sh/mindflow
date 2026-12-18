@@ -197,15 +197,17 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
     // A question and a goal each under its own name: under "Gems" a question read as
-    // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words).
-    : ({ task: 'Tasks', nugget: 'Gems', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words). A work
+    // (a book, a play) under Sources, where its page is: among the notes, a note named with the words left the fifth
+    // of Shakespeare's works behind "Show 1 more" (18 Dec).
+    : ({ work: 'Sources', task: 'Tasks', nugget: 'Gems', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {

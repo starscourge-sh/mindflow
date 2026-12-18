@@ -1,4 +1,4 @@
-import { createContext, useMemo, useRef, type RefObject } from 'react'
+import { createContext, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Item } from '@/lib/haligtree'
 import { keepIn, useCaptureFolderOf, useFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
@@ -6,13 +6,14 @@ import { groups } from '@/lib/groups'
 import { type Selecting } from '@/lib/one-or-many'
 import { num } from '../../../../main/dates'
 import { captureEntry, captureMenu, useCaptures, type CaptureMeta } from '../capture-list'
-import { gemMenu, itemEntry } from './items-view'
+import { gemMenu, itemEntry, useFolding } from './items-view'
+import { useOwnOrder } from '@/lib/notes'
 import type { Folds, GroupView } from './kept-groups'
 import type { Entry } from './note-list'
 import { manyMenu, usePickMixed } from './pick-mixed'
 import { questionEntry, questionRowMenu } from './questions-view'
 import { copy, type RowItem } from './row-menu'
-import { refuse, toast } from './ui'
+import { refuse, toast, typing } from './ui'
 
 /**
  * What a folder holds, as the lists themselves hold it: the same facts, drawn by the same row, under the same menu. A
@@ -121,19 +122,44 @@ export type RoundRows = {
 export const RoundRowsContext = createContext<RoundRows | null>(null)
 
 /** In no folder's list that holds pages or gems (a folder's Notes): the folders' rows pick among themselves, as Home's do. */
-export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => Kept[]): RoundRows {
+export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => Kept[], writing = false): RoundRows {
   const { byId, homes, folders, inView } = useKept(on)
   const drawn = useRef<string[]>([])
   const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded')
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
-  const several = usePickMixed((on ? walk(things) : []).map((one) => ({ type: one.tier, id: one.id, title: one.title, private: one.private, status: one.capture?.status })),
+  const shown = on ? walk(things) : []
+  const several = usePickMixed(shown.map((one) => ({ type: one.tier, id: one.id, title: one.title, private: one.private, status: one.capture?.status })),
     { here: () => on && !!document.activeElement?.closest('[data-folder-thing]') })
+  // Writing's groups (⌘G), as its page draws them: the notes of an unfolded folder in their panels, and ⌘G or ⇧⌘G on
+  // those picked here makes or takes apart one in place. With no list round it (the sidebar), only the list's did.
+  const notes = useMemo(() => (writing ? [...byId.values()].filter((one) => one.tier === 'capture') : []) as unknown as Item[], [writing, byId])
+  const ownWriting = useOwnOrder('writing')
+  const picked = shown.filter((one) => several.picked({ type: one.tier, id: one.id })).map((one) => one.id)
+  const folding = useFolding('writing', notes, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, null, false, () => several.clear(), picked, () => undefined)
+  const keys = useRef<(event: KeyboardEvent) => void>(() => undefined)
+  keys.current = (event) => {
+    const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-folder-thing]')
+    if (!writing || !on || !row || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG') return
+    const these = (picked.length ? picked : [row.dataset.folderThing!]).filter((id) => byId.get(id)?.tier === 'capture')
+    if (!these.length) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.shiftKey) folding.ungroup(these)
+    else folding.groupNew(these)
+  }
+  useEffect(() => {
+    if (!writing) return
+    const onKey = (event: KeyboardEvent): void => keys.current(event)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [writing])
   return {
     things, drawn, query: '',
     picked: (one) => several.picked({ type: one.tier, id: one.id }),
     click: (event, one) => several.click(event, { type: one.tier, id: one.id }),
     entry: (one, open) => keptEntry(one, () => several.menu({ type: one.tier, id: one.id }) ?? noteMenu([one], { open, shown: inView.has(one.id), keep: placeLines([{ type: kindOfKept(one), id: one.id }], homes, folders),
-      pick: { picked: several.picked({ type: one.tier, id: one.id }), all: false, toggle: () => several.toggle({ type: one.tier, id: one.id }), selectAll: several.selectAll, clear: several.clear } }), inView.has(one.id))
+      pick: { picked: several.picked({ type: one.tier, id: one.id }), all: false, toggle: () => several.toggle({ type: one.tier, id: one.id }), selectAll: several.selectAll, clear: several.clear } }), inView.has(one.id)),
+    ...(writing && { grouped: folding.grouped, folds: folding.marks })
   }
 }
 
