@@ -1,9 +1,9 @@
 import { nameIfLong } from './long-names'
 import { withMarginNotes } from './blocks'
 import { withoutStickers } from './first-pictures'
+import { ASKED_CARD, CARD_READ, cardOfRow, type CardListed, type CardRead } from './book-cards'
 import { gradesInOrder } from './grade-days'
 import { NameBook, everyday, nameFrom, unlinkable } from './name-match'
-import { occlusionOf } from './occlusion'
 import { decksList } from './deck-tree'
 import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
@@ -58,7 +58,7 @@ import type { MomentSource } from './moment-source'
 import { keepPins, warmGiphy } from './giphy'
 import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
-import { LEECH_AT, balancedDay, bucketOf, thingsIn, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
+import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, textOf, wordsOf, type SavedWords } from './kept-words'
 import { PLACES, saveWords } from './saved-words'
@@ -1081,23 +1081,37 @@ const weights = (): number[] => {
   return Array.isArray(first) && first.length === 4 ? [...first, ...default_w.slice(4)] : [...default_w]
 }
 
-/** How many cards are due on each day from today (0 today, 1 tomorrow), read in one pass, for `landed`. */
-type DayLoad = (day: number) => number
+/**
+ * How many cards are due on each day from today (0 today, 1 tomorrow), read in one pass, for `landed`; with what every
+ * preview of one queue shares, read once too: your lighter weekdays and the scheduler for each retention. Read again for
+ * each of a big deck's 700 cards and its four grades, Settings took most of the half second "Study now" waited on.
+ */
+type DayLoad = ((day: number) => number) & { lighter: number[]; scheduler: (retention?: number | null) => ReturnType<typeof fsrs> }
 const dueLoad = (): DayLoad => {
   const from = startOfDay()
   const counts = new Map<number, number>()
-  for (const { due_at } of database().prepare('select due_at from nuggets where due_at >= ? and suspended = 0 and archived_at is null').all(new Date(from).toISOString()) as { due_at: string }[]) {
-    const day = Math.round((startOfDay(0, new Date(due_at)) - from) / 86400000)
-    counts.set(day, (counts.get(day) ?? 0) + 1)
+  // Counted by your own calendar day in SQLite: a big deck has 20,000 cards ahead, and placing each one's day here took
+  // 6 ms of every grade.
+  for (const { day: on, n } of database().prepare("select date(due_at, 'localtime') as day, count(*) as n from nuggets where due_at >= ? and suspended = 0 and archived_at is null group by 1").all(new Date(from).toISOString()) as { day: string; n: number }[]) {
+    const [y, m, d] = on.split('-').map(Number)
+    const day = Math.round((new Date(y, m - 1, d).getTime() - from) / 86400000)
+    counts.set(day, (counts.get(day) ?? 0) + n)
   }
-  return (day) => counts.get(day) ?? 0
+  const made = new Map<number, ReturnType<typeof fsrs>>()
+  return Object.assign((day: number) => counts.get(day) ?? 0, {
+    lighter: settings().lighterDays,
+    scheduler: (retention?: number | null) => {
+      let one = made.get(retention || 0)
+      if (!one) made.set(retention || 0, (one = scheduler(retention)))
+      return one
+    }
+  })
 }
 
 /** Heavy days spread out: a card coming back in 3 days or more lands on the lightest day near its own, and off a lighter weekday if one is set. */
 const landed = (due: Date, load: DayLoad): Date => {
   const days = Math.round((startOfDay(0, due) - startOfDay()) / 86400000)
-  const { lighterDays } = settings()
-  const moved = balancedDay(days, load, (day) => lighterDays.includes(new Date(startOfDay(day)).getDay()))
+  const moved = balancedDay(days, load, (day) => load.lighter.includes(new Date(startOfDay(day)).getDay()))
   return moved === days ? due : new Date(due.getTime() + (moved - days) * 86400000)
 }
 
@@ -1108,7 +1122,7 @@ const landed = (due: Date, load: DayLoad): Date => {
  */
 const preview = (state: string | null, cap: (due: Date) => Date = (due) => due, retention?: number | null, load: DayLoad = dueLoad()): Record<number, string> => {
   const at = new Date()
-  const record = scheduler(retention).repeat(cardOf(state), at)
+  const record = load.scheduler(retention).repeat(cardOf(state), at)
   // Each grade later than the one under it (grade-days.ts): Good and Easy never both "in 24 hours".
   const days = gradesInOrder(Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, landed(record[grade as Grade].card.due, load)])), at)
   return Object.fromEntries([1, 2, 3, 4].map((grade) => [grade, cap(days[grade]).toISOString()]))
@@ -1474,11 +1488,21 @@ export function registerHaligtree(): void {
   db.exec('create index if not exists nuggets_by_capture on nuggets(capture_id); create index if not exists tasks_by_capture on tasks(origin_capture_id); create index if not exists captures_by_origin on captures(origin_id)')
   // Every list of gems counts each one's lapses and clues, and review counts
   // today's grades: without these each count read the whole log, 100 ms a list.
+  // A new book is given `archived_at` here as notes.ts gives it, since the index on what is due holds it and is made first.
+  column('nuggets', 'archived_at text')
   db.exec(`create index if not exists review_log_by_item on review_log(item_id);
     create index if not exists review_log_by_time on review_log(reviewed_at);
     create index if not exists glosses_by_item on glosses(item_id, created_at);
     create index if not exists hint_events_by_time on hint_events(shown_at);
-    create index if not exists review_log_by_item_time on review_log(item_id, reviewed_at, grade, first, ms)`)
+    create index if not exists review_log_by_item_time on review_log(item_id, reviewed_at, grade, first, ms);
+    create index if not exists nuggets_by_due on nuggets(due_at, suspended, archived_at);
+    create index if not exists nuggets_by_tier on nuggets(tier);
+    create index if not exists nuggets_by_pin on nuggets(pinned_at) where pinned_at is not null;
+    create index if not exists nuggets_by_remind on nuggets(remind_at) where remind_at is not null`)
+  // Above, the last four: what is due by when (Review's count, its new-card limit, the menu bar's next moment, a grade's
+  // days ahead), the gems, questions and goals of a book that is mostly cards, and its pins and reminders. Without them
+  // each read all 30,000 cards of a big deck, 9 to 15 ms each, several times for every grade (beside the count: 13 to
+  // 0.5 ms, next 11 to 0, a day's load 15 to 4, goals, pins and each list of gems 9 to 0).
   // Above: each card's reviews in order, with all the card browser, Known and lapses read, so those walk the index
   // and never sort or open the log (30,000 cards, 100,000 reviews: Known 112 to 73 ms, lapses 28 to 7, pace 45 to 22).
   db.exec('create table if not exists task_links (task_id text not null, item_id text not null, primary key (task_id, item_id))')
@@ -3550,9 +3574,6 @@ export function registerHaligtree(): void {
       return tagsIn(`${row.title ?? ''} ${words}`).some((tag) => tags.has(tag))
     }
   }
-  // Every card that asks, with its exam: read again only once the book is written to (3,000 cards' rows and words).
-  // Kept for the day too: an exam's dates are read against today.
-  let testedKept: { at: number; day: string; tested: { row: Record<string, unknown>; exam: Exam | null }[] } | null = null
   // The cards' own stamp: it moves with a write to a card (a row that asks), a review, a deck's rules, a thought on
   // a card or a setting, and with nothing else. Kept by triggers of this connection's own (temp: nothing is written
   // to the book's file). On the book's stamp, every note saved while typing read every card again at the menu bar's
@@ -3565,6 +3586,100 @@ export function registerHaligtree(): void {
   ] as const)
     db.exec(`create temp trigger if not exists card_stamp_${table}_${op} after ${op} on main.${table} when ${when} begin update card_stamp set n = n + 1; end`)
   const cardStamp = (): number => (db.prepare('select n from card_stamp').get() as { n: number }).n
+  // Every card that asks, read once and then kept row by row. A write to a card, to its reviews or to its thoughts
+  // marks that card (card_touched, by triggers of this connection's own), and only the cards marked are read again;
+  // a deck's rules or dates (tag_meta) mark them all. Read whole on every grade, 30,000 cards' rows and words held main
+  // for 300 ms three times over (the count, the menu bar, the shelf's buckets): the next card waited two seconds.
+  // Each card marked with the moment (a count, `card_seq`) it was last written, so every list kept of the cards (here,
+  // and the card browser's, `allCards`) reads again only the cards written since it was read. The count moves when a
+  // list is read, not with each write: an import writes 120,000 rows, and moving it with each made the import slower.
+  db.exec(`create temp table if not exists card_touched (id text primary key, at integer not null);
+    create index if not exists temp.card_touched_by_at on card_touched(at);
+    create temp table if not exists card_seq (n integer not null); insert into card_seq select 0 where not exists (select 1 from card_seq);
+    create temp table if not exists card_whole (n integer not null); insert into card_whole select 0 where not exists (select 1 from card_whole)`)
+  const TOUCH = 'insert or replace into card_touched'
+  for (const [table, op, when, id] of [
+    ['nuggets', 'insert', asks('new'), 'new.id'], ['nuggets', 'update', `${asks('old')} or ${asks('new')}`, 'new.id'], ['nuggets', 'delete', asks('old'), 'old.id'],
+    ...['review_log', 'glosses'].flatMap((table) => [['insert', 'new'], ['update', 'new'], ['delete', 'old']].map(([op, row]) => [table, op, '1', `${row}.item_id`]))
+  ] as const)
+    db.exec(`create temp trigger if not exists card_touched_${table}_${op} after ${op} on main.${table} when ${when} begin ${TOUCH} values (${id}, (select n from card_seq)); end`)
+  for (const op of ['insert', 'update', 'delete']) db.exec(`create temp trigger if not exists card_whole_tag_meta_${op} after ${op} on main.tag_meta begin update card_whole set n = n + 1; end`)
+  // A card kept from a page shows the page's address and name, read off its capture.
+  db.exec(`create temp trigger if not exists card_touched_captures after update of page_url, window_title on main.captures
+    begin ${TOUCH} select id, (select n from card_seq) from nuggets where capture_id = new.id and coalesce(prompt, '') != ''; end`)
+  // A card as kept: its row, and what every count reads of it on every card, as fields of its own (a row from SQLite is
+  // slow to read field by field: going through 30,000 of them took 20 ms a count). What it was worked out to be (its
+  // exam and its tag's rule, for the day `seen`; its tags; its schedule) is kept with it until it is read again.
+  type CardKept = {
+    row: Record<string, unknown>; id: string; state: string | null; dueAt: string | null; createdAt: string; off: boolean; superseded: boolean; shared: boolean
+    seen: string | null; exam: Exam | null; rule: 'paused' | 'maintaining' | null; tags: string[] | null; card: Card | null | undefined
+    lapses: number | null; last: number | null
+  }
+  const keepCard = (row: Record<string, unknown>): CardKept => ({
+    row, id: String(row.id), state: (row.state as string | null) ?? null, dueAt: (row.dueAt as string | null) ?? null, createdAt: String(row.createdAt ?? ''),
+    off: !!row.suspended || !!row.archivedAt, superseded: !!row.supersededBy,
+    // From a shared deck (Anki) or the example deck: kept in the deck's own order, never shuffled in with yours.
+    shared: String(row.origin ?? '').startsWith('anki:') || String(row.body ?? '').endsWith(`#${EXAMPLE_TAG}"`),
+    seen: null, exam: null, rule: null, tags: null, card: undefined, lapses: null, last: null
+  })
+  let cardsRead: { whole: number; at: number; rows: Map<string, CardKept> } | null = null
+  /**
+   * The cards written since `at` (a moment of card_seq, from an earlier read), and the moment for the next read: the
+   * count moves on (quietly, as no list shows it), so every write after this one is marked later than it.
+   */
+  const touchedSince = (at: number): { ids: string[]; now: number } => {
+    const ids = (db.prepare('select id from card_touched where at >= ?').all(at) as { id: string }[]).map((one) => one.id)
+    const now = quietly(() => (db.prepare('update card_seq set n = n + 1 returning n').get() as { n: number }).n)
+    return { ids, now }
+  }
+  // Only what deciding which cards come reads: a card's name as lists show it, its misses and its thoughts are read for
+  // the cards put up (`shownRows`). Read with all of that, every card of a 30,000-card deck took 300 ms; this, 60.
+  const CARD_ROW = `select id, title, prompt, body, state, due_at as dueAt, created_at as createdAt, suspended, archived_at as archivedAt,
+      superseded_by as supersededBy, source as origin, line_of as lineOf, starred_at as starredAt
+    from nuggets where coalesce(prompt, '') != ''`
+  const CARD_SHOWN = `select ${ITEM}, body, state, source as origin,
+      (select grade from review_log where item_id = nuggets.id order by reviewed_at desc limit 1) as last,
+      (select body from glosses where item_id = nuggets.id and author = 'user' order by created_at desc limit 1) as gloss
+    from nuggets where id in (select value from json_each(?))`
+  /** The cards to put up, each read whole as a card is shown, in the order given. */
+  const shownRows = (rows: Record<string, unknown>[]): Record<string, unknown>[] => {
+    const whole = new Map((db.prepare(CARD_SHOWN).all(JSON.stringify(rows.map((row) => row.id))) as Record<string, unknown>[]).map((row) => [String(row.id), row]))
+    return rows.map((row) => whole.get(String(row.id)) ?? row)
+  }
+  /** Each card's misses after it was learnt and its last grade, for the practice rounds: read for the cards that lack them. */
+  const missesOf = (cards: CardKept[]): void => {
+    const need = cards.filter((kept) => kept.lapses === null)
+    if (!need.length) return
+    // Many: one pass over the log for every card (the last grade is the one beside each card's newest review).
+    const many = need.length > 200
+    const lapses = many ? new Map((db.prepare('select item_id as id, count(*) n from review_log where grade = 1 and first = 0 group by item_id').all() as { id: string; n: number }[]).map((row) => [row.id, row.n])) : null
+    const last = many ? new Map((db.prepare('select item_id as id, grade, max(reviewed_at) from review_log group by item_id').all() as { id: string; grade: number }[]).map((row) => [row.id, row.grade])) : null
+    const lapsesOf = db.prepare('select count(*) n from review_log where item_id = ? and grade = 1 and first = 0')
+    const lastOf = db.prepare('select grade from review_log where item_id = ? order by reviewed_at desc limit 1')
+    for (const kept of need) {
+      kept.lapses = lapses ? lapses.get(kept.id) ?? 0 : (lapsesOf.get(kept.id) as { n: number }).n
+      kept.last = last ? last.get(kept.id) ?? null : ((lastOf.get(kept.id) as { grade: number } | undefined)?.grade ?? null)
+    }
+  }
+  const cardRows = (): Map<string, CardKept> => {
+    const whole = (db.prepare('select n from card_whole').get() as { n: number }).n
+    const { ids: touched, now: at } = touchedSince(cardsRead?.at ?? Infinity)
+    // Many at once (an import, a deck reset) reads them all in one go: one read beats thousands of single ones.
+    if (!cardsRead || cardsRead.whole !== whole || touched.length > 2000) {
+      cardsRead = { whole, at, rows: new Map((db.prepare(CARD_ROW).all() as Record<string, unknown>[]).map((row) => [String(row.id), keepCard(row)])) }
+      return cardsRead.rows
+    }
+    cardsRead.at = at
+    const one = db.prepare(`${CARD_ROW} and id = ?`)
+    for (const id of touched) {
+      const row = one.get(id) as Record<string, unknown> | undefined
+      if (row) cardsRead.rows.set(id, keepCard(row))
+      else cardsRead.rows.delete(id)
+    }
+    return cardsRead.rows
+  }
+  /** A kept card's tags, from its name, question and answer: worked out once for each card read. */
+  const tagsOfCard = (kept: CardKept): string[] => (kept.tags ??= tagsIn(`${kept.row.title ?? ''} ${kept.row.prompt ?? ''} ${plain(JSON.parse((kept.row.body as string) ?? 'null'))}`))
   // Today's cards in Review's order, without the four grades' days each one shows (worked out only for Review's own
   // queue): Home, the menu bar's count and the Feed want which cards and how many, and working the days out for
   // every card due took most of 150 to 300 ms of main a time on a big book.
@@ -3580,17 +3695,19 @@ export function registerHaligtree(): void {
     const tagRule = tagRules()
     // Everything tested, so a card with an exam ahead can be called in for the
     // last look even when its own schedule would wait past the date.
-    const stamp = cardStamp()
-    const tested = testedKept?.at === stamp && testedKept.day === dayKey() ? testedKept.tested : (testedKept = { at: stamp, day: dayKey(), tested: (db
-      .prepare(`select ${ITEM}, body, state, source as origin, (select body from glosses where item_id = nuggets.id and author = 'user' order by created_at desc limit 1) as gloss
-        from nuggets where coalesce(prompt, '') != '' and suspended = 0 and archived_at is null`)
-      .all() as Record<string, unknown>[])
-      .map((row) => ({ row, exam: exam(row) }))
+    // A card's exam and its tag's rule are worked out once a day for each card read (an exam's dates are read against today).
+    const day = dayKey()
+    const tested: CardKept[] = []
+    for (const kept of cardRows().values()) {
+      if (kept.off) continue
+      if (kept.seen !== day) {
+        kept.seen = day
+        kept.exam = exam(kept.row)
+        kept.rule = tagRule(kept.row)
+      }
       // A paused tag's cards wait; a maintained tag's keep coming, but no new ones start.
-      .filter((one) => {
-        const rule = tagRule(one.row)
-        return rule !== 'paused' && (!!one.row.state || rule !== 'maintaining')
-      }) }).tested
+      if (kept.rule !== 'paused' && (!!kept.state || kept.rule !== 'maintaining')) tested.push(kept)
+    }
     const swept = ({ row, exam }: { row: Record<string, unknown>; exam: Exam | null }): boolean => {
       if (!exam || Date.now() < exam.sweep) return false
       const last = cardOf(row.state as string).last_review
@@ -3600,9 +3717,11 @@ export function registerHaligtree(): void {
       return (!last || last.getTime() < exam.sweep) && (due <= Date.now() || due > startOfDay(1, exam.day))
     }
     const nearest = (a: { exam: Exam | null }, b: { exam: Exam | null }): number => (a.exam?.day ?? Infinity) - (b.exam?.day ?? Infinity)
+    // Now, read once: asked again for each of 30,000 cards it was a tenth of the count's time.
+    const at = now()
     const due = tested
-      .filter((one) => one.row.state && (String(one.row.dueAt) <= now() || swept(one)))
-      .map((one) => ({ ...one, recall: risk.get_retrievability(cardOf(one.row.state as string), new Date(), false) }))
+      .filter((one) => one.state && ((one.dueAt !== null && one.dueAt <= at) || swept(one)))
+      .map((one) => ({ ...one, recall: risk.get_retrievability(one.card ??= cardOf(one.state), new Date(), false) }))
       // Nearest exam first, then most at risk.
       .sort((a, b) => nearest(a, b) || a.recall - b.recall)
     // Cards with an exam ahead are not held back by the daily limit: the date is.
@@ -3611,7 +3730,7 @@ export function registerHaligtree(): void {
     const otherDue = due.filter((one) => !one.exam).slice(0, Math.max(0, room - examDue.length))
     // New cards with an exam are paced: an even share a day of what is unseen,
     // so all of it has been met before the last few days' sweep.
-    const unseen = tested.filter((one) => !one.row.state && (!one.row.dueAt || String(one.row.dueAt) <= now())).sort((a, b) => nearest(a, b) || String(a.row.createdAt).localeCompare(String(b.row.createdAt)))
+    const unseen = tested.filter((one) => !one.state && (!one.dueAt || one.dueAt <= at)).sort((a, b) => nearest(a, b) || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0))
     const metToday = new Set((db.prepare('select item_id from review_log where first = 1 and reviewed_at >= ?').all(today) as { item_id: string }[]).map((row) => row.item_id))
     const examFresh = examDates().flatMap(({ tag }) => {
       const mine = unseen.filter((one) => one.exam?.tag === tag)
@@ -3624,7 +3743,7 @@ export function registerHaligtree(): void {
     // Your own cards first: a big imported deck never holds back the ones
     // you wrote from today's reading.
     // The example deck keeps its order too: it teaches, one idea leading to the next.
-    const shared = (one: { row: Record<string, unknown> }): boolean => String(one.row.origin ?? '').startsWith('anki:') || String(one.row.body ?? '').endsWith(`#${EXAMPLE_TAG}"`)
+    const shared = (one: CardKept): boolean => one.shared
     // Yours shuffled, siblings apart; an imported deck keeps its own order (a frequency list stays in frequency order).
     const shuffled = shuffleNew(unseen.filter((one) => !one.exam && !shared(one)).map((one) => ({ ...one, id: String(one.row.id), group: (one.row.lineOf as string | null) ?? null })), dayKey())
     // A card written today leads them: what you just wrote down is what you came to study, so older new cards wait first.
@@ -3653,9 +3772,12 @@ export function registerHaligtree(): void {
     const rate = retentionOf()
     const load = dueLoad()
     // `first`: never studied, one of the day's new cards: how many today brings is counted from these, never by a second rule.
-    return dueInOrder().map(({ row, exam }) => ({
-      ...body(row), state: undefined, first: !row.state, exam: exam?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam), rate(row), load)
-    }))
+    const queue = dueInOrder()
+    const rows = shownRows(queue.map(({ row }) => row))
+    return queue.map(({ exam }, at) => {
+      const row = rows[at]
+      return { ...body(row), state: undefined, first: !row.state, exam: exam?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam), rate(row), load) }
+    })
   }
   // How many cards wait, worked out again only when it can have changed: a write to the book (a review, a card, a
   // setting), a new day, or the next card's moment come. Worked out whole each time (every card's words read for its
@@ -3684,11 +3806,9 @@ export function registerHaligtree(): void {
   // Bury: not today. The timing is wrong, the item is fine, and the schedule is
   // left as it was; it is simply back tomorrow.
   handle('review:bury', (id: string) => {
-    const listed = cardsCurrent()
     keepForUndo(id, null)
     const tomorrow = new Date(startOfDay(1)).toISOString()
     const result = db.prepare('update nuggets set due_at = ? where id = ?').run(tomorrow, id)
-    cardsTouched([id], listed)
     return write(result)
   })
   // The last grade or Not today, kept so ⌘Z in Review can take it back: one
@@ -3703,10 +3823,8 @@ export function registerHaligtree(): void {
     const was = lastGrade
     if (!was || was.id !== id) return false
     lastGrade = null
-    const listed = cardsCurrent()
     db.prepare('update nuggets set state = ?, due_at = ?, edited_since_review = ? where id = ?').run(was.state, was.due, was.edited, id)
     if (was.log !== null) db.prepare('delete from review_log where rowid = ?').run(was.log)
-    cardsTouched([id], listed)
     return write(true)
   })
   // The same cards a session would start with, exam sweep and limits included.
@@ -3720,7 +3838,6 @@ export function registerHaligtree(): void {
   // Only a graded review moves a schedule: not opening, not searching.
   // Hints taken before the answer (Review's "Give me a hint") bring it back sooner (study-ai.ts hintedTimes); the log keeps your own grade and the hints.
   handle('review:grade', (id: string, grade: Grade, ms: number, hints = 0, shown?: string | null) => {
-    const listed = cardsCurrent()
     const row = db.prepare(`select ${ITEM}, body, state from nuggets where id = ?`).get(id) as Record<string, unknown> & { state: string | null }
     const before = db.prepare('select state, due_at, edited_since_review from nuggets where id = ?').get(id) as { state: string | null; due_at: string | null; edited_since_review: number }
     const { card } = scheduler(retentionOf()(row)).next(cardOf(row.state), new Date(), grade)
@@ -3739,7 +3856,6 @@ export function registerHaligtree(): void {
     const example = String(row.body ?? '').endsWith(`#${EXAMPLE_TAG}"`)
     const logged = example ? null : db.prepare('insert into review_log (item_id, grade, reviewed_at, ms, first, hints) values (?, ?, ?, ?, ?, ?)').run(id, grade, now(), ms, row.state ? 0 : 1, hints)
     keepForUndo(id, logged?.lastInsertRowid ?? null, before)
-    cardsTouched([id], listed)
     return write(due.toISOString())
   })
   // A card's own past: each review, its grade, and when it is next due.
@@ -3835,15 +3951,45 @@ export function registerHaligtree(): void {
   // Known: remembered across a gap of 15 days or more (as Stats counts it), now and a month ago. Remembered
   // today: cards seen before, graded anything but Again. Best: the most remembered on any earlier day, and
   // how many days there were to beat, so a record is only called one when there was a real past to set it against.
-  const pastRemembered = pastKept((today) => db.prepare("select date(reviewed_at, 'localtime') day, count(distinct case when first = 0 and grade > 1 then item_id end) n from review_log where reviewed_at < ? group by day").all(today) as { day: string; n: number }[])
-  handle('review:grown', () => {
-    const proofs = (db.prepare(`select min(reviewed_at) at from (select item_id, reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log)
-      where grade > 1 and gap >= 15 and item_id in (select id from nuggets where coalesce(prompt, '') != '' and coalesce(body, '') not like '%#${EXAMPLE_TAG}"' and archived_at is null and binned_at is null) group by item_id`).all() as { at: string }[])
-      .map((row) => Date.parse(row.at))
+  // How many were remembered on each day before today, read on the reading thread (book-cards.ts) once a day and again
+  // only when a review before today changes: on main, the first end of a session after launch held it 140 ms for this.
+  let pastBest: { key: string; value: Promise<{ day: string; n: number }[]> } | null = null
+  const pastRemembered = (today: string): Promise<{ day: string; n: number }[]> => {
+    const key = `${dayKey()} ${(db.prepare('select count(*) n from review_log where reviewed_at < ?').get(today) as { n: number }).n}`
+    if (pastBest?.key !== key) pastBest = { key, value: askReader('grown:days', [today]) }
+    return pastBest.value
+  }
+  // Each card's proof: the first time it was remembered across 15 days or more, kept by card. Only the cards written since
+  // (a grade, an undo, a reset, a card put away: card_touched) are read again: read whole, every review the book holds
+  // was gone through each time the end of a session showed (100,000 reviews: 100 to 170 ms of main). The whole read is
+  // the reading thread's (book-cards.ts); a card written while it is read is marked after `at`, and read again here.
+  let proofsKept: { at: number; of: Map<string, number> } | null = null
+  let proofsReading: Promise<void> | null = null
+  const provenAt = async (): Promise<number[]> => {
+    const { ids, now: at } = touchedSince(proofsKept?.at ?? Infinity)
+    if (!proofsKept || ids.length > 2000) {
+      proofsReading ??= askReader('grown:proofs', []).then((rows) => {
+        proofsKept = { at, of: new Map(rows.map((row) => [row.id, Date.parse(row.at)])) }
+      }).finally(() => (proofsReading = null))
+      await proofsReading
+    } else if (ids.length) {
+      const one = db.prepare(`select min(reviewed_at) at from (select reviewed_at, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (order by reviewed_at)) gap from review_log where item_id = ?)
+        where grade > 1 and gap >= 15 and exists (select 1 from nuggets where id = ? and ${ASKED_CARD})`)
+      for (const id of ids) {
+        const found = (one.get(id, id) as { at: string | null } | undefined)?.at
+        if (found) proofsKept.of.set(id, Date.parse(found))
+        else proofsKept.of.delete(id)
+      }
+      proofsKept.at = at
+    }
+    return [...(proofsKept?.of.values() ?? [])]
+  }
+  handle('review:grown', async () => {
+    const proofs = await provenAt()
     const monthAgo = startOfDay(-29)
     const today = new Date(startOfDay(0)).toISOString()
     const remembered = (db.prepare('select count(distinct item_id) n from review_log where first = 0 and grade > 1 and reviewed_at >= ?').get(today) as { n: number }).n
-    const before = pastRemembered(today)
+    const before = await pastRemembered(today)
     return {
       known: proofs.length,
       knownMonthAgo: proofs.filter((at) => at < monthAgo).length,
@@ -4023,59 +4169,33 @@ export function registerHaligtree(): void {
 
   // --- the card browser: every card, with what it is filtered and sorted by
   // --- the card browser: every card, with what it is filtered and sorted by
-  type CardRead = { id: string; prompt: string; title: string | null; body: string | null; state: string | null; dueAt: string | null; createdAt: string; suspended: number; medium: string | null; passage: string | null; deck: string | null; lineOf: string | null; fields: string | null }
-  const CARD_READ = `select id, prompt, title, body, state, due_at as dueAt, created_at as createdAt, suspended, medium, passage, deck, line_of as lineOf, fields from nuggets
-      where coalesce(prompt, '') != '' and archived_at is null and binned_at is null and superseded_by is null`
-  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-  const cardOfRow = (row: CardRead, known: boolean, seconds: number | null, lapses: number) => {
-    // The first picture on the card, for its face in the grid.
-    const picture = /!\[[^\]]*\]\(([^)\s]+)\)|"src":"([^"]+)"/.exec(`${row.prompt} ${withoutStickers(row.body ?? '')}`)
-    // Where it was made: a page of a PDF, a line of a note, a shared deck, or typed.
-    const made = row.deck ? 'deck' : /haligtree:\/\/pdf|"pdf"/.test(row.body ?? '') || /^p\. ?\d/.test(row.passage ?? '') ? 'pdf' : row.lineOf ? 'line' : 'typed'
-    // As words: a snip's picture and its "Title, p. N" link read as what they are, never as Markdown.
-    const answer = cardWords(row.body ?? 'null')
-    const pictured = /!\[[^\]]*\]\(|"type":"image"/.test(row.body ?? '')
-    const card = row.state ? (JSON.parse(row.state) as { difficulty?: number; reps?: number; state?: number }) : null
-    return {
-      id: row.id, prompt: row.prompt, title: row.title ?? '', answer: `${pictured ? 'Picture · ' : ''}${answer.replace(/\s+/g, ' ').trim()}`.replace(/ · $/, '').slice(0, 240),
-      tags: tagsIn(`${row.title ?? ''} ${row.prompt} ${answer}`), dueAt: row.dueAt, createdAt: row.createdAt, paused: !!row.suspended,
-      // How hard it has been, 1 to 10 (FSRS's difficulty); a card never reviewed has none yet.
-      difficulty: card?.difficulty ?? null, reviews: card?.reps ?? 0,
-      // Where it stands, in the words Anki users know: new, still being learnt (or relearnt after a miss), or learnt.
-      stage: !card ? 'new' : card.state === 1 || card.state === 3 ? 'learning' : 'learnt',
-      known, things: thingsIn(answer), seconds,
-      lapses, leech: lapses >= LEECH_AT,
-      // The book or video it came from, and where in it ("p. 3", "12:40").
-      source: row.deck || row.medium || '', at: row.deck ? '' : row.passage ?? '', made, picture: picture ? picture[1] ?? picture[2] : null,
-      // A card made by covering a picture: its picture and covers, so the list and the grid show it as Study does.
-      occlusion: occlusionOf(row.fields)
-    }
-  }
-  type CardListed = ReturnType<typeof cardOfRow>
   // Kept until the book is written to or a new day comes, as keptTill keeps; a write that touched a few cards (a
   // grade, Not today, a pause) reads only those cards again (`cardsTouched`), so grading in Review never reads the
   // whole log again (30,000 cards and 100,000 reviews: about 300 ms a time, every grade).
   let cardsKept: { at: number; day: string; list: CardListed[]; place: Map<string, number> } | null = null
-  const cardsCurrent = (): boolean => cardsKept?.at === bookStamp() && cardsKept.day === dayKey()
-  const allCards = (): CardListed[] => {
-    if (cardsCurrent()) return cardsKept!.list
-    // Known (remembered across 15 days or more) and the seconds a card takes, each review counted as 60 at most.
-    const known = new Set((db.prepare(`select distinct item_id as id from (select item_id, grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (partition by item_id order by reviewed_at)) gap from review_log) where grade > 1 and gap >= 15`).all() as { id: string }[]).map((row) => row.id))
-    const pace = new Map((db.prepare('select item_id as id, avg(min(ms, 60000)) ms, count(ms) n from review_log where ms is not null group by item_id').all() as { id: string; ms: number; n: number }[]).filter((row) => row.n >= 2).map((row) => [row.id, Math.round(row.ms / 1000)]))
-    // Forgotten after being learnt: each Again on a card seen before.
-    const lapses = new Map((db.prepare('select item_id as id, count(*) n from review_log where grade = 1 and first = 0 group by item_id').all() as { id: string; n: number }[]).map((row) => [row.id, row.n]))
-    const list = (db.prepare(CARD_READ).all() as CardRead[]).map((row) => cardOfRow(row, known.has(row.id), pace.get(row.id) ?? null, lapses.get(row.id) ?? 0))
-    cardsKept = { at: bookStamp(), day: dayKey(), list, place: new Map(list.map((one, at) => [one.id, at])) }
-    return list
+  // The whole list being read on the reading thread, for every ask that comes while it is read.
+  let cardsReading: Promise<CardListed[]> | null = null
+  const allCards = async (): Promise<CardListed[]> => {
+    // Only the cards written since it was read are read again (a grade, Not today, a pause, a tag): every grade read the
+    // whole list again, and so did any note saved while it was open (30,000 cards: 500 ms). A thousand at once, or a new
+    // day, reads it whole.
+    const { ids, now: at } = touchedSince(cardsKept?.at ?? Infinity)
+    if (cardsKept && cardsKept.day === dayKey() && ids.length <= 2000) {
+      cardsTouched(cardsKept, ids)
+      cardsKept.at = at
+      return cardsKept.list
+    }
+    // Read whole on the reading thread (book-cards.ts): on main, the first open of the card browser after an import held
+    // the app 500 ms. A card written while it is read is marked after `at`, so the next ask reads it again here.
+    cardsReading ??= askReader('cards:all', []).then((list) => {
+      cardsKept = { at, day: dayKey(), list, place: new Map(list.map((one, n) => [one.id, n])) }
+      return list
+    }).finally(() => (cardsReading = null))
+    return cardsReading
   }
-  /**
-   * After a write that touched only `ids`, made while the browser's list was current (`wasCurrent`, read before the
-   * write): those cards alone are read again, by the log's per-card index, and the list stays current. More than a
-   * couple of hundred cards, or a list already out of date, is left to be read whole when next asked.
-   */
-  const cardsTouched = (ids: string[], wasCurrent: boolean): void => {
-    if (!wasCurrent || !cardsKept || ids.length > 200) return
-    const kept = cardsKept
+  /** The cards written since the list was read, read again alone, by the log's per-card index. */
+  const cardsTouched = (kept: NonNullable<typeof cardsKept>, ids: string[]): void => {
+    if (!ids.length) return
     const one = db.prepare(`${CARD_READ} and id = ?`)
     const knownOf = db.prepare('select count(*) n from (select grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (order by reviewed_at)) gap from review_log where item_id = ?) where grade > 1 and gap >= 15')
     const paceOf = db.prepare('select avg(min(ms, 60000)) ms, count(ms) n from review_log where item_id = ? and ms is not null')
@@ -4094,7 +4214,6 @@ export function registerHaligtree(): void {
       else kept.list[at] = card
     }
     if (gone) kept.place = new Map(kept.list.map((card, at) => [card.id, at]))
-    kept.at = bookStamp()
   }
   handle('cards:all', () => allCards())
   // A tag put on, or taken off, several cards at once: in the answer's words, where a card's tags live.
@@ -4110,7 +4229,6 @@ export function registerHaligtree(): void {
     const read = db.prepare('select body, prompt, title from nuggets where id = ?')
     const save = db.prepare('update nuggets set body = ?, updated_at = ? where id = ?')
     const at = now()
-    const listed = cardsCurrent()
     atomically(() => { for (const id of ids ?? []) {
       const row = read.get(id) as { body: string | null; prompt: string | null; title: string | null } | undefined
       if (!row) continue
@@ -4125,46 +4243,39 @@ export function registerHaligtree(): void {
       before.push({ id, body: row.body })
       save.run(JSON.stringify(next), at, id)
     } })
-    cardsTouched(before.map((one) => one.id), listed)
     return write(before)
   })
   handle('cards:retag:undo', (before: { id: string; body: string | null }[]) => {
     const save = db.prepare('update nuggets set body = ?, updated_at = ? where id = ?')
     const at = now()
-    const listed = cardsCurrent()
     atomically(() => { for (const one of before ?? []) save.run(one.body, at, one.id) })
-    cardsTouched((before ?? []).map((one) => one.id), listed)
     return write(true)
   })
   // Progress forgotten: back to a new card, asked as new. What it was is handed back, for Undo.
   handle('cards:reset', (ids: string[]) => {
     const read = db.prepare('select id, state, due_at as dueAt from nuggets where id = ?')
     const reset = db.prepare('update nuggets set state = null, due_at = null where id = ?')
-    const listed = cardsCurrent()
     const before = atomically(() => (ids ?? []).flatMap((id) => {
       const one = read.get(id) as { id: string; state: string | null; dueAt: string | null } | undefined
       if (one) reset.run(one.id)
       return one ? [one] : []
     }))
-    cardsTouched(before.map((one) => one.id), listed)
     return write(before)
   })
   handle('cards:reset:undo', (before: { id: string; state: string | null; dueAt: string | null }[]) => {
     const put = db.prepare('update nuggets set state = ?, due_at = ? where id = ?')
-    const listed = cardsCurrent()
     atomically(() => { for (const one of before ?? []) put.run(one.state, one.dueAt, one.id) })
-    cardsTouched((before ?? []).map((one) => one.id), listed)
     return write(true)
   })
   // Several paused or brought back at once: one statement, one transaction ("Pause" on 30,000 cards took 13 s one by one).
   handle('cards:pause', (ids: string[], on: boolean) => {
     const pause = db.prepare('update nuggets set suspended = ? where id = ?')
-    const listed = cardsCurrent()
+    const listed = !!cardsKept && !touchedSince(cardsKept.at).ids.length
     atomically(() => { for (const id of ids ?? []) pause.run(on ? 1 : 0, id) })
     // Only "paused" moved: the list's rows say so in place, whatever the number.
     if (listed && cardsKept) {
       for (const id of ids ?? []) { const at = cardsKept.place.get(id); if (at !== undefined) cardsKept.list[at] = { ...cardsKept.list[at], paused: on } }
-      cardsKept.at = bookStamp()
+      cardsKept.at = touchedSince(Infinity).now
     }
     return write(true)
   })
@@ -4241,10 +4352,13 @@ export function registerHaligtree(): void {
     write(db.prepare(`update nuggets set tier = ? where (deck = ? or deck like ? || '::%') and tier in ('deck', 'nugget')`).run(on ? 'nugget' : 'deck', deck, deck).changes))
 
   // --- the tags on cards in Review, for ⌘K's "Study #tag"
+  // Read off the kept cards: Home asks again after every write, and every grade is one (30,000 cards' words: 110 ms).
   handle('cards:tags', () => {
     const count = new Map<string, number>()
-    for (const row of db.prepare(`select title, prompt, body from nuggets where coalesce(prompt, '') != '' and suspended = 0 and archived_at is null and superseded_by is null`).all() as { title: string | null; prompt: string; body: string | null }[])
-      for (const tag of tagsIn(`${row.title ?? ''} ${row.prompt} ${plain(JSON.parse(row.body ?? 'null'))}`)) count.set(tag, (count.get(tag) ?? 0) + 1)
+    for (const kept of cardRows().values()) {
+      if (kept.off || kept.superseded) continue
+      for (const tag of tagsOfCard(kept)) count.set(tag, (count.get(tag) ?? 0) + 1)
+    }
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag)
   })
 
@@ -4270,18 +4384,23 @@ export function registerHaligtree(): void {
   // --- practice by focus: a short extra round of one kind of card, drawn
   // from all your gems, on top of the day's queue. Only a grade moves a
   // schedule: opening a round, or skipping a card in it, leaves every due date alone.
-  const practice = (): { row: Record<string, unknown>; bucket: Bucket; recall: number; since: number }[] => {
+  const practice = (only?: Set<string>): { row: Record<string, unknown>; bucket: Bucket; recall: number; since: number; lapses: number }[] => {
     const { retention } = settings()
     const risk = scheduler()
-    const rows = db.prepare(`select ${ITEM}, body, state, source as origin, (select grade from review_log where item_id = nuggets.id order by reviewed_at desc limit 1) as last,
-        (select body from glosses where item_id = nuggets.id and author = 'user' order by created_at desc limit 1) as gloss
-      from nuggets where coalesce(prompt, '') != '' and suspended = 0 and archived_at is null and superseded_by is null`).all() as Record<string, unknown>[]
-    return rows.map((row) => {
-      const card = row.state ? cardOf(row.state as string) : null
-      const recall = card ? risk.get_retrievability(card, new Date(), false) : 0
-      const since = card?.last_review ? (Date.now() - card.last_review.getTime()) / 86400000 : Infinity
-      return { row, recall, since, bucket: bucketOf({ seen: !!card, last: (row.last as number | null) ?? null, lapses: Number(row.lapses), recall, daysSince: since }, retention) }
-    })
+    const at = new Date()
+    const out: { row: Record<string, unknown>; bucket: Bucket; recall: number; since: number; lapses: number }[] = []
+    const cards = [...cardRows().values()].filter((kept) => !kept.off && !kept.superseded && (!only || only.has(kept.id)))
+    missesOf(cards)
+    for (const kept of cards) {
+      const { row } = kept
+      // Its schedule as the scheduler reads it, kept with the card: read out of its words for every card each time, it was a fifth of the count.
+      const card = kept.card === undefined ? (kept.card = kept.state ? cardOf(kept.state) : null) : kept.card
+      const recall = card ? risk.get_retrievability(card, at, false) : 0
+      const since = card?.last_review ? (at.getTime() - card.last_review.getTime()) / 86400000 : Infinity
+      const lapses = kept.lapses ?? 0
+      out.push({ row, recall, since, lapses, bucket: bucketOf({ seen: !!card, last: kept.last, lapses, recall, daysSince: since }, retention) })
+    }
+    return out
   }
   handle('review:buckets', () => {
     const counts: Record<Bucket | 'starred', number> = { weak: 0, learning: 0, old: 0, fresh: 0, new: 0, starred: 0 }
@@ -4295,7 +4414,7 @@ export function registerHaligtree(): void {
   // Each round's order: the most missed, the least sure, the longest
   // untouched, the least sure of the known, the oldest new.
   const ROUND_ORDER: Record<Bucket, (a: Practised, b: Practised) => number> = {
-    weak: (a, b) => Number(b.row.lapses) - Number(a.row.lapses) || a.recall - b.recall,
+    weak: (a, b) => b.lapses - a.lapses || a.recall - b.recall,
     learning: (a, b) => a.recall - b.recall,
     old: (a, b) => b.since - a.since,
     fresh: (a, b) => a.recall - b.recall,
@@ -4314,18 +4433,19 @@ export function registerHaligtree(): void {
       const alias = new Map((db.prepare('select tag, alias_of from tag_meta where alias_of is not null').all() as { tag: string; alias_of: string }[]).map((row) => [row.tag, row.alias_of]))
       const under = (one: string): boolean => (alias.get(one) ?? one) === tag || one.startsWith(`${tag}-`)
       const due = (one: Practised): number => (one.row.dueAt && Date.parse(String(one.row.dueAt)) <= Date.now() ? Date.parse(String(one.row.dueAt)) : Infinity)
+      // The deck's cards by their kept tags: read off every card's words each time, a deep deck took over a second to open.
+      const mine = new Set([...cardRows()].filter(([, kept]) => tagsOfCard(kept).some(under)).map(([id]) => id))
       // One card of a note in a round too: a both-ways pair never asks itself back.
-      return burySiblings(practice()
-        .filter((one) => tagsIn(`${one.row.title ?? ''} ${one.row.prompt ?? ''} ${plain(JSON.parse((one.row.body as string) ?? 'null'))}`).some(under))
+      return shownRows(burySiblings(practice(mine)
         .sort((a, b) => due(a) - due(b) || a.recall - b.recall), (one) => siblingsOf(one.row.origin as string | null), new Set())
-        .slice(0, TAG_ROUND)
-        .map(({ row }) => ({ ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row), load) }))
+        .slice(0, TAG_ROUND).map(({ row }) => row))
+        .map((row) => ({ ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row), load) }))
     }
     if (bucket !== 'starred' && !ROUND_ORDER[bucket as Bucket]) return []
     const mine = bucket === 'starred'
       ? practice().filter((one) => one.row.starredAt).sort((a, b) => String(b.row.starredAt).localeCompare(String(a.row.starredAt)))
       : practice().filter((one) => one.bucket === bucket).sort(ROUND_ORDER[bucket as Bucket])
-    return burySiblings(mine, (one) => siblingsOf(one.row.origin as string | null), new Set()).slice(0, ROUND).map(({ row }) => ({
+    return shownRows(burySiblings(mine, (one) => siblingsOf(one.row.origin as string | null), new Set()).slice(0, ROUND).map(({ row }) => row)).map((row) => ({
       ...body(row), state: undefined, exam: exam(row)?.tag ?? null, intervals: preview(row.state as string | null, (when) => capped(when, exam(row)), retentionOf()(row), load)
     }))
   })

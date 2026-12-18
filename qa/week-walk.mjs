@@ -735,7 +735,9 @@ try {
     }
     await wait(1200)
     const left = await drawn()
-    await h.locator('[data-cal-today]').first().click(); await wait(1500)
+    // “Today” is pressed when it can be: ⌃W now closes the split with its tab, and the month left is this one, its “Today” at rest.
+    const todayButton = h.locator('[data-cal-today]').first()
+    if (await todayButton.isEnabled().catch(() => false)) { await todayButton.click(); await wait(1500) }
     const today = await drawn()
     check('Calendar › Month, the side closed: the one left draws its weeks, and again after “Today”',
       left.length === 1 && left[0].run && left[0].days >= 28 && today.length === 1 && today[0].days >= 28, JSON.stringify({ left, today }))
@@ -1078,7 +1080,7 @@ try {
     })
     check('Journal › Day: the page wheeled away with the "/" menu open, its preview card never stands alone in the window', !alone.peek || alone.menu, JSON.stringify(alone))
     for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, -500); await wait(150) }
-    await h.keyboard.press('Escape'); await wait(300)
+    await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Backspace'); await wait(200)
     await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
     await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
     await h.keyboard.type('### hey jude'); await wait(300)

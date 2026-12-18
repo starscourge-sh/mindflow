@@ -101,6 +101,11 @@ try {
     const inSight = n("select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null) + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question'))")
     await check('the reader card’s stamp counts only the notes still in sight', said === inSight && after !== stampBefore, `before "${stampBefore}", after "${after}", in sight ${inSight}`)
   }
+  // The example book's notes carry their #tags on their last line, as every note made now does: written into their
+  // names, the Inbox's once-a-book sweep moved 65 the first time it opened and said "Tags moved from 65 notes' names",
+  // a notice a first-timer reads as something they did (18 Dec). Asked as the Inbox asks it.
+  const moved = await h.evaluate(() => window.api.captures.tagsMoved()).catch((error) => ({ error: String(error) }))
+  await check('the Inbox has no "Tags moved" notice: no example note held a #tag in its name', moved === null, JSON.stringify(moved))
   await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && (await v('review:queue')).length === 0)
   // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
@@ -163,6 +168,21 @@ try {
     const bare = [...new Set(notes.filter((one) => one.away && pics(one.body).some((src) => !inSight.has(src))).map((one) => dayOf(one.at)))].filter((day) => !notJudged.has(day))
     const pictured = await h.evaluate((days) => days.filter((day) => document.querySelector(`[data-day="${day}"] [data-day-picture]`)), bare)
     await check('no day wears a picture only archived notes held', pictured.length === 0, `${bare.length} such days; pictured: ${pictured.join(', ')}`)
+    // Week, the Inbox's notes shown at their minute (⋯ › “What waits in the Inbox, when it was caught”), at the week of the
+    // latest note put away: none of the archived ones is there.
+    const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status != 'discarded' order by c.captured_at desc")
+    const monday = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
+    await press('t'); await press('w'); await wait(400)
+    await h.click('[data-day-show]'); await wait(400)
+    const marks = h.locator('[data-day-captures-switch]')
+    if ((await marks.getAttribute('data-state')) !== 'checked') (await marks.click(), await wait(300))
+    await h.keyboard.press('Escape'); await wait(400)
+    const week = away[0] ? dayOf(away[0].at) : today
+    await press('ArrowLeft', Math.round((monday(today) - monday(week)) / (7 * 864e5)))
+    const thatWeek = away.filter((one) => monday(dayOf(one.at)).getTime() === monday(week).getTime()).map((one) => one.id)
+    const marked = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-cal-capture="${id}"]`)), thatWeek)
+    await shot('calendar-week')
+    await check(`Week of ${week}: none of its ${thatWeek.length} archived notes shows at the minute it was caught`, thatWeek.length > 0 && marked.length === 0, `still marked: ${marked.join(', ')}`)
   }
 
   // ---- Goals and every count start from the fresh moment (the owner, 18 Dec, after holding it on their book: "ive just

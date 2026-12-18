@@ -329,7 +329,14 @@ async function allCards() {
 /** The deck dropped on the window, the sheet answered as its owner answers it, timed to the notice. */
 async function importDeck() {
   // The person's own export: their past reviews are theirs, and they want every card in play now.
-  const ask = await until(() => h.evaluate((url) => { location.href = url }, `file://${deckFile}`).catch(() => {}),
+  // Dropped as the window gets a drop outside a note: the file:// visit it starts, which main turns away and imports
+  // (index.ts guard). Handed to main as that visit, not started in the page: a visit started in the page and turned
+  // away left Playwright waiting for it to finish, so every later locator click and wait hung 30 s, and go('home')
+  // said "the home page never came; on show instead: home".
+  const ask = await until(() => c.electron.evaluate(({ BrowserWindow }, url) => {
+    const page = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.webContents
+    page?.emit('will-navigate', { preventDefault() {}, defaultPrevented: false }, url)
+  }, `file://${deckFile}`),
     () => !!document.querySelector('[data-apkg-ask] [data-apkg-go]') && getComputedStyle(document.querySelector('[data-apkg-ask] [role="dialog"]')).opacity === '1', 60000)
   TIMES('import: dropped to the sheet asking', ask)
   const sheet = await inPage(() => document.querySelector('[data-apkg-ask]')?.textContent ?? '')
@@ -406,9 +413,12 @@ try {
     await verify(`scrolling the first ${fmt(await inPage(() => document.querySelectorAll('[data-card-list] [data-pick]').length))} cards fast never stalls over 200 ms (${firstFling.max} ms over ${firstFling.frames} frames)`, firstFling.max >= 0 && firstFling.max < 200, JSON.stringify(firstFling))
     const presses = []
     for (let i = 0; i < (LANG ? 3 : 6); i++) {
-      const rows = await inPage(() => document.querySelectorAll('[data-card-list] [data-pick]').length)
+      // The list is drawn near the screen, in runs of 24 (card-shelves.tsx Windowed): the press counts once the first
+      // new run is drawn under the old end, where the person is looking.
+      const runs = await inPage(() => document.querySelectorAll('[data-card-list] [data-card-run]').length)
+      const rows = runs * 24
       if (!(await inPage(() => !!document.querySelector('[data-card-more]')))) break
-      const ms = await until(() => inPage(() => document.querySelector('[data-card-more]')?.click()), `() => document.querySelectorAll('[data-card-list] [data-pick]').length > ${rows}`, 10000)
+      const ms = await until(() => inPage(() => document.querySelector('[data-card-more]')?.click()), `() => document.querySelectorAll('[data-card-list] [data-card-run]')[${runs}]?.dataset.cardRun === 'drawn'`, 10000)
       presses.push(ms)
       TIMES(`All cards: "Show more" press ${i + 1} (${rows} rows on show)`, ms, 300)
       const again = await fling(true)

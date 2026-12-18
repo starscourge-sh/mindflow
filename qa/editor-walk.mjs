@@ -512,17 +512,17 @@ try {
 
   // A first-timer clicks just past the note's words (on the page, not in them), then presses ⌫ to mend a letter: the
   // words have no caret, and the Writing list's cursor row was this very note, so ⌫ put the whole note in the Bin.
-  const past = await h.evaluate((sel) => {
+  const beside = await h.evaluate((sel) => {
     const ed = document.querySelector(sel); const r = ed.getBoundingClientRect(); const line = ed.firstElementChild.getBoundingClientRect()
     const x = Math.min(innerWidth - 8, r.right + 24), y = line.top + line.height / 2
     const at = document.elementFromPoint(x, y)
     return { x, y, onPage: !!at && !ed.contains(at) && !at.closest('[data-row], [data-id], button, a') }
   }, sel)
-  await h.mouse.click(past.x, past.y); await wait(250)
+  await h.mouse.click(beside.x, beside.y); await wait(250)
   await h.keyboard.press('Backspace'); await wait(900)
-  const kept = await v('item', id)
+  const leftAlone = await v('item', id)
   const stillOpen = await h.evaluate((sel) => !!document.querySelector(sel)?.checkVisibility(), sel)
-  check('first-timer: ⌫ after a click just past the note\'s words leaves the note where it is, never in the Bin', past.onPage && !kept?.binnedAt && stillOpen, JSON.stringify({ past, binned: kept?.binnedAt ?? null, stillOpen }))
+  check('first-timer: ⌫ after a click just past the note\'s words leaves the note where it is, never in the Bin', beside.onPage && !leftAlone?.binnedAt && stillOpen, JSON.stringify({ beside, binned: leftAlone?.binnedAt ?? null, stillOpen }))
 
   // Worst case: 500 blocks.
   const big = Array.from({ length: 500 }, (_, i) => (i % 25 === 0 ? { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 25 + 1}` }] } : p(`Line ${i}: a sentence of ordinary length about the reading for this week, to fill the page.`)))

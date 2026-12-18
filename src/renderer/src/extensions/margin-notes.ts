@@ -366,10 +366,13 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // never carries one. Once there it stays, faded while it has nothing to say, so it can fade back in and glide.
     if (cue.parentElement !== host) host.append(cue)
     const em = parseFloat(getComputedStyle(view.dom).fontSize) || 16
-    // Measured from the box it is really placed in, which need not be the editor's own box: measured from the editor's
-    // box, the cue stood 1,242px above the pointer's line once the page scrolled, and on a note's words it was told it
-    // stood clear of (pic-bar's pointer walk, 18 Dec).
-    const hostBox = ((cue.offsetParent as HTMLElement | null) ?? host).getBoundingClientRect()
+    // Measured from where the box it is placed in starts its words: that box is the page's scroller, so its top on
+    // screen is not where its words begin once it has scrolled. Measured from its top on screen, the cue stood 1,242px
+    // above the pointer's line on a page scrolled 1,242px, and on a note's words it took itself to be clear of
+    // (pic-bar's pointer walk, 18 Dec).
+    const box = (cue.offsetParent as HTMLElement | null) ?? host
+    const seen = box.getBoundingClientRect()
+    const hostBox = { left: seen.left + box.clientLeft - box.scrollLeft, top: seen.top + box.clientTop - box.scrollTop }
     cue.style.left = `${col.left - hostBox.left}px`
     cue.style.width = `${col.width}px`
     cue.style.textAlign = col.free ? "right" : ""
