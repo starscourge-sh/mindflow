@@ -6,6 +6,7 @@ import { EditorContext, useEditorState, type Editor } from '@tiptap/react'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { useBeforePaint } from '@/lib/before-paint'
 import { grownByKey } from '@/lib/grow-selection'
+import { keysHere, useGiveWay } from '@/lib/give-way'
 
 import { Toolbar } from '@/components/tiptap-ui-primitive/toolbar'
 
@@ -202,6 +203,10 @@ function useFloat(editor: Editor | null, reading = false, code = false) {
       clearTimeout(held.later.timer)
     }
   }, [page, held])
+  // The keys gone elsewhere (⌘K's box, a dialog): the bar goes at once, and a whole-note pick's wait is dropped.
+  const barUp = useMemo(() => () => held.layer.firstElementChild as HTMLElement | null, [held])
+  const dropWait = useMemo(() => () => clearTimeout(held.later.timer), [held])
+  useGiveWay(editor, 'selectionMenu', barUp, dropWait)
   // A selection ⌘A picked (a step of it, or the whole note) is offered the bar
   // once it has lasted a moment with no key since; ⌘A then ⌫ is gone before
   // then, and so is the step before the next ⌘A, so the bar never flashes up.
@@ -213,10 +218,10 @@ function useFloat(editor: Editor | null, reading = false, code = false) {
     // ⌫ in a long note read every word of it and laid the page out, for a bar that never showed.
     const since = performance.now() - held.lastKey.at
     const waiting = (wholeNote(state) || grownByKey(state.selection)) && since < SETTLE
-    if (!waiting) return showFor(props, readingNow.current, codeNow.current) && roomFor(props.editor, held, bar.current?.offsetHeight || BAR_TALL)
+    if (!waiting) return showFor(props, held.layer, readingNow.current, codeNow.current) && roomFor(props.editor, held, bar.current?.offsetHeight || BAR_TALL)
     clearTimeout(held.later.timer)
     held.later.timer = window.setTimeout(() => {
-      if (instance.isDestroyed || !showFor({ ...props, state: instance.state }, readingNow.current, codeNow.current) || !roomFor(instance, held, bar.current?.offsetHeight || BAR_TALL)) return
+      if (instance.isDestroyed || !showFor({ ...props, state: instance.state }, held.layer, readingNow.current, codeNow.current) || !roomFor(instance, held, bar.current?.offsetHeight || BAR_TALL)) return
       if (performance.now() - held.lastKey.at < SETTLE) return
       instance.view.dispatch(instance.state.tr.setMeta('selectionMenu', 'show'))
       instance.view.dispatch(instance.state.tr.setMeta('selectionMenu', 'updatePosition'))
@@ -251,9 +256,13 @@ const SETTLE = 180
 // and a code block takes no marks: there it shows only what it holds for
 // code (`code`), or nothing. ⌘A's pick of the whole note is words too.
 // Locked for reading (`reading`), words can still be picked to keep.
-const showFor = ({ editor: instance, state }: Parameters<NonNullable<BubbleMenuProps['shouldShow']>>[0], reading = false, code = false): boolean =>
+// And only while the keys are with the note (keysHere): tiptap's own rule asks that too, and a shouldShow of our own
+// replaces it, so with words picked, any later step in the note (a change to it, or the ⌘A wait's own "show") put the
+// bar back over ⌘K's preview while ⌘K held the keys (18 Dec sheets, week-walk-20).
+const showFor = ({ editor: instance, state }: Parameters<NonNullable<BubbleMenuProps['shouldShow']>>[0], layer: HTMLElement, reading = false, code = false): boolean =>
   (state.selection instanceof TextSelection || (state.selection instanceof AllSelection && hasWords(state))) &&
   !state.selection.empty &&
+  keysHere(instance.view.dom, layer) &&
   (instance.isEditable || reading) &&
   (code || !allCode(instance))
 

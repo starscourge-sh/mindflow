@@ -90,9 +90,11 @@ export function LinkEditor({ editor }: { editor: Editor | null }): React.JSX.Ele
     if (!open) return
     const id = requestAnimationFrame(() => (input.current?.focus(), input.current?.select()))
     // A click anywhere else leaves the link as it was.
-    const away = (event: MouseEvent): void => void (!(event.target as Element | null)?.closest?.("[data-link-editor]") && setOpen(null))
+    const away = (event: Event): void => void (!(event.target as Element | null)?.closest?.("[data-link-editor]") && setOpen(null))
     window.addEventListener("mousedown", away, true)
-    return () => (cancelAnimationFrame(id), window.removeEventListener("mousedown", away, true))
+    // And the keys gone elsewhere (⌘K's box, a dialog): it stood over ⌘K, a layer above it.
+    window.addEventListener("focusin", away, true)
+    return () => (cancelAnimationFrame(id), window.removeEventListener("mousedown", away, true), window.removeEventListener("focusin", away, true))
   }, [open])
   // Kept inside the window, by its real width: a big interface size makes it wider.
   useLayoutEffect(() => {

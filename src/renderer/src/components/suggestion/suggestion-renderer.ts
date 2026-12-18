@@ -130,6 +130,15 @@ export function createSuggestionRenderer<I>(
       exitSuggestion(view, pluginKey)
     }
 
+    // The keys gone elsewhere (⌘K's box, a dialog): the menu stands down, as the bars over the words do
+    // (lib/give-way.ts). A list that hands the keys to its own box keeps them.
+    const onFocus = (event: FocusEvent): void => {
+      if (!renderer) return
+      const at = event.target
+      if (at instanceof Node && (renderer.editor.view.dom.contains(at) || renderer.element.contains(at))) return
+      exitSuggestion(renderer.editor.view, pluginKey)
+    }
+
     return {
       onStart: (props) => {
         renderer = new ReactRenderer(List, {
@@ -149,6 +158,7 @@ export function createSuggestionRenderer<I>(
         window.addEventListener("keydown", onKey, true)
         window.addEventListener("keydown", onEscape, true)
         window.addEventListener("scroll", onScroll, true)
+        window.addEventListener("focusin", onFocus, true)
         chime("open")
       },
       onUpdate: (props) => ((caret = props.clientRect), renderer?.updateProps(props)),
@@ -166,6 +176,7 @@ export function createSuggestionRenderer<I>(
         window.removeEventListener("keydown", onKey, true)
         window.removeEventListener("keydown", onEscape, true)
         window.removeEventListener("scroll", onScroll, true)
+        window.removeEventListener("focusin", onFocus, true)
         unmount?.()
         renderer?.destroy()
         unmount = null
