@@ -162,9 +162,16 @@ const PAINTED = Object.entries(import.meta.glob('../../assets/scenery/*.webp', {
  * as long as the digest is open; `freshPaintings` starts the count again as one opens.
  */
 const given = new Map<string, (typeof PAINTED)[number]>()
+/**
+ * Each painting again at 480 by 270 (assets/scenery-thumb), for a calendar's tile: a year's twelve months drew twelve
+ * 1600 by 900 paintings, each one decoded whole for a tile some 150px wide, while the card drew in (digests, 18 Dec: a
+ * frame held 266 ms). Made from scenery/ with sips and cwebp at quality 78; a new painting there needs its copy here.
+ */
+const THUMB = import.meta.glob('../../assets/scenery-thumb/*.webp', { eager: true, import: 'default' }) as Record<string, string>
+const thumbOf = (name: string): string | undefined => THUMB[`../../assets/scenery-thumb/${name}.webp`]
 export const freshPaintings = (): void => given.clear()
 /** A painting for a seed, the same one each time; one by the painter quoted first, when the app ships one of theirs. */
-export const paintingFor = (seed: string, painter?: string | null): { src: string; title: string; credit: string | null } => {
+export const paintingFor = (seed: string, painter?: string | null): { src: string; thumb: string; title: string; credit: string | null } => {
   const who = painter?.trim().toLowerCase() ?? ''
   const key = `${seed}|${who}`
   let one = given.get(key)
@@ -176,7 +183,7 @@ export const paintingFor = (seed: string, painter?: string | null): { src: strin
     given.set(key, one)
   }
   const credit = paintingCredit(one.name)
-  return { src: one.src, title: credit ?? one.name, credit }
+  return { src: one.src, thumb: thumbOf(one.name) ?? one.src, title: credit ?? one.name, credit }
 }
 /**
  * The same paintings small (assets/scenery-small), for a window or a frame a thumb wide: only those whose middle, cut to
@@ -386,7 +393,7 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <span className="mf-book-spine-title text-pretty" style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, '--mf-foil-way': '100deg', '--mf-foil-at': 0.35, fontSize: whole(top.title).length > 34 ? '0.8em' : '1.05em', lineHeight: 1.12 } as CSSProperties}>{whole(top.title)}</span>
         {/* Named after itself (a work whose author was never written down), its name is said once. */}
         {top.by && !sameName(top.by, top.title) && <span data-series-cover-by className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
-        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><Art src={paintingFor(top.title, top.by).src} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
+        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><Art src={paintingFor(top.title, top.by).thumb} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.68em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
           <span style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>

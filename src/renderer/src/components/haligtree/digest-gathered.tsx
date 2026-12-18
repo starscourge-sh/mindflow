@@ -93,7 +93,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
                     </span>
                   )
                 })}
-                {art && <Art src={art.src} alt={art.title} className="pointer-events-none absolute inset-x-[2px] bottom-[2px] h-[50%] w-[calc(100%-4px)] object-cover" />}
+                {art && <Art src={art.thumb} alt={art.title} className="pointer-events-none absolute inset-x-[2px] bottom-[2px] h-[50%] w-[calc(100%-4px)] object-cover" />}
               </div>
             )
           })}
@@ -120,7 +120,7 @@ export function YearOfMonths({ from, wrote }: { from: string; wrote: string[] })
         return (
           <div key={key} data-year-month={key} className="flex min-w-0 flex-col gap-[0.35em]">
             <div className="aspect-[2.2] w-full overflow-hidden" style={{ background: art ? undefined : `color-mix(in srgb, var(--wp-ink) 5%, transparent)` }}>
-              {art && <Art src={art.src} alt={art.title} className="size-full object-cover" />}
+              {art && <Art src={art.thumb} alt={art.title} className="size-full object-cover" />}
             </div>
             <p className="m-0" style={{ ...LABEL, fontSize: '0.66em', color: 'var(--wp-quiet)' }}>{month.format('MMMM')}</p>
             <div className="grid grid-cols-7 gap-y-[0.12em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em' }}>
