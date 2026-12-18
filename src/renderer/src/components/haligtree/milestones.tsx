@@ -577,8 +577,8 @@ export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay
   // The marked day the pointer is on, or within two days of: a stroke is a pixel or two wide, too thin to land on.
   const near = hover === null ? null : [0, -1, 1, -2, 2].map((by) => markOn.get(hover + by)).find(Boolean) ?? null
   // The day the tip names: the one pointed at, or, once the pointer leaves, the last one, so the tip fades out saying it.
-  const [said, setSaid] = useState<{ day: number; band: number; near: typeof near } | null>(null)
-  if (hover !== null && aim && (said?.day !== hover || said.band !== aim.band || said.near !== near)) setSaid({ day: hover, band: aim.band, near })
+  const [tip, setTip] = useState<{ day: number; band: number; near: typeof near } | null>(null)
+  if (hover !== null && aim && (tip?.day !== hover || tip.band !== aim.band || tip.near !== near)) setTip({ day: hover, band: aim.band, near })
   const gone = Math.max(0, Math.min(days, at))
   const open = (): void => {
     if (hover === null) return
@@ -661,10 +661,10 @@ export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay
                     )}
                   </div>
                 </div>
-                {said !== null && said.band === b && (
-                  <StrokeTip glide shown={hover !== null} x={xOf(said.day) - pan} width={clip}>
-                    <span className="font-medium">{dayMonth(`${dayAt(said.day)}T12:00`)}</span>
-                    <span className="text-muted-foreground"> · {said.near ? markName(said.near) : onOpenDay ? 'click for its page' : 'click to mark it'}</span>
+                {tip !== null && tip.band === b && (
+                  <StrokeTip glide shown={hover !== null} x={xOf(tip.day) - pan} width={clip}>
+                    <span className="font-medium">{dayMonth(`${dayAt(tip.day)}T12:00`)}</span>
+                    <span className="text-muted-foreground"> · {tip.near ? markName(tip.near) : onOpenDay ? 'click for its page' : 'click to mark it'}</span>
                   </StrokeTip>
                 )}
               </div>
