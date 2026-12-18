@@ -1031,7 +1031,9 @@ try {
   await wait(600)
   const inView = (id) => h.evaluate((id) => { const row = document.querySelector(`[data-row][data-id="${CSS.escape(id)}"]`); if (!row) return false; let box = row.parentElement; while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement; const r = row.getBoundingClientRect(), b = box?.getBoundingClientRect(); return !!b && r.top >= b.top && r.bottom <= b.bottom }, id)
   const awayFirst = farId ? await inView(farId) : null
-  const words = h.locator('.tiptap.ProseMirror').last()
+  // The note's own words: the last editor on the page is “A thought for later…” under it (a plain one-line editor), and
+  // the callout and drawing below went into that and never reached the note (round 13, on main and one-note alike).
+  const words = h.locator('.tiptap.ProseMirror.haligtree-editor:not(.is-plain):not(.is-line):visible').last()
   const wordsBox = await words.boundingBox().catch(() => null)
   if (wordsBox) await h.mouse.click(wordsBox.x + 40, wordsBox.y + Math.min(60, wordsBox.height / 2))
   await wait(1200)
