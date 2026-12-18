@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type TargetAndTransition, type Transition } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
@@ -434,9 +434,14 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
  * under it and the picture popping in later (the owner, 17 Dec, of Sisley's "Flood at Port-Marly" on "What comes next":
  * "whtas happening here?", "looks like it just took a while? why?").
  */
-export function Art({ src, className = '', style, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { src: string }): React.JSX.Element {
+export function Art({ src, className = '', style, onLoad, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { src: string }): React.JSX.Element {
   const { ready } = useDecoded(src)
-  return <img src={src} draggable={false} decoding="async" {...rest} data-art-ready={ready || undefined} className={`${className} transition-opacity duration-300`} style={{ ...style, opacity: ready ? style?.opacity ?? 1 : 0 }} />
+  // Its own load shows it too: the decode beside it (lib/decoded.ts warm) is refused now and then while the window is
+  // busy or behind, and a picture waiting on that alone stayed a blank square under its credit until something else
+  // drew the page again (the owner, 18 Dec: "why do images take soo long to appear sometimes").
+  const [loaded, setLoaded] = useState<string | null>(null)
+  const shown = ready || loaded === src
+  return <img src={src} draggable={false} decoding="async" {...rest} onLoad={(event) => (setLoaded(src), onLoad?.(event))} data-art-ready={shown || undefined} className={`${className} transition-opacity duration-300`} style={{ ...style, opacity: shown ? style?.opacity ?? 1 : 0 }} />
 }
 
 export function Painting({ seed, className = '' }: { seed: string; className?: string }): React.JSX.Element {
