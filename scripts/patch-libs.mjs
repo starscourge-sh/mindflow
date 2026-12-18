@@ -10,6 +10,12 @@ for (const name of readdirSync('patches').filter((one) => one.endsWith('.patch')
     run(['-p1', '-R', '--dry-run', '-s', '-f', '-i', file])
     console.log(`patch-libs: ${name} already in`)
   } catch {
+    // Tried first, so a patch that does not fit (an older one already in, a new version of the library) changes nothing.
+    try {
+      run(['-p1', '--dry-run', '-s', '-f', '-i', file])
+    } catch {
+      throw new Error(`patch-libs: ${name} does not fit node_modules as it is: reinstall that package (npm install), then run this again`)
+    }
     run(['-p1', '-s', '-f', '-i', file])
     console.log(`patch-libs: ${name} put in`)
   }

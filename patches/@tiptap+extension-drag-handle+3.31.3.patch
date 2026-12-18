@@ -1,16 +1,26 @@
 diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_modules/@tiptap/extension-drag-handle/dist/index.js
-index 48ce5ba..45c1e2d 100644
+index 48ce5ba..bbb3ca7 100644
 --- a/node_modules/@tiptap/extension-drag-handle/dist/index.js
 +++ b/node_modules/@tiptap/extension-drag-handle/dist/index.js
-@@ -206,7 +206,18 @@ function findBestDragTarget(view, coords, options) {
+@@ -198,7 +198,7 @@ function hasAncestorOfType($pos, depth, allowedTypes) {
+ * @param options - The normalized nested options
+ * @returns The best drag target, or null if none found
+ */
+-function findBestDragTarget(view, coords, options) {
++function findBestDragTarget(view, coords, options, deep = false) {
+ 	if (!Number.isFinite(coords.x) || !Number.isFinite(coords.y)) return null;
+ 	const posInfo = view.posAtCoords({
+ 		left: coords.x,
+@@ -206,7 +206,19 @@ function findBestDragTarget(view, coords, options) {
  	});
  	if (!posInfo) return null;
  	const { doc } = view.state;
 -	const $pos = doc.resolve(posInfo.pos);
 +	let $pos = doc.resolve(posInfo.pos);
-+	// Haligtree: a pointer between two blocks (a list's items, a line's top pixels) resolves to the gap between them,
-+	// where no block is found and the grip stayed by the block before. Go into the nearer of the two by height.
-+	for (let step = 0; step < 8 && !$pos.parent.isTextblock; step++) {
++	// Haligtree: a pointer between two blocks of a list (a line's top pixels) resolves to the gap between its items, where
++	// no block is found (the list itself is never one) and the grip stayed by the line above. Asked again from inside the
++	// nearer of the two by height. Only when nothing was found: a gap that is a block's own (a row of columns) keeps it.
++	for (let step = 0; deep && step < 8 && !$pos.parent.isTextblock; step++) {
 +		const after = $pos.nodeAfter, before = $pos.nodeBefore;
 +		if (after && after.isAtom) break;
 +		const box = (node, at) => node && node.isBlock && !node.isAtom ? view.nodeDOM(at)?.getBoundingClientRect?.() ?? null : null;
@@ -22,3 +32,12 @@ index 48ce5ba..45c1e2d 100644
  	const rules = [];
  	if (options.defaultRules) rules.push(...defaultRules);
  	rules.push(...options.rules);
+@@ -272,7 +284,7 @@ function findBestDragTarget(view, coords, options) {
+ 			}
+ 		}
+ 	}
+-	if (candidates.length === 0) return null;
++	if (candidates.length === 0) return deep || $pos.parent.isTextblock ? null : findBestDragTarget(view, coords, options, true);
+ 	candidates.sort((a, b) => {
+ 		if (b.score !== a.score) return b.score - a.score;
+ 		return b.depth - a.depth;
