@@ -1225,7 +1225,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Kept by name, as the lists are: Back to this page draws it at once from what was read last, and reads afresh.
   const allHeld = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
   // Only its own on a project's page, as its list is (a fresh start held every project's there).
-  const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)))
+  // Maybe too: Start fresh holds every open task in its archived "From before", and All's “Maybe 30” still listed them.
+  const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))
   const [heldOpen, setHeldOpen] = useState(false)
   // What was ticked off, folded at the foot of All and a project's page, newest first, drawn as the Journal draws a
   // day's done ones: the green tick, the words struck, when it was done (the user, 25 Nov: "why isnt there a way to view

@@ -382,6 +382,9 @@ try {
     // Nor their finished tasks: All's “Done” listed every old project's done tasks, and those in no project.
     await c.go('alltasks'); await wait(900)
     const done = await h.locator('[data-done-fold]').filter({ visible: true }).count()
+    // Nor their open tasks, held by Start fresh in the archived "From before": All showed “Maybe 30”.
+    const maybe = await h.locator('h2, button').filter({ visible: true, hasText: /^Maybe\s*\d/ }).count()
+    await check('Tasks’ “All” has no “Maybe” of the old book', maybe === 0, `${maybe} Maybe headings`)
     await check('Tasks’ “All” has no “Done” of the old book', done === 0, `${done} Done headings: "${await h.locator('[data-done-fold]').first().textContent().catch(() => '')}"`)
   }
   // Everything the person made, not only notes (the owner, 18 Dec: "dude, everthing ... unless it comes from outside e.g
