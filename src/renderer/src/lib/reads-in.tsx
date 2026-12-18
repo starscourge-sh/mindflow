@@ -117,6 +117,16 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
 }
 
 /**
+ * Shown because the page followed a move, not because the person opened it: the next note on as the open one went to
+ * the Bin, or the one Undo brought back (lib/nav.ts `useOpened`, lib/to-bin.ts `useCameBack`). It leaves the keys where
+ * they are, on the list: it took the caret, and the ⇧J that came next typed a J into its first line (gestures, 19 Dec).
+ * Said until the person's next key or click, which open things of their own again.
+ */
+let followed = false
+export const shownByFollowing = (): void => void (followed = true)
+if (typeof window !== 'undefined') for (const kind of ['keydown', 'pointerdown'] as const) window.addEventListener(kind, () => void (followed = false), true)
+
+/**
  * A field that asks for the focus as it is drawn (autoFocus) gets it, even on a page still unseen then: an unseen page
  * takes no focus, so the field's ask came to nothing and it showed with no caret (⌘K's "New deck" opening Decks). Once
  * its page is on show, the field takes the focus if nothing else has it. `focus` focuses it (an editor's own way, or the
@@ -127,7 +137,7 @@ export function useFocusWhenShown(focus: () => void, has: () => boolean, on = tr
   const latest = useRef({ focus, has })
   latest.current = { focus, has }
   useEffect(() => {
-    if (!seen || !on || latest.current.has()) return
+    if (!seen || !on || followed || latest.current.has()) return
     // Never taken from another field, only from nothing (the page, or the body as ⌘K closed).
     const now = document.activeElement
     if (now && now !== document.body && now.matches('input, textarea, select, [contenteditable="true"]')) return

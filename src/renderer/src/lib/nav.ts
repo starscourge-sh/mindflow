@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { inBin, type BinKind } from './to-bin'
+import { shownByFollowing } from './reads-in'
 
 /**
  * The main window's Back and Forward, as a page sees them. One rule: Back
@@ -80,6 +81,7 @@ export function useOpened(id: string | undefined, focus: string | undefined, pic
       const at = was.indexOf(id)
       const next = [...was.slice(at + 1), ...was.slice(0, at).reverse()].find((one) => last.shown.includes(one))
       silent.current = true
+      shownByFollowing()
       if (next) pick(next)
       else close()
     }), 120)
@@ -97,11 +99,13 @@ export function useOpened(id: string | undefined, focus: string | undefined, pic
       const left = (ids: readonly string[]): string | undefined => ids.find((one) => !gone.includes(one))
       const next = at < 0 ? undefined : left(last.shown.slice(at + 1)) ?? left([...last.shown.slice(0, at)].reverse())
       silent.current = true
+      // Followed, not chosen: the next one shows without taking the keys from the list (lib/reads-in.tsx).
+      shownByFollowing()
       if (next) pick(next)
       else close()
     }
     // Undone: the one it moved off open again, as Mail selects a message it undeleted.
-    const back = (event: Event): void => void (off && (event as CustomEvent<string[]>).detail.includes(off) && ((silent.current = true), now.current.pick(off), (off = null)))
+    const back = (event: Event): void => void (off && (event as CustomEvent<string[]>).detail.includes(off) && ((silent.current = true), shownByFollowing(), now.current.pick(off), (off = null)))
     window.addEventListener('haligtree:binned', heard)
     window.addEventListener('haligtree:came-back', back)
     return () => (window.removeEventListener('haligtree:binned', heard), window.removeEventListener('haligtree:came-back', back))

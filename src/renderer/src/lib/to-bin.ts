@@ -7,6 +7,7 @@ import { num, plural } from '../../../main/dates'
 import { binFlight, leaveRoom, leaveRoomOf, type Gone } from './fly-home'
 import { expectBack, leaveRows, stays } from './room'
 import { byKeys } from './motion'
+import { shownByFollowing } from './reads-in'
 
 /**
  * One way to the Bin for every kind of thing, from every list: picked rows
@@ -183,6 +184,7 @@ export function useCameBack(ids: string[], land: (id: string) => void): void {
     if (!now) return
     if (Date.now() > now.until) return void (waiting.current = null)
     const back = now.ids.find((id) => ids.includes(id))
-    if (back) (waiting.current = null, land(back))
+    // Met, not chosen: what it opens leaves the keys where they are (lib/reads-in.tsx).
+    if (back) (waiting.current = null, shownByFollowing(), land(back))
   })
 }
