@@ -14,6 +14,7 @@ import { atomically, changed, database, setting } from './captures'
  */
 
 import { LIGHT } from './light-subtask'
+import { projectBack } from './start-fresh'
 import { orderNumbers } from './task-order'
 import { GROUPS, LIST, PROJECT_DEPTH, SECTIONS, TOO_DEEP, type Project, type SectionWas, type TaskSection, type Was } from './project-shapes'
 export * from './project-shapes'
@@ -295,7 +296,7 @@ export function registerProjects(): void {
     db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
     changed()
     // Brought back from the archive: what was tagged while it slept comes in now.
-    if (patch.archived === false) gatherTagged()
+    if (patch.archived === false) (projectBack(id), gatherTagged())
     return true
   })
   // Gathering a tag: what "Gather them" would move, and the move itself (its Undo is `projects:unfile`).

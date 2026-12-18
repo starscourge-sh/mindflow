@@ -1508,7 +1508,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // section under its own, in their order, an empty one too, so it can be dropped into. Its groups stay above them.
   const sectionsHere = project ? taskSections.filter((one) => one.project === project) : []
   if (sectionsHere.length && view.group === 'when') {
-    const apart = (key?: string): boolean => !!key && (key.startsWith('tgroup:') || key === 'held' || key === 'done' || key === 'blocked')
+    const apart = (key?: string): boolean => !!key && (key.startsWith('tgroup:') || key === 'held' || key.startsWith('done') || key === 'blocked')
     const loose = new Set(groups.filter(([, , key]) => !apart(key)).flatMap(([, list]) => list.map((task) => task.id)))
     const into = new Map<string | null, Task[]>([[null, []], ...sectionsHere.map((one): [string, Task[]] => [one.id, []])])
     for (const task of live) if (loose.has(task.id)) (into.get(task.taskSection ?? null) ?? into.get(null)!).push(task)
@@ -1531,7 +1531,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // A light subtask (item 286) is never a row of its own in any part: it stands only under its task, wherever that
     // task is drawn, in their order; folded shut with its task's count, it is out of sight. A ticked one follows the
     // list's "Ticked tasks" choice, as a ticked task does.
-    for (const group of groups) group[1] = group[1].filter((task) => !task.light)
+    // Maybe is the exception: a subtask moved there is a row of its own there, as nothing it hangs under is in Maybe's
+    // rows to draw it (the owner, 18 Dec: "maybe says 3 but when i click and collapse, nothing shows").
+    for (const group of groups) if (group[2] !== 'held') group[1] = group[1].filter((task) => !task.light)
     const live = groups.filter((group) => group[2] !== 'held')
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
@@ -1708,10 +1710,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       .map((row) => row.closest<HTMLElement>('[data-index] > *') ?? row)
   // Subtasks folded open: drawn, then each opens out from nothing, the rows under them gliding down (lib/row-folds.ts).
   const opening = useRef<string[]>([])
+  // Done's weeks and months, or tags, opened by the bar's fold-all: their rows open out the same way.
+  const openingRows = useRef<string[]>([])
+  const rowsOf = (ids: string[]): HTMLElement[] =>
+    ids.flatMap((id) => [...(rowsBox.current?.querySelectorAll<HTMLElement>(`[data-task-row][data-id="${CSS.escape(id)}"]`) ?? [])])
+      .map((row) => row.closest<HTMLElement>('[data-index] > *') ?? row)
   useLayoutEffect(() => {
-    if (!opening.current.length) return
-    openRows(kidRows(opening.current))
+    if (!opening.current.length && !openingRows.current.length) return
+    openRows([...kidRows(opening.current), ...rowsOf(openingRows.current)])
     opening.current = []
+    openingRows.current = []
   })
   // A subtask's line opens out under its task's last subtask as a subtask's row does, and once left (written or
   // dropped) folds shut the same way: the rows under it glide, never jump by its height. Moved to a task's own line
@@ -1801,6 +1809,33 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     }
     if (open) return (opening.current = turning), setFor(turning)()
     shutRows(kidRows(turning), setFor(turning))
+  }
+  /**
+   * Everything in the list that folds, at once, from the bar (the owner, 18 Dec: "should also fold the date sections"):
+   * every task's subtasks, Done's weeks and months while Done is open, each tag's part grouped by tag, and a project's
+   * groups. Done and Maybe
+   * themselves stay as they are: folded at the foot until opened, they are lists apart, never a part of this one.
+   */
+  const doneFoldable = doneOpen ? partsShown : []
+  const tagFoldable = view.group === 'tag' ? [...tagCounts.keys()] : []
+  const groupFoldable = project ? taskGroups.filter((one) => one.project === project && groupCounts.has(one.id)) : []
+  const nothingFolds = !withKids.size && !doneFoldable.length && !tagFoldable.length && !groupFoldable.length
+  const anythingOpen = [...withKids].some((id) => kidsShown.has(id)) || doneFoldable.some((part) => partOpen(part.key)) || tagFoldable.some((tag) => !folds.includes(tag)) || groupFoldable.some((one) => !one.folded)
+  const foldAll = (open: boolean): void => {
+    if (withKids.size) foldKids([...withKids], open)
+    const parts = doneFoldable.filter((part) => partOpen(part.key) !== open)
+    const tags = tagFoldable.filter((tag) => folds.includes(tag) === open)
+    const taskGroupsTurning = groupFoldable.filter((one) => !!one.folded === open)
+    if (!parts.length && !tags.length && !taskGroupsTurning.length) return
+    const turn = (): void => {
+      for (const one of taskGroupsTurning) void projects.set(one.id, { folded: !open })
+      if (parts.length) setDoneFolds((all) => ({ ...all, ...Object.fromEntries(parts.map((part) => [part.key, open])) }))
+      if (tags.length) setFolds(open ? folds.filter((tag) => !tags.includes(tag)) : [...folds, ...tags])
+    }
+    if (open) return (openingRows.current = parts.flatMap((part) => part.tasks.map((task) => task.id))), turn()
+    // Shut as subtasks shut, gliding; the subtasks among them are foldKids' own.
+    const going = [...parts.flatMap((part) => part.tasks), ...groups.filter(([heading, , key]) => (key === `fold:${heading}` && tags.includes(heading)) || taskGroupsTurning.some((one) => key === `tgroup:${one.id}`)).flatMap(([, list]) => list)]
+    shutRows(rowsOf(going.filter((task) => !nested.has(task.id)).map((task) => task.id)), turn)
   }
   /** A subtask written under this task: its subtasks folded open first, so the line stands under the last of them. */
   const stepIn = (id: string, text = '', under?: string): void => {
@@ -2371,12 +2406,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           {/* Always on the bar, dimmed when no task on this tab has subtasks: it came and went with them, and Display and the
               search shifted 39px between Today and Later (qa/tasks-tabs-walk.mjs). */}
           {(() => {
-            const none = withKids.size === 0
-            const anyOpen = [...withKids].some((id) => kidsShown.has(id))
+            const none = nothingFolds
+            const anyOpen = anythingOpen
             return (
-              <Tip label={none ? 'No task here has subtasks' : anyOpen ? 'Fold all subtasks. ⌥-click any count does the same' : 'Unfold all subtasks. ⌥-click any count does the same'}>
-                <button type="button" data-fold-all={none ? 'none' : anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all subtasks' : 'Unfold all subtasks'} aria-disabled={none || undefined} tabIndex={none ? -1 : undefined}
-                  onClick={() => void (!none && (chime(anyOpen ? 'fold' : 'slide'), foldKids([...withKids], !anyOpen)))}
+              <Tip label={none ? 'Nothing here folds' : anyOpen ? 'Fold all: subtasks and every part of the list' : 'Unfold all: subtasks and every part of the list'}>
+                <button type="button" data-fold-all={none ? 'none' : anyOpen ? 'fold' : 'unfold'} aria-label={anyOpen ? 'Fold all' : 'Unfold all'} aria-disabled={none || undefined} tabIndex={none ? -1 : undefined}
+                  onClick={() => void (!none && (chime(anyOpen ? 'fold' : 'slide'), foldAll(!anyOpen)))}
                   className={`flex size-8 items-center justify-center rounded-md text-muted-foreground transition-opacity ${none ? 'cursor-default opacity-40' : 'cursor-pointer hover:bg-accent hover:text-foreground'}`}>
                   {anyOpen ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
                 </button>

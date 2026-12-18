@@ -563,6 +563,51 @@ try {
   check('a project says its tasks to go once, in the same words on its List and its Board', /\d+ to go/.test(listSaid.line) && listSaid.line === boardSaid.line && ![listSaid.head, boardSaid.head].some((one) => /\d+ (open|to go)/.test(one)), JSON.stringify({ listSaid, boardSaid }))
   await h.getByRole('tab', { name: 'List', exact: true }).first().click().catch(() => {}); await h.waitForTimeout(600)
 
+  // An everyday user's project with a few weeks behind it: Done split into This week and Last week, and a task with its
+  // subtasks open. The bar's fold-all folds every part, not only subtasks (the owner, 18 Dec: "should also fold the date
+  // sections"); pressed again, every part opens. The weeks gone by stand in for time passing: no screen can backdate a tick.
+  {
+  // “Water the potatoes” was ticked today; the oxygenator plan, a week ago.
+  const oxygen = (await s.v('tasks')).find((t) => /oxygenator repair plan/i.test(t.title))
+  const weekAgo = await h.evaluate(() => new Date(Date.now() - 7 * 864e5).toISOString())
+  if (oxygen) await s.v('task:save', oxygen.id, { status: 'done', completedAt: weekAgo })
+  await h.waitForTimeout(900)
+  await h.locator('[data-done-fold]').first().click(); await h.waitForTimeout(700)
+  // Last week starts folded (only the latest part is open): opened by hand, so both weeks are open before the press.
+  await h.locator('[data-done-part="week1"] button').first().click().catch(() => {}); await h.waitForTimeout(600)
+  const parts = () => h.evaluate(() => [...document.querySelectorAll('[data-done-part] button')].map((one) => ({ part: one.closest('[data-done-part]').dataset.donePart, open: one.getAttribute('aria-expanded') === 'true' })))
+  const doneRows = () => h.locator('[data-task-row][data-done-today]').count()
+  const before = { parts: await parts(), rows: await doneRows(), fold: await h.locator('[data-fold-all]').getAttribute('data-fold-all'), label: await h.locator('[data-fold-all]').getAttribute('aria-label') }
+  await h.locator('[data-fold-all]').click(); await h.waitForTimeout(900)
+  const shut = { parts: await parts(), rows: await doneRows(), kids: await h.locator('[data-task-row][data-subtask-of]').count(), fold: await h.locator('[data-fold-all]').getAttribute('data-fold-all') }
+  await h.locator('[data-fold-all]').click(); await h.waitForTimeout(900)
+  const opened = { parts: await parts(), rows: await doneRows(), fold: await h.locator('[data-fold-all]').getAttribute('data-fold-all') }
+  check('a project\'s fold-all, pressed: every week of Done folds to its heading, its rows gone, and the subtasks with them; it says “Fold all”, not subtasks only',
+    before.parts.length >= 2 && before.parts.every((one) => one.open) && before.rows >= 2 && before.fold === 'fold' && before.label === 'Fold all'
+      && shut.parts.length === before.parts.length && shut.parts.every((one) => !one.open) && shut.rows === 0 && shut.kids === 0 && shut.fold === 'unfold', JSON.stringify({ before, shut }))
+  check('…pressed again: every week of Done opens, its rows back', opened.parts.length === before.parts.length && opened.parts.every((one) => one.open) && opened.rows === before.rows && opened.fold === 'fold', JSON.stringify(opened))
+
+  // A subtask put in Maybe, its project archived and brought back from Projects' “Archived” (the owner, 18 Dec: "maybe
+  // says 3 but when i click and collapse, nothing shows. context: ive unarchived this project"): Maybe's count is the
+  // rows it opens to, and Done still stands under it.
+  const step = (await s.v('tasks')).find((t) => t.light && t.status === 'open' && /seed potatoes/i.test(t.title))
+  if (step) await s.v('task:hold', step.id, await h.evaluate(() => new Date().toISOString()))
+  await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(900)
+  await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click({ button: 'right' }); await h.waitForTimeout(500)
+  await h.getByRole('menuitem', { name: /^Archive project/ }).first().click(); await h.waitForTimeout(900)
+  await h.locator('[data-projects-archived]').click(); await h.waitForTimeout(700)
+  await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click({ button: 'right' }); await h.waitForTimeout(500)
+  await h.getByRole('menuitem', { name: /^Bring back from the archive/ }).first().click(); await h.waitForTimeout(900)
+  await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click(); await h.waitForTimeout(1200)
+  await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(800)
+  const maybe = await h.evaluate(() => ({
+    said: Number(document.querySelector('[data-on-hold]')?.textContent?.match(/Maybe\s*(\d+)/)?.[1] ?? -1),
+    rows: new Set([...document.querySelectorAll('[data-task-row][data-set-aside]')].map((one) => one.dataset.id)).size,
+    done: !!document.querySelector('[data-done-fold]')
+  }))
+  check('a project brought back from the archive: “Maybe” opens to as many rows as it counts, a subtask in it too, and Done still under it', !!step && maybe.said >= 1 && maybe.rows === maybe.said && maybe.done, JSON.stringify({ step: step?.title, ...maybe }))
+  }
+
   // The Eisenhower matrix with a task opened beside it: its boxes stack in the narrow list rather than squeeze two
   // by two until words break mid-word ("oxygenato r repair", 13 Dec frames).
   await h.keyboard.press('Meta+k'); await h.waitForTimeout(500); await h.keyboard.type('Eisenhower'); await h.waitForTimeout(700); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
