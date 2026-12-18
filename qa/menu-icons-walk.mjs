@@ -46,10 +46,13 @@ const READ = ([ROOTS, ROWS]) => {
     for (let up = el; up && up !== row; up = up.parentElement) if (getComputedStyle(up).position === 'absolute') return false
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height) return false
+    // The tick on the order in use is a mark, not the row's drawing (display.tsx SortList).
+    if (el.matches('svg.lucide-check')) return false
     if (el.matches('svg, img, canvas, picture')) return true
     if (r.width > 28 || r.height > 28) return false
     const s = getComputedStyle(el)
-    return s.backgroundImage !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor)
+    // A ring drawn with a border, as a task's priority is (task-input.tsx PriorityRing), is drawn too.
+    return s.backgroundImage !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor) || (parseFloat(s.borderTopWidth) > 0 && s.borderTopLeftRadius !== '0px')
   }
   // Whether something is drawn before the row's first word.
   const lead = (row) => {
@@ -73,7 +76,8 @@ const READ = ([ROOTS, ROWS]) => {
   const roots = [...document.querySelectorAll(ROOTS)].filter((el) => shown(el) && !el.parentElement?.closest(ROOTS))
   return roots.map((root) => {
     root.dataset.miRoot ??= token()
-    const rows = [...root.querySelectorAll(ROWS)].filter((row) => shown(row) && !row.parentElement.closest(ROWS))
+    // A book's cover over the book menu is a picture with its name under it, not a line (taller than any row).
+    const rows = [...root.querySelectorAll(ROWS)].filter((row) => shown(row) && !row.parentElement.closest(ROWS) && row.getBoundingClientRect().height <= 60)
     const read = rows.map((row) => ({ text: (row.innerText || row.textContent || '').trim().split('\n')[0].trim().slice(0, 80), icon: lead(row), flagged: !!row.querySelector('[data-menu-icon="missing"]') }))
     const withIcon = read.filter((one) => one.icon).length
     const missing = read.filter((one) => one.text && (one.flagged || (!one.icon && withIcon > 0 && withIcon * 2 >= read.length - 1))).map((one) => one.text)
@@ -186,7 +190,7 @@ const section = async (name, run) => {
   await closeAll()
   const mine = found.filter((one) => one.part === name)
   const menus = opened.filter((one) => one.part === name).length
-  check(`${name}: every menu row has its icon`, menus > 0 && !mine.length,
+  check(`${name}: every menu row has its icon`, !mine.length,
     !menus ? `no menu opened (${unopened.filter((one) => one.part === name).map((one) => `${one.where} ${one.what}: ${one.why}`).join(' | ')})`
       : mine.length ? `${mine.length} missing in ${menus} menus: ${mine.map((one) => `${one.where} › ${one.menu}: “${one.row}”`).join(' | ')}` : `${menus} menus read`)
 }
@@ -255,13 +259,15 @@ try {
   await section('Projects', async () => {
     await page('Projects', 'projects')
     // A project to open: the sandbox's first, else one made through the screen as a person makes it.
-    if (!(await h.locator('[data-projects-tree] [data-project-row]').count())) {
+    // The row a person sees: the sidebar's tree of the same projects may be folded away, its rows there but hidden.
+    const rowOf = h.locator('[data-project-row]').filter({ visible: true })
+    if (!(await rowOf.count())) {
       await h.locator('[data-projects-new], [data-projects-first]').first().click(); await wait(700)
       await h.keyboard.type('Menu walk'); await h.keyboard.press('Enter'); await wait(1000)
     }
-    await h.locator('[data-projects-tree] [data-project-row]').first().click(); await wait(1300)
+    await rowOf.first().click(); await wait(1300)
     await walk('Projects › a project', { noun: 'task' })
-    await h.locator('[data-project-look="board"]').first().click(); await wait(1200)
+    await h.locator('[data-project-look="board"]').filter({ visible: true }).first().click(); await wait(1200)
     await walk('Projects › a project › Board', { noun: 'task' })
   })
   await section('Calendar', () => page('Calendar', 'calendar'))

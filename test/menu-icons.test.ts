@@ -156,7 +156,7 @@ test('no right-click menu on a row has two lines wearing one drawing', () => {
 // A ticked line in a ⋯ menu ({ label, on, set }, options-menu.tsx) has no `run:`, and a sort's turned-round order
 // ({ reverse: { id, label } }) is a line of its own: both went unseen above, so "Eisenhower matrix" stood blank over
 // "Your order" in Tasks' ⋯ menu and Files' "Longest" in its Sort (the owner, 18 Dec: "im getting tired of pointing this out").
-test('every ticked line of a ⋯ menu, and every turned-round sort, has a drawing', () => {
+test('every ticked line of a ⋯ menu, every turned-round sort and every two-way row has a drawing', () => {
   const missing = new Set<string>()
   for (const file of files('src/renderer/src')) {
     const text = readFileSync(file, 'utf8')
@@ -168,6 +168,8 @@ test('every ticked line of a ⋯ menu, and every turned-round sort, has a drawin
       }
     }
     for (const m of text.matchAll(/reverse:\s*\{\s*id:\s*'[^']+',\s*label:\s*'([A-Z][^']*)'/g)) if (!menuRule(m[1])) missing.add(`${m[1]}  (${file})`)
+    // A two-way choice on one line (row-menu.tsx's pair: "Writing as", "Sidebar look") wears its words' drawing too (the owner, 18 Dec).
+    for (const m of text.matchAll(/\brow:\s*'([A-Z][^']*)'/g)) if (!menuRule(m[1])) missing.add(`${m[1]}  (${file})`)
   }
   assert.deepEqual([...missing], [], `give these menu lines a rule in menu-icon-rules.ts:\n${[...missing].join('\n')}`)
 })

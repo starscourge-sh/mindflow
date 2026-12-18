@@ -297,6 +297,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // Menu lines that once fell back to the dot while the lines beside them had a drawing.
   [/^pause$/i, Pause],
   [/^writing tools/i, PenLine],
+  // The sidebar's "Writing as" Tree or List: Writing's pen, beside "Sidebar look" and "Sidebar style" (the owner, 18 Dec).
+  [/^writing as$/i, PenLine],
   // A folder's "Write from this folder" (main/folder-gems.ts): a new page, the pen.
   [/^write from this folder$/i, PenLine],
   [/^how it reads/i, BookOpen],
