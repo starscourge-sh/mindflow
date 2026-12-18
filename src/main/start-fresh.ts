@@ -14,7 +14,7 @@ import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
-import { AWAY, GOALS, iceGoalsLeft } from './fresh-goals'
+import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft } from './fresh-goals'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -217,6 +217,14 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
       away++
     }
+    // Every project, done tasks and all: archived where it stands, under Projects' “Archived” (the owner, 18 Dec, "work"
+    // still showing "3 in Maybe" and 11 done, and eight more projects: "why do i have to keep complaining about your
+    // start afresh not going all the way"). A task brought back brings its project back with it (broughtBack).
+    for (const one of db.prepare("select id from note_groups where list = 'projects' and archived_at is null").all() as { id: string }[]) {
+      record.run('project', one.id, '{}', at)
+      db.prepare('update note_groups set archived_at = ? where id = ?').run(at, one.id)
+      away++
+    }
     // Every open goal with a day: on ice from this moment, as its own “Put on ice” leaves it (haligtree.ts goal:close).
     for (const one of db.prepare(`select id from nuggets where ${GOALS}`).all() as { id: string }[]) {
       record.run('goal', one.id, '{}', at)
@@ -266,6 +274,9 @@ export function broughtBack(table: 'nuggets' | 'captures' | 'tasks' | 'goal', id
     const moved = db.prepare(`update tasks set project_id = ?, task_group = ? where id = ?
       and project_id in (select id from note_groups where list = 'projects' and archived_at is not null)`).run(was.project ?? null, was.group ?? null, id).changes
     if (moved) for (const kid of kids) db.prepare('update tasks set project_id = ? where id = ?').run(was.project ?? null, kid)
+    // Back into a project Start fresh archived: the project comes back too, or the task went into it and out of sight.
+    if (moved && was.project && db.prepare(`update note_groups set archived_at = null where id = ? and id in (select id from ${AWAY} where kind = 'project' and back_at is null)`).run(was.project).changes)
+      db.prepare(`update ${AWAY} set back_at = ? where kind = 'project' and id = ?`).run(now(), was.project)
   }
   db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(now(), kind, id)
 }
@@ -351,6 +362,7 @@ export function registerStartFresh(): void {
   try {
     const db = database()
     if (iceGoalsLeft(db, now())) changed()
+    if (archiveProjectsLeft(db, now())) changed()
   } catch (error) { console.error('[haligtree] Start fresh goals:', error) }
   // A book that ran Start fresh before it archived in place: its "From Obsidian" undone, once, a copy made first.
   void repairFresh().catch((error) => console.error('[haligtree] Start fresh repair:', error))

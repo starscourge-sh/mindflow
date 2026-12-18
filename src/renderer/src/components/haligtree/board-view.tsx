@@ -14,6 +14,7 @@ import { Archive, Plus, CalendarDays } from 'lucide-react'
 import { TagChip } from './tag-icon'
 import { NameInPlace } from './name-in-place'
 import { useThumb } from '@/lib/notes'
+import { boardSaid, forgetFresh, isFresh, markBoard } from '@/lib/boards'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
 import { Calendar } from '@/components/ui/calendar'
@@ -242,12 +243,8 @@ const seenBoard = new Map<string, boolean>()
 /** What is known now, without waiting: the person's own switch, this session's answer, or the note's fields when given. */
 function boardNow(id: string | undefined, fields?: string | null): boolean | undefined {
   if (!id) return false
-  try {
-    const said = localStorage.getItem(`board:${id}`)
-    if (said !== null) return said === 'on'
-  } catch {
-    // Not remembered: the note decides.
-  }
+  const said = boardSaid(id)
+  if (said !== undefined) return said
   if (seenBoard.has(id)) return seenBoard.get(id)
   if (fields != null) {
     try {
@@ -303,7 +300,11 @@ export function useBoard(table: NoteTable, id: string | undefined, editor: Edito
       // Kept for this window only.
     }
     setOn(!on)
-    if (id) seenBoard.set(id, !on)
+    seenBoard.set(id, !on)
+    // Kept in its fields too, as a board made by “New board” is: every list's row turns its sign at once (lib/boards.ts),
+    // and its Markdown says what it is.
+    markBoard(id, !on)
+    void notes.setField(table, id, 'kanban-plugin', on ? null : 'board')
   }
   const latest = useRef({ toggle, can: !!id })
   latest.current = { toggle, can: !!id }
@@ -478,16 +479,19 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   const [drawn, setDrawn] = useState<Record<number, number>>({})
   const [cursor, setCursor] = useState<{ lane: number; card: number } | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
-  const [adding, setAdding] = useState<number | null>(null)
+  // A board just made by “New board” opens with the caret in a new card under its first column, ready to type.
+  const [adding, setAdding] = useState<number | null>(() => (isFresh(id) ? 0 : null))
+  useEffect(() => forgetFresh(id), [id])
   const [newList, setNewList] = useState(false)
   const [query, setQuery] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
 
   // The board takes the keys as it opens, not the hidden note under it.
   useEffect(() => {
+    if (adding !== null) return
     const timer = setTimeout(() => root.current?.focus({ preventScroll: true }), 60)
     return () => clearTimeout(timer)
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- what the board does to the note
 

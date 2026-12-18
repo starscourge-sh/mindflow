@@ -240,6 +240,13 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     changed()
     return true
   })
+  // Every note and page shown as a board (`kanban-plugin: board`, the field board-view.tsx reads): each row that draws
+  // one wears the board sign (lib/boards.ts). Only fields that name it are parsed.
+  handle('notes:boards', () => (db.prepare(`
+    select id from captures where fields like '%kanban-plugin%' and case when json_valid(fields) then json_extract(fields, '$."kanban-plugin"') end = 'board'
+    union all
+    select id from nuggets where fields like '%kanban-plugin%' and case when json_valid(fields) then json_extract(fields, '$."kanban-plugin"') end = 'board'
+  `).all() as { id: string }[]).map((one) => one.id))
   // Its #tags: #book brings a book's fields, whatever its kind.
   // A tag kept as plain text when it was sent does nothing: not counted here.
   // Read on the reading thread (book-tags.ts): a long note's every word is read for them, at each open and each save.

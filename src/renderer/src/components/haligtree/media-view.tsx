@@ -465,7 +465,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
       // The list toolbar every list page has: “Add” on the line, picked or not, so nothing on it moves; View as (this
       // tab's own view or Table), and in Table its orders and filters, behind the one ⋯ (what acts on the picked is in
       // their right-click and keys).
-      main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-media-add aria-pressed={adding} onClick={() => (chime(adding ? 'fold' : 'open'), setAdding(!adding))}><Plus className="size-3.5" />Add</Button>}
+      main={<Button size="sm" className="h-7 cursor-pointer px-3" data-media-add aria-pressed={adding} onClick={() => (chime(adding ? 'fold' : 'open'), setAdding(!adding))}><Plus className="size-3.5" />Add</Button>}
       tools={all.length > 0 ? (
         <span data-files-display className="contents">
           <Display view={view} onChange={setView} facets={table ? facets : []} items={table ? found : undefined} count={table ? found.length : undefined} sorts={table ? FILE_SORTS : []}

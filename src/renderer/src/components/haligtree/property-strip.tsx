@@ -422,13 +422,16 @@ const editorOf = (node: HTMLElement | null): Editor | null =>
  */
 export function putTag(editor: Editor, tag: string | string[], inWords = false): boolean {
   // Several at once (an offer's ticked tags) go in together, one edit that one ⌘Z takes back.
-  const name = [tag].flat().map((one) => one.trim().replace(/^#+/, '').replace(/\s+/g, '-')).filter(Boolean).join(' #')
-  if (!name) return false
+  // A tag its words hold already is never written twice: “Add the tag” pressed on an offer that came back wrote
+  // "#study #study #study" (the owner, 18 Dec).
   let at = -1
+  const held = new Set(tagsIn(editor.getText({ blockSeparator: '\n' })))
   editor.state.doc.descendants((child, pos) => {
     if (!child.isText || !child.text) return
     for (const hit of child.text.matchAll(/(^|\s)#[\p{L}\p{N}_/-]+/gu)) at = pos + (hit.index ?? 0) + hit[0].length
   })
+  const name = [tag].flat().map((one) => one.trim().replace(/^#+/, '').replace(/\s+/g, '-')).filter((one) => one && !held.has(one.toLowerCase())).join(' #')
+  if (!name) return false
   if (at < 0 && !inWords) {
     const { doc, schema } = editor.state
     editor.view.dispatch(editor.state.tr.insert(doc.content.size, schema.nodes.paragraph.create(null, schema.text(`#${name}`))))

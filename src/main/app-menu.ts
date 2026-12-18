@@ -88,6 +88,8 @@ export function setAppMenu(acts: MenuActs): void {
         { label: 'Quick capture', ...shown(acts.captureKey), click: acts.capture },
         // A note is a page in Writing (the owner: "i see all of them as notes"); quick capture is the row above.
         { label: 'New note', click: () => acts.inHome('haligtree:new-page') },
+        // A page that is already a board, as Writing's “New board” makes it (lib/boards.ts).
+        { label: 'New board', click: () => acts.inHome('haligtree:new-board') },
         { label: 'New note in a small window', ...shown(acts.smallKey), click: acts.smallNote },
         { type: 'separator' },
         {

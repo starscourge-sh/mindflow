@@ -463,6 +463,32 @@ try {
   await menu(fRow, 'New note inside')
   check('its menu’s “New note inside” makes a page inside it too', await until(async () => Object.values(await c.v('folders:of', 'captures')).filter((one) => one === thesis.id).length === before2 + 2))
   await wait(600)
+  // An everyday user wants a board, not a page then a switch (the owner, 18 Dec: "create a kanban note directly"):
+  // “New board inside” makes one in the folder, open as a board with the caret in a new card under “To do”; the card
+  // typed lands there, the row in the tree wears the board's sign, and ⌥⌘B back to a page gives the page sign back.
+  const inThesis = async () => Object.entries(await c.v('folders:of', 'captures')).filter(([, folder]) => folder === thesis.id).map(([id]) => id)
+  const hadPages = await inThesis()
+  await menu(fRow, 'New board inside')
+  const boardId = await until(async () => (await inThesis()).find((id) => !hadPages.includes(id)))
+  check('“New board inside” makes a note inside it', !!boardId)
+  check('it opens as a board, three columns, the caret in a new card under “To do”', await until(() => h.evaluate(() => {
+    const lanes = [...document.querySelectorAll('[data-board] [data-lane-name]')].map((one) => one.textContent.trim())
+    const typing = document.activeElement?.closest('[data-add-card-line]')
+    return lanes.join('|') === 'To do|Doing|Done' && !!typing && typing.closest('[data-lane]')?.querySelector('[data-lane-name]')?.textContent.trim() === 'To do'
+  })), await h.evaluate(() => `${[...document.querySelectorAll('[data-board] [data-lane-name]')].map((one) => one.textContent.trim())} focus in ${document.activeElement?.outerHTML.slice(0, 80)}`))
+  await h.keyboard.type('Draft the reading list')
+  await h.keyboard.press('Enter')
+  await wait(300)
+  await h.keyboard.press('Escape')
+  await wait(400)
+  check('the card typed stands under “To do”', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-board] [data-lane]')].find((lane) => lane.querySelector('[data-lane-name]')?.textContent.trim() === 'To do')?.querySelector('[data-board-card]')?.textContent.includes('Draft the reading list') ?? false)))
+  const boardRow = h.locator(`aside [data-side-thing="${boardId}"]`)
+  if (!(await boardRow.count())) { await fRow.hover(); await h.locator(`aside [data-folder-fold="${thesis.id}"]`).click(); await wait(600) }
+  check('its row in the tree wears the board sign', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 1))
+  await shot('new-board')
+  await h.keyboard.press('Meta+Alt+KeyB')
+  check('turned back to a plain note, the row wears the note's sign again', await until(async () => (await boardRow.locator('svg.lucide-square-kanban').count()) === 0 && (await boardRow.locator('[data-icon]').count()) === 1))
+  await wait(400)
   // Its menu, grouped as Notion's, with when it was last changed at its foot.
   await fRow.click({ button: 'right' })
   await wait(300)
@@ -701,13 +727,18 @@ try {
       }
       requestAnimationFrame(look)
     })
-    // Each of the left pane's tabs closed as a person closes them, pointing at the tab first: its ✕ shows on the tab
-    // pointed at, and a forced press on a hidden ✕ closed one of the owner's three tabs and left two (round 13).
-    for (let i = 0; i < firstTabs + 2 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
-      const left = h.locator('[data-split-area] [data-pane]').first()
-      await left.locator('[data-tab]').first().hover().catch(() => {}); await wait(150)
-      await left.locator('[data-tab-close]').first().click({ force: true }).catch(() => {}); await wait(350)
+    // As a person closes them: the pointer on the left pane's tab, its ✕ shown, pressed; again while that pane stands
+    // (capped). Pressed blind with force, as before, a ✕ that took no press closed nothing and the 18 Dec run read the
+    // kept tab at 793 in all 600 frames: the left pane ("Thesis") was still there afterwards and the next step closed the
+    // right one instead ("Closed “The responsibility of creation”, and its split"). What stops a press is said now.
+    const missed = []
+    for (let i = 0; i < Math.max(firstTabs, 1) + 1 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
+      const tab = h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]:has([data-tab-close])').first()
+      await tab.hover({ timeout: 2000 }).catch(() => {})
+      await tab.locator('[data-tab-close]').click({ timeout: 2000 }).catch((error) => missed.push(String(error.message ?? error).split('\n').slice(0, 3).join(' ')))
+      await wait(300)
     }
+    const panesLeft = await h.locator('[data-split-area] [data-pane]').count()
     await until(() => h.evaluate(() => window.__fill.done))
     // Diagnostic, not a check (one-note, 18 Dec: the left pane stayed): the closes asked for, and each pane's tabs after them.
     console.log('split after the closes:', firstTabs, await h.evaluate(() => [...document.querySelectorAll('[data-split-area] [data-pane]')].map((pane) => `${pane.getAttribute('data-pane')}: ${[...pane.querySelectorAll('[data-tab]')].map((tab) => `${tab.getAttribute('data-tab')}${tab.querySelector('[data-tab-close]') ? ' ✕' : ''}`).join(', ')}`)))
@@ -716,7 +747,7 @@ try {
     const from = raw.seen.findIndex((x) => x !== raw.before)
     const fill = { before: raw.before, seen: from < 0 ? [] : raw.seen.slice(from), after: raw.seen[raw.seen.length - 1] }
     const early = fill.seen.slice(0, 3)
-    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ before: fill.before, early, after: fill.after }))
+    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early.every((x) => x > fill.after + 60) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after }))
     await wait(500)
     // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
     for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {

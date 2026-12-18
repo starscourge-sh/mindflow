@@ -39,6 +39,8 @@ import { headword, letterOf } from '@/lib/headword'
 import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
 import { splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions } from '@/lib/examples'
+/** After "Start fresh", every one put away: the ghost example still shows the page, and says where the person's went. */
+const ARCHIVED = ' Yours are in the Archive, nothing lost: bring any back from there.'
 import { Example } from './example'
 import { makeTask, makeTasks, type TaskNote } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
@@ -1011,9 +1013,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           </div>
           </RowMenu>
           </SectionHeads.Provider>
-        ) : questionsOnly && !unloaded(all) && !all.length ? (
-          // No questions yet: the page as it will look, as every other list shows itself.
-          <Example tryIt={'press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.'}>
+        ) : questionsOnly && !unloaded(all) && (!all.length || all.every((one) => one.archivedAt)) ? (
+          // No questions yet, or all in the Archive after "Start fresh": the page as it will look, as every other list shows
+          // itself, saying where yours went (the owner, 18 Dec, a plain "in the Archive" card: "regarding ghost examples").
+          <Example tryIt={`press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
             <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
@@ -1032,12 +1035,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
             <p data-side-empty="" className="px-2 py-1 text-control text-muted-foreground">
               {all.length && all.every((one) => one.archivedAt) ? 'All in the Archive' : questionsOnly ? 'No questions yet' : tier === 'nugget' ? 'No gems yet' : 'No pages yet'}
             </p>
-          ) : all.length && all.every((one) => one.archivedAt) ? (
-            // Named for what is listed: Questions said "Your pages are in the Archive" (the owner, 18 Dec).
-            <Empty title={`Your ${questionsOnly ? 'questions' : tier === 'nugget' ? 'gems' : 'pages'} are in the Archive`}>
-              {`Every one you kept is put away, nothing lost. Bring any back from the Archive, or ${questionsOnly ? 'ask a new one with “New question”' : tier === 'nugget' ? 'keep a new one from your Inbox with P' : 'start a new one with “New page”'}.`}
-            </Empty>
-          ) : <Example tryIt="pick a note in your Inbox list and press P. It lands here, ready to come back to you.">
+          ) : <Example tryIt={`pick a note in your Inbox list and press P. It lands here, ready to come back to you.${all.length ? ARCHIVED : ''}`}>
             <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         )}

@@ -46,6 +46,14 @@ export function Notch(): React.JSX.Element | null {
   useAppearance()
   const [now, setNow] = useState<NotchState | null>(null)
   useEffect(() => window.api.onNotch(setNow), [])
+  // Left, it keeps no focus: a ring still focused from its click showed its name by itself the next time the window came
+  // to the front, as switching workspaces brings it (the owner, 18 Dec: "is there a reason it seems to open itself like
+  // this, when i switch workspaces"). A key that reaches it later focuses afresh.
+  useEffect(() => {
+    const away = (): void => (document.activeElement as HTMLElement | null)?.blur()
+    window.addEventListener('blur', away)
+    return () => window.removeEventListener('blur', away)
+  }, [])
   const [near, setNear] = useState(false)
   const [carried, setCarried] = useState(false)
   const host = useRef<HTMLDivElement>(null)

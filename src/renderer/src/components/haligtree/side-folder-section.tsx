@@ -25,6 +25,7 @@ import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
 import { actsOn } from '@/lib/one-or-many'
 import { haligtree, landing, useLive } from '@/lib/haligtree'
+import { newBoard } from '@/lib/boards'
 import { EntryRow, type Entry } from './note-list'
 import { signOf } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
@@ -245,7 +246,7 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
       // One light: the note lit among the things unfolded under it, or, the folder folded, the folder itself.
       <FolderRow key={one.id} folder={one} all={live} foldsOnClick here={(here === one.id && !(noteLit && noteIn === one.id)) || (!!noteLit && noteIn === one.id && !open)} n={counted ? deepCount(live, one.id) : null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => onOpen(one.id)}
         // Drawn open whenever something shows under it: unfolded, or the way down to where you are (the owner, 8 Dec).
-        open={open} holds={holds} looksOpen={open || kids.length > 0} onFold={holds ? () => foldOne(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)} />,
+        open={open} holds={holds} looksOpen={open || kids.length > 0} onFold={holds ? () => foldOne(one.id) : undefined} onAdd={(board) => void addPageIn(one, onOpenItem, board)} />,
       // Its own presses (lib/own-press.ts): a page carried from under it is that page, never the folder above it.
       ...(kids.length || open ? [<div key={`${one.id}:in`} data-no-twig="" data-own-press="">
         <Branches className="ml-5 flex flex-col gap-px">
@@ -308,7 +309,7 @@ const removeFolders = (ids: string[], all: Folder[], after?: () => void): void =
  * with it (`these`), in the same order, said with the count for several (the owner, 12 Dec: "why the inconsistency").
  * A line about one folder (opening it, naming it, moving it, working from it) is left out for several here.
  */
-export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open', after?: () => void, onAdd?: () => void): RowItem[] {
+export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open', after?: () => void, onAdd?: (board?: boolean) => void): RowItem[] {
   const folder = these[0]
   const alone = these.length === 1
   const n = num(these.length)
@@ -341,7 +342,9 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       alone && folder.parent ? { label: `Move to the top of ${pageOf(folder.side)}`, run: () => void folders.nest(folder.id, null).then(() => (chime('gather'), toast(`Moved “${folder.name}” to the top of ${pageOf(folder.side)}`, () => void folders.nest(folder.id, folder.parent).then(() => chime('undo'))))) } : null,
       // The folder's own “+” (addPageIn), from its menu too: a blank page made in it and opened there. The “+” shows
       // only under the pointer (the owner, 14 Dec: "so i cant create a new page from here?").
-      alone && onAdd && { label: 'New note inside', run: onAdd },
+      alone && onAdd && { label: 'New note inside', run: () => onAdd() },
+      // Beside it, a note already a board (lib/boards.ts), made and opened in the folder the same way.
+      alone && onAdd && { label: 'New board inside', run: () => onAdd(true) },
       alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id, folder.side) },
       // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
       alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
@@ -438,7 +441,7 @@ export type TreeKind = {
 /** How long a carried thing rests on a folded row before it springs open, as Finder's folders do. */
 const SPRING_MS = 600
 
-export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, picked = false, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; onAdd: () => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
+export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen, onNamed, onRename, onOpen, onFold, onAdd, foldsOnClick = false, page = false, picked = false, onPick, acts, after, kind }: { folder: Folder; all: Folder[]; here: boolean; n: number | null; naming: boolean; open: boolean; /** Something shows under it, unfolded or not: its drawing is the open folder. */ looksOpen?: boolean; /** It holds something, said apart from `n`, which is blank when the sidebar hides its numbers. */ holds?: boolean; onNamed: () => void; onRename: () => void; onOpen: () => void; /** ⌥ with it, a tree may fold or open every row (side-projects.tsx). */ onFold?: (event?: React.MouseEvent) => void; /** `board`: “New board inside”, a page already a board. */ onAdd: (board?: boolean) => void; /** On a folder's page, at the list's row size, as its list's first rows (FolderRows). */ page?: boolean
   /** In the sidebar's notes tree, a press on the row folds it open or shut, as a file tree's does, and opens nothing in the window; ⌘-click, or "Show as a list" in its menu, opens the folder's own page. */
   foldsOnClick?: boolean
   /** Picked with others (⌘-click, ⇧-click, ⌘A), and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */
@@ -551,7 +554,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           </Tip>
           {adds && (
             <Tip label={kind?.add?.label ?? 'Add a page inside'}>
-              <button type="button" data-folder-add={folder.id} aria-label={`${kind?.add?.label ?? 'Add a page inside'} ${folder.name}`} onClick={kind?.add?.run ?? onAdd}
+              <button type="button" data-folder-add={folder.id} aria-label={`${kind?.add?.label ?? 'Add a page inside'} ${folder.name}`} onClick={kind?.add?.run ?? (() => onAdd())}
                 className={tool}>
                 <Plus className="size-3.5" />
               </button>
@@ -645,7 +648,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
       // Every level at the page's row size, as Finder's list view draws a folder's folders under it.
       <FolderRow key={one.id} page folder={one} all={live} here={false} n={n || null} naming={naming === one.id} onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)}
         // Unfolded, what it holds glides from under it into its own page (fold-glide.ts); folded, it simply opens.
-        onOpen={() => (open ? glideInto(one.id, () => onPlace(one.id)) : onPlace(one.id))} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={() => void addPageIn(one, onOpenItem)}
+        onOpen={() => (open ? glideInto(one.id, () => onPlace(one.id)) : onPlace(one.id))} open={open} onFold={holds ? () => fold(one.id) : undefined} onAdd={(board) => void addPageIn(one, onOpenItem, board)}
         picked={top && picked.includes(one.id)} onPick={top ? (event) => pick(one.id, event) : undefined} acts={top ? actsOn(one.id, picked).flatMap((id) => live.find((each) => each.id === id) ?? []) : undefined} after={() => setPicked([])} />,
       // Unfolded, what it holds hangs under it on the tree's lines: its folders (carried as these are), then its pages
       // and notes, each the very row a loose page has (note-list.tsx EntryRow), one step in. The trunk drops from under
@@ -755,9 +758,9 @@ export function usePageFolds(): { anyOpen: boolean; set: (open: boolean, ids: st
   return { anyOpen: open.size > 0, set: (to, ids) => PAGE_FOLDS.set(to ? new Set(ids) : new Set()) }
 }
 
-/** A new note in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"). */
-async function addPageIn(folder: Folder, open: (type: string, id: string, folder?: string) => void): Promise<void> {
-  const id = await haligtree.newPage(folder.id)
+/** A new note in Writing, kept in this folder, opened: the folder's "+" (Notion's "Add a page inside"); `board`, one already a board. */
+async function addPageIn(folder: Folder, open: (type: string, id: string, folder?: string) => void, board = false): Promise<void> {
+  const id = await (board ? newBoard(folder.id) : haligtree.newPage(folder.id))
   chime('promote')
   // Opened in the folder's own page, where it is listed (Writing's top lists only the notes in no folder).
   open('capture', id, folder.id)
@@ -767,7 +770,7 @@ async function addPageIn(folder: Folder, open: (type: string, id: string, folder
 
 /** Each thing's own sign, as its rows show it elsewhere: a note's by its kind and a page's (`signOf`), the rest here. */
 const KIND_ICON: Partial<Record<FolderKind, React.ComponentType<{ className?: string }>>> = { nugget: Gem, question: HelpCircle, task: CircleCheck }
-const signFor = (one: { type: FolderKind; kind?: string }): React.ComponentType<{ className?: string }> => KIND_ICON[one.type] ?? signOf(one.type, one.kind)
+const signFor = (one: { type: FolderKind; id: string; kind?: string }): React.ComponentType<{ className?: string }> => KIND_ICON[one.type] ?? signOf(one.type, one.kind, one.id)
 /**
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its
  * own sign, newest first, every one: the sidebar scrolls, and a "See all" after four hid the rest (the owner, 6 Dec: "remove this limit").

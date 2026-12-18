@@ -96,10 +96,12 @@ export function GoalChip({ goal, style }: { goal: Item; style?: React.CSSPropert
 }
 
 /** The goals due each day ("YYYY-MM-DD"): under way or reached, not given up, on ice or archived. */
-export const goalDays = (goals: Item[]): Map<string, Item[]> => {
+export const goalDays = (goals: Item[], fresh = ''): Map<string, Item[]> => {
   const days = new Map<string, Item[]>()
   for (const goal of goals) {
-    if (!goal.goalAt || goal.archivedAt || (goal.closedAt && goal.closedHow !== 'made it')) continue
+    // One reached before “Start fresh…” is the old book's (main/counts.ts `freshSince`): it stays in Goals' “Ended”, off the
+    // Calendar (the owner, 18 Dec, "Settle down: an apartment in Zimbabwe" on 31 December: "why do i still see this after start over").
+    if (!goal.goalAt || goal.archivedAt || (goal.closedAt && (goal.closedHow !== 'made it' || goal.closedAt < fresh))) continue
     ;(days.get(goal.goalAt) ?? days.set(goal.goalAt, []).get(goal.goalAt)!).push(goal)
   }
   return days

@@ -180,6 +180,17 @@ try {
     await press('m'); await wait(400)
     const pill = await h.locator('[data-late-pill]').count()
     await check('the Calendar counts nothing late: the old book’s late tasks are in Maybe', late.length > 0 && pill === 0, `${late.length} late tasks held; "${await h.locator('[data-late-pill]').first().textContent().catch(() => 'no pill')}"`)
+    // A goal reached before Start fresh stays in Goals' “Ended”, off the Calendar (the owner, 18 Dec, a reached goal on
+    // 31 December: "why do i still see this after start over"). The example book's Kessel Run, reached, due 3 days ago.
+    {
+      const fresh = JSON.parse(rows("select value from settings where key = 'startFresh'")[0]?.value ?? '{}').at ?? ''
+      const reached = rows(`select id, goal_at as at from nuggets where tier = 'goal' and closed_how = 'made it' and goal_at is not null and archived_at is null and closed_at < '${fresh}' order by goal_at desc`)
+      const back = months(today) - months(dayOf(reached[0]?.at ?? today))
+      await press('ArrowLeft', back)
+      const marked = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-cal-goal="${id}"]`)), reached.map((one) => one.id))
+      await check('no goal reached before Start fresh stands on the Calendar', reached.length > 0 && marked.length === 0, `${reached.length} reached before; marked: ${marked.join(', ')}`)
+      await press('ArrowRight', back)
+    }
     // The month of the latest late one, stepped back to as a person steps (←).
     const month = dayOf(late[0]?.at ?? new Date().toISOString())
     await press('ArrowLeft', months(today) - months(month)); await wait(400)
@@ -288,12 +299,14 @@ try {
     await c.go('sources'); await wait(800)
     await shot('sources')
     await check('Sources counts only the notes and gems still in sight', wrong.length === 0, wrong.slice(0, 6).join(', '))
-    // Gems: every gem is in the Archive, so the page says so, and never shows the made-up ones as if they were the person's.
+    // Gems: every gem is in the Archive. The page shows its ghost example, labelled "Example" and faded, as every empty page
+    // does (the owner, 18 Dec, of the plain "in the Archive" card: "regarding ghost examples"), and its "Try it" says where
+    // the person's own went.
     await c.go('nuggets'); await wait(800)
     await shot('gems')
     const made = await h.locator('[data-page="nuggets"] [data-example]').count()
-    const says = (await h.locator('[data-page="nuggets"] [data-empty] h2').first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
-    await check('Gems shows no made-up example gem, and says the gems are in the Archive', made === 0 && /in the Archive/.test(says), `examples drawn ${made}, says "${says}"`)
+    const says = (await h.locator('[data-page="nuggets"] [data-example-line]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
+    await check('Gems shows its ghost example, saying the gems are in the Archive', made === 1 && /^Example/.test(says) && /in the Archive/.test(says), `examples drawn ${made}, says "${says}"`)
     // In the owner's sidebar (Notes first, Writing as its list), the sidebar beside Gems says it once, quietly: never the
     // page's painting and words a second time (the owner, 18 Dec: "what even is this").
     await v('settings:set', { sidebarLook: 'notes', sidebarWritingView: 'list' }); await wait(900)
@@ -361,6 +374,21 @@ try {
     }
     await shot('empty-pages')
     await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (examples: ${examples.join(', ') || 'none'}; not empty: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
+    // Projects too: every project, done tasks and all, under “Archived”, so the page shows its example (the owner, 18 Dec,
+    // "work" with "3 in Maybe" and 11 done after Start fresh: "not going all the way").
+    await check('Projects shows no project of the old book, only its example', examples.includes('projects'), `examples: ${examples.join(', ')}; not empty: ${passed.join(', ')}`)
+  }
+  // A page's main action is filled, as Calendar's “New event” is, never one more outlined button in a row of them (the
+  // owner, 18 Dec, Review's “Make a card” beside “Add many at once”: "isnt the call to action suppose to look different here").
+  {
+    const fill = async (page, sel) => {
+      await c.go(page); await wait(900)
+      return h.evaluate((sel) => { const one = [...document.querySelectorAll(sel)].find((el) => el.checkVisibility()); return one ? getComputedStyle(one).backgroundColor : null }, sel)
+    }
+    const want = await fill('calendar', '[data-cal-new-event]')
+    const got = { review: await fill('review', '[data-way="make"]'), reading: await fill('reading', '[data-reading-add]'), outlined: await fill('review', '[data-way="many"]') }
+    await check('Review’s “Make a card” and Reading’s “Add” are filled as Calendar’s “New event”, “Add many at once” stays outlined',
+      !!want && got.review === want && got.reading === want && got.outlined !== want, JSON.stringify({ want, ...got }))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])

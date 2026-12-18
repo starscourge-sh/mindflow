@@ -383,7 +383,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       type: item.type,
       title: itemName(item.type, item.title || item.label).text,
       tags: item.tags.filter((one) => !shared.includes(one)),
-      icon: ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind),
+      icon: ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id),
       tint: item.type === 'capture' ? kind?.tint : undefined,
       age: dotHere ? undefined : day,
       // A task's time, last in its small line. In a focus session the dot leads that line, then the day, under the start of
@@ -682,7 +682,7 @@ const FIRST_READ = 8
  */
 export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: RowItem[]; differs: Differs }): React.JSX.Element {
   const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
-  const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind)
+  const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id)
   // ⌥⌘-click: in a window of its own, as in every list; ⌘-click and ⇧-click pick it.
   const open = (event: React.MouseEvent | React.KeyboardEvent): void => void (event.metaKey && event.altKey ? openApart(item.type, item.id) : onPick(event) || onOpen(item.type, item.id))
   const words = useMemo(() => wordsOf(item), [item])

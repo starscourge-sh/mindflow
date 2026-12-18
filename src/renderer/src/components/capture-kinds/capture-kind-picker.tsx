@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { Sparkles, type LucideIcon } from "lucide-react"
+import { Sparkles, SquareKanban, type LucideIcon } from "lucide-react"
+import { useIsBoard } from "@/lib/boards"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -58,11 +59,27 @@ export type CaptureType = (typeof CAPTURE_TYPES)[number]["id"]
  * the gem and a quote gem by the quote's mark. A list with signs of its own (a question's, a task's) looks those up
  * first: `OWN[type] ?? signOf(type, kind)`.
  */
-export const signOf = (type: string, kind?: string | null): LucideIcon =>
-  type === "capture" ? kindOf(kind ?? "note").icon : type === "nugget" ? (!kind || kind === "note" ? Gem : kindOf(kind).icon) : CAPTURE_TYPES[0].icon
+export const signOf = (type: string, kind?: string | null, id?: string): LucideIcon =>
+  type === "capture" ? (id && (kind ?? "note") === "note" ? pageSign(id) : kindOf(kind ?? "note").icon) : type === "nugget" ? (!kind || kind === "note" ? Gem : kindOf(kind).icon) : id ? pageSign(id) : CAPTURE_TYPES[0].icon
+/**
+ * A page's (or a plain note's) sign, given its id: the page sign, or the board sign its menu rows wear while it shows
+ * as a board (lib/boards.ts), turning the moment its switch does. One per id, so a row keeps the same drawing.
+ */
+const PAGE_SIGNS = new Map<string, LucideIcon>()
+function pageSign(id: string): LucideIcon {
+  let made = PAGE_SIGNS.get(id)
+  if (!made) {
+    const PageSign = (props: React.ComponentProps<LucideIcon>): React.JSX.Element => {
+      const Icon = useIsBoard(id) ? SquareKanban : CAPTURE_TYPES[0].icon
+      return <Icon {...props} />
+    }
+    PAGE_SIGNS.set(id, (made = PageSign as unknown as LucideIcon))
+  }
+  return made
+}
 /** `signOf` drawn in place, for a row with nowhere to keep it first. */
-export function Sign({ type, kind, className }: { type: string; kind?: string | null; className?: string }): React.JSX.Element {
-  const Icon = signOf(type, kind)
+export function Sign({ type, kind, id, className }: { type: string; kind?: string | null; id?: string; className?: string }): React.JSX.Element {
+  const Icon = signOf(type, kind, id)
   return <Icon aria-hidden className={className} />
 }
 

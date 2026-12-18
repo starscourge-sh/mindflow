@@ -116,6 +116,8 @@ const OPEN = { room: 1.1, lead: 0.5, wait: 0.6, page: 0.3, land: 0.2, accent: 0.
 // Slower, every step given room (the owner, 3 Dec: "intro still too quick, including the writing animation and the
 // animation from full screen to small window, also please using a natural feeling easing there").
 const ARRIVAL = { cover: [0.6, 2.6], light: [2.0, 3.4], hand: [3.6, 5.9], mark: [6.4, 7.4], name: [6.8, 8.0], shrink: [8.2, 10.2], titleOut: [11.0, 11.6], tease: 11.9, teaseOut: [16.6, 17.2], page: 17.0 } as const
+/** The card drawing in from the whole window to its place, and its cover's words with it: one clock for both. */
+const DRAW_IN = { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const }
 /** A digest opened again: the short arrival, the name over the card's light, then the page. */
 const SHORT = { hand: null, mark: [0.55, 1.2], name: [0.75, 1.5], titleOut: [2.7, 3.1], tease: 3.4, teaseOut: [8.0, 8.5], page: 8.4 } as const
 /**
@@ -1174,6 +1176,11 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
    *  too (1.001 shows as 1): left at 1 it kept the whole arrival's wait, so the page, its foot and the arrow on stayed
    *  unseen for seconds on an empty card (the owner, 16 Dec: "app seems to get stuck temporarily"). */
   const hair = skipped ? 0.001 : 0
+  /**
+   * The cover's corner words, moved in from where the window cuts the card (`crop`) as it draws in to rest: `x`, `y`
+   * the direction of the card's edge from that corner (1 from the left or top, -1 from the right or foot).
+   */
+  const corner = (x: number, y: number): string => (full ? `translate(${x * crop.x}px, ${y * crop.y}px)` : 'translate(0px, 0px)')
   const shift = cut || still() ? 0 : -(OPEN.page + prelude + gap)
   // The page and its foot: after the arrival, or at once when they come after the card; with Reduce motion, a fade.
   const upAt = cut ? 0 : Math.max(0, gap + OPEN.page + prelude)
@@ -1365,11 +1372,13 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         animate={stage === 'room' ? undefined : full ? { opacity: 1 + hair, transform: `translate(0px, ${hair}px) scale(1)` } : { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }}
         exit={still() ? { opacity: 0, transition: CLOSE.slider } : { opacity: 0, transform: 'translate(0px, 0px) scale(0.96)', transition: CLOSE.slider }}
         transition={still() ? { duration: 0.25, ease: ENTER } : full && skipped ? { duration: 0.45, ease: ENTER } : full
-          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.42, 0, 0.58, 1] as const }, transform: { delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const } }
+          ? { opacity: { delay: ARRIVAL.cover[0], duration: ARRIVAL.cover[1] - ARRIVAL.cover[0], ease: [0.42, 0, 0.58, 1] as const }, transform: DRAW_IN }
           : { default: from.far ? MORPH : CAM, opacity: { duration: from.far ? 0.2 : 0.3, ease: MOVE } }}
         onAnimationComplete={() => setStage((was) => (was === 'card' ? 'set' : was))}>
         {/* The light comes as the page dissolves into it: dim to full. */}
-        <motion.div className="absolute inset-0" initial={full && !still() ? { filter: 'brightness(0.32)' } : false} animate={stage === 'room' ? undefined : { filter: `brightness(${1 - hair})` }}
+        {/* Its filter taken off once it is full: even at brightness(1) a filter has the moving light drawn into a layer of
+            its own and then onto the card on every frame, through the draw-in and every page after. */}
+        <motion.div className="absolute inset-0" initial={full && !still() ? { filter: 'brightness(0.32)' } : false} animate={stage === 'room' ? undefined : { filter: `brightness(${1 - hair})`, transitionEnd: { filter: 'none' } }}
           // Its light done unskipped is past the cover's end (ARRIVAL.light ends after ARRIVAL.cover): the window is all card.
           onAnimationComplete={() => void (full && !skipped && stage !== 'room' && tell())}
           transition={skipped ? { duration: 0.3, ease: [0.42, 0, 0.58, 1] as const } : { delay: ARRIVAL.light[0], duration: ARRIVAL.light[1] - ARRIVAL.light[0], ease: 'easeInOut' }}>
@@ -1388,19 +1397,19 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           // under it; the dates small at the bottom right, on the word's baseline. No rule, no "Your … digest" twice.
           <motion.div aria-hidden data-wrap-prelude className="pointer-events-none absolute inset-0 text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.35)]"
             initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: tl.titleOut[1] - tl.titleOut[0], ease: MOVE, delay: gap + tl.titleOut[0] }}>
-            {/* Set to the part of the card the window shows while it fills the window, then out to the card's own corners as
-                it shrinks to rest: set to the card's corners alone, the issue line ran off the top of a wide window (the
-                owner's 1890 by 1050, 14 Dec: "SANDBOX · DIGEST NO. 50" cut in half). */}
-            <motion.div className="absolute flex flex-col justify-between p-[5.5%]"
-              initial={full ? { top: crop.y, bottom: crop.y, left: crop.x, right: crop.x } : { top: 0, bottom: 0, left: 0, right: 0 }}
-              animate={{ top: 0, bottom: 0, left: 0, right: 0 }}
-              transition={{ delay: ARRIVAL.shrink[0], duration: ARRIVAL.shrink[1] - ARRIVAL.shrink[0], ease: [0.42, 0, 0.58, 1] as const }}>
+            {/* Each corner's words stand in the part of the card the window shows while it fills the window, then go out to
+                the card's own corners as it shrinks to rest: set to the card's corners alone, the issue line ran off the top
+                of a wide window (the owner's 1890 by 1050, 14 Dec: "SANDBOX · DIGEST NO. 50" cut in half). Moved by a
+                transform each, laid out once at rest: a box whose sides moved laid its words out and painted them again on
+                every frame of the draw-in, and the move dropped frames (the owner, 18 Dec: "seems to drops frames"). */}
+            <div className="absolute inset-0 flex flex-col justify-between p-[5.5%]">
               <motion.p className="m-0" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: MOVE, delay: gap + tl.mark[0] }}>
+                initial={{ opacity: 0, transform: corner(1, 1) }} animate={{ opacity: 1, transform: corner(0, 0) }}
+                transition={{ opacity: { duration: 0.6, ease: MOVE, delay: gap + tl.mark[0] }, transform: DRAW_IN }}>
                 {shelf?.name ?? APP_NAME} · {facts.period === 'year' ? 'The year in full' : `Digest No. ${issueOf(facts.period, facts.from)}`}
               </motion.p>
               <div className="flex items-end justify-between gap-8">
-                <div className="min-w-0">
+                <motion.div className="min-w-0" initial={{ transform: corner(1, -1) }} animate={{ transform: corner(0, 0) }} transition={DRAW_IN}>
                   <h2 className="m-0" style={{ fontFamily: TYPE.display, fontWeight: 400, fontSize: 'clamp(76px, 11.5vw, 156px)', lineHeight: 0.86, letterSpacing: '-0.025em' }}>
                     <motion.span className="inline-block" initial={{ opacity: 0, y: 18, filter: 'blur(10px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                       transition={{ duration: 1.1, ease: ENTER, delay: gap + tl.name[0] }}>
@@ -1413,13 +1422,14 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                     transition={{ delay: gap + (tl.hand ? tl.hand[0] : tl.name[1]), duration: tl.hand ? tl.hand[1] - tl.hand[0] : 1.4, ease: [0.42, 0, 0.58, 1] as const }}>
                     kept by {shelf?.name ?? APP_NAME}
                   </motion.p>
-                </div>
+                </motion.div>
                 <motion.p className="m-0 shrink-0 pb-[0.6em] text-right" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
-                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: MOVE, delay: gap + tl.name[1] }}>
+                  initial={{ opacity: 0, transform: corner(-1, -1) }} animate={{ opacity: 1, transform: corner(0, 0) }}
+                  transition={{ opacity: { duration: 0.6, ease: MOVE, delay: gap + tl.name[1] }, transform: DRAW_IN }}>
                   {dayjs(facts.from).format('D MMM')} to {dayjs(facts.to).format('D MMM YYYY')}
                 </motion.p>
               </div>
-            </motion.div>
+            </div>
           </motion.div>
         )}
         {facts && rise && prelude > 0 && openingNow && !skipped && (() => {

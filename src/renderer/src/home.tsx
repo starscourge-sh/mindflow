@@ -98,6 +98,7 @@ import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
 import { call, unloaded, unread, useAppearance, useLive, haligtree, type Item, type Pin, type Settings, type Task } from './lib/haligtree'
+import { newBoard } from './lib/boards'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
 import { IMPORT_WORDS, ImportSheet } from '@/components/haligtree/welcome-import'
@@ -266,7 +267,7 @@ const keyed = (label: string, keys: string): React.JSX.Element => <span classNam
 const placeName = (view: View): string | null => {
   // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
   // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
-  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects' } as Record<string, string>)[view.id] ?? null
+  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects', taskgoals: 'Goals' } as Record<string, string>)[view.id] ?? null
   if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
@@ -384,7 +385,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, tint: 'gray' }
 const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
-const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'week', 'discarded'].includes(view.id)
+const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'taskgoals', 'week', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
 const stepOf = (type: string, id: string): View =>
   // A Writing or Gems folder: "writing:<group>" or "nugget:<group>", its list opened inside it.
@@ -656,6 +657,9 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
             : does.setView({ id: view.id, folder: id ?? undefined })} onOpen={go} />
       ) : view.id === 'goals' ? (
         <GoalsView focus={view.focus} onOpen={go} />
+      ) : view.id === 'taskgoals' ? (
+        // Goals as a tab of Tasks: the Goals page itself, under Tasks' row (the owner, 18 Dec, on trial; the Goals page stays).
+        <GoalsView key="taskgoals" inTasks focus={view.focus} onOpen={go} />
       ) : view.id === 'queue' ? (
         <QueueView />
       ) : view.id === 'tags' ? (
@@ -1722,7 +1726,7 @@ export function Home(): React.JSX.Element {
 
   // The note in front, opened: ⌘K lists it under Recent (lib/open-today.ts).
   useEffect(() => {
-    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'questions' ? 'question' : view.id === 'goals' ? 'goal' : ['inbox', 'all', 'articles', 'folders'].includes(view.id) ? 'capture' : null
+    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'questions' ? 'question' : view.id === 'goals' || view.id === 'taskgoals' ? 'goal' : ['inbox', 'all', 'articles', 'folders'].includes(view.id) ? 'capture' : null
     // Everything holds tasks too: a task open there is not a note opened.
     if (type && view.focus && !(view.id === 'all' && tasks.some((one) => one.id === view.focus))) touchOpen(type, view.focus)
   }, [view.id, view.focus]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2142,13 +2146,15 @@ export function Home(): React.JSX.Element {
     if (reading) return void reading.then(go)
     go()
   }
-  // A new note in Writing (kept, never in the Inbox), opened with its first line ready, as Writing's own "New page"
+  // A new note in Writing (kept, never in the Inbox), opened with its first line ready, as Writing's own "New note"
   // makes it; inside a folder when the + was a folder's (Notion's "Add a page inside", the user, 15 Nov 2026: "what if i
-  // want to add a new page?").
-  const addPage = (folder: string | null = null): void => void haligtree.newPage(folder).then((id) => {
+  // want to add a new page?"). `make`: “New board” makes one already a board (lib/boards.ts).
+  const addPage = (folder: string | null = null, make: (folder: string | null) => Promise<string> = haligtree.newPage): void => void make(folder).then((id) => {
     chime('promote')
     open('capture', id, undefined, folder ?? undefined)
   })
+  // “New board” beside every “New page”: a page that is already a board (lib/boards.ts), placed and opened the same way.
+  const addBoard = (folder: string | null = null): void => addPage(folder, newBoard)
   // A page sent with one of its groups named ("Show them" after a list with no dates):
   // once the page is drawn, that group's heading scrolled to the top.
   const landOnGroup = (heading: string): void => {
@@ -2177,16 +2183,19 @@ export function Home(): React.JSX.Element {
   // The menu bar's File > New page and Export everything…, and View's sidebar (app-menu.ts): each as its button or key here does it.
   useEffect(() => {
     const onNewPage = (): void => addPage()
+    const onNewBoard = (): void => addPage(null, newBoard)
     const onExport = (): void => void window.dispatchEvent(new Event('haligtree:export-preview'))
     const onSidebar = (): void => (chime('tap'), setSidebar(!sidebar))
     // View > Split the Page, or Open in a split to the right (asking), clicked: the new pane eases in, as anything a pointer opens.
     const onSplitRight = (event: Event): void => (byPointer(), splitRight((event as CustomEvent<boolean | undefined>).detail === true))
     window.addEventListener('haligtree:split-right', onSplitRight)
     window.addEventListener('haligtree:new-page', onNewPage)
+    window.addEventListener('haligtree:new-board', onNewBoard)
     window.addEventListener('haligtree:export-all', onExport)
     window.addEventListener('haligtree:sidebar', onSidebar)
     return () => {
       window.removeEventListener('haligtree:new-page', onNewPage)
+      window.removeEventListener('haligtree:new-board', onNewBoard)
       window.removeEventListener('haligtree:export-all', onExport)
       window.removeEventListener('haligtree:sidebar', onSidebar)
       window.removeEventListener('haligtree:split-right', onSplitRight)
@@ -2308,7 +2317,7 @@ export function Home(): React.JSX.Element {
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
       // An empty page is "New note" in its tab, its list and the sidebar alike (DESIGN.md, The Note Name Rule; R1, 13 Dec).
-      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id), tint: kind?.tint, private: !!item.private, kind: kind?.label ?? 'Note' } }
+      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id, item.id), tint: kind?.tint, private: !!item.private, kind: kind?.label ?? 'Note' } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }
@@ -2621,6 +2630,7 @@ export function Home(): React.JSX.Element {
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   const spaceMenu = (): RowItem[] => [
     { label: 'New note', run: () => addPage() },
+    { label: 'New board', run: () => addBoard() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
     'separator',
     ...(!SANDBOX && openBook ? [
@@ -3094,6 +3104,7 @@ export function Home(): React.JSX.Element {
                 ...openItems('view', section.id),
                 // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
                 section.id === 'articles' && { label: 'New note', run: () => addPage() },
+                section.id === 'articles' && { label: 'New board', run: () => addBoard() },
                 section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
                 // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
                 section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
@@ -3154,7 +3165,7 @@ export function Home(): React.JSX.Element {
                 // press is not stopped: every open popover hears it, so a folder's icon picker shuts when another is pressed.
                 <div data-own-press="">
                   <SideFolders list={list} counted={countsOn} open={unfolded} here={inFolder} shown={shownIn(list, folders)}
-                    onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'writing' ? addPage : undefined} />
+                    onOpen={(id) => setView({ id: section.id, folder: id })} onUnfold={() => setUnfolded(true)} onNewPage={list === 'writing' ? addPage : undefined} onNewBoard={list === 'writing' ? addBoard : undefined} />
                   {/* Its pages on the same tree lines as a folder's things (WritingFolders): the first four, the one open among them, "See all". */}
                   {pages.length > 0 && (
                     <Unfold open={unfolded}>
@@ -3181,7 +3192,7 @@ export function Home(): React.JSX.Element {
                     {writingAsList && list === 'writing' ? (
                       <PaneContext.Provider value="sidebar">
                         <WritingList pages={keptNotes.filter((one) => !captureHomes[one.id])} lit={noteNow?.id} onOpen={(type, id) => open(type, id)}
-                          made={spaceMenu().slice(0, 2)} room={['separator', ...spaceMenu().slice(2)]}
+                          made={spaceMenu().slice(0, 3)} room={['separator', ...spaceMenu().slice(3)]}
                           under={<FolderRows side="writing" parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />} />
                       </PaneContext.Provider>
                     ) : writingAsList ? (

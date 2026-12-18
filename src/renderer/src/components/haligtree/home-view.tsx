@@ -6,7 +6,7 @@ import { useBeforePaint } from '@/lib/before-paint'
 import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
 import { chime } from '@/lib/sound'
@@ -109,8 +109,8 @@ const kindOf = (card: Pick<Card, 'type' | 'kind'>): (typeof CAPTURE_TYPES)[numbe
 /** A kept thing's colour is its tier's, as the sidebar gives Gems and Pages theirs. */
 const tintOf = (card: Pick<Card, 'type' | 'kind'>): string =>
   card.type === 'nugget' ? 'var(--tt-color-text-pink)' : card.type === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
-/** The icon that goes with its label: a Gem's gem, a question's orbit, a note's kind. */
-const iconOf = (card: Pick<Card, 'type' | 'kind'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : kindOf(card).icon)
+/** The icon that goes with its label: a Gem's gem, a question's orbit, a note's kind (a plain note's page or board sign, `signOf`). */
+const iconOf = (card: Pick<Card, 'type' | 'kind' | 'id'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : card.type === 'capture' ? signOf('capture', card.kind, card.id) : kindOf(card).icon)
 const kindLabel = (card: Card): string => (card.type === 'capture' ? kindOf(card).label : KIND_NAME[card.type])
 /** A card's name without its `#tags`: the heading over it says those. */
 const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text || card.title || 'New note'

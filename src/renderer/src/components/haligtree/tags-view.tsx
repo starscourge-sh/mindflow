@@ -378,7 +378,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           {several.bar && <div data-pick-bar className="flex min-h-11 items-center border-b px-5 py-1.5">{several.bar}</div>}
           <VirtualList items={items} keyOf={(item) => `${item.type}-${item.id}`} estimate={36} className="mx-3 my-2">
             {(item, at) => {
-              const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind)
+              const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id)
               const task = item.type === 'task' ? allTasks.find((one) => one.id === item.id) : undefined
               // The shared title: words without tags, then the other tags small and coloured (this tag goes without saying).
               const name = taskName(item.title)

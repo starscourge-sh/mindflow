@@ -402,21 +402,37 @@ function inMargin(view: EditorView, event: MouseEvent): { pos: number; text: str
   if (!writable(view) || (event.target !== view.dom && event.target !== view.dom.parentElement)) return null
   const at = column(view)
   if (!at || event.clientX < at.left || event.clientX >= at.right) return null
+  const target = lineAt(view, event.clientY)
+  // Beside the row the pointer is on: a note tied to a word on the block's first row covers that row, not the rest.
+  const style = getComputedStyle(view.dom)
+  const found = view.posAtCoords({ left: view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft) + 2, top: event.clientY })
+  const row = found ? view.coordsAtPos(found.pos).top : undefined
+  return target && !overMargin(view, target.pos) && !covered(view, target.pos, row) ? target : null
+}
+
+/** The block whose line is level with this height, whether or not it can take a note; null in a gap between blocks. */
+function levelWith(view: EditorView, y: number): number | null {
+  const target = lineAt(view, y)
+  const dom = target ? (view.nodeDOM(target.pos) as HTMLElement | null) : null
+  const box = dom?.getBoundingClientRect?.()
+  return target && box && y >= box.top && y <= box.bottom ? target.pos : null
+}
+
+/** The block (a list's item, not the list) level with this height, read at the words' near edge. */
+function lineAt(view: EditorView, y: number): { pos: number; text: string | null } | null {
   const style = getComputedStyle(view.dom)
   const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)
-  const found = view.posAtCoords({ left: words + 2, top: event.clientY })
+  const found = view.posAtCoords({ left: words + 2, top: y })
   let target = found ? marginTarget(view.state, found.pos) : null
   const list = target ? view.state.doc.nodeAt(target.pos) : null
   // Between two items, or on a bullet, the list itself is found: the item level with the pointer is read at the
   // words' far edge, which every item's line reaches.
   if (target && list && LISTS.includes(list.type.name)) {
-    const far = view.posAtCoords({ left: view.dom.getBoundingClientRect().right - parseFloat(style.paddingRight) - 2, top: event.clientY })
+    const far = view.posAtCoords({ left: view.dom.getBoundingClientRect().right - parseFloat(style.paddingRight) - 2, top: y })
     const item = far ? marginTarget(view.state, far.pos) : null
     if (item && item.pos > target.pos && item.pos < target.pos + list.nodeSize) target = item
   }
-  // Beside the row the pointer is on: a note tied to a word on the block's first row covers that row, not the rest.
-  const row = found ? view.coordsAtPos(found.pos).top : undefined
-  return target && !overMargin(view, target.pos) && !covered(view, target.pos, row) ? target : null
+  return target
 }
 
 /** A click in the margin: a note on the first word of the row beside it, in the block found there. */
@@ -546,7 +562,13 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // Still in the margin, between two lines or beside a block that takes no note (a table, a formula): it stays by the
     // last line, and goes only when the pointer leaves the margin. It went out in every gap and came back at the next
     // line, so the pointer moving down the margin made it blink (the owner, 17 Dec: "the heck is happening here?").
-    if (!found && hovered != null && stillInMargin(view, event)) return
+    // Only in a gap: level with another line that takes no note (a heading, a line beside another's note), it goes,
+    // and never stands by the line above or below offering that one (break-pointer, 18 Dec: the cue and grip stood
+    // 14px above "Bullet words" and 26px below "Heading words", beside the noted line between them).
+    if (!found && hovered != null && stillInMargin(view, event)) {
+      const level = levelWith(view, event.clientY)
+      if (level == null || level === hovered) return
+    }
     const to = found ? found.pos : null
     const style = getComputedStyle(view.dom)
     const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)

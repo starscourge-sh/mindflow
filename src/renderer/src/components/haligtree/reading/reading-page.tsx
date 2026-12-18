@@ -117,7 +117,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
     <FinderDrop words="Drop to add to Books" onDrop={dropped}>
     <Page title="Books" dock waiting={!loaded} count={books.length || undefined} unit={['book', 'books']}
       search={books.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by title or author" onChange={setQuery} onDone={() => undefined} />}
-      main={<Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
+      main={<Button size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
       <BookMenuContext.Provider value={menu}>
       <div className="reading-frame">
       <div className="reading-room" data-reading-page data-gliding={gliding ? '' : undefined}>
