@@ -4107,7 +4107,7 @@ export function registerHaligtree(): void {
   // Review's year and the Stats page's Remembering, read on the reading thread (book-cards.ts `studyRead`): every review
   // the book holds is gone through, 700 ms of main on a 100,000-review book, again after every write. Main adds what only
   // it knows: today's due count (the day's limits in) and the run of days (the days the Mac was away).
-  let statsKept: { at: number; day: string; value: Promise<ReturnType<typeof studyFrom>> } | null = null
+  let statsKept: { at: number; day: string; value: Promise<StudyRead> } | null = null
   // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const studyFrom = ({ everDays, today, ...read }: StudyRead) => {
     const due = [...read.due]
@@ -4118,10 +4118,15 @@ export function registerHaligtree(): void {
     const { run: current, best: longest, banked } = daysInARow(everDays, today, awayDays())
     return { streak: { current, longest, banked }, ...read, due }
   }
-  handle('study:stats', () => {
-    if (statsKept?.at !== bookStamp() || statsKept.day !== dayKey()) statsKept = { at: bookStamp(), day: dayKey(), value: askReader('study:stats', []).then(studyFrom) }
-    return statsKept.value
-  })
+  // Kept until a card, a review, a deck's rules, a thought on a card or a setting is written (the cards' own stamp), or a
+  // new day comes; what is worked out of it on main (today's count, the run of days) is worked out again each ask. Kept
+  // on the book's stamp, every note saved and every picture an import made smaller read the whole log again, and Review's
+  // Decks, opened after an import, waited behind it.
+  const studyStats = (): Promise<ReturnType<typeof studyFrom>> => {
+    if (statsKept?.at !== cardStamp() || statsKept.day !== dayKey()) statsKept = { at: cardStamp(), day: dayKey(), value: askReader('study:stats', []) }
+    return statsKept.value.then(studyFrom)
+  }
+  handle('study:stats', () => studyStats())
 
   // --- the card browser: every card, with what it is filtered and sorted by
   // --- the card browser: every card, with what it is filtered and sorted by
@@ -4175,9 +4180,11 @@ export function registerHaligtree(): void {
   // A big book's list read ahead, on the reading thread, so All cards opens on a list already held: once the book is open,
   // and once the writes of an import (or anything that changes over 2,000 cards) have settled. Opened first after an
   // import, All cards waited 2 s for its 30,000 cards. A list still true, or a few cards behind, is left for the ask.
+  // Review's year is read ahead first, so Decks, opened while the list is read, finds it held and never waits behind it.
   const readAhead = (): void => {
     if (cardsReading || (db.prepare("select count(*) n from nuggets where coalesce(prompt, '') != ''").get() as { n: number }).n <= 2000) return
     if (cardsKept && cardsKept.day === dayKey() && (db.prepare('select count(*) n from card_touched where at >= ?').get(cardsKept.at) as { n: number }).n <= 2000) return
+    void studyStats().catch(() => undefined)
     void allCards().catch(() => undefined)
   }
   let settling: NodeJS.Timeout | null = null
