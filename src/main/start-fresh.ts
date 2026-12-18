@@ -244,6 +244,27 @@ const liveInside = (db: DatabaseSync, id: string): boolean => {
     union all select 1 from captures where folder_id in (${marks}) and archived_at is null and status != 'discarded' limit 1`).get(...inside, ...inside)
 }
 
+/**
+ * A project brought back from Projects' “Archived” (projects.ts): the tasks Start fresh carried out of it into "From
+ * before" come back into it, each held in Maybe or not as it was before, its light subtasks with it. The owner brought
+ * "work" back and found its page without them (18 Dec). Gives back how many came.
+ */
+export function projectBack(id: string): number {
+  const db = database()
+  freshTable(db)
+  const rows = db.prepare(`select a.id, a.was from ${AWAY} a join tasks t on t.id = a.id where a.kind = 'task' and a.back_at is null
+    and json_extract(a.was, '$.project') = ?
+    and t.project_id in (select id from note_groups where list = 'projects' and archived_at is not null)`).all(id) as { id: string; was: string }[]
+  atomically(() => {
+    for (const row of rows) {
+      broughtBack('tasks', row.id)
+      db.prepare('update tasks set held_at = ? where id = ?').run((JSON.parse(row.was) as { held?: string | null }).held ?? null, row.id)
+    }
+    db.prepare(`update ${AWAY} set back_at = ? where kind = 'project' and id = ? and back_at is null`).run(now(), id)
+  })
+  return rows.length
+}
+
 /** Brought back some other way ("Unarchive" on a page or gem, a task off hold, a goal off ice): its record says so; a task goes back to its project. */
 export function broughtBack(table: 'nuggets' | 'captures' | 'tasks' | 'goal', id: string): void {
   const db = database()

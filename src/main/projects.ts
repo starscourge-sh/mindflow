@@ -14,6 +14,7 @@ import { atomically, changed, database, setting } from './captures'
  */
 
 import { LIGHT } from './light-subtask'
+import { projectBack } from './start-fresh'
 import { orderNumbers } from './task-order'
 import { GROUPS, LIST, PROJECT_DEPTH, SECTIONS, TOO_DEEP, type Project, type SectionWas, type TaskSection, type Was } from './project-shapes'
 export * from './project-shapes'
@@ -85,8 +86,8 @@ export function listProjects(): Project[] {
       where g.list = '${LIST}' order by at, made`).all() as (Omit<Project, 'open'> & { at: number; made: string })[]
   // Open, in Maybe and done, so a project with nothing to do says which it is: all done, only maybes, or nothing yet.
   const counts = new Map((db.prepare(`select project_id as id, sum(status = 'open' and held_at is null) as open, sum(status = 'open' and held_at is not null) as maybe,
-      sum(status = 'done') as done from tasks where project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number }[]).map((one) => [one.id, one]))
-  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0 }))
+      sum(status = 'done') as done, sum(status = 'dropped') as dropped from tasks where project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number; dropped: number }[]).map((one) => [one.id, one]))
+  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0, dropped: counts.get(row.id)?.dropped ?? 0 }))
 }
 
 /** A tag as the gathering keeps it: bare, lower case, no "#". */
@@ -295,7 +296,7 @@ export function registerProjects(): void {
     db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
     changed()
     // Brought back from the archive: what was tagged while it slept comes in now.
-    if (patch.archived === false) gatherTagged()
+    if (patch.archived === false) (projectBack(id), gatherTagged())
     return true
   })
   // Gathering a tag: what "Gather them" would move, and the move itself (its Undo is `projects:unfile`).

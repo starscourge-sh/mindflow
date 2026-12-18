@@ -108,7 +108,10 @@
 }
 /* FolderMark's look (kept-groups.tsx): the Mac's folder, the one look (cut list #54). */
 /* A task with no length: its "+ time" shows only while its row is pointed at, or while its picker is open (tasks-view.tsx TaskLength). */
-[data-length-ghost] { opacity: 0; }
+[data-length-ghost], [data-date-ghost] { opacity: 0; }
+/* A task whose day picker is open, from its menu or a chip on it: held lit as the open one is, so the day is plainly its. */
+[data-task-row][data-dating], [data-task-row]:has([data-date-chip][data-state='open']) { background-color: var(--accent); }
+[data-task-row]:hover [data-date-ghost], [data-subtask-row]:hover [data-date-ghost], [data-date-chip][data-state='open'] [data-date-ghost], [data-date-chip]:focus-visible [data-date-ghost] { opacity: 1; }
 [data-task-row]:hover [data-length-ghost], [data-subtask-row]:hover [data-length-ghost], [data-length-pick][data-state='open'] [data-length-ghost], [data-length-pick]:focus-visible [data-length-ghost] { opacity: 1; }
 [data-folder-look] { display: none; }
 [data-folder-look='mac'] { display: block; }

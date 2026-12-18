@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus } from 'lucide-react'
 import { cn } from '@/lib/tiptap-utils'
-import { Button } from '@/components/ui/button'
 import { justEmptied } from '@/lib/to-bin'
 import { InboxBinned } from './inbox-zero'
 import { Rest } from './scenery'
+import { NewButton } from './ui'
+import { still } from '@/lib/motion'
 
 /**
  * A page with nothing of yours in it yet, shown filled with a few made-up rows
@@ -22,8 +22,10 @@ import { Rest } from './scenery'
  */
 export type Act = { label: string; run: () => void; attrs?: Record<string, string> }
 
-export function Example({ on = true, tryIt, acts, children, className, compact = false, flush = false }: {
+export function Example({ on = true, tryIt, acts, children, className, compact = false, flush = false, seed }: {
   on?: boolean
+  /** The painting's pick, where the page's empty state shows one too: the same one behind both. */
+  seed?: string
   /** The one thing to do, after "Try it:", as words. */
   tryIt: ReactNode
   /** Its buttons, under the words: the first is the page's own “New …”. */
@@ -50,10 +52,25 @@ export function Example({ on = true, tryIt, acts, children, className, compact =
     document.documentElement.toggleAttribute('data-example-on', true)
     return () => void (--shown || document.documentElement.removeAttribute('data-example-on'))
   }, [on])
+  // Your first one in, the example fades out over it as the row eases in, never simply gone (the owner, 18 Dec: from
+  // Upcoming's example, a task typed in swapped the page at once). Its drawing is kept from its last frame and laid over
+  // the same place while it fades.
+  const ghost = useRef<{ el: HTMLElement; at: DOMRect } | null>(null)
+  useLayoutEffect(() => {
+    const el = on && frame.current ? (flush ? frame.current : frame.current.parentElement?.parentElement ?? frame.current) : null
+    if (el) return void (ghost.current = { el, at: el.getBoundingClientRect() })
+    const was = ghost.current
+    ghost.current = null
+    if (!was || was.el.isConnected || still()) return
+    Object.assign(was.el.style, { position: 'fixed', left: `${was.at.left}px`, top: `${was.at.top}px`, width: `${was.at.width}px`, margin: '0', pointerEvents: 'none', zIndex: '1' })
+    was.el.setAttribute('inert', '')
+    document.body.append(was.el)
+    void was.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => undefined).then(() => was.el.remove())
+  })
   if (!on) return <>{children}</>
   // Behind every page's example the scenery picture, as behind every other empty page, when Scenery is on.
   // Not in a column with its own words above (`flush`): there it would sit in the middle of the page.
-  if (!flush) return <Rest seed={wordsOf(tryIt) || 'example'} compact={compact} className={className}><Framed tryIt={tryIt} acts={acts} compact={compact} className={className} frame={frame} emptied={emptied}>{children}</Framed></Rest>
+  if (!flush) return <Rest seed={seed ?? (wordsOf(tryIt) || 'example')} compact={compact} className={className}><Framed tryIt={tryIt} acts={acts} compact={compact} className={className} frame={frame} emptied={emptied}>{children}</Framed></Rest>
   return <Framed tryIt={tryIt} acts={acts} compact={compact} flush className={className} frame={frame} emptied={emptied}>{children}</Framed>
 }
 
@@ -83,9 +100,7 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
           {!!acts?.length && (
             <span data-example-acts className="flex flex-wrap gap-2">
               {acts.map((one) => (
-                <Button key={one.label} type="button" variant="outline" size="sm" className="h-7 cursor-pointer px-3 text-foreground" data-example-act={one.label} {...one.attrs} onClick={one.run}>
-                  <Plus className="size-3.5" />{one.label}
-                </Button>
+                <NewButton key={one.label} type="button" className="text-foreground" data-example-act={one.label} {...one.attrs} onClick={one.run}>{one.label}</NewButton>
               ))}
             </span>
           )}

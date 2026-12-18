@@ -35,7 +35,7 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
 import { archive, privateMany, useOwnOrder } from '@/lib/notes'
@@ -861,7 +861,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {/* Always here, whichever chip is on: nothing in the bar comes or goes as you switch. */}
-            <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-new-goal onClick={() => void startGoal(go)}><Plus className="size-3.5" />New goal</Button>
+            <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>
             <MenuRows>
               <FoldItem icon={Plus} label="New goal" onSelect={() => void startGoal(go)} />
             </MenuRows>

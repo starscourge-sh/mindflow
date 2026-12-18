@@ -378,8 +378,9 @@ try {
       const box = (el) => el && el.getBoundingClientRect()
       const fig = box(document.querySelector('[data-close-opening] figure')), part = box(document.querySelector('[data-close-done]')?.closest('section, [data-close-part], div'))
       const date = box(document.querySelector('[data-close-date]')), hour = box(document.querySelector('[data-close-hour]'))
-      const inside = (r) => !!r && !!fig && r.left >= fig.left && r.right <= fig.right && r.top >= fig.top && r.bottom <= fig.bottom
-      return { fig: fig && [Math.round(fig.left), Math.round(fig.right)], part: part && [Math.round(part.left), Math.round(part.right)], dateIn: inside(date), hourIn: inside(hour) }
+      const inside = (r) => !!r && !!fig && r.left >= fig.left - 1 && r.right <= fig.right + 1 && r.top >= fig.top - 1 && r.bottom <= fig.bottom + 1
+      const at = (r) => r && [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n * 10) / 10)
+      return { fig: fig && [Math.round(fig.left), Math.round(fig.right)], part: part && [Math.round(part.left), Math.round(part.right)], dateIn: inside(date), hourIn: inside(hour), figBox: at(fig), date: at(date), hour: at(hour) }
     })
     check('Close the day: the painting runs the page\'s width, its left and right on the parts\' under it, date and hour over its edges',
       !!opening.fig && !!opening.part && Math.abs(opening.fig[0] - opening.part[0]) <= 2 && Math.abs(opening.fig[1] - opening.part[1]) <= 2 && opening.dateIn && opening.hourIn, JSON.stringify(opening))

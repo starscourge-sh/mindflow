@@ -6,7 +6,7 @@ import { caretTakesEscape, layerOpen } from '@/lib/menu-keys'
 import { tagHue } from '@/extensions/tokens'
 import { createPortal, flushSync } from 'react-dom'
 import { elementScroll, useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual'
-import { Check, ChevronRight, CircleX, Tag as TagMark, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, CircleX, Plus, Tag as TagMark, type LucideIcon } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { Check as Ticked } from '@/components/ui/icons'
 import XIcon from '@/components/ui/x-icon'
@@ -611,10 +611,20 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
 }
 
 /**
+ * A page's “New …” in its top bar: one look on every page, Goals' outlined box (the owner, 18 Dec: "why doesn't that CTA
+ * look like 'new goal'"). Projects' was bare words, Decks' a size taller, the Calendar's filled, Writing's bare.
+ */
+export function NewButton({ children, className, ...rest }: React.ComponentProps<typeof Button>): React.JSX.Element {
+  return <Button variant="outline" size="sm" className={cn('h-7 cursor-pointer px-3', className)} {...rest}><Plus className="size-3.5" />{children}</Button>
+}
+
+/**
  * What an empty view is for, and the one thing that fills it, under the scenery's painting: an empty view is the
  * first thing a new feature shows you, and it should not read as an error.
  */
-export function Empty({ shaped = false, title, children, action, compact = false, art, arrow = true, found = false }: {
+export function Empty({ shaped = false, title, children, action, compact = false, art, arrow = true, found = false, seed }: {
+  /** The painting's pick, where the page's example shows one too: the same one behind both. */
+  seed?: string
   /** A search or filter that found nothing: words alone, never the painting of a rest (a scene for every miss was noise). */
   found?: boolean
   /** Done, not empty: the book's pages turn, it shuts, and a tick sits on it. */
@@ -647,7 +657,7 @@ export function Empty({ shaped = false, title, children, action, compact = false
       )}
     </div>
   )
-  return art || found ? words : <Rest seed={typeof title === 'string' ? title : 'empty'} compact={compact}>{words}</Rest>
+  return art || found ? words : <Rest seed={seed ?? (typeof title === 'string' ? title : 'empty')} compact={compact}>{words}</Rest>
 }
 
 /**

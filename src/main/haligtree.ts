@@ -5001,7 +5001,9 @@ export function registerHaligtree(): void {
   // A fresh start: every open task on hold at once, nothing deleted; Undo takes back exactly that run.
   handle('tasks:fresh-start', () => {
     const at = now()
-    return write({ at, held: db.prepare("update tasks set held_at = ? where status = 'open' and held_at is null").run(at).changes })
+    // A light subtask goes with its task, never into Maybe on its own (as Start fresh moves them): held apart, Maybe
+    // counted it with no row to draw under it (the owner, 18 Dec: "maybe says 3 but ... nothing shows").
+    return write({ at, held: db.prepare(`update tasks set held_at = ? where status = 'open' and held_at is null and not ${LIGHT}`).run(at).changes })
   })
   handle('tasks:fresh-undo', (at: string) => write(db.prepare('update tasks set held_at = null where held_at = ?').run(String(at)).changes))
   // What a fresh start holds, for its own list in Later.
