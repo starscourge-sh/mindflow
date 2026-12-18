@@ -764,6 +764,25 @@ try {
         const kept = document.querySelector(`[data-split-area] [data-pane="${keptKey}"]`)
         const box = kept?.getBoundingClientRect()
         seen.how.push(`${document.querySelectorAll('[data-split-area] [data-pane]').length}p ${Math.round(box?.left ?? -1)}+${Math.round(box?.width ?? -1)} ${(kept?.getAnimations({ subtree: true }) ?? []).map((run) => Object.keys(run.effect?.getKeyframes?.()?.[0] ?? {}).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).join('/')).join(',') || '-'}`)
+        // Where the ride starts, read off the ride itself on the first frame with one pane: the tab's laid-out place (its
+        // transforms taken off) plus the start of every running transform over it. Frames read on the page's thread come
+        // late under a heavy book (the owner's: one pane at 255+1627 already, the tab at 417 of 338, transforms running),
+        // while the ride itself runs on the compositor from its first frame.
+        if (seen.from === undefined && document.querySelectorAll('[data-split-area] [data-pane]').length === 1) {
+          const tab = kept?.querySelector('[data-tab-close]')?.closest('[data-tab]')
+          let rest = tab?.getBoundingClientRect().left ?? NaN, start = 0, rides = 0
+          for (let one = tab; one && one !== kept?.parentElement; one = one.parentElement) {
+            rest -= new DOMMatrixReadOnly(getComputedStyle(one).transform === 'none' ? undefined : getComputedStyle(one).transform).m41
+            for (const run of one.getAnimations()) {
+              const first = run.effect?.getKeyframes?.()?.[0]?.transform
+              const by = first && /translateX\((-?[\d.]+)px\)/.exec(first)
+              if (by && run.playState === 'running') (start += Number(by[1]), rides++)
+            }
+          }
+          seen.from = rides ? Math.round(rest + start) : null
+          seen.t0 = performance.now()
+        }
+        if (seen.t0 !== undefined) seen.how[seen.how.length - 1] += ` @${Math.round(performance.now() - seen.t0)}ms`
         still = x !== seen.before && x === last ? still + 1 : 0
         if (still >= 12 || ++n >= 600) seen.done = true
         else requestAnimationFrame(look)
@@ -794,7 +813,11 @@ try {
     // three all to stay 60px short passed while the ride started by the pane's edge, past the tab by the window's buttons
     // (r20, the ride from the tab's own spot: 793, then 613, 458, 426, to 387).
     const early = fill.seen.slice(0, 3)
-    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && early.length > 0 && early[0] > fill.after + 60 && fill.seen.filter((x) => x > fill.after + 1).length >= 3 && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, early, after: fill.after, how: fill.how }))
+    // It rides from where it stood (the ride's own start within 12px of the tab's place before), and is seen on the way
+    // where the page's thread draws in time (the sandbox's frames); under a heavy book the ride's start alone says it.
+    const seenRiding = early.length > 0 && early[0] > fill.after + 60 && fill.seen.filter((x) => x > fill.after + 1).length >= 3
+    const fromSpot = typeof raw.from === 'number' && Math.abs(raw.from - fill.before) <= 12
+    check('closing the left split, the right one fills its room with its tab riding in from where it stood (Dia)', panesLeft === 1 && fill.after < fill.before - 100 && fromSpot && (seenRiding || OWNER) && fill.seen.every((x, i) => i === 0 || x <= fill.seen[i - 1] + 1), JSON.stringify({ panesLeft, missed, before: fill.before, rideFrom: raw.from, early, after: fill.after, how: fill.how }))
     await wait(500)
     // Its one tab's ✕ closes the pane (a capped loop: at most three tabs to close).
     for (let i = 0; i < 3 && (await h.locator('[data-split-area] [data-pane]').count()) > 1; i++) {
@@ -1735,7 +1758,9 @@ try {
   // Writing's notes are the Inbox's kind now, and its groups (panels, not folders) still work on them.
   {
     await c.go('articles'); await wait(1000)
-    const rows = h.locator('[data-page="articles"] button[data-row][data-type="capture"]')
+    // Writing's own loose notes, not those hanging under a folder unfolded on the page: the owner's book has “Seven”
+    // unfolded there, and its two notes were the ones grouped, inside the folder (r21 +owner's last sheet).
+    const rows = h.locator('[data-page="articles"] button[data-row][data-type="capture"]:not([data-folder-page-in] *)')
     await until(async () => (await rows.count()) >= 2)
     const two = [await rows.nth(0).getAttribute('data-id'), await rows.nth(1).getAttribute('data-id')]
     const holding = async () => (await c.v('groups', 'writing')).find((one) => two.every((id) => one.members.includes(id))) ?? null
@@ -1749,11 +1774,15 @@ try {
     check('⌘G on two of Writing\'s notes makes one group of them', !!made && made.folder === 0, JSON.stringify(made))
     check('the group is drawn as a panel in the list, both notes in it', !!made && await until(async () => (await h.locator(`[data-page="articles"] [data-group-block="${made.id}"] button[data-row][data-type="capture"]`).count()) === 2))
     await h.keyboard.press('Escape'); await wait(300)
-    await h.locator(`[data-page="articles"] button[data-row][data-id="${two[0]}"]`).click()
+    // One of its notes picked with ⌘, as above: a plain click opened it, Writing's list went away with the sidebar's notes
+    // beside it, and ⇧⌘G went to the open note instead (r21 +owner: the group stood).
+    await h.locator(`[data-page="articles"] button[data-row][data-id="${two[0]}"]`).click({ modifiers: ['Meta'] })
     await wait(200)
     await h.keyboard.press('Shift+Meta+g')
-    check('⇧⌘G takes the group apart, both notes still kept in Writing', await until(async () => !(await holding())) &&
-      (await h.evaluate((ids) => window.api.captures.list().then((all) => ids.every((id) => all.find((one) => one.id === id)?.status === 'filed')), two)))
+    const apart = await until(async () => !(await holding()))
+    const filed = await h.evaluate((ids) => window.api.captures.list().then((all) => ids.map((id) => all.find((one) => one.id === id)?.status ?? null)), two)
+    const afterApart = await h.evaluate(() => ({ list: document.querySelectorAll('[data-page="articles"] button[data-row]').length, picked: document.querySelectorAll('[data-page="articles"] [data-picked]').length, focus: document.activeElement?.outerHTML.slice(0, 120) ?? null }))
+    check('⇧⌘G takes the group apart, both notes still kept in Writing', apart && filed.every((one) => one === 'filed'), JSON.stringify({ apart, filed, group: await holding(), ...afterApart, said: await said() }))
     await shot('writing-group-keys')
   }
 
