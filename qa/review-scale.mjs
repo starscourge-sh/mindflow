@@ -234,7 +234,18 @@ const { h, go, send } = c
  * the wait is how long it really took, up to 15 s, read on every frame.
  */
 const toHome = async (step) => {
+  // What main had in hand while Home was waited for (an ask on the reading thread, a file, a job), sampled every 50 ms.
+  await c.electron.evaluate(() => {
+    const held = (globalThis.__held = new Map())
+    let n = 0
+    globalThis.__holding = setInterval(() => {
+      if (++n > 300) return clearInterval(globalThis.__holding)
+      for (const one of globalThis.mainStalls?.().running ?? []) held.set(one.name, Math.max(held.get(one.name) ?? 0, one.seconds))
+    }, 50)
+  })
   const ms = await until(() => send('view', 'home'), () => [...document.querySelectorAll('[data-page="home"]')].some((one) => one.checkVisibility({ visibilityProperty: true })), 15000)
+  const held = await c.electron.evaluate(() => (clearInterval(globalThis.__holding), [...globalThis.__held].filter(([, s]) => s >= 0.3).sort((a, b) => b[1] - a[1])))
+  for (const [name, seconds] of held) console.log(`  (while Home was waited for, ${step}: ${name} in hand ${seconds} s)`)
   TIMES(`Home on show, ${step}`, ms, 1000)
   await wait(400)
   return ms
@@ -295,9 +306,20 @@ await h.evaluate(() => {
         want.at = performance.now()
         requestAnimationFrame(() => requestAnimationFrame(() => { want.painted = performance.now() }))
       }).observe(document.body, { childList: true, subtree: true, characterData: true })
+      // The answer's beam's stylesheets put in or taken out, anywhere in the window (the head too).
+      const isStyle = (node) => node.nodeName === 'STYLE' && node.textContent.includes('[data-beam')
+      new MutationObserver((list) => {
+        for (const one of list) {
+          for (const node of one.addedNodes) if (isStyle(node)) this.styles.added += 1
+          for (const node of one.removedNodes) if (isStyle(node)) this.styles.removed += 1
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true })
     },
+    styles: { added: 0, removed: 0 },
     longFrames: [],
     want: null,
+    /** Once what the press waited for is painted (at most a second): read before `since`, or its paint is not in yet. */
+    painted() { return new Promise((done) => { const from = performance.now(); const tick = () => (!this.want?.at || this.want.painted || performance.now() - from > 1000 ? done() : requestAnimationFrame(tick)); tick() }) },
     /** What the next press waits for, as a function's source: watched for inside the page from now. */
     expect(cond) { this.want = { cond: (0, eval)(`(${cond})`), at: 0, painted: 0 } },
     /** Since t0: how long the key took to reach the page, and the page's longest task. */
@@ -774,7 +796,15 @@ try {
     const nexts = []
     const nextIn = []
     const seen = new Set()
-    const stallsBefore = await c.electron.evaluate(() => Date.now())
+    const stallsBefore = await c.electron.evaluate(() => {
+      // Main's garbage collections of 100 ms or more: a pause no job's name covers, which holds every key.
+      const { PerformanceObserver } = process.getBuiltinModule('node:perf_hooks')
+      globalThis.__gcs = []
+      globalThis.__gcWatch?.disconnect()
+      globalThis.__gcWatch = new PerformanceObserver((list) => { for (const one of list.getEntries()) if (one.duration >= 100) globalThis.__gcs.push(Math.round(one.duration)) })
+      globalThis.__gcWatch.observe({ entryTypes: ['gc'] })
+      return Date.now()
+    })
     let answered = 0
     let missed = 0
     await meter()
@@ -793,7 +823,7 @@ try {
       if (turn < 0) { console.log(`  (card ${i + 1}: Space showed no grades: "${q.slice(0, 60)}")`); await shot(`study-stuck-${i + 1}`); break }
       turns.push(turn)
       // Where the turn's time went: Space reaching the page late is main busy; a long task is the page's own work.
-      const where = await inPage(() => window.__rs.since(' '))
+      const where = await inPage(async () => (await window.__rs.painted(), window.__rs.since(' ')))
       if (turn >= 150) console.log(`  (card ${i + 1}: Space to the answer ${turn} ms: the key reached the page after ${where.key} ms; the grades were in the page ${where.inPage} ms after the key and painted by ${where.painted} ms; the page's longest task ${where.task} ms of ${where.tasks}, longest frame ${where.frame} ms (${where.render} ms of it drawing))`)
       turnWhere.push(where)
       const grade = i % 9 === 4 ? '1' : i % 11 === 7 ? '2' : i % 13 === 3 ? '4' : '3'
@@ -801,7 +831,7 @@ try {
       const nextCard = `() => !document.querySelector('[data-grades]') && (document.querySelector('[data-review-sheet] h2')?.textContent.trim() ?? '') !== ${JSON.stringify(q)} && (document.querySelector('[data-review-sheet] h2')?.textContent.trim().length ?? 0) > 3`
       await inPage((cond) => window.__rs.expect(cond), nextCard)
       const next = await until(() => h.keyboard.press(grade), nextCard, 4000)
-      const nextWhere = await inPage((key) => window.__rs.since(key), grade)
+      const nextWhere = await inPage(async (key) => (await window.__rs.painted(), window.__rs.since(key)), grade)
       nextIn.push(nextWhere)
       if (next >= 150) console.log(`  (card ${i + 1}: grade to the next card ${next} ms: the key reached the page after ${nextWhere.key} ms; the next card was in the page ${nextWhere.inPage} ms after the key and painted by ${nextWhere.painted} ms; the page's longest task ${nextWhere.task} ms, longest frame ${nextWhere.frame} ms; ${nextWhere.sheets} cards in the page)`)
       answered += 1
@@ -839,6 +869,13 @@ try {
     const late = [...turnWhere, ...nextIn].map((one) => one.key)
     const stalls = (await c.electron.evaluate((since) => globalThis.mainStalls?.().slow.filter((one) => one.at >= since && one.ms >= 200) ?? [], stallsBefore))
     for (const one of stalls) console.log(`  (main held its thread ${one.ms} ms: ${one.name})`)
+    const gcs = await c.electron.evaluate(() => (globalThis.__gcWatch?.disconnect(), globalThis.__gcs ?? []))
+    if (gcs.length) console.log(`  (main paused to collect garbage ${gcs.length} times for 100 ms or more: ${gcs.join(', ')} ms)`)
+    // Each stylesheet put in or taken out has the browser work out the style of the whole window again: the answer's beam
+    // brought its own at every answer and took it out at every grade. Now it is put in once.
+    const styled = await inPage(() => window.__rs.styles)
+    await verify(`turning over ${turns.length} answers puts the beam's stylesheet in the window at most once (${styled.added} put in, ${styled.removed} taken out)`,
+      styled.added <= 1 && styled.removed === 0, JSON.stringify(styled))
     await verify(`every key of the session reaches the window within 100 ms (slowest ${Math.max(...late, -1)} ms; main held its thread 200 ms or more ${stalls.length} times${stalls.length ? `: ${[...new Set(stalls.map((one) => one.name))].join(', ')}` : ''})`,
       late.every((one) => one >= 0 && one < 100), JSON.stringify(late))
     await shot('study-mid')
