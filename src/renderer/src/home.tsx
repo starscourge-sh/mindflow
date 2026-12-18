@@ -1077,6 +1077,8 @@ export function Home(): React.JSX.Element {
     if (carried.open) {
       const at = carried.open.indexOf(':')
       const [type, id] = [carried.open.slice(0, at), carried.open.slice(at + 1)]
+      // A link to a heading or a line, carried: its note opens at it, as a click on the link lands there (lib/capture-links.ts `follow`).
+      if (carried.heading) headingIn(type, id, carried.heading)
       return whereOpens(type, id, carried.folder ?? inPlace(id))
     }
     const pane = splitRef.current.panes.find((one) => one.key === carried.row?.pane)

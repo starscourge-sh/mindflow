@@ -78,7 +78,7 @@ export const takeLanding = (): DOMRect | null => {
   return was && performance.now() - was.at < 600 ? was.rect : null
 }
 /** What was carried: `type:id` to open, a list row in a pane (its id, and which pane), or a tab (which, and whose). */
-export type Carried = { open?: string; row?: { pane: string; id: string }; tab?: { pane: string; key: string }; title: string; kind?: string; /** The folder it was carried from under, in the sidebar: it opens there, as a click on it does. */ folder?: string }
+export type Carried = { open?: string; row?: { pane: string; id: string }; tab?: { pane: string; key: string }; title: string; kind?: string; /** A link to a heading or one line (`^` and its id): the note opens at it, as a click on the link does. */ heading?: string; /** The folder it was carried from under, in the sidebar: it opens there, as a click on it does. */ folder?: string }
 
 /** How near, in px, the pull begins. */
 const REACH = 120
@@ -123,7 +123,9 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
     if (!id) return null
     // Its words alone: a person's face before them may be drawn as their initials ("MS").
     const words = chip.querySelector('.tiptap-note-link-label')?.textContent ?? chip.textContent ?? ''
-    return { node: chip, carried: { open: `${type}:${id}`, title: words.replace(/^@/, '').trim() }, column: false }
+    const block = chip.getAttribute('data-block')
+    const heading = block ? `^${block}` : chip.getAttribute('data-heading') || undefined
+    return { node: chip, carried: { open: `${type}:${id}`, title: words.replace(/^@/, '').trim(), ...(heading ? { heading } : {}) }, column: false }
   }
   if (target.closest('[contenteditable="true"]')) return null
   const own = target.closest<HTMLElement>('[data-drag-open]')
