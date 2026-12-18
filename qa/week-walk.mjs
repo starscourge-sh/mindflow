@@ -1080,9 +1080,13 @@ try {
     })
     check('Journal › Day: the page wheeled away with the "/" menu open, its preview card never stands alone in the window', !alone.peek || alone.menu, JSON.stringify(alone))
     for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, -500); await wait(150) }
-    await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Backspace'); await wait(200)
-    await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
-    await h.keyboard.press('Meta+ArrowDown'); await h.keyboard.press('Enter')
+    // Done with the "/": the menu put away, then the day cleared from inside it, as a person clears a box they clicked.
+    await h.keyboard.press('Escape'); await wait(300)
+    await dayBox.scrollIntoViewIfNeeded(); await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {}); await wait(200)
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(400)
+    const cleared = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? null, day)
+    check('Journal › Day: after Esc on the "/" menu, the "/" is the day\'s only words and goes with ⌘A ⌫', cleared === '', JSON.stringify({ cleared }))
     await h.keyboard.type('### hey jude'); await wait(300)
     const typed = await h.evaluate((sel) => {
       const box = document.querySelector(sel)
