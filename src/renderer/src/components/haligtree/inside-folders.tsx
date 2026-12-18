@@ -122,14 +122,16 @@ export type RoundRows = {
 export const RoundRowsContext = createContext<RoundRows | null>(null)
 
 /** In no folder's list that holds pages or gems (a folder's Notes): the folders' rows pick among themselves, as Home's do. */
-export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => Kept[], writing = false): RoundRows {
+export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => Kept[], writing = false,
+  /** Where its keys (Esc, ⌘A, ⌘G) answer: on a row hung in a folder, or anywhere in the list that holds these rows too. */
+  within = '[data-folder-thing]'): RoundRows {
   const { byId, homes, folders, inView } = useKept(on)
   const drawn = useRef<string[]>([])
   const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded')
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
   const shown = on ? walk(things) : []
   const several = usePickMixed(shown.map((one) => ({ type: one.tier, id: one.id, title: one.title, private: one.private, status: one.capture?.status })),
-    { here: () => on && !!document.activeElement?.closest('[data-folder-thing]') })
+    { here: () => on && !!document.activeElement?.closest(within) })
   // Writing's groups (⌘G), as its page draws them: the notes of an unfolded folder in their panels, and ⌘G or ⇧⌘G on
   // those picked here makes or takes apart one in place. With no list round it (the sidebar), only the list's did.
   const notes = useMemo(() => (writing ? [...byId.values()].filter((one) => one.tier === 'capture') : []) as unknown as Item[], [writing, byId])
@@ -138,9 +140,9 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   const folding = useFolding('writing', notes, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, null, false, () => several.clear(), picked, () => undefined)
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined)
   keys.current = (event) => {
-    const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-folder-thing]')
+    const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(within) && (document.activeElement as HTMLElement).closest<HTMLElement>('[data-folder-thing], button[data-row][data-id]')
     if (!writing || !on || !row || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG') return
-    const these = (picked.length ? picked : [row.dataset.folderThing!]).filter((id) => byId.get(id)?.tier === 'capture')
+    const these = (picked.length ? picked : [row.dataset.folderThing ?? row.dataset.id!]).filter((id) => byId.get(id)?.tier === 'capture')
     if (!these.length) return
     event.preventDefault()
     event.stopPropagation()

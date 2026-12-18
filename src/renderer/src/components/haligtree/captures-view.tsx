@@ -464,8 +464,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     if (!writingGroups) return
     const onGroup = (event: Event): void => void (here() && groupKeys.current(!!(event as CustomEvent<boolean>).detail))
     const onKey = (event: KeyboardEvent): void => {
-      // On a note hung in an unfolded folder, its folder's own rows group it (inside-folders.tsx `useOwnRows`).
-      if (document.activeElement?.closest('[data-folder-thing]')) return
+      // On a note hung in an unfolded folder, or in the sidebar's List, those rows group it (inside-folders.tsx `useOwnRows`).
+      if (document.activeElement?.closest('[data-folder-thing], [data-writing-list]')) return
       if (!here() || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG' || !folding.rows) return
       event.preventDefault()
       event.stopPropagation()

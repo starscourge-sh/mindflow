@@ -738,6 +738,18 @@ const PAGE_FOLDS = (() => {
 
 /** Writing's folders of pages, folded or unfolded at once by the sidebar's fold-all button (home.tsx everyFold): it
  *  reached every fold but these, so “Films and books” and “History” stayed open (the owner, 16 Dec: "does not work"). */
+/**
+ * The rows hanging open under Writing's top-level folders (FolderRows), folders first then what each holds, as they are
+ * drawn: for a list holding those rows and its own loose ones as one (side-writing.tsx `WritingList`).
+ */
+export function useOpenWalk(side: Side): (things: (folder: string) => Kept[]) => Kept[] {
+  const live = useFolders(side).filter((one) => !one.archived)
+  const open = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
+  const walk = (things: (folder: string) => Kept[], id: string | null = null): Kept[] =>
+    live.filter((one) => (one.parent ?? null) === id).flatMap((one) => (open.has(one.id) ? [...walk(things, one.id), ...things(one.id)] : []))
+  return walk
+}
+
 export function usePageFolds(): { anyOpen: boolean; set: (open: boolean, ids: string[]) => void } {
   const open = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
   return { anyOpen: open.size > 0, set: (to, ids) => PAGE_FOLDS.set(to ? new Set(ids) : new Set()) }
