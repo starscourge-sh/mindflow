@@ -150,7 +150,11 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       // Which picture is picked, watched with the rest. Read outside, a picture clicked after its column was picked said
       // nothing had changed (a picked column answers with the picture in it), and the first press on “Size” was taken as
       // the moment another picture was picked: its choices closed as they opened (16 Dec).
-      at: instance?.state.selection.from,
+      // Only while something is picked whole (the bar shows for nothing else): the caret's place changed with every key
+      // typed, so every note and field drew this bar again at once on each key and then asked its choices closed. On a
+      // folder's words written fast, those redraws came quicker than the page's own waiting work could be drawn, and
+      // React counted them as an update loop and stopped the window (#185, folders+dev, 18 Dec).
+      at: instance?.state.selection instanceof NodeSelection ? instance.state.selection.from : null,
       width: instance?.getAttributes("image").width ?? null,
       align: instance?.getAttributes("image").align ?? null,
       caption: Boolean(instance?.getAttributes("image").caption),

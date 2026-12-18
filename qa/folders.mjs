@@ -424,7 +424,10 @@ try {
   await h.locator('[data-folder-head], [data-folder-actions]').first().hover(); await wait(300)
   await h.locator('[data-folder-words-add]').click(); await wait(500)
   if (!(await h.evaluate(() => !!document.activeElement?.closest('[data-folder-words]')))) await h.locator('[data-folder-words] .ProseMirror').click()
-  await h.keyboard.type('Chapters for the thesis, and where the reading lives.')
+  // Written fast and long: React stops the window once more than 50 of its instant redraws come in a row while other
+  // work waits (#185). Each key once drew the picture bar again at once (the caret's place was in what it watched), so
+  // a sentence of 53 keys threw; twice that many keep this step well past the limit.
+  await h.keyboard.type('Chapters for the thesis, and where the reading lives. Each chapter keeps its sources in a folder of its own below.')
   check('…its words written without a word count or a Vim mode chip under them', (await h.locator('[data-folder-words] [data-vim-status], [data-folder-words] .mf-word-count').count()) === 0)
   // The update loop was printed after the Esc step's check, so after it had waited 500 ms: by then the field had gone
   // (its fold takes 220 ms). Opened again and written in is the other moment it can come from: read here too.

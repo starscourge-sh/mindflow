@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { CellSelection, TableMap } from '@tiptap/pm/tables'
 import { TextSelection } from '@tiptap/pm/state'
-import { useEditorState, type Editor } from '@tiptap/react'
+import type { Editor } from '@tiptap/react'
 
 import { grow, moveColumn, moveRow } from '@/lib/table'
 import { useEditorDom } from '@/lib/editor-dom'
@@ -236,22 +236,29 @@ export function TableControls({ editor }: { editor: Editor | null }): React.JSX.
   // Re-measure on any transaction while in a table: typing in a cell resizes
   // it. Elsewhere once, on the way out: redrawing on every key typed outside
   // a table cost a long note a measure of the whole page each time.
-  const version = useEditorState({
-    editor,
-    selector: ({ editor: instance, transactionNumber }) => {
-      const $from = instance?.state.selection.$from
-      if (!$from) return -1
-      for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type.name === 'table') return transactionNumber
-      return -1
-    }
-  })
-
+  // Heard from the editor, never as a redraw of these controls: a store read per transaction drew them again at once on
+  // every key typed in a cell, and fast typing then stacked up enough of those for React to call it an update loop (#185).
   useLayoutEffect(() => {
     if (!editor) return
+    const inTable = (): boolean => {
+      if (editor.isDestroyed) return false
+      const { $from } = editor.state.selection
+      for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type.name === 'table') return true
+      return false
+    }
+    let id = 0
     // The DOM has not been laid out yet on the transaction that changed it.
-    const id = requestAnimationFrame(() => setGeometry(measure(editor, pointed)))
-    return () => cancelAnimationFrame(id)
-  }, [editor, version, pointed])
+    const soon = (): void => (cancelAnimationFrame(id), void (id = requestAnimationFrame(() => setGeometry(measure(editor, pointed)))))
+    soon()
+    let was = inTable()
+    const heard = (): void => {
+      const now = inTable()
+      if (now || was) soon()
+      was = now
+    }
+    editor.on('transaction', heard)
+    return () => (editor.off('transaction', heard), cancelAnimationFrame(id))
+  }, [editor, pointed])
 
   // A wide table scrolls inside its own wrapper, which fires no transaction -
   // without this the grips stay put while the columns slide under them. Every
