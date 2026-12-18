@@ -14,8 +14,8 @@ root.dataset.floating = ''
 
 start(<Notch />)
 
-// Mac only: the Mac's blur under the notch's own shape (lib/glass.ts). Anywhere else it is solid.
-followGlass(() => [...document.querySelectorAll('[data-notch]')], () => !isMac())
+// Mac only: the Mac's blur under the notch's own shape and the name out beside it (lib/glass.ts). Anywhere else it is solid.
+followGlass(() => [...document.querySelectorAll('[data-notch], [data-notch-pill]')], () => !isMac())
 // All the room round it lets clicks through to the app behind.
 clearRoom()
 void document.fonts.ready.then(() => window.api.stickyReady())

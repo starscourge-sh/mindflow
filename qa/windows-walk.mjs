@@ -311,11 +311,11 @@ try {
     const pill = (await ring('today:today').getAttribute('aria-label', { timeout: 4000 }).catch(() => '')) ?? ''
     const open = cardSays.match(/\d+/)?.[0] ?? ''
     check("…folded: its ring in the notch, saying the card's own count", !!pill && !!open && pill.includes(open), JSON.stringify({ pill, cardSays }))
-    // The note folded with it: pointed at, its ring's tip says its name, whole and readable.
+    // The note folded with it: pointed at, its ring says its name beside it, level, whole and readable.
     if (noteSticky) {
-      await ring(`capture:${made?.id}`).hover({ timeout: 4000 }).catch(() => {}); await wait(1100)
-      const name = await notch.evaluate(() => { const one = [...document.querySelectorAll('[data-slot="tooltip-content"]')].find((el) => el.querySelector(':scope > [data-notch-tip]')); return one ? { words: one.querySelector(':scope > [data-notch-tip]').textContent, shown: Number(getComputedStyle(one).opacity), size: parseFloat(getComputedStyle(one).fontSize) } : null })
-      check('…the note’s ring, pointed at, says "Bronze leaves for the cover", whole and readable', !!name && /^Bronze leaves for the cover/.test(name.words) && name.shown === 1 && name.size >= 11.5, JSON.stringify(name))
+      await ring(`capture:${made?.id}`).hover({ timeout: 4000 }).catch(() => {}); await wait(600)
+      const name = await ring(`capture:${made?.id}`).locator('[data-notch-pill]').evaluate((one) => ({ words: one.textContent, shown: Number(getComputedStyle(one).opacity), size: parseFloat(getComputedStyle(one.firstElementChild).fontSize) })).catch(() => null)
+      check('…the note’s ring, pointed at, says "Bronze leaves for the cover", whole and readable', !!name && /^Bronze leaves for the cover/.test(name.words) && name.shown === 1 && name.size >= 12.5, JSON.stringify(name))
       await shot(notch, 'notch-name')
       await notch.mouse.move(4, 4)
     }
@@ -327,10 +327,10 @@ try {
         plus?.focus({ focusVisible: true })
         window.dispatchEvent(new Event('blur'))
         await new Promise((done) => setTimeout(done, 500))
-        const tips = [...document.querySelectorAll('[data-slot="tooltip-content"]')].filter((el) => Number(getComputedStyle(el).opacity) > 0.02).length
-        return { focused: document.activeElement === plus, tips }
+        const pill = plus?.querySelector('[data-notch-pill]')
+        return { focused: document.activeElement === plus, shown: pill ? Number(getComputedStyle(pill).opacity) : null }
       })
-      check('…the notch left with its “+” focused and come back to: “New note” stays hidden', back.tips === 0 && !back.focused, JSON.stringify(back))
+      check('…the notch left with its “+” focused and come back to: “New note” stays hidden', back.shown === 0 && !back.focused, JSON.stringify(back))
       // ⌥ h j k l in AeroSpace moving between windows: the notch never takes the keys while nothing in it is open.
       const keys = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((one) => !one.isDestroyed() && one.webContents.getURL().includes('view=notch')).map((one) => one.isFocusable()))
       check('…the notch, with no card open in it, cannot take the keys from the window you move to', keys.length > 0 && keys.every((one) => one === false), JSON.stringify(keys))
