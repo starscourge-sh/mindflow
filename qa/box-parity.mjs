@@ -209,8 +209,8 @@ try {
   await typed('')
   await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
   await page.keyboard.type('>', { delay: 30 }); await page.waitForTimeout(500)
-  // The box's window has no sidebar, so a "Folders" or "Projects" heading on show is the list of places.
-  const folderList = () => page.evaluate(() => /(^|\n)(Folders|Projects)\s*\n/.test(document.body.innerText))
+  // The box's window has no sidebar, so a "Projects and folders" heading on show is the list of places.
+  const folderList = () => page.evaluate(() => /(^|\n)(Projects and folders|Folders|Projects)\s*\n/.test(document.body.innerText))
   const early = await folderList()
   await page.keyboard.type(' A quote worth keeping', { delay: 30 }); await page.waitForTimeout(500)
   const quoted = await page.evaluate((sel) => !!document.querySelector(sel)?.querySelector('blockquote'), EDITOR)
@@ -218,6 +218,10 @@ try {
   await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
   await page.keyboard.type('buy stamps >', { delay: 30 }); await page.waitForTimeout(500)
   check('…and after words, ">" still opens the list of places to file it', await folderList())
+  // One list whatever the words read as (the owner, 18 Dec: "its too confusing that '>' sends to different places
+  // depending on whether the capture is a task or a note"): projects and folders together, each row saying which it is.
+  const rowKinds = await page.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu button')].map((one) => one.textContent ?? ''))
+  check('the list of places holds projects and folders together, each row saying “Project” or “Folder”', rowKinds.some((one) => /· Project/.test(one)) && rowKinds.some((one) => /· Folder/.test(one)), JSON.stringify(rowKinds))
   await page.keyboard.press('Escape'); await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
   // "/quote" on the empty line under a thought quotes that line only (the owner, 13 Dec: "why????, i wasnt on that line",
   // the whole note had gone into the quote), typed as the owner typed it: a tag, words, a new line, then the menu.
@@ -234,6 +238,41 @@ try {
   console.log('(/quote under a thought: ' + JSON.stringify(blocks) + ')')
   check('quick capture: “Quote” from the / menu on an empty line quotes that line, never the thought above it', blocks[0]?.type === 'paragraph' && /progress/.test(blocks[0]?.text ?? '') && blocks.some((one) => one.type === 'blockquote'), JSON.stringify(blocks))
   await page.keyboard.press('Meta+A'); await page.keyboard.press('Backspace')
+
+  // 7. ">place" decides what a capture becomes, and saving it plays one sound, the one for where it went (the owner,
+  // 18 Dec, of "have claude do a thing >haligtree": "why are there two sounds after saving such a note? almost as if there
+  // is a sound for saving it then a sound for moving it to the project"). An everyday user files both ways: words that
+  // read as a task sent to a folder are a note kept there; a plain thought sent to a project is a task there.
+  const [allProjects, allFolders] = [await v('projects'), await v('folders')]
+  const free = (one, others) => !one.archived && !one.parent && /^[\p{L}\p{N} ]+$/u.test(one.name) && !others.some((other) => other.name.toLowerCase() === one.name.toLowerCase())
+  const project = allProjects.find((one) => free(one, allFolders))
+  const shelf = allFolders.find((one) => one.side === 'writing' && free(one, allProjects))
+  const mark = (name) => `>${name.trim().replace(/[^\p{L}\p{N}_'’-]+/gu, '-')}`
+  check('the sample book has a project and a Writing folder to file in', !!project && !!shelf, JSON.stringify({ projects: allProjects.map((one) => one.name), folders: allFolders.map((one) => one.name) }))
+  if (project && shelf) {
+    const TASKY = 'have claude do a thing'
+    const asNote = await typed(`${TASKY} ${mark(shelf.name)} `)
+    console.log(`(task words sent to a folder, the box says: “${asNote.will}”)`)
+    check('task words sent to a folder: the box says “A note in …”, not a task', asNote.will.startsWith(`A note in ${shelf.name}`) && !/task/i.test(asNote.will), asNote.will)
+    await shot('place-folder')
+    const keptThere = await sent(`into “${shelf.name}”`)
+    console.log(`(sent: the box asked for ${keptThere.box.join(', ') || 'nothing'}; the main window for ${keptThere.home.join(', ') || 'nothing'})`)
+    check('…one sound as it is kept there, the one for where it went', one(keptThere, 'gather'), JSON.stringify(keptThere))
+    const inShelf = JSON.stringify(await v('folders:items', shelf.id)).includes(TASKY)
+    const asTask = (await v('tasks')).some((one) => one.title.includes(TASKY))
+    check('…and it is a note in that folder, no task made', inShelf && !asTask, JSON.stringify({ inShelf, asTask }))
+
+    const THOUGHT = 'a thought on why the second act drags'
+    const asTaskThere = await typed(`${THOUGHT} ${mark(project.name)} `)
+    console.log(`(a plain thought sent to a project, the box says: “${asTaskThere.will}”)`)
+    check('a plain thought sent to a project: the box says “A task in …”, said once', asTaskThere.will.startsWith(`A task in ${project.name}`) && (asTaskThere.will.match(/task/gi) ?? []).length === 1, asTaskThere.will)
+    await shot('place-project')
+    const madeThere = await sent(`Added to your tasks in ${project.name}`)
+    console.log(`(sent: the box asked for ${madeThere.box.join(', ') || 'nothing'}; the main window for ${madeThere.home.join(', ') || 'nothing'})`)
+    check('…one sound as it is made there, the one for where it went, and one notice that says where', madeThere.said && one(madeThere, 'gather'), JSON.stringify(madeThere))
+    const filed = (await v('tasks')).find((one) => one.title.includes(THOUGHT))
+    check('…and it is a task in that project', filed?.projectId === project.id, JSON.stringify(filed ? { title: filed.title, projectId: filed.projectId } : null))
+  }
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } finally {
   await c.close()

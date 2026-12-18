@@ -312,7 +312,7 @@ export function DayLine({ lineKey, value, register, onKey, onLeave, onPaste, onT
             editor.current = one
             // ">": the projects offered as "#" offers tags, ahead of the line's own keys so ↵ takes one (lib/place-rows.tsx).
             if (!placePluginKey.getState(one.state))
-              one.registerPlugin(placeSuggestion({ editor: one, render: placeRenderer, allow: () => true, places: () => ({ all: places, task: true }) }), (plugin, plugins) => [plugin, ...plugins])
+              one.registerPlugin(placeSuggestion({ editor: one, render: placeRenderer, allow: () => true, places: () => ({ projects: places }) }), (plugin, plugins) => [plugin, ...plugins])
             one.on('update', () => typed.current?.(lineOf(one.state.doc).text))
             const at = wake.current
             wake.current = null

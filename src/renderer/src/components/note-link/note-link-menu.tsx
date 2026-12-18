@@ -69,7 +69,7 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
             </div>
           ) : null}
           {items.map((item, index) => (
-            <Fragment key={`${item.id}#${item.heading ?? ""}#${item.blockIndex ?? ""}`}>
+            <Fragment key={`${item.id}#${item.heading ?? ""}#${item.blockIndex ?? ""}#${item.makeKind ?? ""}`}>
               {item.group && item.group !== items[index - 1]?.group ? <div className="tiptap-slash-menu-group">{item.group}</div> : null}
               <button
                 type="button"
@@ -81,7 +81,7 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
               >
                 {/* A heading row is the heading: its note is the group above. */}
                 {item.make ? item.icon ?? <FilePlus /> : item.heading || item.blockText ? null : item.icon ?? (item.group === 'Tags' ? <TagIcon tag={item.id} tint={item.tint} className="size-4" /> : null)}
-                <span {...(item.id && !item.heading && !item.fileBlock && !["Tags", "Projects", "Folders"].includes(item.group ?? "") ? hoverNote(item.id.includes(":") ? item.id.slice(0, item.id.indexOf(":")) : "capture", item.id.includes(":") ? item.id.slice(item.id.indexOf(":") + 1) : item.id) : {})} className="tiptap-slash-menu-title tiptap-note-link-title" style={item.tint ? { color: item.tint } : undefined}>
+                <span {...(item.id && !item.heading && !item.fileBlock && !["Tags", "Projects", "Folders", "Projects and folders"].includes(item.group ?? "") ? hoverNote(item.id.includes(":") ? item.id.slice(0, item.id.indexOf(":")) : "capture", item.id.includes(":") ? item.id.slice(item.id.indexOf(":") + 1) : item.id) : {})} className="tiptap-slash-menu-title tiptap-note-link-title" style={item.tint ? { color: item.tint } : undefined}>
                   {/* Where it sits, quieter than its name, as the folder picker draws a path. */}
                   {item.crumb && !item.make ? <span data-link-crumb className="text-muted-foreground">{item.crumb} › </span> : null}
                   {item.make ? item.makeSaid ?? `Make a new note \u201c${item.label}\u201d` : item.heading ? `# ${item.heading}` : item.blockText ? `${item.headingLine ? "#" : "¶"} ${item.blockText}` : item.label || "New note"}
