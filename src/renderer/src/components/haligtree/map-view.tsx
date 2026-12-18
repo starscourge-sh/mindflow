@@ -219,7 +219,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
         {dots ? <GraphCanvas map={map!} onOpen={open} fit={fit} fly={fly} replay={replay} calm look={example ? undefined : canvasLook} paint={example ? undefined : paint} className="flex-1">
           {/* The map's foot, as Obsidian keeps its graph bare: the key on the left (what the colours and icons mean,
               opened on a click) and the notes left off beside it, the replay's timeline in the middle while it plays. */}
-          <BlurEdge data-map-foot-blur />
+          <BlurEdge foot data-map-foot-blur />
           <div data-map-foot className="@container/foot pointer-events-none absolute inset-x-4 bottom-3 grid grid-cols-[1fr_minmax(0,30rem)_1fr] items-end gap-3" style={panel && !example ? { right: 'calc(18rem + 1.5rem)' } : undefined}>
             <div className="flex items-end gap-2">
               <Popover>

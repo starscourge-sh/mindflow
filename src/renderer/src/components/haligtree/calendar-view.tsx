@@ -945,8 +945,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
           could scroll would scroll the days aside to show it. */}
       <div ref={daysBox} className="relative flex min-h-0 flex-1 overflow-clip border-t">
         {(() => { const inner = (<>
-            {/* Faded at the edge it goes on past, as every long side list is. */}
-            <div className="mf-more flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+            {/* Faded at its top once scrolled; at its foot it runs under the pane's one foot, as every page does (main.css data-to-foot). */}
+            <div data-to-foot="" className="mf-more flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
             <MiniMonth anchor={anchor} days={mode === 'month' ? (pickedDay ? [dayjs(pickedDay)] : []) : days} onPick={(day) => (chime('tap'), setOpened(null), setAnchor(day), setPickedDay(dayKey(day)))} />
             <CalendarLayers layers={layers} />
             {/* The Inbox's island: what it holds, how many, and a fold. Drag one onto a day or an hour to give it a time. */}

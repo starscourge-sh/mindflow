@@ -19,7 +19,8 @@ export function audit() {
       const c = at.getBoundingClientRect()
       if (s.overflowX !== 'visible') { left = Math.max(left, c.left); right = Math.min(right, c.right) }
       // A box with the round ↓ "More below" shows nothing in the strip it empties at its foot (main.css
-      // [data-more-room]): a row passing there is out of sight, not under the ↓.
+      // [data-more-room]; a page's own scroller in a pane empties none, its foot is the pane's): a row passing there is
+      // out of sight, not under the ↓.
       const strip = at.hasAttribute('data-more-below-on') ? parseFloat(s.getPropertyValue('--mf-pill-clear')) || 0 : 0
       if (s.overflowY !== 'visible') { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom - strip) }
     }
@@ -51,6 +52,8 @@ export function audit() {
     const top = document.elementFromPoint(x, y)
     if (!top || one.contains(top) || top.contains(one) || leaving(one) || leaving(top)) continue
     if (getComputedStyle(top).pointerEvents === 'none') continue
+    // What floats over a page's rows by design ("New", "Top", the round ↓ on the pane's one foot) covers them on purpose.
+    if (top.closest('[data-floating], [data-new-float], [data-back-to-top]')) continue
     seen('covered', `“${name(one)}” is under “${name(top)}”`)
   }
   // Pressed against: two controls in a row closer than 2px, or overlapping.

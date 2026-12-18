@@ -2172,11 +2172,22 @@ html[data-card-focus] [data-cursor] {
    on half-inked words. At the box's end the ↓ goes and the strip glides back to nothing: the last row is whole. The
    top keeps its own fade (.mf-more's --mf-less). Doubled, so it outranks the box's own fade wherever that is set. */
 @property --mf-pill-clear { syntax: '<length>'; inherits: false; initial-value: 0px; }
-[data-more-room][data-more-room] {
+[data-more-room][data-more-room]:not([data-pane-card] :is([data-page-scroll], .page-dock-scroll, .page-dock-side, [data-to-foot])) {
   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mf-less), #000 calc(100% - var(--mf-pill-clear) * 1.75), transparent calc(100% - var(--mf-pill-clear)));
   transition: --mf-pill-clear 200ms var(--mf-ease), background-color 150ms var(--mf-ease);
 }
-[data-more-room][data-more-below-on] { --mf-pill-clear: calc(var(--mf-pill-foot, 12px) + 2rem); }
+[data-more-room][data-more-below-on]:not([data-pane-card] :is([data-page-scroll], .page-dock-scroll, .page-dock-side, [data-to-foot])) { --mf-pill-clear: calc(var(--mf-pill-foot, 12px) + 2rem); }
+/* A page's own scroller in a pane (every Page's, Home's, Settings', Powers', Books', a docked page's two columns, and a side list down to the pane's foot marked data-to-foot: the Calendar's) has
+   no foot of its own: it runs to the window's foot under the pane's one foot (PaneFoot, blur-edge.tsx), the same on
+   every page, still, and never coming or going. Its top keeps its fade once scrolled. Before (18 Dec), each page drew
+   its own over the pane's: a 2.5rem fade on some, a strip some 4.5rem deep that opened and closed with the round ↓ on
+   others, an 8rem fade cut off at the end under the Journal's switch, so a page's foot was none, thin or thick, and
+   was seen coming and going (the owner: "some page dont have it at all, some pags have a less thick blurred version s
+   and some have the thick thick version ... you can sometimes notice it appearting or disappearing"). The round ↓,
+   "Top" and "New" stand sharp on the foot (clearOfFoot). One with a top fade keeps only that; the rest, no mask. */
+[data-pane-card] :is([data-page-scroll].mf-more, .page-dock-scroll, .page-dock-side, [data-to-foot].mf-more) {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mf-less));
+}
 @media (prefers-reduced-motion: reduce) { [data-more-room][data-more-room] { transition: none; } }
 /* The sidebar's corner (home.tsx [data-corner-dock]) holds one card at a time: a moment just reached ("100 captures
    kept", celebrate.tsx) first, as it leaves on its own; then the sandbox's welcome line until "Got it"; then the week's
@@ -2195,17 +2206,9 @@ html[data-card-focus] [data-cursor] {
 /* A short window (under 820px, the sidebar's list under some 12 rows with the digest's ticket beside it): the digest
    keeps its words in the corner and lets its ticket go, so the list keeps the room; a click on the words opens it. */
 @media (max-height: 820px) { [data-corner-card='digest'] [data-wrap-ticket-art] { display: none; } }
-/* A page under a floating switch (Day, Week, Month, Year; tab-chips.tsx FloatingSwitch): while more is below, its
-   foot fades out and is clear under the switch, so a line never runs sharp beneath it (3 Dec pass: a task's words ran
-   under "Day Week Month Year" at the top of the Day). At the end of the page, no fade, and the foot's room
-   ([data-new-room]) keeps the last row clear of it. A page with its round ↓ (ui.tsx SmoothScroll's MoreBelow) has the
-   ↓'s own strip instead ([data-more-room], above), reaching up over the switch to the ↓ standing on it. */
-[data-float-room] [data-page-scroll]:not([data-more-room]) {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mf-fade-end)), transparent calc(100% - var(--mf-fade-end) * 0.55));
-  animation: mf-fade-float steps(1, jump-end) both;
-  animation-timeline: scroll(self);
-}
-@keyframes mf-fade-float { from { --mf-fade-end: 8rem; } to { --mf-fade-end: 0px; } }
+/* A page under a floating switch (Day, Week, Month, Year; tab-chips.tsx FloatingSwitch) has the one foot every page
+   has (above): the switch stands sharp on it as "New" does, and the foot's room ([data-new-room]) keeps the last row
+   clear of it. Its own 8rem fade, cut off at once at the page's end, was one of the feet that came and went (18 Dec). */
 /* Writing on the day's page, the switch has faded with everything else, so there is nothing for the foot to clear: the
    page is never masked then, and the words reach the writer's line and pass under its own blur (qa/foot-blur.mjs). */
 :root[data-day-writing] :is([data-float-room], [data-day-path]) [data-page-scroll] { mask-image: none; animation: none; }
@@ -4853,37 +4856,42 @@ textarea[data-talking]::selection {
   .mf-blur-edge > span:nth-child(4) { backdrop-filter: blur(12px); mask-image: linear-gradient(to top, black 0%, transparent 25%); }
 }
 /* Under a bar at a view's foot (BlurEdge bar, blur-edge.tsx: the note's "Add a thought…", read mode's foot, the
-   quiet room's foot, the Journal's writer line): the bar's own height and 3rem over it. The words go out in
-   those 3rem above the bar: they dim first, evenly, and soften only once they are more than half gone, so no line
+   quiet room's foot, the Journal's writer line): the bar's own height and the foot's over it. The words go out in
+   that band above the bar: they dim first, evenly, and soften only once they are more than half gone, so no line
    ever stands as bright letters with a blurred copy round them over an empty band (12 Nov, the user: "that bridge
    between the blur starting and the comment input"; the wash used to reach 82% two thirds of the way down while the
    blur began at the top). From the bar's top edge to the foot the page's colour is whole: nothing reads beside a
-   bar or under it. With Reduce Transparency there is no blur, only the fade. */
-.mf-blur-edge.mf-blur-bar { height: calc(100% + 3rem); background: none; }
-/* Two blur layers, not the edge's four, each as tall as the fade (below) and kept to its lower half, where the
-   wash is already past half: 2px from 1.7rem over the bar down, 5px from 1.1rem down. */
+   bar or under it. With Reduce Transparency there is no blur, only the fade.
+   The one foot (18 Dec): the fade over a bar is the pane's foot (below), the same height and the same two blurs, so a
+   note's foot and a list's foot read as one thing. It was 3rem at 2px and 5px over the bar while a list's foot was
+   2.5rem at 1.5px and 4px, and a page with the round ↓ emptied a strip of some 4.5rem more: three feet, the owner
+   (18 Dec): "some page dont have it at all, some pags have a less thick blurred version s and some have the thick
+   thick version". */
+:root { --mf-foot-tall: 2rem; }
+.mf-blur-edge.mf-blur-bar { height: calc(100% + var(--mf-foot-tall)); background: none; }
 @media (prefers-reduced-transparency: no-preference) {
-  .mf-blur-edge.mf-blur-bar > span:nth-child(1) { backdrop-filter: blur(2px); mask-image: linear-gradient(to top, black 0, black 1rem, transparent 1.7rem); }
-  .mf-blur-edge.mf-blur-bar > span:nth-child(2) { backdrop-filter: blur(5px); mask-image: linear-gradient(to top, black 0, black 0.4rem, transparent 1.1rem); }
+  .mf-blur-edge.mf-blur-bar > span:nth-child(1) { backdrop-filter: blur(1.5px); mask-image: linear-gradient(to top, black 0%, black 30%, transparent 100%); }
+  .mf-blur-edge.mf-blur-bar > span:nth-child(2) { backdrop-filter: blur(4px); mask-image: linear-gradient(to top, black 0%, transparent 55%); }
   .mf-blur-edge.mf-blur-bar > span:nth-child(n+3) { display: none; }
 }
 /* Its wash a layer of its own, so a bar that comes and goes fades the wash and each blur layer, never the edge
-   itself: an edge part way faded is a parent that fades, and its blur would see nothing (data-hide). */
+   itself: an edge part way faded is a parent that fades, and its blur would see nothing (data-hide). Under the bar
+   the page's colour is whole; over it, the foot's own wash. */
 .mf-blur-bar::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, var(--background) calc(100% - 3rem), color-mix(in oklab, var(--background) 92%, transparent) calc(100% - 2.6rem), color-mix(in oklab, var(--background) 76%, transparent) calc(100% - 2.1rem), color-mix(in oklab, var(--background) 52%, transparent) calc(100% - 1.5rem), color-mix(in oklab, var(--background) 26%, transparent) calc(100% - 0.9rem), color-mix(in oklab, var(--background) 8%, transparent) calc(100% - 0.4rem), transparent);
+  background: linear-gradient(to top, var(--background) calc(100% - var(--mf-foot-tall)), color-mix(in oklab, var(--background) 70%, transparent) calc(100% - var(--mf-foot-tall) * 0.8), color-mix(in oklab, var(--background) 25%, transparent) calc(100% - var(--mf-foot-tall) * 0.45), transparent);
 }
 /* A pane's own foot (PaneFoot, blur-edge.tsx): what runs on under the window's foot (a list, a grid, a page) blurs
-   out over its last 2.5rem instead of stopping at a hard line, the page's colour washing in at the very edge. Two
+   out over its last 2rem (--mf-foot-tall) instead of stopping at a hard line, the page's colour washing in at the very edge. Two
    light layers, as a bar's, over the pages that scroll and under anything that floats (z 5). It steps aside where the
    page keeps a foot of its own (a note's bar, read mode's, the Map's: data-own-foot), never blurring one twice. */
 .mf-blur-edge.mf-blur-foot {
   z-index: 5;
   /* Never under a panel docked at the pane's side (useClearOfFoot, blur-edge.tsx): it stops at the panel's edge. */
   inset-inline: var(--mf-foot-left, 0px) var(--mf-foot-right, 0px);
-  height: 2.5rem;
+  height: var(--mf-foot-tall);
   background: none;
   /* Where something floats at the foot (a note's word count, the find bar: clearOfFoot, blur-edge.tsx), the foot
      leaves it out, blur and wash: the page is a layer of its own, and nothing in it reaches over the foot to stay
@@ -4911,12 +4919,21 @@ textarea[data-talking]::selection {
   .mf-blur-edge.mf-blur-foot > span:nth-child(1) { backdrop-filter: blur(1.5px); mask-image: linear-gradient(to top, black 0%, black 30%, transparent 100%), var(--mf-hole-masks); }
   .mf-blur-edge.mf-blur-foot > span:nth-child(2) { backdrop-filter: blur(4px); mask-image: linear-gradient(to top, black 0%, transparent 55%), var(--mf-hole-masks); }
 }
-[data-own-foot] > .mf-blur-foot { display: none; }
+/* Where the page keeps a foot of its own, the pane's fades out over 200 ms as that one fades in, and back: its layers
+   fade, never the foot itself (a faded parent leaves a blur nothing to see). Taken away at once it blinked as a note's
+   bar came and went (the owner, 18 Dec: "you can sometimes notice it appearting or disappearing"). */
+.mf-blur-foot::before, .mf-blur-foot > span { transition: opacity 200ms var(--mf-ease); }
+[data-own-foot] > .mf-blur-foot::before, [data-own-foot] > .mf-blur-foot > span { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .mf-blur-foot::before, .mf-blur-foot > span { transition: none; } }
+/* A foot of a page's own drawn as the pane's (BlurEdge foot: the Map's, under its key and buttons): the same two layers,
+   in the page's own layer so what stands on it stays sharp. */
+.mf-blur-edge.mf-blur-foot.mf-blur-own { z-index: auto; }
+.mf-blur-edge.mf-blur-foot > span:nth-child(n+3) { display: none; }
 /* Its room: a page's last row scrolls clear of it. With "New" floating every page keeps New's taller room
-   (--mf-new-room, below); without it, the foot's own 2.5rem. */
-:root:not([data-new-float], [data-collect-on]) [data-pane-card]:not([data-own-foot]) [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: 2.5rem; pointer-events: none; }
+   (--mf-new-room, below); without it, the foot's own height and a little more. */
+:root:not([data-new-float], [data-collect-on]) [data-pane-card]:not([data-own-foot]) [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: calc(var(--mf-foot-tall) + 0.5rem); pointer-events: none; }
 /* Its blur layers keep to the fade over the bar: under the bar the wash is whole and a blur there would draw nothing. */
-.mf-blur-bar > span { bottom: auto; height: 3rem; }
+.mf-blur-bar > span { bottom: auto; height: var(--mf-foot-tall); }
 .mf-blur-bar::before, .mf-blur-bar > span { transition: opacity 300ms var(--mf-ease); }
 .mf-blur-bar[data-hide]::before, .mf-blur-bar[data-hide] > span { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .mf-blur-bar::before, .mf-blur-bar > span { transition: none; } }

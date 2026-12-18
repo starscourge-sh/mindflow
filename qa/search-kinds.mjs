@@ -215,6 +215,32 @@ try {
     // A goal open on Goals, its details (Goal, How it went, Surfacing) stacked under it in a narrow window: their last
     // row, "Make it private", ended at the window's foot under the blur and "New" (17 Dec, the owner's book at 820).
     ['goal-open', 'Goals, a goal open']]
+  // The one foot (the owner, 18 Dec: "some page dont have it at all, some pags have a less thick blurred version s and
+  // some have the thick thick version ... you can sometimes notice it appearting or disappearing"): on every page, the
+  // foot in force at the pane's foot (the pane's own, or a bar's fade where the page has a bar) is one height with one
+  // pair of blurs, and no scroller in the pane fades out at its own foot over it.
+  const footNow = () => h.evaluate(() => {
+    const card = [...document.querySelectorAll('[data-pane-card]')].at(-1)
+    if (!card) return 'no pane'
+    const own = card.hasAttribute('data-own-foot')
+    const foot = own
+      ? [...card.querySelectorAll('.mf-blur-bar, .mf-blur-own')].find((one) => one.getBoundingClientRect().height > 0 && one.checkVisibility() && !one.hasAttribute('data-hide'))
+      : card.querySelector(':scope > [data-pane-foot]')
+    if (!foot) return own ? 'its own foot is not on show' : 'no foot'
+    const layers = [...foot.children].filter((one) => getComputedStyle(one).display !== 'none')
+    const tall = Math.round(layers[0]?.getBoundingClientRect().height ?? 0)
+    const blurs = layers.map((one) => getComputedStyle(one).backdropFilter).join(' ')
+    // A scroller reaching the pane's foot whose mask ends see-through: a foot of its own, drawn over the pane's.
+    const bottom = card.getBoundingClientRect().bottom
+    const faded = [...card.querySelectorAll('*')].filter((one) => {
+      const m = getComputedStyle(one).maskImage
+      if (!m || m === 'none' || Math.abs(one.getBoundingClientRect().bottom - bottom) > 2 || one.scrollHeight <= one.clientHeight + 1) return false
+      const colours = m.match(/rgba?\([^)]*\)/g) ?? []
+      return /rgba\(0, 0, 0, 0\)/.test(colours.at(-1) ?? '')
+    }).map((one) => one.className.toString().slice(0, 40) || one.tagName)
+    return `${tall}px, ${blurs}${faded.length ? `, and its own fade on ${faded.join(' ')}` : ''}`
+  })
+  const feet = []
   for (const tall of [800, 600]) {
     await c.size(820, tall)
     const cut = []
@@ -231,6 +257,7 @@ try {
       await h.waitForTimeout(300)
       const gap = await cutAbove()
       if (gap) cut.push(`${name}: ${gap}px`)
+      if (tall === 600) feet.push(`${name}: ${await footNow()}`)
       if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-rest-${id}.png` })
       await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
       await h.mouse.move(400, tall - 120); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
@@ -248,6 +275,25 @@ try {
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, no line of the page is left under the foot's blur`, endBlurred.length === 0, endBlurred.join(' | '))
   }
+  const kinds = new Set(feet.map((one) => one.replace(/^[^:]*: /, '')))
+  check(`on every page with "New" (${NEW_PAGES.length}), the foot is one thing: one height, one pair of blurs, no page fading out over it`, kinds.size === 1 && !/own fade|no foot|not on show|no pane|^0px/.test([...kinds][0] ?? ''), feet.join(' | '))
+  // Standing still on a list (the Inbox) for 2 s, the foot never comes or goes: its layers' opacity, the pane's own-foot
+  // mark and the list's mask read on every frame are one value throughout.
+  await go('inbox'); await h.waitForTimeout(800)
+  const still = await h.evaluate(() => new Promise((done) => {
+    const card = [...document.querySelectorAll('[data-pane-card]')].at(-1)
+    const foot = card?.querySelector(':scope > [data-pane-foot]')
+    const seen = new Set()
+    const start = performance.now()
+    const look = () => {
+      const list = [...(card?.querySelectorAll('[data-page-scroll]') ?? [])].find((one) => one.getBoundingClientRect().height > 0)
+      seen.add([card?.hasAttribute('data-own-foot'), ...[...(foot?.children ?? [])].map((one) => getComputedStyle(one).opacity), foot && getComputedStyle(foot, '::before').opacity, list && getComputedStyle(list).maskImage].join(' / '))
+      if (performance.now() - start < 2000) requestAnimationFrame(look)
+      else done([...seen])
+    }
+    requestAnimationFrame(look)
+  }))
+  check('standing still on the Inbox for 2 s, its foot never changes: no fade or blur comes or goes', still.length === 1, still.join(' | '))
   await c.size(1200, 800)
   // An everyday user leaves a Wide note for a page of another kind. The sample book's commonplace pages keep Wide as
   // their own width (their margin on, they read cramped at the book's Narrow: the owner, 16 Dec, "only do wide on

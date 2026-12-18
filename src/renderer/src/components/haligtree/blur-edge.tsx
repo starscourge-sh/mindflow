@@ -18,7 +18,7 @@ const ownFoot = (card: HTMLElement, one: Element, shown: boolean): void => {
  * backdrop blur sees nothing (qa/foot-blur.mjs looks at each one's parents). One at a pane's foot is told to the
  * pane while it shows (a page kept behind another measures nothing), so the pane's own foot never blurs it twice.
  */
-export function BlurEdge({ bar, hide, className, ...data }: { bar?: boolean; /** Faded out (a bar that comes and goes): its layers fade, never the edge itself. */ hide?: boolean; className?: string } & { [key: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
+export function BlurEdge({ bar, foot, hide, className, ...data }: { bar?: boolean; /** The pane's own foot (PaneFoot), drawn in a page's own layer so what stands on it stays sharp (the Map's key and buttons). */ foot?: boolean; /** Faded out (a bar that comes and goes): its layers fade, never the edge itself. */ hide?: boolean; className?: string } & { [key: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
   const self = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const el = self.current
@@ -29,7 +29,7 @@ export function BlurEdge({ bar, hide, className, ...data }: { bar?: boolean; /**
     return () => (watch.disconnect(), ownFoot(card, el, false))
   }, [hide])
   return (
-    <span ref={self} aria-hidden data-hide={hide || undefined} {...data} className={cn('mf-blur-edge', bar && 'mf-blur-bar', className)}>
+    <span ref={self} aria-hidden data-hide={hide || undefined} {...data} className={cn('mf-blur-edge', bar && 'mf-blur-bar', foot && 'mf-blur-foot mf-blur-own', className)}>
       <span />
       <span />
       <span />
@@ -140,9 +140,11 @@ export function useClearOfFootHole(ref: RefObject<HTMLElement | null>, on = true
 }
 
 /**
- * The pane's own foot: lists, grids and pages that run on under the window's foot blur out there, as a note's words
- * do under its bar, instead of stopping at a hard edge. Two light layers over the last 2.5rem, never moving (it sits
- * outside the page that scrolls); with nothing under it, it draws nothing. Steps aside for a foot of the page's own.
+ * The pane's own foot, the one foot of every page: lists, grids and pages that run on under the window's foot blur out
+ * there, as a note's words do under its bar, instead of stopping at a hard edge. Two light layers over the last 2rem
+ * (main.css --mf-foot-tall, which a bar's fade shares), never moving (it sits outside the page that scrolls); with
+ * nothing under it, it draws nothing. A page's scroller draws no foot of its own over it (main.css). Fades aside, over
+ * 200 ms, for a foot of the page's own (a note's bar, the Map's).
  */
 export function PaneFoot(): React.JSX.Element {
   return <span aria-hidden data-pane-foot className="mf-blur-edge mf-blur-foot"><span /><span /></span>
