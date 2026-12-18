@@ -352,7 +352,11 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       const sourced = [item?.attribution, item?.medium, row?.attribution, row?.medium].filter(Boolean).join(' ')
       const near = new Set(found.tags.map((one) => one.tag))
       const earnedPicks = picked?.filter((one) => earned(one.tag, `${text} ${sourced}`, near))
-      const tags = (earnedPicks?.length ? earnedPicks : found.tags).filter((one) => !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
+      // Never a tag the note holds now: Hal AI's picks are asked once a note and kept, so a tag just taken ("Add the tag",
+      // into its words and Properties) came straight back on the next read (the owner, 18 Dec, #study offered again
+      // "a split second later").
+      const holds = new Set([...tagsIn(text), ...tagsKept((item as { fields?: unknown } | null)?.fields), ...tagsKept((row as { fields?: unknown } | null | undefined)?.fields)].map((one) => one.toLowerCase()))
+      const tags = (earnedPicks?.length ? earnedPicks : found.tags).filter((one) => !holds.has(one.tag.toLowerCase()) && !gone.has(`${own}|tag:${one.tag}`) && one.tag !== deck?.tag)
       const cast = found.characters.filter((one) => !linked.includes(`character:${one.name}`) && !gone.has(`${own}|character:${one.name}`))
       const all: Offer[] = [
         ...(found.same ? [{ kind: 'same' as const, ...found.same }] : []),
