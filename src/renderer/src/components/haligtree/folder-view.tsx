@@ -262,7 +262,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, onGems, onlyLoo
   // Its notes: the Inbox's own list, rows and menus, holding what this folder keeps; at Writing's top, every note kept
   // (filed) in no folder. A note in the Inbox is in no folder, and never here until it is kept.
   if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={top ? (one) => one.status === 'filed' && !ofCaptures[one.id] : (one) => ofCaptures[one.id] === id && one.status !== 'discarded'}
-    focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!beside} writingGroups={{ folder: top ? null : id }} newNote={() => void haligtree.newPage(top ? null : id).then((made) => (chime('promote'), onOpen('capture', made, top ? undefined : id)))} />
+    focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!beside} writingGroups={{ folder: top ? null : id }} folders={box.folders} newNote={() => void haligtree.newPage(top ? null : id).then((made) => (chime('promote'), onOpen('capture', made, top ? undefined : id)))} />
   return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'question'} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu} />
 }
 

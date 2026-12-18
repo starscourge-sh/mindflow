@@ -150,7 +150,8 @@ try {
     const outer = history && (await place(history))
     const inner = renaissance && (await place(renaissance))
     if (shots) await h.screenshot({ path: `${shots}/folders-nested-fold.png` })
-    check('a folder inside a folder (Renaissance in History) has its fold left of its drawing, on show, as History does',
+    // The sample book's History and Renaissance: the owner's book (+owner) has neither, so there it is not asked.
+    if (!process.env.OWNER_SETUP) check('a folder inside a folder (Renaissance in History) has its fold left of its drawing, on show, as History does',
       !!outer && !!inner && inner.gap >= 0 && inner.gap <= 2 && Math.abs(inner.gap - outer.gap) <= 1 && inner.shown, JSON.stringify({ outer, inner }))
     if (history) await fold(history.id).click()
     await wait(400)
@@ -167,7 +168,7 @@ try {
   const tabsUnfolded = await tabWords()
   await writingFold.click().catch(() => {}); await wait(700)
   const tabsFolded = await tabWords()
-  check('Writing\'s tab row is the same with its sidebar row folded and unfolded, Pages first', !!tabsFolded && tabsFolded === tabsUnfolded && /^Pages/.test(tabsUnfolded), JSON.stringify({ tabsUnfolded, tabsFolded }))
+  check('Writing\'s tab row is the same with its sidebar row folded and unfolded, Notes first', !!tabsFolded && tabsFolded === tabsUnfolded && /^Notes/.test(tabsUnfolded), JSON.stringify({ tabsUnfolded, tabsFolded }))
   // Folded, then left and opened again: Writing's folders unfold in the sidebar as its page opens, with no setting to ask
   // for it (the owner, 17 Dec: "unnecesary settings if i open something, and its inside of a folder or anything, i want it revealed").
   await c.go('nuggets'); await wait(500); await c.go('articles'); await wait(700)
@@ -175,7 +176,7 @@ try {
   if ((await writingFold.getAttribute('aria-expanded').catch(() => null)) !== 'true') { await writingFold.click().catch(() => {}); await wait(600) }
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Edited/ }).first().click().catch(() => {}); await wait(600)
   check('Edited has no folder head over it ("Writing", "New folder")', (await h.locator('[data-page="articles"] [data-folders-title], [data-page="articles"] [data-folders-new-page]').count()) === 0)
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   const filedNow = await c.v('folders:of', 'captures')
   const page = (await c.writing()).find((one) => !filedNow[one.id])?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
@@ -197,10 +198,10 @@ try {
   await wait(200)
   await h.keyboard.press('Enter')
   await wait(700)
-  check('↵ keeps it there, said with its notice', await until(async () => /Moved the page into “Thesis”/.test(await said())), await said())
+  check('↵ keeps it there, said with its notice', await until(async () => /Moved the note into “Thesis”/.test(await said())), await said())
   check('it is in Thesis', await until(async () => (await c.v('folders:of', 'captures'))[page] === thesis.id), JSON.stringify((await c.v('folders:of', 'captures'))[page] ?? null))
   // Beside the sidebar's tree, Writing's Pages holds what is in no folder: kept in Thesis, it leaves Pages for Thesis's fold.
-  check('kept in Thesis, it leaves Writing\'s Pages', await until(async () => (await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`).count()) === 0))
+  check('kept in Thesis, it leaves Writing\'s Notes', await until(async () => (await h.locator(`[data-page="articles"] button[data-row][data-id="${page}"]`).count()) === 0))
   // ⌘Z puts it back.
   await h.keyboard.press('Meta+z')
   await wait(700)
@@ -222,7 +223,7 @@ try {
 
   // A second page, into a new Writing folder made from the picker's last row: "Reading list", Writing's, as the
   // page it was made for. (Writing and Gems keep their folders apart since 17 Dec: a folder is its own page's.)
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   const filedThen = await c.v('folders:of', 'captures')
   const page2 = (await c.writing()).filter((one) => !filedThen[one.id] && one.id !== page).at(-1)?.id
   await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page2}"]`), 'Keep in folder…')
@@ -576,7 +577,7 @@ try {
     await drag(gemThere.first(), h.locator(`[data-side-folder="${thesis.id}"]`))
     check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', await until(async () => /Writing folders hold notes/.test(await said())) && (await c.v('folders:of', 'nuggets'))[gem] === quotes?.id, `${await said()} | ${(await c.v('folders:of', 'nuggets'))[gem]}`)
   } else check('a gem carried onto a Writing folder is refused in words, and stays in its Gems folder', false, 'the gem is not in Writing\'s Edited')
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
 
   // The owner, 16 Dec, of every drop ("it first disappears, then i see the toast ... and then i see it pop in"): an Inbox
   // note carried onto a folder in the sidebar, and a note carried onto Favorites, are at their new place in the first
@@ -685,10 +686,10 @@ try {
   const aGem = (await c.v('items', 'nugget'))[0]?.id
   if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], thesis.id)
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(600)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   for (const one of await ids()) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
   const tabNow = await h.evaluate(() => document.querySelector('[data-folder-kinds] [role="tab"][aria-selected="true"]')?.textContent?.trim() ?? 'none')
-  check('its last page binned, Pages is still the tab on show', /^Pages/.test(tabNow), tabNow)
+  check('its last page binned, Notes is still the tab on show', /^Notes/.test(tabNow), tabNow)
   check('and no gem row has taken its place', !(await ids()).includes(aGem), JSON.stringify(await ids()))
   check('the title is still the folder\'s', ((await h.locator('[data-folder-title]').textContent()) ?? '').trim() === 'Thesis')
   await shot('folder-pages-emptied')
@@ -697,7 +698,7 @@ try {
   await c.go('home')
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   const tabsLater = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => one.textContent?.trim()))
-  check('come back later, the emptied Pages tab is gone and its gem shows', !tabsLater.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ tabsLater, rows: await ids() }))
+  check('come back later, the emptied Notes tab is gone and its gem shows', !tabsLater.some((one) => /^Notes/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ tabsLater, rows: await ids() }))
 
   // The owner, 6 Dec ("clicking into a folder with notes seems to be hit or miss when it comes to showing the notes
   // inside"): from Writing's Pages, a folder never opened before, holding only gems, opened from the sidebar. While its
@@ -705,10 +706,10 @@ try {
   const fresh = await c.v('folders:make', 'Wisdom')
   if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], fresh)
   await c.go('articles'); await wait(800)
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Pages/ }).first().click().catch(() => {}); await wait(400)
+  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(400)
   await h.locator(`[data-side-folder="${fresh}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   const freshTabs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => `${one.textContent?.trim()}${one.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
-  check('a folder of gems, opened from Writing\'s Pages, shows its gems, never an empty Pages', !freshTabs.some((one) => /^Pages/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ freshTabs, rows: await ids() }))
+  check('a folder of gems, opened from Writing\'s Notes, shows its gems, never an empty Notes', !freshTabs.some((one) => /^Notes/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ freshTabs, rows: await ids() }))
 
   // An everyday user searches a folder's list in a narrow pane (the owner, 12 Dec: "Search in haligtree" ran past the
   // pane's edge and hid the ⋯): the field opens into the room the icons leave, the ⋯ stays in sight, Esc closes it.

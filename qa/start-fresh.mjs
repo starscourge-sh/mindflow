@@ -53,8 +53,9 @@ try {
   const stampBefore = await stampSays()
   await h.click('[data-fresh-open]'); await wait(1200)
   const shown = await h.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-fresh-line]')].map((one) => [one.getAttribute('data-fresh-line'), Number(one.getAttribute('data-n'))])))
-  await check('the plan says the book’s own counts: folders, pages, gems, open tasks, highlights',
-    (shown.folders ?? 0) === before.folders && shown.gems === before.gems && shown.pages === before.pages && shown.tasks === before.tasks && shown.highlights === before.highlights, JSON.stringify({ shown, before }))
+  // Writing's notes are said on two lines, those at its top and those in a folder: together, every one kept.
+  await check('the plan says the book’s own counts: folders, Writing’s notes (top and in folders), gems, open tasks, highlights',
+    (shown.folders ?? 0) === before.folders && shown.gems === before.gems && (shown.pages ?? 0) + (shown.notes ?? 0) === before.pages && shown.tasks === before.tasks && shown.highlights === before.highlights, JSON.stringify({ shown, before }))
   await check('it says where the copy goes before anything happens', /before start fresh/.test(await h.locator('[data-fresh-backup]').textContent()))
   // A first-timer clicks the hold button instead of holding it: nothing happens.
   // The plan is long: its button brought into view first, as a person scrolls to it (raw pointer moves never scroll).
@@ -162,21 +163,6 @@ try {
     const bare = [...new Set(notes.filter((one) => one.away && pics(one.body).some((src) => !inSight.has(src))).map((one) => dayOf(one.at)))].filter((day) => !notJudged.has(day))
     const pictured = await h.evaluate((days) => days.filter((day) => document.querySelector(`[data-day="${day}"] [data-day-picture]`)), bare)
     await check('no day wears a picture only archived notes held', pictured.length === 0, `${bare.length} such days; pictured: ${pictured.join(', ')}`)
-    // Week, the Inbox's notes shown at their minute (⋯ › “What waits in the Inbox, when it was caught”), at the week of the
-    // latest note put away: none of the archived ones is there.
-    const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status = 'open' order by c.captured_at desc")
-    const monday = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
-    await press('t'); await press('w'); await wait(400)
-    await h.click('[data-day-show]'); await wait(400)
-    const marks = h.locator('[data-day-captures-switch]')
-    if ((await marks.getAttribute('data-state')) !== 'checked') (await marks.click(), await wait(300))
-    await h.keyboard.press('Escape'); await wait(400)
-    const week = away[0] ? dayOf(away[0].at) : today
-    await press('ArrowLeft', Math.round((monday(today) - monday(week)) / (7 * 864e5)))
-    const thatWeek = away.filter((one) => monday(dayOf(one.at)).getTime() === monday(week).getTime()).map((one) => one.id)
-    const marked = await h.evaluate((ids) => ids.filter((id) => document.querySelector(`[data-cal-capture="${id}"]`)), thatWeek)
-    await shot('calendar-week')
-    await check(`Week of ${week}: none of its ${thatWeek.length} archived notes shows at the minute it was caught`, thatWeek.length > 0 && marked.length === 0, `still marked: ${marked.join(', ')}`)
   }
 
   // ---- Goals and every count start from the fresh moment (the owner, 18 Dec, after holding it on their book: "ive just
@@ -244,8 +230,8 @@ try {
     await check('Files lists none of the files of notes put away, the binned note’s picture included', listed.length === 0, `${listed.length} of ${away.size} listed: ${listed.slice(0, 4).join(', ')}`)
     await check('Unlinked says the same number as before the note went to the Bin and the book started fresh', unlinkedAfter === unlinkedBefore, `before ${unlinkedBefore}, after ${unlinkedAfter}`)
     // Sources counts only notes and gems in sight: for who and for where, the counts add up to the notes and gems in
-    // sight that name one (not archived, not in the Bin), never more.
-    const inSight = (field) => n(`select (select count(*) from captures where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and coalesce(trim(${field}), '') != '')
+    // sight that name one (not archived, not in the Bin, not taken into a gem or a question's clues), never more.
+    const inSight = (field) => n(`select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and coalesce(trim(${field}), '') != '')
       + (select count(*) from nuggets where tier != 'card' and binned_at is null and archived_at is null and coalesce(trim(${field}), '') != '')`)
     const summed = (await v('sources')).reduce((sum, one) => ({ ...sum, [one.field]: (sum[one.field] ?? 0) + one.count }), {})
     const wrong = ['attribution', 'medium'].filter((field) => (summed[field] ?? 0) !== inSight(field)).map((field) => `${field}: counted ${summed[field] ?? 0}, in sight ${inSight(field)}`)

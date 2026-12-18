@@ -94,7 +94,7 @@ import { headword, letterOf } from '@/lib/headword'
 import { flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
 import { PinnedQuestions, clueInto } from './pinned-questions'
 import { Board, useBoard } from './board-view'
-import { dayjs, num } from '../../../../main/dates'
+import { dayjs, num, plural } from '../../../../main/dates'
 import { Signed } from './signature'
 import { DictionaryEntry, usePageLooks } from './page-looks'
 import { SessionFooter } from './session-footer'
@@ -118,13 +118,15 @@ export const keepInbox = (capture: CaptureMeta): boolean => capture.status === '
 /** With "Show dealt with too": every note kept and every task, the Bin aside. */
 const keepEverything = (capture: CaptureMeta): boolean => capture.status !== 'discarded'
 
-export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false, newNote, writingGroups }: {
+export function CapturesView({ title, keep: given, focus, onOpen, archived = false, inbox: inboxPage = false, lead: given_lead, said, nested = false, tiles = false, menu, beside = false, newNote, writingGroups, folders = 0 }: {
   title: string
   /**
    * Writing's groups (⌘G, a note dropped on a note), drawn here as the panels they are, as Gems draws its own: at
    * Writing's top (`folder` null) or in one of its folders (items-view.tsx `useFolding`, one way for both lists).
    */
   writingGroups?: { folder: string | null }
+  /** The folders drawn over the notes (folder-view.tsx): counted with them, so the count says what is shown. */
+  folders?: number
   /** Writing and its folders: “New page”, a note kept there (not in the Inbox), opened with its first line ready. */
   newNote?: () => void
   /** A folder's own rows in the page's ⋯, after Read through (folder-view.tsx). */
@@ -773,7 +775,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             )}
           </>
         )}
-        unit={chosen.length ? ['selected', 'selected'] : undefined}
+        unit={chosen.length ? ['selected', 'selected'] : writingGroups ? (['note', 'notes'].map((word) => (folders ? `${word}, ${plural(folders, 'folder')}` : word)) as [string, string]) : undefined}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-1">

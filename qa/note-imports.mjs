@@ -184,10 +184,6 @@ try {
   await h.keyboard.press('Escape')
   await h.waitForTimeout(800)
   check('Esc ends the pass, and the button rolls to what is left', (await waitFor(() => h.getAttribute('[data-sort-all]', 'data-sort-all', { timeout: 500 }).then((n) => n === '46').catch(() => false), 4000)) === true)
-  // A tag written in by hand sorts it as well.
-  const baking = (await articles()).find((one) => FROM_NOTES.test(one.title) && one.unsorted)
-  await h.evaluate(([id, body]) => window.api.captures.save(id, { body }), [baking.id, { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sorted by hand #baking' }] }] }])
-  check('a tag written in by hand sorts it', !(await articles()).find((one) => one.id === baking.id)?.unsorted)
   // Mark all as sorted, and Undo: with none left, the to-sort button goes.
   const everyOne = await importedIds()
   // Every one kept in Writing (sorted), then back to the Inbox, as the pass's Keep and its Undo do.

@@ -817,7 +817,10 @@ export function registerCaptures(): void {
           `edited_at = case when ${edited} then strftime('%Y-%m-%dT%H:%M:%fZ', 'now') else edited_at end`
         ]),
         ...(words === null ? [] : [`body = ${NEW}`]),
-        ...fields.map(([name]) => `${name} = $${name}`)
+        ...fields.map(([name]) => `${name} = $${name}`),
+        // A name given (a page's title, "Name it") is what the note goes by from now on, not its first line: else a
+        // page was never found by its title in ⌘K.
+        ...(patch.title?.trim() ? ['named = 1'] : [])
       ]
       // A note not used yet is marked used by its first save past its first minute (the rule on `status`, haligtree.ts).
       if (sets.length && before?.unused && !patch.status) sets.push('status = status')
