@@ -59,7 +59,7 @@ together-actions SOLO_MAX=600 QA_ONLY=slash
 together-actions SOLO_MAX=600 QA_ONLY=subtask,leave
 # the editor stress walk (the owner, 17 Dec: "i want to know that the editing experience was stressed in all possible
 # ways and passed"): one full note built through the screen, then every right-click row, drag, Turn into, "…" row,
-# picture effect and key pushed on it; eight parts, each its own launch under 280 s
+# picture effect and key pushed on it; eight parts, each its own launch under 280 s; then crowd, on the sandbox's own notes
 editor-stress QA_ONLY=build
 editor-stress QA_ONLY=menus-text
 editor-stress QA_ONLY=menus-blocks
@@ -68,6 +68,9 @@ editor-stress QA_ONLY=turn-a
 editor-stress QA_ONLY=turn-b
 editor-stress QA_ONLY=more
 editor-stress QA_ONLY=pictures
+# crowding it (the owner, 18 Dec: "im still finding such silly bugs just by draggin and dropping a line or 2 and then
+# clicking on the margin"): the sandbox's richest notes, every line hovered, the margin clicked, lines dragged and undone
+editor-stress QA_ONLY=crowd
 # Power user on keys
 gestures
 line-vim

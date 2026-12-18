@@ -24,7 +24,12 @@
 //                then typed in), Look rows and Export
 //   pictures     6. every row of the picture's right-click, the effects (cut out, painted, black and white) and the
 //                caption among them; after the cut out, still a picture: "Picture" menu and a hand cursor over it
-// Every part ends with 8: the note closed and opened again holds what it held.
+//   crowd        the sandbox's richest notes (the quotes with their credits in the margin, the creature's picture and
+//                footnotes, Mnemosyne's stickers and columns), each line hovered, the margin clicked beside each and
+//                Esc, lines dragged up, down, to the top and back, a picture by each half, two lines picked and carried,
+//                Return after a quote and ⌫ after one, the window narrow and wide: nothing on anything, everything
+//                beside its own line, nothing jumps, kept and saved (it says more where it runs)
+// Every part but crowd ends with 8: the note closed and opened again holds what it held.
 // After each row, drag or turn: the window has not stopped, no page error came, the note still holds its blocks (⌘Z
 // puts it back as it was), and a row that takes time shows a working sign within 300 ms. A FAIL names the block kind
 // and the row. A "/Turn into" row in the menus parts takes the first target only: the turn parts walk them all.
@@ -40,7 +45,7 @@
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { paste, pasteCopied, clearBoard, copiedTypes } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -544,8 +549,8 @@ const KINDS = {
 }
 
 try {
-  // The sweep reads the book as it is (with +owner, the owner's own): no stress note is written into it first.
-  if (!ONLY.every((one) => one === 'break-sweep')) await build()
+  // The sweep and the crowd part read the book as it is (with +owner, the owner's own): no stress note is written into it first.
+  if (!ONLY.every((one) => one === 'break-sweep' || one === 'crowd')) await build()
   if (ONLY.includes('build')) {
     // 7. Keys. ⌘Z all the way back to the empty page, ⇧⌘Z all the way forward: the note as built.
     const built = await snap()
@@ -1186,6 +1191,613 @@ try {
     console.log(`NOTE  sweep: ${opened} of ${pages.length} pages opened`)
     for (const one of bad) console.log('SWEEP', one)
     check(`9. every page opened in turn (${opened} of ${pages.length}): no words on words, no note on words, no error`, bad.length === 0, bad.slice(0, 6).join(' || '))
+  }
+
+  // ---------- crowd: breaking it by crowding it (the owner, 18 Dec, angry: "i asked your to try to break the system but im
+  // still finding such silly bugs just by draggin and dropping a line or 2 and then clicking on the margin"). In "What a
+  // commonplace book is" two quote credits in the margin were printed on each other, jumped on hover, vanished during a
+  // block drag and landed beside the wrong quote after a drop. The walks above had one margin note, alone, so two never
+  // met (Mistakes Not to Repeat, "Breaking it means crowding it"). This part opens the sandbox's richest real notes, where
+  // side things crowd, and does the dumb things a person does without thinking, checking after every step:
+  //   (a) no two side things overlap (margin notes, quote credits, footnote marks, citations, stickers, pictures, the
+  //       block grip, the margin's "write a note" cue), none that did not already overlap as the note opened; no margin
+  //       note on words; no words on words
+  //   (b) every margin note is drawn, level with the top of its own line (the line whose block holds it in the note),
+  //       within -6 to +14 px; every sticker keeps its place against its own line within 4 px
+  //   (c) nothing moves more than 2 px, at any frame, while a line is hovered, and nothing moves once a click in the
+  //       margin is put away with Esc; nothing drawn in the margin vanishes while a block is carried
+  //   (d) no page error and no "This window stopped"
+  //   (e) the note holds every margin note, sticker, footnote mark, footnote and citation it held, each on the same line;
+  //       the saved copy (read back from the book) catches up with what is on screen
+  // and for each drag: it lifted, a drop place showed, it landed where it was dropped; ⌘Z puts the lines back, ⇧⌘Z
+  // puts the drop back. A FAIL names the note, the step and the numbers; the walk keeps going after one.
+  // The notes are opened by ⌘K as a person opens them; nothing is written behind the app's back. The book is read (the
+  // list of pages, to know a page's id for ⌘K's row; the saved copy, for (e)), never written. One seam: before ⌘Z the
+  // keys are given back to the note (view.focus) when a drop left them elsewhere, where a person would click in it.
+  //   qa/run-one.sh out-x editor-stress QA_ONLY=crowd        QA_BUDGET=<s> (250): steps past it are LEFT and one FAIL
+  if (ONLY.includes('crowd')) {
+    const END = started + Number(process.env.QA_BUDGET ?? 250) * 1000
+    const FRAMES = process.env.QA_FRAMES && process.env.QA_FRAMES !== 'none' ? process.env.QA_FRAMES : null
+    const r0 = (n) => Math.round(n)
+    const skipped = []
+    let deadline = END
+    const room = (label) => { if (Date.now() < deadline) return true; skipped.push(label); console.log(`LEFT  crowd: ${label}: no time left in this run`); return false }
+    /** A picture of the page after a drag, among the run's frames (named after the newest frame, so it sorts beside it) and in QA_SHOTS. */
+    const dragShot = async (label) => {
+      const name = `crowd-${label}`.replace(/\W+/g, '-').slice(0, 70)
+      await shot(name)
+      if (!FRAMES) return
+      let newest = '0000'
+      try { newest = readdirSync(FRAMES).filter((one) => /^\d{4}\.jpg$/.test(one)).sort().at(-1)?.slice(0, 4) ?? '0000' } catch {}
+      await h.screenshot({ path: `${FRAMES}/${newest}-${name}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 }).catch(() => {})
+    }
+
+    /** The side things of a note held in its document, each with its line: "margin “…” @ listItem “…”". Order-free. */
+    const holdOf = (json) => {
+      const out = []
+      const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+      const textOf = (node) => (node.text ?? '') + (node.content ?? []).map(textOf).join('')
+      const walk = (node, line) => {
+        if (!node || typeof node !== 'object') return
+        const own = `${node.type} “${norm(textOf(node)).slice(0, 24)}”`
+        const here = ['paragraph', 'heading', 'listItem', 'taskItem'].includes(node.type) ? own : line
+        if (node.attrs?.margin) out.push(`margin “${norm(node.attrs.margin).slice(0, 40)}” @ ${own}`)
+        for (const s of node.attrs?.stickers ?? []) out.push(`sticker ${s.id} @ ${own}`)
+        if (node.type === 'footnoteReference') out.push(`footnote mark ${node.attrs?.id} @ ${here}`)
+        if (node.type === 'footnote') out.push(`footnote ${node.attrs?.id} “${norm(textOf(node)).slice(0, 30)}”`)
+        if (node.type === 'citation') out.push(`citation ${node.attrs?.work || node.attrs?.pending || '?'} @ ${here}`)
+        for (const one of node.content ?? []) walk(one, here)
+      }
+      walk(typeof json === 'string' ? JSON.parse(json) : json, 'the note')
+      return out.sort()
+    }
+    /** What `now` lost and gained against `was`; with `lines` false, which line holds each is not compared. */
+    const holdDiff = (was, now, lines = true) => {
+      const cut = (list) => (lines ? list : list.map((one) => one.split(' @ ')[0]))
+      const a = cut(was), b = cut(now)
+      const left = [...b]
+      const lost = a.filter((one) => { const i = left.indexOf(one); if (i < 0) return true; left.splice(i, 1); return false })
+      if (!lost.length && !left.length) return null
+      return `the note lost ${lost.length ? lost.slice(0, 3).join('; ') : 'nothing'} and gained ${left.length ? left.slice(0, 3).join('; ') : 'nothing'}`
+    }
+
+    /** Everything drawn beside the words, the margin notes against their own lines, the stickers against theirs, and the note itself. */
+    const survey = () => h.evaluate((ED) => {
+      const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+      if (!ed) return null
+      const view = ed.editor.view, doc = view.state.doc
+      const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+      const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } }
+      const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) }
+      const things = []
+      const seen = new Map()
+      const add = (kind, key, el, rectEl = el) => {
+        if (!rectEl || !shown(rectEl)) return
+        const n = (seen.get(key) ?? 0) + 1; seen.set(key, n)
+        things.push({ kind, key: n > 1 ? `${key} (${n})` : key, el, ...box(rectEl) })
+      }
+      for (const note of ed.querySelectorAll('[data-margin-note]')) {
+        const text = note.querySelector('.mf-margin-text'), mark = note.querySelector('.mf-margin-mark')
+        add('margin', `margin “${norm(text?.textContent).slice(0, 28)}”`, note, text && shown(text) ? text : mark)
+      }
+      ed.querySelectorAll('.mf-quote-credit').forEach((el) => add('credit', `credit “${norm(el.textContent).slice(0, 24)}”`, el))
+      ed.querySelectorAll('sup.mf-footnote-ref').forEach((el) => add('footnote', `footnote mark ${el.getAttribute('data-footnote-ref')}`, el))
+      ed.querySelectorAll('.mf-citation').forEach((el) => add('citation', `citation ${el.getAttribute('data-citation') ?? ''}`, el))
+      ed.querySelectorAll('.hg-sticker[data-sticker], img[data-sticker]').forEach((el) => add('sticker', `sticker ${el.getAttribute('data-sticker') || norm(el.getAttribute('alt')).slice(0, 20)}`, el))
+      ed.querySelectorAll('img').forEach((el) => {
+        if (el.closest('[data-sticker], .ProseMirror-widget, [data-type="emoji"]') || el.getBoundingClientRect().width < 40) return
+        add('picture', `picture “${norm(el.getAttribute('alt')).slice(0, 24)}”`, el)
+      })
+      const pane = ed.closest('[data-open]') ?? document
+      pane.querySelectorAll('.tiptap-drag-handle').forEach((el) => { const st = getComputedStyle(el); if (st.visibility !== 'hidden' && Number(st.opacity) > 0.05) add('grip', 'the block grip', el, el.querySelector('.tiptap-drag-handle-grip') ?? el) })
+      ed.querySelectorAll('.mf-margin-cue').forEach((el) => add('cue', 'the margin cue', el))
+      const overlaps = []
+      for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) {
+        const a = things[i], b = things[j]
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+        const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), hh = Math.min(a.b, b.b) - Math.max(a.t, b.t)
+        if (w > 2 && hh > 2) overlaps.push({ pair: [a.key, b.key].sort().join(' and '), kinds: [a.kind, b.kind], w: Math.round(w), h: Math.round(hh), at: `${Math.round(Math.max(a.l, b.l))},${Math.round(Math.max(a.t, b.t))}` })
+      }
+      const margins = [], stickers = []
+      doc.descendants((node, pos) => {
+        if (!node.attrs?.margin && !node.attrs?.stickers?.length) return true
+        const $p = doc.resolve(pos)
+        let inColumn = false
+        for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'column') inColumn = true
+        const dom = view.nodeDOM(pos)
+        const own = dom?.nodeType === 1 ? box(dom) : null
+        const line = `${node.type.name} “${norm(node.textContent).slice(0, 24)}”`
+        if (node.attrs.margin) {
+          const key = `margin “${norm(node.attrs.margin).slice(0, 28)}”`
+          const drawn = things.find((one) => one.key === key)
+          margins.push({ key, line, inColumn, lineTop: own?.t ?? null, top: drawn ? drawn.t : null })
+        }
+        for (const s of node.attrs.stickers ?? []) {
+          const el = ed.querySelector(`.hg-sticker[data-sticker="${CSS.escape(String(s.id))}"]`)
+          const r = el && shown(el) ? el.getBoundingClientRect() : null
+          stickers.push({ key: `sticker ${s.id}`, line, dx: r && own ? r.left - own.l : null, dy: r && own ? r.top - own.t : null })
+        }
+        return true
+      })
+      const blocks = [...ed.children].filter((el) => !el.classList.contains('ProseMirror-widget')).map((el, i) => ({ key: `block ${i + 1} “${norm(el.textContent).slice(0, 20)}”`, l: el.getBoundingClientRect().left, t: el.getBoundingClientRect().top }))
+      return {
+        things: things.map(({ el, ...rest }) => rest), overlaps, margins, stickers, blocks,
+        // The ids the app gives its blocks for itself are left out: they are set as a note is read, outside ⌘Z.
+        json: JSON.stringify(doc.toJSON(), (key, value) => (key === 'blockId' || key === 'cutout' ? undefined : value)),
+      }
+    }, ED)
+
+    /** The pointer put out of the way, right of the words, low on the page, as a hand rests off what it reads. */
+    const park = async () => {
+      const at = await h.evaluate((ED) => {
+        const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+        const r = ed?.getBoundingClientRect()
+        return { x: Math.min(innerWidth - 220, (r?.right ?? innerWidth - 300) + 30), y: innerHeight - 14 }
+      }, ED)
+      await h.mouse.move(at.x, at.y, { steps: 2 }); await wait(220)
+    }
+    const dropSign = () => h.evaluate(() => [...document.querySelectorAll('.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline, [data-drop-line], [data-drop-room], .mf-column-drop, .mf-drop-beside')].some((one) => { const r = one.getBoundingClientRect(); return (r.width > 1 || r.height > 1) && one.checkVisibility({ opacityProperty: true }) }))
+    const focusNote = () => h.evaluate((ED) => { const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()); if (ed && !ed.contains(document.activeElement)) ed.editor.view.focus() }, ED)
+
+    let baseline = new Set()
+    /** The checks (a), (b), (d) and (e) of one state against the one before it. */
+    const judge = async (before, after, { expect = null, lines = true, errorsAt = null } = {}) => {
+      const p = []
+      if (!after) return ['(d) the note’s editor is gone']
+      for (const o of after.overlaps.filter((one) => !baseline.has(one.pair)).slice(0, 4)) p.push(`(a) ${o.pair} overlap, ${o.w}×${o.h} px at ${o.at}`)
+      const onWords = (await marginOverWords()).filter((one) => one !== 'no editor')
+      if (onWords.length) p.push(`(a) a margin note on words: ${onWords.slice(0, 2).join('; ')}`)
+      const wow = (await wordsOverWords()).filter((one) => one !== 'no editor')
+      if (wow.length) p.push(`(a) words on words: ${wow.slice(0, 2).join('; ')}`)
+      for (const m of after.margins) {
+        if (m.inColumn) continue
+        if (m.top == null) { p.push(`(b) ${m.key} is not drawn beside its line, ${m.line}`); continue }
+        const off = m.top - m.lineTop
+        if (m.lineTop != null && (off < -6 || off > 14)) p.push(`(b) ${m.key} stands at y ${r0(m.top)}, ${r0(Math.abs(off))} px ${off > 0 ? 'below' : 'above'} the top of its own line ${m.line} (y ${r0(m.lineTop)})`)
+      }
+      for (const s of after.stickers) {
+        const was = before?.stickers.find((one) => one.key === s.key && one.line === s.line)
+        if (!was || was.dx == null) continue
+        if (s.dx == null) { p.push(`(b) ${s.key} on ${s.line} is no longer drawn`); continue }
+        const dx = s.dx - was.dx, dy = s.dy - was.dy
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) p.push(`(b) ${s.key} moved ${r0(dx)}, ${r0(dy)} px against its own line ${s.line}`)
+      }
+      if (errorsAt != null) {
+        const broke = await stopped()
+        if (broke) p.push(`(d) the window stopped: ${broke}`)
+        const errors = newErrors(errorsAt)
+        if (errors.length) p.push(`(d) page error: ${errors[0].slice(0, 240)}`)
+      }
+      const d = holdDiff(holdOf(expect ?? before.json), holdOf(after.json), lines)
+      if (d) p.push(`(e) ${d}`)
+      return p
+    }
+    /** Every drawn thing and every block that stood still from `a` to `b`, or what moved more than 2 px. */
+    const still = (a, b, why) => {
+      const p = []
+      const at = new Map([...a.things, ...a.blocks].map((one) => [one.key, one]))
+      for (const one of [...b.things, ...b.blocks]) {
+        const was = at.get(one.key)
+        if (!was || ['grip', 'cue'].includes(one.kind)) continue
+        const dx = one.l - was.l, dy = one.t - was.t
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) p.push(`(c) ${one.key} moved ${r0(dx)}, ${r0(dy)} px ${why}`)
+      }
+      for (const one of a.things) if (!['grip', 'cue'].includes(one.kind) && !b.things.some((x) => x.key === one.key)) p.push(`(c) ${one.key} vanished ${why}`)
+      return p.slice(0, 5)
+    }
+    /** Watches, every frame for `ms`, how far each drawn thing and block strays from where it stood at the start. */
+    const watchStill = (ms) => h.evaluate(([ED, ms]) => {
+      const read = () => {
+        const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+        const out = new Map()
+        if (!ed) return out
+        const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+        const put = (key, el) => { const r = el.getBoundingClientRect(); if (r.width > 1 && el.checkVisibility({ opacityProperty: true })) out.set(out.has(key) ? `${key}+` : key, { l: r.left, t: r.top }) }
+        ed.querySelectorAll('[data-margin-note] .mf-margin-text').forEach((el) => put(`margin “${norm(el.textContent).slice(0, 28)}”`, el))
+        ed.querySelectorAll('.mf-quote-credit').forEach((el) => put(`credit “${norm(el.textContent).slice(0, 24)}”`, el))
+        ed.querySelectorAll('sup.mf-footnote-ref').forEach((el) => put(`footnote mark ${el.getAttribute('data-footnote-ref')}`, el))
+        ed.querySelectorAll('.hg-sticker[data-sticker], img[data-sticker]').forEach((el) => put(`sticker ${el.getAttribute('data-sticker')}`, el))
+        ed.querySelectorAll('img:not([data-sticker])').forEach((el) => { if (!el.closest('.ProseMirror-widget, [data-sticker]') && el.getBoundingClientRect().width >= 40) put(`picture “${norm(el.getAttribute('alt')).slice(0, 24)}”`, el) })
+        ;[...ed.children].filter((el) => !el.classList.contains('ProseMirror-widget')).forEach((el, i) => put(`block ${i + 1}`, el))
+        return out
+      }
+      const base = read()
+      const worst = new Map(), gone = new Set()
+      const w = (window.__crowdStill = { done: false, worst: [], gone: [] })
+      const t0 = performance.now()
+      const tick = () => {
+        const now = read()
+        for (const [key, was] of base) {
+          const one = now.get(key)
+          if (!one) { gone.add(key); continue }
+          const d = Math.max(Math.abs(one.l - was.l), Math.abs(one.t - was.t))
+          if (d > (worst.get(key)?.d ?? 0)) worst.set(key, { d, dx: Math.round(one.l - was.l), dy: Math.round(one.t - was.t) })
+        }
+        if (performance.now() - t0 < ms) return requestAnimationFrame(tick)
+        w.worst = [...worst].filter(([, one]) => one.d > 2).map(([key, one]) => `${key} ${one.dx}, ${one.dy} px`)
+        w.gone = [...gone]
+        w.done = true
+      }
+      requestAnimationFrame(tick)
+    }, [ED, ms])
+    const stillResult = async () => { for (let i = 0; i < 40; i++) { const r = await h.evaluate(() => window.__crowdStill); if (r?.done) return r; await wait(40) } return { worst: [], gone: [] } }
+
+    /** The lines of the note, top to bottom: every line of words and every picture, with a place on each. */
+    const linesOf = () => h.evaluate((ED) => {
+      const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.view
+      const out = []
+      view?.state.doc.descendants((node, pos) => {
+        if (node.isTextblock) { if (node.textContent.trim()) out.push({ pos, words: node.textContent.trim().slice(0, 22) }); return false }
+        if (node.type.name === 'image') out.push({ pos, words: `the picture “${String(node.attrs.alt ?? '').slice(0, 16)}”`, image: true })
+        return true
+      })
+      return out
+    }, ED)
+    /** The line brought into sight; a place on its first line, and the margin's column level with it. */
+    const placeOf = (line) => h.evaluate(([ED, line]) => {
+      const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
+      const dom = ed?.editor.view.nodeDOM(line.pos)
+      const el = dom?.nodeType === 1 ? dom : dom?.parentElement
+      if (!el) return null
+      el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const r = el.getBoundingClientRect()
+      const notes = [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.checkVisibility() && one.getBoundingClientRect().width > 2).map((one) => one.getBoundingClientRect())
+      const marginX = notes.length ? notes.reduce((sum, one) => sum + (one.left + one.right) / 2, 0) / notes.length : r.left - 100
+      return line.image ? { x: (r.left + r.right) / 2, y: r.top + r.height / 2, marginX } : { x: r.left + 14, y: r.top + Math.min(12, r.height / 2), marginX }
+    }, [ED, line])
+
+    /** The lines a person drags, in order: each list item, each block of its own, the columns' row, a picture. */
+    const unitsOf = () => h.evaluate((ED) => {
+      const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.view
+      const doc = view.state.doc
+      const count = (w) => { let n = 0; doc.descendants((one) => { if (one.isText && one.text.includes(w)) n++ }); return n }
+      const wordsIn = (node) => { let w = null; node.descendants((one) => { if (w) return false; if (one.isText && one.text.trim().length >= 6) w = one.text.trim().slice(0, 20); return !w }); return w && count(w) === 1 ? w : null }
+      const side = (node) => { let yes = !!(node.attrs?.margin || node.attrs?.stickers?.length); node.descendants((one) => { if (one.attrs?.margin || one.attrs?.stickers?.length || ['footnoteReference', 'citation', 'image'].includes(one.type.name)) yes = true; return !yes }); return yes }
+      const out = []
+      let parent = 0
+      doc.forEach((node) => {
+        parent++
+        const t = node.type.name
+        if (['bulletList', 'orderedList', 'taskList'].includes(t)) node.forEach((item, _o, i) => { const w = wordsIn(item); if (w) out.push({ key: w, words: w, side: side(item), parent, quote: /^[“"]/.test(w), listEnd: i === node.childCount - 1 }) })
+        else if (t === 'columns') out.push({ key: 'the columns', kind: 'columns', side: true, parent })
+        else if (t === 'image') out.push({ key: 'the picture', kind: 'image', side: true, parent })
+        else if (!['footnotes', 'horizontalRule'].includes(t)) { const w = wordsIn(node); if (w) out.push({ key: w, words: w, side: side(node), parent, quote: t === 'blockquote' }) }
+      })
+      return out
+    }, ED)
+    /** The units in the order the note holds them now. */
+    const orderOf = (units) => h.evaluate(([ED, units]) => {
+      const doc = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc
+      const at = {}
+      for (const u of units) {
+        let pos = null
+        doc.descendants((node, p) => { if (pos != null) return false; if (u.words ? node.isText && node.text.includes(u.words) : node.type.name === u.kind) pos = p; return pos == null })
+        at[u.key] = pos ?? 1e9
+      }
+      return units.map((u) => u.key).filter((k) => at[k] < 1e9).sort((a, b) => at[a] - at[b])
+    }, [ED, units])
+    const specOf = (u) => (u.kind === 'columns' ? KINDS.columns.spec : u.kind ? { kind: u.kind } : { words: u.words })
+    /** Where a person lets go: on the top or bottom edge of a line, or in the gap over or under the columns' row. */
+    const aim = (u, side) => async () => {
+      if (u.kind !== 'columns') return beside(specOf(u), side)()
+      const b = await find(specOf(u))
+      return { x: b.left + 40, y: side === 'above' ? b.top - 6 : b.bottom + 6 }
+    }
+    const moveIn = (order, keys, target, side) => {
+      const out = order.filter((k) => !keys.includes(k))
+      let at = out.indexOf(target)
+      if (at < 0) return null
+      if (side === 'below') at++
+      out.splice(at, 0, ...keys)
+      return out
+    }
+    const short = (order) => order.map((k) => `“${k.slice(0, 12)}”`).join(' ')
+
+    /** Pressed on its grip (or on the picture's own body, `body`: 'top' or 'bottom' half), carried to `to`, let go. */
+    async function haul(spec, to, { body = null } = {}) {
+      if (!(await find(spec))) throw new Error(`no ${spec.words ? `“${spec.words}”` : spec.kind} to carry`)
+      await frame()
+      const at = await find(spec)
+      let sx, sy
+      if (body) {
+        sx = (at.left + at.right) / 2; sy = at.top + (at.bottom - at.top) * (body === 'top' ? 0.25 : 0.75)
+        await h.mouse.move(sx, sy, { steps: 3 }); await wait(150)
+      } else {
+        const point = spec.at ? await spec.at(at) : spec.words ? { x: at.x + 20, y: at.y } : { x: (at.left + at.right) / 2, y: at.top + Math.min(12, (at.bottom - at.top) / 2) }
+        await h.mouse.move(point.x, point.y, { steps: 3 })
+        ;({ x: sx, y: sy } = await reachGrip(h, { top: (at.line?.top ?? at.top) - 40, bottom: (spec.words ? at.line?.bottom ?? at.bottom : at.bottom) + 40 }))
+        await wait(80)
+      }
+      const shownBefore = ((await survey())?.things ?? []).filter((one) => one.kind === 'margin').map((one) => one.key)
+      await h.mouse.down()
+      const target = await to()
+      let sign = false, lifted = false, mid = null
+      for (let i = 1; i <= 12; i++) {
+        await h.mouse.move(sx + ((target.x - sx) * i) / 12, sy + ((target.y - sy) * i) / 12, { steps: 2 }); await wait(30)
+        if (!lifted) lifted = await h.evaluate(() => document.documentElement.hasAttribute('data-block-carry'))
+        if (i >= 9 && !sign) sign = await dropSign()
+        if (i === 10) mid = await survey()
+      }
+      await wait(400)
+      if (!sign) sign = await dropSign()
+      await h.mouse.up(); await wait(550)
+      return { sign, lifted, mid, shownBefore }
+    }
+
+    let pendingSave = null
+    /** The saved copy, read back from the book: it must have caught up with what was on screen at the last step's end. */
+    const settleSave = async (N) => {
+      if (!pendingSave) return
+      const { label, json } = pendingSave
+      pendingSave = null
+      const want = holdOf(json)
+      let got = null
+      for (let i = 0; i < 10; i++) {
+        const item = await c.v('item', N.id).catch(() => null)
+        got = item?.body ? holdOf(item.body) : null
+        if (got && !holdDiff(want, got)) return
+        await wait(250)
+      }
+      check(`crowd · ${N.title} · ${label}: (e) the saved copy`, false, got ? `2.5 s on, the saved copy differs from the page: ${holdDiff(want, got)}` : 'the saved copy could not be read')
+    }
+    const report = (N, label, problems, json) => {
+      const list = [...new Set(problems)]
+      check(`crowd · ${N.title} · ${label}`, list.length === 0, list.join(' || '))
+      if (json) pendingSave = { label, json }
+    }
+
+    /** One drag and its checks; then ⌘Z (the lines back as they were) and ⇧⌘Z (the drop back). `restore`: a last ⌘Z. */
+    async function dragStep(N, label, spec, to, want, { body = null, carried = [], restore = false, pick = null } = {}) {
+      if (!room(`${N.title} · ${label}`)) return
+      await settleSave(N)
+      const errorsAt = c.errors.length
+      await park()
+      const before = await survey()
+      const orderBefore = await orderOf(N.units)
+      const p = []
+      let got = null
+      try {
+        if (pick) await pick()
+        got = await haul(spec, to, { body })
+      } catch (error) { p.push(`could not do it: ${error.message.split('\n')[0]}`); await h.mouse.up().catch(() => {}) }
+      await putAway(); await park()
+      const after = await survey()
+      const orderAfter = await orderOf(N.units)
+      if (got) {
+        if (!got.lifted) p.push('(drop) it did not lift: no carry began')
+        if (!got.sign) p.push('(drop) no drop line or place showed while carrying')
+        if (got.mid) {
+          const owned = (key) => before?.margins.some((m) => m.key === key && carried.some((w) => m.line.includes(w.slice(0, 12))))
+          const gone = got.shownBefore.filter((key) => !owned(key) && !got.mid.things.some((one) => one.key === key))
+          if (gone.length) p.push(`(c) vanished mid-drag: ${gone.slice(0, 3).join('; ')}`)
+          for (const o of got.mid.overlaps.filter((one) => !baseline.has(one.pair) && !one.kinds.includes('grip') && !one.kinds.includes('cue')).slice(0, 2)) p.push(`(a) mid-drag: ${o.pair} overlap, ${o.w}×${o.h} px at ${o.at}`)
+        }
+      }
+      const wanted = want(orderBefore)
+      if (got && wanted && orderAfter.join('|') !== wanted.join('|')) p.push(`(drop) not where it was dropped: the lines run ${short(orderAfter)}, wanted ${short(wanted)}`)
+      p.push(...(await judge(before, after)))
+      await dragShot(`${N.title.slice(0, 16)}-${label}`)
+      // ⌘Z: the lines as they were, every side thing on its own line again.
+      await focusNote(); await h.keyboard.press('Meta+z'); await wait(450); await park()
+      const undone = await survey()
+      const orderUndone = await orderOf(N.units)
+      if (orderUndone.join('|') !== orderBefore.join('|')) p.push(`(⌘Z) the lines did not come back: ${short(orderUndone)}, were ${short(orderBefore)}`)
+      p.push(...(await judge(before, undone)).map((one) => `after ⌘Z ${one}`))
+      // ⇧⌘Z: the drop again.
+      await focusNote(); await h.keyboard.press('Meta+Shift+z'); await wait(450); await park()
+      const redone = await survey()
+      const orderRedone = await orderOf(N.units)
+      if (orderRedone.join('|') !== orderAfter.join('|')) p.push(`(⇧⌘Z) the drop did not come back: ${short(orderRedone)}, the drop left ${short(orderAfter)}`)
+      p.push(...(await judge(after, redone, { expect: before.json, errorsAt })).map((one) => `after ⇧⌘Z ${one}`))
+      let last = redone
+      if (restore) {
+        await focusNote(); await h.keyboard.press('Meta+z'); await wait(450); await park()
+        last = await survey()
+        const back = await orderOf(N.units)
+        if (back.join('|') !== orderBefore.join('|')) p.push(`(⌘Z) once more did not put the lines back: ${short(back)}`)
+      }
+      report(N, label, p, last?.json)
+    }
+
+    /** A key step: `keys` pressed with the caret at the start or end of the line holding `words`; then ⌘Z takes it back. */
+    async function keyStep(N, label, words, where, keys) {
+      if (!room(`${N.title} · ${label}`)) return
+      await settleSave(N)
+      const errorsAt = c.errors.length
+      await park()
+      const before = await survey()
+      const p = []
+      try {
+        const at = await h.evaluate(([ED, words, where]) => {
+          const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.view
+          let hit = null
+          view.state.doc.descendants((node, pos) => { if (hit != null) return false; if (node.isText && node.text.includes(words)) hit = pos; return hit == null })
+          if (hit == null) return null
+          const $p = view.state.doc.resolve(hit)
+          const pos = where === 'end' ? $p.end() : $p.start()
+          const dom = view.domAtPos(pos).node
+          ;(dom.nodeType === 1 ? dom : dom.parentElement)?.scrollIntoView({ block: 'center', behavior: 'instant' })
+          const r = view.coordsAtPos(pos)
+          return { x: where === 'end' ? r.left - 2 : r.left + 2, y: (r.top + r.bottom) / 2 }
+        }, [ED, words, where])
+        if (!at) throw new Error(`no “${words}” in the note`)
+        await frame()
+        await h.mouse.click(at.x, at.y); await wait(120)
+        await h.keyboard.press(where === 'end' ? 'Meta+ArrowRight' : 'Meta+ArrowLeft')
+        for (const key of keys) { await h.keyboard.press(key); await wait(120) }
+        await wait(350)
+      } catch (error) { p.push(`could not do it: ${error.message.split('\n')[0]}`) }
+      await park()
+      const after = await survey()
+      // A join may carry a line's own things onto the line it joins: what is kept counts, not which line holds it.
+      p.push(...(await judge(before, after, { lines: keys[0] !== 'Backspace' })))
+      await focusNote(); await h.keyboard.press('Meta+z'); await wait(450); await park()
+      const undone = await survey()
+      p.push(...(await judge(before, undone, { errorsAt })).map((one) => `after ⌘Z ${one}`))
+      if (undone && before && undone.json !== before.json) p.push(`(⌘Z) the note did not come back as it was: ${diff(before.json, undone.json)}`)
+      report(N, label, p, undone?.json)
+    }
+
+    /** ⌘K, the title typed, its row clicked, as a person opens a page; the open message only if ⌘K did not list it. */
+    async function openNote(N) {
+      await putAway()
+      await h.keyboard.press('Meta+k'); await wait(450)
+      await type(N.title.slice(0, 40)); await wait(900)
+      const row = h.locator(`div[aria-label="Search"] [data-drag-open$=":${N.id}"]`).first()
+      if (await row.count()) await row.click()
+      else { console.log(`NOTE  crowd: ⌘K did not list “${N.title}”; opened by the open message instead`); await h.keyboard.press('Escape'); await wait(250); await c.send('article', N.id) }
+      await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, N.words], { timeout: 8000 })
+      await wait(1200)
+    }
+
+    const NOTES = [
+      // The owner's note: two quote credits in the margin, a hand, quotes as list items. Every drag, all four ways.
+      { title: 'What a commonplace book is', words: 'Seneca', share: 0.45, full: true },
+      // A picture over the words, footnotes, citations, people: the picture by both halves, the cited lines up and down.
+      { title: "The creature's three books", words: 'satchel', share: 0.45 },
+      // Stickers, two credits, a hand, a picture in a column beside words: the window made narrow and wide here.
+      { title: "Mnemosyne's problem: how memory fades", words: 'Pieria', share: 1, resize: true },
+    ]
+    const pages = (await c.v('items', 'article')) ?? []
+    for (const N of NOTES) {
+      N.id = pages.find((one) => one.title === N.title)?.id
+      const left = END - Date.now()
+      deadline = Date.now() + left * N.share
+      if (!N.id) { check(`crowd · ${N.title}: the sandbox has this page`, false, `pages: ${pages.map((one) => one.title).slice(0, 20).join(' | ')}`); continue }
+      try { await openNote(N) } catch (error) { check(`crowd · ${N.title}: opened by ⌘K`, false, error.message.split('\n')[0]); continue }
+      N.units = await unitsOf()
+      console.log(`NOTE  crowd: ${N.title}: ${N.units.length} lines to drag: ${N.units.map((u) => `${u.key}${u.side ? '*' : ''}`).join(' | ')}`)
+
+      // --- as it opens: what already overlaps is the baseline; any of it but a sticker's is a FAIL of its own.
+      await park()
+      const opened = await survey()
+      baseline = new Set(opened.overlaps.map((one) => one.pair))
+      const meant = opened.overlaps.filter((one) => one.kinds.includes('sticker'))
+      if (meant.length) console.log(`NOTE  crowd: ${N.title}: stuck on as it opens: ${meant.map((one) => one.pair).join('; ')}`)
+      const atOpen = await judge(null, opened, { expect: opened.json, errorsAt: 0 })
+      for (const o of opened.overlaps.filter((one) => !one.kinds.includes('sticker'))) atOpen.unshift(`(a) ${o.pair} overlap, ${o.w}×${o.h} px at ${o.at}`)
+      report(N, 'as it opens', atOpen, null)
+      await dragShot(`${N.title.slice(0, 16)}-opened`)
+
+      // --- every line hovered, top to bottom: nothing else moves, nothing vanishes, nothing lands on anything.
+      const lines = await linesOf()
+      for (const [i, line] of lines.entries()) {
+        if (i >= 40 || !room(`${N.title} · hover “${line.words}”`)) break
+        const errorsAt = c.errors.length
+        const at = await placeOf(line)
+        if (!at) continue
+        await frame()
+        const before = await survey()
+        await watchStill(500)
+        await h.mouse.move(at.x, at.y, { steps: 4 })
+        const seen = await stillResult()
+        const after = await survey()
+        const p = [...seen.worst.slice(0, 4).map((one) => `(c) ${one} while hovered`), ...seen.gone.slice(0, 3).map((one) => `(c) ${one} vanished while hovered`)]
+        p.push(...(await judge(before, after, { errorsAt })))
+        report(N, `hover “${line.words}”`, p, null)
+      }
+
+      // --- a click in the margin beside every line, then Esc: no stray note kept, nothing moved, nothing on anything.
+      for (let i = 0; i < Math.min(40, lines.length); i++) {
+        const now = await linesOf()
+        const line = now[i]
+        if (!line || line.image) continue
+        if (!room(`${N.title} · click in the margin beside “${line.words}”`)) break
+        const errorsAt = c.errors.length
+        const at = await placeOf(line)
+        if (!at) continue
+        await park()
+        const before = await survey()
+        const p = []
+        await h.mouse.click(at.marginX, at.y); await wait(300)
+        const open = await survey()
+        p.push(...(await judge(before, open, { lines: true })).filter((one) => one.startsWith('(a)') || one.startsWith('(b)')).map((one) => `with the click in: ${one}`))
+        await h.keyboard.press('Escape'); await wait(300); await park()
+        const after = await survey()
+        p.push(...still(before, after, 'after the click and Esc'))
+        p.push(...(await judge(before, after, { errorsAt })))
+        report(N, `click in the margin beside “${line.words}”, then Esc`, p, after?.json !== before?.json ? after?.json : null)
+      }
+
+      // --- Return at the end of a quote, and ⌫ at the start of the line after a quote.
+      const q = N.units.findIndex((u, i) => u.quote && u.listEnd && N.units[i + 1]?.words)
+      const quote = N.units[q], next = N.units[q + 1]
+      if (quote) {
+        await keyStep(N, `Return at the end of the quote “${quote.words}”`, quote.words, 'end', ['Enter'])
+        await keyStep(N, `⌫ at the start of “${next.words}”, the line after the quote`, next.words, 'start', ['Backspace'])
+      } else console.log(`LEFT  crowd: ${N.title}: no quote with a line after it, so no Return or ⌫ beside one`)
+
+      // --- the window narrower and wider, once.
+      if (N.resize) for (const [w, hh] of [[1000, 760], [1440, 900]]) {
+        if (!room(`${N.title} · the window made ${w}×${hh}`)) break
+        await settleSave(N)
+        const errorsAt = c.errors.length
+        const before = await survey()
+        await c.size(w, hh); await wait(900); await park()
+        const after = await survey()
+        const p = await judge(before, after, { errorsAt })
+        const side = await sideways(); if (side) p.push(`(a) ${side}`)
+        report(N, `the window made ${w}×${hh}`, p, null)
+        await dragShot(`${N.title.slice(0, 16)}-window-${w}`)
+      }
+
+      // --- a picture taken by its bottom half, then by its top half.
+      const picUnit = N.units.findIndex((u) => u.kind === 'image')
+      const hasPicture = (await linesOf()).some((one) => one.image)
+      if (picUnit >= 0) {
+        const u = N.units[picUnit], after1 = N.units[picUnit + 1], before1 = N.units[picUnit - 1]
+        const [side, target] = after1 ? ['below', after1] : ['above', before1]
+        await dragStep(N, `the picture taken by its bottom half, one place ${side === 'below' ? 'down' : 'up'}`, specOf(u), aim(target, side), (o) => moveIn(o, [u.key], target.key, side), { body: 'bottom', carried: [] })
+        const back = side === 'below' ? ['above', target] : ['below', target]
+        await dragStep(N, `the picture taken by its top half, back where it was`, specOf(u), aim(back[1], back[0]), (o) => moveIn(o, [u.key], back[1].key, back[0]), { body: 'top', carried: [] })
+      } else if (hasPicture && N.units.length) {
+        const top = N.units[0]
+        for (const half of ['bottom', 'top']) await dragStep(N, `the picture in the columns taken by its ${half} half, to the top of the note`, { kind: 'image' }, aim(top, 'above'), () => null, { body: half, restore: true })
+      }
+
+      // --- two lines picked together (a click on one's grip, ⇧ and a click on the next one's) and carried as one.
+      const pair = N.units.findIndex((u, i) => i > 0 && u.words && N.units[i + 1]?.words && N.units[i + 1].parent === u.parent)
+      if (pair > 0) {
+        const a = N.units[pair], b = N.units[pair + 1], top = N.units[0]
+        const pick = async () => {
+          for (const [u, shift] of [[a, false], [b, true]]) {
+            await find(specOf(u)); await frame()
+            const again = await find(specOf(u))
+            await h.mouse.move(again.x + 20, again.y, { steps: 3 })
+            const g = await reachGrip(h, { top: (again.line?.top ?? again.top) - 40, bottom: (again.line?.bottom ?? again.bottom) + 40 })
+            if (shift) await h.keyboard.down('Shift')
+            await h.mouse.click(g.x, g.y); await wait(200)
+            if (shift) await h.keyboard.up('Shift')
+          }
+          const picked = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.querySelectorAll('.mf-picked').length ?? 0, ED)
+          if (picked < 2) throw new Error(`two lines were not picked: ${picked} wear the picked box after a click on one grip and ⇧ and a click on the next`)
+        }
+        await dragStep(N, `“${a.words}” and “${b.words}” picked together and carried to the top`, specOf(a), aim(top, 'above'), (o) => moveIn(o, [a.key, b.key], top.key, 'above'), { carried: [a.words, b.words], restore: true, pick })
+      }
+
+      // --- each line by its grip: one place up, one place down (in full: then to the top, and back where it was).
+      const units = N.full ? N.units : N.units.filter((u) => u.side && u.kind !== 'image')
+      for (const u of units) {
+        const i = N.units.indexOf(u)
+        const prev = N.units[i - 1], next = N.units[i + 1], first = N.units[0], spec = specOf(u)
+        const carried = u.words ? [u.words] : []
+        const go = (label, target, side) => dragStep(N, label, spec, aim(target, side), (o) => moveIn(o, [u.key], target.key, side), { carried })
+        if (prev) {
+          await go(`“${u.key}” one place up`, prev, 'above')
+          await go(`“${u.key}” one place down`, prev, 'below')
+        } else if (next) {
+          await go(`“${u.key}” one place down`, next, 'below')
+          await go(`“${u.key}” one place up`, next, 'above')
+        }
+        if (N.full && i > 0) {
+          await go(`“${u.key}” to the top`, first, 'above')
+          if (next) await go(`“${u.key}” back where it was`, next, 'above')
+          else await go(`“${u.key}” back where it was`, prev, 'below')
+        }
+      }
+      await settleSave(N)
+    }
+    check('crowd: every step ran inside the run’s time', skipped.length === 0, `${skipped.length} steps not run, from “${skipped[0] ?? ''}”: raise QA_BUDGET or split the notes`)
   }
 
   check('no page errors in the whole walk', !newErrors(0).length, newErrors(0).slice(0, 3).join(' / ').slice(0, 400))
