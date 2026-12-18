@@ -124,3 +124,21 @@ test('a brain dump written in sentences keeps only the things to do', async () =
     assert.ok(said.includes(one), `missing: ${one}`)
   assert.ok(!said.some((one) => /\b(?:because|classic|ugh|deep breath)\b/i.test(one)), `no reasons or asides: ${said.filter((one) => /\b(?:because|classic|ugh|deep breath)\b/i.test(one))}`)
 })
+
+// The owner's own dump of 18 Dec, sentences as they came: 7 of its 23 things came out, 4 of them meaningless alone
+// ("Do that before it lapses", "Look at that", "Nudge them", "Book a service"), and every one with a day was lost.
+// Now each thing is kept, once, standing alone, and its day is there for the task to read.
+test('a brain dump of plain orders and "it", "them", "then" keeps every thing to do, each standing alone', async () => {
+  const { dumpOut } = await import('../src/main/day-lines.ts')
+  const { readTask } = await import('../src/main/task-words.ts')
+  const { readFileSync } = await import('node:fs')
+  const said = dumpOut(readFileSync('test/fixtures/brain-dump-owner-18dec.txt', 'utf8')).map((one) => one.text)
+  assert.ok(said.length >= 22 && said.length <= 25, `${said.length} things: ${said.join(' | ')}`)
+  for (const one of ['Renew the projektcitadel domain', 'Send Riaan the November invoices', 'Nudge DENOSA about the numbers', 'Book a service for the car',
+    'Call mom on Sunday', 'Clean my desk', 'Cancel the subscription before the 20th', 'Sort out Christmas gifts by the 22nd', 'Book the dentist'])
+    assert.ok(said.includes(one), `missing: ${one} in ${said.join(' | ')}`)
+  assert.ok(!said.some((one) => /^(?:Look at that|Do that|Nudge them)\b/.test(one)), `one says only "that" or "them": ${said.filter((one) => /\b(?:that|them)$/.test(one))}`)
+  assert.equal(said.filter((one) => /Dropbox|look at that/i.test(one)).length, 1, 'the Dropbox sync once')
+  const days = said.map((one) => readTask(one, new Date('2026-12-18T09:00:00'))).filter((one) => one.due || one.deadline).length
+  assert.ok(days >= 4, `${days} with a day`)
+})
