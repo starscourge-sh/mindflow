@@ -26,6 +26,8 @@ type Way = { id: 'make' | 'many' | 'picture' | 'import'; label: ReactNode; words
  * same row, never hidden. When the row is too narrow for all four, the
  * last ones fold, in order, into a "More" menu at the end of the row.
  */
+const MAIN = 'h-8 shrink-0 cursor-pointer px-3 max-sm:h-9'
+
 export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompact }: {
   onMake: () => void; onMany: () => void; onPicture: () => void
   /** The form that is out under it, if any. */ open: 'make' | 'many' | 'picture' | null
@@ -85,8 +87,10 @@ export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompa
   return (
     <div ref={row} data-review-toolbar data-deck-top className="flex min-h-9 flex-nowrap items-center gap-2">
       {ways.map((way, at) => (
-        <Button key={way.id} variant="outline" size="sm" data-way={way.id} {...way.mark} aria-pressed={way.id !== 'import' ? open === way.id : undefined}
-          className={`${button} ${at >= fits ? 'hidden' : ''}`} onClick={way.run}>{way.label}</Button>
+        // "Make a card" is the page's main action: filled, as Calendar's “New event” is; the rest stay outlined (the owner,
+        // 18 Dec: "isnt the call to action suppose to look different here").
+        <Button key={way.id} variant={way.id === 'make' ? 'default' : 'outline'} size="sm" data-way={way.id} {...way.mark} aria-pressed={way.id !== 'import' ? open === way.id : undefined}
+          className={`${way.id === 'make' ? MAIN : button} ${at >= fits ? 'hidden' : ''}`} onClick={way.run}>{way.label}</Button>
       ))}
       {folded.length > 0 && (
         <DropdownMenu modal={false}>
