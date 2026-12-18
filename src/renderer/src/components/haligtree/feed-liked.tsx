@@ -10,13 +10,14 @@ import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { dayjs, num, plural } from '../../../../main/dates'
 import type { LikedPost, LikedSide } from '../../../../main/feed'
-import { Empty, Page, Tip, openTag, toast, typing } from './ui'
+import { Page, Tip, openTag, toast, typing } from './ui'
+import { Example } from './example'
 import { RowMenu, copyLinkItem, type MenuItem } from './row-menu'
 import { Avatar } from './avatar'
 import { openSource } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
 import { dayLinkName } from './day-view'
-import { FeedColumns, FeedHeading, FeedSaid, Post, SideCard, kindWord, written } from './feed-view'
+import { FeedColumns, FeedHeading, FeedSaid, Post, SAMPLE_POSTS, SideCard, kindWord, written } from './feed-view'
 import { quoted } from '../../../../main/clip'
 
 /**
@@ -48,6 +49,8 @@ const groupOf = (day: string): string => {
   return at.year() === dayjs().year() ? at.format('MMMM') : at.format('YYYY')
 }
 const likesSaid = (n: number): string => `${plural(n, 'like')}`
+/** Liked's made-up likes, the Feed's own made-up posts hearted over the last weeks: a page that has never had a like shows them. */
+const exampleLiked = (): LikedPost[] => SAMPLE_POSTS.map((post, at) => ({ ...post, react: 'like', likedOn: dayjs().subtract([0, 2, 9, 30][at] ?? 40, 'day').format('YYYY-MM-DD'), likes: at === 0 ? 3 : 1 }))
 
 export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (type: string, id: string) => void }): React.JSX.Element {
   const side = useLive(readSide, NO_SIDE, [], ['capture', 'item'], 'feed-liked-side')
@@ -163,8 +166,22 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
       <FeedColumns side={side.total > 0 ? <LikedSideColumn side={side} onOpen={open} /> : null}>
       <div ref={root} data-feed-liked className="flex min-w-0 flex-col px-5 pt-4 pb-16">
           {!posts?.length && !side.total ? (
-            // The empty page every list has (ui.tsx Empty), not a bare line of its own (the owner, 18 Dec: "where is the consistency?").
-            <div data-liked-empty><Empty title="Nothing liked yet">Tap the heart on a post in Notes and it is kept here, the newest first.</Empty></div>
+            // Never liked one: the page as it will look, as every first-time page shows itself (example.tsx), out of the
+            // page's padding so it stands where Queue's example does (the owner, 18 Dec: "where is the consistency?").
+            <div data-liked-empty className="-mx-5 -mt-4">
+              <Example tryIt="press the heart on a post in Notes, or L on the one you are on. It is kept here, the newest like first.">
+                <ol className="flex flex-col px-[var(--list-ink)]">
+                  {exampleLiked().map((post, at, all) => (
+                    <li key={keyOf(post)} className="flex flex-col">
+                      {(at === 0 || groupOf(all[at - 1].likedOn) !== groupOf(post.likedOn)) && <FeedHeading>{groupOf(post.likedOn)}</FeedHeading>}
+                      <div className="-mx-3 rounded-lg px-3 pt-4">
+                        <ol className="flex flex-col"><Post post={post} onOpen={() => {}} onOpenOther={() => {}} likedLine={likedWords(post.likedOn)} onUnlike={() => {}} /></ol>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </Example>
+            </div>
           ) : (
             <>
               {side.weeks.length > 0 && <WeekStrip weeks={side.weeks} onWeek={(start) => void jump(start)} />}

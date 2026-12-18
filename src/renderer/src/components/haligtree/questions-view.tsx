@@ -30,7 +30,9 @@ import { NoteList, type Entry } from './note-list'
 import { captureEntry, useCaptures } from '../capture-list'
 import { itemEntry } from './items-view'
 import { useFullMenu } from './side-menu'
-import { Empty, Page } from './ui'
+import { Page } from './ui'
+import { Example } from './example'
+import { EXAMPLE, exampleIdeas, exampleInbox } from '@/lib/examples'
 import { Lineage } from './lineage'
 import { pinQuestion } from './pinned-questions'
 import { NoteFoot } from './note-foot'
@@ -93,16 +95,36 @@ export function WordsView({ onOpen, onAsk }: { onOpen: (type: string, id: string
   return (
     <>
     <Page title="Questions" count={rows.length} unit={['word', 'words']} waiting={waiting}>
-      <div data-words-list className="list-edge pb-16">
-        <div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div>
-        {rows.length ? <NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" />
-          : !waiting && <Empty title="No words yet">Press ⌘. and pick Term, or look a word up as you type it. Choose “Keep it to see again” in one’s “Details”, and Review asks you for it.</Empty>}
+      <div data-words-list className="pb-16">
+        <div className="list-edge"><div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div></div>
+        {rows.length ? <div className="list-edge"><NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" /></div>
+          // No word yet, looked up or kept: the page as it will look, as every first-time page shows itself (example.tsx).
+          : !waiting && <Example tryIt="press ⌘. and pick Term, or look a word up as you type it. Choose “Keep it to see again” in its “Details”, and Review asks you for it.">
+            <NoteList groups={[['', exampleWords()]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+          </Example>}
       </div>
     </Page>
     <QuestionTabs on="words" pick={onAsk} />
     </>
   )
 }
+/**
+ * Words' made-up rows, for a book with none yet: words looked up (a quick capture of the kind Term) and words kept to
+ * learn (a gem of the kind word), newest first, each drawn by its own kind's row as the real list draws it.
+ */
+const exampleWords = (): Entry[] => {
+  const looked = exampleInbox().find((one) => one.kind === 'word')!
+  const kept = exampleIdeas().find((one) => one.kind === 'word')!
+  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString()
+  return [
+    itemEntry({ ...kept, id: `${EXAMPLE}word-sfumato`, title: 'Sfumato: soft edges and no hard lines, as in the Mona Lisa’s smile.', prompt: 'What is sfumato?', createdAt: daysAgo(0.1) }),
+    captureEntry({ ...looked, id: `${EXAMPLE}word-quattrocento`, number: 3, label: 'Quattrocento: the 1400s in Italian art, the first age in Vasari’s Lives', capturedAt: daysAgo(1) }),
+    itemEntry({ ...kept, id: `${EXAMPLE}word-contrapposto`, title: 'Contrapposto: the weight on one leg, so a statue stands as if alive, as Michelangelo’s David does.', prompt: 'What is contrapposto?', createdAt: daysAgo(3), dueAt: daysAgo(-2) }),
+    captureEntry({ ...looked, id: `${EXAMPLE}word-chiaroscuro`, number: 2, label: 'Chiaroscuro: strong light against deep dark, as in Caravaggio', capturedAt: daysAgo(6) }),
+    itemEntry({ ...kept, id: `${EXAMPLE}word-soliloquy`, createdAt: daysAgo(12) })
+  ]
+}
+
 /**
  * Under Questions' tabs, only when it is true: that open questions no longer come back, with the way to turn them on.
  * The tabs name each list themselves; a line restating what each holds read as text slapped on (21 Nov).
