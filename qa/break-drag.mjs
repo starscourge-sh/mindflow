@@ -204,7 +204,9 @@ function installer() {
     if (spec.edge) pos = spec.edge === 'first' ? 0 : doc.content.size - doc.lastChild.nodeSize
     else doc.descendants((node, p) => {
       if (pos >= 0) return false
-      if (spec.words && node.isText && node.text.includes(spec.words)) { pos = p + node.text.indexOf(spec.words); text = true }
+      // Read a line whole: a margin note tied to a word splits its text in pieces, and "Paragraph words" in two was found
+      // in neither (round 9, 18 Dec: "no the line with a margin note in the note").
+      if (spec.words && node.isTextblock && node.textContent.includes(spec.words)) { pos = p + 1 + node.textContent.indexOf(spec.words); text = true }
       else if (!spec.words && node.type.name === spec.kind) pos = p
       return pos < 0
     })
