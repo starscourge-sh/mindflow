@@ -1440,7 +1440,11 @@ try {
       const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor.view
       const out = []
       view?.state.doc.descendants((node, pos) => {
-        if (node.isTextblock) { if (node.textContent.trim()) out.push({ pos, words: node.textContent.trim().slice(0, 22) }); return false }
+        // A footnote's own words, at the note's foot: no margin note is offered beside them (the click goes into the footnote).
+        const $p = view.state.doc.resolve(pos)
+        let footnote = false
+        for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'footnotes') footnote = true
+        if (node.isTextblock) { if (node.textContent.trim()) out.push({ pos, words: node.textContent.trim().slice(0, 22), footnote }); return false }
         if (node.type.name === 'image') out.push({ pos, words: `the picture “${String(node.attrs.alt ?? '').slice(0, 16)}”`, image: true })
         return true
       })
@@ -1716,7 +1720,10 @@ try {
       for (let i = 0; i < Math.min(40, lines.length); i++) {
         const now = await linesOf()
         const line = now[i]
-        if (!line || line.image) continue
+        // Beside a footnote's words the click is an ordinary one into the footnote, and Esc there goes back to its mark up
+        // the page, as it is meant to (extensions/footnotes.ts): the page scrolling to the mark read as every footnote
+        // mark, citation and the picture moving 265 and 429 px (crowd, 18 Dec, “Chapter 15 in the 1831”).
+        if (!line || line.image || line.footnote) continue
         if (!room(`${N.title} · click in the margin beside “${line.words}”`)) break
         const errorsAt = c.errors.length
         const at = await placeOf(line)
