@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs, dayKey } from './dates'
-import { bookOf as workOf, keptFrom as keptFromGems, SITE, type KeptFrom } from './counts'
+import { bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
 import { gate, plain } from './haligtree'
 import { ask } from './reader'
@@ -257,7 +257,8 @@ function aboutYou(from: string, to: string): AboutYou | null {
   const db = database()
   const on = db.prepare("select value from settings where key = 'aboutYou'").get() as { value: string } | undefined
   if (on && JSON.parse(on.value) === false) return null
-  const pages = (db.prepare(`select day, body from day_pages where day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(to) as { day: string; body: string }[])
+  // Journal days from “Start fresh…” on only: a word the old book kept returning to is not one you return to now.
+  const pages = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(sinceFresh(db, '0000-00-00'), to) as { day: string; body: string }[])
     .map((one) => ({ day: one.day, text: mine(plain(parse(one.body))) })).filter((one) => /\p{L}/u.test(one.text))
   const inSpan = pages.filter((one) => one.day >= from)
 
@@ -383,9 +384,12 @@ function linksOf(items: { id: string; name: string; body: unknown }[], themes: {
   }
 }
 
-export async function wrapBook(from: string, to: string): Promise<WrapBook> {
+export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const db = database()
-  const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
+  // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): Journal days kept from the old book stay to read, but
+  // feed no digest; its notes, words, hours and reviews count for nothing (the owner, 18 Dec: "ive just started afresh...?").
+  const from = sinceFresh(db, asked)
+  const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
     where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
   const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at,

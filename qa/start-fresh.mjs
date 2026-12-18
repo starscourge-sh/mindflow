@@ -177,6 +177,36 @@ try {
     await shot('calendar-week')
     await check(`Week of ${week}: none of its ${thatWeek.length} archived notes shows at the minute it was caught`, thatWeek.length > 0 && marked.length === 0, `still marked: ${marked.join(', ')}`)
   }
+
+  // ---- Goals and every count start from the fresh moment (the owner, 18 Dec, after holding it on their book: "ive just
+  // started afresh...?", over two goals still under "Needs you now", a Month saying "22 of your 48 notes" and "33 tasks
+  // done", a Year saying "226 captures" and "81% dealt with"). An everyday user walks Goals, Month, Year and Stats.
+  {
+    const rows = (query) => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(query).all() } finally { db.close() } }
+    // Each goal with a day was on ice from the moment, and its record kept for bringing it back.
+    const iced = rows("select f.id from fresh_away f join nuggets n on n.id = f.id where f.kind = 'goal' and n.closed_how = 'on ice'").map((one) => one.id)
+    const stillOpen = n("select count(*) from nuggets where tier = 'goal' and goal_at is not null and closed_at is null and binned_at is null and archived_at is null")
+    await c.go('goals'); await wait(1200)
+    const needs = await h.evaluate(() => [...document.querySelectorAll('[data-need-card]')].filter((one) => one.checkVisibility()).map((one) => one.innerText.replace(/\s+/g, ' ').slice(0, 60)))
+    await check('Goals: every goal with a day is on ice, none needs you now', iced.length > 0 && stillOpen === 0 && needs.length === 0, JSON.stringify({ iced: iced.length, stillOpen, needs }))
+    await c.go('monthpage'); await wait(1500)
+    const month = await h.evaluate(() => ({
+      keep: [...document.querySelectorAll('[data-keep-drop="month"] [data-keep-row]')].map((one) => one.getAttribute('data-keep-row')),
+      about: document.querySelector('[data-about-you]')?.innerText.replace(/\s+/g, ' ').slice(0, 160) ?? null
+    }))
+    await check('Month: “Keep or drop” asks about no goal, and “About you” says nothing of the old book', !month.keep.some((id) => iced.includes(id)) && month.about === null, JSON.stringify(month))
+    await shot('fresh-month')
+    // Nothing has been caught since the fresh moment, so the year so far, its tags and this week count none.
+    const year = new Date().getFullYear()
+    await c.go('yearpage'); await wait(1500)
+    const yearSays = await h.evaluate((y) => [`${y} so far`, 'Where captures go', 'By tag'].filter((title) => document.querySelector(`[data-span-figures="year"] [data-group="${title}"]`)), year)
+    await check('Year: no captures, “dealt with” share or tags from before', yearSays.length === 0, `still shown: ${yearSays.join(', ')}`)
+    await shot('fresh-year')
+    await c.go('stats'); await wait(1500)
+    const statsSays = await h.evaluate(() => ['Today', 'This week'].filter((title) => document.querySelector(`[data-page="stats"] [data-group="${title}"]`)))
+    await check('Stats: “Today” and “This week” count nothing from before', statsSays.length === 0, `still shown: ${statsSays.join(', ')}`)
+    await shot('fresh-stats')
+  }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
 } finally {

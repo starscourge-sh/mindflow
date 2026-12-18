@@ -13,6 +13,7 @@ import { assetsDir } from './pictures'
 import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
 import { LIGHT } from './light-subtask'
+import { freshSince } from './counts'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -22,7 +23,12 @@ import { LIGHT } from './light-subtask'
  *   every page, gem, card and deck archived (`archived_at`, which every list, Feed, Home, hint, search and Review reader leaves out);
  *   the notes filed in folders archived; the Inbox left as it is;
  *   every folder whose things are now all archived, archived where it stands (never moved);
- *   every open task on hold (`held_at`, which Tasks leaves out) in one archived project "From before".
+ *   every open task on hold (`held_at`, which Tasks leaves out) in one archived project "From before";
+ *   every open goal with a day put on ice (`closed_how = 'on ice'`, as its own “Put on ice” does), so none still needs
+ *   you; Goals' “On ice” brings each back, its day moved out by the days it was away (the owner, 18 Dec: two goals still
+ *   under "Needs you now" and in the Month's "Keep or drop" after Start fresh). A someday goal has nothing counting down
+ *   and stays on its life list.
+ * From then on every count, insight and digest reads from this moment (counts.ts `sinceFresh`).
  * Deleted for good (test material): everything made from PDFs (highlights, ribbons, reading progress, the gems made
  * from highlights, the PDFs added with no note and their files), and every stat. A note holding a PDF is kept, and so is
  * its PDF: the person keeps every capture.
@@ -88,6 +94,9 @@ function pdfPlan(db: DatabaseSync): { gone: string[]; stay: number } {
   return { gone, stay: all.size - gone.length }
 }
 
+/** The goals Start fresh puts on ice: open, with a day counting down, in sight. */
+const GOALS = "tier = 'goal' and goal_at is not null and closed_at is null and binned_at is null and archived_at is null"
+
 /** The gems made from a PDF's highlights: deleted with them. */
 const HIGHLIGHT_GEMS = "select gem_id from pdf_highlights where gem_id is not null and src like '%.pdf'"
 
@@ -109,7 +118,8 @@ export function freshPlan(): Plan {
     line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, "select count(*) as n from captures where status != 'discarded' and archived_at is null and folder_id is not null"), 'note filed in a folder', 'notes filed in folders', 'archived'),
-    line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'moved into “From before”, in Maybe')
+    line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'moved into “From before”, in Maybe'),
+    line('goals', count(db, `select count(*) as n from nuggets where ${GOALS}`), 'goal', 'goals', 'put on ice, in Goals’ “On ice”')
   ].filter((one) => one.n > 0)
   const gone = [
     line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),
@@ -203,6 +213,12 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
       away++
     }
+    // Every open goal with a day: on ice from this moment, as its own “Put on ice” leaves it (haligtree.ts goal:close).
+    for (const one of db.prepare(`select id from nuggets where ${GOALS}`).all() as { id: string }[]) {
+      record.run('goal', one.id, '{}', at)
+      db.prepare("update nuggets set closed_at = ?, closed_how = 'on ice' where id = ?").run(at, one.id)
+      away++
+    }
     // Deleted for good: what PDFs made, and every stat.
     const wipe = (table: string, where = ''): void => void (has(db, table) && (gone += Number(db.prepare(`delete from ${table}${where ? ` where ${where}` : ''}`).run().changes)))
     for (const table of ['pdf_highlights', 'ribbons', 'pdf_reading', 'pdf_days']) wipe(table)
@@ -228,11 +244,11 @@ const liveInside = (db: DatabaseSync, id: string): boolean => {
     union all select 1 from captures where folder_id in (${marks}) and archived_at is null and status != 'discarded' limit 1`).get(...inside, ...inside)
 }
 
-/** Brought back some other way ("Unarchive" on a page or gem, a task off hold): its record says so; a task goes back to its project. */
-export function broughtBack(table: 'nuggets' | 'captures' | 'tasks', id: string): void {
+/** Brought back some other way ("Unarchive" on a page or gem, a task off hold, a goal off ice): its record says so; a task goes back to its project. */
+export function broughtBack(table: 'nuggets' | 'captures' | 'tasks' | 'goal', id: string): void {
   const db = database()
   freshTable(db)
-  const kind = table === 'nuggets' ? 'nugget' : table === 'captures' ? 'capture' : 'task'
+  const kind = table === 'nuggets' ? 'nugget' : table === 'captures' ? 'capture' : table === 'tasks' ? 'task' : 'goal'
   const row = db.prepare(`select was from ${AWAY} where kind = ? and id = ? and back_at is null`).get(kind, id) as { was: string } | undefined
   if (!row) return
   const was = JSON.parse(row.was) as { project?: string | null; group?: string | null }
@@ -316,6 +332,8 @@ export function registerStartFresh(): void {
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   handle('fresh:plan', () => freshPlan())
   handle('fresh:run', () => startFresh())
+  // The moment counts start from (counts.ts `sinceFresh`), for the counts worked out in a window (Month's “About you”).
+  handle('fresh:since', () => freshSince(database()))
   // A book that ran Start fresh before every count was on its list: what it would have cleared, from before that day, goes now.
   try {
     const db = database()
