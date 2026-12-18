@@ -7,6 +7,7 @@ import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
 import { unloaded, useLive, haligtree, type Item, type Settings } from '@/lib/haligtree'
 import { toast } from './ui'
+import { useBookBegan } from '@/lib/books'
 import { Rule } from './marks'
 import { AnotherPicture, CoverDrag, CoverMenu, PictureCredit, Scenery, SceneWash, WHITE, pool, sceneCredit, useDayScene } from './scenery'
 import { GrainFill, useCover, useCoversRead } from './grain'
@@ -41,6 +42,7 @@ export function DayBrief({ day, onOpen, between }: {
   // Folded by whoever would rather not see what comes back here, kept from day to day.
   const [backFolded, foldBack] = useFolded('journal-tasks')
   const now = useMinute()
+  const began = useBookBegan()
   // Its folders still being looked through ('coming', the first time, a whole folder): never waited for. The painting's
   // room and the title's place are kept, and the painting comes in place when found.
   const found = useDayScene(day)
@@ -150,7 +152,9 @@ export function DayBrief({ day, onOpen, between }: {
             {/* The day's own name over its painting, as a diary page is headed: "Sunday, 6 December". */}
             <span data-day-title className="font-semibold tracking-[-0.02em] text-[clamp(1.5rem,6cqi,3rem)] text-balance">{dayjs(day).format('dddd, D MMMM')}</span>
             {/* The day's weather under its name, one calm line, as the Week's dates stand under its (scenery.tsx DayBanner). */}
-            <DaySky day={day} part="sky" className="mt-2.5 font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em]" />
+            {/* The book's first day says so, in the weather's place: the first page of a new book (the 18 Dec board, Day one). */}
+            {began === day ? <span data-day-first className="mt-2.5 font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em]">Your book’s first day</span>
+              : <DaySky day={day} part="sky" className="mt-2.5 font-sans text-[clamp(0.8125rem,1.8cqi,0.9375rem)] leading-normal font-normal tracking-[0.01em]" />}
           </h2>
           {scene && <CoverDrag page={`day:${day}`} rounded="rounded-2xl" />}
           {/* Over the picture's corner, shown on hover, as a folder's cover has them (folder-view.tsx). */}

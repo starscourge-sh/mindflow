@@ -10,6 +10,7 @@ import { HaligtreeEditor, TAGS } from '../haligtree'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
 import { dayOf, notes, type Day } from '@/lib/notes'
 import { chime } from '@/lib/sound'
+import { useBookBegan } from '@/lib/books'
 import { unloaded, useLive, haligtree, type DaySession, type Pin, type Task } from '@/lib/haligtree'
 import { copyLink } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
@@ -71,6 +72,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
 }): React.JSX.Element {
   const valid = (to?: string): string => (to && /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : dayOf())
   const [day, setDay] = useState(valid(start))
+  const began = useBookBegan()
   // The day on show is kept in the step, so Back finds the day you left.
   useKept('focus', day, (to) => setDay(valid(to)), dayOf(), 'step')
   // Only this day's answer: on a quick ← or → the day before's lists, counts
@@ -266,7 +268,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           <DayBanner day={day} className="list-out" />
           <h1 className="text-title font-semibold"><Rolling text={named(day)} by="word" /></h1>
           {/* The day's weather as the name's subtext, as it stands under Today's name in its banner. */}
-          <DaySky day={day} part="sky" className="mt-1 text-body text-(--mf-muted-strong)" />
+          {began === day ? <p data-day-first className="mt-1 text-body text-(--mf-muted-strong)">Your book’s first day</p> : <DaySky day={day} part="sky" className="mt-1 text-body text-(--mf-muted-strong)" />}
           {/* What the day is marked for, if anything: a chip each, to change it. */}
           <DayMarks key={`marks-${day}`} day={day} />
           {writing}

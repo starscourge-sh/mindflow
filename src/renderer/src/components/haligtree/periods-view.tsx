@@ -29,7 +29,7 @@ import { useKept } from '@/lib/nav'
 import { DayBanner } from './scenery'
 import { WRAP_ROW, openWrap } from './wrap-story'
 import { EarlierPages, SERIF, weekSpan } from './issue'
-import { FoldItem, Grows, MenuRows, Island, Page, PanelAction, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
+import { FoldItem, Grows, MenuRows, Island, Page, PanelRow, POP_ISLANDS, Rolling, SectionHead, Tip, Typed, typing, WRITE_BOX, WRITE_LABEL, writeHere } from './ui'
 import { dayjs, noon, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { useSameWords } from '@/lib/same-words'
@@ -308,7 +308,7 @@ function Shown({ on, name, children }: { on: boolean; name: string; children: Re
  * 6 Dec), each one also in Settings › In the Journal; and the week's digest. Folded behind the page's own ⋯ in a narrow
  * pane, the same switches as ticked rows.
  */
-function WeekShow({ monday, settings, atlas, onMono }: { monday: string; settings: Settings; atlas: Atlas | null; onMono: (mono: boolean) => void }): React.JSX.Element {
+function WeekShow({ settings, atlas, onMono }: { settings: Settings; atlas: Atlas | null; onMono: (mono: boolean) => void }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const ai = useHas('ai')
   const set = (patch: Partial<Settings>, on: boolean): void => (chime(on ? 'on' : 'off'), void haligtree.setSettings(patch))
@@ -320,7 +320,6 @@ function WeekShow({ monday, settings, atlas, onMono }: { monday: string; setting
     ...(ai ? [{ id: 'read', label: 'Hal AI’s read of the week', on: settings.weekRead !== false, flip: (on: boolean) => set({ weekRead: on }, on) }] : []),
     { id: 'mood', label: 'Each day’s mood', on: settings.dayMood !== false, flip: (on) => set({ dayMood: on }, on) }
   ]
-  const digest = (): void => (setOpen(false), openWrap(`week:${monday}`))
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
@@ -338,16 +337,26 @@ function WeekShow({ monday, settings, atlas, onMono }: { monday: string; setting
                 </PanelRow>
               ))}
             </Island>
-            <Island compact title="This week">
-              <PanelAction data-week-digest icon={BookOpenText} label={WRAP_ROW.week} onClick={digest} />
-            </Island>
           </div>
         </PopoverContent>
       </Popover>
       <MenuRows group="show">
         {rows.map((row) => <FoldItem key={row.id} label={row.label} on={row.on} onSelect={() => row.flip(!row.on)} />)}
-        <FoldItem icon={BookOpenText} label={WRAP_ROW.week} onSelect={digest} />
       </MenuRows>
+    </>
+  )
+}
+
+/** The span's digest, in the same place on the Week's, Month's and Year's page: the bar's right, before anything else there (the 18 Dec board). */
+function DigestAction({ id }: { id: `${'week' | 'month' | 'year'}:${string}` }): React.JSX.Element {
+  const period = id.split(':')[0] as keyof typeof WRAP_ROW
+  const open = (): void => openWrap(id)
+  return (
+    <>
+      <Tip label={`The ${period}'s digest, told from what you noted down in it`}>
+        <Button variant="ghost" size="sm" aria-label={WRAP_ROW[period]} data-period-digest={id} onClick={open}><BookOpenText className="size-3.5" /> Digest</Button>
+      </Tip>
+      <MenuRows><FoldItem icon={BookOpenText} label={WRAP_ROW[period]} onSelect={open} /></MenuRows>
     </>
   )
 }
@@ -420,6 +429,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
       lead={<PeriodSteps scale="week" onScale={onScale} atNow={current} go={go} />}
       actions={
         <span data-period-actions className="flex items-center gap-1">
+          <DigestAction id={`week:${monday}`} />
           {onRecent && (
             <Tip label="Everything made this week, beside the page  ⇧⌘Y">
               <Button variant={recentOpen ? 'secondary' : 'ghost'} size="sm" aria-pressed={!!recentOpen}
@@ -429,7 +439,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
             </Tip>
           )}
           {onRecent && <MenuRows><FoldItem icon={History} label="Newest" keys="⇧⌘Y" on={!!recentOpen} onSelect={() => (chime(recentOpen ? 'fold' : 'slide'), onRecent(recentOpen ? 'close' : current ? null : new Date(end).toISOString()))} /></MenuRows>}
-          {settings && <WeekShow monday={monday} settings={settings} atlas={show.subject ? atlas : null} onMono={(mono) => keepAtlas({ ...atlas, mono })} />}
+          {settings && <WeekShow settings={settings} atlas={show.subject ? atlas : null} onMono={(mono) => keepAtlas({ ...atlas, mono })} />}
         </span>
       }
     >
@@ -605,7 +615,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
     return () => cancelAnimationFrame(next)
   }, [month, page, named])
   // Its numbers, told back by the month's one recap, its digest (work list 303): kept off the page, which asks for none.
-  const readBack = (): void => openWrap(key)
+
   const go = (by: -1 | 1 | 0): void => {
     const to = by === 0 ? thisMonth : addMonths(month, by)
     if (to === month) return
@@ -623,10 +633,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
       lead={<PeriodSteps scale="month" onScale={onScale} atNow={current} go={go} />}
       actions={
         <span data-period-actions className="flex items-center gap-1">
-          <Tip label="The month's digest, told from what you noted down in it">
-            <Button variant="ghost" size="sm" aria-label={WRAP_ROW.month} data-period-digest={key} onClick={readBack}><BookOpenText className="size-3.5" /> Digest</Button>
-          </Tip>
-          <MenuRows><FoldItem icon={BookOpenText} label={WRAP_ROW.month} onSelect={readBack} /></MenuRows>
+          <DigestAction id={`month:${month}`} />
         </span>
       }
     >
@@ -706,6 +713,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
       waiting={unloaded(real)}
       title="Year"
       lead={<PeriodSteps scale="year" onScale={onScale} atNow={current} go={go} />}
+      actions={<span data-period-actions className="flex items-center gap-1"><DigestAction id={`year:${year}`} /></span>}
     >
       <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
         {/* The year's own painting, picked as the Week's and Month's are, from the same public-domain scenery (its seed

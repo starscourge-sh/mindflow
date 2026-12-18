@@ -6,7 +6,7 @@ import { haligtree } from './haligtree'
 import { refuse } from '@/components/haligtree/ui'
 import { moveToBin } from './to-bin'
 import { EASING, byKeys, still } from '@/lib/motion'
-import { num } from '../../../main/dates'
+import { dayKey, num } from '../../../main/dates'
 
 /**
  * Books, as a window sees them: more than one Haligtree of your own, each its own
@@ -20,6 +20,20 @@ export type Shelf = { current: string; name: string; books: Book[]; color: Hue |
 export type BookRef = { table: 'captures' | 'nuggets'; id: string }
 
 export const shelf = (): Promise<Shelf> => window.api.haligtree<Shelf>('books:list')
+
+/** The day the open book began (YYYY-MM-DD), for the pages that name it: the Day's header, the month's weeks. Undefined while read. */
+export function useBookBegan(): string | null | undefined {
+  const [began, setBegan] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    void shelf().then((books) => {
+      const at = books.books.find((one) => one.id === books.current)?.createdAt
+      if (live) setBegan(at ? dayKey(new Date(at)) : null)
+    }, () => live && setBegan(null))
+    return () => void (live = false)
+  }, [])
+  return began
+}
 
 /** Another book's reader card on the shelf (main/books.ts cardOf): the seed kept in its settings and the facts behind its stamps. */
 export type BookCard = { seed: number | null; facts: { notes: number; since: string | null; linked: boolean; journal: number; reviewed: boolean; arriving?: number } }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { haligtree } from '@/lib/haligtree'
-import { shelf } from '@/lib/books'
+import { useBookBegan } from '@/lib/books'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
 import { DAY_SMALL, DayMark, paintingFor } from './wrap-series'
@@ -16,16 +16,15 @@ import { issueOf } from '@/lib/share-card'
  */
 type Seen = { kept: Set<string>; began: string | null }
 function useSeen(): Seen | null {
-  const [seen, setSeen] = useState<Seen | null>(null)
+  const began = useBookBegan()
+  const [kept, setKept] = useState<Set<string> | null>(null)
   useEffect(() => {
     let live = true
-    void Promise.all([haligtree.settings(), shelf()]).then(([settings, books]) => {
-      const began = books.books.find((one) => one.id === books.current)?.createdAt
-      if (live) setSeen({ kept: new Set(settings.wrapsSeen ?? []), began: began ? dayKey(dayjs(began)) : null })
-    })
+    void haligtree.settings().then((settings) => live && setKept(new Set(settings.wrapsSeen ?? [])))
     return () => void (live = false)
   }, [])
-  return seen
+  // Both read before anything is drawn, so no day turns faint after it showed.
+  return kept && began !== undefined ? { kept, began } : null
 }
 
 const LABEL = { fontFamily: TYPE.label, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' } as const
