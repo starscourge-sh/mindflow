@@ -512,6 +512,9 @@ try {
   // A book with a dozen folders, as a person's has: the fresh test book has too few for the list to scroll at all.
   for (let n = (await c.v('folders')).length; n < 12; n++) await c.v('folders:make', `Shelf ${n + 1}`)
   await c.go('articles')
+  // The third loose row is asked for: a book like the owner's, its notes all in folders, has one (made above).
+  for (let n = await h.locator('[data-page="articles"] button[data-row]').count(); n < 3; n++) await c.v('article:new')
+  await h.locator('[data-page="articles"] button[data-row]').nth(2).waitFor()
   await menu(h.locator('[data-page="articles"] button[data-row]').nth(2), 'Keep in folder…')
   const pickIds = () => h.locator('[data-folder-pick]').evaluateAll((all) => all.map((one) => one.getAttribute('data-folder-pick')))
   check('before typing, the folder kept in most and most lately leads', (await pickIds())[0] === thesis.id, JSON.stringify((await c.v('folders')).sort((a, b) => b.used - a.used).slice(0, 3).map((one) => `${one.name} ${one.used.toFixed(2)}`)))
@@ -687,6 +690,8 @@ try {
     })
     for (let i = 0; i < firstTabs; i++) await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab-close]').first().click({ force: true }).catch(() => {})
     await until(() => h.evaluate(() => window.__fill.done))
+    // Diagnostic, not a check (one-note, 18 Dec: the left pane stayed): the closes asked for, and each pane's tabs after them.
+    console.log('split after the closes:', firstTabs, await h.evaluate(() => [...document.querySelectorAll('[data-split-area] [data-pane]')].map((pane) => `${pane.getAttribute('data-pane')}: ${[...pane.querySelectorAll('[data-tab]')].map((tab) => `${tab.getAttribute('data-tab')}${tab.querySelector('[data-tab-close]') ? ' ✕' : ''}`).join(', ')}`)))
     const raw = await h.evaluate(() => window.__fill)
     // Only the frames from the close on: the left pane gone, the right one's tab starts moving.
     const from = raw.seen.findIndex((x) => x !== raw.before)
@@ -1296,6 +1301,8 @@ try {
       }
       requestAnimationFrame(tick)
     }, key)
+    // Diagnostic, not a check (one-note, 18 Dec: the tab was as wide before the click as after): the tabs before it.
+    console.log('tabs before the switch:', key, await h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((tab) => `${tab.getAttribute('data-tab')}${tab.hasAttribute('data-tab-on') ? ' (on)' : ''} ${Math.round(tab.getBoundingClientRect().width)}`)))
     await other.click(); await wait(1200)
     const { before, frames } = await h.evaluate(() => window.__tw)
     const final = await other.evaluate((one) => +one.closest('[data-tab]').getBoundingClientRect().width.toFixed(1))
@@ -1426,6 +1433,8 @@ try {
     await c.v('folders:file', [{ type: 'capture', id: written }, { type: 'capture', id: caught }], kind)
     check('kept in one folder, the note from Writing and the one from the Inbox are both kept notes', (await status(written)) === 'filed' && (await status(caught)) === 'filed' && (await whereIs(caught)) === kind)
     await c.go('articles'); await wait(800)
+    // A folder made last stands past the sidebar's first dozen (the sandbox's dozen and those made above): "Show all" first.
+    if (!(await h.locator(`[data-side-folder="${kind}"]`).count()) && (await h.locator('aside [data-folders-more]').count())) (await h.locator('aside [data-folders-more]').first().click(), await wait(500))
     await h.locator(`[data-side-folder="${kind}"]`).first().click(); await wait(1200)
     const row = (id) => h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`)
     check('both stand on the folder\'s page', (await row(written).count()) === 1 && (await row(caught).count()) === 1)

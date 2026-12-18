@@ -118,6 +118,8 @@ export type RoundRows = {
   /** These rows in the list's groups, and what those answer to; left out where the list has none. */
   grouped?: (ids: string[]) => Grouped[]
   folds?: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'>
+  /** Writing's groups round the loose rows given (`top`): those rows in their groups, and the groups' panels. */
+  top?: { rows: Item[] | null; folds: ReturnType<typeof useFolding>['folds'] }
 }
 export const RoundRowsContext = createContext<RoundRows | null>(null)
 
@@ -126,7 +128,9 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   /** Where its keys (Esc, ⌘A, ⌘G) answer: on a row hung in a folder, or anywhere in the list that holds these rows too. */
   within = '[data-folder-thing]',
   /** Searched: only what matches stands, the folders holding it open on it (FolderRows). */
-  query = ''): RoundRows {
+  query = '',
+  /** The loose rows of a list that draws them too (the sidebar's List): drawn in Writing's groups, as the page draws them. */
+  top: Kept[] | null = null): RoundRows {
   const { byId, homes, folders, inView } = useKept(on)
   const drawn = useRef<string[]>([])
   const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded' && (!query || matches(one.title, query, one.fields)))
@@ -139,7 +143,7 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   const notes = useMemo(() => (writing ? [...byId.values()].filter((one) => one.tier === 'capture') : []) as unknown as Item[], [writing, byId])
   const ownWriting = useOwnOrder('writing')
   const picked = shown.filter((one) => several.picked({ type: one.tier, id: one.id })).map((one) => one.id)
-  const folding = useFolding('writing', notes, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, null, false, () => several.clear(), picked, () => undefined)
+  const folding = useFolding('writing', notes, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, top as unknown as Item[] | null, false, () => several.clear(), picked, () => undefined)
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined)
   keys.current = (event) => {
     const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(within) && (document.activeElement as HTMLElement).closest<HTMLElement>('[data-folder-thing], button[data-row][data-id]')
@@ -163,7 +167,7 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
     click: (event, one) => several.click(event, { type: one.tier, id: one.id }),
     entry: (one, open) => keptEntry(one, () => several.menu({ type: one.tier, id: one.id }) ?? noteMenu([one], { open, shown: inView.has(one.id), keep: placeLines([{ type: kindOfKept(one), id: one.id }], homes, folders),
       pick: { picked: several.picked({ type: one.tier, id: one.id }), all: false, toggle: () => several.toggle({ type: one.tier, id: one.id }), selectAll: several.selectAll, clear: several.clear } }), inView.has(one.id)),
-    ...(writing && { grouped: folding.grouped, folds: folding.marks })
+    ...(writing && { grouped: folding.grouped, folds: folding.marks, top: { rows: folding.rows, folds: folding.folds } })
   }
 }
 

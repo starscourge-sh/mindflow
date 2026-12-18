@@ -47,9 +47,14 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
   // (⌘-click, ⇧-click, ⌘A, Esc), share one menu among the picked and group with ⌘G. The folders' rows answered only
   // among themselves, so a ⌘-click on a loose row opened a tab and Esc let nothing go.
   const walkOpen = useOpenWalk('writing')
-  const round = useOwnRows(true, (things) => [...walkOpen(things), ...loose], true, '[data-writing-list]', asked)
+  // The loose notes in Writing's groups, as its page draws them (captures-view.tsx `folds`): ⌘G's panels here too, and
+  // a row carried as the page's rows are. Searched, the plain matches.
+  const round = useOwnRows(true, (things) => [...walkOpen(things), ...loose], true, '[data-writing-list]', asked, asked ? null : loose)
   const byId = new Map(loose.map((one) => [one.id, one]))
-  const groups: [string, Entry[]][] = [['', loose.map((one) => round.entry(one, () => onOpen('capture', one.id)))]]
+  const entryOf = (one: (typeof loose)[number]): Entry => round.entry(one, () => onOpen('capture', one.id))
+  const rows = round.top?.rows ? round.top.rows.flatMap((one) => byId.get(one.id) ?? []) : loose
+  const groups: [string, Entry[]][] = [['', rows.map(entryOf)]]
+  const folds = round.top?.rows ? { ...round.top.folds((item) => (byId.has(item.id) ? entryOf(byId.get(item.id)!).menu ?? [] : []), (item) => entryOf(byId.get(item.id)!)), onNewNote: (id: string) => onOpen('capture', id) } : undefined
   const picking: Picking = {
     click: (event, id) => round.click(event as React.MouseEvent, byId.get(id)!),
     extend: () => undefined,
@@ -91,11 +96,13 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
       {/* On the list's ink edge, as a list page's folders stand (items-view.tsx, `list-words`): bare, each folder's fold
           sat past the sidebar's edge, cut off where no press could reach it, and its tile left of the notes' tiles. */}
       {under && <div className="list-words"><RoundRowsContext.Provider value={round}>{under}</RoundRowsContext.Provider></div>}
-      {ordered.length > 0 && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)}
-        chosen={loose.filter((one) => round.picked(one)).map((one) => one.id)} picking={picking} />}
-      {/* The room under its last row, the list's own as the Gems list's is (items-view.tsx `data-list-space`): a right-click
-          there is the list's menu. With none, the last row ran to the sidebar's foot and every right-click was a note's. */}
-      <div data-list-space="" className="flex-1 pb-6" />
+      {/* The room under its last row is the list's own, as the Gems list's is (items-view.tsx `data-list-space`): a right-click
+          there is the list's menu. With none, the last row ran to the sidebar's foot and every right-click was a note's. The
+          rows on the list's edge (`list-edge`), as there: bare, their tiles stood 13px left of the folders' and Favorites'. */}
+      <div data-list-space="" className="flex-1 pb-6">
+        {(ordered.length > 0 || !!folds) && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)}
+          chosen={loose.filter((one) => round.picked(one)).map((one) => one.id)} picking={picking} folds={folds} className="list-edge my-2" />}
+      </div>
     </div>
     </RowMenu>
   )

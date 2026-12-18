@@ -181,7 +181,7 @@ try {
     // ⌘→ is a Mac's end of line: End only scrolls the page there, and leaves the caret where it was.
     await third.click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
     // Diagnostic, not a check (18 Dec): where the keys are, and any carry mark left up that would hold them (carry-cursor.ts).
-    console.log('before "> ":', await h.evaluate(() => ({ focus: `${document.activeElement?.tagName}.${String(document.activeElement?.className).slice(0, 60)}`, inQuote: !!document.activeElement?.closest('.ProseMirror'), marks: [...document.documentElement.attributes].map((one) => one.name).filter((one) => /drag|carry|stretch|scrub|resiz/.test(one)) })))
+    console.log('before "> ":', await h.evaluate(() => ({ focus: `${document.activeElement?.tagName}.${String(document.activeElement?.className).slice(0, 60)}`, inQuote: !!getSelection()?.anchorNode?.parentElement?.closest('blockquote'), at: (() => { const node = getSelection()?.anchorNode; const block = (node?.nodeType === 1 ? node : node?.parentElement)?.closest('p, li, h1, h2, h3, pre, blockquote'); return block ? `${block.parentElement?.tagName}>${block.tagName} "${block.textContent.slice(0, 40)}" next: ${block.nextElementSibling?.tagName ?? 'none'}` : String(node?.nodeName) })(), editors: document.querySelectorAll('.tiptap.ProseMirror.haligtree-editor').length, marks: [...document.documentElement.attributes].map((one) => one.name).filter((one) => /drag|carry|stretch|scrub|resiz/.test(one)) })))
     // Diagnostic, not a check (one-note, 18 Dec): the note's saved words right after "> " and a second later, to tell a
     // quote never made from one written over.
     const savedWords = () => h.evaluate(async () => {
@@ -190,6 +190,7 @@ try {
       return JSON.stringify((got?.body?.content ?? []).slice(-3))
     }).catch((error) => `unread: ${error.message}`)
     await h.keyboard.type('> ')
+    console.log('after "> ", the caret in a quote:', await h.evaluate(() => !!getSelection()?.anchorNode?.parentElement?.closest('blockquote')))
     console.log('saved words just after "> ":', await savedWords())
     await wait(1000)
     console.log('saved words a second after "> ":', await savedWords())
