@@ -696,12 +696,12 @@ try {
   // first click opened the task, and the field was one line scrolled to its end in a loud box (the owner, 18 Dec: "if i
   // double click on title, it opens the task instead of just allowing me to rename").
   if (other && crop) {
-    // As long as the owner's ("Have claude auto-update doc and user flow diagrams post plan Implementation"): two lines there.
-    const words = 'Rig the water reclaimer to drip over every seed bed in the greenhouse at dusk'
-    await s.v('task:save', other.id, { title: words })
+    // Its own name, "Rig the water reclaimer to drip", stands on two lines in this pane, whole, as the owner's two-line
+    // name did in theirs. A longer one is cut at two lines here ("…"), and the field, showing all of it, then needs more:
+    // the walk once lengthened it to 77 letters and read the six lines it took as the row growing.
     await h.locator(`[data-task-row][data-id="${crop.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
     const name = h.locator(`[data-task-row][data-id="${other.id}"] [data-title]`).first()
-    const before = await name.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), row: el.closest('[data-task-row]').getBoundingClientRect().height }))
+    const before = await name.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollHeight > el.clientHeight + 1, row: el.closest('[data-task-row]').getBoundingClientRect().height }))
     await name.dblclick(); await h.waitForTimeout(900)
     const after = await h.evaluate((id) => {
       const field = document.querySelector(`[data-task-rename="${id}"]`)
@@ -715,7 +715,7 @@ try {
     }, other.id)
     await h.keyboard.press('Escape'); await h.waitForTimeout(500)
     check('a double-click on a two-line name beside a task’s page: no other page opens, the name is a field on the same lines, all of it seen and picked, the row the same height',
-      after.open === crop.id && after.whole && after.picked && after.lines === before.lines && before.lines >= 2 && Math.abs(after.row - before.row) <= 2, JSON.stringify({ before, ...after, crop: crop.id }))
+      after.open === crop.id && after.whole && after.picked && after.lines === before.lines && before.lines >= 2 && !before.cut && Math.abs(after.row - before.row) <= 2, JSON.stringify({ before, ...after, crop: crop.id }))
   }
   }
 
