@@ -2429,7 +2429,10 @@ function Surface({
       const target = event.target as HTMLElement | null
       if (!event.isTrusted || event.buttons || !target || dom.contains(target)) return
       if (target.closest(".tiptap-drag-handle, [data-margin-note], input, textarea, [contenteditable=true], button")) return
-      dom.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY }))
+      // Told at the editor's own left edge, the line numbers' place, where the handle finds the line level with the
+      // pointer: told from far left of every block, it went to the line above a long wrapped one (round 10, 14px).
+      const x = Math.max(event.clientX, dom.getBoundingClientRect().left + 1)
+      dom.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: x, clientY: event.clientY, screenX: event.screenX + x - event.clientX, screenY: event.screenY }))
     }
     // Capture, so this runs before the handle's own listener further down.
     dom.addEventListener("mousemove", onMove, true)
