@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Button } from '@/components/ui/button'
+import { tipped } from '@/lib/lazy-root'
 import { Island, IslandRow, refuse, toast } from '@/components/haligtree/ui'
 import { Switch } from '@/components/haligtree/mono-card'
 import { Orb } from '@/components/haligtree/orb'
@@ -658,7 +659,9 @@ export function shareAsCard(quote: CardQuote): void {
   document.body.appendChild(host)
   const root = createRoot(host)
   chime('open')
-  root.render(<CardSheet quote={quote} onClose={() => (root.unmount(), host.remove())} />)
+  // A tree of its own, so it brings the tip's provider (lazy-root.ts `tipped`, as every such tree does): its shape switch has tips, and without one the sheet threw on
+  // opening and “Share…” on a digest did nothing (digests walk, 18 Dec).
+  root.render(tipped(() => <CardSheet quote={quote} onClose={() => (root.unmount(), host.remove())} />))
 }
 
 function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () => void }): React.JSX.Element {
