@@ -517,6 +517,26 @@ try {
     await h.locator('[data-add-work]').first().click(); await wait(500)
     await h.locator('[data-new-source="attribution"]').first().click(); await wait(600)
     await h.keyboard.type('Andrew Ng'); await h.keyboard.press('Enter'); await wait(1500)
+    // His page at rest says only the facts it has: no "Born" with nothing after it (18 Dec sheets, week-walk-12), no "·"
+    // leading or ending the line. Pointed at, the line offers Born to type into, so it can still be filled where it is.
+    const factLine = async () => h.evaluate(() => {
+      const line = [...document.querySelectorAll('[data-person-line]')].find((one) => one.checkVisibility())
+      if (!line) return null
+      const seen = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 1
+      // What the line draws, in order: each fact's words (its example in brackets when empty) and the words between.
+      const said = [...line.querySelectorAll('input, span')].filter((one) => !one.children.length && seen(one))
+        .map((one) => one.matches('input') ? (one.value || `[${one.placeholder}]`) : one.textContent.trim()).filter(Boolean)
+      return { said, empty: [...line.querySelectorAll('[data-fact]')].filter((one) => seen(one) && !one.value && one.getAttribute('data-fact') !== 'Died').map((one) => one.getAttribute('data-fact')) }
+    })
+    await h.mouse.move(2, 300); await wait(400)
+    const atRest = await factLine()
+    const facts = await h.evaluate(() => [...document.querySelectorAll('[data-person-line] [data-fact]')].map((one) => one.value).filter(Boolean).length)
+    check('Sources › a person: at rest, no fact is drawn empty, its label alone (“Born”), and no “·” starts or ends the line',
+      !!atRest && atRest.empty.length <= (facts ? 0 : 1) && atRest.said[0] !== '·' && atRest.said.at(-1) !== '·', JSON.stringify({ atRest, facts }))
+    const personLine = h.locator('[data-person-line]').first()
+    if (await personLine.count()) { await personLine.hover(); await wait(400) }
+    const pointed = await factLine()
+    check('Sources › a person: pointed at, the line offers “Born” to type into', !!pointed && pointed.empty.includes('Born') || (await h.evaluate(() => !!document.querySelector('[data-person-line] [data-fact="Born"]')?.value)), JSON.stringify(pointed))
     // From the day's page to Week, as the owner switched (13 Dec: the orb stood over the week a long moment): the banner
     // and the week's tasks are on show at once, never behind the orb; "Caught this week" fills in its own place after.
     await side('Journal')
@@ -1134,6 +1154,34 @@ try {
     // Taken out again with ⌘Z, a step at a time, as a person undoes what they tried (capped).
     for (let i = 0; i < 12 && (await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)); i++) { await h.keyboard.press('Meta+z'); await wait(150) }
     check('Journal › Day: ⌘Z takes back the paste and the typing, leaving no "hey jude"', !(await h.evaluate((sel) => document.querySelector(sel)?.textContent.includes('hey jude'), day)))
+    // Words picked over two lines of the day's box, the pick eased by a letter and ⌘K straight after, as a person on keys
+    // goes to look something up: the words' bar (B, I, link, Aa) goes as ⌘K comes, never drawn over ⌘K's preview (18 Dec
+    // sheets, week-walk-20: two floating things at once). Over two lines, ⌘K is search, not the link's box (link-tidy.ts).
+    // The bar's own wait (tiptap's 250 ms) ran out after ⌘K had the keys and put it back: its shouldShow never asked
+    // where the keys were (selection-menu.tsx showFor, lib/give-way.ts).
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    await h.keyboard.type('Morning pages'); await h.keyboard.press('Enter'); await h.keyboard.type('and a second line')
+    await h.keyboard.press('Shift+ArrowUp'); await wait(700)
+    const barShown = () => h.evaluate(() => [...document.querySelectorAll('[data-selection-bar]')].some((one) => one.isConnected && one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 0))
+    const picked = await barShown()
+    await h.keyboard.press('Shift+ArrowLeft'); await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type("Week's page"); await wait(1500)
+    const overK = { picked, search: await h.locator('div[aria-label="Search"]').count(), bar: await barShown() }
+    check('Journal › Day: words picked, then ⌘K: the words\' bar goes as ⌘K opens, never left over its preview', overK.picked && overK.search > 0 && !overK.bar, JSON.stringify(overK))
+    await h.keyboard.press('Escape'); await wait(400)
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(400)
+    // The same with the "/" menu open: it stands down as ⌘K takes the keys (suggestion-renderer.ts), never left beside it.
+    await h.keyboard.type('/'); await wait(700)
+    const slashUp = await h.locator('.tiptap-slash-menu').count()
+    await h.keyboard.press('Meta+k'); await wait(900)
+    const slashOverK = { slashUp, search: await h.locator('div[aria-label="Search"]').count(), menu: await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu')].filter((one) => one.checkVisibility()).length) }
+    check('Journal › Day: "/" menu open, then ⌘K: the menu goes as ⌘K opens', slashUp > 0 && slashOverK.search > 0 && slashOverK.menu === 0, JSON.stringify(slashOverK))
+    await h.keyboard.press('Escape'); await wait(400)
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(400)
 
     // The week's box: typed in, then Day and back to Week at once, then typed on. Both lines kept, and no "changed elsewhere".
     await cmdk("Week's page", "Week's page")
@@ -1278,6 +1326,41 @@ try {
     })
     if (foot) check('a note\'s thought bar: “New” stands above it, never on its “Keep thought”', !foot.over, JSON.stringify(foot))
     else console.log('NOTE  no thought bar and “New” on show together here')
+    // Wheeled to its end, as a person reads to the last line: no words of the note are under “New” or “Top” (18 Dec sheets,
+    // week-walk-23: the engraving's caption under “New”). The room after the last line is the corner's whole stack
+    // (main.css --mf-corner-room), New's alone left the line's foot under “Top” wherever Top stood over New.
+    const noteBox = await h.locator('[data-page]').first().boundingBox()
+    if (noteBox) {
+      await h.mouse.move(noteBox.x + noteBox.width / 2, noteBox.y + noteBox.height / 2)
+      for (let i = 0; i < 12; i++) { await h.mouse.wheel(0, 1500); await wait(80) }
+      await wait(1500)
+    }
+    const endClear = await h.evaluate(() => {
+      const shown = (el) => el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0
+      const fresh = document.querySelector('div[data-new-float]:not(:root) button')
+      const fab = shown(fresh) ? fresh.getBoundingClientRect() : null
+      // The note's words: the tallest editor on the page, never its title's line.
+      const words = [...document.querySelectorAll('[data-page] .ProseMirror')].sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0]
+      let box = words?.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      // Where "Top" stands once shown at a long page's end: over New, 8px up, New's size (ui.tsx BackToTop).
+      const top = fab && { left: fab.left, right: fab.right, top: fab.top - 8 - fab.height, bottom: fab.top - 8 }
+      let last = -Infinity
+      const hits = []
+      const all = words ? document.createTreeWalker(words, NodeFilter.SHOW_TEXT) : null
+      for (let node = all?.nextNode(); node; node = all.nextNode()) {
+        if (!fab || !node.textContent.trim() || !node.parentElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+        const range = document.createRange(); range.selectNodeContents(node)
+        for (const line of range.getClientRects()) {
+          if (!line.width || line.right <= fab.left + 2 || line.left >= fab.right - 2) continue
+          last = Math.max(last, line.bottom)
+          if (line.bottom > top.top + 2 && line.top < fab.bottom - 2) hits.push(node.textContent.trim().slice(0, 40))
+        }
+      }
+      return { atEnd: !!box && box.scrollHeight - box.clientHeight - box.scrollTop <= 2, scrolled: box ? Math.round(box.scrollTop) : -1,
+        fresh: fab && [Math.round(fab.top), Math.round(fab.bottom)], topSlot: top && Math.round(top.top), lastUnder: Number.isFinite(last) ? Math.round(last) : null, hits }
+    })
+    check('a note wheeled to its end: its last words stand clear of “New”, and of “Top” where it stands over New', endClear.atEnd && !!endClear.fresh && endClear.hits.length === 0, JSON.stringify(endClear))
     // ⌥⌘Y: everything opened lately is the Recent page, the one list of it (no panel of its own beside the page).
     await h.keyboard.press('Meta+Alt+y'); await wait(1200)
     const listed = await h.locator('[data-recent-page] button[data-row]').count()
