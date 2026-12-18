@@ -1018,9 +1018,12 @@ try {
         // Where the page sits on its mat, read from the picture's own pixels along its middle row and column: the first
         // and last that are not the mat's dark ground.
         const pen = canvas.getContext('2d'), [cw, ch] = [canvas.width, canvas.height]
-        const lit = (x, y) => { const [r, g, b] = pen.getImageData(x, y, 1, 1).data; return r + g + b > 120 }
-        const edge = (n, at) => { let a = 0, b = n - 1; while (a < n && !at(a)) a++; while (b > 0 && !at(b)) b--; return [a, n - 1 - b] }
-        const [left, right] = edge(cw, (x) => lit(x, ch >> 1)), [top, foot] = edge(ch, (y) => lit(cw >> 1, y))
+        // The page's edge is the first hard step in colour in from each side: the mat's own lamp light changes slowly and
+        // its grain a little, so neither a brightness (a dark page under a ticket read as mat) nor the corner's colour holds.
+        const px = (x, y) => pen.getImageData(x, y, 1, 1).data
+        const step = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 36
+        const edge = (n, at) => { let a = 1, b = n - 2; while (a < n && !step(at(a), at(a - 1))) a++; while (b > 0 && !step(at(b), at(b + 1))) b--; return [a, n - 1 - b] }
+        const [left, right] = edge(cw, (x) => px(x, ch >> 1)), [top, foot] = edge(ch, (y) => px(cw >> 1, y))
         return { drawn: cw, page: 2 * (w + 2 * Math.round(w * 0.07)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section'), margins: { left, right, top, foot } }
       })
       // Shot once the preview has faded fully in and “Copy” is live: taken in its 200 ms fade, it read as a washed-out mat.

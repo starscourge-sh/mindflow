@@ -93,7 +93,7 @@ export function Tickets({ period, from, days, book, figures, art, at }: TicketPr
             {cells.map((one, i) => <motion.div key={one.label} data-ticket-figure={one.label} data-ticket-cell {...printed(i)}><dt>{one.label}</dt><dd>{one.value}</dd></motion.div>)}
           </dl>
         </div>
-        <div className="tk-code"><Bars of={code} /><span className="tabular-nums">{code} · {book}</span></div>
+        <div className="tk-code"><Bars of={code} /><span aria-hidden className="tabular-nums">{code} · {book}</span></div>
       </div>
     </>
     if (period === 'month') return <>
