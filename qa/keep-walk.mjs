@@ -139,6 +139,18 @@ const openIn = async (row, label) => {
 }
 
 try {
+  // ---------- 1. A first-timer's stray ⌘Z, before anything is done ----------
+  // ⌘Z takes back the last thing done in the window, a notice's Undo or one of the steps held after it went (ui.tsx,
+  // `expire` and `held`), on any page. With nothing done yet it has nothing to take back. Pressed late in this walk, as
+  // this step once was, it rightly took back the split the chapter before had ended ("Ended the split", Undo ⌘Z, still
+  // on screen), and Gems read no count in its narrow pane (18 Dec: null vs 43).
+  await chapter('A stray ⌘Z', async () => {
+    await side('Gems')
+    const before = await count()
+    await h.keyboard.press('Meta+z'); await wait(900)
+    check('⌘Z with nothing to undo leaves Gems as it was', before !== null && (await count()) === before && (await page()) === 'nuggets', `${await count()} vs ${before}`)
+  })
+
   // ---------- 2. Terms: "What Haligtree can do" › Show me lands on the Inbox, whose folds part them by kind (cut list #66; Check backs are reminders now, #6) ----------
   await chapter('Terms in the Inbox', async () => {
     for (const [power, view, label, group] of [['glossary', 'inbox', 'Terms', 'Remembering']]) {
@@ -965,7 +977,8 @@ try {
 
   // ---------- 17. A first-timer who clicks the wrong thing ----------
   await chapter('First-timer slips', async () => {
-    // Opens Tidy and presses Esc at once; opens Display and clicks outside; double-clicks a chip; ⌘Z with nothing done.
+    // Opens Tidy and presses Esc at once; opens Display and clicks outside; double-clicks a chip. (Its stray ⌘Z is the
+    // walk's first step: here the last thing done was the split just ended, and ⌘Z rightly took that back.)
     await side('Gems')
     const before = await count()
     const chip = h.locator('[data-page="nuggets"] [data-filter-chips] button[aria-pressed]', { hasText: /^Quote/ }).first()
@@ -976,8 +989,6 @@ try {
     const top = await h.locator('[data-page="nuggets"]').first().boundingBox()
     await h.mouse.click((top?.x ?? 300) + 40, (top?.y ?? 40) + 14); await wait(600)
     check('a click outside Display closes it', !(await h.locator('[data-slot="popover-content"]').isVisible().catch(() => false)))
-    await h.keyboard.press('Meta+z'); await wait(900)
-    check('⌘Z with nothing to undo leaves Gems as it was', (await count()) === before && (await page()) === 'nuggets', `${await count()} vs ${before}`)
     // A first-timer clicks a gem open and types at the start of its long name: the spelling offer that comes on a pause
     // sits where it covers no words (it lay on the name's next line, "GAW ⇥" over "hobgoblin", 13 Dec).
     await side('Gems')
