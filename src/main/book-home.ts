@@ -38,7 +38,7 @@ export function bookHome(db: DatabaseSync) {
   const returning = (): Returning[] => {
     const end = dayjs().endOf('day').toISOString()
     const rows = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private, fields from captures where status != 'discarded' and archived_at is null and json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null
-      union all select id, tier, gem_name(title, body), kind, private, fields from nuggets where archived_at is null and superseded_by is null and json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null`).all() as (Shelved & { fields: string })[]
+      union all select id, tier, gem_name(title, body), kind, private, fields from nuggets where tier != 'deck' and archived_at is null and superseded_by is null and json_valid(fields) and json_extract(fields, '$.back') is not null and json_extract(fields, '$.ask') is not null`).all() as (Shelved & { fields: string })[]
     return rows.flatMap(({ fields, ...row }) => {
       let f: Record<string, string> = {}
       try { f = JSON.parse(fields) } catch { return [] }

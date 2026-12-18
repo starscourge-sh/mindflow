@@ -124,7 +124,8 @@ export function registerFeed(): void {
     const where = "private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
     return [
       ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
-      ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
+      // A shared deck's cards are never decisions: their fields (an Anki note's, often long) are left unread.
+      ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where tier != 'deck' and ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
     ] as Decision[]
   }
   const fieldsOf = (one: Decision): Record<string, unknown> => { try { return JSON.parse(one.fields) as Record<string, unknown> } catch { return {} } }
@@ -180,7 +181,7 @@ export function registerFeed(): void {
     const args = id ? [id] : []
     return [
       ...(table !== 'nuggets' ? db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, kind, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args) : []),
-      ...(table !== 'captures' ? db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, kind, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args) : [])
+      ...(table !== 'captures' ? db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, kind, fields, created_at as made from nuggets where tier != 'deck' and ${where} and binned_at is null and superseded_by is null ${one}`).all(...args) : [])
     ] as Decided[]
   }
   const parsed = (fields: string): Record<string, unknown> => { try { return JSON.parse(fields) as Record<string, unknown> } catch { return {} } }

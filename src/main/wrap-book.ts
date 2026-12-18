@@ -474,7 +474,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
 
   // Books set to Finished in it: a book's status changed while the span ran (its last edit inside it).
   const finished = (db.prepare(`select title, attribution as by from captures where status != 'discarded' and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(edited_at, captured_at) >= ? and coalesce(edited_at, captured_at) <= ?
-    union all select title, attribution from nuggets where binned_at is null and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
+    union all select title, attribution from nuggets where tier != 'deck' and binned_at is null and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
     .map((one) => ({ title: withoutTags(one.title ?? '').trim(), by: one.by?.trim() || null })).filter((one) => one.title)
 
   // Close the day's answers and the habits ticked, read only if their tables are there (journal.ts makes them at start).
