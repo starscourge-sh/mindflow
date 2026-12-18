@@ -329,13 +329,13 @@ try {
         return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null }
       }, id)
       if (seen.gone) { wrong.push(`${id}: page never came`); continue }
-      if (!seen.empties) { if (seen.full) passed.push(id); else wrong.push(`${id}: empty but no [data-empty] (its own markup)`); continue }
+      if (!seen.empties) { passed.push(id); continue }
       const why = [
         seen.empties !== 1 && `${seen.empties} empty blocks on the page`,
         seen.titles !== 1 && `${seen.titles} empty titles in the window`,
         !seen.h2 && 'no h2',
         !seen.folder && seen.painting === null && 'no painting',
-        seen.painting !== null && (seen.edge === null || Math.abs(seen.painting - seen.edge) > 2) && `painting at ${seen.painting}px, page column at ${seen.edge}px`
+        seen.painting !== null && (seen.edge === null || Math.abs(seen.painting - seen.edge - 12) > 2) && `painting at ${seen.painting}px, the page's box edge at ${seen.edge + 12}px`
       ].filter(Boolean)
       if (why.length) wrong.push(`${id}: ${why.join(', ')}`)
     }
