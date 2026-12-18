@@ -385,11 +385,11 @@ function linksOf(items: { id: string; name: string; body: unknown }[], themes: {
 export async function wrapBook(from: string, to: string): Promise<WrapBook> {
   const db = database()
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
-  const notes = db.prepare(`select id, title, body, kind, private, captured_at as at from captures
-    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; at: string }[]
+  const notes = db.prepare(`select id, title, body, kind, private, status, captured_at as at from captures
+    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string }[]
   const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at,
       coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
-    where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
+    where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
   const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join nuggets n on n.id = g.item_id
     where g.author = 'user' and n.binned_at is null and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
@@ -556,7 +556,8 @@ export async function wrapBook(from: string, to: string): Promise<WrapBook> {
     perDay: written.reduce<Record<string, number>>((all, one) => { const day = dayKey(one.at); if (day >= from && day <= to) all[day] = (all[day] ?? 0) + 1; return all }, {}),
     dayLines,
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,
-    pages: gems.filter((one) => one.tier === 'article').length,
+    // Notes begun in the span and kept in Writing.
+    pages: notes.filter((one) => one.status === 'filed').length,
     finished: finished.slice(0, 6),
     lines,
     thought: sparked,

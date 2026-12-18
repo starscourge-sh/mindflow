@@ -53,8 +53,10 @@ try {
       if (!matched && still) throw Object.assign(new Error(`the copy did not hold every row of the book (${short.slice(0, 3).map((name) => `${name}: ${held[name] ?? 0} of ${book[name]}`).join(', ')})`), { code: 'EBADCOPY' })
       checked = {
         at: Date.now(), ok: true, matched, tables: names.length, rows: Object.values(held).reduce((sum, n) => sum + n, 0),
-        notes: one(copy, "select count(*) as n from captures where status != 'discarded'"),
-        pages: one(copy, "select count(*) as n from nuggets where tier = 'article' and binned_at is null"),
+        // Every note is a capture: those kept in Writing are its pages, the rest (the Inbox, and those gone on as a
+        // gem or tasks) its notes, so the two never count one note twice.
+        notes: one(copy, "select count(*) as n from captures where status not in ('discarded', 'filed')"),
+        pages: one(copy, "select count(*) as n from captures where status = 'filed'"),
         gems: one(copy, "select count(*) as n from nuggets where tier = 'nugget' and binned_at is null"),
         cards: one(copy, "select count(*) as n from nuggets where tier = 'card' and binned_at is null")
       }

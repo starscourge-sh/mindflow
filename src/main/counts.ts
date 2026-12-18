@@ -9,7 +9,9 @@ import { dayjs, plural } from './dates.ts'
  * - the Inbox: a capture still open and not put away, now (a span does not change what waits today);
  * - a gem: a kept gem (`nuggets.tier = 'nugget'`) made in the span, not in the Bin or put away; a term (a word kept
  *   with its meaning) is counted apart, as `terms`, never as a gem;
- * - a page and a question: made in the span, not in the Bin or put away;
+ * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away; it is a capture
+ *   too, so `pages` is a part of `captures`, never added to it;
+ * - a question: made in the span, not in the Bin or put away;
  * - a card reviewed: one review in the span; review days: days with at least one;
  * - a task done: done in the span and not dropped since;
  * - focus: sessions begun in the span, ended and not abandoned, their minutes less their pauses, plus the minutes past
@@ -118,13 +120,13 @@ export const overCounted = (s = ''): string => `(case when ${s}over_state = 'cou
 
 /**
  * How many notes a book holds, the one count its reader card's stamps read (Settings, and the shelf's card of another
- * book): what waits in the Inbox and the rest of the captures, plus every page in Writing, gem and question. A capture
- * kept as one of those is counted once, as what it became. Captures alone said "A hundred notes, 1 of 100" in a book of
+ * book): every note, in the Inbox or kept in Writing, plus every gem and question. A note that left the Inbox as a gem
+ * or a question is counted once, as what it became. Captures alone said "A hundred notes, 1 of 100" in a book of
  * a thought and three Writing pages (13 Dec long run). Archived ones are out of the count on both sides: captures kept
  * counting them, so after “Start fresh…” archived 172 things the stamp still said "140 of 1,000" (13 Dec sheets).
  */
 export const NOTES_IN_BOOK = `select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null)
-  + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'article', 'question')) as n`
+  + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question')) as n`
 
 export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
   const one = (sql: string, ...args: (string | number)[]): number => Number((db.prepare(sql).get(...args) as { n: number | null } | undefined)?.n ?? 0)
@@ -133,10 +135,11 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
   const kinds = all<Named>(`select kind as name, count(*) n from captures where ${inSpan} group by kind order by n desc`, from, to)
   const hours = Array.from({ length: 24 }, () => 0)
   for (const row of all<{ hour: number; n: number }>(`select cast(strftime('%H', captured_at, 'localtime') as integer) hour, count(*) n from captures where ${inSpan} group by hour`, from, to)) hours[row.hour] = row.n
-  // Where each went, by what it became: a capture kept behind a page in Writing, or inside a question, counted there.
+  // Where each went, by what it became: a note kept behind the Writing note made from it (an old page, its
+  // `origin_id` this one), or inside a question, counted there.
   const went = Object.fromEntries(all<{ status: string; n: number }>(`select case when status != 'promoted' then status
       when kind = 'word' then 'term'
-      when exists (select 1 from nuggets a where a.capture_id = captures.id and a.tier = 'article') then 'writing'
+      when exists (select 1 from captures a where a.origin_id = captures.id and a.status = 'filed') then 'writing'
       when exists (select 1 from nuggets q where q.capture_id = captures.id and q.tier = 'question') then 'question'
       else status end as status, count(*) n from captures where ${inSpan} group by 1`, from, to).map((row) => [row.status, row.n]))
   const kept = (tier: string, extra = ''): number =>
@@ -176,7 +179,7 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     inbox: one("select count(*) n from captures where status = 'open' and archived_at is null"),
     gems: kept('nugget', "and kind != 'word'"),
     terms: one(`select count(*) n from captures where kind = 'word' and ${inSpan}`, from, to),
-    pages: kept('article'),
+    pages: one(`select count(*) n from captures where status = 'filed' and ${inSpan}`, from, to),
     questions: kept('question'),
     reviews: review.n, recalled: review.recalled, reviewDays: review.days,
     tasksDone: one("select count(*) n from task_done where done_at >= ? and done_at <= ? and task_id not in (select id from tasks where status = 'dropped')", from, to),
@@ -185,6 +188,6 @@ export function countSpan(db: DatabaseSync, from: string, to: string): Counts {
     sources: met('medium'),
     keptFrom: keptFrom(all<KeptGem>(`select tier, kind, private, attribution, medium,
       coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
-      where tier in ('nugget', 'article') and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`, from, to))
+      where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`, from, to))
   }
 }

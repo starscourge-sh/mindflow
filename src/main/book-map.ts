@@ -30,9 +30,11 @@ export function bookMap(db: DatabaseSync) {
   const tagged: Kept<string[]> = new Map()
   const map = () => {
     const rows = [
-      // A note saved as a gem is on the map once, as the gem.
+      // A note saved as a gem is on the map once, as the gem; one that left the Inbox for Writing as a note of its own (an
+      // old page, its `origin_id` this one) once, as that note.
       ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, body, fields, attribution, medium, captured_at as at from captures where status != 'discarded' and private = 0 and archived_at is null
-        and not (status = 'promoted' and exists (select 1 from nuggets n where n.capture_id = captures.id and n.private = 0 and n.tier not in ('card', 'deck')))`).all(),
+        and not (status = 'promoted' and (exists (select 1 from nuggets n where n.capture_id = captures.id and n.private = 0 and n.tier not in ('card', 'deck'))
+          or exists (select 1 from captures a where a.origin_id = captures.id and a.status = 'filed')))`).all(),
       ...db.prepare("select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, body, fields, attribution, medium, coalesce((select captured_at from captures c where c.id = nuggets.capture_id), created_at) as at from nuggets where private = 0 and archived_at is null and tier not in ('card', 'deck')").all()
     ] as (Node & { kind: string; body: string | null; fields?: string | null; attribution?: string | null; medium?: string | null; at: string })[]
     const known = new Set(rows.map((row) => row.id))

@@ -111,8 +111,10 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       links: (_gone: Gone, id: string | string[]) => {
         type Row = { attribution: string | null; body: string | null; fields: string | null }
         const rows = Array.isArray(id)
-          ? id.flatMap((one) => db.prepare('select attribution, body, fields from nuggets where id = ?').all(one) as Row[])
-          : (db.prepare('select attribution, body, fields from nuggets where group_id = ? order by group_order').all(id) as Row[])
+          ? id.flatMap((one) => db.prepare('select attribution, body, fields from nuggets where id = ?1 union all select attribution, body, fields from captures where id = ?1').all(one) as Row[])
+          // A group holds gems and notes alike (a note of Writing's keeps its group as a gem does).
+          : (db.prepare(`select attribution, body, fields, group_order from nuggets where group_id = ?1
+              union all select attribution, body, fields, group_order from captures where group_id = ?1 order by group_order`).all(id) as Row[])
         const seen = new Set<string>()
         for (const row of rows)
           for (const found of `${row.attribution ?? ''} ${row.fields ?? ''} ${row.body ?? ''}`.matchAll(/https?:\/\/[^\s"'<>)\]\\]+/g))

@@ -14,7 +14,7 @@ import { SANDBOX } from './sandbox'
 export type QueueRow = {
   /** The queue's own id for this entry. */
   id: string
-  type: 'capture' | 'nugget' | 'article' | 'question' | 'goal'
+  type: 'capture' | 'nugget' | 'question' | 'goal'
   itemId: string
   title: string
   kind: string

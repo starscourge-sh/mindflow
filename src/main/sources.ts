@@ -141,7 +141,7 @@ export function registerSources(): void {
   const everything = (): (SourceItem & { private: number })[] => {
     const rows = [
       ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, attribution, medium, fields, private, captured_at as at, page_url as pageUrl, window_title as pageName from captures
-        where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
+        where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
       ...db.prepare(`select case when tier = 'deck' then 'nugget' else tier end as type, id, kind, gem_name(title, body) as label, attribution, medium, fields, private, created_at as at, tier = 'deck' as deck,
         coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as pageUrl,
         case when nullif(page_url, '') is not null then page_name else (select window_title from captures c where c.id = nuggets.capture_id and c.page_url is not null) end as pageName from nuggets
@@ -179,7 +179,7 @@ export function registerSources(): void {
     if (!key) return null
     const rows = [
       ...db.prepare(`select 'capture' as type, id, ${LABEL} as title from captures where status not in ('discarded', 'promoted') and archived_at is null`).all(),
-      ...db.prepare("select tier as type, id, gem_name(title, body) as title from nuggets where tier in ('nugget', 'article') and binned_at is null and archived_at is null").all()
+      ...db.prepare("select tier as type, id, gem_name(title, body) as title from nuggets where tier = 'nugget' and binned_at is null and archived_at is null").all()
     ] as { type: string; id: string; title: string | null }[]
     const hit = rows.find((one) => personKey(withoutTags(one.title ?? '')) === key)
     return hit ? { type: hit.type, id: hit.id } : null
