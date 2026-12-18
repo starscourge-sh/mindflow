@@ -159,18 +159,6 @@ export function QuestionTabs({ on, pick }: { on: Asked; pick: (one: Asked) => vo
   return <div data-question-filter={on} className="contents"><FloatingSwitch><TabChips name="questions" float tabs={ASKED.map((one) => ({ value: one.id, label: one.label }))} value={on} onChange={pick} /></FloatingSwitch></div>
 }
 
-/**
- * A lookup that did not satisfy: "Keep asking" makes it an open question, its
- * looked-up words the first clue, and opens it. Undo takes the question back.
- */
-export async function keepAsking(captureId: string): Promise<void> {
-  const question = await flying(captureId, 'question', () => haligtree.newQuestion('', captureId))
-  if (!question) return refuse('That lookup was already dealt with. Put it back in the Inbox first')
-  chime('hold')
-  toast('Still asking: an open question, with what you looked up as its first clue', () => void haligtree.dropQuestion(question), 'success')
-  window.api.openInHome('question', question)
-}
-
 /** What a question asks about, for the dictionary and Wikipedia: "What is hubris?" asks about "hubris". */
 export const askedAbout = (title: string): string =>
   shownName(title).replace(/[?.!\s]+$/, '').replace(/^(what|who|where|when)\s+(is|are|was|were)\s+(an?\s+|the\s+)?/i, '').replace(/^what\s+does\s+(.+?)\s+mean$/i, '$1').replace(/^(define|meaning of)\s+/i, '').trim()

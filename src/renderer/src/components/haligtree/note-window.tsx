@@ -292,7 +292,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
           copyKey={noteLinkText(meta.id, meta.label)} board={board} details={!boardShown} {...captureHead(meta)}
           menu={[...(boardShown ? [{ label: propsOut ? 'Hide properties' : 'Show properties', run: () => setPropsOut(!propsOut) }, 'separator' as const] : []), ...(meta.status === 'filed' && !isTitled(meta) && !titling ? [{ label: 'Give it a title', run: () => setTitling(true) }] : []), ...captureDots(meta, placeLines([{ type: 'capture', id: meta.id }], folderOfNote, everyFolder)).filter((item) => !item || item === 'separator' || !['Open in a new window', 'Open in a small window'].includes(item.label))]}
           tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={editor} body={capture.body} />} />
-        {/* As on the Inbox's page: the event it is for, "Keep asking" for a word, why a new note is empty (captures-view.tsx). */}
+        {/* As on the Inbox's page: the event it is for, a word's dictionary entry, why a new note is empty (captures-view.tsx). */}
         <CaptureLead capture={meta} onOpen={away} />
         {(isTitled(meta) || titling) && <PageTitle meta={meta} titled={isTitled(meta)} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
         {past ? (

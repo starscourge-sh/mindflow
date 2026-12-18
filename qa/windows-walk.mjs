@@ -827,14 +827,14 @@ try {
   }
 
   // An everyday user opens three Inbox notes in windows of their own (⌘O on the page) and finds each as the Inbox shows
-  // it: a word looked up keeps “Keep asking”, a quote its line saying who said it, a meeting note its line naming the
+  // it: a word looked up never asks “Not what you were after?” (the owner, 19 Dec, removed it), a quote its line saying who said it, a meeting note its line naming the
   // event it is for (the review, 17 Dec, rows 21 to 23: each was missing in a window and over the page). The meeting
   // note gets a link to a goal on the way, pointed at to read its card (row 19).
   {
     // A goal still counting down, to link (read, not set up: the sandbox has several).
     const goalId = (await v('items', 'goal')).find((one) => !one.closedAt && !one.private && one.goalAt)?.id ?? null
     const goalName = goalId ? (await v('item', goalId))?.title ?? '' : ''
-    for (const [words, mark, what] of [['Apophenia', '[data-keep-asking]', 'a word looked up: “Keep asking”'], ['Never interrupt your enemy', '[data-signed]', 'a quote: who said it'], ['Frankenstein book club', '[data-note-event]', 'a meeting note: the event it is for']]) {
+    for (const [words, mark, what] of [['Apophenia', '[data-keep-asking-line]', 'a word looked up: no “Keep asking” line'], ['Never interrupt your enemy', '[data-signed]', 'a quote: who said it'], ['Frankenstein book club', '[data-note-event]', 'a meeting note: the event it is for']]) {
       await command(words)
       await h.locator('div[aria-label="Search"] button[data-row]', { hasText: words }).first().click(); await wait(2500)
       const id = await h.locator('[data-pane-front] [data-open]').first().getAttribute('data-open').catch(() => null)
@@ -856,12 +856,13 @@ try {
       await win?.waitForSelector('.ProseMirror', { timeout: 8000 }).catch(() => {})
       await win?.waitForTimeout(1500)
       const there = win ? await shown(win, mark) : false
-      check(`${what}, on its page and again in a window of its own`, here && there, JSON.stringify({ words, id, here, there }))
+      const gone = mark === '[data-keep-asking-line]'
+      check(`${what}, on its page and again in a window of its own`, gone ? !here && !there && !!win : here && there, JSON.stringify({ words, id, here, there }))
       await shot(win ?? h, `capture-window-${mark.replace(/\W+/g, '')}`)
       await win?.close().catch(() => {}); await wait(1200)
       // The word in a small window too (its page's "…" › "Open in…", the "Small" chip): quick capture's own editor holds
-      // it there, and “Keep asking” is over its words as on the page (it had none of the Inbox page's lines).
-      if (mark === '[data-keep-asking]' && id) {
+      // it there, without the “Keep asking” line as on the page (it had none of the Inbox page's lines).
+      if (gone && id) {
         await mainUp(); await h.keyboard.press('Escape')
         await h.locator('[data-pane-front] [data-open] [data-note-head] [aria-label="More"]').first().click(); await wait(600)
         await h.locator('[role="menuitem"]', { hasText: 'Open in' }).first().hover(); await wait(700)
@@ -870,7 +871,7 @@ try {
         await smallWin?.waitForSelector('.ProseMirror', { timeout: 8000 }).catch(() => {})
         await smallWin?.waitForTimeout(1500)
         const inSmall = smallWin ? await shown(smallWin, mark) : false
-        check(`${what}, in a small window as well`, inSmall, JSON.stringify({ words, id, small: !!smallWin, inSmall }))
+        check(`${what}, in a small window as well`, !inSmall && !!smallWin, JSON.stringify({ words, id, small: !!smallWin, inSmall }))
         await shot(smallWin ?? h, 'capture-small-window-word')
         await smallWin?.close().catch(() => {}); await wait(1200)
       }

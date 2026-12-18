@@ -25,7 +25,7 @@ import { isFolder, type NoteGroup } from '@/lib/groups'
 import { GroupIcon, type Folds } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
-import { addToQuestion, keepAsking } from './haligtree/questions-view'
+import { addToQuestion } from './haligtree/questions-view'
 import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
 import { EyeOff, Quill, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
@@ -233,10 +233,9 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
       ]
     } : writing,
     task,
-    // A lookup that did not satisfy keeps being asked; anything else can be held as a question.
-    capture.kind === 'word'
-      ? { id: 'keep', label: 'Keep asking', hint: 'An open question, this its first clue', run: () => void keepAsking(capture.id) }
-      : way('question', 'Its words become the first clue'),
+    // A word is sorted by deleting it, writing to it or keeping it as a gem; it is never turned into a question (the
+    // owner, 19 Dec: "where does the keep asking func need to be here?"). Anything else can be held as a question.
+    ...(capture.kind === 'word' ? [] : [way('question', 'Its words become the first clue')]),
     { id: 'clue', label: 'Add as a clue to a question…', run: () => void addToQuestion(capture.id) },
     way('resolved', 'Done with it, and out of the Inbox'),
     ...(merge ? [{ id: 'merge', label: 'Merge into another note…', run: merge }] : []),

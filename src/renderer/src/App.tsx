@@ -2614,7 +2614,7 @@ export default function App(): React.JSX.Element {
               </p>
             )}
             {/* A kept note opened here (quick capture, a small window) has the Inbox page's lines over its words: a word's
-                entry and “Keep asking”, the event a meeting note is for, why a note a link made is empty (captures-view.tsx). */}
+                entry, the event a meeting note is for, why a note a link made is empty (captures-view.tsx). */}
             {editingMeta && <div data-chrome data-box-lead className="px-[4.75rem]"><CaptureLead capture={editingMeta} onOpen={(type, id) => openAny(type, id)} /></div>}
             <CapturePrompt
               key={editing?.id ?? round}

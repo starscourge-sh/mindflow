@@ -63,7 +63,6 @@ import { fromCapture, placeLines } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
 import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
-import { keepAsking } from './questions-view'
 import { enqueue, readQueue } from '@/lib/reading-queue'
 import { showDetails } from '@/lib/reading'
 import { MergeInto, MergePicker } from './merge-picker'
@@ -103,7 +102,7 @@ import { keepTitle, useHere, usePane } from '@/lib/split'
 import { ShowAgain, TaskDetail, useTaskNow, useTickOff } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { MadeChip, MadeCue, SnoozedChip, TASK_KIND, TaskStateMenu, becameSaid, doneTasks, emptyFor, fromSaid, showsTask, taskEntry, taskGroups, taskRow, useMadeShown, useSources, useTaskState, type Row } from './everything'
-import { ArchiveRestore, CloudSun, Gem, Download, Eye, EyeOff, FileText, Tag as Hash, Laptop, Link, Orbit, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
+import { ArchiveRestore, CloudSun, Gem, Download, Eye, EyeOff, FileText, Tag as Hash, Laptop, Link, Bookmark as Pin, Timer, Trash2, X } from '@/components/ui/icons'
 import { menuOpen } from '@/lib/menu-keys'
 
 type Capture = NonNullable<Awaited<ReturnType<typeof window.api.captures.get>>>
@@ -1014,7 +1013,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                 </span>
               ) : undefined} />
             {room.on && <RoomFoot editor={editor} title={meta.label} id={open.id} proof />}
-            {/* Over its words: the event it is for, "Keep asking" for a word, why a note made by a link is empty. */}
+            {/* Over its words: the event it is for, a word's dictionary entry, why a note made by a link is empty. */}
             <CaptureLead capture={meta} onOpen={onOpen} />
             {(titled || titling) && <PageTitle meta={meta} titled={titled} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
             {past ? (
@@ -1104,8 +1103,8 @@ export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof
 })
 
 /**
- * Over a capture's words, wherever its page is drawn: the event a meeting note or a link is for, “Keep asking” for a
- * word looked up (and its dictionary entry, when that look is on), and why a note a link just made is empty. One part, so a window of its own and the page over the
+ * Over a capture's words, wherever its page is drawn: the event a meeting note or a link is for, a word's dictionary entry
+ * (when that look is on), and why a note a link just made is empty. One part, so a window of its own and the page over the
  * main one never leave them out (the review, 17 Dec: a word opened in a window had no “Keep asking”, a meeting note
  * no line for its event).
  */
@@ -1118,17 +1117,6 @@ export function CaptureLead({ capture: meta, onOpen }: { capture: CaptureMeta; o
       {looks.entry && word && <DictionaryEntry {...word} />}
       {/* A meeting note says which event it is for, on its own line over its words. */}
       <EventSource id={meta.id} onOpen={onOpen} />
-      {/* A lookup that did not satisfy: said on the page itself, not only in the folded details. */}
-      {meta.kind === 'word' && meta.status === 'open' && (
-        <p data-chrome data-keep-asking-line className="note-column mb-1 flex flex-wrap items-center gap-1 text-control text-muted-foreground">
-          <Orbit className="size-3.5 shrink-0" />
-          Not what you were after?
-          <Tip label="An open question, with what you looked up as its first clue">
-            <button type="button" data-keep-asking onClick={() => void keepAsking(meta.id)}
-              className="rounded-md px-1 py-0.5 font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground">Keep asking</button>
-          </Tip>
-        </p>
-      )}
       {/* Made just now by a link to a name found nowhere: why it is empty, said over its words while it is new. */}
       {madeByLink(meta.id) && (
         <p data-chrome data-made-by-link className="note-column mt-3 mb-1 text-body text-foreground">
@@ -1339,7 +1327,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
             {/* The same thought caught twice: found by its words, not a number. Before the Bin, which is last. */}
             {way.id === 'discarded' && inInbox && <MergeInto capture={capture} />}
             <Prop icon={menuIcon(way.label)} alive={way.id === 'discarded' ? TrashIcon : undefined} tint={way.tint} tip={way.hint} named={way.label} onClick={way.run}>
-              <span data-way={way.id} data-to-writing-prop={way.id === 'writing' ? '' : undefined} data-keep-asking-prop={way.id === 'keep' ? '' : undefined}>{way.label}</span>
+              <span data-way={way.id} data-to-writing-prop={way.id === 'writing' ? '' : undefined}>{way.label}</span>
             </Prop>
             {/* The questions kept in view, one click each, while you tidy. */}
             {way.id === 'clue' && <PinnedQuestions className="px-2 py-1.5" onPick={(question) => void clueInto(question, { captureId: capture.id })} />}
