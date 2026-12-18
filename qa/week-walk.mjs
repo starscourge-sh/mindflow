@@ -196,7 +196,8 @@ try {
     const said = ((await pageText()).match(/no steps/gi) ?? []).length
     check('Goals › Someday, the goal opened: “no steps” is said once on the page', (await h.locator('[data-open]').count()) > 0 && said === 1, `${said} times: ${(await pageText()).slice(0, 400)}`)
     await h.keyboard.press('Escape'); await wait(600)
-    const icedCount = () => h.evaluate(() => document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0')
+    // The count as the tab says it (its label), not its rolling digits, which read "12" while 2 rolled to 1.
+    const icedCount = () => h.evaluate(() => document.querySelector('[data-chips="goals"] [data-chip="iced"]')?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? '0')
     // The example book may already keep goals on ice: the tab counts back to what it said before this one went on.
     const icedBefore = await icedCount()
     await row().click({ button: 'right' }); await wait(400)
@@ -210,7 +211,7 @@ try {
     // Taken off ice, "On ice" counts the goals still listed under it, as the page shows them (13 Dec frames: a goal
     // no longer paused, the tab still said "On ice 1").
     const thawed = await h.evaluate(() => ({
-      tab: document.querySelector('[data-chips="goals"] [data-chip="iced"] [data-chip-count]')?.textContent?.trim() ?? '0',
+      tab: document.querySelector('[data-chips="goals"] [data-chip="iced"]')?.getAttribute('aria-label')?.match(/(\d+)$/)?.[1] ?? '0',
       rows: [...document.querySelectorAll('[data-page] button[data-row]')].filter((one) => one.innerText.includes('Visit Hobbiton')).length
     }))
     check('Goals › On ice: "Take off ice" takes it off the list and out of the tab\'s count', thawed.rows === 0 && thawed.tab === icedBefore, JSON.stringify({ ...thawed, icedBefore }))
