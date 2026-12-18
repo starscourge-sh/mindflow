@@ -778,7 +778,12 @@ try {
     let answered = 0
     let missed = 0
     await meter()
+    // QA_PROFILE=1 with QA_SHOTS: the window's own work over the first 20 cards, saved as a CPU profile beside the pictures
+    // (review-scale-study.cpuprofile), to say what each answer and next card spends its 80 to 100 ms on.
+    const profiler = process.env.QA_PROFILE && SHOTS ? await h.context().newCDPSession(h) : null
+    if (profiler) { await profiler.send('Profiler.enable'); await profiler.send('Profiler.setSamplingInterval', { interval: 200 }); await profiler.send('Profiler.start') }
     for (let i = 0; i < n; i++) {
+      if (profiler && i === 20) { const { profile } = await profiler.send('Profiler.stop'); writeFileSync(join(SHOTS, 'review-scale-study.cpuprofile'), JSON.stringify(profile)); await profiler.detach() }
       await inPage(() => document.activeElement?.blur())
       const q = await asked()
       seen.add(q)
