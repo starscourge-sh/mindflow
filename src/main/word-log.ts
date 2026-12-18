@@ -104,10 +104,12 @@ export function registerWordLog(): void {
     const sum = (from: string, to: string): number => (db.prepare('select coalesce(sum(words), 0) as n from word_days where day >= ? and day <= ?').get(from, to) as { n: number }).n
     const days = db.prepare("select day, sum(words) as words from word_days where day > date('now', 'localtime', '-371 days') group by day order by day").all() as { day: string; words: number }[]
     const notes = (db.prepare('select id, kind, words from word_days where day = ? order by words desc limit 12').all(today) as { id: string; kind: string; words: number }[]).map((row) => {
-      const title = row.kind === 'capture' ? (db.prepare("select coalesce(nullif(title, ''), label(title, body, null)) as t, private as p from captures where id = ?").get(row.id) as { t: string; p: number } | undefined)
-        : row.kind === 'nugget' ? (db.prepare("select gem_name(title, body) as t, private as p, tier from nuggets where id = ?").get(row.id) as { t: string; p: number; tier: string } | undefined)
+      const note = (): { t: string; p: number; tier?: string } | undefined => db.prepare("select coalesce(nullif(title, ''), label(title, body, null)) as t, private as p, 'capture' as tier from captures where id = ?").get(row.id) as { t: string; p: number; tier: string } | undefined
+      // A page counted before every note was one kind (18 Dec) is a note now, by the same id.
+      const title = row.kind === 'capture' ? note()
+        : row.kind === 'nugget' ? ((db.prepare("select gem_name(title, body) as t, private as p, tier from nuggets where id = ?").get(row.id) as { t: string; p: number; tier: string } | undefined) ?? note())
         : { t: row.id, p: 0 }
-      const tier = (title as { tier?: string } | undefined)?.tier
+      const tier = title?.tier
       return { ...row, type: row.kind === 'nugget' ? tier ?? 'nugget' : row.kind, title: title?.t ?? '', private: !!title?.p }
     })
     const week = sum(monday, today)

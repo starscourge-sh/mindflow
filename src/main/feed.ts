@@ -23,7 +23,7 @@ import { checkBackOf, holdNext, localDay, type CheckBack } from './insight-check
  * once shown. Never private unless "Private too" is on, never a #bit, nothing at all in Safe mode.
  */
 export type FeedPost = {
-  type: 'capture' | 'nugget' | 'article' | 'question' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback' | 'someday'
+  type: 'capture' | 'nugget' | 'question' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback' | 'someday'
   id: string
   kind: string
   title: string
@@ -48,7 +48,7 @@ export type FeedPost = {
   private?: boolean
   /** Its tags, a few, each a way to its tag page. */
   tags: string[]
-  /** The notes its words link to ("Connected to: …" on an imported quote): each label shown as a link. `to` is "article:id". */
+  /** The notes its words link to ("Connected to: …" on an imported quote): each label shown as a link. `to` is a note's id, or "nugget:id" for a gem. */
   links?: { to: string; label: string }[]
   /** The first link preview in it: drawn small, as the site's mark beside its name, never as the post's big picture. */
   linkCard?: { href: string; title: string; site: string; image: string; icon: string }
@@ -123,7 +123,7 @@ export function registerFeed(): void {
     const args = only ? [only] : []
     const where = "private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
     return [
-      ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
+      ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
       ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
     ] as Decision[]
   }
@@ -179,7 +179,7 @@ export function registerFeed(): void {
     const one = id ? 'and id = ?' : ''
     const args = id ? [id] : []
     return [
-      ...(table !== 'nuggets' ? db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, kind, fields, captured_at as made from captures where ${where} and status != 'discarded' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args) : []),
+      ...(table !== 'nuggets' ? db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, kind, fields, captured_at as made from captures where ${where} and status != 'discarded' and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args) : []),
       ...(table !== 'captures' ? db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, kind, fields, created_at as made from nuggets where ${where} and binned_at is null and superseded_by is null ${one}`).all(...args) : [])
     ] as Decided[]
   }
@@ -521,7 +521,7 @@ export function registerFeed(): void {
     const was = (db.prepare(`select surfacing_weight as w from ${table} where id = ?`).get(id) as { w: number } | undefined)?.w ?? 1
     db.prepare(`update ${table} set surfacing_weight = 1 where id = ? and surfacing_weight < 1`).run(id)
     // Today's "Less of this" goes with it, so the post no longer says it.
-    for (const key of [`${type}:${id}`, ...(type === 'nugget' ? [`question:${id}`, `article:${id}`] : [])]) db.prepare("delete from feed_reacts where day = ? and key = ? and reaction = 'less'").run(dayKey(), key)
+    for (const key of [`${type}:${id}`, ...(type === 'nugget' ? [`question:${id}`] : [])]) db.prepare("delete from feed_reacts where day = ? and key = ? and reaction = 'less'").run(dayKey(), key)
     changed({ kind: table === 'captures' ? 'capture' : 'item', id })
     return was
   })

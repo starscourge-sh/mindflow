@@ -47,7 +47,9 @@ export function bookTags(db: DatabaseSync) {
   const tagged = (stamp: number): Tagged[] => {
     if (listed?.stamp === stamp) return listed.rows
     const rows = [
-      ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, kind, private, (${CAPTURE_LATER}) as later, captured_at as at from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
+      // A note kept in Writing that an Inbox note left for (an old page) stands for it, as a gem does for its note.
+      ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, kind, private, (${CAPTURE_LATER}) as later, captured_at as at,
+        (select o.id from captures o where o.id = captures.origin_id and o.status = 'promoted') as fromNote from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
       ...(db.prepare("select id, tier as type, title, body, fields, private, 0 as later, created_at as at, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')").all() as Record<string, string>[]),
       // A task in the Bin is out of every tag, as a capture there is. A task has no properties list.
       ...(db.prepare("select id, 'task' as type, title, notes as body, null as fields, 0 as private, status = 'done' as later, created_at as at from tasks where status != 'dropped'").all() as Record<string, string>[])
@@ -58,7 +60,7 @@ export function bookTags(db: DatabaseSync) {
     // autosave reads one body again, not every body there is.
     const was = tagsOf
     tagsOf = new Map()
-    // A note saved as a gem shows once, as the gem, wherever the gem carries the tag too.
+    // A note saved as a gem shows once, as the gem, wherever the gem carries the tag too (and one gone to Writing, as that note).
     const once = <T extends { tag: string; id: string; type: string; fromNote?: string }>(list: T[]): T[] => {
       const gems = new Set(list.filter((one) => one.fromNote).map((one) => `${one.tag} ${one.fromNote}`))
       return list.filter((one) => one.type !== 'capture' || !gems.has(`${one.tag} ${one.id}`))

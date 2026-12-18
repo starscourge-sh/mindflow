@@ -42,7 +42,7 @@ export const REST_DAYS = 14
 export const BUDGET = 1200
 
 export type Passage = {
-  type: 'capture' | 'nugget' | 'article' | 'question' | 'day' | 'highlight'
+  type: 'capture' | 'nugget' | 'question' | 'day' | 'highlight'
   id: string
   title: string
   text: string

@@ -64,8 +64,10 @@ export function listSnapshots(dir: string): Snapshot[] {
     try {
       const db = openCopy(join(dir, name))
       try {
-        const notes = countOf(db, "select count(*) n from captures where status != 'discarded'")
-        const pages = countOf(db, "select count(*) n from nuggets where tier = 'article' and binned_at is null")
+        // Writing's notes are its pages, the rest its notes, so none is counted twice. A copy made before every note was
+        // one kind (18 Dec) still keeps its pages in their own rows ("article" gems): counted as pages.
+        const notes = countOf(db, "select count(*) n from captures where status not in ('discarded', 'filed')")
+        const pages = countOf(db, `select (select count(*) from captures where status = 'filed') + (${OLD_PAGES.replace('*', 'count(*)')}) n`)
         const noteWord = notes === 1 ? 'note' : 'notes'
         const pageWord = pages === 1 ? 'page' : 'pages'
         out.push({ day, notes, pages, said: `${saidDay(day)} · ${notes.toLocaleString('en')} ${noteWord}, ${pages.toLocaleString('en')} ${pageWord}` })
@@ -78,6 +80,14 @@ export function listSnapshots(dir: string): Snapshot[] {
   }
   return out
 }
+
+/**
+ * A page as a copy made before every note was one kind (18 Dec) keeps it: its own row, shaped here as the note it is
+ * now (kept in Writing), so it is listed, read and brought back as a note, never as a row of a kind no longer made.
+ */
+const OLD_PAGES = "select * from nuggets where tier = 'article' and binned_at is null"
+const OLD_PAGE_AS_NOTE = `select id, title, 1 as named, 'note' as kind, 'filed' as status, body, created_at as captured_at, updated_at as edited_at,
+  folder_id, private, fields, attribution, medium, aliases, source from nuggets where id = ? and tier = 'article'`
 
 /** A copy opened to look, never to write. */
 const openCopy = (file: string): DatabaseSync => new DatabaseSync(`${pathToFileURL(file).href}?immutable=1`, { readOnly: true })
@@ -97,7 +107,7 @@ export function snapshotRows(file: string): SnapshotRow[] {
   const db = openCopy(file)
   try {
     const notes = rowsOf(db, 'captures', "select id, title, body from captures where status != 'discarded' order by captured_at desc limit 40")
-    const pages = rowsOf(db, 'nuggets', "select id, title, body from nuggets where tier = 'article' and binned_at is null order by created_at desc limit 20")
+    const pages = rowsOf(db, 'captures', `${OLD_PAGES.replace('*', 'id, title, body')} order by created_at desc limit 20`)
     return [...notes, ...pages]
   } finally {
     db.close()
@@ -119,7 +129,7 @@ export function snapshotText(file: string, table: 'captures' | 'nuggets', id: st
   if (table !== 'captures' && table !== 'nuggets') return null
   const db = openCopy(file)
   try {
-    const row = db.prepare(`select title, body from ${table} where id = ?`).get(id) as { title: string | null; body: string | null } | undefined
+    const row = (db.prepare(`select title, body from ${table} where id = ?`).get(id) ?? (table === 'captures' ? db.prepare(`${OLD_PAGES.replace('*', 'title, body')} and id = ?`).get(id) : undefined)) as { title: string | null; body: string | null } | undefined
     if (!row) return null
     return { title: (row.title || '').trim() || firstLine(row.body) || 'Untitled', text: plain(row.body).slice(0, 4000) }
   } catch {
@@ -134,7 +144,7 @@ export function snapshotRow(file: string, table: 'captures' | 'nuggets', id: str
   if (table !== 'captures' && table !== 'nuggets') return null
   const db = openCopy(file)
   try {
-    return (db.prepare(`select * from ${table} where id = ?`).get(id) as Record<string, unknown> | undefined) ?? null
+    return ((db.prepare(`select * from ${table} where id = ?`).get(id) ?? (table === 'captures' ? db.prepare(OLD_PAGE_AS_NOTE).get(id) : undefined)) as Record<string, unknown> | undefined) ?? null
   } catch {
     return null
   } finally {

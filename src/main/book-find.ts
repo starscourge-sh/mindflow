@@ -250,7 +250,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       )
       .all(`%${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
-  // What @ offers besides captures: gems and articles by name.
+  // What @ offers besides notes: gems, questions and goals by name.
   const items = (query: unknown): Record<string, unknown>[] =>
     db.prepare("select id, tier, gem_name(title, body) as name, gem_name(title, body) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow, aliases from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
       .all(`%${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]

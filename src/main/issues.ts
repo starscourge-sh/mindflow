@@ -91,7 +91,8 @@ export function registerIssues(): void {
       tags: [...tagCounts].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })),
       sources: sources.map(([name, n]) => ({ name, n })),
       questions: made('question').map((row) => row.title),
-      articles: made('article').map((row) => row.title),
+      // Notes begun this month and kept in Writing.
+      articles: (db.prepare(`select ${LABEL} as title from captures where status = 'filed' and private = 0 and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { title: string }[]).map((row) => row.title),
       promoted: rows.filter((row) => row.status === 'promoted').length,
       letGo: rows.filter((row) => row.status === 'discarded').length,
       reviewed: reviewed ?? null,
@@ -102,7 +103,7 @@ export function registerIssues(): void {
   // --- the same idea, caught again and again
 
   // For each capture asked about: every other not let go that says nearly
-  // the same, and an article already written from them, if there is one.
+  // the same, and a note in Writing already written from them, if there is one.
   // Never a private one, either way.
   // Read on the reading thread (book-repeats.ts): it reads every capture's name.
   handle('repeats', (ids: string[]) => (gate().blackout ? {} : ask('repeats', [ids])))

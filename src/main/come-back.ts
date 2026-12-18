@@ -37,11 +37,12 @@ export const ROT_AT_ONCE: Record<BackLevel, number> = { rarely: 1, sometimes: 2,
 export const SOMEDAY_DAYS: Record<BackLevel, number> = { rarely: 30, sometimes: 14, often: 7 }
 
 /** Which dial a note of the Feed's pool answers to: its own kind (a quote, a highlight), else what it is. */
-export function backKindOf(row: { type: string; kind: string }): BackKind {
+export function backKindOf(row: { type: string; kind: string; page?: boolean }): BackKind {
   if (row.type === 'highlight') return 'highlights'
-  if (row.type === 'article') return 'pages'
   if (row.type === 'question') return 'questions'
   if (row.kind === 'quote') return 'quotes'
+  // A note kept in Writing (at its top or in a folder) is one of its pages; the Inbox's are notes.
+  if (row.page) return 'pages'
   if (row.type === 'nugget') return 'gems'
   return 'notes'
 }

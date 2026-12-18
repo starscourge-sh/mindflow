@@ -58,14 +58,14 @@ export function registerStatsMore(): void {
     return { cards: cards.length, heldDays: median(cards.map((one) => Number(one.stability)).filter((n) => Number.isFinite(n))), missed: missed.map(({ id, name, lapses }) => ({ id, name, lapses })) }
   })
 
-  // Writing: pages started and never changed again after their first day (`created_at` and `updated_at` on one day),
-  // two weeks old or more, not in the Bin.
+  // Writing: its notes started and never changed again after their first day (`captured_at` and `edited_at` on one day,
+  // or never edited), two weeks old or more, not in the Bin or put away.
   ipcMain.handle('haligtree:stats:untouched', () => {
     const before = new Date(Date.now() - 14 * 86_400_000).toISOString()
-    const pages = db.prepare(`select id, coalesce(nullif(trim(title), ''), label('', body)) as title, created_at as at from nuggets
-      where tier = 'article' and binned_at is null and archived_at is null and created_at < ? and date(updated_at, 'localtime') = date(created_at, 'localtime')
-      order by created_at desc`).all(before) as { id: string; title: string; at: string }[]
-    const all = (db.prepare("select count(*) n from nuggets where tier = 'article' and binned_at is null and archived_at is null and created_at < ?").get(before) as { n: number }).n
+    const pages = db.prepare(`select id, label(title, body, named) as title, captured_at as at from captures
+      where status = 'filed' and archived_at is null and captured_at < ? and date(coalesce(edited_at, captured_at), 'localtime') = date(captured_at, 'localtime')
+      order by captured_at desc`).all(before) as { id: string; title: string; at: string }[]
+    const all = (db.prepare("select count(*) n from captures where status = 'filed' and archived_at is null and captured_at < ?").get(before) as { n: number }).n
     return { all, untouched: pages.length, pages: pages.slice(0, 6) }
   })
 

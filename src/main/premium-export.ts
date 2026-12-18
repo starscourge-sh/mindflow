@@ -123,13 +123,14 @@ export function layoutBook(
   }
   const rows: Row[] = []
   if (has('captures')) {
-    for (const row of db.prepare("select id, title, body, kind, private, captured_at as at, attribution, medium, fields, folder_id as folder from captures where status != 'discarded'").all() as Record<string, string | number | null>[]) {
+    for (const row of db.prepare("select id, title, body, kind, status, private, captured_at as at, attribution, medium, fields, folder_id as folder from captures where status != 'discarded'").all() as Record<string, string | number | null>[]) {
       let title = String(row.title ?? '').trim()
       if (!title || title === 'Untitled') {
         try { title = String((db.prepare('select label(?, ?, 0) as n').get(row.title ?? '', row.body ?? '', ) as { n: string }).n ?? '') } catch { title = '' }
       }
       rows.push({
-        id: String(row.id), kind: 'note', title: title || 'Note', body: row.body, folder: row.folder ? String(row.folder) : null, source: null, deck: null,
+        // A note kept in Writing is one of its pages; the rest are notes.
+        id: String(row.id), kind: row.status === 'filed' ? 'page' : 'note', title: title || 'Note', body: row.body, folder: row.folder ? String(row.folder) : null, source: null, deck: null,
         front: { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium }
       })
     }

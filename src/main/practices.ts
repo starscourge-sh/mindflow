@@ -360,7 +360,9 @@ export function registerPractices(): void {
       const mine = gems.filter(on)
       out.gems = mine.filter((one) => one.tier === 'nugget' && !one.prompt).slice(0, 5).map((one) => ({ id: one.id, title: one.title || cut(plain(safe(one.body)), 80) }))
       out.cards = mine.filter((one) => !!one.prompt && (!one.due_at || Date.parse(one.due_at) <= Date.now())).slice(0, 5).map((one) => ({ id: one.id, title: one.title || '', prompt: one.prompt! }))
-      const draft = mine.find((one) => one.tier === 'article')
+      // The draft: the note in Writing with the tag changed last.
+      const notes = db.prepare(`select id, ${LABEL} as title, body from captures where status = 'filed' and archived_at is null and private = 0 and body like ? escape '\\' order by coalesce(edited_at, captured_at) desc`).all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`) as { id: string; title: string | null; body: string | null }[]
+      const draft = notes.find(on)
       out.draft = draft ? { id: draft.id, title: draft.title || cut(plain(safe(draft.body)), 80) || 'Untitled' } : null
     }
     if (row.load_kind === 'source' && row.load) {
