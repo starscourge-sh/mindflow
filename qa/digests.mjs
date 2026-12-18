@@ -1119,6 +1119,17 @@ try {
     console.log(`${period} close jumps:`, JSON.stringify(jumpsIn(await closeJumps).filter((one) => /wrap/.test(one.key)).slice(0, 8)))
     await wait(2000)
     await shot(`${period}-after`)
+    // Read and closed, it stays on Home among what you opened lately, said as kept with its own small ticket and what
+    // closes next (the 18 Dec board, "Week 51 is kept"). The sandbox's day is a Sunday on 20 December: the week's and the
+    // year's are out, the month's not yet.
+    if (period !== 'month') {
+      const tile = await h.evaluate((period) => {
+        const one = document.querySelector(`[data-wrap-tile^="${period}:"]`)
+        return one && { said: one.innerText.replace(/\s+/g, ' ').trim(), cut: one.querySelector('[data-ticket-chip]')?.getAttribute('data-ticket-chip') ?? null }
+      }, period)
+      const want = period === 'week' ? /^Week \d+ is kept December closes in \d+ days?$/ : /^\d{4} is kept$/
+      check(`${said}: read and closed, Home keeps it as “… is kept” with its own small ticket`, !!tile && want.test(tile.said) && tile.cut === { week: 'strip', year: 'chamfer' }[period], JSON.stringify(tile))
+    }
   }
   // Someone in a hurry: the digest opened again and → pressed twice as it begins. The page is there at once, its foot
   // and both arrows with it, never an empty card until the opening's own clock runs out (the owner, 16 Dec: "app seems

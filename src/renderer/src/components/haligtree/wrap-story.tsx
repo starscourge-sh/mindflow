@@ -3166,9 +3166,25 @@ export function WrapTiles(): React.JSX.Element {
       className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-md bg-foreground/[0.05] pr-10 pl-[calc(var(--list-ink)-var(--list-edge))] text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:ring-ring/50">
       {/* Its own ticket, as a week's, a month's or a year's (the 18 Dec board), never the stamp all three share. */}
       <span className="relative grid h-9 w-11 shrink-0 place-items-center"><TicketChip period={ready.period} from={spanOf(ready.id).from} /></span>
-      <span className="line-clamp-2 min-w-0 flex-1 text-control leading-tight font-medium text-foreground">{ready.title}</span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-control font-medium text-foreground">{keptAs(ready)}</span>
+        {closes(ready) && <span className="block truncate text-meta text-muted-foreground">{closes(ready)}</span>}
+      </span>
     </button>
   ))}</>
+}
+/** An opened digest said as kept, by its own name (the 18 Dec board, "Week 51 is kept"): "Week 51", "December", "2026". */
+const keptAs = (ready: Ready): string => {
+  const { from } = spanOf(ready.id)
+  return `${ready.period === 'week' ? `Week ${issueOf('week', from)}` : ready.period === 'month' ? dayjs(from).format('MMMM') : dayjs(from).format('YYYY')} is kept`
+}
+/** What comes next, from a week's or a month's kept digest: how many days the span round it has left, today counted. */
+const closes = (ready: Ready): string | null => {
+  if (ready.period === 'year') return null
+  const end = ready.period === 'week' ? dayjs().endOf('month') : dayjs().endOf('year')
+  const left = end.startOf('day').diff(dayjs().startOf('day'), 'day')
+  const name = ready.period === 'week' ? end.format('MMMM') : end.format('YYYY')
+  return left > 0 ? `${name} closes in ${plural(left, 'day')}` : `${name} closes today`
 }
 
 /** An element's box in the window, for openWrap to grow out of. */
