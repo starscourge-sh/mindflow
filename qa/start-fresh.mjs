@@ -207,6 +207,57 @@ try {
     await check('Stats: “Today” and “This week” count nothing from before', statsSays.length === 0, `still shown: ${statsSays.join(', ')}`)
     await shot('fresh-stats')
   }
+
+  // ---- Files, Sources and Gems after Start fresh (the owner, 18 Dec, "ive just started afresh...?": Files said 355
+  // files and Unlinked 293, most of them pictures of notes in the Bin; Gems showed five made-up "Example" gems).
+  // Self-contained: its own setup runs here, after Start fresh, so it changes nothing the steps above read.
+  {
+    const pictures = /(?:haligtree|mindflow):\/\/assets\/[^"'\s)\\]+/g
+    const srcsOf = (query) => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(query).all().flatMap((one) => [...(one.body ?? '').matchAll(pictures)].map((hit) => hit[0])) } finally { db.close() } }
+    const unlinkedOnScreen = async () => Number(((await h.locator('[data-media-unlinked]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? '').replace(/[^\d]/g, '') || 0)
+    await c.go('media'); await wait(800)
+    const unlinkedBefore = await unlinkedOnScreen()
+    // An everyday user bins an Inbox note that holds a picture only it holds, by its row's right-click, as the owner
+    // binned hundreds of bug-report screenshots before starting fresh.
+    const elsewhere = new Set(srcsOf("select body from captures where not (status = 'open' and folder_id is null and archived_at is null) union all select body from nuggets union all select body from day_pages union all select src as body from media_added"))
+    const holders = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select id, body from captures where status = 'open' and folder_id is null and archived_at is null and body like '%://assets/%'").all() } finally { db.close() } })()
+    const counts = new Map()
+    for (const one of holders) for (const src of new Set([...(one.body ?? '').matchAll(pictures)].map((hit) => hit[0]))) counts.set(src, (counts.get(src) ?? 0) + 1)
+    const own = new Map(holders.map((one) => [one.id, [...(one.body ?? '').matchAll(pictures)].map((hit) => hit[0]).find((src) => counts.get(src) === 1 && !elsewhere.has(src))]).filter(([, src]) => src))
+    await c.go('inbox')
+    const drawn = await h.locator('[data-page="inbox"] button[data-row][data-type="capture"]').evaluateAll((rows) => rows.map((one) => one.getAttribute('data-id')))
+    const binned = drawn.find((id) => own.has(id))
+    if (binned) {
+      await h.locator(`[data-page="inbox"] button[data-row][data-id="${binned}"]`).first().click({ button: 'right' }); await wait(250)
+      await h.getByRole('menuitem', { name: 'Move to the Bin' }).first().click(); await wait(800)
+    }
+    await check('set up: an Inbox note holding its own picture went to the Bin by its right-click', !!binned && n('select count(*) from captures where id = ? and status = ?', binned, 'discarded') === 1, `${own.size} candidates, ${drawn.length} rows drawn`)
+    // What Files lists: no file held only by notes put away (archived by Start fresh, or in the Bin), and Unlinked
+    // the same number as before: a file whose notes are put away is not "unlinked".
+    const away = new Set(srcsOf("select body from captures where archived_at is not null or status = 'discarded' union all select body from nuggets where archived_at is not null or binned_at is not null"))
+    for (const src of srcsOf("select body from captures where archived_at is null and status != 'discarded' union all select body from nuggets where archived_at is null and binned_at is null and superseded_by is null union all select body from day_pages union all select src as body from media_added where binned_at is null")) away.delete(src)
+    await c.go('media'); await wait(800)
+    const listed = (await v('media:list')).filter((one) => away.has(one.src)).map((one) => `${one.src.slice(-16)} (${one.uses.length} notes, ${one.how})`)
+    const unlinkedAfter = await unlinkedOnScreen()
+    await shot('files')
+    await check('Files lists none of the files of notes put away, the binned note’s picture included', listed.length === 0, `${listed.length} of ${away.size} listed: ${listed.slice(0, 4).join(', ')}`)
+    await check('Unlinked says the same number as before the note went to the Bin and the book started fresh', unlinkedAfter === unlinkedBefore, `before ${unlinkedBefore}, after ${unlinkedAfter}`)
+    // Sources counts only notes and gems in sight: for who and for where, the counts add up to the notes and gems in
+    // sight that name one (not archived, not in the Bin), never more.
+    const inSight = (field) => n(`select (select count(*) from captures where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and id not in (select capture_id from nuggets where capture_id is not null) and coalesce(trim(${field}), '') != '')
+      + (select count(*) from nuggets where tier != 'card' and binned_at is null and archived_at is null and coalesce(trim(${field}), '') != '')`)
+    const summed = (await v('sources')).reduce((sum, one) => ({ ...sum, [one.field]: (sum[one.field] ?? 0) + one.count }), {})
+    const wrong = ['attribution', 'medium'].filter((field) => (summed[field] ?? 0) !== inSight(field)).map((field) => `${field}: counted ${summed[field] ?? 0}, in sight ${inSight(field)}`)
+    await c.go('sources'); await wait(800)
+    await shot('sources')
+    await check('Sources counts only the notes and gems still in sight', wrong.length === 0, wrong.slice(0, 6).join(', '))
+    // Gems: every gem is in the Archive, so the page says so, and never shows the made-up ones as if they were the person's.
+    await c.go('nuggets'); await wait(800)
+    await shot('gems')
+    const made = await h.locator('[data-page="nuggets"] [data-example]').count()
+    const says = (await h.locator('[data-page="nuggets"] [data-empty] h2').first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
+    await check('Gems shows no made-up example gem, and says the gems are in the Archive', made === 0 && /in the Archive/.test(says), `examples drawn ${made}, says "${says}"`)
+  }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
 } finally {
