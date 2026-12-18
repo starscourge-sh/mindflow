@@ -35,6 +35,8 @@ try {
     console.log(`  notes    ${before.captures} + ${pages} pages = ${after.captures}`)
     console.log(`  gems etc ${before.nuggets} - ${pages} = ${after.nuggets}  before ${JSON.stringify(before.tiers)}  after ${JSON.stringify(after.tiers)}`)
     console.log(`  versions ${before.versions} = ${after.versions}`)
+    const kept = (sql) => { try { return Number(db.prepare(sql).get().n) } catch { return 'no table' } }
+    console.log(`  Start fresh's archive as notes: ${kept("select count(*) as n from fresh_away where kind = 'capture'")}; words-a-day rows as notes: ${kept("select count(*) as n from word_days where kind = 'capture'")}; Feed days still naming a page: ${kept(`select count(*) as n from feed_days where instr(keys, '"article:') > 0`)}`)
     console.log(`  links left: ${Number(db.prepare(`select (select count(*) from captures where instr(body, '"article:') + instr(body, '@article:') > 0)
       + (select count(*) from nuggets where instr(body, '"article:') + instr(body, '@article:') > 0)
       + (select count(*) from versions where instr(body, '"article:') + instr(body, '@article:') > 0) as n`).get().n)}`)

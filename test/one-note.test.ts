@@ -47,7 +47,10 @@ function book(): DatabaseSync {
     create table feed_reacts (day text not null, key text not null, reaction text not null, was text, primary key (day, key));
     create table note_order (list text not null, id text not null, position real not null, primary key (list, id));
     create table note_groups (id text primary key, list text not null, name text not null, folder integer not null default 1, created_at text not null);
-    create table card_tries (id text primary key, body text);`)
+    create table card_tries (id text primary key, body text);
+    create table fresh_away (kind text not null, id text not null, was text not null, at text not null, back_at text, primary key (kind, id));
+    create table feed_days (day text primary key, keys text not null);
+    create table word_days (day text not null, id text not null, kind text not null, words integer not null default 0, primary key (day, id));`)
   versionTriggers(db)
   db.exec("insert into settings values ('folderMove', '{\"at\":\"2026-11-21T20:20:30.443Z\",\"folders\":7,\"told\":true}')")
   db.exec(`insert into note_groups values ('f1', 'folders', 'Essays', 1, '${OLD}'), ('g1', 'article', 'Drafts', 0, '${OLD}')`)
@@ -80,6 +83,9 @@ function book(): DatabaseSync {
     insert into project_board_notes values ('pr', '${P.filed}', 'article', null, 0);
     insert into feed_reacts values ('2026-11-01', 'article:${P.filed}', 'like', null), ('2026-11-01', 'nugget:gem', 'like', null);
     insert into note_order values ('article', '${P.filed}', 1), ('article', 'g:g1', 2), ('nugget', 'gem', 1);
+    insert into fresh_away values ('nugget', '${P.away}', '{}', '${OLD}', null), ('nugget', 'gem', '{}', '${OLD}', null);
+    insert into feed_days values ('2026-11-01', '${JSON.stringify([`article:${P.filed}`, 'nugget:gem', `pair:${JSON.stringify({ a: `article:${P.folder}`, b: 'capture:c-open' })}`])}');
+    insert into word_days values ('2026-11-01', '${P.filed}', 'nugget', 120), ('2026-11-01', 'gem', 'nugget', 5), ('2026-11-01', 'c-open', 'capture', 30);
     insert into card_tries values ('try1', '${link(`article:${P.filed}`)}'), ('try2', '{"type":"doc"}');`)
   db.exec('pragma user_version = 7')
   return db
@@ -144,6 +150,11 @@ test("an everyday writer's book opens after the update with every page a note in
     assert.deepEqual(all(db, "select list, id from note_order order by list, id"), [{ list: 'nugget', id: 'gem' }, { list: 'writing', id: 'g:g1' }, { list: 'writing', id: P.filed }])
     assert.deepEqual(all(db, 'select id, list from note_groups order by id'), [{ id: 'f1', list: 'folders' }, { id: 'g1', list: 'writing' }])
     assert.ok(JSON.parse(one<{ value: string }>(db, "select value from settings where key = 'folderMove'").value).undone)
+    // Start fresh's archive, the Feed's past days and the words written each day know a moved page as a note; a gem stays a gem.
+    assert.deepEqual(all(db, 'select kind, id from fresh_away order by id'), [{ kind: 'nugget', id: 'gem' }, { kind: 'capture', id: P.away }])
+    assert.deepEqual(JSON.parse(one<{ keys: string }>(db, 'select keys from feed_days').keys),
+      [`capture:${P.filed}`, 'nugget:gem', `pair:${JSON.stringify({ a: `capture:${P.folder}`, b: 'capture:c-open' })}`])
+    assert.deepEqual(all(db, 'select id, kind from word_days order by id'), [{ id: 'c-open', kind: 'capture' }, { id: 'gem', kind: 'nugget' }, { id: P.filed, kind: 'capture' }])
 
     // Said for the renderer, counted in the file, and a copy of the book as it was made first.
     const said = JSON.parse(one<{ value: string }>(db, "select value from settings where key = 'oneNote'").value)

@@ -140,6 +140,15 @@ export function oneNote(db: DatabaseSync, { backupDir, versionTriggers, now = ()
       db.exec("update or ignore feed_reacts set key = 'capture:' || substr(key, 9) where key like 'article:%'")
       db.exec("delete from feed_reacts where key like 'article:%'")
     }
+    // Start fresh's record of what it archived, and the words written each day, name a page as a gem: a note now.
+    const moved = "id in (select id from nuggets where tier = 'article')"
+    if (tables.has('fresh_away')) {
+      db.exec(`update or ignore fresh_away set kind = 'capture' where kind = 'nugget' and ${moved}`)
+      db.exec(`delete from fresh_away where kind = 'nugget' and ${moved}`)
+    }
+    if (tables.has('word_days')) db.exec(`update word_days set kind = 'capture' where kind = 'nugget' and ${moved}`)
+    // The Feed's shown cards each day, a JSON list of keys (a pair's keys inside its own JSON): a page's key is a note's.
+    if (tables.has('feed_days')) db.exec(`update feed_days set keys = replace(keys, '"article:', '"capture:') where instr(keys, '"article:') > 0`)
     // Writing's own order and its groups (the ⌘G panels): the list is 'writing'. An old folder the 19 Nov move has not
     // moved yet keeps its list, for that move (folders.ts `moveFolders`) to find.
     if (tables.has('note_order')) {
