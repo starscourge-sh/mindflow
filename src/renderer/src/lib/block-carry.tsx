@@ -1306,14 +1306,25 @@ export function carryByBody(view: EditorView, pos: number, x: number, y: number,
   window.addEventListener('mousemove', calm, true)
   window.addEventListener('pointerup', calmed, true)
   window.addEventListener('pointercancel', calmed, true)
+  window.addEventListener('pointerdown', calmed, true)
   point(one)
   return true
 }
-const calm = (event: MouseEvent): void => event.preventDefault()
+/**
+ * Only while that same press is held. A picture's drag begun by the system ends with no release heard here at times
+ * (the button let go while the browser still held the drag); left listening, every later move was refused, and the
+ * next picture taken by its body never began to be carried (crowd, 18 Dec: the creature's picture and Mnemosyne's
+ * painting “did not lift”, no drag start at all). A move with no button down, or a new press, ends it.
+ */
+const calm = (event: MouseEvent): void => {
+  if (!(event.buttons & 1)) return calmed()
+  event.preventDefault()
+}
 function calmed(): void {
   window.removeEventListener('mousemove', calm, true)
   window.removeEventListener('pointerup', calmed, true)
   window.removeEventListener('pointercancel', calmed, true)
+  window.removeEventListener('pointerdown', calmed, true)
 }
 
 /** What a picture is in hand as: itself as the note shows it, at the size it stands at, held where it was taken. */

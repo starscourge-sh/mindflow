@@ -1503,7 +1503,17 @@ try {
     // The whole row by its own grip, as any block's: the pointer just left of the row, level with its top. Pointed at the
     // gap, the grip held the left column alone, and carried, the row folded round the column left (crowd, 18 Dec:
     // “the columns” gone after one place up); the gap's centre is the resize line now too (extensions/columns.ts SEAM).
-    const ROW = { kind: 'columns', at: async () => h.evaluate((ED) => { const row = [...document.querySelectorAll(`${ED} .mf-columns-row`)].find((one) => one.checkVisibility()).getBoundingClientRect(); return { x: row.left - 6, y: row.top + 8 } }, ED) }
+    // The row is taller than the window: centred, its top stood under the pane's own top, where the pointer was over the
+    // pane and not the note and the grip went as it was reached (crowd, 18 Dec). A person scrolls its top into sight first.
+    const ROW = { kind: 'columns', at: async () => h.evaluate((ED) => {
+      const el = [...document.querySelectorAll(`${ED} .mf-columns-row`)].find((one) => one.checkVisibility())
+      el.scrollIntoView({ block: 'start', behavior: 'instant' })
+      let pane = el.parentElement
+      while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement
+      pane?.scrollBy({ top: -Math.round(window.innerHeight / 4), behavior: 'instant' })
+      const row = el.getBoundingClientRect()
+      return { x: row.left - 6, y: row.top + 8, band: { top: row.top - 30, bottom: row.top + 40 } }
+    }, ED) }
     const specOf = (u) => (u.kind === 'columns' ? ROW : u.kind ? { kind: u.kind } : { words: u.words })
     /** Where a person lets go: on the top or bottom edge of a line, or in the gap over or under the columns' row. */
     const aim = (u, side) => async () => {
@@ -1511,7 +1521,12 @@ try {
       const b = await find(specOf(u))
       // Gone from the note (a step before took the row apart): said as that, not as a script error.
       if (!b) throw new Error('no columns to aim at: the row is gone from the note')
-      return { x: b.left + 40, y: side === 'above' ? b.top - 6 : b.bottom + 6 }
+      if (side !== 'above') return { x: b.left + 40, y: b.bottom + 6 }
+      // Over the row: its top brought into sight first, as for its grip (ROW). Centred, the tall row's top stood under the
+      // pane's own top, and held there the pointer scrolled the note under it, so the place moved on from the gap over
+      // the row to the line before the last quote (crowd, 18 Dec: “He wrote” let go one line too high).
+      const { y } = await ROW.at()
+      return { x: b.left + 40, y: y - 8 - 6 }
     }
     const moveIn = (order, keys, target, side) => {
       const out = order.filter((k) => !keys.includes(k))
@@ -1563,7 +1578,7 @@ try {
         const point = spec.at ? await spec.at(at) : spec.words ? { x: at.x + 20, y: at.y } : { x: (at.left + at.right) / 2, y: at.top + Math.min(12, (at.bottom - at.top) / 2) }
         await h.mouse.move(point.x, point.y, { steps: 3 })
         try {
-          ;({ x: sx, y: sy } = await reachGrip(h, { top: (at.line?.top ?? at.top) - 40, bottom: (spec.words ? at.line?.bottom ?? at.bottom : at.bottom) + 40 }))
+          ;({ x: sx, y: sy } = await reachGrip(h, point.band ?? { top: (at.line?.top ?? at.top) - 40, bottom: (spec.words ? at.line?.bottom ?? at.bottom : at.bottom) + 40 }))
         } catch (error) {
           await debugAt(`grip not reached, the pointer at ${Math.round(point.x)},${Math.round(point.y)}`, point.x, point.y)
           throw error
@@ -1868,6 +1883,11 @@ try {
             if (shift) await h.keyboard.down('Shift')
             await h.mouse.click(g.x, g.y); await wait(200)
             if (shift) await h.keyboard.up('Shift')
+            // A plain click on a grip picks its line and opens its menu, which holds the grip still beside that line
+            // (haligtree-editor.tsx, lockDragHandle) so the menu never wanders: a person shuts it with Esc before going for
+            // the next line's grip. Left open, the grip never came to the next line (crowd, 18 Dec: “no grip showed beside
+            // it”, the grip's middle still by the first line).
+            if (!shift) { await h.keyboard.press('Escape'); await wait(200) }
           }
           const after = await find(specOf(a))
           if (after) await debugAt('after the pick, over the first picked line', after.x + 20, after.y)
