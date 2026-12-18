@@ -8,7 +8,7 @@ import { ThingRow, useOpenWalk } from './side-folder-section'
 import { useFullMenu } from './side-menu'
 import { ListSearch, NoteList, matches, type Entry } from './note-list'
 import { RoundRowsContext, fromCapture, useOwnRows } from './inside-folders'
-import { focusField, showRow, typing } from './ui'
+import { focusField, pickStep, showRow, typing } from './ui'
 import type { Picking } from '@/lib/pick-range'
 
 /**
@@ -57,21 +57,25 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
   const folds = round.top?.rows ? { ...round.top.folds((item) => (byId.has(item.id) ? entryOf(byId.get(item.id)!).menu ?? [] : []), (item) => entryOf(byId.get(item.id)!)), onNewNote: (id: string) => onOpen('capture', id) } : undefined
   const picking: Picking = {
     click: (event, id) => round.click(event as React.MouseEvent, byId.get(id)!),
-    extend: () => undefined,
+    extend: (from, to) => round.extend?.(from, to),
     toggle: (id) => void round.click({ metaKey: true, shiftKey: false, altKey: false } as React.MouseEvent, byId.get(id)!)
   }
   // ↑ ↓ (j k) walk every row as it stands, folders, what hangs open under them and the loose notes alike, as the
   // sidebar's Gems list does (items-view.tsx `SideShell`).
   const walk = (event: React.KeyboardEvent): void => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing()) return
-    const by = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0
+    // ⇧J ⇧K (⇧↓ ⇧↑) pick as they go, as the page's list does.
+    const picks = pickStep(event.nativeEvent)
+    const by = picks || (event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0)
     if (!by) return
     const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button[data-folder-open], button[data-row][data-id]')]
-    const next = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement as HTMLElement) + by))]
+    const from = rows.indexOf(document.activeElement as HTMLElement)
+    const next = rows[Math.max(0, Math.min(rows.length - 1, from + by))]
     if (!next) return
     event.preventDefault()
     next.focus({ preventScroll: true })
     showRow(next, true)
+    if (picks && next.dataset.id) round.extend?.(rows[from]?.dataset.id, next.dataset.id)
   }
   const sorts = [['edited', 'Edited'], ['newest', 'Made'], ['title', 'Title']] as const
   // The list's own menu, on its empty space, as the sidebar's Gems list has it (items-view.tsx `listMenu`).

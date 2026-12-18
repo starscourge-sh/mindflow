@@ -203,6 +203,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: '⌥↓', does: 'Move the note down, in your own order (or ⌥J)', where: 'Lists' },
   { group: 'Lists', keys: '⌥↑', does: 'Move the note up, in your own order (or ⌥K)', where: 'Lists' },
   { group: 'Lists', keys: '⇧', does: '⇧-click a row: pick it, and every row up to it', where: 'Lists' },
+  { group: 'Lists', keys: '⇧J', does: 'Pick the row and the one under it; again to pick on down, from the row you started on (⇧↓ too)', where: 'Lists' },
+  { group: 'Lists', keys: '⇧K', does: 'Pick on up, or take back the last row picked going down (⇧↑ too)', where: 'Lists' },
   { group: 'Lists', keys: 'Esc', does: 'Clear the selection', where: 'Lists' },
   { group: 'Lists', keys: '⌘A', does: 'Select every row on show, and say how many', where: 'Lists' },
   { group: 'Lists', keys: '⌫', does: 'Move the picked rows, or the one you are pointing at or have highlighted, to the Bin at once (Delete and ⌘⌫ too); ⌘Z brings them back. In the Bin it asks, then deletes for good', where: 'Lists' },

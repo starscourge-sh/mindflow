@@ -5,7 +5,7 @@ import { chime } from './sound'
 export type Picking = {
   /** A row clicked: ⌘ and ⇧ pick and say true; a plain click lets the picked ones go and says false, so the row opens. */
   click: (event: { metaKey: boolean; shiftKey: boolean; altKey: boolean }, id: string) => boolean
-  /** ⇧↑ or ⇧↓: from the anchor (or the row the cursor left) to the row it reached. */
+  /** ⇧↑ ⇧↓ or ⇧K ⇧J: from the anchor (or the row the cursor left) to the row it reached. */
   extend: (from: string | undefined, to: string) => void
   /** x, or a menu's "Select": one row in or out, the anchor moved to it. */
   toggle: (id: string) => void
@@ -26,6 +26,8 @@ export function usePicking(order: string[] | (() => string[]), chosen: string[],
   // Where a run starts, and what was picked before the run, which it never takes away.
   const anchor = useRef<string | null>(null)
   const base = useRef<string[]>([])
+  // The row the last run reached: a key run goes on from it, and from anywhere else starts again.
+  const end = useRef<string | null>(null)
   const span = (a: string, b: string): string[] => {
     const { read, can } = now.current
     const order = read()
@@ -46,10 +48,16 @@ export function usePicking(order: string[] | (() => string[]), chosen: string[],
   const run = (from: string | undefined, to: string): void => {
     const { read, chosen, setChosen } = now.current
     const order = read()
-    if (!anchor.current || !order.includes(anchor.current)) {
+    // The keys moved on since the run's last step (plain J, a click), or its picks were let go (Esc): the run starts
+    // again from the row the cursor is on, on top of what is picked, as Finder's ⇧↓ does from the row last picked.
+    if (from && order.includes(from) && (from !== end.current || (now.current.can(from) && !chosen.includes(from)))) {
+      anchor.current = from
+      base.current = chosen
+    } else if (!anchor.current || !order.includes(anchor.current)) {
       anchor.current = from && order.includes(from) ? from : to
       base.current = chosen
     }
+    end.current = to
     const next = [...new Set([...base.current, ...span(anchor.current, to)])]
     chime(next.length >= chosen.length ? 'on' : 'off')
     setChosen(next)

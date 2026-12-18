@@ -442,6 +442,25 @@ try {
       await press(r3); await h.waitForTimeout(700)
       s = await state()
       check('Modifiers: a plain click after a pick lets the picked go and opens the one clicked', same(s.open, [r3]) && !s.picked.length && calm(s), JSON.stringify(s))
+      // The same run by keys (the owner, 19 Dec: "would be cool if shift+j or k selected too"): from the open row, ⇧J ⇧J
+      // picks it and the two under it, ⇧K takes the last back; ⌫ puts exactly those two in the Bin, ⌘Z brings both
+      // back, and Esc lets a keyed pick go (lib/pick-range.ts, ui.tsx `pickStep`).
+      await press(r0); await h.waitForTimeout(600)
+      await h.keyboard.press('Escape'); await h.waitForTimeout(250)
+      for (const key of ['Shift+J', 'Shift+J', 'Shift+K']) (await h.keyboard.press(key), await h.waitForTimeout(250))
+      s = await state()
+      check('Keys: ⇧J ⇧J ⇧K picks the open row and the one under it, no more', same(s.picked, [r0, r1]) && calm(s), JSON.stringify(s))
+      await h.keyboard.press('Backspace'); await h.waitForTimeout(900)
+      const left = (await readAt(h, IN, '[data-row][data-id][data-type="capture"]')).rows
+      check('Keys: ⌫ puts exactly the two picked in the Bin', !left.includes(r0) && !left.includes(r1) && left.includes(r2) && left.includes(r3), left.slice(0, 4).join(', '))
+      await h.keyboard.press('Meta+z'); await h.waitForTimeout(1100)
+      const back = (await readAt(h, IN, '[data-row][data-id][data-type="capture"]')).rows
+      check('Keys: ⌘Z brings both back', back.includes(r0) && back.includes(r1), back.slice(0, 4).join(', '))
+      await h.keyboard.press('Shift+J'); await h.waitForTimeout(250)
+      const keyed = (await state()).picked.length
+      await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+      s = await state()
+      check('Keys: Esc lets a keyed pick go', keyed === 2 && !s.picked.length && calm(s), JSON.stringify({ keyed, ...s }))
       await press(r0, ['Alt']); await h.waitForTimeout(1200)
       s = await state()
       check('Modifiers: ⌥-click opens it to the side, one pane more, nothing picked, no window', s.panes === base.panes + 1 && !s.picked.length && !s.over && calm(s), JSON.stringify(s))

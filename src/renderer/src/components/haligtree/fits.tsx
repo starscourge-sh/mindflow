@@ -10,11 +10,12 @@ import { hoursSaid } from '@/lib/day-plan'
 import { moveToBin } from '@/lib/to-bin'
 import { Chips } from './display'
 import { RowMenu, copy, type RowItem } from './row-menu'
-import { Kbd, Rolling, Tags, Tip, listEnd, toast, quietly } from './ui'
+import { Kbd, Rolling, Tags, Tip, listEnd, pickStep, toast, quietly } from './ui'
 import { LengthChip, completeTask, startOn, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, SpentTip, useTaskTime } from './task-time'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
+import { usePicking } from '@/lib/pick-range'
 import { QUADS, byMatrix } from './matrix-view'
 import { quadrantOf } from '../../../../main/task-words'
 import { num, startOfDay } from '../../../../main/dates'
@@ -113,7 +114,9 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
       quietly(() => void haligtree.saveTask(task.id, { estimate: was }))
     })
   }
-  const toggle = (id: string): void => setPicked((ids) => (chime(ids.includes(id) ? 'off' : 'on'), ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id]))
+  // ⌘-click, ⇧-click, x and ⇧J ⇧K (⇧↓ ⇧↑) pick as every list does (lib/pick-range.ts).
+  const picking = usePicking(rows.map((task) => task.id), live, setPicked)
+  const toggle = picking.toggle
   const chosen = (): Task[] => (live.length ? rows.filter((task) => live.includes(task.id)) : rows[at] ? [rows[at]] : [])
   const toBin = (): void => void moveToBin(chosen().map((task) => ({ type: 'task', id: task.id, status: task.status }))).then((n) => n && setPicked([]))
   const copyThem = (): void => {
@@ -153,6 +156,11 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
     const index = choices.indexOf(minutes)
     if (event.key === 'Escape') live.length ? (chime('off'), setPicked([])) : close()
     else if (plain && listEnd(event)) setAt(listEnd(event) === 'last' ? Math.max(0, rows.length - 1) : 0)
+    else if (pickStep(event) && rows.length) {
+      const to = Math.max(0, Math.min(rows.length - 1, at + pickStep(event)))
+      setAt(to)
+      picking.extend(task?.id, rows[to].id)
+    }
     else if (plain && (event.key === 'ArrowDown' || event.key === 'j')) setAt((n) => Math.min(n + 1, rows.length - 1))
     else if (plain && (event.key === 'ArrowUp' || event.key === 'k')) setAt((n) => Math.max(n - 1, 0))
     else if (plain && event.key === 'ArrowRight' && index < choices.length - 1) (chime('tap'), pickLength(choices[index + 1]))
@@ -183,7 +191,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
         <RowMenu items={() => menuOf(task)}>
           <div role="button" tabIndex={-1} data-fit-row={task.id} data-fit-at={here || undefined} data-picked={live.includes(task.id) || undefined} data-run={runAt(list, place, (one) => live.includes(one.id))}
             onMouseMove={(event) => realMove(event) && index !== at && setAt(index)}
-            onClick={(event) => ((event.shiftKey || event.metaKey) && !event.altKey ? toggle(task.id) : begin(task))}
+            onClick={(event) => (picking.click(event, task.id) || begin(task))}
             className={`group/fit flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 ${live.includes(task.id) ? PICKED : here ? 'bg-accent' : ''}`}>
             {/* Its marks on its name's first line, which may take two; the three of them centred with the rest of the row as one
                 (design language, Lists and rows). */}

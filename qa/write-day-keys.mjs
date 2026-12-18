@@ -36,6 +36,26 @@ try {
   const list = await order()
   check('↵ after ⌥↑ ⌥↑ makes the task two places up, above "Kappa one"', at(list, 'Kappa three') >= 0 && at(list, 'Kappa three') < at(list, 'Kappa one') && at(list, 'Kappa one') < at(list, 'Kappa two'), list.filter((one) => one.includes('Kappa')).join(' | '))
   await h.keyboard.press('Escape'); await wait(300)
+  // Then a run picked on the keys (the owner, 19 Dec: "would be cool if shift+j or k selected too ... from notes to tasks"):
+  // g g to the first task, ⇧J ⇧J ⇧K picks it and the one under it; ⌫ puts exactly those two in the Bin, ⌘Z brings
+  // both back, and Esc lets a keyed pick go.
+  const rows = () => h.evaluate(() => [...document.querySelectorAll('[data-page] [data-row][data-id]')].filter((one) => one.getBoundingClientRect().height > 0)
+    .map((one) => ({ id: one.dataset.id, picked: one.hasAttribute('data-picked') })))
+  const open = async () => new Set((await v('tasks')).filter((one) => one.status === 'open').map((one) => one.id))
+  for (const key of ['g', 'g', 'Shift+J', 'Shift+J', 'Shift+K']) (await h.keyboard.press(key), await wait(250))
+  const drawn = await rows()
+  const picked = drawn.filter((one) => one.picked).map((one) => one.id)
+  check('⇧J ⇧J ⇧K picks the first task and the one under it, no more', picked.length === 2 && picked[0] === drawn[0]?.id && picked[1] === drawn[1]?.id, JSON.stringify(drawn.slice(0, 4)))
+  await h.keyboard.press('Backspace'); await wait(900)
+  const gone = await open()
+  check('⌫ puts exactly the two picked in the Bin', picked.length === 2 && picked.every((id) => !gone.has(id)) && !!drawn[2] && gone.has(drawn[2].id), JSON.stringify(picked))
+  await h.keyboard.press('Meta+z'); await wait(1100)
+  const again = await open()
+  check('⌘Z brings both back', picked.length === 2 && picked.every((id) => again.has(id)), JSON.stringify(picked))
+  await h.keyboard.press('Shift+J'); await wait(250)
+  const keyed = (await rows()).filter((one) => one.picked).length
+  await h.keyboard.press('Escape'); await wait(300)
+  check('Esc lets a keyed pick go', keyed === 2 && !(await rows()).some((one) => one.picked), `${keyed} picked before Esc`)
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)

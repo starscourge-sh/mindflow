@@ -111,6 +111,8 @@ export type RoundRows = {
   picked: (one: Kept) => boolean
   /** ⌘ and ⇧ pick, and say true; a plain click lets the picked ones go and says false, so the row opens. */
   click: (event: React.MouseEvent, one: Kept) => boolean
+  /** ⇧↑ ⇧↓ (⇧K ⇧J) walking the rows by id: the run grows or shrinks to the row reached, as ⇧-click picks it. */
+  extend?: (from: string | undefined, to: string) => void
   /** Searching: only what matches stands, its folders open on it. */
   query: string
   /** The rows drawn under folders now, top to bottom, for a run picked across them. */
@@ -165,6 +167,10 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
     things, drawn, query,
     picked: (one) => several.picked({ type: one.tier, id: one.id }),
     click: (event, one) => several.click(event, { type: one.tier, id: one.id }),
+    extend: (from, to) => {
+      const [a, b] = [from ? byId.get(from) : undefined, byId.get(to)]
+      if (b) several.extend(a && { type: a.tier, id: a.id }, { type: b.tier, id: b.id })
+    },
     entry: (one, open) => keptEntry(one, () => several.menu({ type: one.tier, id: one.id }) ?? noteMenu([one], { open, shown: inView.has(one.id), keep: placeLines([{ type: kindOfKept(one), id: one.id }], homes, folders),
       pick: { picked: several.picked({ type: one.tier, id: one.id }), all: false, toggle: () => several.toggle({ type: one.tier, id: one.id }), selectAll: several.selectAll, clear: several.clear } }), inView.has(one.id)),
     ...(writing && { grouped: folding.grouped, folds: folding.marks, top: { rows: folding.rows, folds: folding.folds } })

@@ -29,7 +29,7 @@ import { useFilters } from './page-looks'
 import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves'
 import { deckTitle, madeDeck, sayDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
-import { Empty, Tip, guarded, toast, typing } from './ui'
+import { Empty, Tip, guarded, pickStep, toast, typing } from './ui'
 import { Example } from './example'
 import { EXAMPLE, exampleCard } from '@/lib/examples'
 import { Input } from '@/components/ui/input'
@@ -511,7 +511,8 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const island = useIslands('cards', !!grouping)
   const { groups: drawn, islands } = island(groups, query)
   const shown = useMemo(() => drawn.flatMap(([, one]) => one), [drawn])
-  const pickables = useMemo(() => ordered.map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), [ordered])
+  // In the order the cards are drawn, group by group, so a run picked with ⇧-click or ⇧J is the cards between on screen.
+  const pickables = useMemo(() => groups.flatMap(([, one]) => one).map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), [groups])
   const several = usePickMixed(pickables, { here })
   // Read only while some are picked; each card asked in one step (pick-mixed.tsx keeps them by key).
   const picked = several.count ? ordered.filter((card) => several.picked({ type: 'nugget', id: card.id })) : []
@@ -613,7 +614,18 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         const nearest = way > 0 ? Math.min(...row.map(({ box }) => box.top)) : Math.max(...row.map(({ box }) => box.top))
         return row.filter(({ box }) => box.top === nearest).sort((a, b) => Math.abs(a.box.left - from.left) - Math.abs(b.box.left - from.left))[0].n
       }
-      const key = event.key
+      // ⇧J and ⇧K (⇧↓ ⇧↑ in the list) walk as J and K do, picking the cards they pass.
+      const picks = pickStep(event)
+      const key = picks ? (picks > 0 ? 'j' : 'k') : event.key
+      if (picks) {
+        const to = Math.max(0, Math.min(items.length - 1, at < 0 ? 0 : at + picks))
+        const said = (one: HTMLElement | undefined): { type: string; id: string } | undefined => {
+          const [type, id] = one?.dataset.pick?.split(':') ?? []
+          return type && id ? { type, id } : undefined
+        }
+        const next = said(items[to])
+        if (next) several.extend(said(items[at]), next)
+      }
       // G to the last card, g g to the first, as every list does (ui.tsx useListKeys).
       const afterG = lastKey.current === 'g'
       lastKey.current = key === 'g' && !afterG ? 'g' : ''

@@ -18,7 +18,7 @@ import { useOpened } from '@/lib/nav'
 import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
-import { Page, Pressed, Rolling, Tip, listEnd, toast, typing } from './ui'
+import { Page, Pressed, Rolling, Tip, listEnd, pickStep, toast, typing } from './ui'
 import { TaskDetail, TaskLine, carried as carriedTimes, completeTask, taskMenu, useTaskNow } from './tasks-view'
 import { ListChecks, RotateCw } from 'lucide-react'
 import { num } from '../../../../main/dates'
@@ -213,13 +213,18 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
   // Split, only the pane in front answers keys.
   const here = useHere()
   // ⌘A, ⇧- or ⌘-click pick several, to do, move or bin together, as in every task list.
-  const several = useTaskPick(example ? [] : live, chosen ? live.indexOf(chosen) : -1, { here, off: example })
+  // In the order J walks them: down the left boxes, then down the right, so a run picked with ⇧J or ⇧-click is the
+  // cards between, never a card from a box beside.
+  const walked = [...boxes[0], ...boxes[2], ...boxes[1], ...boxes[3]]
+  const several = useTaskPick(example ? [] : walked, chosen ? walked.indexOf(chosen) : -1, { here, off: example })
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
       if (typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || example) return
       if (event.altKey && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-      const key = event.key
+      // ⇧J and ⇧K (⇧↓ ⇧↑) walk as J and K do, picking the cards they pass.
+      const picks = pickStep(event)
+      const key = picks ? (picks > 0 ? 'j' : 'k') : event.key
       const take = (run: () => void): void => (event.preventDefault(), run())
       // The push asked for: ↵ takes a week, Esc keeps it where it was.
       if (pushing && key === 'Escape') return take(() => push(null))
@@ -253,11 +258,12 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
       if (key === 'j' || key === 'ArrowDown' || key === 'k' || key === 'ArrowUp') {
         const down = key === 'j' || key === 'ArrowDown'
         const to = row + (down ? 1 : -1)
-        if (to >= 0 && to < column.length) return take(() => setAt({ q: at.q, id: column[to].id }))
+        const reach = (q: number, id: string | null): void => (setAt({ q, id }), void (picks && id && several.extend(chosen?.id, id)))
+        if (to >= 0 && to < column.length) return take(() => reach(at.q, column[to].id))
         const q = at.q + (down ? 2 : -2)
         if (q < 0 || q > 3) return take(() => chime('nope'))
         const list = boxes[q]
-        return take(() => setAt({ q, id: (down ? list[0] : list[list.length - 1])?.id ?? null }))
+        return take(() => reach(q, (down ? list[0] : list[list.length - 1])?.id ?? null))
       }
       if (!chosen) return
       if (/^[1-4]$/.test(key)) return take(() => send(chosen, QUADS[Number(key) - 1].id))

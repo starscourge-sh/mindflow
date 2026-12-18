@@ -25,6 +25,7 @@ import { IslandBox, useFold } from './islands'
 import { taskName } from '@/lib/tasks'
 import { PICKED } from './row-shape'
 import { runAt, type Run } from '@/lib/picked-run'
+import { usePicking } from '@/lib/pick-range'
 import { listInFront, useListScope } from '@/lib/list-front'
 import { Example } from './example'
 import { exampleQueue } from '@/lib/examples'
@@ -174,9 +175,10 @@ export function QueueView(): React.JSX.Element {
   // Up next, the first 50 and the rest a press away: hundreds of rows drawn at once made scrolling stall (300ms frames at 500).
   const nextFold = useFold('queue:next', { total: queue.length })
   const nextShown = nextFold.whole ? queue : queue.slice(0, 50)
-  const [cursor, setCursor] = useListKeys(nextShown.length, { onOpen: (index) => play(queue, index) })
+  // ⌘-click, ⇧-click, ⇧↓ ⇧↑ and ⇧J ⇧K pick as every list does (lib/pick-range.ts).
+  const picking = usePicking(ids, live, setChosen)
+  const [cursor, setCursor] = useListKeys(nextShown.length, { onOpen: (index) => play(queue, index), onExtend: (from, to) => picking.extend(nextShown[from]?.id, nextShown[to].id) })
   const here = useHere()
-  const anchor = useRef<string | null>(null)
   const takeOut = (list: string[]): void => void dequeue(rowsOf(list)).then(() => setChosen([]))
   const markRead = (list: string[]): void => void finishAll(rowsOf(list)).then(() => setChosen([]))
   // Up next emptied at once, as Read's "Clear all" does: every row the search leaves, the notes where they are, one Undo (and ⌘Z).
@@ -234,7 +236,7 @@ export function QueueView(): React.JSX.Element {
   })
   const now = useRef({ ids, cursor, live, readLive })
   now.current = { ids, cursor, live, readLive }
-  const toggle = (id: string): void => setChosen((was) => (chime(was.includes(id) ? 'off' : 'on'), was.includes(id) ? was.filter((one) => one !== id) : [...was, id]))
+  const toggle = picking.toggle
   const clear = (): void => (chime('off'), setChosen([]))
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -256,15 +258,7 @@ export function QueueView(): React.JSX.Element {
     onPickClick: (event) => {
       if (event.altKey || (!event.metaKey && !event.shiftKey)) return false
       setCursor(at)
-      if (event.metaKey) (toggle(row.id), (anchor.current = row.id))
-      else {
-        // A run from the last one picked to this one, added to what is picked.
-        const from = Math.max(0, ids.indexOf(anchor.current ?? live[live.length - 1] ?? row.id))
-        const run = ids.slice(Math.min(from, at), Math.max(from, at) + 1)
-        chime('on')
-        setChosen((was) => [...new Set([...was, ...run])])
-      }
-      return true
+      return picking.click(event, row.id)
     },
     // Among several picked, the row's menu (`upNextMenu`) acts on all of them; the same picking lines either way.
     these: live.includes(row.id) && live.length > 1 ? rowsOf(live) : null,

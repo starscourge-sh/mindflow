@@ -51,7 +51,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
-import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
+import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, pickStep, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
 import { useNoteLocked } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -116,7 +116,7 @@ const ROWS = new WeakMap<Item, { minute: number; at: string; entry: Entry }>()
  * ribbon beside it being the way about. What the bar and the "Writing ⋯" head offered is one right-click on the whole panel
  * (`menu`, the list's own), its search shown only once asked for there (the owner, 16 Dec: "with context menu consolidated").
  */
-function SideShell({ search, waiting, children, menu, onExtend, onLeaveSearch }: React.ComponentProps<typeof Page> & { menu: RowItem[]; /** ⇧↑ ⇧↓: the row left and the row reached. */ onExtend?: (from: string | undefined, to: string) => void; /** The search field left, empty: put away. */ onLeaveSearch?: () => void }): React.JSX.Element {
+function SideShell({ search, waiting, children, menu, onExtend, onLeaveSearch }: React.ComponentProps<typeof Page> & { menu: RowItem[]; /** ⇧↑ ⇧↓ (⇧K ⇧J): the row left and the row reached. */ onExtend?: (from: string | undefined, to: string) => void; /** The search field left, empty: put away. */ onLeaveSearch?: () => void }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   // Asked for, the search has the caret at once, and the list glides up to it: asked for from far down, it opened out of sight and the words typed went nowhere.
   useEffect(() => void (search && focusField(() => box.current?.querySelector('[data-list-search] input'))), [!!search]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,7 +124,8 @@ function SideShell({ search, waiting, children, menu, onExtend, onLeaveSearch }:
   const walk = (event: React.KeyboardEvent): void => {
     if (event.metaKey || event.ctrlKey || event.altKey || typing()) return
     const end = listEnd(event)
-    const by = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0
+    const picks = pickStep(event.nativeEvent)
+    const by = picks || (event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0)
     if (!by && !end) return
     const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button[data-folder-open], button[data-row][data-id]')]
     const from = rows.indexOf(document.activeElement as HTMLElement)
@@ -133,7 +134,7 @@ function SideShell({ search, waiting, children, menu, onExtend, onLeaveSearch }:
     event.preventDefault()
     next.focus({ preventScroll: true })
     showRow(next, true)
-    if (event.shiftKey && by && next.dataset.id) onExtend?.(rows[from]?.dataset.id, next.dataset.id)
+    if (picks && next.dataset.id) onExtend?.(rows[from]?.dataset.id, next.dataset.id)
   }
   return (
     <RowMenu list items={menu}>

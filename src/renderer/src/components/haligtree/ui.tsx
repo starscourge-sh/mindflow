@@ -1083,13 +1083,23 @@ export function useScrollEnds(target: HTMLElement | null | React.RefObject<HTMLE
   }, [target]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/**
+ * ⇧J and ⇧K, as ⇧↓ and ⇧↑ (Finder, Mail): a step down (1) or up (-1) that picks the row reached too, growing or
+ * shrinking the run from where it started (lib/pick-range.ts). 0 for any other key. Every list that picks reads it here.
+ */
+export const pickStep = (event: KeyboardEvent): 1 | -1 | 0 => {
+  if (!event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return 0
+  const key = event.key.toLowerCase()
+  return key === 'arrowdown' || key === 'j' ? 1 : key === 'arrowup' || key === 'k' ? -1 : 0
+}
+
 export function useListKeys(count: number, { onOpen, onEscape, enabled = true, opened = -1, onExtend, across = 1, upDown }: {
   onOpen?: (index: number) => void
   /** Where ↑ and ↓ go from a row, where lines are not all `across` long (a grid cut into months): by `across` otherwise. */
   upDown?: (at: number, by: 1 | -1) => number
   /** Rows side by side on a line (a two-column page): ↑ ↓ go to the one above or under, ← → to the one beside. */
   across?: number
-  /** ⇧↑ or ⇧↓: the cursor moved from one row to the next, for picking a run (lib/pick-range.ts). */
+  /** ⇧↑ ⇧↓ (⇧K ⇧J): the cursor moved from one row to the next, for picking a run (lib/pick-range.ts). */
   onExtend?: (from: number, to: number) => void
   onEscape?: () => void
   enabled?: boolean
@@ -1149,8 +1159,8 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
         if (!inBox && held instanceof HTMLButtonElement && !held.closest('[data-row], [data-cursor]')) held.blur()
       }
       if (event.metaKey || event.altKey) return
-      const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-      if (by && event.shiftKey && !chord && !inBox && onExtend && count) {
+      const by = pickStep(event)
+      if (by && !inBox && onExtend && count) {
         const to = at < 0 ? 0 : Math.max(0, Math.min(count - 1, at + by))
         move(to)
         return onExtend(at < 0 ? to : at, to)
