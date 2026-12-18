@@ -17,7 +17,7 @@ import { useHere } from '@/lib/split'
 import { yourOrder } from '@/lib/tasks'
 import { BoardCard, CARD_REST, LaneBox, landTicker } from './board-view'
 import { Overlay, SETTLE } from './sortable'
-import { Hand, RoomIn, offWindow, titleOf } from './carry'
+import { Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
 import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
 import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow } from './tasks-view'
@@ -168,7 +168,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const collide: CollisionDetection = (args) => {
     if (offWindow()) return (lastOver.current = null), []
     if (moved.current) return lastOver.current === null ? [] : [{ id: lastOver.current }]
-    const found = closestCorners(args)
+    const found = byHand(closestCorners)(args)
     lastOver.current = found[0]?.id ?? null
     return found
   }

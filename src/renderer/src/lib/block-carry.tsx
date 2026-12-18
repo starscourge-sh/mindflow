@@ -4,7 +4,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { NodeSelection, type Transaction } from '@tiptap/pm/state'
 import { Fragment, type Node as Block } from '@tiptap/pm/model'
 import { Bookmark, Code, Columns2, Heading, Image, List, ListOrdered, ListTodo, Minus, Quote, Table, Type } from 'lucide-react'
-import { CardAt, CarriedCard, CarriedCount, CarriedSelf, DropLine, OUT, RoomAt, SELF_LIFT, clearWay, makeWay, rester, restBox, roomWait, sideOf, slidePiece, piecesMoving, swallowClick, swallowRelease, type Self, type Spot } from '@/components/haligtree/carry'
+import { CardAt, CarriedCard, CarriedCount, CarriedSelf, DropLine, OUT, RoomAt, SEE, SELF_LIFT, clearWay, makeWay, rester, restBox, roomWait, sideOf, slidePiece, piecesMoving, swallowClick, swallowRelease, type Self, type Spot } from '@/components/haligtree/carry'
 import { LISTS, MOST, blocksOf as standAlone, columnFor, dropBeside, moveBlocks, placeBlocks, takeOut, type Beside } from '@/extensions/columns'
 import { ITEMS, pickBetween } from '@/extensions/picked-blocks'
 import { NodeRangeSelection } from '@tiptap/extension-node-range'
@@ -563,11 +563,14 @@ function handAt(one: Held): { left: number; top: number } | null {
   return { left: one.x - self.dx, top: Math.max(top, one.reach) }
 }
 /**
- * The height a place is read at: the pointer's; for a picture in hand as itself, its own top edge, where its top will
- * stand once let go. Read at the pointer, a painting held by its middle landed with its top where the pointer was and
- * dropped half its height on letting go; read at its edge, it is set down where it is held, as a sticker is.
+ * The height a place is read at: the pointer's, wherever the thing in hand was taken by. Read at a picture's own top
+ * edge (as it once was, so a painting held by its middle would not land with its top at the pointer and drop half its
+ * height), a picture taken near its foot aimed far above the hand, over its own empty place, and no line and no "Side
+ * by side" ever showed (the owner, 18 Dec: "if i drag the image from the bottom...nothing?"). That drop stays solved
+ * at the set-down instead (`land`, `Standing.shown`): the note scrolls so the picture's new top is where the line or
+ * room showed it, and it glides there from where it was held.
  */
-const aimY = (one: Held): number => handAt(one)?.top ?? one.y
+const aimY = (one: Held): number => one.y
 
 /**
  * The thin line for a place between blocks, as they rest (`gapLine`), as wide as what holds them (the note's column, a
@@ -1041,7 +1044,7 @@ function dispatchFollowing(view: EditorView, tr: Transaction, range: [number, nu
  * there. Read as a FLIP: where each stood, where each now stands, and each drawn back to where it was, then let go.
  */
 type Spot2 = { left: number; top: number }
-type Standing = { /** What stands in the page outside its blocks, and its top from the page's. */ extras: Map<HTMLElement, number>; from: Spot2 | null; at: { x: number; y: number }; blocks: Map<Block, Spot2>; byWords: Map<string, Spot2[]>; /** In hand as itself (a picture taken by its body): its middle and how wide it was drawn, so it lands from exactly there. */ hand: { x: number; y: number; width: number; top: number; bounds: HTMLElement | null } | null; /** The page's top on screen as it was let go: each block glides from where it was seen, wherever the page now is. */ page: number }
+type Standing = { /** What stands in the page outside its blocks, and its top from the page's. */ extras: Map<HTMLElement, number>; from: Spot2 | null; at: { x: number; y: number }; blocks: Map<Block, Spot2>; byWords: Map<string, Spot2[]>; /** In hand as itself (a picture taken by its body): its middle and how wide it was drawn, so it lands from exactly there. */ hand: { x: number; y: number; width: number; top: number; bounds: HTMLElement | null } | null; /** Where the drop said it would land, its top on screen (the room's, or the block it goes beside): set down there. */ shown: number | null; /** The page's top on screen as it was let go: each block glides from where it was seen, wherever the page now is. */ page: number }
 
 /**
  * What a block holds, as a name to find it by after the move: the same block may come back from the move as a new
@@ -1085,9 +1088,11 @@ function standing(one: Held, dropped: boolean): Standing {
   const at = handAt(one)
   // Drawn risen about its middle, so its top in hand is a little above where it is held from.
   const hand = self && at ? { x: at.left + self.width / 2, y: at.top + self.height / 2, width: self.width * SELF_LIFT, top: at.top - (self.height * (SELF_LIFT - 1)) / 2, bounds: one.bounds } : null
+  // (In hand as itself, between blocks the thin line marks it, halfway across the gap; beside a block, that block's top.)
+  const shown = one.aim?.kind === 'beside' ? one.aim.box.top : one.line ? one.line.top : one.room && !one.room.own ? one.room.top : null
   const extras = new Map<HTMLElement, number>()
   if (dropped) for (const el of one.view.dom.children) if (el instanceof HTMLElement && el.getAttribute('contenteditable') === 'false' && el.getClientRects().length) extras.set(el, el.getBoundingClientRect().top - page.top)
-  return { extras, from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks, byWords, hand, page: page.top }
+  return { extras, from: card ? { left: card.left, top: card.top } : null, at: { x: one.x, y: one.y }, blocks, byWords, hand, shown, page: page.top }
 }
 
 function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [number, number] | null, home: HTMLElement[]): void {
@@ -1114,24 +1119,26 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
   const anywhere = !very.length && nodes && range ? find((node) => kept.includes(node), null) : []
   const landed = very.length || !nodes ? very : anywhere.length ? anywhere : range ? very : find((node) => nodes.some((one) => one.eq(node)))
   const moves: Animation[] = []
-  // In hand as itself, it is set down where it was held: the note scrolls under it so its new place's top is where its
-  // top was in hand, and everything is read on screen from there. Out of its column the row it left shrank by its
-  // height, and the picture landed 600px above the hand, the page jumping under it (the lead's run, 17 Dec).
-  // Put back (Esc, nowhere), it glides home and the note stays where it is.
+  // In hand as itself, it is set down where the drop said: the note scrolls under it so its new place's top is where
+  // the room (or the block it goes beside) stood as it was let go, and everything is read on screen from there. Out of
+  // its column the row it left shrank by its height, and the picture landed 600px above the hand, the page jumping
+  // under it (the lead's run, 17 Dec). (Matched to its top in hand instead, a picture taken near its foot scrolled the
+  // note by most of its height as it landed.) Put back (Esc, nowhere), it glides home and the note stays where it is.
   const setDown = nodes && first.hand && landed.length === 1 ? first.hand : null
-  if (setDown?.bounds && landed[0].isConnected) setDown.bounds.scrollTop += landed[0].getBoundingClientRect().top - setDown.top
+  if (setDown?.bounds && landed[0].isConnected) setDown.bounds.scrollTop += landed[0].getBoundingClientRect().top - (first.shown ?? setDown.top)
   const page = view.dom.getBoundingClientRect()
   const seen = (top: number, bottom: number): boolean => bottom > 0 && top < window.innerHeight
-  const glide = (el: HTMLElement, dx: number, dy: number, curve: string, scale = 1): void => {
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && scale === 1) return
+  const glide = (el: HTMLElement, dx: number, dy: number, curve: string, scale = 1, see = 1): void => {
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && scale === 1 && see === 1) return
     // Nothing is left on it once it has landed: no fill, so its own size and place are all it has again.
-    moves.push(el.animate([{ translate: `${dx}px ${dy}px`, scale: String(scale) }, { translate: '0 0', scale: '1' }], { duration, easing: curve }))
+    moves.push(el.animate([{ translate: `${dx}px ${dy}px`, scale: String(scale), opacity: see }, { translate: '0 0', scale: '1', opacity: 1 }], { duration, easing: curve }))
   }
   const lead = landed[0]?.getBoundingClientRect()
   if (lead && first.hand && landed.length === 1 && lead.width) {
     // In hand as itself: it goes on from exactly where and how large it was held, middle to middle, and settles to its
     // own size in its own place, as a sticker set down does.
-    glide(landed[0], first.hand.x - (lead.left + lead.width / 2), first.hand.y - (lead.top + lead.height / 2), easing, first.hand.width / lead.width)
+    // See-through in hand (carry.tsx SEE), it comes back solid as it settles, never at once.
+    glide(landed[0], first.hand.x - (lead.left + lead.width / 2), first.hand.y - (lead.top + lead.height / 2), easing, first.hand.width / lead.width, SEE)
   } else if (lead) {
     // From the card's corner; carried by the browser's drag, from its middle under the pointer.
     const from = first.from ?? { left: first.at.x - lead.width / 2, top: first.at.y - lead.height / 2 }
@@ -1216,7 +1223,7 @@ function draw(): void {
       {room && <RoomAt at={room} how={aim?.kind === 'line' ? `block:${aim.at}` : 'own'} place={aim?.kind === 'line' ? one.place : 'own'} now={one.scrolled} />}
       {/* Beside a block: the line stands up at the seam its new column will open at, the height of the block. */}
       {side && !side.refused && (
-        <DropLine fixed upright how={`beside:${side.beside.side}`} style={{ top: side.box.top, height: side.box.height, left: side.beside.side === 'left' ? side.box.left - 10 : side.box.left + side.box.width + 8, animation: one.nodes[0]?.type.name === 'column' ? undefined : roomWait() }} />
+        <DropLine fixed upright how={`beside:${side.beside.side}`} style={{ top: side.box.top, height: side.box.height, left: side.beside.side === 'left' ? side.box.left - 10 : side.box.left + side.box.width + 8, animation: one.nodes[0]?.type.name === 'column' ? undefined : roomWait(), ...(one.self ? { zIndex: 81 } : {}) }} />
       )}
     </>
   )

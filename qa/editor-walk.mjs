@@ -1386,13 +1386,17 @@ async function slash2Safe() { await wait(200) }
  *   - nothing of the page has moved since the picture was taken: no block, no caption sliding into its empty place
  *     (fault 1), no band as tall as the painting at home or where it is aimed (fault 2), nothing slid onto the row's
  *     other column (fault 4);
- *   - the one line, where the picture's top would land, crosses no line of words (fault 3);
- *   - what is in hand is the picture the note shows, at the size it stands at, opaque, and the Mac's own drag has not
+ *   - the one line, where the hand is, crosses no line of words (fault 3);
+ *   - what is in hand is the picture the note shows, at the size it stands at, see-through enough that the line and the
+ *     words under it read (the owner, 18 Dec: "make things a little more see through"), and the Mac's own drag has not
  *     begun (faults 5 and 6: main's `drag-out` is a recorder here, as a test never begins the Mac's drag);
  *   - the picture in hand never stands above the top of the note's words, over its title (fault 7);
  *   - Vim's pill (“Insert”) has stood down (fault 9);
- * and once let go: the picture is set down where it was held, its top where its top was in hand, gliding (fault 8),
+ * and once let go: the picture is set down from where it was held, gliding, its top where the line was (fault 8),
  * nothing left on it or the page, Vim's pill back and on no words.
+ * Then taken again near its foot and carried beside the last paragraph: the place follows the hand, not the picture's
+ * top (the owner, 18 Dec: "if i drag the image from the bottom...nothing?"), so the upright line and “Side by side”
+ * show, and letting go makes the row.
  * Then the same places are read once more for a drag the app does not draw, the Mac's own once the picture has left
  * the window and is brought back in: the `dragover` the page would hear, every 50 ms while the pointer rests, made up
  * here as qa/archive/block-carry.mjs `hear` made them (the Mac's drag cannot run off screen). There the blocks make way
@@ -1480,7 +1484,11 @@ async function pictureCarry() {
       safe: { top: view.top + 120, bottom: view.bottom - 120 },
       line: line ? { ...box(line.getBoundingClientRect()), shown: Number(getComputedStyle(line).opacity) } : null,
       room: room ? { ...box(room.getBoundingClientRect()), own: room.hasAttribute('data-own-room'), shown: Number(getComputedStyle(room).opacity) } : null,
-      hand: hand ? { ...box(hand.getBoundingClientRect()), wide: hand.offsetWidth, tall: hand.offsetHeight, src: hand.querySelector('img')?.getAttribute('src') ?? '', shown: Number(getComputedStyle(hand).opacity) } : null,
+      // How solid it is drawn: the painting's own strength, inside its holder.
+      hand: hand ? { ...box(hand.getBoundingClientRect()), wide: hand.offsetWidth, tall: hand.offsetHeight, src: hand.querySelector('img')?.getAttribute('src') ?? '', shown: Number(getComputedStyle(hand.firstElementChild ?? hand).opacity) } : null,
+      upright: [...document.querySelectorAll('[data-drop-line^="beside:"]')].map((one) => ({ ...box(one.getBoundingClientRect()), how: one.getAttribute('data-drop-line'), shown: Number(getComputedStyle(one).opacity) }))[0] ?? null,
+      said: document.querySelector('[data-drag-label]')?.textContent.trim() ?? null,
+      lastWords: (() => { const one = [...ed.querySelectorAll(':scope > p')].find((el) => /^He wrote/.test(el.textContent)); return one ? box(one.getBoundingClientRect()) : null })(),
       picture: img ? { ...box(img.getBoundingClientRect()), wide: img.offsetWidth, tall: img.offsetHeight, hidden: look.visibility === 'hidden', src: img.getAttribute('src') ?? '', on: [look.transform, look.translate, look.scale].filter((one) => one && one !== 'none').join(' '), moving: motion(img), inColumn: !!img.closest('.mf-column'), asked: parseFloat(img.style.width) || 0 } : null,
       column: img?.closest('.mf-column') ? box(img.closest('.mf-column').getBoundingClientRect()) : null,
       pill: pill ? { ...box(pill.getBoundingClientRect()), words: pill.textContent.trim(), shown: Number(getComputedStyle(pill).opacity) } : null,
@@ -1541,12 +1549,12 @@ async function pictureCarry() {
   }
   /** Where the pointer holds the painting, below its top, as the last take found it. */
   let grip = 40
-  /** Takes the painting by itself: pressed a little below its top and moved a few pixels, as a hand does. */
-  const take = async () => {
+  /** Takes the painting by itself: pressed a little below its top (or above its foot) and moved a few pixels, as a hand does. */
+  const take = async (foot = false) => {
     const mid = await read()
     await h.mouse.move(x, (mid.safe.top + mid.safe.bottom) / 2); await wait(120)
-    const place = await bring('picture', 0.05)
-    const y = place.s.picture.top + 30
+    const place = await bring('picture', foot ? 0.95 : 0.05)
+    const y = foot ? place.s.picture.bottom - 30 : place.s.picture.top + 30
     await h.mouse.move(place.x, y); await wait(120)
     await h.mouse.down(); await wait(80)
     await h.mouse.move(place.x + 3, y + 3); await h.mouse.move(place.x + 6, y + 7); await h.mouse.move(place.x + 8, y + 10); await wait(350)
@@ -1558,13 +1566,13 @@ async function pictureCarry() {
   const still = (s) => !moving(start, s).length && !s.room && s.left.slid === start.left.slid
   const stillSays = (s) => JSON.stringify({ moved: moving(start, s).slice(0, 3), room: s.room, slid: [start.left.slid, s.left.slid] })
   /**
-   * One stop of the carry: the pointer brought in small steps to where the picture's top is at `part` of a block, the
-   * page read once it should be at rest, and again.
+   * One stop of the carry: the pointer brought in small steps to `part` of a block (the hand says the place, wherever
+   * the picture was taken by), the page read once it should be at rest, and again.
    */
   const stop = async (name, where, part, expect) => {
     const place = await bring(where, part)
     if (!place.found) return void check(`picture, ${name}: its place is on the page`, false, where)
-    await h.mouse.move(place.x, place.y + grip, { steps: 8 }); await wait(450)
+    await h.mouse.move(place.x, place.y, { steps: 8 }); await wait(450)
     const s = await read()
     await wait(300)
     const later = await read()
@@ -1575,8 +1583,8 @@ async function pictureCarry() {
     say(name, { line: later.line && Math.round(later.line.top), hand: later.hand && [Math.round(later.hand.top), later.hand.wide, later.hand.tall], over, struck: struck(later), moved: moving(start, later), pill: later.pill?.shown })
     check(`picture, ${name}: no two blocks of words are drawn on top of each other`, !over.length, over.slice(0, 3).join(' · '))
     check(`picture, ${name}: nothing of the page has moved since the picture was taken, no band drawn at home or where it is aimed`, still(s) && still(later), stillSays(later))
-    check(`picture, ${name}: the line is drawn where its top would land, and crosses no line of words`, !!later.line && later.line.shown > 0.5 && !struck(later).length, JSON.stringify({ line: later.line, struck: struck(later) }))
-    check(`picture, ${name}: in hand is the painting itself, the size it stands at in the note, opaque; the Mac's drag has not begun`, !!later.hand && Math.abs(later.hand.wide - rest.wide) <= 1 && Math.abs(later.hand.tall - rest.tall) <= 1 && later.hand.src === rest.src && later.hand.shown === 1 && gone.length === 0, JSON.stringify({ hand: later.hand, rest: [rest.wide, rest.tall], outs: gone }))
+    check(`picture, ${name}: the line is drawn where the hand is, and crosses no line of words`, !!later.line && later.line.shown > 0.5 && !struck(later).length, JSON.stringify({ line: later.line, struck: struck(later) }))
+    check(`picture, ${name}: in hand is the painting itself, the size it stands at in the note, see-through (about 0.7) so the line and the words under it read; the Mac's drag has not begun`, !!later.hand && Math.abs(later.hand.wide - rest.wide) <= 1 && Math.abs(later.hand.tall - rest.tall) <= 1 && later.hand.src === rest.src && Math.abs(later.hand.shown - 0.7) <= 0.06 && gone.length === 0, JSON.stringify({ hand: later.hand, rest: [rest.wide, rest.tall], outs: gone }))
     // Taking the picture picks it, which may put Vim back in Normal and the pill away: either way it is not seen.
     check(`picture, ${name}: Vim's pill has stood down while the picture is carried`, !later.pill || later.pill.shown < 0.05, JSON.stringify(later.pill))
     if (expect) {
@@ -1618,7 +1626,7 @@ async function pictureCarry() {
   let near = await bring('quote3', 0.5)
   await h.mouse.wheel(0, Math.round(near.y - (near.s.safe.top + near.s.safe.bottom) / 2)); await wait(450)
   near = await bring('quote3', 0.5)
-  const spot = (name, part) => ({ x, y: near.s.edTop + home[name].top + (home[name].bottom - home[name].top) * part + grip })
+  const spot = (name, part) => ({ x, y: near.s.edTop + home[name].top + (home[name].bottom - home[name].top) * part })
   const places = [spot('quote2', 0.2), spot('quote3', 0.85), spot('quote3', 0.2)]
   const frames = paintedFrames(h, 110, '.tiptap.ProseMirror.haligtree-editor')
   for (const place of places) { await h.mouse.move(place.x, place.y, { steps: 6 }); await wait(380) }
@@ -1656,21 +1664,45 @@ async function pictureCarry() {
   say('let go', { outline: s.outline, picture: s.picture, hand: foot?.hand, landing: landing.picture })
   check('picture, let go between two blocks: it stands there, out of its column, before the paragraph it was let go over; its caption stays in the column',
     /columns\(paragraph \| [^)]*\) \/ PICTURE \/ paragraph:He wrote/.test(s.outline), s.outline)
-  // Set down where it was held, as a sticker is: it glides from the hand, and its top lands near where the hand's top was.
+  // Set down from where it was held, as a sticker is: it glides from the hand, and its top lands where the line said.
   // 60 ms after letting go it is still nearer where it was held than where it lands (it stood small in a tall empty
   // panel there, the owner's last picture); it lands at the width the note gives it outside its column.
   const middle = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
   const apart = (a, b) => Math.hypot(middle(a).x - middle(b).x, middle(a).y - middle(b).y)
   const settledFrom = (hand, early, landed) => apart(landed, hand) < 10 || apart(early, hand) < apart(landed, hand)
-  check('picture, let go: it is set down from where it was held, gliding, its top landing near where its top was in hand',
-    !!foot?.hand && landing.picture.moving > 0 && settledFrom(foot.hand, landing.picture, s.picture) && Math.abs(s.picture.top - foot.hand.top) <= 24,
-    JSON.stringify({ hand: foot?.hand, landing: landing.picture, landed: s.picture }))
+  check('picture, let go: it is set down from where it was held, gliding, its top landing where the line was',
+    !!foot?.hand && !!foot.line && landing.picture.moving > 0 && settledFrom(foot.hand, landing.picture, s.picture) && Math.abs(s.picture.top - foot.line.top) <= 24,
+    JSON.stringify({ hand: foot?.hand, line: foot?.line, landing: landing.picture, landed: s.picture }))
   check('picture, let go: it stands at its own size, nothing left on it or on the page (no slide, no scale, no band)', clean(s), cleanSays(s))
   check('picture, let go: no two blocks of words are on top of each other, and its picture viewer did not open', !overlaps(s).filter((one) => !base.has(one)).length && !s.viewer, JSON.stringify({ over: overlaps(s).slice(0, 3), viewer: s.viewer }))
   check('picture, let go: Vim\'s pill is back once it has landed, on no words', pillBack(s), JSON.stringify(s.pill))
   await h.keyboard.press('Meta+z'); await wait(900)
   s = await read()
   check('picture, ⌘Z: one step puts it back in its column over its caption', s.outline === before && s.picture.inColumn && clean(s), `${s.outline} ${cleanSays(s)}`)
+
+  // 5b. An everyday user takes it near its foot and carries it beside the last paragraph, the hand on that paragraph's
+  // right end: the place follows the hand, wherever the picture was taken by. Read at the picture's top, held by its
+  // foot it aimed far above the hand, and no line and no “Side by side” ever showed (the owner, 18 Dec: "if i drag the
+  // image from the bottom...nothing?").
+  await take(true)
+  const low = await bring('after', 0.5)
+  const words = low.s.lastWords
+  if (!words) check('picture, taken near its foot: the last paragraph is on the page', false, JSON.stringify(low.s.outline))
+  else {
+    await h.mouse.move(words.right - 24, words.top + words.height / 2, { steps: 10 }); await wait(500)
+    const beside = await read()
+    if (shots) await h.screenshot({ path: `${shots}/pic-stop-beside-from-the-foot.png` })
+    say('beside, from the foot', { upright: beside.upright, said: beside.said, hand: beside.hand && [Math.round(beside.hand.top), Math.round(beside.hand.bottom)], words })
+    check('picture, taken near its foot and carried to the right end of the last paragraph: the upright line stands beside that paragraph, “Side by side” is said, and the line reads through the picture',
+      !!beside.upright && beside.upright.how === 'beside:right' && beside.upright.shown > 0.5 && Math.abs(beside.upright.top - beside.lastWords.top) <= 12 && beside.said === 'Side by side' && !!beside.hand && Math.abs(beside.hand.shown - 0.7) <= 0.06,
+      JSON.stringify({ upright: beside.upright, said: beside.said, words: beside.lastWords, hand: beside.hand }))
+    await h.mouse.up(); await wait(900)
+    s = await read()
+    check('picture, let go there: it stands side by side with that paragraph in a new row', /columns\(paragraph \| PICTURE\)/.test(s.outline) && !/paragraph:He wrote/.test(s.outline) && !s.hand && !s.upright, s.outline)
+    await h.keyboard.press('Meta+z'); await wait(900)
+    s = await read()
+    check('picture, ⌘Z: one step puts it back in its column over its caption, from the row', s.outline === before && s.picture.inColumn && clean(s), `${s.outline} ${cleanSays(s)}`)
+  }
 
   // 6. Taken again and Esc: back where it was, as it was.
   await take()

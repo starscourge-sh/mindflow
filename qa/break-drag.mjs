@@ -11,7 +11,7 @@
 // line inside the toggle, each column of the row by its own grip, the picture, the formula) is carried by its grip
 // with real mouse moves: down, thirty small moves, up. Five points along the way are read twice (as the pointer gets
 // there, in motion, and once the page has settled) and photographed. Every carry is checked for:
-//   mid-drag  what is in hand is opaque and keeps its size (taken by its body, a picture is its real size); no words
+//   mid-drag  what is in hand is see-through at the one strength (carry.tsx SEE, about 0.7) and keeps its size (taken by its body, a picture is its real size); no words
 //             drawn over other words; the drop line and the room cross no words; nothing on the page moved except to
 //             open the one room where it will land
 //   offered   the drop place is where a person would expect it (the gap aimed at; a beside-drop on the left or right
@@ -309,7 +309,7 @@ function installer() {
       const pic = document.querySelector('[data-carried-picture]')
       const handEl = card ?? pic
       const hand = handEl ? {
-        ...box(handEl.getBoundingClientRect()), kind: card ? 'card' : 'picture', opacity: opacity(handEl), fill: card ? alpha(getComputedStyle(card).backgroundColor) : 1,
+        ...box(handEl.getBoundingClientRect()), kind: card ? 'card' : 'picture', opacity: opacity((card ? card.querySelector('[data-card-face]') : pic?.querySelector('img')) ?? handEl), fill: card ? alpha(getComputedStyle(card.querySelector('[data-card-face]') ?? card).backgroundColor) : 1,
         title: card?.querySelector('.private-text')?.textContent ?? '', img: pic ? { wide: pic.querySelector('img')?.offsetWidth ?? 0, tall: pic.querySelector('img')?.offsetHeight ?? 0, src: pic.querySelector('img')?.getAttribute('src') ?? '' } : null,
       } : null
       const label = document.querySelector('[data-drag-label]')
@@ -667,7 +667,8 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     const hand = s.hand
     if (!hand) handBad.push(`point ${i}: nothing in hand`)
     else {
-      if (hand.opacity < 0.98 || hand.fill < 0.95) handBad.push(`point ${i}: see-through (opacity ${hand.opacity.toFixed(2)}, fill ${hand.fill.toFixed(2)})`)
+      // See-through enough that the line and the words under it read (the owner, 18 Dec), never fainter: one strength, a solid fill.
+      if (Math.abs(hand.opacity - 0.7) > 0.06 || hand.fill < 0.95) handBad.push(`point ${i}: not at the carry's one strength (opacity ${hand.opacity.toFixed(2)}, fill ${hand.fill.toFixed(2)})`)
       const real = sourceAt.img ?? { wide: Math.round(source.width), tall: Math.round(source.height) }
       if (hand.kind === 'picture' && hand.img && (Math.abs(hand.img.wide - real.wide) > 2 || Math.abs(hand.img.tall - real.tall) > 2)) handBad.push(`point ${i}: the picture in hand is ${hand.img.wide}×${hand.img.tall}, it stands ${real.wide}×${real.tall} in the note`)
       if (hand.kind === 'card' && hand.width > source.width + 2) handBad.push(`point ${i}: the card (${Math.round(hand.width)} px) is wider than the block it came from (${Math.round(source.width)} px)`)
@@ -692,7 +693,7 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
     if (bad) { moveBad.push(`point ${i}: ${bad}`); fail(`page moved at point ${i}`, buf) }
   }
   if (sizes.length > 1 && sizes.some(([w, hh]) => Math.abs(w - sizes[0][0]) > 2 || Math.abs(hh - sizes[0][1]) > 2)) handBad.push(`it changed size in the hand: ${sizes.map(([w, hh]) => `${w}×${hh}`).join(', ')}`)
-  check(`${L}, mid-drag: what is in hand is opaque, the block taken, and keeps its size${by === 'body' ? ' (the picture at its real size)' : ''}`, carried.length > 0 && !handBad.length, handBad.slice(0, 3).join(' || '))
+  check(`${L}, mid-drag: what is in hand is see-through at the carry's one strength, the block taken, and keeps its size${by === 'body' ? ' (the picture at its real size)' : ''}`, carried.length > 0 && !handBad.length, handBad.slice(0, 3).join(' || '))
   check(`${L}, mid-drag: no words drawn over other words, in motion or at rest`, !overBad.length, overBad.slice(0, 3).join(' || '))
   check(`${L}, mid-drag: the drop line and the room cross no words`, !struckBad.length, struckBad.slice(0, 3).join(' || '))
   check(`${L}, mid-drag: nothing on the page moved except to open the room where it will land`, !moveBad.length, moveBad.slice(0, 3).join(' || '))

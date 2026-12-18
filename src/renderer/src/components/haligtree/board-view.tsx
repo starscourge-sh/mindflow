@@ -29,7 +29,7 @@ import { notes, type NoteTable } from '@/lib/notes'
 import { taskSaid, haligtree } from '@/lib/haligtree'
 import { dayMonth, num } from '../../../../main/dates'
 import { Overlay, SETTLE } from './sortable'
-import { CarriedCard, HELD, Hand, RoomIn, offWindow, titleOf } from './carry'
+import { CarriedCard, HELD, Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
 import { Count, Decoded, Tip, listEnd, refuse, toast, untoast, whyFailed } from './ui'
 import { useHere } from '@/lib/split'
 import { useReadsIn } from '@/lib/reads-in'
@@ -778,7 +778,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
     // Carried out of the window, it is over nothing: let go there, it goes back (the nearest list took it before).
     if (offWindow()) return (lastOver.current = null), []
     if (moved.current) return lastOver.current === null ? [] : [{ id: lastOver.current }]
-    const found = closestCorners(args)
+    const found = byHand(closestCorners)(args)
     lastOver.current = found[0]?.id ?? null
     return found
   }

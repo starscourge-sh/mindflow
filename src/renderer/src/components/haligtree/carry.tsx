@@ -1,6 +1,6 @@
 import { Fragment, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { useDndContext } from '@dnd-kit/core'
+import { useDndContext, type CollisionDetection } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, type MotionValue } from 'motion/react'
 
@@ -583,6 +583,8 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
   const grab = isDragging ? carry?.grab ?? null : null
   const itself = grab !== null
   const self = useRef<HTMLDivElement>(null)
+  /** Gone see-through already, this carry: placed again as the room moves, it never goes solid and fades a second time. */
+  const faint = useRef(false)
   // Placed from the row's own box as it now stands (its slide to the room included), again as the pointer moves, as the
   // list scrolls under it and as that slide changes, so the row stays where the hand took it.
   useLayoutEffect(() => {
@@ -594,6 +596,9 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
     }
     el.style.transition = 'none'
     put()
+    // Going see-through as it is taken (SEE), on the landing's own clock: its transitions are off while in the hand.
+    if (!faint.current && !still()) el.animate([{ opacity: 1 }, { opacity: SEE }], { duration: LAND_MS, easing: OUT })
+    faint.current = true
     window.addEventListener('pointermove', put, true)
     window.addEventListener('scroll', put, true)
     return () => {
@@ -608,9 +613,12 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       queueMicrotask(() => {
         el.style.transition = ''
         // Still in the hand (the effect is only placing it again): nothing to land.
-        if (!el.isConnected || el.parentElement?.hasAttribute('data-held') || still()) return
+        if (el.isConnected && el.parentElement?.hasAttribute('data-held')) return
+        faint.current = false
+        if (!el.isConnected || still()) return
         const dy = seen - el.getBoundingClientRect().top
-        if (Math.abs(dy) > 0.5) el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: LAND_MS, easing: OUT })
+        // Solid again as it settles, never at once.
+        el.animate([{ translate: `0 ${Math.abs(dy) > 0.5 ? dy : 0}px`, opacity: SEE }, { translate: '0 0', opacity: 1 }], { duration: LAND_MS, easing: OUT })
       })
     }
   }, [grab, y])
@@ -669,10 +677,10 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       </AnimatePresence>
       <div
         ref={self}
-        // In the hand as itself: lifted off the page in the float material, opaque over the rows and the line it passes.
+        // In the hand as itself: lifted off the page in the float material, see-through (SEE) over the rows and the line it passes.
         data-carried-self={itself || undefined}
         className={cn('transition-[scale,translate,opacity] duration-200 motion-reduce:transition-none', itself && 'relative z-10 rounded-md bg-popover shadow-(--mf-shadow-lift) ring-1 ring-foreground/10')}
-        style={{ transitionTimingFunction: OUT, scale: lifted ? 1.02 : 1, paddingLeft: indent || undefined, ...inner, ...(fade === undefined ? {} : { opacity: fade }) }}
+        style={{ transitionTimingFunction: OUT, scale: lifted ? 1.02 : 1, paddingLeft: indent || undefined, ...inner, ...(fade === undefined ? (itself ? { opacity: SEE } : {}) : { opacity: fade }) }}
       >
         {children}
       </div>
@@ -1112,6 +1120,16 @@ if (typeof window !== 'undefined') {
 export const pointerNow = (): number => pointerX
 export const pointerAt = (): { x: number; y: number } => ({ x: pointerX, y: pointerY })
 /**
+ * Where a carry lands, read at the hand, never at the box of what is in hand: dnd-kit's own readings (closestCenter,
+ * closestCorners) measure the carried card's box, so the same move landed elsewhere by where the card was taken hold
+ * of. A picture in a note did so (the owner, 18 Dec: "if i drag the image from the bottom...nothing?"); a board's card
+ * and a list's row went the same way. By keys, with no pointer, the card's box as before.
+ */
+export const byHand = (find: CollisionDetection): CollisionDetection => (args) => {
+  const at = args.pointerCoordinates
+  return find(at ? { ...args, collisionRect: { left: at.x, right: at.x, top: at.y, bottom: at.y, width: 0, height: 0 } } : args)
+}
+/**
  * Carried out of the window, the button still down: nothing there is aimed at, and letting go puts it back, as a Mac's
  * lists do. A list read the row level with the pointer however far outside it was, and the row moved there unseen.
  */
@@ -1144,6 +1162,13 @@ const CARD_MAX = 'max-w-[min(22rem,calc(100vw-18rem))]'
 
 /** The carried card's own look, for what is drawn behind it too. */
 export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10'
+/**
+ * How solid whatever is in the hand is drawn (a card, a picture, a row carried as itself): see-through enough that the
+ * drop line and the words under it still read through it. Drawn solid, a picture carried over a paragraph hid the words
+ * and most of the line saying where it would land (the owner, 18 Dec: "make things a little more see through. so i can
+ * see the drop signal"). What letting go would do, on its own tag beside it, stays solid.
+ */
+export const SEE = 0.7
 
 /**
  * The one thing carried, whatever it is and wherever it goes: a small card with room round its words, in the float
@@ -1171,11 +1196,14 @@ export function useSaid(words: string | null | undefined): number {
 export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean }): React.JSX.Element {
   const said = useSaid(words)
   return (
-    <motion.div {...attrs} data-carried-card="" className={cn('relative flex w-max cursor-grabbing items-center gap-2', CARD_MAX, CARD, className)}
+    <motion.div {...attrs} data-carried-card="" className={cn('relative w-max cursor-grabbing', CARD_MAX, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
-      {icon}
-      <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
-      {marks}
+      {/* The card itself see-through (SEE), its tag under it solid. */}
+      <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
+        {icon}
+        <span className={cn('private-text min-w-0 flex-1 truncate', strong && 'font-semibold')}>{title}</span>
+        {marks}
+      </div>
       {/* Under the card, clear of the count several carried hang there (Pile): a refusal's sentence wraps on it. */}
       <span className="pointer-events-none absolute top-full left-2 mt-3.5 grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-xs text-muted-foreground">
         <AnimatePresence initial={false} mode="popLayout">
@@ -1206,7 +1234,7 @@ export function CarriedCount({ n, carried = n }: { n: number; carried?: number }
     <>
       {(carried > 2 ? [2, 1] : [1]).map((depth) => (
         <motion.span key={depth} aria-hidden data-fanned={depth} className={cn('absolute inset-0 -z-10', CARD)} style={{ y: depth * 4, scaleX: 1 - depth * 0.04 }}
-          initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={calm ? { duration: 0 } : springs.moderate} />
+          initial={calm ? false : { opacity: 0 }} animate={{ opacity: SEE }} transition={calm ? { duration: 0 } : springs.moderate} />
       ))}
       <span data-carried={n} className="absolute -bottom-3 left-1/2 z-10 flex h-5 -translate-x-1/2 min-w-5 items-center justify-center rounded-full bg-(--tt-brand-color-400) px-1.5 text-[0.6471rem] font-semibold mf-on-accent tabular-nums shadow-sm animate-in zoom-in-90 fade-in-0 duration-150">
         {brief(n)}
@@ -1218,8 +1246,9 @@ export function CarriedCount({ n, carried = n }: { n: number; carried?: number }
 /**
  * A thing carried as itself, where the thing taken hold of is a picture (a note's picture taken by its own body,
  * lib/block-carry.tsx): what is in hand is what was taken. The very picture the note shows (its cut-out when it is
- * shown cut out, black and white when it is), at the size it stands at there, opaque, held at the point it was taken
- * by, risen as a sticker rises (stickers.css): a little larger, the deep soft shadow under its own shape. What letting
+ * shown cut out, black and white when it is), at the size it stands at there, held at the point it was taken
+ * by, risen as a sticker rises (stickers.css): a little larger, the deep soft shadow under its own shape, and as
+ * see-through as any card in hand (SEE), so the line saying where it lands and the words under it read. What letting
  * go would do rides beside the pointer in the card's own material, as the card's words do. The system's drag drew a
  * see-through copy half the size, and the uncut file for a cut-out (the owner, 16 Dec).
  */
@@ -1242,7 +1271,7 @@ export function CarriedSelf({ self, x, y, at, words, refused = false }: { self: 
     <>
       <div aria-hidden data-carried-picture="" className="pointer-events-none fixed top-0 left-0 z-[80]" style={{ width: self.width, height: self.height, translate: `${left}px ${top}px` }}>
         <motion.div className="size-full" style={{ filter: 'drop-shadow(0 2px 2px rgb(0 0 0 / 0.16)) drop-shadow(0 14px 18px rgb(0 0 0 / 0.24))' }}
-          initial={calm ? false : { scale: 1 }} animate={{ scale: calm ? 1 : SELF_LIFT }} transition={calm ? { duration: 0 } : springs.fast}>
+          initial={calm ? false : { scale: 1, opacity: 1 }} animate={{ scale: calm ? 1 : SELF_LIFT, opacity: SEE }} transition={calm ? { duration: 0 } : springs.fast}>
           <img src={self.src} alt="" draggable={false} className="block size-full max-w-none" style={self.look} />
         </motion.div>
       </div>

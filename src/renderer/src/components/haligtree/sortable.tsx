@@ -6,7 +6,7 @@ import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASING, spring, still } from '@/lib/motion'
-import { CARD, CarriedCard, useSaid, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
+import { CARD, CarriedCard, SEE, byHand, useSaid, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse, refuse as sayNo } from './ui'
@@ -232,7 +232,7 @@ function IconInHand({ icon, words, refused }: { icon?: ReactNode; words?: string
   return (
     <div data-lifted="" data-lifted-icon="" className="relative size-full">
       <motion.div data-icon-tile="" className="flex size-full cursor-grabbing items-center justify-center rounded-lg bg-popover text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10"
-        initial={calm ? false : { scale: 1 }} animate={{ scale: ICON_LIFT }} transition={calm ? { duration: 0 } : spring.moderate}>
+        initial={calm ? false : { scale: 1, opacity: 1 }} animate={{ scale: ICON_LIFT, opacity: SEE }} transition={calm ? { duration: 0 } : spring.moderate}>
         {icon}
       </motion.div>
       <AnimatePresence initial={false}>
@@ -899,7 +899,7 @@ function KeptHeight({ height }: { height: number }): React.JSX.Element | null {
 
 /** A row of tabs, carried side to side: they slide along to make room, the carried one's place kept quiet where it will land. */
 /** The nearest tab to the one carried; none out of the window, so a tab let go there goes back (quick capture's small window). */
-const inWindow: CollisionDetection = (args) => (offWindow() ? [] : closestCenter(args))
+const inWindow: CollisionDetection = (args) => (offWindow() ? [] : byHand(closestCenter)(args))
 
 /** How far either side of a row of icons the hand may stray and still be among them; past it, it eases out over EASE_OUT. */
 const BAND = 14
@@ -1373,7 +1373,7 @@ export function TileGrid<T>({ items, keyOf, onMove, lifted, children }: { items:
     onMove(order)
   }
   return (
-    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} autoScroll={OWN_SCROLL}
+    <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={tiles} autoScroll={OWN_SCROLL}
       onDragStart={({ active }) => (chime('lift'), lifting(), setHolding(String(active.id)))} onDragEnd={onDragEnd} onDragCancel={() => (landed(), setHolding(null), chime('stay'))}>
       <SortableContext items={keys} strategy={rectSortingStrategy}>
         <Sorting.Provider value={sorting}>{children(shown)}</Sorting.Provider>
@@ -1382,6 +1382,9 @@ export function TileGrid<T>({ items, keyOf, onMove, lifted, children }: { items:
     </DndContext>
   )
 }
+
+/** A tile lands by the one under the hand (carry.tsx byHand). */
+const tiles = byHand(closestCenter)
 
 /** While a carry in a grid is under way or settling: what glides by itself (motion's layout) stays still. */
 export const useSorting = (): boolean => useContext(Sorting)
