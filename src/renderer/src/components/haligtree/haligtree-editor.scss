@@ -5379,8 +5379,9 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
   }
 }
 
-// A toggle with lines held over its own line: let go and they go inside it.
-.tiptap.ProseMirror.haligtree-editor [data-type="details"].is-drop-into {
+// A toggle with lines held over its own line: let go and they go inside it. Carried by the grip (lib/block-carry.tsx),
+// a closed toggle is lit the same way.
+.tiptap.ProseMirror.haligtree-editor [data-type="details"]:is(.is-drop-into, [data-drop-hot]) {
   border-radius: 0.375rem;
   box-shadow: 0 0 0 2px var(--primary);
   background-color: color-mix(in srgb, var(--primary) 8%, transparent);

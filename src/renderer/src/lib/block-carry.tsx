@@ -103,6 +103,15 @@ type Held = {
    * drop area within there").
    */
   cols: { top: number; height: number; left: number; width: number; cells: { piece: Piece; top: number; height: number }[]; end: number }[]
+  /** The toggles, callouts and quotes it can go into (`hosts`), and the one it sits in (`own`), as laid out at the lift. */
+  hosts: Host[]
+  own: Host | null
+  /**
+   * Taken out of its own one only once meant: the grip sits left of where the words start, so the pointer at the lift is
+   * already there. Out once it has gone 12px left of where it was lifted (`liftX`), or back left after being in (`wasIn`).
+   */
+  liftX: number
+  wasIn: boolean
   /** Carried by the browser's own drag (a picture or file taken by itself): the system draws what is in hand. */
   away: boolean
   /** Lifted from a pick: let go, they are still picked where they land. */
@@ -128,6 +137,72 @@ type Column = {
   span: number
   /** How much shorter that leaves the row: what stands under the row rises by as much. */
   shrink: number
+}
+
+/**
+ * A toggle, a callout or a quote: a block that holds blocks. As Notion does it, a block carried to the gap after one, held
+ * right of where its words start (`inner`), goes in as its last block; held left of that, it goes after it at its own
+ * level. A closed toggle's own line takes it in under it.
+ */
+type Host = {
+  pos: number
+  /** Just after the whole of it, at its own level. */
+  after: number
+  /** Where its blocks start and end: what goes in at its end goes in at `end`. */
+  start: number
+  end: number
+  node: Block
+  open: boolean
+  /** Where its words start on screen: right of this is in it. */
+  inner: number
+  left: number
+  width: number
+  /** Its own top and foot, and its last block's foot, from the note's top. */
+  top: number
+  bottom: number
+  last: number
+  cells: { piece: Piece; top: number; height: number }[]
+}
+const HOSTS = new Set(['callout', 'blockquote', 'details'])
+
+/** Each toggle, callout and quote in the note as it lies, and the one the carried blocks sit straight in. */
+function hostsOf(view: EditorView, from: number, to: number, sources: HTMLElement[], page: number): { hosts: Host[]; own: Host | null } {
+  const { doc } = view.state
+  const hosts: Host[] = []
+  let own: Host | null = null
+  doc.descendants((node, pos) => {
+    if (!HOSTS.has(node.type.name)) return true
+    // Inside what is carried: it goes with it.
+    if (pos >= from && pos < to) return false
+    const toggle = node.type.name === 'details'
+    if (toggle && node.lastChild?.type.name !== 'detailsContent') return true
+    const body = toggle ? node.lastChild! : node
+    const bodyAt = toggle ? pos + node.nodeSize - 1 - body.nodeSize : pos
+    const start = bodyAt + 1
+    const end = bodyAt + body.nodeSize - 1
+    const el = view.nodeDOM(pos)
+    if (!(el instanceof HTMLElement) || !el.getClientRects().length) return true
+    const box = el.getBoundingClientRect()
+    const cells: Host['cells'] = []
+    body.forEach((cell, offset) => {
+      const at = start + offset
+      const dom = view.nodeDOM(at)
+      if (!(dom instanceof HTMLElement) || sources.includes(dom) || !dom.getClientRects().length) return
+      const r = dom.getBoundingClientRect()
+      cells.push({ piece: { el: dom, pos: at, end: at + cell.nodeSize, node: cell }, top: r.top - page, height: r.height })
+    })
+    // Shut (a closed toggle, a folded callout): its lines are out of sight, no place to go in among.
+    const open = cells.length > 0 && (!toggle || node.attrs.open !== false)
+    const first = cells[0]?.piece.el ?? (toggle ? view.nodeDOM(pos + 1) : null)
+    const inner = first instanceof HTMLElement ? first.getBoundingClientRect().left : box.left + 24
+    const last = cells.length ? cells[cells.length - 1].top + cells[cells.length - 1].height : box.bottom - page
+    const host: Host = { pos, after: pos + node.nodeSize, start, end, node, open, inner, left: box.left, width: box.width, top: box.top - page, bottom: box.bottom - page, last, cells }
+    // The one it sits straight in: never a place to go into, its edge the way out.
+    if (from >= start && to <= end && doc.resolve(from).depth === doc.resolve(start).depth) own = host
+    else if (!(from >= pos && to <= pos + node.nodeSize)) hosts.push(host)
+    return true
+  })
+  return { hosts, own }
 }
 
 let held: Held | null = null
@@ -302,11 +377,17 @@ function lift(view: EditorView, pos: number, x: number, y: number, copy: boolean
         if (cells.length) cols.push({ top: box.top - page, height: box.height, left: box.left, width: box.width, cells, end: start + col.nodeSize - 1 })
       })
     })
+  const fits = body.every((one) => one.type.name !== 'columns' && one.type.name !== 'column' && view.state.schema.nodes.column.contentMatch.matchType(one.type))
+  const { hosts: all, own } = hostsOf(view, from, to, sources, page)
+  // What can hold them: never a copy into the toggle it came from, never a toggle into itself.
+  const hosts = fits && !copy ? all : []
+  // An open one's lines are places among which it goes in, as a column's are: its box starts where its words do.
+  for (const host of hosts) if (host.open && host.cells.length) cols.push({ top: host.cells[0].top, height: host.last - host.cells[0].top, left: host.inner, width: host.left + host.width - host.inner, cells: host.cells, end: host.end })
   // Held still on an item's middle: the aim is read again, as no move comes.
   const rest = rester(() => void (held && point(held)))
   const far = rester(() => void (held && point(held)))
   const count = nodes.reduce((sum, one) => sum + (picked && LISTS.has(one.type.name) ? one.childCount : 1), 0)
-  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, cols, extras, self: null, out: null, bounds: null, reach: -Infinity, home: false, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, away, picked, count }
+  return { view, from, to, nodes, sources, pieces, laid, me, tall: last.bottom - first.top, x, y, copy, column, cols, extras, self: null, out: null, bounds: null, reach: -Infinity, home: false, aim: null, room: null, place: 'own', scrolled: false, kept: null, ticks, ring, title: nameOf(picked ? nodes[0] : node), icon: iconOf(picked ? nodes[0] : node), rest, far, line: null, away, picked, count, hosts, own: copy ? null : own, liftX: x, wasIn: false }
 }
 
 /** The column the blocks from `from` to `to` sit in, and what leaving it would do to its row, read once at the lift. */
@@ -529,6 +610,16 @@ function spotOf(one: Held): Aim | null {
   if (beside) return beside
   const inColumn = cellOf(one, top)
   if (inColumn) return inColumn
+  // A closed toggle's own line, its middle: in under it, at its end, as Notion takes it (lit whole, opened at the drop).
+  const shut = one.hosts.find((host) => !host.open && host.node.type.name === 'details' && host.pos === over.piece.pos)
+  if (shut && off === 0) {
+    const middle = (y - over.box.top) / Math.max(1, over.box.height)
+    if (middle > 0.25 && middle < 0.75) {
+      const whole = nameOf(shut.node)
+      const name = whole.length > 20 ? `${cut(whole, 19).trimEnd()}…` : whole
+      return { kind: 'into', into: over.piece, words: `Move into “${name}”`, key: `into:${shut.pos}`, holds: `into:${shut.pos}` }
+    }
+  }
   // Rested on another item's own line, its middle: in under it. Until then, it only moves beside it.
   const head = one.laid[laid.indexOf(over)].head
   const middle = head ? (y - top - head.top) / Math.max(1, head.height) : -1
@@ -540,7 +631,41 @@ function spotOf(one: Held): Aim | null {
   one.kept = { key, how }
   const index = laid.indexOf(over)
   const at = how === 'before' ? over.piece.pos : over.piece.end
-  return { kind: 'line', gap: how === 'before' ? index - 1 : index, at, by: over.piece, key: `line:${at}`, holds: holderOf(view, at) }
+  return edged(one, at, top) ?? { kind: 'line', gap: how === 'before' ? index - 1 : index, at, by: over.piece, key: `line:${at}`, holds: holderOf(view, at) }
+}
+
+/**
+ * At a toggle's, a callout's or a quote's edge the pointer's x says the level, as in Notion: in the gap after one, held
+ * right of where its words start it goes in as its last block, the line drawn in from there; held left, after it. Carried
+ * out of its own one, left of where its words start at its first or last gap, it leaves it, before or after it. The
+ * line stays where it is between the levels and only its start moves (carry.tsx DropLine glides), nothing making way.
+ */
+function edged(one: Held, at: number, page: number): Aim | null {
+  const { x } = one
+  const bar = (top: number, left: number, right: number): { top: number; left: number; width: number } => ({ top: page + top, left: left + 6, width: Math.max(24, right - left - 12) })
+  // Under one: the same thin line at either level, so going from one level to the other only its start glides.
+  const under = one.hosts.find((host) => host.open && host.after === at)
+  // (Where it already stands, at that level: home, as any line there.)
+  if (under && x < under.inner && (at === one.from || at === one.to)) return null
+  if (under && x < under.inner) return { kind: 'line', gap: -1, at, by: one.pieces[0], key: `line:${at}`, holds: holderOf(one.view, at), bar: bar(under.bottom + 4, under.left, under.left + under.width) }
+  const into = under
+  if (into) return { kind: 'line', gap: -1, at: into.end, by: into.cells[into.cells.length - 1]?.piece ?? one.pieces[0], key: `line:${into.end}`, holds: holderOf(one.view, into.end), bar: bar(into.last + 4, into.inner, into.left + into.width) }
+  const own = one.own
+  if (!own) return null
+  const first = at === own.start || at === own.pos
+  const last = at === own.end || at === own.after
+  if (x >= own.inner) one.wasIn = true
+  if (x < own.inner && (one.wasIn || x <= one.liftX - 12) && (first || last)) {
+    const out = first ? own.pos : own.after
+    return { kind: 'line', gap: -1, at: out, by: one.pieces[0], key: `line:${out}`, holds: holderOf(one.view, out), bar: bar(first ? own.top - 4 : own.bottom + 4, own.left, own.left + own.width) }
+  }
+  // Just past its own one's foot, held right of where its words start: it stays in, at its end (home, when it is the last).
+  if (x >= own.inner && at === own.after) {
+    const me = one.laid.findIndex((each) => each.piece.el === one.me)
+    if (one.to === own.end) return { kind: 'line', gap: me, at: one.to, by: one.laid[me].piece, key: `line:${one.to}`, holds: holderOf(one.view, one.to) }
+    return { kind: 'line', gap: -1, at: own.end, by: one.laid[me].piece, key: `line:${own.end}`, holds: holderOf(one.view, own.end), bar: bar(own.last + 4, own.inner, own.left + own.width) }
+  }
+  return null
 }
 
 /**
@@ -552,7 +677,8 @@ function spotOf(one: Held): Aim | null {
 function cellOf(one: Held, page: number): Aim | null {
   const { x } = one
   const y = aimY(one)
-  const col = one.cols.find((each) => x >= each.left && x <= each.left + each.width && y >= page + each.top && y <= page + each.top + each.height)
+  // The innermost: a callout in a column is the callout's lines.
+  const col = one.cols.filter((each) => x >= each.left && x <= each.left + each.width && y >= page + each.top && y <= page + each.top + each.height).sort((a, b) => a.width * a.height - b.width * b.height)[0]
   if (!col) return null
   const index = col.cells.findIndex((cell) => y < page + cell.top + cell.height / 2)
   const before = index < 0 ? null : col.cells[index]
@@ -602,6 +728,19 @@ function intoOf(one: Held, piece: Piece): Extract<Aim, { kind: 'into' }> | null 
 function nestInto(one: Held, piece: Piece): boolean {
   const { view, from, to, nodes } = one
   const { state } = view
+  // A closed toggle: in at the end of its body, and it opens to show them, as a toggle's own line has always taken
+  // what is let go on it (extensions/block-gestures.ts); left shut, the block went out of sight with nothing to say where.
+  if (piece.node.type.name === 'details') {
+    const toggle = state.doc.nodeAt(piece.pos)
+    if (!toggle) return false
+    const tr = state.tr
+    if (!moveBlocks(tr, { from, to }, nodes.length === 1 ? NodeSelection.create(state.doc, from) : null, piece.pos + toggle.nodeSize - 2, Fragment.from(nodes))) return false
+    const at = tr.mapping.map(piece.pos)
+    const now = tr.doc.nodeAt(at)
+    if (now?.type.name === 'details' && 'open' in now.attrs) tr.setNodeMarkup(at, undefined, { ...now.attrs, open: true })
+    view.dispatch(tr.setMeta('hideDragHandle', true))
+    return true
+  }
   const list = state.doc.resolve(from).parent
   const item = state.doc.nodeAt(piece.pos)
   if (!item) return false
@@ -777,7 +916,7 @@ function point(one: Held, again = false): void {
       lean(next?.kind === 'beside' && !next.refused && next.beside.kind === 'wrap' ? next.lean : null, next?.kind === 'beside' ? (next.beside.side === 'left' ? 8 : -8) : 0)
     }
     // Its own line lit (a task's line sits inside the task's own view, which keeps nothing written on itself).
-    const line = next?.kind === 'into' ? one.view.nodeDOM(next.into.pos + 1) : null
+    const line = next?.kind === 'into' ? one.view.nodeDOM(next.into.node.type.name === 'details' ? next.into.pos : next.into.pos + 1) : null
     light(one.view, line instanceof HTMLElement ? line : null)
     if (next?.kind === 'beside' && next.refused) document.documentElement.dataset.dragRefused = ''
     else delete document.documentElement.dataset.dragRefused
@@ -1025,7 +1164,8 @@ function draw(): void {
         </CardAt>
       )}
       {/* Over a picture in hand as itself, whose top edge it marks: under it, it was hidden by the very picture it places. */}
-      {one.line && <DropLine fixed how={aim?.kind === 'line' ? `block:${aim.at}` : 'line'} style={one.self ? { ...one.line, zIndex: 81 } : one.line} />}
+      {/* From one level to the next (into a toggle, a callout, a quote and out) the one line glides there, never jumps. */}
+      {one.line && <DropLine fixed how={aim?.kind === 'line' ? `block:${aim.at}` : 'line'} style={{ ...one.line, ...(one.self ? { zIndex: 81 } : {}), ...(still() ? {} : { transition: `left 140ms ${OUT}, width 140ms ${OUT}, top 140ms ${OUT}` }) }} />}
       {room && <RoomAt at={room} how={aim?.kind === 'line' ? `block:${aim.at}` : 'own'} place={aim?.kind === 'line' ? one.place : 'own'} now={one.scrolled} />}
       {/* Beside a block: the line stands up at the seam its new column will open at, the height of the block. */}
       {side && !side.refused && (

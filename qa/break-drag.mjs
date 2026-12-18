@@ -422,10 +422,30 @@ const CARRIED = ['heading', 'line', 'margin', 'bullet', 'nested', 'numbered', 't
 /** As a place, a column's words are the line in it (a gap is between lines); beside one, the column itself. */
 const asPlace = (key) => { const { column, ...spec } = K[key].spec; return spec }
 const HOSTS = {
-  toggle: { type: 'details', spec: { words: 'Toggle words' }, line: { words: 'Inside toggle words' }, where: 'above', name: 'the toggle' },
-  callout: { type: 'callout', spec: { words: 'Callout words' }, line: { words: 'Callout words' }, where: 'under its words', name: 'the callout' },
-  quote: { type: 'blockquote', spec: { words: 'Quote words' }, line: { words: 'Quote words' }, where: 'under its words', name: 'the quote' },
+  toggle: { type: 'details', spec: { words: 'Toggle words' }, line: { words: 'Inside toggle words' }, sel: '[data-type="details"]', name: 'the toggle' },
+  callout: { type: 'callout', spec: { words: 'Callout words' }, line: { words: 'Callout words' }, sel: '[data-callout]', name: 'the callout' },
+  quote: { type: 'blockquote', spec: { words: 'Quote words' }, line: { words: 'Quote words' }, sel: 'blockquote', name: 'the quote' },
   column: { type: 'column', spec: { words: 'Left column words', column: true }, line: { words: 'Left column words' }, where: 'below', name: 'the left column' },
+}
+
+/**
+ * A toggle's, a callout's or a quote's own box, and `inner`: where the words of its lines start (its title's, for a
+ * closed toggle). From the screen, round its inner line's words.
+ */
+async function hostBox(key) {
+  const host = HOSTS[key]
+  const b = await locate(host.line, true) ?? await locate(host.spec, true)
+  if (!b) return null
+  return h.evaluate(([x, y, sel]) => {
+    const el = document.elementFromPoint(x, y)?.closest(sel)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    const toggle = el.matches('[data-type="details"]')
+    const open = !toggle || el.classList.contains('is-open')
+    const first = toggle ? el.querySelector(open ? '[data-type="detailsContent"] > *' : 'summary') : el.firstElementChild
+    const inner = first?.getBoundingClientRect().left ?? r.left + 24
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, inner, open, edTop: el.closest('.ProseMirror').getBoundingClientRect().top }
+  }, [b.words.x, b.words.y, host.sel])
 }
 
 /**
@@ -433,6 +453,21 @@ const HOSTS = {
  * below a block (its top or foot, a few px in, as editor-stress aims), the right third of a block or its left band (10px into its words: block-carry.tsx keeps the left to 20px, as a carry from the grip drifts into the words on its way down), or inside a host.
  */
 async function aimOf(goal) {
+  if (goal.type === 'gap' && goal.outside) {
+    // At the left, just under a host's foot, as a person drops a line under a callout: outside it.
+    const box = await hostBox(goal.outside)
+    return box && { x: box.left + 6, rel: box.bottom + 2 - box.edTop }
+  }
+  if (goal.type === 'leave') {
+    // Its own host's foot, moved left out past the host's edge (the grip already sits left of its words: block-carry.tsx wants a move of 12px left of the lift, or a way back from in).
+    const box = await hostBox(goal.host)
+    return box && { x: box.left - 4, rel: box.bottom - 3 - box.edTop }
+  }
+  if (goal.type === 'shut') {
+    // A closed toggle's title, its middle, past its words' start.
+    const box = await hostBox(goal.host)
+    return box && { x: box.inner + 40, rel: (box.top + box.bottom) / 2 - box.edTop }
+  }
   if (goal.type === 'gap' || goal.type === 'out') {
     // The very top is above the first block, the very bottom under the last: those goals name no block of their own.
     const of = goal.type === 'out' || goal.where === 'top' ? { edge: 'first' } : goal.where === 'bottom' ? { edge: 'last' } : goal.of
@@ -447,14 +482,16 @@ async function aimOf(goal) {
     if (!b) return null
     return { x: goal.side === 'right' ? b.beside.left + b.beside.width * 5 / 6 : b.beside.left + 10, rel: b.beside.top + Math.min(10, b.beside.height / 2) - b.edTop }
   }
+  if (goal.type === 'into' && goal.host !== 'column') {
+    // As a Notion user does it: the host's foot, under its last line, held right of where its words start.
+    const box = await hostBox(goal.host)
+    return box && { x: box.inner + 40, rel: box.bottom - 3 - box.edTop }
+  }
   if (goal.type === 'into') {
-    const host = HOSTS[goal.host]
-    const b = await locate(host.line)
+    const b = await locate(HOSTS.column.line)
     if (!b) return null
-    const tall = b.own.height
-    // Above the toggle's inner line; under the words of the callout, the quote and the column's line, still inside.
-    const y = host.where === 'above' ? b.own.top + Math.min(6, tall / 4) : b.own.bottom - Math.min(4, tall / 4)
-    return { x: b.own.left + Math.min(40, b.own.width / 3), rel: y - b.edTop }
+    // Under the column's line, still inside it.
+    return { x: b.own.left + Math.min(40, b.own.width / 3), rel: b.own.bottom - Math.min(4, b.own.height / 4) - b.edTop }
   }
   return null
 }
@@ -470,8 +507,9 @@ const save = (name, buf) => { if (SHOTS && buf) writeFileSync(`${SHOTS}/${name}`
 async function carry(part, kind, goal, { via = null, keep = false, extra = '' } = {}) {
   const what = K[kind]
   const by = what.by ?? (goal.byBody ? 'body' : 'grip')
-  const goalSays = goal.type === 'gap' ? (goal.where === 'top' ? 'the very top of the note' : goal.where === 'bottom' ? 'the very bottom of the note' : `the gap ${goal.where} ${goal.ofName}`)
-    : goal.type === 'beside' ? `the ${goal.side === 'right' ? 'right third' : 'left edge'} of ${goal.ofName}` : goal.type === 'into' ? `into ${HOSTS[goal.host].name}` : `out of ${HOSTS[goal.host].name}, to the top`
+  const goalSays = goal.type === 'gap' ? (goal.where === 'top' ? 'the very top of the note' : goal.where === 'bottom' ? 'the very bottom of the note' : goal.outside ? `just under ${HOSTS[goal.outside].name}, at the left` : `the gap ${goal.where} ${goal.ofName}`)
+    : goal.type === 'beside' ? `the ${goal.side === 'right' ? 'right third' : 'left edge'} of ${goal.ofName}` : goal.type === 'into' ? `into ${HOSTS[goal.host].name}` : goal.type === 'shut' ? `the title of ${HOSTS[goal.host].name}, closed`
+    : goal.type === 'leave' ? `the foot of ${HOSTS[goal.host].name} that holds it, left of its words` : `out of ${HOSTS[goal.host].name}, to the top`
   const how = via === 'esc' ? `${what.name} carried toward ${goalSays}, Esc on the way` : via === 'sidebar-drop' ? `${what.name} carried onto the sidebar and let go there`
     : via ? `${what.name} carried off the page (${via === 'margin' ? 'into the right margin' : 'onto the sidebar'}) and back to ${goalSays}` : `${what.name} carried${by === 'body' ? ' by its own body' : ''} to ${goalSays}`
   const L = `${part}: ${how}${extra}`
@@ -663,7 +701,16 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
   } else if (via !== 'sidebar-drop') {
     let ok = false, says = ''
     const ind = hold.room ?? hold.lines.find((one) => !String(one.how).startsWith('beside')) ?? null
-    if (goal.type === 'gap' || goal.type === 'out') {
+    if (goal.outside || goal.type === 'leave') {
+      // Under the host, outside it: a line starting left of where its words start, at its foot.
+      const box = await hostBox(goal.outside ?? goal.host)
+      ok = !!ind && !!box && !hold.refused && ind.left < box.inner - 2 && ind.top >= box.bottom - 8 && ind.top <= box.bottom + 40
+      says = `a line under ${HOSTS[goal.outside ?? goal.host].name} (foot ${box ? Math.round(box.bottom) : '?'}), starting left of its words (${box ? Math.round(box.inner) : '?'}); showed ${showed(hold)}`
+    } else if (goal.type === 'shut') {
+      // The whole closed toggle lit, as Notion tints it.
+      ok = !hold.refused && (await h.evaluate(() => !!document.querySelector('[data-type="details"][data-drop-hot]')?.textContent?.includes('Toggle words')))
+      says = ok ? '' : `the closed toggle was not lit; showed ${showed(hold)}`
+    } else if (goal.type === 'gap' || goal.type === 'out') {
       const of = goal.type === 'out' || goal.where === 'top' ? { edge: 'first' } : goal.where === 'bottom' ? { edge: 'last' } : goal.of
       const x = await locate(of)
       const above = goal.type === 'out' || goal.where === 'above' || goal.where === 'top'
@@ -678,12 +725,13 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       ok = hold.lines.some((one) => one.how === `beside:${goal.side}`) && !hold.refused
       says = ok ? '' : `refused: no upright line on the ${goal.side} of it; the app showed ${showed(hold)}`
     } else if (goal.type === 'into') {
-      const host = await locate(HOSTS[goal.host].spec)
-      // Inside it, across and down. A line under a host's last line is inside it too, though a few px under its box: a
+      const boxed = goal.host === 'column' ? null : await hostBox(goal.host)
+      const host = boxed ? { own: boxed } : await locate(HOSTS[goal.host].spec)
+      // Inside it, across and down, its line starting where the host's words start (Notion's indent), not at its edge. A line under a host's last line is inside it too, though a few px under its box: a
       // column is as tall as its lines, and its line goes under the last one (block-carry.tsx cellOf: "a thin line
       // between the two lines it falls between, or under the last one").
       const line = !hold.room && !!ind
-      ok = !!ind && !!host && !hold.refused && ind.left >= host.own.left - 1 && ind.left + ind.width <= host.own.right + 1
+      ok = (!boxed || !ind || ind.left >= boxed.inner - 8) && !!ind && !!host && !hold.refused && ind.left >= host.own.left - 1 && ind.left + ind.width <= host.own.right + 1
         && ind.top > host.own.top + 2 && ind.top < host.own.bottom + (line ? 6 : -2)
       says = `inside ${HOSTS[goal.host].name} (${host ? `${Math.round(host.own.top)}-${Math.round(host.own.bottom)}` : '?'}); the app showed ${showed(hold)}`
     }
@@ -727,7 +775,13 @@ async function carry(part, kind, goal, { via = null, keep = false, extra = '' } 
       if (!same || !sideOk) problems.push(`no columns made beside it: it stands in ${landed.chain.join(' › ')} (row ${landed.row}), the block in ${target?.chain.join(' › ')} (row ${target?.row}); ${goal.side} side ${sideOk ? 'right' : 'wrong'}`)
     } else if (goal.type === 'into') {
       if (!landed.chain.includes(HOSTS[goal.host].type)) problems.push(`not inside ${HOSTS[goal.host].name}: it stands in ${landed.chain.join(' › ')}`)
+    } else if (goal.type === 'shut') {
+      // In it, and the toggle opened to show it: never gone out of sight with nothing said.
+      const box = await hostBox(goal.host)
+      if (!landed.chain.includes('details')) problems.push(`not inside the toggle: it stands in ${landed.chain.join(' › ')}`)
+      if (!box?.open) problems.push('the toggle stayed closed: what was let go on it went out of sight')
     } else {
+      if ((goal.type === 'leave' || goal.outside) && landed.chain.includes(HOSTS[goal.host ?? goal.outside].type)) problems.push(`inside ${HOSTS[goal.host ?? goal.outside].name}: ${landed.chain.join(' › ')}`)
       if (goal.type === 'out' && landed.chain.includes(HOSTS[goal.host].type)) problems.push(`still inside ${HOSTS[goal.host].name}: ${landed.chain.join(' › ')}`)
       if (indAt && Math.abs(landed.own.top - landed.edTop - indAt.top) > 24) problems.push(`it landed at ${Math.round(landed.own.top - landed.edTop)}, the line showed ${Math.round(indAt.top)} (from the note's top)`)
       if (!indAt) problems.push('no line or room showed where it would land')
@@ -818,7 +872,15 @@ function plan(part) {
     // drop split the toggle and the window stopped on "Invalid content for node details" (the first run, 18 Dec).
     out.push(['inToggle', { type: 'beside', side: 'right', holder: true, of: K.toggle.spec, ofKey: 'toggle', ofName: 'the toggle that holds it' }])
   }
-  if (part === 'drag-into') for (const host of Object.keys(HOSTS)) for (const kind of ['line', 'margin', 'task', 'picture']) out.push([kind, { type: 'into', host }, 'pair'])
+  if (part === 'drag-into') {
+    for (const host of Object.keys(HOSTS)) for (const kind of ['line', 'margin', 'task', 'picture']) out.push([kind, { type: 'into', host }, 'pair'])
+    // A closed toggle's title takes it in, lit whole, and opens to show it (Notion's way, the owner, 18 Dec).
+    out.push(['line', { type: 'shut', host: 'toggle' }, 'shut'])
+    // Into a callout, then out of it by moving left at its foot.
+    out.push(['margin', { type: 'into', host: 'callout' }, 'leave'])
+    // An everyday drop just under a callout, at the left: outside it. The new rule never swallows ordinary drops.
+    out.push(['line', { type: 'gap', where: 'below', outside: 'callout' }])
+  }
   if (part === 'drag-off') {
     const VIA = ['margin', 'sidebar', 'sidebar-drop']
     CARRIED.forEach((kind, i) => {
@@ -839,7 +901,7 @@ function plan(part) {
 
 /** A gap aimed at that is where the block already stands moves nothing: the next block is aimed at instead. */
 async function notHome(kind, goal) {
-  if (goal.type !== 'gap') return goal
+  if (goal.type !== 'gap' || goal.outside) return goal
   const me = K[kind].spec
   if (goal.where === 'top') { const me2 = await locate(me), first = await locate({ edge: 'first' }); return me2 && first && Math.abs(me2.own.top - first.own.top) < 2 ? null : goal }
   if (goal.where === 'bottom') { const me2 = await locate(me), last = await locate({ edge: 'last' }); return me2 && last && Math.abs(me2.own.bottom - last.own.bottom) < 2 && Math.abs(me2.own.top - last.own.top) < 2 ? null : goal }
@@ -885,7 +947,22 @@ try {
       reached++
       const goal = await notHome(kind, goal0)
       if (!goal) { console.log(`NOTE  ${part}: ${K[kind].name} already stands at ${goal0.where} ${goal0.ofName ?? ''}: no move to make, skipped`); continue }
-      if (how === 'pair') {
+      if (how === 'shut') {
+        // Closed by its own arrow, as a person closes it; opened again by the restore.
+        const was = await snap()
+        const box = await hostBox('toggle')
+        if (box?.open) { await h.mouse.click(box.left + 12, box.top + 12); await settle() }
+        if ((await hostBox('toggle'))?.open) check(`${part}: the toggle closes by its arrow`, false, 'it stayed open')
+        else await carry(part, kind, goal, { keep: true })
+        await restore(was)
+      } else if (how === 'leave') {
+        const was = await snap()
+        await carry(part, kind, goal, { keep: true })
+        const landed = await locate(K[kind].spec)
+        if (landed?.chain.includes(HOSTS[goal.host].type)) await carry(part, kind, { type: 'leave', host: goal.host }, { keep: true })
+        else console.log(`NOTE  ${part}: ${K[kind].name} is not inside ${HOSTS[goal.host].name}, so it is not carried out of it`)
+        await restore(was)
+      } else if (how === 'pair') {
         // In, the drop kept; then out to the top, the drop kept; then both taken back.
         const was = await snap()
         const inside = await carry(part, kind, goal, { keep: true })
