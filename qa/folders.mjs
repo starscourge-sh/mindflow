@@ -1412,6 +1412,18 @@ try {
       return { down: box('More below'), top: box('Back to top') }
     })
     check('the list\'s ↓ and "Top" stand on one line at one size', !!feet.down && !!feet.top && Math.abs(feet.down.bottom - feet.top.bottom) <= 1 && feet.down.height === feet.top.height, JSON.stringify(feet))
+    // Sharp over the pane's soft foot, as "Top" and "New" are: the foot leaves out the ↓'s place (the owner, 18 Dec:
+    // "one is being covered by the blur").
+    const clear = await h.evaluate(() => {
+      const down = [...document.querySelectorAll('button[aria-label="More below"]')].find((b) => !b.closest('aside'))
+      const foot = down?.closest('[data-pane-card]')?.querySelector(':scope > [data-pane-foot]')
+      if (!down || !foot) return { down: !!down, foot: !!foot }
+      const s = getComputedStyle(foot), f = foot.getBoundingClientRect(), r = down.getBoundingClientRect()
+      const [x, y] = (s.getPropertyValue('--mf-hole-at') || '').split(' ').map(parseFloat), [w, hgt] = (s.getPropertyValue('--mf-hole-size') || '').split(' ').map(parseFloat)
+      const hole = isNaN(x) ? null : { left: f.left + x, top: f.top + y, right: f.left + x + w, bottom: f.top + y + hgt }
+      return { hole, inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
+    })
+    check('the list\'s ↓ stands sharp over the pane\'s soft foot, its place left out of the blur', clear.inside === true, JSON.stringify(clear))
   }
 
   // Writing and Gems keep their folders apart (the owner, 17 Dec: "shouldnt we keep gems and writing seperate. i.e i
