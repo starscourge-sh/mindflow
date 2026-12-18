@@ -4,6 +4,7 @@ import { justEmptied } from '@/lib/to-bin'
 import { InboxBinned } from './inbox-zero'
 import { Rest } from './scenery'
 import { NewButton } from './ui'
+import { still } from '@/lib/motion'
 
 /**
  * A page with nothing of yours in it yet, shown filled with a few made-up rows
@@ -51,6 +52,21 @@ export function Example({ on = true, tryIt, acts, children, className, compact =
     document.documentElement.toggleAttribute('data-example-on', true)
     return () => void (--shown || document.documentElement.removeAttribute('data-example-on'))
   }, [on])
+  // Your first one in, the example fades out over it as the row eases in, never simply gone (the owner, 18 Dec: from
+  // Upcoming's example, a task typed in swapped the page at once). Its drawing is kept from its last frame and laid over
+  // the same place while it fades.
+  const ghost = useRef<{ el: HTMLElement; at: DOMRect } | null>(null)
+  useLayoutEffect(() => {
+    const el = on && frame.current ? (flush ? frame.current : frame.current.parentElement?.parentElement ?? frame.current) : null
+    if (el) return void (ghost.current = { el, at: el.getBoundingClientRect() })
+    const was = ghost.current
+    ghost.current = null
+    if (!was || was.el.isConnected || still()) return
+    Object.assign(was.el.style, { position: 'fixed', left: `${was.at.left}px`, top: `${was.at.top}px`, width: `${was.at.width}px`, margin: '0', pointerEvents: 'none', zIndex: '1' })
+    was.el.setAttribute('inert', '')
+    document.body.append(was.el)
+    void was.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => undefined).then(() => was.el.remove())
+  })
   if (!on) return <>{children}</>
   // Behind every page's example the scenery picture, as behind every other empty page, when Scenery is on.
   // Not in a column with its own words above (`flush`): there it would sit in the middle of the page.
