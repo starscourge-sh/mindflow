@@ -653,7 +653,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const writingNote = meta?.status === 'filed'
   // A note kept in Writing with a title of its own shows it over its words, as a page of Writing always did; named by
   // its first line it shows none until “Give it a title”. Cleared, the first line names it again.
-  const titled = writingNote && !!meta?.named && !!meta.title.trim() && meta.title.trim() !== 'Untitled'
+  const titled = !!meta && isTitled(meta)
   const [titling, setTitling] = useState(false)
   useEffect(() => setTitling(false), [open?.id])
   const room = useWritingRoom(writingNote ? editor : null)
@@ -1017,24 +1017,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {room.on && <RoomFoot editor={editor} title={meta.label} id={open.id} proof />}
             {/* Over its words: the event it is for, "Keep asking" for a word, why a note made by a link is empty. */}
             <CaptureLead capture={meta} onOpen={onOpen} />
-            {writingNote && (titled || titling) && (
-              // Its own title, as a page of Writing showed it: wraps as a heading does, so a long title is never cut off
-              // at the edge; Enter ends it. Over a board, on the board's own left edge, not the reading column's.
-              <div className={`${boardShown ? 'px-3 @[40rem]/page:px-6' : 'note-column'} mb-2 shrink-0`}>
-                <PlainField
-                  line
-                  data-page-title
-                  label="Title"
-                  className="block w-full font-heading text-title font-semibold tracking-[-0.018em] text-balance"
-                  value={titled ? meta.title : ''}
-                  onKey={(event) => event.key === 'Escape' && (event.preventDefault(), (event.target as HTMLElement).blur())}
-                  autoFocus={titling}
-                  placeholder={meta.label || 'New note'}
-                  onLeave={() => setTitling(false)}
-                  onSave={(title) => void (title !== (titled ? meta.title : '') && window.api.captures.save(meta.id, { title }))}
-                />
-              </div>
-            )}
+            {(titled || titling) && <PageTitle meta={meta} titled={titled} titling={titling} board={boardShown} onLeave={() => setTitling(false)} />}
             {past ? (
               <HaligtreeEditor
                 key={`past-${open.id}-${past.key}`}
@@ -1085,6 +1068,33 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         </Apart></ShowInListContext.Provider>
       ) : null}
     </ReadsIn>
+  )
+}
+
+/** A note kept in Writing with a title of its own: shown over its words, as a page of Writing always was. */
+export const isTitled = (meta: CaptureMeta): boolean => meta.status === 'filed' && !!meta.named && !!meta.title.trim() && meta.title.trim() !== 'Untitled'
+
+/**
+ * Its own title, as a page of Writing showed it, in its page and in a window of its own: wraps as a heading does, so a
+ * long title is never cut off at the edge; Enter ends it. Over a board, on the board's own left edge, not the reading
+ * column's. Cleared, the first line names the note again.
+ */
+export function PageTitle({ meta, titled, titling, board = false, onLeave }: { meta: CaptureMeta; titled: boolean; titling: boolean; board?: boolean; onLeave: () => void }): React.JSX.Element {
+  return (
+    <div className={`${board ? 'px-3 @[40rem]/page:px-6' : 'note-column'} mb-2 shrink-0`}>
+      <PlainField
+        line
+        data-page-title
+        label="Title"
+        className="block w-full font-heading text-title font-semibold tracking-[-0.018em] text-balance"
+        value={titled ? meta.title : ''}
+        onKey={(event) => event.key === 'Escape' && (event.preventDefault(), (event.target as HTMLElement).blur())}
+        autoFocus={titling}
+        placeholder={meta.label || 'New note'}
+        onLeave={onLeave}
+        onSave={(title) => void (title !== (titled ? meta.title : '') && window.api.captures.save(meta.id, { title }))}
+      />
+    </div>
   )
 }
 
