@@ -180,7 +180,18 @@ try {
     const third = h.locator('.tiptap.ProseMirror.haligtree-editor blockquote >> nth=2').locator('p').last()
     // ⌘→ is a Mac's end of line: End only scrolls the page there, and leaves the caret where it was.
     await third.click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.press('Enter'); await h.keyboard.press('Enter'); await wait(300)
-    await h.keyboard.type('> We suffer more often in imagination than in reality.'); await h.keyboard.press('Enter'); await h.keyboard.type('Seneca, Letters'); await wait(500)
+    // Diagnostic, not a check (one-note, 18 Dec): the note's saved words right after "> " and a second later, to tell a
+    // quote never made from one written over.
+    const savedWords = () => h.evaluate(async () => {
+      const one = (await window.api.captures.list()).find((note) => /time given us/.test(note.label))
+      const got = one && (await window.api.captures.get(one.id))
+      return JSON.stringify((got?.body?.content ?? []).slice(-3))
+    }).catch((error) => `unread: ${error.message}`)
+    await h.keyboard.type('> ')
+    console.log('saved words just after "> ":', await savedWords())
+    await wait(1000)
+    console.log('saved words a second after "> ":', await savedWords())
+    await h.keyboard.type('We suffer more often in imagination than in reality.'); await h.keyboard.press('Enter'); await h.keyboard.type('Seneca, Letters'); await wait(500)
     const writing = (await readQuotes())?.quotes ?? []
     await h.keyboard.press('ArrowUp'); await wait(700)
     const left = (await readQuotes())?.quotes ?? []

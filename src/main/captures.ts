@@ -89,6 +89,8 @@ export interface CaptureMeta {
   lookup?: 'asked' | 'answered' | null
   /** 1 when its words hold a quoted passage (a saved page's highlights): what “Each quoted passage a gem” needs. */
   quoted?: number
+  /** 1 when its title is its name (a page's own title, "Name it"), not its first line: shown over its words in Writing. */
+  named?: number
 }
 
 export interface Capture extends CaptureMeta {
@@ -822,8 +824,8 @@ export function registerCaptures(): void {
         ...(words === null ? [] : [`body = ${NEW}`]),
         ...fields.map(([name]) => `${name} = $${name}`),
         // A name given (a page's title, "Name it") is what the note goes by from now on, not its first line: else a
-        // page was never found by its title in ⌘K.
-        ...(patch.title?.trim() ? ['named = 1'] : [])
+        // page was never found by its title in ⌘K. Cleared, its first line names it again.
+        ...(patch.title === undefined ? [] : [`named = ${patch.title.trim() ? 1 : 0}`])
       ]
       // A note not used yet is marked used by its first save past its first minute (the rule on `status`, haligtree.ts).
       if (sets.length && before?.unused && !patch.status) sets.push('status = status')
