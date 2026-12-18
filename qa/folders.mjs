@@ -1658,6 +1658,29 @@ try {
     const sevenRow = h.locator(`aside [data-side-folder="${sevenId}"], aside [data-folder-open="${sevenId}"]`).first()
     await sevenRow.scrollIntoViewIfNeeded(); await sevenRow.click()
     await wait(1200)
+    // The sidebar as it stands with “Seven” in it: every row on its own line, none drawn over another, and nothing over
+    // the list (r18's frames: “Start here” stood over “Thesis” for seconds, after “Show all” and the folder's opening).
+    const sideRows = () => h.evaluate(() => {
+      const list = document.querySelector('aside [data-side-list]')
+      if (!list) return { rows: 0, over: [], covered: [] }
+      const view = list.closest('[data-scroll], .overflow-y-auto') ?? list
+      const frame = view.getBoundingClientRect()
+      const rows = [...list.querySelectorAll('[data-folder-open], [data-side-folder], button[data-row]')].map((el) => ({ el, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.height > 0 && box.top >= frame.top && box.bottom <= frame.bottom)
+      const name = (el) => el.textContent.trim().slice(0, 24)
+      const how = (el) => { const at = el.closest('[data-index]'); return at ? `${at.className.split(' ')[0]} top=${at.style.top || '-'}` : 'tree' }
+      const over = []
+      for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+        const [a, b] = [rows[i], rows[j]]
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+        const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top), x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
+        if (y > 4 && x > 4) over.push(`${name(a.el)} (${how(a.el)}) / ${name(b.el)} (${how(b.el)})`)
+      }
+      const covered = rows.filter(({ el, box }) => { const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return !!top && !el.contains(top) && !top.contains(el) }).map(({ el, box }) => { const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return `${name(el)} under ${top.tagName.toLowerCase()}${[...top.attributes].filter((one) => one.name.startsWith('data-')).map((one) => `[${one.name}]`).join('')}` })
+      return { rows: rows.length, over, covered }
+    })
+    const sideNow = await sideRows()
+    check('with “Seven” in the sidebar, every row stands on its own line and nothing covers the list', sideNow.rows > 3 && !sideNow.over.length && !sideNow.covered.length, JSON.stringify(sideNow))
     const rows = h.locator('[data-page="folders"] button[data-row]')
     await until(async () => (await rows.count()) === 7)
     const kinds = await rows.evaluateAll((all) => all.map((one) => one.dataset.type))
