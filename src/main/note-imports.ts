@@ -28,15 +28,60 @@ export type ImportKind = 'Obsidian' | 'Notion' | 'Markdown' | 'Apple Notes' | 'A
  */
 /** `made`: given, the folders it had to make are added to it, outermost first. */
 export function fileIntoGroups(folders: { path: string[]; ids: string[]; captures?: string[] }[], made?: string[], source: ImportKind = 'Markdown'): { name: string; count: number }[] {
+  const { named, puts } = foldersFor(folders, made, source)
+  atomically(() => {
+    for (const put of puts) fileSome(put, put.ids, put.captures)
+  })
+  changed()
+  return named
+}
+
+/**
+ * The same, its things filed a part at a time with a turn of the event loop between (`PART_MS`), for an import of
+ * thousands: a shared deck's 30,000 cards filed one by one held the app 3.5 s, 4.5 s on a busy Mac. The folders are made
+ * first, together; an import cut short leaves the parts filed.
+ */
+export async function fileIntoGroupsInParts(folders: { path: string[]; ids: string[]; captures?: string[] }[], made?: string[], source: ImportKind = 'Markdown'): Promise<{ name: string; count: number }[]> {
+  const { named, puts } = foldersFor(folders, made, source)
+  let since = performance.now()
+  for (const put of puts)
+    for (const [ids, captures] of [[put.ids, []], [[], put.captures]] as const)
+      for (let at = 0; at < ids.length + captures.length; at += PART) {
+        if (performance.now() - since > PART_MS) {
+          await new Promise<void>((done) => setImmediate(done))
+          since = performance.now()
+        }
+        atomically(() => fileSome(put, ids.slice(at, at + PART), captures.slice(at, at + PART)))
+      }
+  changed()
+  return named
+}
+
+/** How many are filed in one write, and how long main is held before the window is let answer. */
+const PART = 250
+const PART_MS = 40
+
+/** Things put in their folder, a write for all of them: one by one, 30,000 cards took 30,000 writes. */
+function fileSome(put: { folder: string }, ids: readonly string[], captures: readonly string[]): void {
+  const db = database()
+  if (ids.length) db.prepare('update nuggets set folder_id = ? where id in (select value from json_each(?))').run(put.folder, JSON.stringify(ids))
+  if (captures.length)
+    db.prepare(`update captures set folder_id = ?, status = case when status = 'open' then 'filed' else status end where id in (select value from json_each(?))`).run(put.folder, JSON.stringify(captures))
+}
+
+/** The folders things go in, found or made (one write), and what goes in each. */
+function foldersFor(folders: { path: string[]; ids: string[]; captures?: string[] }[], made: string[] | undefined, source: ImportKind): {
+  named: { name: string; count: number }[]
+  puts: { folder: string; ids: string[]; captures: string[] }[]
+} {
   const db = database()
   const named: { name: string; count: number }[] = []
+  const puts: { folder: string; ids: string[]; captures: string[] }[] = []
   atomically(() => {
     const find = db.prepare(`select id from note_groups where list = '${LIST}' and name = ? and coalesce(parent_id, '') = ? order by created_at limit 1`)
     const make = db.prepare(`insert into note_groups (id, list, name, parent_id, folder, starred, created_at) values (?, '${LIST}', ?, ?, 1, ?, ?)`)
     const end = db.prepare(`select max(position) as at from note_order where list = '${LIST}'`)
     const order = db.prepare(`insert or replace into note_order (list, id, position) values ('${LIST}', ?, ?)`)
-    const put = db.prepare('update nuggets set folder_id = ? where id = ?')
-    const putCapture = db.prepare(`update captures set folder_id = ?, status = case when status = 'open' then 'filed' else status end where id = ?`)
     // The kind's own folder takes one level before the source's folders start.
     const room = FOLDER_DEPTH - 1
     for (const one of folders) {
@@ -56,13 +101,11 @@ export function fileIntoGroups(folders: { path: string[]; ids: string[]; capture
           made?.push(id)
         }
       }
-      for (const note of one.ids) put.run(id, note)
-      for (const note of captures) putCapture.run(id, note)
+      puts.push({ folder: id!, ids: one.ids, captures })
       named.push({ name: path.join(' › '), count: one.ids.length + captures.length })
     }
   })
-  changed()
-  return named
+  return { named, puts }
 }
 
 /** The folder a kind of import lands in ("Obsidian"), for its closing card to open. */

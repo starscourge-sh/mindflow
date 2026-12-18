@@ -400,8 +400,10 @@ export function registerFolders(): void {
   })
   handle('folders:unfile', (was: Was[]) => unfile(was))
   // Where each of these things lives: its folder's id, for the quiet label on Writing's and Gems' rows.
+  // A shared deck's cards left out: a folder shows its decks by name and count (`folders:decks`), never a card's row, so
+  // no list looks a card up here, and its 30,000 cards went to the window on every write (140 ms of main a time).
   handle('folders:of', (type: 'nuggets' | 'captures' | 'tasks') =>
-    Object.fromEntries((db.prepare(`select id, folder_id as folder from ${type === 'captures' ? 'captures' : type === 'tasks' ? 'tasks' : 'nuggets'} where folder_id is not null`).all() as { id: string; folder: string }[]).map((one) => [one.id, one.folder])))
+    Object.fromEntries((db.prepare(`select id, folder_id as folder from ${type === 'captures' ? 'captures' : type === 'tasks' ? 'tasks' : 'nuggets'} where folder_id is not null${type === 'captures' || type === 'tasks' ? '' : " and tier != 'deck'"}`).all() as { id: string; folder: string }[]).map((one) => [one.id, one.folder])))
   handle('folders:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; cover?: string | null; front?: string | null }) => {
     const fields = Object.entries({
       name: patch.name?.trim() || undefined, icon: patch.icon, color: patch.color, cover: patch.cover, front: patch.front,

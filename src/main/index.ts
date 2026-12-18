@@ -139,7 +139,7 @@ import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
 import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
-import { fileIntoGroups, filedSaid, importFolder, registerNoteImports, type ImportKind } from './note-imports'
+import { fileIntoGroups, fileIntoGroupsInParts, filedSaid, importFolder, registerNoteImports, type ImportKind } from './note-imports'
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
 import { registerPictureSight } from './picture-sight'
 import { registerContacts } from './contacts'
@@ -5200,7 +5200,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           const newCards = database().prepare("select id, deck from nuggets where rowid > ? and tier = 'deck'").all(deckSince) as { id: string; deck: string | null }[]
           const byDeck = new Map<string, string[]>()
           for (const card of newCards) (byDeck.get(card.deck ?? '') ?? byDeck.set(card.deck ?? '', []).get(card.deck ?? '')!).push(card.id)
-          const filedDecks = fileIntoGroups([...byDeck].map(([deck, ids]) => ({ path: deck.split('::').map((part) => part.trim()).filter(Boolean), ids })), undefined, 'Anki')
+          const filedDecks = await fileIntoGroupsInParts([...byDeck].map(([deck, ids]) => ({ path: deck.split('::').map((part) => part.trim()).filter(Boolean), ids })), undefined, 'Anki')
           // Said under the counts; the card's button still opens Decks, where a deck is studied.
           if (filedDecks.length && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders › Anki too, one folder for each deck, beside your other imports.')
           const parts = [`${plural(got.cards, 'card')}`,
