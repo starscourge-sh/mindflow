@@ -149,7 +149,6 @@ function useListWidth(): [string, React.JSX.Element] {
       role="separator"
       aria-orientation="vertical"
       aria-label="Drag to resize the list"
-      title="Drag to resize · double-click to reset"
       data-home={width === 400 || undefined}
       className="group/grip absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize"
       onDoubleClick={() => keep(400)}

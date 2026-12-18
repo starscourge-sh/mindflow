@@ -18,6 +18,7 @@
 // Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
 // and found going on, a lower-case note named in lower case, “was” under it, “Rename all N” and one Undo for the lot.
 // Tags: a note's offered tag taken with “Add the tag” goes in its Properties, never its words; its page lists it; ✕ takes it off.
+// #bit kept with the Tags row's "+" makes the note private, as typed; ✕ takes it off and it stays private, as typed.
 // The week's digest too (the owner, 13 Dec: "i do want the ai drafts in digest ... digests should trigger a macos
 // notification so i know its ready"): out on Home on Sunday, and said in a notification (under test only asked for:
 // wrap:told); opened from Home, it has Hal AI's read of the week, set apart as Hal AI's; Settings' "Hal AI's read, in
@@ -370,6 +371,18 @@ try {
     await cmdk('Close the day', 'Close the day')
     const got = await h.locator('[data-close-done]').innerText().catch(() => '')
     check('Close the day: "What got done" names the task ticked today', got.includes('Return the library books'), got.slice(0, 200))
+    // The night's painting is the page's full width, as wide as the parts under it, the date and hour set over its edges
+    // (the owner, 18 Dec: "the image itself needs to be full width matching the bottom content").
+    await wait(700)
+    const opening = await h.evaluate(() => {
+      const box = (el) => el && el.getBoundingClientRect()
+      const fig = box(document.querySelector('[data-close-opening] figure')), part = box(document.querySelector('[data-close-done]')?.closest('section, [data-close-part], div'))
+      const date = box(document.querySelector('[data-close-date]')), hour = box(document.querySelector('[data-close-hour]'))
+      const inside = (r) => !!r && !!fig && r.left >= fig.left && r.right <= fig.right && r.top >= fig.top && r.bottom <= fig.bottom
+      return { fig: fig && [Math.round(fig.left), Math.round(fig.right)], part: part && [Math.round(part.left), Math.round(part.right)], dateIn: inside(date), hourIn: inside(hour) }
+    })
+    check('Close the day: the painting runs the page\'s width, its left and right on the parts\' under it, date and hour over its edges',
+      !!opening.fig && !!opening.part && Math.abs(opening.fig[0] - opening.part[0]) <= 2 && Math.abs(opening.fig[1] - opening.part[1]) <= 2 && opening.dateIn && opening.hourIn, JSON.stringify(opening))
     const open = h.locator('[data-close-task]')
     const n = await open.count()
     let sent = null
@@ -1077,14 +1090,16 @@ try {
     // Read at rest: nothing focused and the pointer away, so no box wears its hover or writing edge.
     const boxLook = async () => (await h.mouse.move(5, 5), await h.evaluate(() => document.activeElement?.blur?.()), await wait(400), h.evaluate(() => {
       const page = document.querySelector('[data-page]')
-      const box = page?.querySelector('[data-write-box]')
+      // The Year's questions are one box per part, a row each: the box is the part's, the padding and words its rows'.
+      const box = page?.querySelector('[data-write-box]:not([data-year-box] > *)') ?? page?.querySelector('[data-year-box]')
       if (!box) return { box: false, ruled: page?.querySelectorAll('.mf-ruled').length ?? 0 }
+      const row = box.matches('[data-year-box]') ? box.querySelector('[data-write-box]') : box
       const look = getComputedStyle(box)
-      const label = box.querySelector(':scope > :is(p, span)')
-      const words = box.querySelector('.tiptap')
-      const empty = box.querySelector('.tiptap .is-empty')
+      const label = row.querySelector(':scope > :is(p, span)')
+      const words = row.querySelector('.tiptap')
+      const empty = row.querySelector('.tiptap .is-empty')
       return {
-        box: true, ruled: page.querySelectorAll('.mf-ruled').length, radius: look.borderTopLeftRadius, fill: look.backgroundColor, edge: look.borderTopWidth, pad: look.paddingLeft,
+        box: true, ruled: page.querySelectorAll('.mf-ruled').length, radius: look.borderTopLeftRadius, fill: look.backgroundColor, edge: look.borderTopWidth, pad: getComputedStyle(row).paddingLeft,
         label: label ? `${getComputedStyle(label).fontSize} ${getComputedStyle(label).color}` : null, words: words ? getComputedStyle(words).fontSize : null,
         italic: empty ? getComputedStyle(empty, '::before').fontStyle === 'italic' : false
       }
@@ -1119,12 +1134,23 @@ try {
     await cmdk("year's page", "year's page"); looks.year = await boxLook()
     const yearEdges = await h.evaluate(() => {
       const ref = document.querySelector('[data-year-marks]')?.getBoundingClientRect()
-      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head], [data-year-questions] [data-write-box]')].map((one) => one.getBoundingClientRect())
+      const parts = [...document.querySelectorAll('[data-span-figures] section[data-group] > .mf-island, [data-span-figures] [data-island-head], [data-year-questions] [data-year-box]')].map((one) => one.getBoundingClientRect())
       return { ref: ref && [Math.round(ref.left), Math.round(ref.width)], parts: parts.map((one) => [Math.round(one.left), Math.round(one.width)]) }
     })
     const same = (one) => !!one?.ref && one.parts.length > 0 && one.parts.every(([left, width]) => Math.abs(left - one.ref[0]) <= 1 && Math.abs(width - one.ref[1]) <= 1)
     check('Journal › Month: its figures share the column of its fields, one left edge and one width', same(monthEdges), JSON.stringify(monthEdges))
     check('Journal › Year: its figures and its forty questions share the column of the year\'s strokes, one left edge and one width', same(yearEdges), JSON.stringify(yearEdges))
+    // The questions read as a list, not a form: one box for the part's ten, a line each, and an empty one's example
+    // fainter than words (the owner, 18 Dec: forty boxes all saying "A line or two" read as already answered).
+    const asked = await h.evaluate(() => {
+      const part = document.querySelector('[data-year-questions]')
+      const boxes = [...(part?.querySelectorAll('[data-year-box], [data-year-questions] [data-write-box]') ?? [])].filter((one) => parseFloat(getComputedStyle(one).borderTopWidth) > 0).length
+      const rows = part?.querySelectorAll('[data-year-box] > [data-write-box]').length ?? 0
+      const empty = part?.querySelector('.is-empty[data-placeholder]')
+      const alpha = empty ? getComputedStyle(empty, '::before').color : null
+      return { boxes, rows, example: alpha }
+    })
+    check('Journal › Year: a part\'s ten questions are one box, a line each, their example fainter than words', asked.boxes === 1 && asked.rows === 10 && /rgba?\(.*,\s*0?\.\d+\)|color-mix|\/\s*0?\.\d+\)$/.test(asked.example ?? ''), JSON.stringify(asked))
     const keys = ['radius', 'fill', 'edge', 'pad', 'label', 'words']
     // What differs from the Day's, page by page: the whole of each look ran past the log's line.
     const differs = Object.fromEntries(['week', 'month', 'year'].map((one) => [one, Object.fromEntries([...keys, 'box', 'ruled', 'italic'].filter((key) => key === 'box' ? !looks[one].box : key === 'ruled' ? looks[one].ruled > 0 : key === 'italic' ? looks[one].italic : looks[one][key] !== day[key]).map((key) => [key, looks[one][key]]))]).filter(([, one]) => Object.keys(one).length))
@@ -1270,26 +1296,35 @@ try {
     // every frame of each move drawn in time, and the words' size only ever the page's or the room's, never one between.
     // Timed from the press itself, for 700 ms; the run's own pictures held through it (they take the window's thread).
     await s.size(1890, 1050); await wait(1200)
-    // Read on every frame from the press for 700 ms: the words' size, and the gaps between frames while the page or the
-    // room is part way faded (the move itself); and how long from the press until the move is first seen.
-    const roomMoveFrom = (kind) => h.evaluate((kind) => new Promise((done) => {
+    // Read on every frame from the press (or from writing mode coming or going) for 700 ms: the words' size, and the
+    // gaps between frames while what fades (the room's box, or the words in writing mode) is part way faded, the move
+    // itself; and how long from the press until the move is first seen.
+    const roomMoveFrom = (kind, fades = 'box') => h.evaluate(([kind, fades]) => new Promise((done) => {
       const sizes = [], gaps = []
       let last = 0, start = 0, was = null, seen = null
       const tick = (now) => {
         const box = document.querySelector('[data-day-write]')
         const one = box?.querySelector('.tiptap.ProseMirror')
         if (one) sizes.push(Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10)
-        const fade = box ? Number(getComputedStyle(box).opacity) : 1
+        const it = fades === 'words' ? one : box
+        const fade = it ? Number(getComputedStyle(it).opacity) : 1
         const moving = (value) => value !== null && value > 0.02 && value < 0.98
         if (seen === null && moving(fade)) seen = Math.round(now - start)
         if (last && (moving(fade) || moving(was))) gaps.push(now - last)
         last = now
         was = fade
         if (now - start < 700) requestAnimationFrame(tick)
-        else done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]') })
+        else done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]'), writing: document.documentElement.hasAttribute('data-day-writing') })
       }
-      addEventListener(kind, () => (start = performance.now(), requestAnimationFrame(tick)), { capture: true, once: true })
-    }), kind)
+      const go = () => (start = performance.now(), requestAnimationFrame(tick))
+      if (kind !== 'writing') return void addEventListener(kind, go, { capture: true, once: true })
+      // Writing mode comes a few words in and goes by Esc: timed from the moment it changes, at most 8 s waited for.
+      const root = document.documentElement
+      const now = root.hasAttribute('data-day-writing')
+      const seen8 = setTimeout(() => (watch.disconnect(), done({ frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: now })), 8000)
+      const watch = new MutationObserver(() => root.hasAttribute('data-day-writing') !== now && (watch.disconnect(), clearTimeout(seen8), go()))
+      watch.observe(root, { attributes: true, attributeFilter: ['data-day-writing'] })
+    }), [kind, fades])
     const sizeNow = () => h.evaluate(() => { const one = document.querySelector('[data-day-write] .tiptap.ProseMirror'); return one ? Math.round(parseFloat(getComputedStyle(one).fontSize) * 10) / 10 : null })
     await s.holdFrames(true)
     const pageSize = await sizeNow()
@@ -1305,16 +1340,73 @@ try {
     await h.keyboard.press('Escape')
     const goneOut = await outOfRoom
     await wait(600)
+    // Writing mode the same (the owner, 18 Dec: "yes make writing mode quick too"): a few words typed into the day's box,
+    // and Esc out; its words take the same larger step, under a short fade, never a glide.
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    const intoWriting = roomMoveFrom('writing', 'words')
+    await h.keyboard.type('One more line for the day ', { delay: 60 })
+    const wentWriting = await intoWriting
+    await wait(400)
+    const outOfWriting = roomMoveFrom('writing', 'words')
+    await h.keyboard.press('Escape')
+    const leftWriting = await outOfWriting
+    await wait(400)
+    await dayBox.click({ position: { x: 20, y: 20 } }).catch(() => {})
+    for (let i = 0; i < 6; i++) await h.keyboard.press('Meta+a')
+    await h.keyboard.press('Backspace'); await wait(400)
+    for (let i = 0; i < 3 && (await h.evaluate(() => document.documentElement.hasAttribute('data-writer-shown'))); i++) { await h.keyboard.press('Escape'); await wait(500) }
     await s.holdFrames(false)
     const settled = (move) => move.sizes.every((one) => one === pageSize || one === roomSize)
     const smooth = (move) => move.frames >= 6 && move.longest < 34 && move.over20 <= 3 && move.seen !== null && move.seen <= 250
     check('Journal › Day: into the quiet room and out, at 1890 by 1050, each move seen within 250 ms of the press, every frame of it drawn in time (none held 34 ms, at most 3 over 20 ms), and the words only ever at the page\'s size or the room\'s',
       goneIn.room && !goneOut.room && smooth(goneIn) && smooth(goneOut) && settled(goneIn) && settled(goneOut), JSON.stringify({ pageSize, roomSize, goneIn, goneOut }))
+    check('Journal › Day: into writing mode a few words in and out by Esc, at 1890 by 1050, each step seen within 250 ms, every frame of it drawn in time, and the words only ever at the page\'s size or the larger one',
+      wentWriting.writing && !leftWriting.writing && smooth(wentWriting) && smooth(leftWriting) && settled(wentWriting) && settled(leftWriting) && wentWriting.sizes.includes(roomSize), JSON.stringify({ pageSize, roomSize, wentWriting, leftWriting }))
     await s.size(1300, 900); await wait(1200)
 
     // The week's box: typed in, then Day and back to Week at once, then typed on. Both lines kept, and no "changed elsewhere".
     await cmdk("Week's page", "Week's page")
     const week = '[data-week-write] [contenteditable="true"]'
+    // Every line of a wrapped paragraph in the week's box starts on one left edge: "Friday." after a goal's chip stood 1px
+    // right of "This week:" above it, a date word's padding not given back (the owner, 18 Dec). Read from each line's
+    // first letter, in every paragraph that wraps.
+    await wait(800)
+    const edges = await h.evaluate((sel) => [...(document.querySelector(sel)?.querySelectorAll('p') ?? [])].flatMap((para) => {
+      const left = para.getBoundingClientRect().left
+      const starts = new Map()
+      const walk = document.createTreeWalker(para, NodeFilter.SHOW_TEXT)
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement.closest('.tiptap-note-link, [contenteditable="false"]')) continue
+        for (let i = 0; i < t.length; i++) {
+          if (!t.data[i].trim()) continue
+          const range = document.createRange(); range.setStart(t, i); range.setEnd(t, i + 1)
+          const box = range.getClientRects()[0]
+          if (box && !starts.has(Math.round(box.top))) starts.set(Math.round(box.top), { left: Math.round((box.left - left) * 10) / 10, word: t.data.slice(i, i + 8) })
+        }
+      }
+      return starts.size > 1 ? [[...starts.values()]] : []
+    }), week)
+    check("Journal › Week: each wrapped line in the week's box starts on the first line's left edge (within 1px), a date word or a chip before it or not",
+      edges.length > 0 && edges.every((lines) => lines.every((one) => Math.abs(one.left - lines[0].left) <= 1)), JSON.stringify(edges.slice(0, 4)))
+    // "Speak" on the Week's fields, as the Day's box has it, and no "Quiet room" on a box of a line or two (the owner,
+    // 18 Dec: "no quiet room for inputs meant to be 1 or 2 lines, but speak, yes"). Pointed at, a field shows its
+    // "Speak", pressable, its tip saying where the words go. Never pressed here: no microphone is opened by a test.
+    const summary = h.locator('[data-week-fields] [data-field="Summary"]').first()
+    await summary.scrollIntoViewIfNeeded().catch(() => {})
+    await summary.hover().catch(() => {}); await wait(500)
+    const speakChip = summary.locator('[data-speak-here]')
+    await speakChip.hover().catch(() => {}); await wait(900)
+    const speakSeen = await h.evaluate(() => {
+      const box = document.querySelector('[data-week-fields] [data-field="Summary"]')
+      const chip = box?.querySelector('[data-speak-here]')
+      const tip = [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent.trim()).find((one) => /Speak/.test(one)) ?? null
+      return { chip: !!chip, shown: !!chip && Number(getComputedStyle(chip).opacity) > 0.9, enabled: !!chip && !chip.disabled, named: chip?.getAttribute('aria-label') ?? null, tip,
+        fields: document.querySelectorAll('[data-week-fields] [data-write-box]').length, speaks: document.querySelectorAll('[data-week-fields] [data-speak-here]').length, notes: !!document.querySelector('[data-week-write] [data-speak-here]'),
+        quiet: document.querySelectorAll('[data-week-fields] [data-way-write], [data-week-write] [data-way-write]').length }
+    })
+    check('Journal › Week: each field and the notes box offer “Speak”, shown as the field is pointed at, its tip saying where the words go; no “Quiet room” on them',
+      speakSeen.shown && speakSeen.enabled && /Summary/.test(speakSeen.named ?? '') && !!speakSeen.tip && speakSeen.fields > 0 && speakSeen.speaks === speakSeen.fields && speakSeen.notes && !speakSeen.quiet, JSON.stringify(speakSeen))
+    await h.mouse.move(5, 5)
     const typeAtEnd = async (words) => {
       const box = h.locator(week).first()
       await box.scrollIntoViewIfNeeded()
@@ -1673,6 +1765,19 @@ try {
     await h.locator('[data-tag-chip="ideas"] button[aria-label="Remove #ideas"]').first().click(); await wait(1500)
     const left = await h.locator('[data-tag-chip="ideas"]').count()
     check('…✕ on the chip takes #ideas off: gone from the row and from the tag\'s page, the words untouched', !left && !(await listed()) && (await words()) === before, JSON.stringify({ left }))
+    // #bit kept with the Tags row's "+" does what a typed #bit does: the note goes private. Taken off with ✕, it stays
+    // private, as a typed #bit taken off leaves it (captures.ts, kept-tags-do.ts): private is undone by hand, never by a tag.
+    const isPrivate = () => h.evaluate(async (id) => !!(await window.api.haligtree('items', 'article')).find((one) => one.id === id)?.private, id)
+    const wasPrivate = await isPrivate()
+    await h.locator('[data-property-strip] [data-tag-add]').filter({ visible: true }).first().click(); await wait(400)
+    await h.keyboard.type('bit', { delay: 20 }); await h.keyboard.press('Enter'); await wait(1500)
+    const bitChip = (await h.locator('[data-tag-chip="bit"]').count()) > 0
+    const privateNow = await isPrivate()
+    check('Tags: #bit kept with the Tags row\'s "+" makes the note private, as a typed #bit does', !wasPrivate && bitChip && privateNow && (await words()) === before, JSON.stringify({ wasPrivate, bitChip, privateNow }))
+    await h.locator('[data-tag-chip="bit"] button[aria-label="Remove #bit"]').first().click(); await wait(1500)
+    const bitLeft = await h.locator('[data-tag-chip="bit"]').count()
+    const stillPrivate = await isPrivate()
+    check('…✕ takes #bit off and the note stays private, as with a typed #bit taken off', !bitLeft && stillPrivate, JSON.stringify({ bitLeft, stillPrivate }))
   })
 } catch (error) { check('ran', false, error.stack) } finally { await close() }
 done()

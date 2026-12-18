@@ -280,7 +280,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           {practising === chosen ? <PractiseTag key={chosen} tag={chosen} onClose={() => (chime('fold'), setPractising(null))} /> : blurting === chosen ? <Blurt key={chosen} tag={chosen} onClose={() => (chime('fold'), setBlurting(null))} /> : tab === 'read' && chosen === 'meeting' && loaded && !loaded.length ? (
             // Calls and lectures are every note tagged #recording: before the first, what they are for and the way to make one.
             // Made-up ones, drawn as the tag's own stream draws its notes, so a first look shows what a recorded call leaves behind.
-            <Example tryIt={<><strong><button type="button" data-meeting-first onClick={() => void recordMeeting()} className="cursor-pointer text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60">record a call or a lecture</button>, in an app, the browser or the room.</strong> The words land here as they are said, with who said what. It stays on this Mac. <Kbd>⌃⌥⌘M</Kbd> from anywhere.</>}>
+            <Example acts={[{ label: 'New recording', run: () => void recordMeeting(), attrs: { 'data-meeting-first': '' } }]} tryIt={<><strong>record a call or a lecture, in an app, the browser or the room.</strong> The words land here as they are said, with who said what. It stays on this Mac. <Kbd>⌃⌥⌘M</Kbd> from anywhere.</>}>
               <div className="px-[var(--list-ink)]">
                 <div className="list-edge list-ink">
                   {exampleCalls().map((item) => <Entry key={item.id} tag="meeting" item={item} ahead onOpen={() => undefined} picked={false} onPick={() => false} menu={[]} differs={{ tags: [], kind: false }} />)}

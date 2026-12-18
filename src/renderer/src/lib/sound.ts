@@ -35,6 +35,18 @@ let enabled = true
 export const soundOn = (on: boolean): void => {
   enabled = on
   if (!on) (quietBed(0.3), quietWind(0.3), scapeStop(0.3))
+  else warm()
+}
+/**
+ * The page's audio context made ahead, once sounds are on, while the window has nothing to do: made by the first sound,
+ * it took that sound's own press 140 ms (the Mac opening its speakers), and the quiet room's first opening began a
+ * tenth of a second late (the 18 Dec profile). Never under a test run (window.api.quiet): nothing there opens the speakers.
+ */
+let warmed = false
+const warm = (): void => {
+  if (warmed || context || window.api?.quiet || typeof requestIdleCallback !== 'function') return
+  warmed = true
+  requestIdleCallback(() => void audio(), { timeout: 5000 })
 }
 let volume = 1
 /** The Volume setting, 0 to 1: every sound is scaled by it. */

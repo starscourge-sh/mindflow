@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
-import { X } from 'lucide-react'
+import { Mic, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { call, haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
@@ -17,6 +17,32 @@ import { num } from '../../../../main/dates'
  * words”); then it follows the words as one quiet line, “Recording · 2:14”. Then the themes in what was said are
  * offered as tags (main/write.ts themesOf), to keep or drop: never put in unasked.
  */
+/** A writing box's way in, as the Day's box offers "Quiet room" and "Speak" under its words: the app's own small chip. */
+export const WAY = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.97]'
+
+/**
+ * "Speak" on a box of a line or two (the Week's, Month's and Year's fields, the Week's notes): what you say is written
+ * at its caret, in place, by the same voice as the Day's (talk.tsx). No quiet room for them (the owner, 18 Dec: "no
+ * quiet room for inputs meant to be 1 or 2 lines, but speak, yes"); the Day's box speaks into the room (speakEntry).
+ * In the box's top right corner, shown as the box is pointed at or written in, so a page of fields is not a page of
+ * buttons; a key reaches it as any button.
+ */
+export function SpeakHere({ editor, label }: { editor: Editor | null; label: string }): React.JSX.Element {
+  const speak = (): void => {
+    if (!editor || editor.isDestroyed) return
+    editor.commands.focus()
+    void talkInto('tap', editor)
+  }
+  return (
+    <Tip label={`Speak, and it is written in “${label}”`}>
+      <button type="button" data-speak-here aria-label={`Speak into “${label}”`} disabled={!editor} onMouseDown={(event) => (event.preventDefault(), event.stopPropagation())} onClick={speak}
+        className={`${WAY} absolute top-1.5 right-2 opacity-0 group-hover/box:opacity-100 group-focus-within/box:opacity-100 focus-visible:opacity-100 disabled:hidden`}>
+        <Mic aria-hidden className="size-3.5" />Speak
+      </button>
+    </Tip>
+  )
+}
+
 export function speakEntry(editor: Editor, enter: () => void, onWords: (words: string) => void): void {
   if (editor.isDestroyed) return
   // Said after words already on the page: a paragraph of its own.

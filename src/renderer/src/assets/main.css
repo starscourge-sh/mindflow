@@ -405,6 +405,8 @@
   /* The one curve the app moves on, the same one its Motion animations use:
      quick to answer, slow to settle, so a change lands rather than stops. */
   --mf-ease: cubic-bezier(0.42, 0, 0.58, 1);
+  /* Quick and soft: writing mode and the quiet room going in and out (the owner, 18 Dec: "quick and snappy but no abrupt"). */
+  --mf-quick-in: cubic-bezier(0.2, 0, 0, 1);
   --mf-panel-shadow:
     0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent),
     0 12px 32px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent);
@@ -3489,7 +3491,9 @@ html[data-resizing], [data-carry-cursor='col-resize'] { cursor: col-resize !impo
 /* A date or time in a note (extensions/date-words.ts): plain words until the pointer rests on it, then the box's date
    colour, without its ring, and the day it means ("why are dates inside of notes being highlighted", 16 Nov). The room
    the colour takes is there at rest too, so nothing moves when it shows. */
-.mf-date-word { border-radius: 0.25rem; padding: 0 0.12em; margin: 0 -0.06em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: color 120ms var(--mf-ease), background-color 120ms var(--mf-ease); }
+/* Its padding given back in full by its margin: a word that reads as plain words sits where plain words sit. Given back by
+   half, a date word starting a line ("by Friday." wrapped) stood 1px right of every other line (the owner, 18 Dec). */
+.mf-date-word { border-radius: 0.25rem; padding: 0 0.12em; margin: 0 -0.12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: color 120ms var(--mf-ease), background-color 120ms var(--mf-ease); }
 .mf-date-word:hover { color: var(--mf-chip-ink-blue); background-color: var(--mf-chip-bg-blue); }
 /* A date read as a guess: a dashed ring, so it never passes for a sure one. */
 .box-token[data-guess] { box-shadow: inset 0 0 0 1px transparent; outline: 1px dashed color-mix(in srgb, var(--token-ink) 75%, transparent); outline-offset: -1px; }
@@ -4007,6 +4011,9 @@ html:not([data-light]) {
    Day's box, and the one-line fields of the Month and Year kept the small type of a field, so the four pages wrote at three
    sizes (15 Dec week-walk). Doubled to outrank both. */
 [data-write-box][data-write-box] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.0625rem * var(--mf-text-scale, 1)); line-height: 1.7; }
+/* An empty box reads as empty at a glance: its example a good deal fainter than words written, never mistaken for an
+   answer (the owner, 18 Dec, forty boxes all saying "A line or two" read as already filled in). */
+[data-write-box] .tiptap.ProseMirror { --placeholder-color: color-mix(in srgb, var(--mf-muted) 55%, transparent); }
 [data-write-box] .tiptap.ProseMirror .is-empty[data-placeholder]::before { font-style: normal; }
 /* Its lines close as a diary's, a small step apart, never the page's paragraph gap: every Return in a Journal field left a
    blank line's room under it (the owner, 16 Dec: "this looks ridiculous ... whats up with this spacing"). */
@@ -4050,29 +4057,29 @@ html:not([data-light]) {
    it", the rule could reach any box at all, and a day page opening or shutting
    made the browser work out every box in the window again. */
 :root[data-day-open] :is([data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup)), [data-day-aside='in']) {
-  transition: opacity 800ms var(--mf-ease) 250ms;
+  transition: opacity 150ms var(--mf-quick-in);
 }
 /* The sidebar keeps its own width's glide beside that fade: a look picked on a day page (a ribbon or tabs coming) widened it in one step. */
 :root[data-day-open] aside[data-day-aside][data-side-on][data-chrome] {
-  transition: opacity 800ms var(--mf-ease) 250ms, width 200ms var(--mf-ease);
+  transition: opacity 150ms var(--mf-quick-in), width 200ms var(--mf-ease);
 }
 /* What is laid across the page while writing (⌘K, a sheet, a dialog: day-writing.tsx COVERS) is put beside the way as it
    comes, and was faded with the rest: ⌘K pressed mid-writing faded out under the hand in 900 ms and took keys unseen
    (18 Dec, week-walk). It stays, wrapped in a display: contents box or not; the writing waits under it. */
 :root[data-day-writing] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
   opacity: 0; pointer-events: none;
-  transition: opacity 900ms ease-in-out;
+  transition: opacity 200ms var(--mf-quick-in);
 }
 /* The floating "New" (home.tsx) is the one box that cannot be faded by the rules above: its own motion writes opacity and
    transition inline, which outweigh any rule here, and its button asks for the pointer itself. So it says each thing
    outright: fades with the rest, the lift's glide kept beside, its button and what is in it passing every click, and
    hidden once faded so no key can reach it. Not the page root, which wears data-new-float too. */
 :root[data-day-open] [data-new-float]:not(:root) {
-  transition: opacity 800ms var(--mf-ease) 250ms, visibility 800ms var(--mf-ease) 250ms, translate 200ms var(--mf-ease) !important;
+  transition: opacity 150ms var(--mf-quick-in), visibility 150ms var(--mf-quick-in), translate 200ms var(--mf-ease) !important;
 }
 :root[data-day-writing] [data-new-float]:not(:root) {
   opacity: 0 !important; visibility: hidden;
-  transition: opacity 900ms ease-in-out, visibility 900ms ease-in-out, translate 200ms var(--mf-ease) !important;
+  transition: opacity 200ms var(--mf-quick-in), visibility 200ms var(--mf-quick-in), translate 200ms var(--mf-ease) !important;
 }
 :root[data-day-writing] [data-new-float]:not(:root) * { pointer-events: none !important; }
 /* Map settings runs down the map's right side to its foot, in New's corner, with rows to the bottom: New steps away
@@ -4087,23 +4094,23 @@ html:not([data-light]) {
    nothing reflows and no line rewraps. Closed before, the shift is nothing.
    Under reduced motion or motion off they stay where they are. */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-day-open]:not([data-motion='off']) :is([data-pane][data-day-path], [data-writer-line]) { transition: translate 900ms var(--mf-ease) 250ms; }
-  :root[data-day-writing]:not([data-motion='off']):not([data-in-room]) :is([data-pane][data-day-path], [data-writer-line]) { translate: var(--mf-day-shift, 0) 0; transition: translate 1100ms ease-in-out; }
+  :root[data-day-open]:not([data-motion='off']) :is([data-pane][data-day-path], [data-writer-line]) { transition: translate 180ms var(--mf-quick-in); }
+  :root[data-day-writing]:not([data-motion='off']):not([data-in-room]) :is([data-pane][data-day-path], [data-writer-line]) { translate: var(--mf-day-shift, 0) 0; transition: translate 240ms var(--mf-quick-in); }
 }
 /* The spelling suggestion arrives on a pause, softly. */
 @keyframes mf-spell-in { from { opacity: 0; } }
 .mf-spell-hint { animation: mf-spell-in 180ms ease-in-out; }
 /* The page's card loses its edge too: only the words are left. */
-:root[data-day-open] [data-pane-card][data-day-path] { transition: border-color 800ms var(--mf-ease) 250ms; }
-:root[data-day-writing] [data-pane-card][data-day-path] { border-color: transparent; transition: border-color 900ms ease-in-out; }
+:root[data-day-open] [data-pane-card][data-day-path] { transition: border-color 150ms var(--mf-quick-in); }
+:root[data-day-writing] [data-pane-card][data-day-path] { border-color: transparent; transition: border-color 200ms var(--mf-quick-in); }
 /* And the window round the page goes the page's own colour in the same beat, the dark frame (and its grain) or the
    see-through window alike, so the words sit on one quiet surface. Left as it was, the bar and the sidebar faded but
    the frame under them stayed: a page-coloured card with black bars along its top and side (the user, 13 Nov: "look
    at the black bars"). Back the same way on leaving. A room's scenery is its own. */
-:root[data-day-open]:not([data-in-room]) :is(body, [data-frame='dark']) { transition: background-color 800ms var(--mf-ease) 250ms; }
-:root[data-day-writing]:not([data-in-room]) :is(body, [data-frame='dark']) { background-color: var(--background); transition: background-color 900ms ease-in-out; }
-:root[data-day-open]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { transition: opacity 800ms var(--mf-ease) 250ms; }
-:root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { opacity: 0; transition: opacity 900ms ease-in-out; }
+:root[data-day-open]:not([data-in-room]) :is(body, [data-frame='dark']) { transition: background-color 150ms var(--mf-quick-in); }
+:root[data-day-writing]:not([data-in-room]) :is(body, [data-frame='dark']) { background-color: var(--background); transition: background-color 200ms var(--mf-quick-in); }
+:root[data-day-open]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { transition: opacity 150ms var(--mf-quick-in); }
+:root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { opacity: 0; transition: opacity 200ms var(--mf-quick-in); }
 /* Writing alone (writing mode, and the Quiet room), the words stand straight on the page as a typing test sets them, with
    no sheet round them (the owner, 17 Dec: "should we remove the note look when in quiet pages, i.e blank monkeytype
    look"): the sheet's edge, its shade and its ruled lines fade out, and the words grow a step. The caption is one faint
@@ -4113,22 +4120,23 @@ html:not([data-light]) {
 @property --mf-day-rule { syntax: '<color>'; inherits: true; initial-value: transparent; }
 [data-day-write] {
   --mf-day-rule: color-mix(in oklab, var(--foreground) 8%, transparent);
-  transition: color 200ms var(--mf-ease), background-color 200ms var(--mf-ease), border-color 200ms var(--mf-ease), --mf-day-rule 600ms var(--mf-ease);
+  transition: color 150ms var(--mf-quick-in), background-color 150ms var(--mf-quick-in), border-color 150ms var(--mf-quick-in), --mf-day-rule 150ms var(--mf-quick-in);
 }
 :root[data-day-writing] [data-day-write]:not([data-room]) {
   border-color: transparent; background-color: transparent; --mf-day-rule: transparent;
-  transition: border-color 900ms ease-in-out, background-color 900ms ease-in-out, --mf-day-rule 900ms ease-in-out;
+  transition: border-color 200ms var(--mf-quick-in), background-color 200ms var(--mf-quick-in), --mf-day-rule 200ms var(--mf-quick-in);
 }
 [data-day-write] [data-day-caption] { transition: opacity 600ms var(--mf-ease); }
 :root:is([data-day-writing], [data-in-room]) [data-day-write] [data-day-caption] { opacity: 0.7; }
 :root:is([data-day-writing], [data-in-room]) [data-day-write][data-day-begun] [data-day-caption] { opacity: 0; }
-[data-ways-in] { transition: opacity 400ms var(--mf-ease), border-color 900ms ease-in-out; }
+[data-ways-in] { transition: opacity 400ms var(--mf-ease), border-color 200ms var(--mf-quick-in); }
 :root[data-day-writing] [data-ways-in] { border-color: transparent; }
 :root[data-day-writing] [data-ways-in][data-ways-hushed]:not(:focus-within) { opacity: 0; pointer-events: none; }
-/* The step larger glides in and back: the words and each line's height together, the dimmed lines' own fade kept. Under
+/* The step larger is taken in one frame, under a short fade of the words (day-writing.tsx stepFade), going in and coming
+   back: glided over 900 ms, the words were seen to grow and shrink and were laid out again on every frame of it (the
+   owner, 18 Dec: "yes make writing mode quick too", after the quiet room's). The dimmed lines' own fade kept. Under
    reduced motion or Motion off they keep their size, as the words keep their place (the shift above). */
-[data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { transition: font-size 900ms ease-in-out, line-height 900ms ease-in-out; }
-[data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor > p { transition: opacity 220ms var(--mf-ease, ease-in-out), line-height 900ms ease-in-out; }
+[data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor > p { transition: opacity 220ms var(--mf-ease, ease-in-out); }
 @media (prefers-reduced-motion: no-preference) {
   :root:is([data-day-writing], [data-in-room]):not([data-motion='off']) [data-day-write] { --day-line: calc(1.25rem * var(--mf-text-scale, 1) * 1.7); }
   :root:is([data-day-writing], [data-in-room]):not([data-motion='off']) [data-day-write][data-day-write] .haligtree-editor-wrapper .tiptap.ProseMirror.haligtree-editor { font-size: calc(1.25rem * var(--mf-text-scale, 1)); }

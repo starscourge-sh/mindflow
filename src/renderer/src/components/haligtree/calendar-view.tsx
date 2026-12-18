@@ -1068,7 +1068,7 @@ function usePanelWidth(at: { key: string; home: number; least: number; most: num
   }
   const grip = (
     <div role="separator" tabIndex={0} aria-orientation="vertical" aria-valuemin={at.least} aria-valuemax={at.most} aria-valuenow={Math.round(rem)}
-      aria-label={`Drag to resize the ${side === 'left' ? 'left' : 'right'} panel`} title="Drag to resize · double-click to reset"
+      aria-label={`Drag to resize the ${side === 'left' ? 'left' : 'right'} panel`}
       data-cal-grip={side} data-home={rem === at.home || undefined}
       className={`group/grip absolute inset-y-0 z-20 w-3 cursor-col-resize outline-none ${side === 'left' ? '-right-1.5' : '-left-1.5'}`}
       onDoubleClick={() => (chime('tap'), keep(at.home))}

@@ -51,6 +51,17 @@ const timeKey = (day: string): string => `day-time:${day}`
 const timeOf = (day: string): number => { try { return Number(localStorage.getItem(timeKey(day))) || 0 } catch { return 0 } }
 const keepTime = (day: string, ms: number): void => { try { localStorage.setItem(timeKey(day), String(Math.round(ms))) } catch { /* only a nicety */ } }
 
+/**
+ * The words' step to their larger size going into writing mode, and back out of it, taken in one frame under a short
+ * fade of the words (main.css): glided over 900 ms they were seen to grow and shrink, laid out again on every frame (the
+ * owner, 18 Dec: "yes make writing mode quick too"). Not in the room: it sets its own size, unseen. With motion still,
+ * the size never changes, so nothing to fade.
+ */
+const stepFade = (dom: HTMLElement, going: 'in' | 'out'): void => {
+  if (still() || document.documentElement.hasAttribute('data-in-room')) return
+  dom.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: going === 'in' ? 200 : 150, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+}
+
 /** How far the words slide to sit in the window's middle while the rest is gone; never past the room the page has. */
 const shiftOf = (words: HTMLElement): number => {
   // The whole pane slides (main.css): its card clips, so the words alone could not go past its edge.
@@ -164,6 +175,7 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       // It comes again with the next words (the user, 20 Nov 2026: "pressed escape, it's still playing").
       scapeStop(1)
       root.removeAttribute('data-day-writing')
+      stepFade(dom, 'out')
       tellDeskWriting()
     }
     // The caption over the words fades once you type and comes back on an emptied page, while you write alone (main.css).
@@ -179,6 +191,7 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       // (room kept at their right), so centring it left the words 130px short of the middle at 1280px.
       root.style.setProperty('--mf-day-shift', `${Math.round(shiftOf(dom))}px`)
       root.setAttribute('data-day-writing', '')
+      stepFade(dom, 'in')
       tellDeskWriting()
       for (let up = dom.parentElement; up; up = up.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(up).overflowY) && up.scrollHeight > up.clientHeight) { scroller = up; break }

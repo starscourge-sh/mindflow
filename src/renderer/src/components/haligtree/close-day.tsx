@@ -407,28 +407,28 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       </div>
 
       <main className="mx-auto w-full max-w-[64rem] px-6 pb-24 sm:px-10">
-        {/* The opening: the night's painting, the date set upright on its left, the hour on its right, and one plain line. */}
-        <header data-close-opening className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-6 pt-2 ${enter}`}>
-          <p aria-hidden className="m-0 whitespace-nowrap text-[2rem] leading-none italic text-foreground [writing-mode:vertical-rl] [transform:rotate(180deg)]" style={SERIF}>
-            {dayjs(today).format('D MMM YYYY').toUpperCase()}
-          </p>
+        {/* The opening: the night's painting the page's full width, as wide as every part under it, with the date set upright
+            over its left edge and the hour over its right, and one plain line under it (the owner, 18 Dec: "the image itself
+            needs to be full width matching the bottom content. the labels on the sides should just float over"). */}
+        <header data-close-opening className={`pt-2 ${enter}`}>
           <figure className="relative m-0 overflow-hidden rounded-[6px]">
             <img src={painting.url} alt="" draggable={false} className="aspect-[16/7] w-full object-cover" />
-            <h2 className="absolute inset-0 grid place-items-center px-6 text-center text-[clamp(2.25rem,5.5vw,4rem)] leading-[1] font-medium text-[oklch(0.93_0.12_95)] [text-shadow:0_2px_24px_oklch(0_0_0/0.45)]" style={SERIF}>
+            <p aria-hidden data-close-date className="absolute inset-y-0 left-5 m-0 grid place-items-center whitespace-nowrap text-[2rem] leading-none italic text-[oklch(0.97_0.01_95)] [text-shadow:0_2px_18px_oklch(0_0_0/0.55)] [writing-mode:vertical-rl] [transform:rotate(180deg)]" style={SERIF}>
+              {dayjs(today).format('D MMM YYYY').toUpperCase()}
+            </p>
+            <h2 className="absolute inset-0 grid place-items-center px-20 text-center text-[clamp(2.25rem,5.5vw,4rem)] leading-[1] font-medium text-[oklch(0.93_0.12_95)] [text-shadow:0_2px_24px_oklch(0_0_0/0.45)]" style={SERIF}>
               {dayjs(today).format('dddd')} evening
             </h2>
+            <p aria-hidden data-close-hour className="absolute inset-y-0 right-5 m-0 grid place-items-center whitespace-nowrap text-[2rem] leading-none italic text-[oklch(0.97_0.01_95)] [text-shadow:0_2px_18px_oklch(0_0_0/0.55)] [writing-mode:vertical-rl]" style={SERIF}>
+              {dayjs().format('HH:mm')}
+            </p>
           </figure>
-          <p aria-hidden className="m-0 whitespace-nowrap text-[2rem] leading-none italic text-foreground [writing-mode:vertical-rl]" style={SERIF}>
-            {dayjs().format('HH:mm')}
-          </p>
-          <span />
           <div className="mt-3 flex items-baseline justify-between gap-6">
             <p data-close-line-of-day className="m-0 text-[1.125rem] leading-snug italic text-foreground" style={SERIF}>
-              {day && still ? openingLine(doneFacts, open.length, caught.length) : ' '}
+              {day && still ? openingLine(doneFacts, open.length, caught.length) : ' '}
             </p>
             {credit && <p data-close-credit className="m-0 max-w-[18rem] shrink-0 text-right font-mono text-[0.6875rem] leading-snug text-muted-foreground">{credit}</p>}
           </div>
-          <span />
         </header>
 
         <div className={`mt-10 ${enter}`} style={after(1)}>

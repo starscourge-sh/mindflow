@@ -1,5 +1,4 @@
 import { app, ipcMain } from 'electron'
-import { randomUUID } from 'crypto'
 import { copyFile, mkdir, rm } from 'fs/promises'
 import { existsSync } from 'fs'
 import { join } from 'path'
@@ -14,7 +13,7 @@ import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
-import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, rowsToPutAway } from './fresh-goals'
+import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, putTasksAway, rowsToPutAway } from './fresh-goals'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -24,12 +23,13 @@ import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLef
  *   every page, gem, card and deck archived (`archived_at`, which every list, Feed, Home, hint, search and Review reader leaves out);
  *   the notes filed in folders archived; the Inbox left as it is;
  *   every folder whose things are now all archived, archived where it stands (never moved);
- *   every open task on hold (`held_at`, which Tasks leaves out) in one archived project "From before";
+ *   every open task on hold (`held_at`, which Tasks leaves out) where it stands, in its own project; a task in no project
+ *   into one archived project "From before" (fresh-goals.ts putTasksAway);
  *   every open goal with a day put on ice (`closed_how = 'on ice'`, as its own “Put on ice” does), so none still needs
  *   you; Goals' “On ice” brings each back, its day moved out by the days it was away (the owner, 18 Dec: two goals still
  *   under "Needs you now" and in the Month's "Keep or drop" after Start fresh). A someday goal has nothing counting down
  *   and stays on its life list.
- *   every project archived, under Projects' “Archived”, its done tasks with it; done tasks in no project into "From before";
+ *   every project archived, under Projects' “Archived”, its tasks with it; done tasks in no project into "From before";
  *   a routine's practice is no longer offered while its task is on hold (practices.ts);
  * Put away whole (each row written to fresh_away with all it held, then taken out of its table, as nothing reads them
  * archived; fresh-goals.ts putRowsAway): the Journal (day pages, its questions' answers, habits ticked, moods, places and
@@ -129,7 +129,7 @@ export function freshPlan(): Plan {
     line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, `select count(*) as n from captures where ${KEPT} and folder_id is not null`), 'note filed in a folder', 'notes filed in folders', 'archived'),
-    line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'moved into “From before”, in Maybe'),
+    line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'put on hold, archived with their projects'),
     line('goals', count(db, `select count(*) as n from nuggets where ${GOALS}`), 'goal', 'goals', 'put on ice, in Goals’ “On ice”'),
     line('rows', rowsToPutAway(db), 'Journal page, event, milestone or other thing made here', 'Journal pages, events, milestones and other things made here', 'put away')
   ].filter((one) => one.n > 0)
@@ -173,10 +173,6 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
   atomically(() => {
     const record = db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values (?, ?, ?, ?)`)
     const said = setting<{ project?: string } | null>('startFresh', null)
-    const place = (list: string, id: string): void => {
-      const end = db.prepare('select max(position) as at from note_order where list = ?').get(list) as { at: number | null }
-      db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(list, 'g:' + id, (end.at ?? -1) + 1)
-    }
     // Deleted first, so nothing about to go is put away: the gems made from PDF highlights.
     const dropped = has(db, 'pdf_highlights') ? (db.prepare(`select id from nuggets where id in (${HIGHLIGHT_GEMS})`).all() as { id: string }[]).map((one) => one.id) : []
     for (const id of dropped) (db.prepare('delete from nuggets where id = ?').run(id), db.prepare('delete from versions where item_id = ?').run(id))
@@ -207,40 +203,11 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       db.prepare('update note_groups set archived_at = ? where id = ?').run(at, one.id)
       away++
     }
-    // Every open task: on hold, in "From before" (archived), where it was kept for when it comes back.
-    const open = db.prepare(`select id, project_id as project, task_group as 'group', held_at as held from tasks where status = 'open' and not ${LIGHT}`).all() as { id: string; project: string | null; group: string | null; held: string | null }[]
-    // Finished tasks in no project, too: they stood in Tasks' “All” › Done after Start fresh. Into "From before", done.
-    const doneLoose = (db.prepare(`select id from tasks where status = 'done' and project_id is null and not ${LIGHT}`).all() as { id: string }[]).map((one) => one.id)
-    let project = said?.project && db.prepare("select 1 from note_groups where id = ? and list = 'projects'").get(said.project) ? said.project : null
-    if ((open.length || doneLoose.length) && !project) {
-      project = randomUUID()
-      db.prepare("insert into note_groups (id, list, name, parent_id, folder, starred, created_at, archived_at) values (?, 'projects', 'From before', null, 1, 0, ?, ?)").run(project, at, at)
-      place('projects', project)
-    }
-    // Each task's light subtasks go with it, read before any task moves, while they still match their task's project:
-    // left in the old project they stood there as open tasks of their own (as projects.ts moves them on a move). One in
-    // no project of its own (a light subtask may have none) goes too: it stays its task's, never left behind.
-    const lightsOf = db.prepare(`select id from tasks where tasks.step_of = ? and ${LIGHT}`)
-    const lights = new Map(open.map((one) => [one.id, (lightsOf.all(one.id) as { id: string }[]).map((kid) => kid.id)]))
-    for (const one of open) {
-      record.run('task', one.id, JSON.stringify({ project: one.project, group: one.group, held: one.held }), at)
-      db.prepare('update tasks set project_id = ?, task_group = null, held_at = coalesce(held_at, ?) where id = ?').run(project, at, one.id)
-      for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
-      away++
-    }
-    for (const id of doneLoose) {
-      record.run('task', id, JSON.stringify({ project: null, group: null, held: null }), at)
-      db.prepare('update tasks set project_id = ? where id = ?').run(project, id)
-      away++
-    }
-    // Every project, done tasks and all: archived where it stands, under Projects' “Archived” (the owner, 18 Dec, "work"
-    // still showing "3 in Maybe" and 11 done, and eight more projects: "why do i have to keep complaining about your
-    // start afresh not going all the way"). A task brought back brings its project back with it (broughtBack).
-    for (const one of db.prepare("select id from note_groups where list = 'projects' and archived_at is null").all() as { id: string }[]) {
-      record.run('project', one.id, '{}', at)
-      db.prepare('update note_groups set archived_at = ? where id = ?').run(at, one.id)
-      away++
-    }
+    // Every open task on hold in its own project, only loose tasks into "From before", then every project archived with
+    // its tasks (fresh-goals.ts putTasksAway).
+    const put = putTasksAway(db, at, said?.project ?? null)
+    const project = put.project
+    away += put.away
     // Every open goal with a day: on ice from this moment, as its own “Put on ice” leaves it (haligtree.ts goal:close).
     for (const one of db.prepare(`select id from nuggets where ${GOALS}`).all() as { id: string }[]) {
       record.run('goal', one.id, '{}', at)

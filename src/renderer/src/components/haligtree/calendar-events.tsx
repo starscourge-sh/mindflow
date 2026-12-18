@@ -220,10 +220,11 @@ export function DayEvents({ day, onOpen, className = '' }: { day: string; onOpen
   if (!list.length) return null
   return (
     <section data-day-events className={`animate-in fade-in-0 duration-200 motion-reduce:animate-none ${className}`}>
-      <p className="text-lg leading-tight font-semibold text-foreground">On the calendar</p>
-      <ul className="mt-2 min-w-0 divide-y divide-border/50">
+      {/* Headed as “On this day” above it is (dated-this-day.tsx): its icon and name over an island of rows, not a
+          large heading of its own (the owner, 18 Dec: two kinds of heading on one page). */}
+      <Island className="list-out" title={<span className="flex items-center gap-2"><CalendarDays className="size-4 text-muted-foreground" /> On the calendar</span>}>
         {list.map((one) => (
-          <li key={one.key} data-day-event={one.key} className="flex min-w-0 items-start gap-3 py-2">
+          <div key={one.key} data-day-event={one.key} className="flex min-w-0 items-start gap-3 px-3 py-2.5">
             <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full" style={{ background: ink(one) }} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-[0.9375rem] text-foreground">{one.title || 'New event'}</span>
@@ -231,9 +232,9 @@ export function DayEvents({ day, onOpen, className = '' }: { day: string; onOpen
             </span>
             {one.recording && <Button variant="ghost" size="sm" data-event-recording-for={one.key} className="shrink-0 text-(--mf-muted-strong) hover:text-foreground" onClick={() => (chime('open'), onOpen?.('capture', one.recording!.id))}><Mic />Recording</Button>}
             <NoteFor one={one} onOpen={onOpen} />
-          </li>
+          </div>
         ))}
-      </ul>
+      </Island>
     </section>
   )
 }

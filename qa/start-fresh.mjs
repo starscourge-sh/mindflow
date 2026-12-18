@@ -60,7 +60,11 @@ try {
     // The Journal, the Calendar's own events, routines offered and named people, as the old book had them.
     journal: n('select (select count(*) from day_pages) + (select count(*) from journal) + (select count(*) from period_pages)'),
     events: n('select count(*) from events where binned_at is null'),
-    practices: (await v('practices:list')).length
+    practices: (await v('practices:list')).length,
+    // Where each open task stood: Start fresh holds it there, never in "From before" (the owner, 18 Dec: 86 tasks taken
+    // out of nine projects, "these projects are not honestly empty").
+    filed: (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(`select id, project_id as project from tasks where status = 'open' and project_id is not null and not ${LIGHT}`).all() } finally { db.close() } })(),
+    projects: n("select count(*) from note_groups where list = 'projects'")
   }
   // Something opened from ⌘K before the fresh start, as anyone would have.
   await v('picks:add', 'view:home', 'ho')
@@ -134,8 +138,13 @@ try {
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && made.length === 0 && (await v('review:queue')).length === 0, `decks from tags: ${made.join(', ')}`)
   // ⌘K forgets what was opened before too (the owner, 3 Dec): before typing it leads with nothing from the old book.
   await check('⌘K remembers no picks from before', n('select count(*) from picks') === 0, String(n('select count(*) from picks')))
-  // Every open task is on hold in "From before", and each light subtask went with its task, never left standing in
-  // its old project as a task of its own.
+  // Every open task is on hold, each in the project it stood in (a task in no project in "From before"), its light
+  // subtasks with it; no project is deleted, each archived holding its own tasks.
+  {
+    const moved = before.filed.filter((one) => sql('select project_id as project from tasks where id = ?', one.id)?.project !== one.project)
+    const projects = n("select count(*) from note_groups where list = 'projects'")
+    await check(`every open task held in its own project (${before.filed.length}), no project deleted`, before.filed.length > 0 && moved.length === 0 && projects >= before.projects, JSON.stringify({ moved: moved.length, projects, was: before.projects }))
+  }
   const standing = n(`select count(*) from tasks where status = 'open' and held_at is null and not ${LIGHT}`)
   const leftBehind = n(`select count(*) from tasks k join tasks p on p.id = k.step_of where k.status = 'open' and p.held_at is not null and k.project_id is not p.project_id`)
   await check('Tasks shows none of the old open tasks, their light subtasks gone with them', standing === 0 && leftBehind === 0, JSON.stringify({ standing, leftBehind }))
@@ -390,6 +399,24 @@ try {
     const maybe = await h.locator('h2, button').filter({ visible: true, hasText: /^Maybe\s*\d/ }).count()
     await check('Tasks’ “All” has no “Maybe” of the old book', maybe === 0, `${maybe} Maybe headings`)
     await check('Tasks’ “All” has no “Done” of the old book', done === 0, `${done} Done headings: "${await h.locator('[data-done-fold]').first().textContent().catch(() => '')}"`)
+    // A first-timer acts from the example card itself: a real button named for the page under its sentence, never
+    // underlined words inside it (the owner, 18 Dec, Goals' “set a goal” read as text), and pressing it makes the thing.
+    const card = (id) => h.evaluate((id) => {
+      const page = [...document.querySelectorAll(`[data-page="${id}"]`)].find((one) => one.checkVisibility())
+      const line = page?.querySelector('[data-example-line]')
+      return line ? { acts: [...line.querySelectorAll('[data-example-act]')].map((one) => one.textContent.trim()), inWords: line.querySelectorAll('.mf-prose button, .mf-prose a').length, hand: [...line.querySelectorAll('[data-example-act]')].every((one) => getComputedStyle(one).cursor === 'pointer') } : null
+    }, id)
+    await c.go('goals'); await wait(900)
+    const goals = await card('goals')
+    await c.go('projects'); await wait(900)
+    const projectsCard = await card('projects')
+    const had = n("select count(*) from note_groups where list = 'projects' and archived_at is null")
+    await h.locator('[data-page="projects"] [data-example-act="New project"]').first().click().catch(() => {}); await wait(900)
+    const made = n("select count(*) from note_groups where list = 'projects' and archived_at is null") - had
+    await h.keyboard.press('Enter'); await wait(400)
+    await check('the example cards on Goals and Projects each have a button named for the page (“New goal”, “New project”), no link in their words, and “New project” makes one',
+      goals?.acts[0] === 'New goal' && projectsCard?.acts[0] === 'New project' && goals.inWords === 0 && projectsCard.inWords === 0 && goals.hand && projectsCard.hand && made === 1,
+      JSON.stringify({ goals, projects: projectsCard, made }))
   }
   // Everything the person made, not only notes (the owner, 18 Dec: "dude, everthing ... unless it comes from outside e.g
   // apple calendar"): the Journal, the Calendar's own events, Tasks' Routines and People show nothing of the old book, and

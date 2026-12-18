@@ -13,6 +13,7 @@ import { hostname } from 'os'
 import { registerPictureWords, wordsOfPicture } from './picture-words'
 
 import { backUpWatched, checkMarkdown, writeMarkdown, writeMarkdownNow } from './backup'
+import { keptTagsDo } from './kept-tags-do'
 import { openDatabase } from './db-open'
 import { busy } from './busy'
 import { markdown, plain } from './haligtree'
@@ -631,6 +632,8 @@ export function registerCaptures(): void {
         if (read.value !== '') fields[known?.name ?? name] = read.value
       }
       if (Object.keys(fields).length) db.prepare('update captures set fields = ? where id = ?').run(JSON.stringify(fields), id)
+      // "tags:: bit" does what a typed #bit does (kept-tags-do.ts).
+      keptTagsDo(db, 'captures', id, null, fields)
     }
     // A #bit kept as plain text does not make it private; any tag kept so is remembered, so it does nothing later either.
     const plain = [...new Set((patch.plainTags ?? []).map((tag) => tag.toLowerCase()))]
