@@ -166,10 +166,15 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       if (lines.top > low) scroller.scrollTop += lines.top - low
       else if (lines.bottom < high) scroller.scrollTop -= high - lines.bottom
     }
+    // The frames between the third word and the fade's start (writing, below): the parts to fade made ready first.
+    let rising = 0
     const back = (): void => {
       words = 0
       scroller?.removeEventListener('scroll', hold)
       scroller = null
+      cancelAnimationFrame(rising)
+      rising = 0
+      root.removeAttribute('data-day-ready')
       if (!root.hasAttribute('data-day-writing')) return
       // Leaving writing mode hushes its soundscape, whichever way: Esc ("Esc to leave"), a click away, another page.
       // It comes again with the next words (the user, 20 Nov 2026: "pressed escape, it's still playing").
@@ -184,15 +189,21 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
     const emptied = (): void => void (!editor.state.doc.textContent.trim() && box?.removeAttribute('data-day-begun'))
     editor.on('update', emptied)
     const writing = (): void => {
-      if (root.hasAttribute('data-day-writing')) return
+      if (root.hasAttribute('data-day-writing') || rising) return
       // Marked again: the page around the words may have been drawn anew since it opened.
       markDayPaths()
-      // The words themselves are put in the middle, not the column round them: that column is wider than the words
-      // (room kept at their right), so centring it left the words 130px short of the middle at 1280px.
-      root.style.setProperty('--mf-day-shift', `${Math.round(shiftOf(dom))}px`)
-      root.setAttribute('data-day-writing', '')
-      stepFade(dom, 'in')
-      tellDeskWriting()
+      // What is to fade is told so a frame before it does (main.css data-day-ready): each made a layer of its own then,
+      // never in the fade's first frame, which it held 35 ms (week-walk, 19 Dec).
+      root.setAttribute('data-day-ready', '')
+      rising = requestAnimationFrame(() => (rising = requestAnimationFrame(() => {
+        rising = 0
+        // The words themselves are put in the middle, not the column round them: that column is wider than the words
+        // (room kept at their right), so centring it left the words 130px short of the middle at 1280px.
+        root.style.setProperty('--mf-day-shift', `${Math.round(shiftOf(dom))}px`)
+        root.setAttribute('data-day-writing', '')
+        stepFade(dom, 'in')
+        tellDeskWriting()
+      })))
       for (let up = dom.parentElement; up; up = up.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(up).overflowY) && up.scrollHeight > up.clientHeight) { scroller = up; break }
       }

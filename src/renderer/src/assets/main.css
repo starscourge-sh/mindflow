@@ -4096,13 +4096,14 @@ html:not([data-light]) {
 :root[data-day-writing] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
   opacity: 0; pointer-events: none;
   transition: opacity 200ms var(--mf-quick-in);
-  /* Kept drawn while unseen: once its fade ended at nothing the browser stopped drawing it, and Esc had the whole window
-     (the sidebar, the bar, the tasks and their pictures) drawn again in the first frame back, which held the frames
-     after it: one of 35 ms some 68 ms into the way back, two runs running (19 Dec, week-walk). Told the opacity will
-     change, it keeps them drawn, and coming back is only the fade. Already apart from the page while faded, so no
-     stacking changes. */
-  will-change: opacity;
 }
+/* Kept drawn while unseen: once its fade ended at nothing the browser stopped drawing it, and Esc had the whole window
+   (the sidebar, the bar, the tasks and their pictures) drawn again in the first frame back, which held the frames after
+   it: one of 35 ms some 68 ms into the way back, two runs running (19 Dec, week-walk). Told the opacity will change, it
+   keeps them drawn, and coming back is only the fade. Told so a frame before the fade begins (data-day-ready,
+   day-writing.tsx), as the room's close is split: told in the fade's first frame, each was made a layer of its own and
+   drawn there, and going in held that frame 35 ms (round 7). The same boxes as the fade above: change one, change both. */
+:root[data-day-ready] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) { will-change: opacity; }
 /* The floating "New" (home.tsx) is the one box that cannot be faded by the rules above: its own motion writes opacity and
    transition inline, which outweigh any rule here, and its button asks for the pointer itself. So it says each thing
    outright: fades with the rest, the lift's glide kept beside, its button and what is in it passing every click, and
@@ -4144,7 +4145,8 @@ html:not([data-light]) {
 :root[data-day-open]:not([data-in-room]) :is(body, [data-frame='dark']) { transition: background-color 150ms var(--mf-quick-in); }
 :root[data-day-writing]:not([data-in-room]) :is(body, [data-frame='dark']) { background-color: var(--background); transition: background-color 200ms var(--mf-quick-in); }
 :root[data-day-open]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { transition: opacity 150ms var(--mf-quick-in); }
-:root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { opacity: 0; transition: opacity 200ms var(--mf-quick-in); will-change: opacity; }
+:root[data-day-writing]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { opacity: 0; transition: opacity 200ms var(--mf-quick-in); }
+:root[data-day-ready]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { will-change: opacity; }
 /* Writing alone (writing mode, and the Quiet room), the words stand straight on the page as a typing test sets them, with
    no sheet round them (the owner, 17 Dec: "should we remove the note look when in quiet pages, i.e blank monkeytype
    look"): the sheet's edge, its shade and its ruled lines fade out, and the words grow a step. The caption is one faint
