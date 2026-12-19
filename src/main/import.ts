@@ -155,7 +155,8 @@ export function unstamp(chunk: string): { text: string; at: string | null } {
 export const isBit = (line: string): boolean => /^(joke|bit)\b/i.test(line.trim())
 
 /** How a quote names who said it, before or after the words: "said", "told me", "wrote", "put it". */
-const SAID = String.raw`(?:once |always |used to |would )?(?:said|says|say|told me|tells me|wrote|writes|asked|asks|put it|puts it)`
+// "said by Socrates" names Socrates, not "by Socrates" (the owner, 19 Dec: “Know thy self” said by soc gave "by soc").
+const SAID = String.raw`(?:once |always |used to |would )?(?:said|says|say|told me|tells me|wrote|writes|asked|asks|put it|puts it)(?:\s+by)?`
 
 /**
  * Who said a quote, and where its line says so (`from` to `to`), so the box

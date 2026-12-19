@@ -88,6 +88,9 @@ test('a quote names who said it before or after the words, and the line says whe
   assert.equal(saidBy('person t said "x y z"').who, 'person t')
   assert.equal(cut('Tom said “the way out is through”'), '“the way out is through”')
   assert.equal(saidBy('Mum: “wear a coat”').who, 'Mum')
+  // An everyday user types the words then who said them, as the box's tip shows: the name, never "by" with it.
+  assert.equal(saidBy('“Know thy self” said by soc').who, 'soc')
+  assert.equal(saidBy('“Know thy self,” said by Socrates').who, 'Socrates')
   assert.equal(cut('“Stay hungry,” said Steve Jobs'), '“Stay hungry,”')
   // A year after the name is the quote's Year, not where it is from; a page is its page.
   const mies = saidBy('"Less is more" - Mies van der Rohe, 1947')
