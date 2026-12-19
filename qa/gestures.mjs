@@ -848,7 +848,8 @@ try {
       const seen = await h.evaluate(() => ({
         islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
         keep: [...document.querySelectorAll('[role=menu] [data-menu-group="Mark it"] [role=menuitem]')].map((one) => (one.querySelector('[data-menu-hint]')?.previousSibling?.textContent ?? one.textContent).trim()),
-        open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].some((one) => /^Open(?! in| with)/.test(one.textContent.trim()) && !one.closest('[data-menu-group]')),
+        // Its “Open” row: one, wherever it stands (a lone line joins the group beside it, lib/menu-fold.ts, 18 Dec).
+        open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].filter((one) => /^Open(?! in| with| over| to)/.test(one.textContent.trim())).length,
         // Groups of one line, and where the Bin stands: the last line of the last group, never alone at the foot.
         lone: [...document.querySelectorAll('[role=menu] [data-menu-group]')].filter((one) => one.querySelectorAll('[role^=menuitem]').length === 1).map((one) => one.dataset.menuGroup),
         bin: (() => { const rows = [...document.querySelectorAll('[role=menu] [role^=menuitem]')]; const last = rows.at(-1); const before = last?.previousElementSibling; return { last: last?.textContent.trim() ?? '', inGroup: !!last?.closest('[data-menu-group]') || (!!before && before.getAttribute('role') !== 'separator' && /menuitem/.test(before.getAttribute('role') ?? '')), red: last?.dataset.variant === 'destructive' } })()
@@ -860,7 +861,8 @@ try {
     for (const id of two) await at(id).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } })
     await h.waitForTimeout(300)
     const both = await menuOn(two[1])
-    const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', Archive: 'Archive 2', Unarchive: 'Unarchive 2' }
+    // Every “Mark it” line, the lock too (“Lock this note” reads “Lock 2”, lib/one-or-many.ts lockLine).
+    const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', 'Lock this note': 'Lock 2', 'Unlock this note': 'Unlock 2' }
     const want = alone.keep.map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
     // A lone line from a group of one (Elsewhere's queue line, for two) joins the group above it, after Mark it's own lines.
     const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim()).slice(0, want.length)
@@ -875,7 +877,7 @@ try {
     check('Inbox: one note\'s and two notes\' menus have no group of one line, and the Bin is the last line of the last group, in red',
       !alone.lone.length && !both.lone.length && [alone, both].every((one) => /to the Bin/.test(one.bin.last) && one.bin.inGroup && one.bin.red), JSON.stringify({ alone: [alone.lone, alone.bin], both: [both.lone, both.bin] }))
     // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).
-    check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open && !alone.islands.includes('Open'), JSON.stringify(alone.islands))
+    check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open === 1 && !alone.islands.includes('Open'), JSON.stringify({ open: alone.open, islands: alone.islands }))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     // A note with no quoted passage, right-clicked: its “Make it” has no “A gem of each quoted passage”, which said no
     // on such a note (the owner, 17 Dec: rows that make no sense).
