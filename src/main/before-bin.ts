@@ -58,10 +58,11 @@ export function forgetBeforeBin(db: DatabaseSync, kind: 'capture' | 'task', id: 
 }
 
 /**
- * A note deleted for good (the Bin emptied, Start fresh's highlight passages): with it go its mark (its own row), the
- * cards made of it (`nuggets` of the tier 'card' whose `capture_id` is the note), its clues and task links, and a PDF
- * highlight it was kept from stops pointing at it, so the highlight reads as a plain highlight again. A passage kept
- * from it stays: it reads "from <its name> (in the Bin)" while the note is there, and keeps its words after.
+ * A note deleted for good (the Bin emptied, Start fresh's highlight passages, a move settled): with it go its mark (its
+ * own row), the cards made of it (`nuggets` of the tier 'card' whose `capture_id` is the note), its clues and task
+ * links, and the mark it left on a PDF (the plan, 19 Dec: "deleting a line also takes its mark off the PDF"; the
+ * trigger in pdf-highlights.ts, for every way a note is deleted). A passage kept from it stays: it reads "from <its
+ * name> (in the Bin)" while the note is there, and keeps its words after.
  */
 export function deleteNoteForGood(db: DatabaseSync, id: string): void {
   for (const card of db.prepare("select id from nuggets where capture_id = ? and tier = 'card'").all(id) as { id: string }[]) {
@@ -70,10 +71,5 @@ export function deleteNoteForGood(db: DatabaseSync, id: string): void {
   }
   db.prepare('delete from glosses where item_id = ?').run(id)
   db.prepare('delete from task_links where item_id = ?').run(id)
-  try {
-    db.prepare('update pdf_highlights set gem_id = null where gem_id = ?').run(id)
-  } catch {
-    // A book from before highlights has no table of them.
-  }
   db.prepare('delete from captures where id = ?').run(id)
 }

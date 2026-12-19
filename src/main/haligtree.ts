@@ -24,7 +24,7 @@ import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, gener
 import { rollOver } from './held'
 import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, noteTable, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
 import { fileThings } from './folders'
-import { forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
+import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
 import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
 import { ask as askReader, left as leftReader } from './reader'
@@ -2946,9 +2946,11 @@ export function registerHaligtree(): void {
         db.prepare('delete from tasks where id = ?').run(id)
         return 1
       }
+      // A note goes with its cards, thoughts and the mark it left on a PDF (before-bin.ts).
+      if (type === 'capture') return (deleteNoteForGood(db, id), 1)
       db.prepare('delete from glosses where item_id = ?').run(id)
       db.prepare('delete from task_links where item_id = ?').run(id)
-      db.prepare(`delete from ${type === 'capture' ? 'captures' : 'nuggets'} where id = ?`).run(id)
+      db.prepare('delete from nuggets where id = ?').run(id)
       return 1
     })
     return write(gone > 0)
@@ -2958,11 +2960,11 @@ export function registerHaligtree(): void {
       const captures = (db.prepare("select id from captures where status = 'discarded'").all() as { id: string }[]).map((row) => row.id)
       const tasks = (db.prepare("select id from tasks where status = 'dropped'").all() as { id: string }[]).map((row) => row.id)
       const items = (db.prepare('select id from nuggets where binned_at is not null').all() as { id: string }[]).map((row) => row.id)
-      for (const id of [...captures, ...items]) {
+      for (const id of items) {
         db.prepare('delete from glosses where item_id = ?').run(id)
         db.prepare('delete from task_links where item_id = ?').run(id)
       }
-      for (const id of captures) db.prepare('delete from captures where id = ?').run(id)
+      for (const id of captures) deleteNoteForGood(db, id)
       for (const id of items) db.prepare('delete from nuggets where id = ?').run(id)
       for (const id of tasks) for (const table of ['task_links', 'task_done']) db.prepare(`delete from ${table} where task_id = ?`).run(id)
       for (const id of tasks) db.prepare('delete from tasks where id = ?').run(id)
@@ -3159,12 +3161,9 @@ export function registerHaligtree(): void {
   handle('lifted:undo', (type: 'capture' | 'nugget', id: string) => {
     const passage = db.prepare("select origin_id from captures where id = ? and kind = 'passage'").get(id) as { origin_id: string | null } | undefined
     if (type === 'capture' && !passage) db.prepare('delete from captures where id = ?').run(id)
-    else if (passage) {
-      db.prepare('delete from glosses where item_id = ?').run(id)
-      db.prepare("delete from nuggets where tier = 'card' and capture_id = ? and state is null").run(id)
-      db.prepare('update pdf_highlights set gem_id = null where gem_id = ?').run(id)
-      db.prepare('delete from captures where id = ?').run(id)
-    } else {
+    // A passage goes as a note deleted for good does, the mark it put on a PDF with it (before-bin.ts).
+    else if (passage) deleteNoteForGood(db, id)
+    else {
       const row = db.prepare("select id from nuggets where id = ? and tier = 'card' and line_of is null and state is null").get(id)
       if (!row) return write(false)
       db.prepare('delete from glosses where item_id = ?').run(id)
@@ -3184,8 +3183,7 @@ export function registerHaligtree(): void {
   // A correction taken back with Undo: the new gem goes, and the old one is as it was, in review if it was.
   handle('unsupersede', (id: string, fixed: string, suspended: boolean) => {
     atomically(() => {
-      db.prepare('delete from glosses where item_id = ?').run(fixed)
-      db.prepare('delete from captures where id = ?').run(fixed)
+      deleteNoteForGood(db, fixed)
       if (db.prepare('update captures set superseded_by = null where id = ? and superseded_by = ?').run(id, fixed).changes)
         db.prepare("update nuggets set suspended = ? where tier = 'card' and capture_id = ?").run(suspended ? 1 : 0, id)
     })
