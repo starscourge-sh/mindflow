@@ -1,4 +1,5 @@
 import { PlainField, type PlainHandle } from './presets'
+import { openItems } from '@/lib/open-ways'
 import { itemName } from '@/lib/tasks'
 import { meets, useCaps } from '@/lib/needs'
 import { Orb } from './orb'
@@ -867,7 +868,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
   const shown = <T,>(title: string): T[] => (showing.find(([one]) => one === title)?.[1] ?? []) as T[]
   const takeOff = (item: SourceItem): void => sayNow(setSource(item, field, null), `No longer from ${name}`, () => void setSource(item, field, name))
   // Its own full menu, with this page's line first.
-  const menu = (item: SourceItem): RowItem[] => [{ label: `Take off ${quoted(name, 80)}`, run: () => takeOff(item) }, 'separator', ...(fullMenu(item.type, item.id, () => open(item)) ?? [{ label: 'Open', run: () => open(item) }])]
+  const menu = (item: SourceItem): RowItem[] => [{ label: `Take off ${quoted(name, 80)}`, run: () => takeOff(item) }, 'separator', ...(fullMenu(item.type, item.id, () => open(item)) ?? openItems(item.type, item.id))]
   const pick = (list: SourceItem[]) => (id: string): void => open(list.find((one) => one.id === id)!)
   const box = (portrait: string, title: string, icon: React.ReactNode, children: React.ReactNode, count: number, uncounted = false): React.ReactNode => islands?.[title] && (
     <div data-portrait={portrait} className="mt-2 first:mt-0">
@@ -917,14 +918,14 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
               <NoteList groups={byPage(theirs, (item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
             {/* Their books on your shelf, each opening where you left off. */}
             {box('shelf', said.shelf, <BookOpen aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-              <NoteList groups={[['', onShelf.map((one) => ({ id: one.book.src, type: 'book', title: one.title, tags: [], icon: BookOpen, sub: one.status === 'finished' ? 'Finished' : one.status === 'want' ? 'Want to read' : one.fresh ? 'Not opened yet' : 'Reading', menu: [{ label: 'Open', run: () => (chime('open'), openBook(one)) }] }))]]}
+              <NoteList groups={[['', onShelf.map((one) => ({ id: one.book.src, type: 'book', title: one.title, tags: [], icon: BookOpen, sub: one.status === 'finished' ? 'Finished' : one.status === 'want' ? 'Want to read' : one.fresh ? 'Not opened yet' : 'Reading', menu: fullMenu('pdf', one.book.src, () => (chime('open'), openBook(one))) ?? undefined }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = onShelf.find((each) => each.book.src === id); if (one) (chime('open'), openBook(one)) }} />, books.length)}
             {/* The tasks whose names point at them ("meeting with Shaun", main/task-people.ts), open ones first. */}
             {box('tasks', said.tasks, <TaskKind.icon aria-hidden className="size-4 shrink-0" style={{ color: TaskKind.tint }} />,
-              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [{ label: 'Open', run: () => (chime('open'), onOpen('task', one.id)) }] }))]]}
+              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: openItems('task', one.id) }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => (chime('open'), onOpen('task', id))} />, tasks.length)}
             {box('cited', said.cited, <BookMarked aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: [{ label: 'Open', run: () => (chime('open'), onOpen(one.type, one.id)) }] }))]]}
+              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: openItems(one.type, one.id) }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}
             {box('yours', said.yours, <NoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: NoteKind.tint }} />,
               <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
@@ -937,7 +938,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
             {first && box('first-met', said.met, <CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               // The day, and the note you met them in: a press opens it.
               <div data-first-met>
-                <NoteList groups={[['', [{ id: first.id, type: first.type, title: dayFull(first.at), tags: [], icon: CalendarDays, sub: `${ago(first.at)}, in ${quoted(bare(first.label) || 'New note', 60)}`, menu: [{ label: 'Open', run: () => open(first) }] }]]]}
+                <NoteList groups={[['', [{ id: first.id, type: first.type, title: dayFull(first.at), tags: [], icon: CalendarDays, sub: `${ago(first.at)}, in ${quoted(bare(first.label) || 'New note', 60)}`, menu: openItems(first.type, first.id) }]]]}
                   density="list" table="nuggets" cursor={-1} onPick={() => open(first)} />
               </div>, 1, true)}
             {books.length > 0 && <div className="mt-2"><KeptFrom key={name} name={name} books={books} /></div>}
@@ -1233,7 +1234,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
                 // the row's own colour (mf-ways-under), on the row pointed at (always, where nothing can point), so nothing moves. Room kept for them cut each
                 // quote to a few words beside empty space (the owner, 13 Dec, Sources in a pane: "if you want a …"). Each a full
                 // tap tall at a phone's width; rows never grow to two lines.
-                <RowMenu key={item.id} items={[{ label: 'Open', run: () => onOpen(item.type, item.id) }, { label: 'Add who…', run: () => void give(item) }, { label: 'Source unknown', run: () => void sourceUnknown(item) }, { label: 'Not a quote', run: () => void notAQuote(item) }]}>
+                <RowMenu key={item.id} items={[{ label: 'Add who…', run: () => void give(item) }, { label: 'Source unknown', run: () => void sourceUnknown(item) }, { label: 'Not a quote', run: () => void notAQuote(item) }]}>
                 <li data-missing-row={item.id} className="group/missing relative flex min-w-0 items-center gap-3 rounded-md [--ways:15rem] hover:bg-accent/60 focus-within:bg-accent/60 max-sm:min-h-8">
                   <button type="button" title={item.label || undefined} className="mf-ways-under min-w-0 flex-1 cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-body group-hover/missing:[mask-position:100%_0] group-focus-within/missing:[mask-position:100%_0] [@media(hover:none)]:[mask-position:100%_0]" onClick={() => onOpen(item.type, item.id)}>{item.label || 'New note'}</button>
                   <span data-missing-ways className="pointer-events-none absolute inset-y-0 right-0 flex items-center max-w-(--ways) opacity-0 transition-opacity duration-150 group-hover/missing:pointer-events-auto group-hover/missing:opacity-100 group-focus-within/missing:pointer-events-auto group-focus-within/missing:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 max-sm:[&>button]:h-8">

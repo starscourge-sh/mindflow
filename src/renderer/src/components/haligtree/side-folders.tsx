@@ -383,9 +383,9 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
       chime('tap')
       void groups.set(group.id, { color: group.color === color ? null : color }).then(() => quietly(() => void groups.set(group.id, { color: was })))
     } })) },
-    // In the islands a folder in Writing has (side-folder-section.tsx `folderMenu`, item 183): opening it, arranging it.
-    { island: 'Open', rows: [
-      { label: 'Open', run: () => onOpen(group.id) },
+    // In the islands a folder in Writing has (side-folder-section.tsx `folderMenu`, item 183): where else it opens (a
+    // click opens it, so no plain “Open”), arranging it.
+    { island: 'Elsewhere', rows: [
       // Beside the page in front, as a page's row offers it (⌥-click on the row does it too).
       ...openItems('folder', `${list}:${group.id}`)
     ] },

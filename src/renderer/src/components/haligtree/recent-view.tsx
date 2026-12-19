@@ -89,7 +89,7 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
   const byId = useMemo(() => new Map(list.map((one) => [one.id, one])), [list])
   const groups = useMemo(() => byDay(list, (one) => () => {
     const open = (): void => onOpen(one.type, one.id)
-    return fullMenu(one.type, one.id, open) ?? [{ label: 'Open', run: open }, ...openItems(one.type, one.id)]
+    return fullMenu(one.type, one.id, open) ?? openItems(one.type, one.id)
   }), [list]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string): void => {
     const one = byId.get(id)

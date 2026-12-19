@@ -108,13 +108,12 @@ export function relinkTask(task: Pick<Task, 'id' | 'link' | 'linkTitle' | 'linkI
   })
 }
 
-/** What a right-click on a task's link offers: open it each way, copy it, link another page, take it off. */
+/** What a right-click on a task's link offers: the other ways to open it (a click follows it), copy it, link another page, take it off. */
 export const linkMenu = (task: Pick<Task, 'id' | 'link' | 'linkTitle' | 'linkIcon'>, from: () => Element | null): RowItem[] => {
   const href = task.link
   if (!href) return []
   const pane = (): string | null | undefined => from()?.closest('[data-pane]')?.getAttribute('data-pane')
   return [
-    { label: 'Open', run: () => follow(href, { metaKey: false, altKey: false }, from()) },
     { label: 'Open in the reader', can: () => isReadable(href), run: () => (chime('tap'), openArticle(href, undefined, undefined, pane())) },
     { label: 'Open in the reader in a new tab', can: () => isReadable(href) && canSplit(), run: () => (chime('tap'), openArticle(href, undefined, 'tab', pane())) },
     { label: 'Open in the reader to the side', can: () => isReadable(href) && canSplit(), run: () => (chime('tap'), openArticle(href, undefined, 'aside', pane())) },

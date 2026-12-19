@@ -145,7 +145,8 @@ function saidAs(task: Task, said: Command): string {
 
 /** ⌘K about one task picked on a calendar or a month: words that do things to it, and the same few as lines. */
 function taskScope(task: Task, calendar: MonthHere, goTo: Action): { label: string; actions: Action[] } {
-  const examples: [string, string][] = [['Open', 'open'], ['Move to tomorrow', 'tomorrow'], ['An hour later', '+1h'], ['Make it 45 minutes', 'make it 45 minutes'], ['Copy to next week', 'duplicate to next week'], ['Move to the Bin', 'delete']]
+  // No “Open” among the lines: ↵ on the picked task already opens it (the owner, 19 Dec). Typed, "open" still does.
+  const examples: [string, string][] = [['Move to tomorrow', 'tomorrow'], ['An hour later', '+1h'], ['Make it 45 minutes', 'make it 45 minutes'], ['Copy to next week', 'duplicate to next week'], ['Move to the Bin', 'delete']]
   return {
     label: name(task),
     actions: [
@@ -189,7 +190,7 @@ export function calendarPalette(toCalendar: (day: string) => void): { actions: A
   if (event) {
     // Words for it as for a task: its start is its day and time, its length how long it lasts.
     const placed = { dueAt: event.start, allDay: event.allDay, estimate: dayjs(event.end).diff(event.start, 'minute') }
-    const examples: [string, string][] = [['Open', 'open'], ['Move to tomorrow', 'tomorrow'], ['An hour later', '+1h'], ['Make it 45 minutes', 'make it 45 minutes'], ['Copy to next week', 'duplicate to next week'], ['Move to the Bin', 'delete']]
+    const examples: [string, string][] = [['Move to tomorrow', 'tomorrow'], ['An hour later', '+1h'], ['Make it 45 minutes', 'make it 45 minutes'], ['Copy to next week', 'duplicate to next week'], ['Move to the Bin', 'delete']]
     const said = (command: Command): string => saidAs({ title: event.title || 'New event' } as Task, command).replace(/^Make (“.*”) take/, 'Make $1 last')
     return {
       actions: [goTo],

@@ -1116,7 +1116,7 @@ function usePanelWidth(at: { key: string; home: number; least: number; most: num
 type BlockProps = {
   carry: Carry | null
   start: (event: React.PointerEvent, begin: (x: number, y: number) => Carry | null, click?: () => void) => void
-  /** A task opened (a click, ↵, its menu’s “Open”): the popover, tied to `at`, the thing it was opened from. */
+  /** A task opened (a click or ↵): the popover, tied to `at`, the thing it was opened from. */
   onPick: (id: string, at?: HTMLElement | null) => void
   taskNow: ReturnType<typeof useTaskNow>
   /** What is being made (cal-add.tsx), drawn where it will be, in the colour of the calendar it will be on. */

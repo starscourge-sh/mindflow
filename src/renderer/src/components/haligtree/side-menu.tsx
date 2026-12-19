@@ -39,7 +39,7 @@ const tableOf = (type: string): 'captures' | 'nuggets' => (type === 'capture' ? 
 
 /**
  * What a right click on a note offers, the same under Pinned and in every list
- * that borrows it: open it (here, to the side, in a window), what its kind can
+ * that borrows it: the other ways to open it (to the side, in a window: a click opens it), what its kind can
  * do next, pin it, copy a link, and the Bin.
  */
 export function sideMenu(type: string, id: string, title: string, { onOpen, pinned, kind, status, task, now }: {
@@ -57,7 +57,6 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
   if (type === 'task' && task)
     return taskMenu(task, { open: () => onOpen(type, id), now })
   return [
-    { label: 'Open', run: () => onOpen(type, id) },
     ...openItems(type, id),
     'separator',
     waiting && kind === 'todo' && { label: 'Mark it done', run: () => void exit(id, 'resolved') },

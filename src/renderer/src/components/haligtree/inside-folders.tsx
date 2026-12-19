@@ -87,7 +87,7 @@ export function noteMenu(these: Kept[], { open, onOpen, keep = [], pick, after =
   const captures = these.flatMap((one) => one.capture ?? [])
   if (captures.length === these.length) return captureMenu(captures, { onPick: open, after, pick, keep })
   if (captures.length) return manyMenu(these.map((one) => ({ type: one.tier, id: one.id, title: one.title, private: !!one.private, status: one.capture?.status })), { pick, after })
-  return these.every((one) => one.tier === 'question') ? questionRowMenu(these.map(asItem), shown, { open, onOpen, keep, pick, after }) : gemMenu(these.map(asItem), open, { keep, pick, after, page })
+  return these.every((one) => one.tier === 'question') ? questionRowMenu(these.map(asItem), shown, { onOpen, keep, pick, after }) : gemMenu(these.map(asItem), { keep, pick, after, page })
 }
 
 /** A note of any kind as its own list draws it, its menu made the first time it is asked for. */

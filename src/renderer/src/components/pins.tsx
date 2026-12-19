@@ -53,7 +53,6 @@ export function Pins({ onOpen, compact = false }: { onOpen: (type: string, id: s
               {!compact && <Pin className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
               <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} />
               <RowMenu items={[
-                { label: 'Open', run: () => onOpen(pin.type, pin.id) },
                 // Folded to a chip, its "Still relevant?" question is asked here instead.
                 compact && stale && { label: 'Keep in Favorites', hint: 'Still relevant', run: () => void haligtree.pin(table, pin.id, true) },
                 pin.type === 'capture' && { label: 'Make it a task', run: () => void makeTask({ capture: pin.id }, undefined, { onUndo: () => void haligtree.pin(table, pin.id, true) }).then((made) => made && haligtree.pin(table, pin.id, false)) },

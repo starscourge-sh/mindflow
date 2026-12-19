@@ -371,8 +371,6 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                           <NoteCard key={one} note={note} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
                             onOpen={() => (setCursor({ lane: at, card: n }), openNote(note.type, note.id, onOpen))}
                             menu={() => [
-                              { label: 'Open', keys: '↵', run: () => openNote(note.type, note.id, onOpen) },
-                              'separator',
                               { label: 'Take off the board', hint: 'It stays in its folder', run: () => {
                                 chime('off')
                                 const gone = projects.putNote(id, note.id, note.type, null).then((was) => (void projects.noteBack(id, note.id, null), was))

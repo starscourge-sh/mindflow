@@ -722,8 +722,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const menu: MenuItem[] = [
     reaction('use'),
     'separator',
-    // The ways in every list's row offers: here, in a new tab, or to the side (⌘-click and ⌥-click do the same).
-    { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: onOpen },
+    // The ways in every list's row offers other than a click: a new tab, or to the side (⌘-click and ⌥-click do the same).
     ...(post.type !== 'highlight' && !preview ? openItems(post.type, post.id) : []),
     post.type !== 'highlight' && copyLinkItem(link, post.type === 'day' ? dayLinkName(post.id) : post.title),
     // A private one (shown by "Private too") is never made a picture or shared: those lines are not offered for it.

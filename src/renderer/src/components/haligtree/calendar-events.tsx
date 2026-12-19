@@ -306,13 +306,13 @@ const SWATCHES = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray']
  * panel, as Notion Calendar's: its colour from a row of swatches, the
  * calendar it is on, Cut, Copy and Duplicate, then Delete.
  */
-function eventMenu(one: Shown, { open, onOpen, calendars = [] }: { open: () => void; onOpen?: (type: string, id: string) => void; calendars?: { id: string; name: string; color: string }[] }): RowItem[] {
-  // Why there is nothing more, said quietly over its one line: a line that only chimed offered what it then refused.
-  if (one.readOnly) return [{ heading: one.calendarId.startsWith('mac:') ? 'Mac calendar, read only' : 'A focus session, read only' }, { label: 'Open', keys: '↵', run: open }]
+function eventMenu(one: Shown, { onOpen, calendars = [] }: { onOpen?: (type: string, id: string) => void; calendars?: { id: string; name: string; color: string }[] }): RowItem[] {
+  // Why there is nothing to do here, said quietly: a line that only chimed offered what it then refused. No plain “Open”,
+  // here or below: a click or ↵ on the event opens it (the owner, 19 Dec).
+  if (one.readOnly) return [{ heading: one.calendarId.startsWith('mac:') ? 'Mac calendar, read only' : 'A focus session, read only' }]
   return [
     { swatches: SWATCHES.map((color) => ({ color: inkOf(color), label: color, on: one.ink === color, run: () => void changeOne(one, { ink: one.ink === color ? null : color }, one.ink === color ? 'Back to its calendar’s colour' : `Coloured ${color}`) })) },
     'separator',
-    { label: 'Open', keys: '↵', run: open },
     { label: one.noted ? 'Open its notes' : 'Write a note about it', icon: <FileText />, run: () => void notesFor(one, onOpen) },
     ...(one.recording ? [{ label: 'Open its recording', icon: <Mic />, run: () => (chime('open'), onOpen?.('capture', one.recording!.id)) }] : []),
     ...(one.video ? [{ label: 'Join the video call', icon: <Video />, run: () => void events.join(one.video!) }] : []),
@@ -341,7 +341,7 @@ type Lift = { mode: 'move' | 'resize'; day: string; start: number; length: numbe
 export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calendars }: {
   one: Shown; day: string; at: number; length: number; lane: { lane: number; of: number; room?: number }
   calendars?: { id: string; name: string; color: string }[]
-  /** Opened: a click, ↵ or its menu's “Open”. The popover it opens in is tied to the block (cal-add.tsx). A ⇧- or ⌘-click only picks it. */
+  /** Opened: a click or ↵. The popover it opens in is tied to the block (cal-add.tsx). A ⇧- or ⌘-click only picks it. */
   onOpen: (key: string, at: HTMLElement | null) => void
   onNote?: (type: string, id: string) => void
 }): React.JSX.Element {
@@ -438,7 +438,7 @@ export function EventBlock({ one, day, at, length, lane, onOpen, onNote, calenda
   const target = lift && !lift.allDay ? document.querySelector<HTMLElement>(`[data-cal-col="${lift.day}"]`) : null
   return (
     <>
-      <RowMenu items={() => eventMenu(one, { open, onOpen: onNote, calendars })}>
+      <RowMenu items={() => eventMenu(one, { onOpen: onNote, calendars })}>
         <div ref={self} role="button" tabIndex={0} data-cal-event={one.key} data-cal-calendar={one.calendarId} data-cal-start={at} data-cal-length={length} data-readonly={one.readOnly || undefined} aria-label={said}
           onPointerDown={(event) => start(event, 'move')}
           onMouseDown={(event) => event.button === 0 && (event.preventDefault(), event.currentTarget.focus({ preventScroll: true }))}
@@ -511,7 +511,7 @@ export function EventChip({ one, day, onOpen, onNote, month = false, calendars, 
       className={`absolute inset-y-0 w-2 ${edge === 'start' ? 'left-0' : 'right-0'}`} style={{ cursor: 'ew-resize' }} />
   )
   return (
-    <RowMenu items={() => eventMenu(one, { open, onOpen: onNote, calendars })}>
+    <RowMenu items={() => eventMenu(one, { onOpen: onNote, calendars })}>
       <Tip label={`${time ? `${time} ` : ''}${one.title || 'New event'}`}>
       <button ref={self} type="button" data-cal-event-chip={one.key} data-cal-calendar={one.calendarId}
         // A press on one of its ends is that end's own (it stretches); the chip's is for the whole of it.

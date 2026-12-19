@@ -445,7 +445,7 @@ export const questionEnds = (item: Item): MenuItem[] => {
  * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
  * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
  */
-export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, keep = [], pick, after = () => undefined }: { open: () => void; /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
+export const questionRowMenu = (picked: Item | Item[], shown: boolean, { keep = [], pick, after = () => undefined }: { /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -454,7 +454,8 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, k
   const every = (test: (each: Item) => boolean): boolean => all.every(test)
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   return [
-    one && { label: 'Open', keys: '↵', run: open },
+    // No plain “Open”: a click or ↵ on its row opens it (the owner, 19 Dec: "the most basic open (via enter) is too
+    // obvious to take up space"). Its other ways in are under “Elsewhere”.
     one && { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item) },
     // Each island named for what is in it, as a capture's are (capture-list.tsx `captureMenu`; the owner, 19 Dec). Its
     // one task line keeps its whole name: a group of one joins its neighbour (lib/menu-fold.ts), where "A task" says nothing.
@@ -473,7 +474,7 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, k
         lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) }
       })
     ] },
-    // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
+    // Where else it opens, as Tasks' menu names it.
     { island: 'Elsewhere', rows: [
       ...(one ? openItems('question', item.id, true) : []),
       ...queueItems(ids)

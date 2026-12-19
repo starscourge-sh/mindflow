@@ -502,7 +502,7 @@ try {
       await press(r2, ['Control']); await h.waitForTimeout(700)
       s = await state()
       const lines = await menu(h)
-      check('Modifiers: ⌃-click is a right-click, the row\'s menu, and opens nothing', s.menus === 1 && lines.some((one) => /^Open/.test(one)) && same(s.open, openBefore) && !s.picked.length && !s.over && s.panes === base.panes && s.windows === base.windows && s.errors === base.errors, JSON.stringify({ ...s, openBefore, lines: lines.slice(0, 6) }))
+      check('Modifiers: ⌃-click is a right-click, the row\'s menu, and opens nothing', s.menus === 1 && lines.some((one) => /to the Bin/.test(one)) && same(s.open, openBefore) && !s.picked.length && !s.over && s.panes === base.panes && s.windows === base.windows && s.errors === base.errors, JSON.stringify({ ...s, openBefore, lines: lines.slice(0, 6) }))
       await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {}); await h.waitForTimeout(250)
       check('Modifiers: Escape puts the ⌃-click menu away, no menu left up', !(await state()).menus)
       const windowsBefore = new Set(c.electron.windows())
@@ -885,7 +885,7 @@ try {
       const seen = await h.evaluate(() => ({
         islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
         where: [...document.querySelectorAll('[role=menu] [data-menu-group="Where it goes"] [role=menuitem]')].map((one) => { const copy = one.cloneNode(true); copy.querySelectorAll('[data-slot$=shortcut]').forEach((key) => key.remove()); return copy.textContent.trim() }),
-        // Its “Open” row: one, wherever it stands (a lone line joins the group beside it, lib/menu-fold.ts, 18 Dec).
+        // A plain “Open” line: none, a click or ↵ opens the row (the owner, 19 Dec).
         open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].filter((one) => /^Open(?! in| with| over| to)/.test(one.textContent.trim())).length,
         // Groups of one line, and where the Bin stands: the last line of the last group, never alone at the foot.
         lone: [...document.querySelectorAll('[role=menu] [data-menu-group]')].filter((one) => one.querySelectorAll('[role^=menuitem]').length === 1).map((one) => one.dataset.menuGroup),
@@ -908,8 +908,9 @@ try {
     // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red.
     check('Inbox: one note\'s and two notes\' menus have no group of one line, and the Bin is the last line of the last group, in red',
       !alone.lone.length && !both.lone.length && [alone, both].every((one) => /to the Bin/.test(one.bin.last) && one.bin.inGroup && one.bin.red), JSON.stringify({ alone: [alone.lone, alone.bin], both: [both.lone, both.bin] }))
-    // "Open" said once: its own row on top, never again as the heading over "Open in…" (13 Dec frames).
-    check('Inbox: one note\'s menu says "Open" once, its row, with no "Open" heading under it', alone.open === 1 && !alone.islands.includes('Open'), JSON.stringify({ open: alone.open, islands: alone.islands }))
+    // No plain "Open" line nor an "Open" heading: a click or ↵ opens the row (the owner, 19 Dec: "the most basic open (via
+    // enter) is too obvious to take up space").
+    check('Inbox: neither one note\'s menu nor two notes\' has a plain "Open" line or an "Open" heading', alone.open === 0 && both.open === 0 && !alone.islands.includes('Open') && !both.islands.includes('Open'), JSON.stringify({ open: [alone.open, both.open], islands: alone.islands }))
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     for (const id of two) await at(id).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } })
@@ -946,9 +947,9 @@ try {
     const inbox = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const BOOK = /^Move (\d+ )?to (a new book…|book|another book)/
-    const exact = ['Open', 'A gem', 'A task', 'A goal…', 'A question', 'A quote', 'A term', 'Done with it', 'Write it out', 'Keep in folder…', 'Hide until…', 'Archive', 'Move to the Bin']
+    const exact = ['A gem', 'A task', 'A goal…', 'A question', 'A quote', 'A term', 'Done with it', 'Write it out', 'Keep in folder…', 'Hide until…', 'Archive', 'Move to the Bin']
     const REMOVED = /^(A clue to a question|Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select)/
-    check('Inbox: a plain note\'s right-click holds exactly “Make it” (Open, A gem, A task, A goal…, A question, A quote, A term) and “Where it goes” (Done with it, Write it out, Keep in folder…, Hide until…, Archive, another book), the Bin last, and none of a kept note\'s lines',
+    check('Inbox: a plain note\'s right-click holds exactly “Make it” (A gem, A task, A goal…, A question, A quote, A term) and “Where it goes” (Done with it, Write it out, Keep in folder…, Hide until…, Archive, another book), the Bin last, and none of a kept note\'s lines',
       !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['Make it', 'Where it goes']) && !inbox.rows.some((one) => REMOVED.test(one)),
       JSON.stringify({ note: plainOne?.label?.slice(0, 40), ...inbox }))
     check('Inbox: every line of its menu is its name alone (no grey second line), and the menu stands in the window with its first line on show, never opened scrolled', inbox.grey === 0 && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; grey ${inbox.grey}`)
@@ -961,6 +962,12 @@ try {
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     check('Writing: a kept note\'s right-click still offers “Lock this note” and Favorites, each line its name alone',
       writing.rows.includes('Lock this note') && writing.rows.some((one) => /^(Add to|Remove from) Favorites$/.test(one)) && writing.grey === 0, JSON.stringify(writing.rows))
+    // The owner, 19 Dec, of an Inbox menu whose “Make it” began with “Open ↵”: "why would 'open' be under make it? ... the
+    // most basic open (via enter) is too obvious to take up space". In both lists no line is plainly “Open” and no group
+    // is headed “Open”; a kept note's other ways in (“Open in…”) are still there.
+    check('Inbox and Writing: no line of either right-click menu is plainly “Open”, no group is headed “Open”, and the kept note still offers “Open in…”',
+      !!plainOne && inbox.rows.length > 0 && writing.rows.length > 0 && ![...inbox.rows, ...writing.rows].some((one) => /^Open$/.test(one)) && ![...inbox.groups, ...writing.groups].includes('Open') && writing.rows.some((one) => /^Open in/.test(one)),
+      JSON.stringify({ inbox: inbox.rows, writing: writing.rows, groups: [inbox.groups, writing.groups] }))
     // Said either way: a kept note's menu is not trimmed here, only measured (the owner's call).
     console.log(`(Writing's kept note menu: ${writing.rows.length} lines, ${writing.size}, ${writing.fits ? 'fits the window' : 'does NOT fit the window'})`)
     check('Writing: a kept note\'s menu stands in the window with its first line on show', writing.fits, `${writing.size}; ${writing.rows.length} lines`)

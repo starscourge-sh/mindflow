@@ -73,12 +73,13 @@ function SplitMark({ names }: { names: PaneName[] }): React.JSX.Element {
   )
 }
 
-/** The row: each pane's icon and name side by side, a thin line between, and one ✕ at its end that unpins it. Its menu opens or unpins it. */
+/** The row: each pane's icon and name side by side, a thin line between, and one ✕ at its end that unpins it. A click
+ * opens it; its menu unpins it (no plain “Open this split”: the click does that, the owner, 19 Dec). */
 export function PinnedSplit({ names, narrow, onOpen, onUnpin }: { names: PaneName[]; narrow: boolean; onOpen: (index: number) => void; onUnpin: () => void }): React.JSX.Element {
   const both = names.map((one) => shownName(one.title)).join(' | ')
   // The unpin ✕ pointed at: the names beside it dim (a row's own state; a :has() rule restyled the whole page on every change).
   const [unpinHot, setUnpinHot] = useState(false)
-  const items: RowItem[] = [{ label: 'Open this split', run: () => onOpen(0) }, 'separator', { label: 'Remove this split from Favorites', run: onUnpin }]
+  const items: RowItem[] = [{ label: 'Remove this split from Favorites', run: onUnpin }]
   const art = (): React.ReactNode => (
     <div data-pair-card className="flex h-full gap-1.5">
       {names.map((one, index) => (

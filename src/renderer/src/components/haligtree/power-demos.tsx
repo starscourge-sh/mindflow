@@ -1510,7 +1510,8 @@ const FrogDemo: Demo = ({ live }) => {
         {at === 1 && (
           <motion.div key="menu" initial={{ opacity: 0, scale: 0.96, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: EASE }}
             className="absolute top-[3.9rem] left-14 z-10 w-52 rounded-lg border bg-popover p-1 text-meta shadow-[0_8px_20px_-8px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)]">
-            <div className="rounded px-2 py-1 text-muted-foreground">Open</div>
+            {/* The lines the task's real menu has here (tasks-view.tsx `taskMenu`): no “Open”, a click does that. */}
+            <div className="rounded px-2 py-1 text-muted-foreground">Date</div>
             <div className="rounded bg-accent px-2 py-1 text-foreground">Do this first today</div>
           </motion.div>
         )}

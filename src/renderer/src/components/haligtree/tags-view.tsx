@@ -1,4 +1,5 @@
 import { chime, step } from '@/lib/sound'
+import { openItems } from '@/lib/open-ways'
 import { toggleSideTag } from '@/lib/side-tags'
 import { TagColourPick } from './tag-colour-pick'
 import { ReadsIn } from '@/lib/reads-in'
@@ -205,7 +206,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                 const index = row * across + at
                 return (
               <RowMenu key={tag} items={() => tagLines(tag, {
-                open: () => setChosen(tag), onNow: (now) => chosen === tag && setChosen(now), saved: sideSaved, all: real.map((one) => one.tag), color: color ?? null, decks,
+                onNow: (now) => chosen === tag && setChosen(now), saved: sideSaved, all: real.map((one) => one.tag), color: color ?? null, decks,
                 // The date itself is picked in the open tag's bar.
                 exam: examAt ? { label: 'Clear the exam date', run: () => examOn(tag, null, examAt) } : { label: 'Set an exam date…', run: () => setChosen(tag) }
               })}>
@@ -383,7 +384,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
               // The shared title: words without tags, then the other tags small and coloured (this tag goes without saying).
               const name = taskName(item.title)
               return (
-                <RowMenu items={() => several.menu(item) ?? [...(item.type === 'task' && !task ? [{ label: 'Open', run: () => onOpen(item.type, item.id) }] : fullMenu(item.type, item.id, () => onOpen(item.type, item.id)) ?? sideMenu(item.type, item.id, name.text, { onOpen, pinned: pins.some((one) => one.id === item.id), task, now: taskNow })), ...several.rowItems(item)]}>
+                <RowMenu items={() => several.menu(item) ?? [...(item.type === 'task' && !task ? openItems(item.type, item.id) : fullMenu(item.type, item.id, () => onOpen(item.type, item.id)) ?? sideMenu(item.type, item.id, name.text, { onOpen, pinned: pins.some((one) => one.id === item.id), task, now: taskNow })), ...several.rowItems(item)]}>
                 <button
                   type="button"
                   data-pick={`${item.type}:${item.id}`}

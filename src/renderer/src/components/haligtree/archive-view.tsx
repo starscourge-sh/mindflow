@@ -259,7 +259,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   const total = list.things.length
   const empty = !unloaded(list) && !total && !list.folders.some((one) => one.archived)
   // A row's right-click menu: one builder for one row and for several picked (the owner, 12 Dec: "the same job written
-  // twice, and the copies disagree"). `own`: the row's own lines (Open, its "Bring back"), for it alone; among several
+  // twice, and the copies disagree"). `own`: the row's own lines (its "Bring back"; a press or ↵ opens it, so no "Open"), for it alone; among several
   // picked, one "Bring back" for all of them, then the same picking lines and the Bin, said with the count.
   const menuFor = (key: string, own: MenuItem[]): MenuItem[] => {
     const on = isChosen(key) ? chosen : [key]
@@ -299,7 +299,6 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       // Built as the menu opens, never as the row is drawn (note-list.tsx menuOf): ⌘A redraws every row on show.
       get menu() {
         return menuFor(key, [
-          { label: 'Open', hint: 'Beside the list, still archived', keys: '↵', run: () => press(key, { metaKey: false, shiftKey: false, altKey: false }) },
           { label: 'Bring back', hint: one.folder ? 'Into the folder it came from' : 'Back where it was', run: () => back([key]) }
         ])
       }
@@ -329,7 +328,6 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       sub: `${plural(n, 'note')} archived`,
       get menu() {
         return menuFor(key, [
-          { label: 'Open', hint: n === 1 ? 'Their note, beside the list, still archived' : 'The latest archived, beside the list, still archived', keys: '↵', run: () => press(key, { metaKey: false, shiftKey: false, altKey: false }) },
           { label: 'Bring back', hint: n === 1 ? 'Their note, and them on Sources again' : `All ${num(n)} notes, and them on Sources again`, run: () => back([key]) }
         ])
       }

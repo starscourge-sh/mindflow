@@ -810,7 +810,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     const these = ids.length > 1 ? ids.flatMap((id) => all.find((each) => each.id === id) ?? []) : [one]
     const secret = these.every((each) => !!each.private)
     return [
-      ...(ids.length === 1 ? [{ label: 'Open', keys: '↵', run: () => pick(one.id) }, ...goalMenu(one)] : [
+      ...(ids.length === 1 ? goalMenu(one) : [
         ...(several.menu(one.id) ?? []),
         privateLine(ids.length, { on: secret, run: () => void privateMany('nuggets', ids, !secret).then(several.letGo) })
       ]),
@@ -1967,7 +1967,6 @@ export function GoalStrip({ onOpen, className = '' }: { onOpen?: (type: string, 
         const way = wayThrough(goal.goalFrom ?? today, goal.goalAt!)
         // Right-click: this goal here, its place among the chosen, what Home shows at all, and the strip put away.
         const menu: MenuItem[] = [
-          { label: 'Open the goal', run: () => onOpen?.('goal', goal.id) },
           chosen && at > 0 && { label: 'Move up', keys: '⌥↑', run: () => moveOnHome(goal, -1) },
           chosen && at < shown.length - 1 && { label: 'Move down', keys: '⌥↓', run: () => moveOnHome(goal, 1) },
           chosen ? { label: 'Take off Home', run: () => setOnHome(goal, false) } : { label: 'Show only this one', hint: 'Home then shows the goals you choose', run: () => setOnHome(goal, true) },

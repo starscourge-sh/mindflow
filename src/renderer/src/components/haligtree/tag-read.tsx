@@ -92,8 +92,7 @@ export async function renameTag(tag: string, onNow?: (tag: string) => void, type
  * one folder, item 169; an exam date; a deck of its cards), then its copy. `exam`: the line its list offers for the
  * date, picked on its page. `decks`: the decks already made, so one is never offered twice.
  */
-export const tagLines = (tag: string, { open, onNow, saved, all, color, exam, decks }: {
-  open: () => void
+export const tagLines = (tag: string, { onNow, saved, all, color, exam, decks }: {
   onNow?: (tag: string) => void
   saved: string[] | null | undefined
   all: string[]
@@ -101,7 +100,7 @@ export const tagLines = (tag: string, { open, onNow, saved, all, color, exam, de
   exam: MenuItem
   decks?: string[]
 }): RowItem[] => [
-  { label: 'Open', keys: '↵', run: open },
+  // No plain “Open”: a click or ↵ on the tag opens it (the owner, 19 Dec).
   { island: 'Keep', rows: [
     { label: 'Rename or merge…', run: () => void renameTag(tag, onNow) },
     sideTagLine(tag, saved, all),
@@ -353,7 +352,6 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
     return fullMenu(item.type, item.id, () => open(item)) ?? noteMenu(item)
   }
   const noteMenu = (item: TagRead): MenuItem[] => [
-    { label: 'Open', keys: '↵', run: () => open(item) },
     ...openItems(item.type, item.id, true),
     ...queueItems(item.id),
     'separator',

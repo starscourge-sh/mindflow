@@ -151,7 +151,6 @@ export function InYourNotes({ cited, empty, parts = [], here, src = "" }: { /** 
   if (!shown.length) return <p className="read-details-empty animate-in fade-in-0 duration-200 motion-reduce:animate-none">{empty}</p>
   const row = (one: Cited, first: boolean, part?: string): React.JSX.Element => {
     const items: RowItem[] = [
-      { label: "Open", run: () => open(one, false) },
       ...openItems(one.type, one.id),
       "separator",
       copyLinkItem(one.type === "capture" ? one.id : `${one.type}:${one.id}`, one.title),

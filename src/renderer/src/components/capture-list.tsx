@@ -382,13 +382,14 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   }
   const worn = (mark: Toggle): Toggle | undefined => (mark.on ? mark : undefined)
   const bin: RowItem[] = [refs.length > 0 && 'separator', refs.length > 0 && binItem(refs, one ? undefined : after)]
-  const openRow: RowItem = one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' }
+  // No plain “Open” line: a click or ↵ on the row opens it, and a line saying so took room in every menu (the owner, 19
+  // Dec: "the most basic open (via enter) is too obvious to take up space"). Its other ways in stay, under “Elsewhere”.
   // Every line is its name alone: a grey second line under each made the menu twice as tall and said what the name
   // says (the owner, 19 Dec: "why did you make this longer?"). Only a count that leaves some out says which.
   if (unsettled) return plain([
     ...(also?.rows ?? []),
     !one && mixed.length > 1 && { heading: mixed.join(', ') },
-    { island: ISLANDS.make, rows: [openRow, ...make] },
+    { island: ISLANDS.make, rows: make },
     { island: ISLANDS.where, rows: where },
     { island: ISLANDS.mark, rows: markLines(n, { pin: worn(marks.pin), private: worn(marks.private), lock: worn(marks.lock) }) },
     ...bin
@@ -396,12 +397,11 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   return plain([
     ...(also?.rows ?? []),
     !one && mixed.length > 1 && { heading: mixed.join(', ') },
-    openRow,
     { island: ISLANDS.make, rows: make },
     // Kept in Writing or a folder, it is somewhere, not gone: "Where it went" is said of what left the Inbox some other way.
     { island: inbox.length ? ISLANDS.where : live.length && live.every((each) => each.status === 'filed') ? 'Where it is kept' : 'Where it went', rows: where },
     { island: ISLANDS.mark, rows: markLines(n, marks) },
-    // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
+    // Where else it opens, as Tasks' menu names it.
     { island: 'Elsewhere', rows: one ? [
       ...openItems('capture', capture.id, true),
       { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },

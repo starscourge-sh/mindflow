@@ -815,7 +815,10 @@ export function BlockMenu({
         {/* A note with no block handles (read-only, a card, a sticky): the clicked thing's lines alone. */}
         {clickedOnly ? null : underClicked(<>
         {term ? null : <div className="tiptap-slash-menu-group" data-kind-heading={title}>{title}</div>}
-        <MenuIsland title="Open">
+        {/* What the block's own thing offers (look at it, play it, the other ways into what it links), unnamed under the
+            kind's heading: named “Open”, it stood over “Look”, “Play from start” and “Copy link”, and no line in it is a
+            plain “Open” (a click does that; the owner, 19 Dec). */}
+        <MenuIsland title={title || "This block"} said={false}>
           {/* The picture's own toolbar, here too: a right-click should never offer less. */}
           {imageSrc && matches("Look") ? (
             <DropdownMenuItem asChild>

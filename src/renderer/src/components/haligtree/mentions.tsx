@@ -294,7 +294,7 @@ function RelatedRow({ cards, menuOf, onOpen }: { cards: Related; menuOf: ReturnT
 /** A note's own full menu (side-menu.tsx); a task or a goal, which no such menu speaks for, keeps where to open it and its link. */
 type Opens = ((type: string, id: string) => void) | undefined
 const shortOrFull = (full: ReturnType<typeof useFullMenu>) => (one: { type: string; id: string; title: string }, onOpen: Opens): RowItem[] =>
-  full(one.type, one.id, () => onOpen?.(one.type, one.id)) ?? [{ label: 'Open', run: () => onOpen?.(one.type, one.id) }, ...openItems(one.type, one.id), 'separator', copyLinkItem(`${one.type}:${one.id}`, one.title)]
+  full(one.type, one.id, () => onOpen?.(one.type, one.id)) ?? [...openItems(one.type, one.id), 'separator', copyLinkItem(`${one.type}:${one.id}`, one.title)]
 
 function RelatedCard({ card, menuOf, onOpen }: { card: Related[number]; menuOf: ReturnType<typeof shortOrFull>; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
   const picture = useThumb(card.id)

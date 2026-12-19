@@ -172,11 +172,11 @@ const PICKED_CARD = '[&_[data-picked]]:bg-[color-mix(in_srgb,var(--tt-brand-colo
 /** `open` with ⇧ held picks instead; `picked` says whether a card is; `menu` puts the page's picking into a card's menu. */
 /** `task` gives a task card the menu every list gives a task (tasks-view.tsx `taskMenu`). */
 type Actions = { open: (card: Card, event?: React.MouseEvent) => void; picked?: (card: Card) => boolean; menu?: (card: Card, own: RowItem[]) => RowItem[]; task?: (card: Card) => RowItem[] | null; note?: (card: Card) => RowItem[] }
-const menuFor = (card: Card, { open, menu, task, note }: Actions, pinned?: boolean): RowItem[] => {
+const menuFor = (card: Card, { menu, task, note }: Actions, pinned?: boolean): RowItem[] => {
   // A task: the same menu as on Today and the Tasks page, a focus session first.
   const asTask = card.type === 'task' ? task?.(card) : null
   if (asTask) return menu ? menu(card, asTask) : asTask
-  // A note: the sidebar's menu (done, a task, pin, link, the Bin), with the queue after Open.
+  // A note: the sidebar's menu (done, a task, pin, link, the Bin), with the queue after its first line, among its ways in.
   const asNote = card.type !== 'task' ? note?.(card) : null
   if (asNote) {
     const [first, ...rest] = asNote
@@ -185,8 +185,8 @@ const menuFor = (card: Card, { open, menu, task, note }: Actions, pinned?: boole
   }
   // A note or a gem can be pinned and linked to from here, as from its own list.
   const table = card.type === 'capture' ? 'captures' : card.type === 'nugget' ? 'nuggets' : null
+  // No plain “Open”: a click on the card opens it (the owner, 19 Dec). Its other ways in lead.
   const own: MenuItem[] = [
-    { label: 'Open', run: () => open(card) },
     ...openItems(card.type, card.id),
     ...(card.type === 'task' ? [] : queueItems(card.id)),
     'separator',

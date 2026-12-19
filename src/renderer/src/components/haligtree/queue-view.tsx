@@ -348,12 +348,11 @@ export function QueueView(): React.JSX.Element {
                     const kind = kindOf(row)
                     const picked = readLive.includes(row.id)
                     // The same gestures as Up next: right-click, ⌘- or ⇧-click and x to pick, ⌘A, ⌫ out of Read, Esc.
-                    // One builder for one row and for several picked: opening it is for one; reading again, copying and
-                    // taking out say how many, in the same order.
+                    // One builder for one row and for several picked: reading again, copying and taking out say how many,
+                    // in the same order. No plain “Open”: a click on its name opens it (the owner, 19 Dec).
                     const these = picked && readLive.length > 1 ? readLive : [row.id]
                     const one = these.length === 1
                     const menu: MenuItem[] = [
-                      one && { label: 'Open', run: () => window.api.openInHome(row.type, row.itemId) },
                       { label: one ? 'Read it again' : `Read ${num(these.length)} again`, hint: 'Back on the queue, next', run: () => readAgain(these) },
                       { label: one ? 'Copy its name' : 'Copy their names', ...(!one && { keys: '⌘C' }), run: () => copy(one ? row.title : readRows(these).map((each) => each.title).join('\n')) },
                       'separator',

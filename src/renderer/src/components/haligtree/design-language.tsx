@@ -230,7 +230,7 @@ export function DesignLanguage(): React.JSX.Element {
 
         <Part name="Menus" file="components/haligtree/row-menu.tsx, options-menu.tsx">
           <RowMenu items={[
-            { island: 'Open', rows: [{ label: 'Open', hint: 'In this tab', run: told('“Open”') }, { label: 'Copy link', run: told('“Copy link”') }] },
+            { island: 'Elsewhere', rows: [{ label: 'Open to the side', hint: 'A click opens it, so no plain “Open”', run: told('“Open to the side”') }, { label: 'Copy link', run: told('“Copy link”') }] },
             { island: 'Change', rows: [{ label: 'Rename', keys: '⌘R', run: told('“Rename”') }, { label: 'Move to the Bin', danger: true, run: told('“Move to the Bin”') }] }
           ]}>
             <div data-row className="px-4 py-2.5 hover:bg-accent/60">

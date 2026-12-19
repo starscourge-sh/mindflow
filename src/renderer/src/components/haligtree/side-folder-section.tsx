@@ -309,7 +309,7 @@ const removeFolders = (ids: string[], all: Folder[], after?: () => void): void =
  * with it (`these`), in the same order, said with the count for several (the owner, 12 Dec: "why the inconsistency").
  * A line about one folder (opening it, naming it, moving it, working from it) is left out for several here.
  */
-export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel = 'Open', after?: () => void, onAdd?: (board?: boolean) => void): RowItem[] {
+export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, onRename: () => void, cals: Calendar[] = calendarsNow(), onIcon?: () => void, openLabel?: string, after?: () => void, onAdd?: (board?: boolean) => void): RowItem[] {
   const folder = these[0]
   const alone = these.length === 1
   const n = num(these.length)
@@ -327,10 +327,11 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       chime('tap')
       void Promise.all(these.map((one) => folders.set(one.id, { color: next }))).then(() => quietly(() => void Promise.all(was.map(([id, color]) => folders.set(id, { color })))))
     } })) },
-    // Then in islands by what the person is doing (item 183), as a note's menu has them: opening it, arranging it,
-    // working from it; deleting it last, alone.
-    alone && { island: 'Open', rows: [
-      { label: openLabel, run: onOpen },
+    // Then in islands by what the person is doing (item 183), as a note's menu has them: where else it opens, arranging
+    // it, working from it; deleting it last, alone. No plain “Open”: a click opens it (the owner, 19 Dec). Where a click
+    // folds it instead, `openLabel` names its one way in ("Show as a list").
+    alone && { island: 'Elsewhere', rows: [
+      !!openLabel && { label: openLabel, run: onOpen },
       ...openItems('folder', `folders:${folder.id}`),
       copyLinkItem(`folder:${folder.id}`, folder.name)
     ] },
@@ -479,7 +480,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
     chime('tap')
     void store.set(folder.id, { icon }).then(() => toast(`Changed ${folder.name}’s icon`, () => void store.set(folder.id, { icon: was })))
   }
-  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(acts ?? [folder], all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : 'Open', after, onAdd))
+  const menu = (): RowItem[] => (kind ? kind.menu(() => setPicking(true)) : folderMenu(acts ?? [folder], all, onOpen, onRename, undefined, () => setPicking(true), foldsOnClick ? 'Show as a list' : undefined, after, onAdd))
   const adds = kind ? !!kind.add : true
   // The room the buttons at the right take while they show (each 20px, 2px apart, off the row's edge, and 4px clear):
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).

@@ -1053,7 +1053,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
 
 /** The open gem, article or question, wherever it is opened: a question is drawn its own way. */
 /** What a gem or an article offers besides opening and pinning: its row menu and its note's dots share it. */
-/** The ways to open a gem or a page besides a click, for its row's “Open” island and its note's “Open and look”. */
+/** The ways to open a gem or a page besides a click, for its row's “Elsewhere” island and its note's “Open and look”. */
 const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] })[] => [
   ...openItems(item.tier, item.id, true),
   // A goal sticks as its own card, with its countdown, not as a gem's.
@@ -1097,7 +1097,7 @@ const itemExport = (item: Item): { label: string; items: RowItem[] } => (
  * out. `keep`: the list's own lines for them (grouping, marking sorted), with keeping them; `pick`: picking in the list;
  * `after`: with several, lets the picks go once something is done to them.
  */
-export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], turn = [], pick, after = () => undefined, page }: { keep?: RowItem[]; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void } = {}): RowItem[] => {
+export const gemMenu = (picked: Item | Item[], { keep = [], turn = [], pick, after = () => undefined, page }: { keep?: RowItem[]; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void } = {}): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -1109,7 +1109,8 @@ export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], tu
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   const words = every((each) => each.kind === 'word')
   return [
-    one && { label: 'Open', keys: '↵', run: open },
+    // No plain “Open”: a click or ↵ on its row opens it (the owner, 19 Dec: "the most basic open (via enter) is too
+    // obvious to take up space"). Its other ways in are under “Elsewhere”.
     // Each island named for what is in it, as a capture's are (capture-list.tsx `captureMenu`; the owner, 19 Dec: "the
     // group names lie"): what it becomes, its kind among them; where it goes; marks on it that move it nowhere.
     { island: ISLANDS.make, rows: [
@@ -1130,7 +1131,7 @@ export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], tu
       private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
       lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) }
     }) },
-    // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
+    // Where else it opens, as Tasks' menu names it.
     { island: 'Elsewhere', rows: one ? itemOpens(item) : [!words && queueMenu(ids)] },
     { island: ISLANDS.own, said: false, rows: splitAtRule(keep)[1] },
     { island: ISLANDS.share, rows: [one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },

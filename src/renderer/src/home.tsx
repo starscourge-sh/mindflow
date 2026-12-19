@@ -2582,7 +2582,7 @@ export function Home(): React.JSX.Element {
     </>)
     const lists = place.id === 'library' || place.id === 'pinned'
     return (
-      <RowMenu items={() => [...(lists ? [] : [{ label: 'Open', run: () => open('view', place.id) }, ...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place), hideItem(settings, place)]}>
+      <RowMenu items={() => [...(lists ? [] : [...openItems('view', place.id), 'separator' as const]), ...moveItems(settings, place), hideItem(settings, place)]}>
         <span className="flex">
           {lists ? (
             <DropdownMenu modal={false}>
@@ -3108,13 +3108,12 @@ export function Home(): React.JSX.Element {
               await haligtree.setSettings({ sidebarShown: on ? [...was.filter((one) => one !== section.id), section.id] : was.filter((one) => one !== section.id) })
               toast(showWords(section, !on).said, () => void haligtree.setSettings({ sidebarShown: was }).then(() => chime(on ? 'off' : 'on')))
             }
-            // What a right click on a place offers: go there (here or beside), move it, hide it, or bring back one hidden.
+            // What a right click on a place offers: other ways to go there (a click goes there), move it, hide it, or bring back one hidden.
             const placeMenu = (section: (typeof SECTIONS)[number], among: string[]): RowItem[] => {
               const on = shown.includes(section.id)
               const stays = section.id === 'home' || (on && shown.length === 1)
               const hidden = ordered.filter((one) => !shown.includes(one.id) && !OFF_SIDEBAR.includes(one.id))
               return [
-                view.id !== section.id && { label: 'Open', run: () => setView({ id: section.id }) },
                 ...openItems('view', section.id),
                 // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
                 section.id === 'articles' && { label: 'New note', run: () => addPage() },
@@ -3365,7 +3364,7 @@ export function Home(): React.JSX.Element {
             <RowMenu items={() => [
               // A tag's one menu, as its row on the Tags page has it (tags-view.tsx), then the sidebar's own order lines.
               ...tagLines(tag, {
-                open: () => setView({ id: 'tags', focus: tag }), onNow: (now) => view.id === 'tags' && view.focus === tag && setView({ id: 'tags', focus: now }),
+                onNow: (now) => view.id === 'tags' && view.focus === tag && setView({ id: 'tags', focus: now }),
                 saved: settings?.sideTags, all: tags.map((one) => one.tag), color: color ?? null, decks: madeDecks,
                 exam: { label: 'Exam date…', hint: 'Set or cleared on its page', run: () => setView({ id: 'tags', focus: tag }) }
               }),
@@ -3504,8 +3503,6 @@ export function Home(): React.JSX.Element {
                   // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
                   ...(powersPin ? [(
                     <RowMenu key="powers-pin" items={[
-                      { label: 'Open', run: () => (chime('page'), setView({ id: 'powers' })) },
-                      'separator',
                       { label: 'Remove from Favorites', hint: 'It stays in the sidebar\'s foot', run: () => sayNow(haligtree.setSettings({ powersPinned: false }), `Removed ${quoted(`What ${APP_NAME} can do`, 80)} from Favorites`, () => void haligtree.setSettings({ powersPinned: true })) }
                     ]}>
                       <span className="flex min-w-0">

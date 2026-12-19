@@ -273,9 +273,8 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
       { label: "Read next", data: "read-next", run: () => void enqueue([key], true) },
     ] : []
     const lines: Array<Line | false> = [
-      !!id && !!open && { label: "Open", data: "open", run: () => open(id, heading || undefined) },
-      ghost && { label: "Open", data: "open", run: follow() },
-      // The other ways in, folded into one line under "Open", in the order every row's menu keeps them (row-menu.tsx
+      // No plain "Open": a click on the link follows it (the owner, 19 Dec: "the most basic open (via enter) is too obvious
+      // to take up space"). The other ways in, folded into one line, in the order every row's menu keeps them (row-menu.tsx
       // WAYS_TO_OPEN); the five stood in a row of their own, eleven lines in one list (the owner, 7 Dec: "menus rarely need to be this thick").
       openIn.length > 1 && { label: "Open in…", data: "open-in", run: () => undefined, sub: openIn },
       openIn.length === 1 && openIn[0],
@@ -369,7 +368,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
   if (clicked.kind === "tag") {
     const { tag } = clicked
     const lines: Array<Line | false> = [
-      { label: `Open #${tag}`, data: "open-tag", run: () => void window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "tag", id: tag } })) },
+      // No “Open #tag”: a click on the tag opens it (extensions/tokens.ts; the owner, 19 Dec).
       canSplit() && { label: "Open to the side", data: "aside", run: () => openAside("tag", tag) },
       canSplit() && { label: `Search for #${tag}`, data: "search", run: () => void window.dispatchEvent(new CustomEvent("haligtree:search", { detail: { words: `#${tag}` } })) },
       { label: "Copy tag", data: "copy-tag", run: () => copyText(`#${tag}`, `Copied #${tag}`) },

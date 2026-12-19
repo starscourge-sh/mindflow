@@ -35,7 +35,7 @@ export function MenuIsland({ title, said = true, children }: { title: string; sa
   if (!Children.toArray(children).length) return null
   return (
     // A line that draws nothing (a component with no lines here) leaves its body empty: the island hides itself then.
-    // One line alone in it (whatever menu drew it, the block menu's “Open” too) stands without the name: never a named
+    // One line alone in it (whatever menu drew it, the block menu's too) stands without the name: never a named
     // group of one line. A row of picks keeps it, the name saying what they are.
     <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0 has-[[data-island-body]:empty]:hidden [&:has(>[data-island-body]>:only-child:not([role=group]))>[data-menu-island-label]]:hidden">
       {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
@@ -105,8 +105,8 @@ const OPEN_IN = 'Open in…'
 /** The other ways to open a thing, most used first: the order they take inside "Open in…". */
 const WAYS_TO_OPEN = ['open over the page', 'open in a new tab', 'open to the side', 'open in a new window', 'read']
 const NESTS: [string, RegExp][] = [
-  // Every way to open it other than plain "Open", in one place (11 Nov: "Open", "Open in…", "Read" and "Open in a
-  // new tab" stood in four places down one menu).
+  // Every way to open it other than a click, in one place (11 Nov: "Open", "Open in…", "Read" and "Open in a new
+  // tab" stood in four places down one menu). No menu has a plain "Open": a click or ↵ opens it (the owner, 19 Dec).
   [OPEN_IN, new RegExp(`^(${WAYS_TO_OPEN.join('|')})$`, 'i')],
   ['Queue', /^(add to queue|read next)$/i],
   // Its copies (Copy link, Copy text), never plain “Copy” itself (⌘C): folded in, it was the first line of a “Copy” that opened beside it (a calendar event's menu).
@@ -145,12 +145,9 @@ function nestIn(items: RowItem[]): RowItem[] {
     const fits = (item: RowItem): boolean => rule.test(labelOf(item))
     const found = out.filter(fits)
     if (found.length < 2) continue
-    let at = out.findIndex(fits)
+    const at = out.findIndex(fits)
     if (label === OPEN_IN) {
       found.sort((a, b) => WAYS_TO_OPEN.indexOf(labelOf(a).toLowerCase()) - WAYS_TO_OPEN.indexOf(labelOf(b).toLowerCase()))
-      // Right under "Open" where the menu has one: a thing's own ways in come first, together.
-      const open = out.findIndex((item) => labelOf(item) === 'Open')
-      if (open >= 0 && open < at) at = open + 1
     }
     const rest = out.filter((item, index) => index < at || !fits(item))
     rest.splice(at, 0, { label, items: found })

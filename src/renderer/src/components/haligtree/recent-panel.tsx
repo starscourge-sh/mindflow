@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef } from 'react'
+import { openItems } from '@/lib/open-ways'
 import { Flag, Minus, Plus } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { DONE_WORDS } from './note-list'
@@ -144,7 +145,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
             return (
               <Fragment key={`${one.type}-${one.id}`}>
                 {header && <h3 className="px-2 pt-3 pb-1 text-meta text-muted-foreground">{dayHeader(one.at)}</h3>}
-                <RowMenu items={() => several.menu(one) ?? [...(one.type === 'task' && !task ? [{ label: 'Open', run: () => onOpen(one.type, one.id) }] : fullMenu(one.type, one.id, () => onOpen(one.type, one.id)) ?? sideMenu(one.type, one.id, name.text, { onOpen, pinned: pins.some((pin) => pin.id === one.id), kind: one.kind, status: one.status, task, now: taskNow })), ...several.rowItems(one)]}>
+                <RowMenu items={() => several.menu(one) ?? [...(one.type === 'task' && !task ? openItems(one.type, one.id) : fullMenu(one.type, one.id, () => onOpen(one.type, one.id)) ?? sideMenu(one.type, one.id, name.text, { onOpen, pinned: pins.some((pin) => pin.id === one.id), kind: one.kind, status: one.status, task, now: taskNow })), ...several.rowItems(one)]}>
                 <motion.button
                   layout="position"
                   initial={{ opacity: 0, transform: shift('translateY(-3px)') }}

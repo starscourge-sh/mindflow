@@ -214,7 +214,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
         <FolderRow folder={asRows.find((row) => row.id === one.id)!} all={asRows} page={page} here={here === one.id} n={n || null} naming={naming === one.id}
           onNamed={() => setNaming(null)} onRename={() => setNaming(one.id)} onOpen={() => (setPicked([]), onOpen(one.id))} onAdd={() => undefined}
           picked={picked.includes(one.id)} onPick={(event) => pick(one.id, event)}
-          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onOpen: () => onOpen(one.id), onRename: () => setNaming(one.id), spring: isShut(one) ? () => setShut([one.id], false) : undefined,
+          open={open} onFold={kids.length ? (event) => (event?.altKey ? foldAll(one) : fold(one)) : undefined} kind={kindOf(one, shown, n, { onRename: () => setNaming(one.id), spring: isShut(one) ? () => setShut([one.id], false) : undefined,
             // One menu for one project and for several picked (lib/one-or-many.ts `actsOn`).
             acts: () => actsOn(one.id, picked).flatMap((id) => byId.get(id) ?? []), after: () => setPicked([]) })} />
       )
@@ -234,11 +234,11 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
 }
 
 /** What makes the shared tree row (side-folder-section.tsx `FolderRow`) a project's. */
-const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename, spring, acts, after }: { onOpen: () => void; onRename: () => void; spring?: () => void
+const kindOf = (project: Project, all: Project[], n: number, { onRename, spring, acts, after }: { onRename: () => void; spring?: () => void
   /** What its menu acts on: it, or every project picked with it. */
   acts: () => Project[]; after: () => void }): TreeKind => ({
   set: projects.set,
-  menu: (onIcon) => projectMenu(acts(), all, { onOpen, onRename, onIcon, after }),
+  menu: (onIcon) => projectMenu(acts(), all, { onRename, onIcon, after }),
   held: projectSaid({ ...project, open: n }),
   marks: { 'data-project-row': project.id, 'data-project-drop': project.id },
   add: projectPath(all, project.id).length < PROJECT_DEPTH ? { label: 'New sub-project', run: () => void newProjectHere(project.id) } : null,
@@ -248,9 +248,9 @@ const kindOf = (project: Project, all: Project[], n: number, { onOpen, onRename,
 /**
  * A project's lines in a menu: the same in the sidebar, on the Projects tab and on its own page, for one project or for
  * every one picked with it (`these`), in the same order, said with the count for several (the owner, 12 Dec: "why the
- * inconsistency"). A line about one project (opening it, naming it, moving it) is left out for several here.
+ * inconsistency"). A line about one project (where else it opens, naming it, moving it) is left out for several here.
  */
-export function projectMenu(these: Project[], all: Project[], { onOpen, onRename, onIcon, after }: { onOpen: () => void; onRename: () => void; onIcon: () => void
+export function projectMenu(these: Project[], all: Project[], { onRename, onIcon, after }: { onRename: () => void; onIcon: () => void
   /** Several acted on: the picks are let go. */
   after?: () => void }): RowItem[] {
   const project = these[0]
@@ -273,10 +273,9 @@ export function projectMenu(these: Project[], all: Project[], { onOpen, onRename
     // Its colour first, as a folder's menu and Arc's group menu have it.
     { swatches: GROUP_COLORS.map((color) => ({ color: tintOf(color)!, label: Color(color), on: colored(color), run: () =>
       set({ color: colored(color) ? null : color }, colored(color) ? 'No colour' : alone ? Color(color) : `Coloured ${n} projects ${color}`, 'tap') })) },
-    // In the islands a folder's menu has (side-folder-section.tsx `folderMenu`, item 183): opening it, arranging it;
-    // deleting it last, alone.
-    alone && { island: 'Open', rows: [
-      { label: 'Open', keys: '↵', run: onOpen },
+    // In the islands a folder's menu has (side-folder-section.tsx `folderMenu`, item 183): where else it opens (a click
+    // or ↵ opens it, so no plain “Open”), arranging it; deleting it last, alone.
+    alone && { island: 'Elsewhere', rows: [
       ...openItems('project', project.id),
       copyLinkItem(`project:${project.id}`, project.name)
     ] },

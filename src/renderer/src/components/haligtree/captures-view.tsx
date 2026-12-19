@@ -1234,13 +1234,12 @@ export function GoThrough({ compact, className = '' }: { compact: boolean; class
 }
 
 /** A capture's row menu in its note's dots, less what the row over it already shows: opening, the star, the link; and hiding it, which its details have. */
-// The row's menu, the same lines (Hide until… opening beside it): only Open
-// is left out, the note being open already. The header says Pin and Copy link itself.
+// The row's menu, the same lines (Hide until… opening beside it). The header says Pin and Copy link itself.
 // `keep`: where it is kept ("Take out of Thesis", inside-folders.tsx `placeLines`), as its row's menu has it.
 export const captureDots = (capture: CaptureMeta, keep: RowItem[] = []): (MenuItem | { label: string; items: RowItem[] })[] =>
   // Its islands laid out as runs of lines between rules, their submenus (“Hide until…”) kept as submenus; the note's “…”
   // groups them again by name (note-extras.tsx).
-  captureMenu(capture, { keep }).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item]))).filter((item) => !item || item === 'separator' || item.label !== 'Open')
+  captureMenu(capture, { keep }).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item])))
 
 /** The Inbox as the sidebar lists it: its mark and its colour. */
 const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
