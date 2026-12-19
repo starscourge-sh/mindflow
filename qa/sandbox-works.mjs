@@ -273,9 +273,12 @@ try {
     if (!one || !box) return null
     const at = () => Math.round(one.getBoundingClientRect().top * 10) / 10
     const low = Math.round(((at() - box.getBoundingClientRect().top) / box.clientHeight) * 100) / 100
+    // From where it opened: at its top, or where it was left earlier in this walk (the Seneca line typed under the
+    // quotes), as a note reopened is (lib/note-place.ts), unless it was left read to its end.
+    const start = box.scrollTop
     const seen = [at()]
-    for (const y of [4, 8, 12]) { box.scrollTop = y; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); seen.push(at()) }
-    return { low, seen, steps: seen.slice(1).map((y, i) => Math.round((seen[i] - y) * 10) / 10) }
+    for (const y of [4, 8, 12]) { box.scrollTop = start + y; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); seen.push(at()) }
+    return { start, low, seen, steps: seen.slice(1).map((y, i) => Math.round((seen[i] - y) * 10) / 10) }
   })
   check('a note just opened, scrolled for the first time: its sticker goes from where it stands, each 4px of scroll moving it 4 to 5px, the first as the rest', !!firstStep && firstStep.low > 0.5 && firstStep.steps.every((by) => by >= 4 && by <= 5.2), JSON.stringify(firstStep))
   // Then their reading board: a card carried to the next list rides as long as its words, and the room it would land in

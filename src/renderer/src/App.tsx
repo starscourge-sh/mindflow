@@ -2178,8 +2178,12 @@ export default function App(): React.JSX.Element {
         return
       }
       // In the welcome, a lone Enter on a one-line note sends it, as a newcomer
-      // expects; anything longer, or a menu open in the editor, keeps its Enter.
+      // expects; anything longer, or a menu open in the editor, keeps its Enter. A term
+      // keeps it too: ↵ after the word goes to the line under it, its meaning, as the
+      // welcome's Catch step teaches ("petrichor", then what it means), and as ↵ does on
+      // a term everywhere else; ⌘↵ sends it.
       const lone = event.key === 'Enter' && !event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && document.documentElement.hasAttribute('data-welcome-ph') &&
+        boxContext.current.kind !== 'word' &&
         !!(event.target as HTMLElement | null)?.closest?.('.ProseMirror') && !menuShowing('.tiptap-suggestion-popup') &&
         (editorRef.current?.state.doc.childCount ?? 2) === 1 && !!editorRef.current?.getText().trim()
       if (lone) {

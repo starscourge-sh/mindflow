@@ -40,7 +40,11 @@ focus-overrun
 meeting-record
 line-tasks
 tasks-tabs-walk
-week-walk SOLO_MAX=600
+# week-walk runs as its four parts, each its own launch under 300 s: planning, the week closed, the year looked back on, the Journal's boxes
+week-walk QA_ONLY=plan
+week-walk QA_ONLY=week
+week-walk QA_ONLY=year
+week-walk QA_ONLY=journal
 # every digest read page by page on a Sunday evening; parts so each stays well inside a job's time: light and wide,
 # then dark on a narrower window (side arrows gone) and dark on a small one (the slider the whole window)
 digests QA_ONLY=week

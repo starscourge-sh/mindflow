@@ -27,7 +27,9 @@
 // person's ink and Hal AI's labelled; pressed, that week's page opens; its Week has the line under the title.
 // HALIGTREE_QA_CAPS=ai: a stand-in writes Hal AI's words, marked as one, so no test waits on a model.
 //
-//   qa/run-one.sh out-x week-walk
+//   qa/run-one.sh out-x week-walk [QA_ONLY=plan|week|year|journal]
+// Each part is its own launch on its own Sunday, well under 300 s (the whole walk takes about 530 s): qa/standing.txt
+// runs it as four lines. Unset, every part runs in one launch.
 import { checks } from './harness.mjs'
 import { pastArrival, sandbox } from './sandbox-lib.mjs'
 import { paste } from './pasteboard.mjs'
@@ -69,8 +71,13 @@ const boxLooks = async (sel) => {
     return { radius: parseFloat(css.borderTopLeftRadius), padLeft: parseFloat(css.paddingLeft), padTop: parseFloat(css.paddingTop), edge: css.borderTopColor, cap: cap ? parseFloat(getComputedStyle(cap).fontSize) : null, name: box.getAttribute('data-field') ?? box.getAttribute('data-close-field') ?? [...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-')).join(' ') }
   }), sel)
 }
-// The close sheets' boxes, read while each sheet is open, held to the Day's box in the Journal chapter.
+// The close sheets' boxes, read while each sheet is open, held to the Day's box once both have closed.
 const closeLooks = []
+// A box unlike the Day's: its corner or padding off by more than 1px; with a caption (every Journal box, not the close
+// sheets, which are named by the part's heading beside them), its caption's size or its edge too. The close sheets are
+// the night's own dark page (close-day.tsx), so their edge is the dark one: edge read on the same paper only.
+const unlikeDay = (dayLook, one, captioned) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1
+  || (captioned && one.edge !== dayLook.edge) || (captioned && (one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1)))
 // A tab by its name; a tab with its count in it ("Someday 1") by a pattern.
 const tab = async (name) => { await h.getByRole('tab', typeof name === 'string' ? { name, exact: true } : { name }).first().click(); await wait(900) }
 const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await wait(1300) }
@@ -120,7 +127,19 @@ const pageCue = () => h.evaluate(() => {
   const at = rect(button), pill = rect(document.querySelector('[data-float-switch]')), add = rect(document.querySelector('[data-new]'))
   return { shown: !!at && Number(getComputedStyle(button).opacity) > 0.5 && at.bottom <= innerHeight, at, pill, add, onPill: hit(at, pill), onNew: hit(at, add), top: box ? Math.round(box.scrollTop) : -1, left: box ? Math.round(box.scrollHeight - box.scrollTop - box.clientHeight) : -1 }
 })
+// The walk's parts, each chapter in one (QA_ONLY): a part holds every chapter it reads back from (the task ticked is
+// the one Close the day names; the summary Close the week keeps is the one the Calendar's weeks and Stats show).
+const PARTS = {
+  plan: ['Projects', 'Goals', 'Tasks › Goals', 'Calendar Day', 'Matrix', 'Practices'],
+  week: ['Ticking off', 'Close the day', 'Digest', 'Close the week', "The week's page", 'Sources, a quote with no source', 'Calendar weeks', 'Stats', 'Recent'],
+  year: ['Month and Year', "The year's strokes", 'Journal: one column, one writing box'],
+  journal: ['Journal: the boxes make only a few lines', 'Names', 'Tags']
+}
+const ONLY = (process.env.QA_ONLY ?? Object.keys(PARTS).join(',')).split(',')
 const chapter = async (name, run) => {
+  const part = Object.keys(PARTS).find((one) => PARTS[one].includes(name))
+  if (!part) return check(`${name}: in one of the walk's parts`, false, 'add it to PARTS')
+  if (!ONLY.includes(part)) return
   try { await run() } catch (error) { check(`${name}: ran`, false, error.stack?.split('\n').slice(0, 3).join(' < ')) }
   await h.keyboard.press('Escape').catch(() => {}); await wait(300)
 }
@@ -575,6 +594,12 @@ try {
     for (let i = 0; i < 4 && (await story.count()); i++) await (await h.keyboard.press('Escape'), wait(700))
     await cmdk("Week's page", "Week's page").catch(() => side('Journal'))
     check("Close the week: the week's page keeps the summary", (await pageText()).includes('Started the move'), (await pageText()).slice(0, 300))
+    // Both sheets' lines, held to the Day's box: one corner and padding.
+    await side('Journal'); await tab('Day'); await wait(800)
+    const [dayLook] = await boxLooks('[data-day-write]')
+    const off = closeLooks.filter((one) => unlikeDay(dayLook, one, false))
+    check('Close the day and Close the week: their lines share the Day\'s box\'s corner and padding',
+      !!dayLook && closeLooks.length >= 5 && !off.length, JSON.stringify({ dayLook, close: closeLooks.length, off }))
   })
 
   // ---- The week's page, read and written as the week ends (the owner's screenshots, 13 Dec): Hal AI's draft kept once
@@ -1547,13 +1572,9 @@ try {
     await h.keyboard.press('t'); await wait(600)
     await cmdk("Week's page", "Week's page")
     const weekLooks = await boxLooks('[data-week-write], [data-week-carried] [data-write-box], [data-week-fields] [data-write-box], [data-week-review] [data-write-box]')
-    // The close sheets' boxes are named by the part's heading beside them, so they carry no caption of their own.
-    const unlike = (one, captioned) => !dayLook || Math.abs(one.radius - dayLook.radius) > 1 || Math.abs(one.padLeft - dayLook.padLeft) > 1 || Math.abs(one.padTop - dayLook.padTop) > 1
-      // The close sheets are the night's own dark page (close-day.tsx), so their edge is the dark one: edge read on the same paper only.
-      || (captioned && one.edge !== dayLook.edge) || (captioned && (one.cap === null || (dayLook.cap !== null && Math.abs(one.cap - dayLook.cap) > 1)))
-    const off = [...[...ahead, ...weekLooks].filter((one) => unlike(one, true)), ...closeLooks.filter((one) => unlike(one, false))]
-    check('Journal: the Day\'s box, the box to add a task to a day to come, every Week box and the close sheets\' lines share one corner, padding, caption size and edge',
-      !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && closeLooks.length >= 5 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, close: closeLooks.length, off }))
+    const off = [...ahead, ...weekLooks].filter((one) => unlikeDay(dayLook, one, true))
+    check('Journal: the Day\'s box, the box to add a task to a day to come and every Week box share one corner, padding, caption size and edge (the close sheets\' lines: Close the week)',
+      !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, off }))
 
     // A power user marks a day with an emoji of their own: a heart, then a thumbs up typed over it, keeps the thumb whole.
     await side('Journal'); await tab('Day'); await wait(600)
