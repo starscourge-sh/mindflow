@@ -5,7 +5,7 @@ import { haligtree } from './haligtree'
 import { refuse, toast, whyFailed } from '@/components/haligtree/ui'
 import { num, plural } from '../../../main/dates'
 import { binFlight, leaveRoom, leaveRoomOf, type Gone } from './fly-home'
-import { expectBack, leaveRows, stays } from './room'
+import { backOpened, expectBack, leaveRows, stays } from './room'
 import { byKeys } from './motion'
 import { shownByFollowing } from './reads-in'
 
@@ -174,6 +174,8 @@ export const binItem = (refs: BinRef[], after?: () => void): { id: string; label
  */
 export function useCameBack(ids: string[], land: (id: string) => void): void {
   const waiting = useRef<{ ids: string[]; until: number } | null>(null)
+  const latest = useRef(land)
+  latest.current = land
   useEffect(() => {
     const heard = (event: Event): void => void (waiting.current = { ids: (event as CustomEvent<string[]>).detail, until: Date.now() + 4000 })
     window.addEventListener('haligtree:came-back', heard)
@@ -184,7 +186,8 @@ export function useCameBack(ids: string[], land: (id: string) => void): void {
     if (!now) return
     if (Date.now() > now.until) return void (waiting.current = null)
     const back = now.ids.find((id) => ids.includes(id))
-    // Met, not chosen: what it opens leaves the keys where they are (lib/reads-in.tsx).
-    if (back) (waiting.current = null, shownByFollowing(), land(back))
+    // Met, not chosen: what it opens leaves the keys where they are (lib/reads-in.tsx). Once the rows have opened
+    // (lib/room.ts `backOpened`), never inside their glide.
+    if (back) (waiting.current = null, void backOpened().then(() => (shownByFollowing(), latest.current(back))))
   })
 }

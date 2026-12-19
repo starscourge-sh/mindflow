@@ -594,6 +594,21 @@ export function leaveRows(ids: string[], becomes?: string): Leaving {
   }
 }
 
+/** The motions of rows coming back (`expectBack`) still running. */
+const opening = new Set<Promise<unknown>>()
+const ending = (run: Animation): void => {
+  const end = run.finished.catch(() => undefined)
+  opening.add(end)
+  void end.then(() => opening.delete(end))
+}
+/**
+ * Once the rows coming back have opened, as of the next frame (they are drawn in by then): what follows them, the
+ * list's cursor moved to one or its page opened again, waits for this. Done at once, it laid the whole list out again
+ * inside the glide, a 56 ms task on Today's tasks (gestures, 19 Dec), where ⌫'s write waits for its fold.
+ */
+export const backOpened = (): Promise<void> =>
+  new Promise((done) => requestAnimationFrame(() => void Promise.all([...opening]).then(() => done())))
+
 /**
  * Undo, the same backwards: told of rows about to come back (by their `data-id`), before the write. Each row opens out
  * from nothing, fading in, and the rows under it glide down as it opens; a tile fades in at its place while the tiles
@@ -647,9 +662,10 @@ export function expectBack(ids: string[]): void {
       const run = unit.animate([{ height: '0px', paddingBottom: '0px', opacity: 0 }, { opacity: 0, offset: 0.3 }, { height: `${own}px`, paddingBottom: pad, opacity: 1 }], { duration: ROOM_MS, easing: ROOM_EASE })
       const free = (): void => void (unit.style.removeProperty('overflow'), mark && delete mark.dataset[FOLDING])
       void run.finished.then(free, free)
+      ending(run)
     }
-    for (const unit of fading) unit.animate([{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }], { duration: ROOM_MS, easing: ROOM_EASE })
-    for (const { unit, dx, dy } of making) unit.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: ROOM_MS, easing: ROOM_EASE, composite: 'add' })
+    for (const unit of fading) ending(unit.animate([{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }], { duration: ROOM_MS, easing: ROOM_EASE }))
+    for (const { unit, dx, dy } of making) ending(unit.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: ROOM_MS, easing: ROOM_EASE, composite: 'add' }))
     if (!due.size) stop()
   })
   // Not a wait for anything: the page is not watched for ever for a row that came back somewhere out of sight.

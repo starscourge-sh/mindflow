@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { inBin, type BinKind } from './to-bin'
 import { shownByFollowing } from './reads-in'
+import { backOpened } from './room'
 
 /**
  * The main window's Back and Forward, as a page sees them. One rule: Back
@@ -104,8 +105,14 @@ export function useOpened(id: string | undefined, focus: string | undefined, pic
       if (next) pick(next)
       else close()
     }
-    // Undone: the one it moved off open again, as Mail selects a message it undeleted.
-    const back = (event: Event): void => void (off && (event as CustomEvent<string[]>).detail.includes(off) && ((silent.current = true), shownByFollowing(), now.current.pick(off), (off = null)))
+    // Undone: the one it moved off open again, as Mail selects a message it undeleted, once its row has opened in the
+    // list (lib/room.ts `backOpened`): its page laid out inside the row's glide held it.
+    const back = (event: Event): void => {
+      const was = off
+      if (!was || !(event as CustomEvent<string[]>).detail.includes(was)) return
+      off = null
+      void backOpened().then(() => ((silent.current = true), shownByFollowing(), now.current.pick(was)))
+    }
     window.addEventListener('haligtree:binned', heard)
     window.addEventListener('haligtree:came-back', back)
     return () => (window.removeEventListener('haligtree:binned', heard), window.removeEventListener('haligtree:came-back', back))
