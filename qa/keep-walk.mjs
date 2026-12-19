@@ -1348,7 +1348,12 @@ try {
     await h.locator('[data-map-key-button]').first().click(); await wait(500)
     const key = await h.evaluate(() => [...document.querySelectorAll('[data-map-key-group^="Colour"] .grid > span')].map((one) => ({ name: one.textContent.trim(), dot: getComputedStyle(one.querySelector('span')).backgroundColor })))
     console.log('map key:', JSON.stringify(key))
-    check('the Map\'s key colours notes by folder when they have no tag', key.some((one) => !one.name.startsWith('#') && one.name !== 'No tag or folder'), JSON.stringify(key.map((one) => one.name)))
+    // The key names the six fullest colours: a folder is among them only when it holds more untagged notes than the
+    // sixth tag has notes. The dots themselves say it: a note with no tag in a folder wears that folder's colour.
+    const foldered = (await v('notes:graph:all')).nodes.filter((one) => one.type !== 'source' && !one.tag && one.folder)
+    const keyFolder = key.some((one) => !one.name.startsWith('#') && one.name !== 'No tag or folder')
+    check('the Map colours a note with no tag by its folder, and the key names the folder when it is among the fullest', foldered.length > 0 && foldered.every((one) => !!one.tint)
+      && (keyFolder || key.filter((one) => one.name.startsWith('#')).length === 6), JSON.stringify({ key: key.map((one) => one.name), foldered: foldered.length }))
     await h.keyboard.press('Escape'); await wait(300)
     // Its settings list those colours as groups, and a new one is picked from the map's own folders, tags and kinds,
     // never typed in a made-up syntax into an empty field (the owner, 16 Dec: "this is not intuitive or user friendly").
@@ -1433,17 +1438,11 @@ try {
     // A click on a folder's row in the sidebar folds it; ⌘-click opens its page (side-folder-section.tsx).
     await h.locator(`aside [data-side-folder="${folder.id}"]`).first().click({ modifiers: ['Meta'], timeout: 8000 }).catch(() => {}); await wait(1500)
     check('⌘-click on the folder in the sidebar opens its page', (await page()) === 'folders', await said())
-    for (const [value, id] of [['notes', note.id], ['questions', question.id]]) {
-      const there = await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"]`).count()
-      check(`the folder shows a ${value === 'notes' ? 'Notes' : 'Questions'} tab once it holds one`, there === 1, await h.$$eval('[data-chips="folder-kinds"] [data-chip]', (all) => all.map((one) => one.textContent).join(', ')).catch(() => 'no tabs'))
-      if (!there) continue
-      await tab('folder-kinds', value)
-      check(`Writing › ${value}: the one moved in is listed`, (await rows()).includes(id), id)
-      // The tab's own name says its count ("Notes 3"); the drawn number rolls, and mid-roll reads both digits ("12").
-      const chipCount = ((await h.locator(`[data-chips="folder-kinds"] [data-chip="${value}"]`).getAttribute('aria-label').catch(() => '')) ?? '').match(/([\d,]+)$/)?.[1]?.replace(/,/g, '') ?? ''
-      check(`Writing › ${value}: the tab's count matches its rows`, !chipCount || Number(chipCount) === (await rows()).length, `${chipCount} vs ${(await rows()).length}`)
-      reached.add(`writing:${value}`)
-    }
+    // A folder holds notes, a question among them (a question is a note, kept things, 19 Dec): one list, no tab per
+    // kind. Both moved in are listed there.
+    const inFolder = await rows()
+    for (const [what, id] of [['note', note.id], ['question', question.id]]) check(`Writing › the folder: the ${what} moved in is listed`, inFolder.includes(id), id)
+    reached.add('writing:folder')
     // ⌘Z puts the question back where it was.
     await h.keyboard.press('Meta+z'); await wait(1200)
     // Carried from under its folder in the sidebar onto Writing's top, the note does what the card says, "Move to
@@ -1577,7 +1576,9 @@ try {
       if (box) {
         await h.mouse.click(box.x + 2, box.y + box.height / 4); await wait(300)
         await h.keyboard.press('Meta+ArrowLeft'); await wait(150)
-        await h.keyboard.type('gw', { delay: 60 }); await wait(2600)
+        // A word of its own ("gw", then a space, the caret back at its end): typed against the name's first letter it
+        // ran into it ("gwA"), a word the spellchecker need not flag.
+        await h.keyboard.type('gw ', { delay: 60 }); await h.keyboard.press('ArrowLeft'); await wait(2600)
         const over = await h.evaluate(() => {
           const pill = document.querySelector('[data-spell-hint]')?.getBoundingClientRect()
           if (!pill) return null
@@ -1592,7 +1593,7 @@ try {
           return hits
         })
         check('the spelling offer on a gem\'s name covers none of its words', Array.isArray(over) && over.length === 0, over === null ? 'no offer came' : JSON.stringify(over))
-        await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(600)
+        await h.keyboard.press('Delete'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(600)
       }
       await h.keyboard.press('Escape'); await wait(600)
     }

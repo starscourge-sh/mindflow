@@ -44,7 +44,9 @@ const writingRow = () => h.locator('aside button[data-side-row][aria-label="Writ
 const reveal = async (sel) => {
   for (let i = 0; i < 60 && !(await h.locator(sel).count()); i++) {
     await h.evaluate(() => {
-      let box = document.querySelector('[data-recent] [data-row]')?.parentElement
+      // The list on show, Edited's or Notes' (Notes holds the questions too since kept things, so a note further down
+      // is out of sight there as well).
+      let box = (document.querySelector('[data-recent] [data-row]') ?? document.querySelector('[data-page="articles"] [data-row]'))?.parentElement
       while (box && !(box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement
       if (box) box.scrollTop += box.clientHeight * 0.8
     })

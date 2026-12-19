@@ -46,8 +46,10 @@ const look = async (theme, brutal = false) => {
   await c.size(1280, 860)
 }
 /** A gem with a question, graded as given, made due now. */
+// A gem asked by a card: the words kept as a gem, and the card made from it (gem:from gives back the card), which is
+// what Review grades, stars, pauses and opens. A gem is a note since kept things (19 Dec); only its card is graded.
 const gem = async (words, prompt, grades = []) => {
-  const id = await v('gem:from', words, {})
+  const id = await v('gem:from', words, { card: { gem: true } })
   await v('item:save', id, { title: prompt, prompt })
   for (const grade of grades) await v('review:grade', id, grade, 8000)
   if (grades.length) await v('blurt:sooner', [id])
@@ -247,7 +249,7 @@ try {
   await h.focus('[data-split] textarea')
   await h.keyboard.press('Meta+Enter')
   await wait(900)
-  const split = (await v('gems')).find((one) => one.prompt === 'Which body mostly causes the tides?')
+  const split = (await v('items', 'card')).find((one) => one.prompt === 'Which body mostly causes the tides?')
   check('the split makes a new card', !!split)
   check('and narrows this one', (await v('item', tides)).prompt === 'Why are there two tides a day?')
   check('the new card carries the tags', String((await v('item', split?.id))?.body ?? '').includes('#astro'))
@@ -275,7 +277,7 @@ try {
   const known = await gem('Venus, its thick air traps heat #astro', 'Hottest planet?', [4])
   const buckets = await v('review:buckets')
   check('the rounds count their cards', buckets.new >= 3, JSON.stringify(buckets))
-  const before = Object.fromEntries((await v('gems')).map((one) => [one.id, one.dueAt]))
+  const before = Object.fromEntries((await v('items', 'card')).map((one) => [one.id, one.dueAt]))
   await go('home')
   await go('review', ':today')
   await wait(1200)
@@ -293,14 +295,14 @@ try {
   // Skip one: nothing moves.
   await h.keyboard.press('b')
   await wait(600)
-  const afterSkip = Object.fromEntries((await v('gems')).map((one) => [one.id, one.dueAt]))
+  const afterSkip = Object.fromEntries((await v('items', 'card')).map((one) => [one.id, one.dueAt]))
   check('skipping in a round moves no due date', Object.keys(before).every((id) => before[id] === afterSkip[id]))
   // Grade one: only that one moves.
   await h.keyboard.press(' ')
   await wait(400)
   await h.keyboard.press('3')
   await wait(700)
-  const afterGrade = Object.fromEntries((await v('gems')).map((one) => [one.id, one.dueAt]))
+  const afterGrade = Object.fromEntries((await v('items', 'card')).map((one) => [one.id, one.dueAt]))
   const moved = Object.keys(before).filter((id) => before[id] !== afterGrade[id])
   check('grading in a round moves only that card', moved.length === 1, `${moved.length} moved`)
   check('a known card is not in the New round', !moved.includes(known))
@@ -525,7 +527,7 @@ try {
   })
   check('a pasted list offers Make 3 cards', offered)
   await wait(900)
-  const made = [...await v('items', 'card'), ...await v('gems')].filter((one) => ['Ephemeral', 'Laconic', 'Sanguine'].includes(one.prompt))
+  const made = (await v('items', 'card')).filter((one) => ['Ephemeral', 'Laconic', 'Sanguine'].includes(one.prompt))
   check('Make 3 cards makes three cards', made.length === 3, made.map((one) => one.prompt).join(' | '))
 
   // --- a card's own history -------------------------------------------------------------------

@@ -1009,7 +1009,7 @@ try {
     getSelection().addRange(range)
   }, [page, words])
   // Study cards since 31 Oct (Review only, tier 'card'); ⌥ or the setting keeps them as gems too.
-  const cardsFromBook = async () => [...(await v('items', 'card')), ...(await v('gems'))].filter((one) => one.medium === 'The Probe Book' && one.prompt)
+  const cardsFromBook = async () => (await v('items', 'card')).filter((one) => one.medium === 'The Probe Book' && one.prompt)
   await pickOn(2, 'worth keeping'); await wait(500)
   await h.keyboard.press('c'); await wait(400)
   check('C opens the question field where the words were, focused', await h.evaluate(() => document.activeElement?.getAttribute('aria-label') === "The card's question"), '')

@@ -278,7 +278,7 @@ try {
     getSelection().removeAllRanges()
     getSelection().addRange(range)
   }, words)
-  const articleCards = async () => [...(await v('items', 'card')), ...(await v('gems'))].filter((one) => /The Garden Essay/.test(one.medium ?? '') && one.prompt)
+  const articleCards = async () => (await v('items', 'card')).filter((one) => /The Garden Essay/.test(one.medium ?? '') && one.prompt)
   await pickWords('in the middle'); await wait(500)
   await h.keyboard.press('c'); await wait(400)
   check('C opens the question field, focused', await h.evaluate(() => document.activeElement?.getAttribute('aria-label') === "The card's question"), '')
