@@ -1023,10 +1023,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // card (Motion's stage busy), it rests wholly above the well, never behind it: tucked behind the well's lip it
         // was cut in half by the well's edge (the owner, 19 Dec: "ASSUMPTION" half cut).
         const mouth = paper ? document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect() : null
-        // The ball rests over the mouth, giving a little to the hand; the row's copy under it (out of sight while the paper
-        // shows) stays whole in the window all the same: centred on a mouth some 40px in, a wide row's ran 207px off the
-        // window's left edge (keep-walk, 19 Dec).
-        rest = mouth ? { x: mouth.left + mouth.width / 2 + (px - mid.x) * GIVE, y: dock.top + 2 + (py - mid.y) * GIVE } : null
+        // The ball rests over the mouth, its middle on the mouth's top edge where the lid lifts, giving a little to the
+        // hand; the row's copy under it (out of sight while the paper shows) stays whole in the window all the same:
+        // centred on a mouth some 40px in, a wide row's ran 207px off the window's left edge (keep-walk, 19 Dec). It was
+        // held at the well's own top, 21px over the mouth's middle, and a hand on the well's left end gave it 14px more to
+        // the left: 25px off the mouth, beside it rather than over it (gestures, 19 Dec).
+        rest = mouth ? { x: mouth.left + mouth.width / 2 + (px - mid.x) * GIVE, y: mouth.top + (py - mid.y) * GIVE } : null
         toX = Math.max(8 + half.x, Math.min(window.innerWidth - 8 - half.x, (rest?.x ?? mid.x + (px - mid.x) * GIVE)))
         toY = rest?.y ?? dock.top - half.y - 4 + (py - mid.y) * GIVE
       } else rest = null
