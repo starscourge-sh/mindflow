@@ -676,16 +676,23 @@ try {
     // link to “The Turn” in "Every great trick has three acts", let go on the last side's row of tabs. It opened at the top.
     await h.locator('[data-split-area] [data-pane]').first().locator('[data-tab]').first().click().catch(() => {})
     await wait(400)
-    await h.keyboard.press('Meta+k'); await wait(500); await h.keyboard.type('Start here', { delay: 20 }); await wait(1200)
-    const guide = h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Start here' }).first()
-    if (await guide.count()) await guide.click(); else await h.keyboard.press('Escape')
+    // Opened from its row in the sidebar, as a person opens a note to drag a link out of it.
+    await h.locator('aside [data-side-thing]', { hasText: 'Start here' }).first().click().catch(() => {})
     const turn = h.locator('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]').first()
     await until(async () => (await turn.count()) > 0, 12000)
-    await turn.scrollIntoViewIfNeeded().catch(() => {})
-    const at = await turn.boundingBox().catch(() => null)
+    // Brought to the middle of its side, clear of the tab bar's edge, and held still for two looks before it is measured.
+    await turn.evaluate((one) => one.scrollIntoView({ block: 'center', behavior: 'instant' })).catch(() => {})
+    let at = null
+    await until(async () => {
+      const was = at
+      at = await turn.boundingBox().catch(() => null)
+      return !!was && !!at && was.x === at.x && was.y === at.y
+    }, 4000)
     const row = await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-row]').boundingBox().catch(() => null)
-    if (at && row) {
-      const start = { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+    // What is under the press is the link itself, not plain words beside it or something over it.
+    const start = at && { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+    const onLink = !!start && await h.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('a.tiptap-note-link[data-heading="The Turn"]'), start)
+    if (onLink && row) {
       const to = { x: row.x + row.width - 30, y: row.y + row.height / 2 }
       await h.mouse.move(start.x, start.y); await h.mouse.down()
       for (let i = 1; i <= 14; i++) (await h.mouse.move(start.x + ((to.x - start.x) * i) / 14, start.y + ((to.y - start.y) * i) / 14), await wait(40))
@@ -701,7 +708,7 @@ try {
       return !!box && !!head && head.top >= box.top && head.top < box.top + box.height / 2 && head.top - editor.getBoundingClientRect().top > 200
     }), 6000)
     check('a link to a heading carried onto a row of tabs opens its note at that heading, as a click does, not at the top',
-      !!at && !!row && landed, JSON.stringify({ link: !!at, row: !!row, landed }))
+      onLink && !!row && landed, JSON.stringify({ link: !!at, onLink, row: !!row, landed }))
   }
 
   // An everyday user opens a linked study card to the side, then ⌘W: the side it opened closes, never leaving the
