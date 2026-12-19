@@ -728,8 +728,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     if (!open || before.id !== open.id || (!left && (before.status !== 'open' || !status || status === 'open'))) return
     const next = openAt >= 0 ? shown[openAt + 1] ?? shown[openAt - 1]
       : sat.current?.id === open.id ? shown[sat.current.at] ?? shown[sat.current.at - 1] : undefined
-    if (next && next.id !== open.id) pick(next.id)
-    else setOpen(null)
+    // The next note comes in once what moved the open one away is drawn, never in the same frame: run at once, a row let
+    // go on a folder took the old note's editor down and the next one's up before the drop could show, one 400 ms task
+    // with the card still in the hand (19 Dec trace, keep-walk's carry 1). It is the page's own next step, so it waits.
+    if (next && next.id !== open.id) startTransition(() => pick(next.id))
+    else startTransition(() => setOpen(null))
   }, [open?.id, status, belongs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A row's right-click menu: one builder for one note and for several picked (capture-list.tsx `captureMenu`).
