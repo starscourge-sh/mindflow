@@ -9,7 +9,8 @@ import { copyBook } from './books'
 import { dayKey } from './dates'
 import { freshTable } from './start-fresh'
 import { archiveFolders, bringBack, subtree } from './archive'
-import { WRITING, dissolveSmallGroups, reviveGroups } from './groups'
+import { WRITING } from './group-places'
+import { dissolveSmallGroups, reviveGroups } from './groups'
 import { removeFolder, restoreFolder, type FolderGone } from './folder-gone'
 
 /**

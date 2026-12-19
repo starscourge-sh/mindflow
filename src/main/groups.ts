@@ -4,6 +4,7 @@ import { EventEmitter } from 'events'
 
 import { atomically, changed, database, keptNote, rememberedNote } from './captures'
 import { ask } from './reader'
+import { listName, PLACES, placeOf, WRITING, type Place } from './group-places'
 
 /**
  * Groups in a kept list, the way a browser gathers tabs: a named run of
@@ -32,21 +33,6 @@ export type Layout = { top: string[]; groups: Record<string, string[]>; make?: {
 const now = (): string => new Date().toISOString()
 const KEY = 'g:'
 
-/** Writing's list: its notes are captures. 'article', its name until every note became one kind (18 Dec), is read as it. */
-export const WRITING = 'writing'
-const listName = (list: string): string => (list === 'article' ? WRITING : list)
-/**
- * The three places a group's notes may be kept: the table, the columns naming its group and its place in it, how it
- * says a note is still in use (not in the Bin), when a row was made, and what a window opens it as.
- */
-const PLACES = [
-  { list: WRITING, table: 'captures', group: 'group_id', order: 'group_order', alive: "status != 'discarded'", made: 'captured_at', type: "'capture'" },
-  { list: 'nugget', table: 'captures', group: 'gem_group_id', order: 'gem_group_order', alive: "status != 'discarded'", made: 'captured_at', type: "'capture'" },
-  { list: 'goal', table: 'nuggets', group: 'group_id', order: 'group_order', alive: 'binned_at is null', made: 'created_at', type: 'tier' }
-] as const
-type Place = (typeof PLACES)[number]
-/** Where a list's notes say their group: Writing's and Gems' in notes, any other (goals) in `nuggets`. */
-const placeOf = (list: string): Place => PLACES.find((one) => one.list === listName(list)) ?? PLACES[2]
 /** `sql` for one place: `{t}` its table, `{g}` and `{o}` its group and order columns, `{alive}`, `{made}`, `{type}`. */
 const fill = (sql: string, place: Place): string =>
   sql.replaceAll('{t}', place.table).replaceAll('{g}', place.group).replaceAll('{o}', place.order).replaceAll('{alive}', place.alive).replaceAll('{made}', place.made).replaceAll('{type}', place.type)
@@ -84,7 +70,7 @@ export function dissolveSmallGroups(ids?: (string | null | undefined)[]): string
   const wanted = ids ? [...new Set(ids.filter((one): one is string => !!one))] : null
   if (wanted && !wanted.length) return []
   const rows = db.prepare(`select id, list, name, icon, color, folded, created_at as made, parent_id as parent from note_groups
-    where folder = 0 and list in ('${WRITING}', 'nugget')${wanted ? ` and id in (${wanted.map(() => '?').join(', ')})` : ''}`).all(...(wanted ?? [])) as { id: string; parent: string | null; list: string }[]
+    where folder = 0 and list in ('${WRITING}', 'nugget', 'question')${wanted ? ` and id in (${wanted.map(() => '?').join(', ')})` : ''}`).all(...(wanted ?? [])) as { id: string; parent: string | null; list: string }[]
   const gone: string[] = []
   atomically(() => {
     for (const row of rows) {
@@ -377,7 +363,7 @@ export function registerGroups(): void {
   })
 
   // A new note at the end of the group, of the list's own kind: in one of Writing's folders or Writing's list, a note
-  // kept there; in Gems', a note marked to remember; in a goal group, a goal.
+  // kept there; in Gems', a note marked to remember; in Questions', a question; in a goal group, a goal.
   handle('groups:note', (id: string) => {
     const group = db.prepare('select list from note_groups where id = ?').get(id) as { list: string } | undefined
     if (!group) return null
@@ -393,6 +379,11 @@ export function registerGroups(): void {
     let fresh = ''
     atomically(() => {
       if (place.list === WRITING) fresh = keptNote({ group: id, groupOrder: last + 1 }).id
+      else if (place.list === 'question') {
+        // In a Questions group, a question: a note of that kind, in the group, as question:new makes one.
+        fresh = keptNote({ group: id, groupOrder: last + 1 }).id
+        db.prepare("update captures set kind = 'question' where id = ?").run(fresh)
+      }
       else if (place.list === 'nugget') {
         fresh = rememberedNote({ body: null }).id
         db.prepare('update captures set gem_group_id = ?, gem_group_order = ? where id = ?').run(id, last + 1, fresh)

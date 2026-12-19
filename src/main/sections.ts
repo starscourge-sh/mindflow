@@ -1,5 +1,5 @@
 import { atomically, database } from './captures'
-import { WRITING } from './groups'
+import { WRITING } from './group-places'
 
 /**
  * The headings made by hand in 0.4.0-beta.102 (note_sections) are groups now,
