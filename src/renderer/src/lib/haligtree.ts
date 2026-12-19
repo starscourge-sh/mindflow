@@ -50,6 +50,8 @@ export type Item = {
   kind: string
   /** A term: 'asked' until its meaning is written under it, 'answered' after (book-words.ts LOOKUP); null otherwise. */
   lookup?: 'asked' | 'answered' | null
+  /** A term's meaning: its words under its first line (book-words.ts MEANING); null for other kinds. */
+  meaning?: string | null
   title: string
   /** Still called the “Untitled” it began with: its first line, for lists to show in muted ink instead. */
   line?: string | null

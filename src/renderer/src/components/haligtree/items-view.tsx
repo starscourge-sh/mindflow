@@ -234,7 +234,7 @@ const rowOf = (item: Item): Entry => {
     // A word kept: the word, then its meaning, as Lookups sets it (lib/headword.ts). Its row is a word's, on one line.
     // A gem's words are one line too, cut with an ellipsis, the size of every title beside it: two lines of a quote
     // outweighed the folders and pages around it (the owner, 26 Nov). Its page holds the whole of it.
-    ...(item.kind === 'word' ? { head: { ...headword(text, fieldOf(item.fields, 'definition')), where: item.medium || undefined }, wrap: false } : {})
+    ...(item.kind === 'word' ? { head: { ...headword(text, item.meaning), where: item.medium || undefined }, wrap: false } : {})
   }
 }
 

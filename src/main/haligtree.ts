@@ -23,7 +23,7 @@ import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, gener
 
 import { rollOver } from './held'
 import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, noteTable, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
-import { LOOKUP } from './book-words'
+import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
@@ -2645,7 +2645,7 @@ export function registerHaligtree(): void {
     case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = captures.id) as clues,
     null as goalAt, null as goalFrom, null as beacon, null as goalColor, (select max(created_at) from glosses where item_id = captures.id) as lastLog, null as lineOf,
     starred_at as starredAt, fields, status = 'open' as unsorted, page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt, named, status,
-    ${LOOKUP} as lookup`
+    ${LOOKUP} as lookup, ${MEANING} as meaning`
   // A question's row says its answer (`answer`, kept on it as it was answered) and when it may come back to you: a
   // fortnight after it last did (question:back), or any day if it never has.
   // One kind's list, kept until anything at all is written (a page asks for goals, questions and pages three or four

@@ -37,7 +37,7 @@ end`
 /** A term to look up: asked until its meaning is written under it (its body past its first line, kept things 19 Dec), answered after. */
 export const LOOKUP = `case when kind = 'word' then case when instr(trim(words(id, body)), char(10)) > 0 then 'answered' else 'asked' end end`
 /** A term's meaning: its words under its first line, for its row to show beside the term. Null for other kinds. */
-const MEANING = `case when kind = 'word' and instr(trim(words(id, body)), char(10)) > 0 then substr(trim(substr(trim(words(id, body)), instr(trim(words(id, body)), char(10)) + 1)), 1, 400) end`
+export const MEANING = `case when kind = 'word' and instr(trim(words(id, body)), char(10)) > 0 then substr(trim(substr(trim(words(id, body)), instr(trim(words(id, body)), char(10)) + 1)), 1, 400) end`
 /** A link not yet opened, in the browser or in the reader (link-opens.ts, the address kept without its #part or last
  *  "/"): Writing's "To read" (the owner, 19 Dec). Null for other kinds. */
 const TO_READ = `case when kind = 'link' then not exists (select 1 from link_opens o where instr(body, '"' || o.href || '"') > 0 or instr(body, '"' || o.href || '/"') > 0) end`
