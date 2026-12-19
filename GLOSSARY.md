@@ -15,7 +15,7 @@ _Avoid_: prompt, popup, launcher
 **Capture**:
 Anything sent from quick capture (or imported), of any kind, from the moment it is caught. Every capture starts in the Inbox.
 Code: `captures` table, `type: 'capture'`.
-Not: a gem, question, goal or article; those are made *from* a capture and live apart from it.
+Not: a gem, question or goal; those are made *from* a capture and live apart from it. A page in Writing is a capture too, a note kept there (since 18 Dec).
 _Avoid_: item, entry, record
 
 **Kind**:
@@ -26,7 +26,7 @@ _Avoid_: type (in the UI), category
 **Note** (kind):
 A capture that is none of the other kinds; the default.
 Code: kind `note`.
-Not: the general word "note", which in sentences means anything with a page you can open and write in (a capture, gem, article, question or goal).
+Not: the general word "note", which in sentences means anything with a page you can open and write in (a capture, gem, question or goal).
 _Avoid_: memo, thought (as a kind name)
 
 **Task** (kind):
@@ -119,14 +119,15 @@ Code: `nuggets` table, tier `nugget`, view id `nuggets`.
 _Avoid_: nugget, idea, insight (in the UI)
 
 **Writing**:
-The page that holds your articles. One item on it is an Article, in every list, search result and the Bin.
-Code: view id `articles`, tier `article`.
+The place that holds the notes you keep and write out, in folders or at its top. One item in it is a note, kept there:
+in every list, search result and the Bin it is named and grouped as a note ("Notes" in ⌘K and "Move to…"), never as a
+kind of its own. In a sentence about one, “page” is fine (“a page of Writing”, “New page”).
+Code: view id `articles`; a capture with `status` 'filed' (the old tier `article` was folded into captures on 18 Dec,
+`main/one-note.ts`).
 Not: Settings' Writing section (how writing in a note behaves), nor the keys for writing in a note (the "Editing" group).
 
-**Article**:
-One longer piece in your own words, one idea each, often started from several gems or from a question's clues. Listed under Writing.
-Code: tier `article`.
-_Avoid_: essay, post, document
+**Article**: no longer a kind of its own. A longer piece in your own words is a note kept in Writing (see Writing).
+_Avoid_: article, essay, post, document (in the UI)
 
 **Question**:
 Something you are still working out and are not ready to answer; you hold it open and add clues as they turn up.

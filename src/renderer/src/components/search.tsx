@@ -197,7 +197,7 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Writing', 'Gems', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Gems', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>

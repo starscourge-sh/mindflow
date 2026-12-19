@@ -120,7 +120,12 @@ const openNote = async (title, body, min) => {
   const id = await v('article:new')
   // Named by its first line and the rest pasted in, as a person brings a long note over.
   await writeNote(c, id, { name: title, body })
-  await h.waitForFunction(([ED, min, title]) => document.querySelector(ED)?.editor?.state.doc.childCount >= min && document.querySelector('[data-open]')?.textContent.includes(title.slice(0, 12)), [ED, min, title], { timeout: 60000 })
+  // Read in the note's own editor, the one every later step works on: the window's first [data-open] is not always the
+  // note's pane (opened in Writing, where it lives, since 40d2466e2).
+  await h.waitForFunction(([ED, min, title, id]) => {
+    const editor = document.querySelector(ED)
+    return editor?.closest('[data-open]')?.getAttribute('data-open') === id && editor.editor?.state.doc.childCount >= min && editor.editor.state.doc.firstChild?.textContent === title
+  }, [ED, min, title, id], { timeout: 60000 })
   await h.waitForTimeout(600)
   return install()
 }

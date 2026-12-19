@@ -525,7 +525,8 @@ try {
   const typing = await h.waitForFunction(() => document.activeElement?.closest('[role=dialog]') && document.activeElement.matches('input'), null, { timeout: 4000 }).then(() => true, () => false)
   await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800)
   const first = await h.evaluate(() => document.querySelector('[role=dialog] [aria-selected="true"], [role=dialog] [data-active], [role=dialog] [data-selected="true"]')?.textContent?.slice(0, 60) ?? '')
-  // A page of Writing is found under "Writing", never under "Gems" beside questions (13 Dec frames).
+  // A page of Writing is found under "Notes", as every note is since pages became notes (0f2c9ee62, GLOSSARY "Writing"),
+  // never under "Gems" beside questions (13 Dec frames).
   const under = await h.evaluate(() => {
     let head = null
     const heads = [...document.querySelectorAll('[role=dialog] [data-island-head]')].map((one) => one.getAttribute('data-island-head'))
@@ -535,11 +536,12 @@ try {
     }
     return `not found; islands: ${heads.join(', ')}`
   })
-  check('everyday: a page of Writing is found under "Writing", not "Gems"', under === 'Writing', String(under))
+  check('everyday: a page of Writing is found under "Notes", not "Gems"', under === 'Notes', String(under))
   if (shots) await shot('move-to-list')
   await h.keyboard.press('Enter'); await wait(1200)
   made = await outline()
-  const there = JSON.stringify((await v('item', target))?.body ?? '')
+  // The note picked, as it is kept: a page is a note (captures), where v('item') reads only gems and so read nothing.
+  const there = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), target))?.body ?? '')
   check('everyday: "Move to…" takes the line out of this note and puts it at the end of the note picked', made.filter((one) => one === 'paragraph:Alpha line.').length === 1 && there.includes('Alpha line.'), JSON.stringify({ typing, first, made, there: there.slice(-200) }))
 
   // A first-timer clicks just past the note's words (on the page, not in them), then presses ⌫ to mend a letter: the
@@ -552,9 +554,10 @@ try {
   }, sel)
   await h.mouse.click(beside.x, beside.y); await wait(250)
   await h.keyboard.press('Backspace'); await wait(900)
-  const leftAlone = await v('item', id)
+  // The note as it is kept: a note goes to the Bin as status 'discarded' (v('item') read only gems, so never saw it binned).
+  const leftAlone = await h.evaluate((id) => window.api.captures.get(id), id)
   const stillOpen = await h.evaluate((sel) => !!document.querySelector(sel)?.checkVisibility(), sel)
-  check('first-timer: ⌫ after a click just past the note\'s words leaves the note where it is, never in the Bin', beside.onPage && !leftAlone?.binnedAt && stillOpen, JSON.stringify({ beside, binned: leftAlone?.binnedAt ?? null, stillOpen }))
+  check('first-timer: ⌫ after a click just past the note\'s words leaves the note where it is, never in the Bin', beside.onPage && !!leftAlone && leftAlone.status !== 'discarded' && stillOpen, JSON.stringify({ beside, status: leftAlone?.status ?? null, stillOpen }))
 
   // Worst case: 500 blocks.
   const big = Array.from({ length: 500 }, (_, i) => (i % 25 === 0 ? { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 25 + 1}` }] } : p(`Line ${i}: a sentence of ordinary length about the reading for this week, to fill the page.`)))
