@@ -66,6 +66,7 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/haligtree/permissions.tsx', '${given}/${shown.length}', 'an attribute read by the probes, not shown'],
   ['src/renderer/src/components/haligtree/span-strip.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
   ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
+  ['src/main/kept-things.ts', '${made.length}', 'a sum in the error a failed move logs, read by the developer, never shown'],
 ]
 
 /** The template strings in a line of code, comments left out. */

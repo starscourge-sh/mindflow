@@ -161,7 +161,7 @@ test("a reader's book opens after the update with every gem a marked note, every
 
     // Lifted out of a note and kept from a PDF: passages, in the Passages folder, each pointing at where it came from.
     const folder = JSON.parse(one<{ value: string }>(db, "select value from settings where key = 'passagesFolder'").value) as string
-    assert.deepEqual(one(db, 'select name, list, folder, side from note_groups where id = ?', folder), { name: 'Passages', list: 'folders', folder: 1, side: 'writing' })
+    assert.deepEqual({ ...one(db, 'select name, list, folder, side from note_groups where id = ?', folder) }, { name: 'Passages', list: 'folders', folder: 1, side: 'writing' })
     const lifted = note('g-lifted')
     assert.deepEqual([lifted.kind, lifted.kind_was, lifted.origin_id, lifted.passage, lifted.folder_id, lifted.status, !!lifted.remembered_at],
       ['passage', 'note', 'c-long', 'p-12', folder, 'filed', true])
