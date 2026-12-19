@@ -107,14 +107,15 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
 
 /** The near `share` of a picture, its far end faded into `ground` over `fade` CSS pixels, upside down as WebGL reads it. */
 async function cutPicture(whole: ImageBitmap, share: number, cut: { width: number; ground: string; fade: number }): Promise<ImageBitmap> {
-  const across = Math.max(1, Math.round(whole.width * share))
-  const canvas = new OffscreenCanvas(across, whole.height)
+  // Its size read before it is let go: a closed picture is 0 by 0, and a fade 0 tall threw, so no row had paper.
+  const [across, tall] = [Math.max(1, Math.round(whole.width * share)), whole.height]
+  const canvas = new OffscreenCanvas(across, tall)
   const pen = canvas.getContext('2d')!
   pen.drawImage(whole, 0, 0)
   whole.close()
   // The fade: the ground laid over the far end, see-through at its start and solid at the very end.
   const fade = Math.min(across, (cut.fade * across) / cut.width)
-  const ground = new OffscreenCanvas(Math.max(1, Math.ceil(fade)), whole.height)
+  const ground = new OffscreenCanvas(Math.max(1, Math.ceil(fade)), tall)
   const brush = ground.getContext('2d')!
   brush.fillStyle = cut.ground
   brush.fillRect(0, 0, ground.width, ground.height)

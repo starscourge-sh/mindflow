@@ -255,8 +255,8 @@ const EDGE_SEEN = 0.88
 const SHADOW = 90
 const SHADOW_SEEN = 0.55
 const STAND_DOWN = { duration: 0.22, ease: EASE }
-/** After the Bin's wiggle, it and its haze settle out this slowly: seen going, never simply gone. */
-const SETTLE = { duration: 0.5, ease: [0.4, 0, 0.6, 1] as const }
+/** From the landing, the Bin and its haze settle out this slowly, easing in so its wiggle is seen first: seen going, never simply gone. */
+const SETTLE = { duration: 0.5, ease: [0.55, 0, 0.75, 0.6] as const }
 /** The Bin, as the sidebar's foot draws it (places.tsx). Asked for as it is drawn, never as this file loads: the two files reach each other. */
 const binPlace = (): (typeof SECTIONS)[number] => SECTIONS.find((one) => one.id === 'discarded')!
 
@@ -534,6 +534,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!rowW) return null
       const overSide = !!sideBox && px >= sideBox.left && px <= sideBox.right
       const folded = !!sideBox && (inRing || crumple.get() > 0)
+      // Only a row carried in from a page is kept to the sidebar's rows: one carried from the sidebar is already as wide as
+      // them, and rides on the hand where it was taken (gestures: a page carried about among the loose pages).
+      const fromPage = !!down?.sideLeft
       const lit = overSide && !folded && queue && queue.dataset.binDrop === undefined ? queue.getBoundingClientRect() : null
       const place = lit && lit.left >= sideBox!.left && lit.right <= sideBox!.right ? lit : null
       const want = folded ? sideWidth(rowW, sideBox!) : overSide ? Math.round(Math.min(rowW, place?.width ?? Infinity, sideBox!.width - 16)) : rowW
@@ -542,7 +545,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (quiet) faceW.jump(want)
         else animate(faceW, want, { duration: 0.2, ease: EASE })
       }
-      return folded || overSide ? (place ? place.left : sideBox!.left + 8) : null
+      return fromPage && (folded || overSide) ? (place ? place.left : sideBox!.left + 8) : null
     }
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
@@ -1166,9 +1169,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Any place in the sidebar that has the hand stands the orbit down to its shadow round the Bin, inside the ring or
       // short of it: the hand over Writing a little above the ring lit Writing while the Bin's haze still glowed red across
       // the sidebar's foot, two places on offer at once (the owner, 19 Dec: "a folder should win, and if a folder looks
-      // like its about to accept it ... the bin atmosphere lessens dramatically"). The shadow is only as strong as the
-      // hand is near (`glow`), so far up it is not there at all.
-      standFor(queue && orbit ? queue : null)
+      // like its about to accept it ... the bin atmosphere lessens dramatically"). Only a place that lights: a folder that
+      // turns it away (a Gems folder for a note) stood the orbit down unlit. And only while the Bin is coming in: far up
+      // nothing of it shows to stand down, and a shrunk circle there was the one a hand coming down then met.
+      standFor(queue?.dataset.queueHot !== undefined && near.get() > 0 ? queue : null)
       const kept = fitFace(px, queue)
       aimCard(kept ?? toX, toY, px, py)
       const take = target || queue ? null : takeAt(px, py)
@@ -1233,18 +1237,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       void run[2].then(() => {
         if (!backing) return
         land()
-        // In: the Bin wiggles once, then it and its haze settle out together, and the foot is as it stands.
-        const shake = animate(wig, WIGGLE_DEG, WIGGLE)
-        run.push(shake)
-        void shake.then(() => {
+        // In: the Bin wiggles once, and from that moment it and its haze settle out together, slowly at first so the
+        // wiggle is seen whole; then the foot is as it stands.
+        const out = [animate(wig, WIGGLE_DEG, WIGGLE), animate(near, 0, SETTLE), animate(glow, 0, SETTLE)]
+        run.push(...out)
+        void Promise.all(out).then(() => {
           if (!backing) return
-          const out = [animate(near, 0, SETTLE), animate(glow, 0, SETTLE)]
-          run.push(...out)
-          void out[0].then(() => {
-            if (!backing) return
-            backing = null
-            reset()
-          })
+          backing = null
+          reset()
         })
       })
     }
