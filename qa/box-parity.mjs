@@ -66,6 +66,8 @@ try {
   // attribution"): each opening types in the next tip, in order; “Quiet” in Settings keeps its one line instead.
   const emptySays = () => page.evaluate(() => ({
     tip: document.querySelector('[data-box-tip]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    // Its ink against the words a person types: a tip in full ink was read as words already there (the owner, 19 Dec).
+    ink: (() => { const t = document.querySelector('[data-box-tip]'); const p = document.querySelector('.tiptap.ProseMirror'); return t && p ? [getComputedStyle(t).color, getComputedStyle(p).color] : null })(),
     line: document.querySelector('.tiptap.ProseMirror p.is-editor-empty')?.getAttribute('data-placeholder') ?? ''
   }))
   const reopen = async () => { await boxAway(); await boxUp(); await page.waitForSelector(EDITOR, { state: 'visible' }); await page.waitForTimeout(2500) }
@@ -73,6 +75,7 @@ try {
   const firstTip = await emptySays()
   await reopen()
   const nextTip = await emptySays()
+  check('the tip is drawn in the placeholder\'s quiet ink, never the ink of typed words', !!firstTip.ink && firstTip.ink[0] !== firstTip.ink[1], JSON.stringify(firstTip.ink))
   check('the empty box types in a tip, and the next opening the next one', !!firstTip.tip && !!nextTip.tip && firstTip.tip !== nextTip.tip && !firstTip.line, JSON.stringify([firstTip, nextTip]))
   await v('settings:set', { boxHint: 'quiet' })
   await reopen()

@@ -43,7 +43,7 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
   const [at, setAt] = useState(() => Math.max(0, shownLast()))
   useEffect(() => window.api.onShown(() => setAt(next())), [])
   const [empty, setEmpty] = useState(true)
-  const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string; lineHeight: string } | null>(null)
+  const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string; lineHeight: string; color: string } | null>(null)
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return
     const read = (): void => {
@@ -53,7 +53,12 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
       if (!line || !room) return setPlace(null)
       const [a, b] = [line.getBoundingClientRect(), room.getBoundingClientRect()]
       const style = getComputedStyle(line)
-      setPlace({ top: a.top - b.top, left: a.left - b.left, width: a.width, font: style.font, lineHeight: style.lineHeight })
+      // The tip sits beside the editor, not in it, so the editor's own placeholder ink (`--placeholder-color`, set on
+      // .ProseMirror) never reached it and it was drawn in full ink, read as words already typed (the owner, 19 Dec:
+      // "does it read as a placeholder to you?"). It takes the ink the editor's empty line would use.
+      const own = getComputedStyle(editor.view.dom)
+      const color = own.getPropertyValue('--placeholder-color').trim() || own.getPropertyValue('--muted-foreground').trim()
+      setPlace({ top: a.top - b.top, left: a.left - b.left, width: a.width, font: style.font, lineHeight: style.lineHeight, color })
     }
     read()
     editor.on('update', read)
@@ -64,7 +69,7 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
   if (!empty || !place) return null
   const tip = BOX_TIPS[at % BOX_TIPS.length]
   return (
-    <span data-box-tip className="pointer-events-none absolute text-(--placeholder-color)" style={{ top: place.top, left: place.left, width: place.width, font: place.font, lineHeight: place.lineHeight }}>
+    <span data-box-tip className="pointer-events-none absolute" style={{ top: place.top, left: place.left, width: place.width, font: place.font, lineHeight: place.lineHeight, color: place.color }}>
       <Typed text={tip} />
     </span>
   )
