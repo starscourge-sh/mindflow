@@ -6,18 +6,20 @@ import { Typed } from './ui'
  * What the empty quick capture box says. By default a tip, a new one each time the box opens, typed in: the box reads
  * plain words as commands (lib/box-tokens.ts) and nothing on screen says so (the owner, 19 Dec: "i did not know that
  * 'said by' is a short cut to adding attribution"). Each line here is something the box really reads today; in this
- * order, never at random, so every one is seen. "Quiet" in Settings keeps the one line it always had.
+ * order, never at random, so every one is seen. Each is shown as an example you could type, then what it becomes (the owner,
+ * 19 Dec: "this looks like helpful text to you?" of a rule told in words, "Start with + and a question’s name…").
+ * "Quiet" in Settings keeps the one line it always had.
  */
 export const BOX_TIPS = [
-  'Start with + and a question’s name, then a colon, to add a clue to it',
-  'End a quote with - and who said it, to credit them',
-  'Paste a link and it is kept as a link card',
-  'Type > and a folder’s name to keep it there',
-  'dentist friday 3pm becomes a task at that hour',
-  'start 25m email starts a 25 minute timer',
-  '@1y keeps it out of sight until a year from now',
-  '!milestone Exam on 3 Dec marks that day',
-  'Type / for more: pictures, drawings, tables and more'
+  '+Why do we dream: my cat twitching in its sleep  →  a clue to that question',
+  '“Know thyself” - Socrates  →  a quote, credited to Socrates',
+  'Paste a link  →  kept as a link card',
+  'Pasta recipe >Cooking  →  kept in your Cooking folder',
+  'dentist friday 3pm  →  a task at that hour',
+  'start 25m email  →  a 25 minute timer',
+  'Call Sam @1y  →  out of sight until a year from now',
+  '!milestone Exam on 3 Dec  →  that day marked',
+  '/  →  pictures, drawings, tables and more'
 ] as const
 
 /** The box's one quiet line, the “Quiet” choice (and the small window's shorter one). */
