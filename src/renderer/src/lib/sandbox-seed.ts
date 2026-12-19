@@ -396,9 +396,14 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     'A foolish consistency is the hobgoblin of little minds, adored by little statesmen and philosophers and divines.',
     'Everyone quotes it without "foolish". With it, it is a much kinder line.', 4, '07:35')
   // A card with a history: reviewed three times over three weeks, due again today.
-  const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', { card: {} })
-  await call('item:save', schwarzschild, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
-  for (const grade of [3, 3, 4]) await call('review:grade', schwarzschild, grade, 6000)
+  // A gem in my own words, in the Space group, with its card made from it: reviewed three times over three weeks,
+  // due again today. The card answers with the note's words.
+  const schwarzschild = await capture({ title: 'What is a Schwarzschild radius?' }, at(-22, '21:00'))
+  await write(schwarzschild, 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics')
+  await call('promote', schwarzschild)
+  const schwarzschildCard = await call<string>('gem:from', '', { captureId: schwarzschild, card: {} })
+  await call('item:save', schwarzschildCard, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
+  for (const grade of [3, 3, 4]) await call('review:grade', schwarzschildCard, grade, 6000)
   gems++
 
   // A film card, new this week, waiting in Review today: a study card, in Review only (cards in your own words are not gems).
@@ -407,9 +412,12 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   gems++
 
   // Missed four times: Review offered to rewrite it, split it or pause it, and it waits on the Struggling shelf.
-  const lagrange = await call<string>('gem:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics',{ card: {} })
-  await call('item:save', lagrange, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
-  for (const grade of [3, 1, 1, 1, 1, 2]) await call('review:grade', lagrange, grade, 9000)
+  const lagrange = await capture({ title: 'Lagrange points' }, at(-40, '21:00'))
+  await write(lagrange, 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics')
+  await call('promote', lagrange)
+  const lagrangeCard = await call<string>('gem:from', '', { captureId: lagrange, card: {} })
+  await call('item:save', lagrangeCard, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
+  for (const grade of [3, 1, 1, 1, 1, 2]) await call('review:grade', lagrangeCard, grade, 9000)
   gems++
 
   // Cards written inside a note: every line with a question, two colons and an answer is a card of its own.
@@ -477,7 +485,7 @@ painting, 1881. Rossetti's Mnemosyne, the lamp of memory in her hand. Delaware A
 
 **The forgetting curve.** Ebbinghaus learnt lists of nonsense syllables and tested himself as they slipped away. Most of a list was gone within a day; what was left faded more slowly after that.
 
-**The fix is old and dull, and it works.** Meet the thing again just as it starts to fade, and each time it lasts longer. ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times, each gap longer than the last.
+**The fix is old and dull, and it works.** Meet the thing again just as it starts to fade, and each time it lasts longer. ${link(schwarzschild, 'What is a Schwarzschild radius?')} has come back three times, each gap longer than the last.
 
 What I keep comes back, not what I read: ${link(petrichor, 'Petrichor')}, ${link(overfitting, 'Overfitting')}.
 
@@ -692,7 +700,7 @@ Once a week: keep it (P), finish it (R) or move it to the Bin (D). Nothing is ev
 
 ## Come back
 
-What you keep comes back: as ${link(schwarzschild, 'a Review card', 'nugget')} that waits longer each time you remember it, as a hint in quick capture, and as what you caught on this day last year. Goals and questions stay in sight: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, ${link(top, 'Is the top still spinning?')}
+What you keep comes back: as ${link(schwarzschild, 'a Review card')} that waits longer each time you remember it, as a hint in quick capture, and as what you caught on this day last year. Goals and questions stay in sight: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, ${link(top, 'Is the top still spinning?')}
 
 ## Look back
 
@@ -1613,7 +1621,7 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
     ['Swam in the lake', [noteLink('First cold morning')]],
     ['Hunch: the 3pm slump', [link(walk, 'Does a ten-minute walk shrink the slump?'), noteLink('Ten-minute walk')]],
     ["Hermione's method", [link(article, "Mnemosyne's problem"), noteLink('Started a list of the words')]],
-    ['A Remembrall', [link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget'), noteLink("Hermione's method")]],
+    ['A Remembrall', [link(schwarzschild, 'What is a Schwarzschild radius?'), noteLink("Hermione's method")]],
     ['Rosetta Stone', [link(gilgamesh, 'Gilgamesh came home with a story'), link(akkadian, 'Learn enough Akkadian?')]],
     ["Ada Lovelace's Note G", [noteLink('The Antikythera mechanism'), link(overfitting, 'Overfitting')]],
     ['Apollo 11', [noteLink('Wright Flyer'), link(blueDot, 'The Pale Blue Dot')]],
@@ -1697,7 +1705,7 @@ At the start of term I wrote down ${noteLink("Hermione's method")}: read the boo
 
 The lecture stopped being the first time I heard anything. It was the second reading, and the second time is when things stick. I sat in the front row twice, which past me would not believe.
 
-By the way: reading ahead does not stop forgetting. ${noteLink('A Remembrall')} turns red and never says what you forgot. That is what Review is for, the way ${link(article, "Mnemosyne's problem")} says: ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times and still holds.
+By the way: reading ahead does not stop forgetting. ${noteLink('A Remembrall')} turns red and never says what you forgot. That is what Review is for, the way ${link(article, "Mnemosyne's problem")} says: ${link(schwarzschild, 'What is a Schwarzschild radius?')} has come back three times and still holds.
 `, {
     hand: ['Last lecture of term', 'At the start of term', 'The lecture stopped', 'By the way'],
     stickers: [['By the way', { src: rocket, x: 500, y: -30, w: 52, r: 8 }]]
@@ -1859,11 +1867,11 @@ I stood in the crowd round it at the British Museum and could not get closer tha
     ...frodoClues.map(([id, when]) => ({ glossAt: when, id })),
     ...duneGlosses.map(([id, when]) => ({ glossAt: when, id })),
     ...done,
-    { reviewedAt: at(-21, '08:10'), itemId: schwarzschild, nth: 0 },
-    { reviewedAt: at(-17, '08:05'), itemId: schwarzschild, nth: 1 },
-    { reviewedAt: at(-9, '07:58'), itemId: schwarzschild, nth: 2 },
+    { reviewedAt: at(-21, '08:10'), itemId: schwarzschildCard, nth: 0 },
+    { reviewedAt: at(-17, '08:05'), itemId: schwarzschildCard, nth: 1 },
+    { reviewedAt: at(-9, '07:58'), itemId: schwarzschildCard, nth: 2 },
     // Due from midnight, not 08:00: opened before eight, it must already wait in Review.
-    { dueAt: at(0, '00:00'), gemId: schwarzschild },
+    { dueAt: at(0, '00:00'), gemId: schwarzschildCard },
     { createdAt: at(-150, '10:00'), gemId: overfitting },
     { createdAt: at(-60, '12:00'), gemId: pluto },
     { createdAt: at(-2, '07:41'), gemId: petrichor },
@@ -2639,7 +2647,7 @@ view: 0, 12, 0, 12
 \`\`\`
 *Red: a planet's year against its distance. Green: what it would be if the two grew together. The gap is why Saturn takes 29 years.*
 
-From ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} to this: gravity again, $F = \\frac{G M m}{r^2}$. #astrophysics
+From ${link(schwarzschild, 'What is a Schwarzschild radius?')} to this: gravity again, $F = \\frac{G M m}{r^2}$. #astrophysics
 `)
   const vanishing = await essay("Masaccio's floor: one point where every line meets", `
 In ${link(florence, 'How Florence learned perspective')}, Brunelleschi's rule is simple: lines that run straight away from you all meet at one point on the horizon. Move $h$ and the whole floor swings to follow it, the way the vault in the Trinity bends toward the viewer's eye.
