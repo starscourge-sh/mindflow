@@ -52,7 +52,7 @@ import { canMoveTier, isGemNow, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
 import { AskKey, Empty, NewButton, NoMatch, news, focusField, Grows, listEnd, pickStep, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
-import { useNoteLocked } from './page-looks'
+import { DictionaryEntry, useNoteLocked, usePageLooks } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
@@ -1168,6 +1168,10 @@ export function ItemDetail(props: { item: KeptWhole; onOpen?: (type: string, id:
 }
 
 /** The open gem: its words, its glosses, and down the right how it comes back. */
+/** A term's dictionary head ("love / [luv] noun"), wherever its page is drawn: the Inbox, Writing, a window of its own and Gems. */
+export const wordHead = (note: { kind: string; label: string; meaning?: string | null; fields?: string | null }): { word: string; phonetic?: string; part?: string; meaning?: string } | undefined =>
+  note.kind === 'word' ? { ...headword(splitTags(note.label).text, note.meaning), phonetic: fieldOf(note.fields, 'phonetic') || undefined, part: fieldOf(note.fields, 'part') || undefined } : undefined
+
 function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode; board?: BoardPlace }): React.JSX.Element {
   // A gem: a note (kept things, 19 Dec), not a card, deck or goal opened here.
   const gem = isNote(item)
@@ -1175,6 +1179,10 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
   const later = useAfterFirstPaint()
   // Locked (“Lock this note”, kept with it): its words read only.
   const locked = useNoteLocked('captures', item.id)
+  // A term: its dictionary head, and whether it is set as a dictionary entry (its "…" › Look), as on every page a note is
+  // drawn; a remembered term opens here, on Gems (kept things).
+  const looks = usePageLooks('captures', item.id)
+  const word = isNote(item) ? wordHead({ kind: item.kind, label: item.title, meaning: item.meaning, fields: item.fields }) : undefined
   // Its question and where it came from are the note's too: locked, they say so and take no change.
   const refused = (): boolean => refuseLocked('captures', item.id, locked)
   const lockedKeys = (event: React.KeyboardEvent): void => void (writesKey(event) && (event.preventDefault(), refused()))
@@ -1338,6 +1346,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
           onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
           edited={item.updatedAt} captured={item.createdAt} made="Saved" stage={stageOf({ archivedAt: item.archivedAt })}
           source={{ who: item.attribution, where: item.medium, year: fieldOf(item.fields, 'year') }}
+          word={word}
           pinned={!!item.pinnedAt} onPin={() => pin('captures', item.id, !item.pinnedAt)}
           board={board} details={!boardShown} tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={ready} body={item.body} />}
           menu={[
@@ -1357,6 +1366,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
           ]} />
         {/* Any page can be proofread when asked; only Writing offers checking as you write. */}
         <Proofread editor={ready} ask />
+        {/* A term set as a dictionary entry: the entry over its words, as on every other page a note is drawn. */}
+        {looks.entry && word && <DictionaryEntry {...word} />}
         {/* A shared deck's card opened from its gallery or Media: its question first, as Review asks it (the painting, "Artist?"), then its answer. */}
         {!isNote(item) && item.tier === 'deck' && /!\[[^\]]*\]\([^)]+\)/.test(item.prompt ?? '') && (
           <div data-deck-question className="note-column mb-4 grid shrink-0 justify-items-start gap-2">

@@ -3126,11 +3126,14 @@ export function registerHaligtree(): void {
   // folder, marked, pointing back at where it came from (kept things, 19 Dec). Made as a study card while reading
   // instead (Settings, or no ⌥), it is a card and no note.
   handle('gem:from', (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote'; /** Made as a card while reading; `gem`: ⌥ held, kept as a gem too. */ card?: { gem?: boolean } }) => {
-    const attribution = origin.attribution !== undefined ? origin.attribution : (origin.captureId ? (db.prepare('select attribution from captures where id = ?').get(origin.captureId) as { attribution: string | null } | undefined)?.attribution : null)
+    // Who said it and where it is from, the note's own when the caller names none: a card or passage made from a note keeps its source, as `askedOn` does.
+    const said = origin.captureId ? db.prepare('select attribution, medium from captures where id = ?').get(origin.captureId) as { attribution: string | null; medium: string | null } | undefined : undefined
+    const attribution = origin.attribution !== undefined ? origin.attribution : said?.attribution ?? null
+    const medium = origin.medium !== undefined ? origin.medium : said?.medium ?? null
     // The page it was lifted from, exactly: the reader's own address, else the last web link in the words (item 51).
     const address = addressInWords(text)
     const from = origin.captureId && db.prepare('select 1 from captures where id = ?').get(origin.captureId) ? origin.captureId : null
-    const passageOf = (): string => rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' ? 'quote' : 'note', body: text, attribution, medium: origin.medium,
+    const passageOf = (): string => rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' ? 'quote' : 'note', body: text, attribution, medium,
       private: !!from && !!(db.prepare('select private from captures where id = ?').get(from) as { private: number }).private,
       passage: { from, key: origin.passage, pageUrl: address || null, pageName: (address && nameInWords(text)) || null } }).id
     // A card made while reading is a card; ⌥ held (or Settings' "Cards made while reading: a passage") keeps its words
@@ -3141,7 +3144,7 @@ export function registerHaligtree(): void {
       const body = !text.trim() && from ? (db.prepare('select body from captures where id = ?').get(from) as { body: string | null }).body ?? 'null' : JSON.stringify(text)
       const id = randomUUID()
       db.prepare("insert into nuggets (id, tier, capture_id, origins, kind, title, body, attribution, medium, passage, page_url, page_name, created_at, updated_at) values (?, 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(id, note ?? origin.captureId ?? null, note ? JSON.stringify([note]) : from && !text.trim() ? JSON.stringify([from]) : null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), body, attribution?.trim() || null, origin.medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
+        .run(id, note ?? origin.captureId ?? null, note ? JSON.stringify([note]) : from && !text.trim() ? JSON.stringify([from]) : null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), body, attribution?.trim() || null, medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
       if (note && from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
       resolveWaiting(linkOf('nuggets', id))
       return write(id)

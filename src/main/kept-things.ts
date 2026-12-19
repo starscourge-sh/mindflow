@@ -128,7 +128,8 @@ export function termOut(value: unknown): { body: unknown; meaning: string } {
   const rest = cut < 0 ? '' : inline.slice(cut + 1).map((one) => (one.type === 'hardBreak' ? '\n' : one.type === 'noteLink' ? String(one.attrs?.label ?? '') : String(one.text ?? ''))).join('').split('\n').map((one) => one.trim()).filter(Boolean).join('\n')
   const term = cut < 0 ? first : { ...first, content: inline.slice(0, cut) }
   const under = doc.content.slice(at + 1)
-  const isMeaning = (block: Doc): boolean => block.type === 'paragraph' && !TAGS_ONLY.test(words(block))
+  // The app's own caption (`saidFrom`: Wikipedia's lines, "Met again in …") is not the person's meaning: it stays in the words.
+  const isMeaning = (block: Doc): boolean => block.type === 'paragraph' && !block.attrs?.saidFrom && !TAGS_ONLY.test(words(block))
   const meaning = [rest, ...under.filter(isMeaning).map(words)].filter(Boolean).join('\n\n')
   return meaning ? { body: { ...doc, content: [...doc.content.slice(0, at), term, ...under.filter((block) => !isMeaning(block))] }, meaning } : none
 }

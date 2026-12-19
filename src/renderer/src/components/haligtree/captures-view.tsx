@@ -57,7 +57,7 @@ import { Act, MenuRows, NewButton, Empty, NoMatch, focusField, Island, Page, Pro
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
-import { RemindMe, SourceRow, sourceField, useFolding } from './items-view'
+import { RemindMe, SourceRow, sourceField, useFolding, wordHead } from './items-view'
 import { OneAtATime } from './one-at-a-time'
 import { fromCapture, placeLines } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
@@ -1147,7 +1147,7 @@ export function PageTitle({ meta, titled, titling, board = false, onLeave }: { m
 export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word' | 'stage'> => ({
   stage: stageOf(meta),
   source: { who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') },
-  word: meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, meta.meaning), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined
+  word: wordHead(meta)
 })
 
 /**
