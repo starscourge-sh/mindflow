@@ -72,7 +72,9 @@ export function checks() {
 const started = new Set()
 // Its whole process group: Playwright starts the app at the head of a group of its own, and a sandbox reset's new copy
 // of the app stays in that group under test (main/sandbox.ts), where it once outlived its run by 17 hours (15 Dec).
-const endAll = () => { for (const child of started) { try { process.kill(-child.pid, 'SIGKILL') } catch {} try { child.kill('SIGKILL') } catch {} } }
+// Set once the run itself ends its apps, so an app gone before then is told as gone by itself.
+let ending = false
+const endAll = () => { ending = true; for (const child of started) { try { process.kill(-child.pid, 'SIGKILL') } catch {} try { child.kill('SIGKILL') } catch {} } }
 let told = false
 const killedAtEnd = (child) => {
   started.add(child)
@@ -133,7 +135,17 @@ export async function launch({ timing = false } = {}) {
   // ended and the last of what its main process wrote, so the run names what closed it (keep-walk, 19 Dec, at 219 s).
   const said = []
   for (const out of [child.stdout, child.stderr]) out?.on('data', (chunk) => { said.push(...String(chunk).split('\n').filter(Boolean)); said.splice(0, Math.max(0, said.length - 40)) })
-  child.once('exit', (code, signal) => { if (code !== 0 && signal !== 'SIGTERM' && signal !== 'SIGKILL') console.log(`APP EXITED by itself: code ${code}, signal ${signal}; the last it wrote:\n${said.join('\n')}`) })
+  // Every way it can go that this run did not ask for is told: a SIGKILL or SIGTERM the run never sent (macOS ends the
+  // biggest app under memory pressure with a SIGKILL) and a quit with code 0 read as nothing before, so digests' week walk
+  // lost its window at 179 s on 20 Dec and the log could not say why. The probe's own app.close() is not told.
+  const close = app.close.bind(app)
+  let closing = false
+  app.close = () => ((closing = true), close())
+  child.once('exit', (code, signal) => { if (!ending && !closing) console.log(`APP EXITED by itself: code ${code}, signal ${signal}${signal === 'SIGKILL' ? ' (from outside this run: macOS ends an app this way under memory pressure)' : ''}; the last it wrote:\n${said.join('\n')}`) })
+  // A window's page that crashes leaves the app running and the probe reading only "Target page ... has been closed".
+  const crashWatch = (page) => page.on('crash', () => console.log(`WINDOW CRASHED: ${page.url()}; the app's last words:\n${said.join('\n')}`))
+  app.windows().forEach(crashWatch)
+  app.on('window', crashWatch)
   // A tiling window manager (AeroSpace) would tile the test windows into the
   // workspace in use: float each of this run's windows as it appears, so the
   // app can park it past the screen's edge.
