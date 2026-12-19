@@ -46,7 +46,7 @@ const shelf = (c) => c.v('books:list')
 // “New book…” row. The owner, 19 Dec, of a shelf holding one book and a “New book…” row: "remove, only show if user has
 // more than one book, leave the 'new book' to the settings".
 const footMenu = async (c) => {
-  await c.h.locator('[data-foot-book]').first().click()
+  await c.h.locator('[data-foot-book]').first().click({ timeout: 8000 }).catch(() => {})
   await c.h.waitForSelector('[role=menu]', { timeout: 4000 }).catch(() => {}); await c.h.waitForTimeout(300)
   const seen = await c.h.evaluate(() => ({
     menu: !!document.querySelector('[role=menu]'),
@@ -71,7 +71,17 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   const first = await shelf(c)
   check('My book is the one open, by that name', first.current === 'default' && first.name === 'My book' && first.books.length === 1, JSON.stringify(first))
   check('the sidebar says My book', (await c.h.$eval('[aria-label="Haligtree menu"]', (one) => one.textContent).catch(() => '')).includes('My book'))
-  // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”.
+  // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”. A first run
+  // opens on the welcome, over the sidebar: left first as a person leaves it (as the pickers part below does).
+  {
+    const skipIntro = c.h.locator('[data-skip-intro]')
+    if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
+    await c.h.getByRole('button', { name: /^Skip the welcome/ }).click({ timeout: 8000 }).catch(() => {}); await c.h.waitForTimeout(1200)
+    await c.h.getByRole('button', { name: /^Open my book/ }).click({ timeout: 8000 }).catch(() => {})
+    await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 }).catch(() => {})
+    const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
+    if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
+  }
   const alone = await footMenu(c)
   check('one book: the foot\'s menu opens with no shelf and no “New book…” row', alone.menu && !alone.books.length && !alone.newRow, JSON.stringify(alone))
   // A power user on keys asks ⌘K for a new book: it is named in Settings › Your book, its name field ready.

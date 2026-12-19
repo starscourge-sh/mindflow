@@ -736,7 +736,10 @@ try {
     const open = () => h.evaluate(() => !!document.querySelector('[data-pane-front] [data-open]'))
     const hadNote = await open()
     await fileClose(); await h.waitForTimeout(1200)
-    check('…and opened from its list, ⌘W puts away the note and the tab is the list again', hadNote && !(await open()) && (await tabs()).length === listed.length && (await tabs()).at(-1) === 'Gems', JSON.stringify({ hadNote, listed, now: await tabs() }))
+    // The tab that held the note reads "Gems" again, wherever it stands in the row (a side opened earlier may follow it).
+    const now = await tabs()
+    const was = listed.findIndex((one, at) => one !== now[at])
+    check('…and opened from its list, ⌘W puts away the note and the tab is the list again', hadNote && !(await open()) && now.length === listed.length && was >= 0 && now[was] === 'Gems' && now.filter((one, at) => at !== was).join() === listed.filter((one, at) => at !== was).join(), JSON.stringify({ hadNote, listed, now }))
   }
 
   // An everyday user opens a goal and a task in windows of their own, from their own row's right-click: each window
@@ -867,21 +870,7 @@ try {
       check(`${what}, on its page and again in a window of its own`, gone ? !here && !there && !!win : here && there, JSON.stringify({ words, id, here, there }))
       await shot(win ?? h, `capture-window-${mark.replace(/\W+/g, '')}`)
       await win?.close().catch(() => {}); await wait(1200)
-      // The word in a small window too (its page's "…" › "Open in…", the "Small" chip): quick capture's own editor holds
-      // it there, without the “Keep asking” line as on the page (it had none of the Inbox page's lines).
-      if (gone && id) {
-        await mainUp(); await h.keyboard.press('Escape')
-        await h.locator('[data-pane-front] [data-open] [data-note-head] [aria-label="More"]').first().click(); await wait(600)
-        await h.locator('[role="menuitem"]', { hasText: 'Open in' }).first().hover(); await wait(700)
-        await h.locator('[role="menuitem"]', { hasText: 'Open in a new window' }).first().locator('[data-open-small]').click(); await wait(2000)
-        const smallWin = await windowOf((url) => url.searchParams.get('small') === `capture:${id}`)
-        await smallWin?.waitForSelector('.ProseMirror', { timeout: 8000 }).catch(() => {})
-        await smallWin?.waitForTimeout(1500)
-        const inSmall = smallWin ? await shown(smallWin, mark) : false
-        check(`${what}, in a small window as well`, !inSmall && !!smallWin, JSON.stringify({ words, id, small: !!smallWin, inSmall }))
-        await shot(smallWin ?? h, 'capture-small-window-word')
-        await smallWin?.close().catch(() => {}); await wait(1200)
-      }
+      // No small window for the word: an Inbox note's "…" offers no “Open in…” (not settled yet, the owner, 19 Dec; gestures checks it).
     }
   }
 

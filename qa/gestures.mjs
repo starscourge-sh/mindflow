@@ -949,7 +949,7 @@ try {
     const both = await menuOn(two[1])
     // Each of one note's “Where it goes” lines, said for two (lib/one-or-many.ts, capture-list.tsx `MANY`); hiding it
     // until a day is for one note only.
-    const counted = { 'Keep as a permanent note': 'Keep 2 as permanent notes', 'Keep in folder…': 'Keep 2 in folder…', 'Move to a new book…': 'Move 2 to a new book…' }
+    const counted = { 'Keep as a permanent note': 'Keep 2 as permanent notes', 'Keep in folder…': 'Keep 2 in folder…', 'Move to a new book…': 'Move 2 to a new book…', 'Move to book': 'Move 2 to book', 'Move to the Bin': 'Move 2 to the Bin' }
     const want = alone.where.filter((one) => !/^Hide until/.test(one)).map((one) => counted[one] ?? one)
     check('Inbox: two notes picked and right-clicked, the same islands and “Where it goes” lines as one note\'s, in the same order, with the count',
       two.length === 2 && alone.where.length >= 4 && JSON.stringify(both.islands) === JSON.stringify(alone.islands) && JSON.stringify(both.where.filter((one) => want.includes(one))) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
