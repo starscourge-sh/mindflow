@@ -4093,17 +4093,20 @@ html:not([data-light]) {
    (18 Dec, week-walk). It stays, wrapped in a display: contents box or not; the writing waits under it. So does the bar
    over words picked in the box (selection-menu.tsx, its layer put on the body): it faded with the rest, gone 200 ms
    after the pick once writing mode came quick (19 Dec, week-walk), and B, I and the link went with it. */
-:root[data-day-writing] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
-  opacity: 0; pointer-events: none;
-  transition: opacity 200ms var(--mf-quick-in);
+[data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
+  :root[data-day-writing] & {
+    opacity: 0; pointer-events: none;
+    transition: opacity 200ms var(--mf-quick-in);
+  }
+  /* Kept drawn while unseen: once its fade ended at nothing the browser stopped drawing it, and Esc had the whole window
+     (the sidebar, the bar, the tasks and their pictures) drawn again in the first frame back, which held the frames after
+     it: one of 35 ms some 68 ms into the way back, two runs running (19 Dec, week-walk). Told the opacity will change, it
+     keeps them drawn, and coming back is only the fade. Told so a frame before the fade begins (data-day-ready,
+     day-writing.tsx), as the room's close is split: told in the fade's first frame, each was made a layer of its own and
+     drawn there, and going in held that frame 35 ms (round 7). Nested under the one list of what fades, so both always
+     name the same boxes. */
+  :root[data-day-ready] & { will-change: opacity; }
 }
-/* Kept drawn while unseen: once its fade ended at nothing the browser stopped drawing it, and Esc had the whole window
-   (the sidebar, the bar, the tasks and their pictures) drawn again in the first frame back, which held the frames after
-   it: one of 35 ms some 68 ms into the way back, two runs running (19 Dec, week-walk). Told the opacity will change, it
-   keeps them drawn, and coming back is only the fade. Told so a frame before the fade begins (data-day-ready,
-   day-writing.tsx), as the room's close is split: told in the fade's first frame, each was made a layer of its own and
-   drawn there, and going in held that frame 35 ms (round 7). The same boxes as the fade above: change one, change both. */
-:root[data-day-ready] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) { will-change: opacity; }
 /* The floating "New" (home.tsx) is the one box that cannot be faded by the rules above: its own motion writes opacity and
    transition inline, which outweigh any rule here, and its button asks for the pointer itself. So it says each thing
    outright: fades with the rest, the lift's glide kept beside, its button and what is in it passing every click, and
