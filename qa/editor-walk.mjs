@@ -53,6 +53,8 @@ try {
   const target = await v('article:new')
   await writeNote(c, target, { name: 'Why Rome fell', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Gibbon' }] }, p('Decline came from within.')] } })
   const id = await v('article:new')
+  // Found again in the sidebar by its row, as a person knows the note they were writing in: never by its name, which is
+  // its first line and changes as the walk writes over its words ("Lecture 4, Tuesday.").
   await writeNote(c, id, { name: 'Editor walk', body: { type: 'doc', content: [p('Start.')] } })
   // Back to the Journal, where the book opens, by the app's own menu.
   await c.send('view', 'day'); await wait(1200)
@@ -73,7 +75,7 @@ try {
     requestAnimationFrame(look)
     window.__leftOver = left
   })
-  await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+  await h.locator(`[data-side-row][data-side-thing="${id}"]`).first().click(); await wait(1500)
   const leftOver = await h.evaluate(() => window.__leftOver)
   check('opened, no frame shows the Journal’s floating switch over the note', leftOver.length === 0, leftOver.slice(0, 3).join(' · '))
   // The sidebar's round ↓ (more places below) stands on faded paper, never on a row's words ("Emmy ↓ether").
@@ -868,11 +870,11 @@ try {
   check('everyday: the whole note picked and deleted sends its only picture to the Bin as “Remove from note” does, said with Undo; Undo brings both back',
     swept.left && swept.binned && /moved to the Bin/.test(swept.said) && sweptBack.back && !sweptBack.binned, JSON.stringify({ swept, sweptBack }))
   // The same photo pasted into “Why Rome fell”, opened from the sidebar, then back here to take it out of this note.
-  await h.locator('[data-side-row]').filter({ hasText: 'Why Rome fell' }).first().click(); await wait(1500)
+  await h.locator(`[data-side-row][data-side-thing="${target}"]`).first().click(); await wait(1500)
   await h.locator(`${sel} p`, { hasText: 'Decline came from within.' }).first().click(); await h.keyboard.press('End'); await wait(150)
   await pasteAs(h, { files: [{ name: 'Bust.png', type: 'image/png', bytes: bust }] }); await wait(1000)
   const there = await srcOf()
-  await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+  await h.locator(`[data-side-row][data-side-thing="${id}"]`).first().click(); await wait(1500)
   await removeIt()
   const shared = { there, said: await said(), left: (await srcOf()) === null, binned: await inBin(bustSrc) }
   check('everyday: the same picture in a second note, removed from this one, stays out of the Bin and the notice says the other note still has it',
@@ -1305,7 +1307,7 @@ try {
   for (let i = 0; i < 3; i++) { await h.keyboard.press('Meta+z'); await wait(200) }
   // Back by Writing, as a person goes: the Day page's own list stands where Writing's rows are.
   await c.go('articles')
-  await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+  await h.locator(`[data-side-row][data-side-thing="${id}"]`).first().click(); await wait(1500)
 
 
   // The Vim user (the owner, 16 Dec: "also dont know why vim does not work there", a note reading "hey jdueajjk": every
@@ -1318,7 +1320,7 @@ try {
     const one = row.locator('[role="switch"]').first()
     if ((await one.getAttribute('aria-checked')) !== String(on)) await one.click()
     await wait(400)
-    await h.locator('[data-side-row]').filter({ hasText: 'Editor walk' }).first().click(); await wait(1500)
+    await h.locator(`[data-side-row][data-side-thing="${id}"]`).first().click(); await wait(1500)
   }
   await vimKeys(true)
   await setDoc(lines3)

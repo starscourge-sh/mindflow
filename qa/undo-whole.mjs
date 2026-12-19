@@ -240,8 +240,9 @@ try {
     const schema = await openNote('Undo whole', bigDoc(), 3000)
     if (TRACE) console.log('schema', JSON.stringify(schema))
     // A long note's contents standing open beside it stop over the floating "New" in the corner, never running on under
-    // it (13 Dec gate: "Section 2914" under "Top" and "New").
-    await h.waitForTimeout(800)
+    // it (13 Dec gate: "Section 2914" under "Top" and "New"). Read once they stand there: pasted in, 3,100 blocks take
+    // their contents a few seconds to draw (in the frames, on show 4 to 6 seconds after the paste).
+    await h.waitForFunction(() => !!document.querySelector('.tiptap-toc.mf-rail[data-wide][data-settled]'), null, { timeout: 15000 }).catch(() => {})
     const railFoot = await h.evaluate(() => {
       const rail = document.querySelector('.tiptap-toc.mf-rail[data-wide]')?.getBoundingClientRect()
       const fresh = document.querySelector('div[data-new-float]:not(:root)')?.getBoundingClientRect()
@@ -317,9 +318,12 @@ try {
     await both(NOTE, 'a block carried to another place', async () => {
       // The last line carried up over the quote: both on the screen at once.
       const grip = await gripOf('The last line')
+      // Let go in the gap just above the quote, where a block goes before it: on the quote's own words it goes into the
+      // quote as one of its lines (345f5856d), and the quote then stood still, holding it (the frames, 19 Dec).
       const target = await spot('A quote', 0, false)
+      const above = await h.evaluate((ED) => Math.round([...document.querySelector(ED).children].find((one) => one.textContent.includes('A quote')).getBoundingClientRect().top), ED)
       await h.mouse.down()
-      for (let i = 1; i <= 14; i++) { await h.mouse.move(grip.x + (target.x + 40 - grip.x) * i / 14, grip.y + (target.y - 6 - grip.y) * i / 14); await frame() }
+      for (let i = 1; i <= 14; i++) { await h.mouse.move(grip.x + (target.x + 40 - grip.x) * i / 14, grip.y + (above - 4 - grip.y) * i / 14); await frame() }
       // Let go, it lands as a sticker does, and what it lands among makes room with a glide, never one jump (the owner,
       // 14 Dec: "its just a abrupt glitchy drop"). Here the block is let go nearly where it lands, so what travels is the
       // quote it goes over, pushed down by the block's height. Read from the release itself: a listener heard with the
