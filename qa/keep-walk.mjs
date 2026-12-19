@@ -1590,7 +1590,9 @@ try {
     await h.mouse.click((top?.x ?? 300) + 40, (top?.y ?? 40) + 14); await wait(600)
     check('a click outside Display closes it', !(await h.locator('[data-slot="popover-content"]').isVisible().catch(() => false)))
     // A first-timer clicks a gem open and types at the start of its long name: the spelling offer that comes on a pause
-    // sits where it covers no words (it lay on the name's next line, "GAW ⇥" over "hobgoblin", 13 Dec).
+    // sits where it covers no words (it lay on the name's next line, "GAW ⇥" over "hobgoblin", 13 Dec). Spellcheck is
+    // off in every book since 17 Dec (the owner); this person has turned it on in Settings, and off again after.
+    await c.v('settings:set', { spellcheck: true }); await wait(400)
     await side('Gems')
     const gem = h.locator('[data-page="nuggets"] [data-id]', { hasText: /A foolish consistency/ }).first()
     if (await gem.count()) {
@@ -1600,9 +1602,9 @@ try {
       if (box) {
         await h.mouse.click(box.x + 2, box.y + box.height / 4); await wait(300)
         await h.keyboard.press('Meta+ArrowLeft'); await wait(150)
-        // A word of its own ("gw", then a space, the caret back at its end): typed against the name's first letter it
-        // ran into it ("gwA"), a word the spellchecker need not flag.
-        await h.keyboard.type('gw ', { delay: 60 }); await h.keyboard.press('ArrowLeft'); await wait(2600)
+        // A slip of its own ("teh", then a space, the caret back at its end): typed against the name's first letter it
+        // ran into it ("gwA"), a word the spellchecker need not flag; and "gw" is flagged with no fix to offer.
+        await h.keyboard.type('teh ', { delay: 60 }); await h.keyboard.press('ArrowLeft'); await wait(2600)
         const over = await h.evaluate(() => {
           const pill = document.querySelector('[data-spell-hint]')?.getBoundingClientRect()
           if (!pill) return null
@@ -1617,10 +1619,11 @@ try {
           return hits
         })
         check('the spelling offer on a gem\'s name covers none of its words', Array.isArray(over) && over.length === 0, over === null ? 'no offer came' : JSON.stringify(over))
-        await h.keyboard.press('Delete'); await h.keyboard.press('Backspace'); await h.keyboard.press('Backspace'); await wait(600)
+        await h.keyboard.press('Delete'); for (let i = 0; i < 3; i++) await h.keyboard.press('Backspace'); await wait(600)
       }
       await h.keyboard.press('Escape'); await wait(600)
     }
+    await c.v('settings:set', { spellcheck: false }); await wait(300)
     await keys('g', 'w'); await tab('feed', 'liked')
     const liked = await h.locator('[data-liked-row]').count()
     if (liked) {
