@@ -2931,9 +2931,12 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
   useEffect(() => {
     const el = arrow.current
     if (!below || !el) return void clearOfFoot(el, false)
-    // Told again where it now stands as it is placed again (the pane resized, a switch under it).
-    clearOfFoot(el, true)
-    return () => clearOfFoot(el, false)
+    // Told again where it now stands as it is placed again (the pane resized, a switch under it). Read by the size
+    // watch, after the window is laid out: read here at once, it made the window lay itself out in the middle of a
+    // note opening (19 Dec trace, 103 ms).
+    const watch = new ResizeObserver(() => clearOfFoot(el, true))
+    watch.observe(el)
+    return () => (watch.disconnect(), clearOfFoot(el, false))
   }, [below, place])
   return (
     // data-floating: it floats over the rows it scrolls to, by design, as "New" does (a probe leaves such pairs be).

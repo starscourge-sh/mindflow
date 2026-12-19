@@ -111,8 +111,10 @@ export function clearOfFoot(el: Element | null, at: boolean, /** Room left round
   if (!el || !card) return
   const map = clear.get(card) ?? new Map<Element, { left: number; top: number; right: number; bottom: number }>()
   clear.set(card, map)
-  const r = el.getBoundingClientRect()
-  if (at && r.width && r.height) map.set(el, { left: r.left - room, top: r.top - room, right: r.right + room, bottom: r.bottom + room })
+  // Measured only when it is told where it stands: one going away is let go unread (a read here, as a note closed, made
+  // the window lay itself out in the middle of the next one opening: 19 Dec trace, 103 ms).
+  const r = at ? el.getBoundingClientRect() : null
+  if (r && r.width && r.height) map.set(el, { left: r.left - room, top: r.top - room, right: r.right + room, bottom: r.bottom + room })
   else if (at) map.delete(el)
   else if (!map.delete(el)) return
   cutHole(card)
