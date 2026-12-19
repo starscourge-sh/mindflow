@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { still } from '@/lib/motion'
 
 /**
@@ -10,25 +11,18 @@ export function Marquee({ children, className = '', title, tip }: { children: Re
   const box = useRef<HTMLSpanElement>(null)
   const line = useRef<HTMLSpanElement>(null)
   const [over, setOver] = useState(0)
-  // How far its words run past the room: read when either changes size (in the observer's own time, after layout, so the
-  // read forces nothing) and when its words change. It was read, and a new observer made, on every render of whatever
-  // held it (its words are a new node each time), each read forcing a layout: 64 ms of a let-go's frames in
-  // keep-walk's profile (19 Dec).
+  // How far its words run past the room: read when either changes size, new words included (the line is as wide as its
+  // words), in the observer's own time, after layout and before the frame is painted, so the read forces nothing and no
+  // frame shows the words without their cut or glide. Read in the draw that put new words in, each read made the window
+  // lay itself out in the middle of that draw: 16 ms of a let-go's frames, the next note's title and rows (19 Dec plain
+  // profile), on top of 64 ms before when every render read it.
   const read = useRef((): void => setOver(Math.max(0, Math.ceil((line.current?.scrollWidth ?? 0) - (box.current?.clientWidth ?? 0)))))
   useLayoutEffect(() => {
-    const watch = new ResizeObserver(() => read.current())
+    const watch = new ResizeObserver(() => flushSync(read.current))
     if (box.current) watch.observe(box.current)
     if (line.current) watch.observe(line.current)
     return () => watch.disconnect()
   }, [])
-  // Its words as drawn: measured again before the frame is painted, only when they are new.
-  const words = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    const now = line.current?.textContent ?? ''
-    if (now === words.current) return
-    words.current = now
-    read.current()
-  })
   // A tip with Motion off cannot glide, and is never hovered to read the rest: its words wrap inside its width instead
   // of stopping at "…" (a Settings row's "?" read "Off to start: quick capture is the box alone. ⌘\ in quic…", 16 Dec).
   // Whatever its length, so a wrapped line, measured as fitting, never turns back into a cut one.

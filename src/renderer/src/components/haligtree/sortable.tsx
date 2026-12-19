@@ -397,8 +397,12 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
     // Words on words: the card's title onto the row's own (its slide left out), or its middle onto the row's first line.
     // Read again on every frame: the row's words settle into their new place after the drop is drawn (into Today's
     // three, the card stopped 12px short of them), so it lands on where they end.
-    const mine = el.querySelector('.private-text')?.getBoundingClientRect() ?? el.getBoundingClientRect()
+    // The card's own words, read on the landing's first frame, before it has moved: read as the landing was put on the
+    // page, in the very draw that took the row away and opened the next note, it made the window lay all that out there
+    // and then, and again in the frame (13 to 16 ms of each let-go, 19 Dec plain profile).
+    let mine: DOMRect | null = null
     const to = (row: HTMLElement): [number, number] => {
+      mine ??= el.querySelector('.private-text')?.getBoundingClientRect() ?? el.getBoundingClientRect()
       const lift = new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
       const theirs = row.querySelector('.private-text, [data-title]')?.getBoundingClientRect()
       if (theirs) return [theirs.left - mine.left, theirs.top + theirs.height / 2 - lift - (mine.top + mine.height / 2)]

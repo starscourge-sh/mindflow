@@ -1164,10 +1164,12 @@ export const MarginNotes = Extension.create({
           slidesHeard.add(slid)
           // The margin look is turned on and off on the page around the editor, which tells its editors (page-looks.tsx
           // PageLooksMark), as it tells the line numbers; no watch on the whole window for it.
-          const looked = (): void => cue.place()
+          // Placed in the next frame, before it is painted: placed at once, in the draw that changed the look, it made the
+          // window lay that draw out in the middle of it. A frame on too as it is made: it may not be on its page yet.
+          let soon = 0
+          const looked = (): void => void (cancelAnimationFrame(soon), (soon = requestAnimationFrame(() => cue.place())))
           view.dom.addEventListener(PAGE_LOOK, looked)
-          // A frame on: the editor may not be on its page yet as it is made.
-          const first = requestAnimationFrame(looked)
+          looked()
           // What the pointer is over: a note, or a line (`lit`).
           const over = (event: MouseEvent): void => (under.set(view, event.target as Element), lit(view))
           const out = (): void => (under.set(view, null), lit(view))
@@ -1200,7 +1202,7 @@ export const MarginNotes = Extension.create({
               clicked = null
               requestAnimationFrame(() => held.field.focus(at))
             },
-            destroy: () => (cancelAnimationFrame(litSoon.get(view) ?? 0), glows.get(view)?.remove(), view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(first), cue.destroy()),
+            destroy: () => (cancelAnimationFrame(litSoon.get(view) ?? 0), glows.get(view)?.remove(), view.dom.removeEventListener("mouseover", over), view.dom.removeEventListener("mouseleave", out), view.dom.removeEventListener("focusin", turned), view.dom.removeEventListener("focusout", turned), slidesHeard.delete(slid), size.disconnect(), view.dom.removeEventListener(PAGE_LOOK, looked), cancelAnimationFrame(soon), cue.destroy()),
           }
         },
       }),

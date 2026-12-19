@@ -608,7 +608,10 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
   if (kept) for (const one of [view.dom, ...watched]) owners.set(one, heard)
   else resized.observe(view.dom, { box: "border-box" })
   const fonts = (): void => void (kinds.clear(), (em = ""), (sized = false), rows.length && schedule())
-  const relook = (): void => void ((sized = false), rows.length && (size(), schedule()))
+  // The page's look changed (page-looks.tsx, told in the draw that changed it): measured in the numbers' own frame, which
+  // gives the room before that frame is painted. Measured at once, it made the window lay out the whole draw in the
+  // middle of it: 25 ms of a let-go whose next note opened (19 Dec plain profile).
+  const relook = (): void => void ((sized = false), rows.length && schedule())
   document.fonts.addEventListener("loadingdone", fonts)
   view.dom.addEventListener(DRAWN, drawn)
   view.dom.addEventListener(PAGE_LOOK, relook)
