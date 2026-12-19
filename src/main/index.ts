@@ -80,6 +80,7 @@ import { registerFolders } from './folders'
 import { oneNoteAtStart } from './one-note-start'
 import { linkOpened } from './link-opens'
 import { keptThingsAtStart } from './kept-things-start'
+import { forgetGonePicks } from './picks'
 import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
 import { registerArchive } from './archive'
@@ -5954,6 +5955,8 @@ app.whenReady().then(() => {
   oneNoteAtStart()
   // Gems and questions become notes, a gem a note marked to remember, once a book (kept-things.ts): after one kind of note.
   keptThingsAtStart()
+  // The picks ⌘K remembers of things deleted for good let go, once every table they name is there (picks.ts).
+  forgetGonePicks(database())
   // Last, once every table is there: what other books sent this one is taken in.
   registerBooks(backupBase, () => updateTray())
   void tellRestored()
