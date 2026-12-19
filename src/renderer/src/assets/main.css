@@ -4164,18 +4164,16 @@ html:not([data-light]) {
 :root[data-day-ready]:not([data-in-room]) [data-frame='dark'][data-frame-grain]::before { will-change: opacity; }
 /* Writing alone (writing mode, and the Quiet room), the words stand straight on the page as a typing test sets them, with
    no sheet round them (the owner, 17 Dec: "should we remove the note look when in quiet pages, i.e blank monkeytype
-   look"): the sheet's edge, its shade and its ruled lines fade out, and the words grow a step. The caption is one faint
+   look"): the sheet's edge and its shade fade out, and the words grow a step. The caption is one faint
    line that fades once you type and comes back on an emptied page (data-day-begun, day-writing.tsx); "Quiet room" and
    "Speak" step out while you type and come back as the pointer moves (data-ways-hushed, day-view.tsx), or as a key
    reaches them. Out of it the sheet is back as it was. The room makes its own sheet the page (haligtree-editor.scss). */
-@property --mf-day-rule { syntax: '<color>'; inherits: true; initial-value: transparent; }
 [data-day-write] {
-  --mf-day-rule: color-mix(in oklab, var(--foreground) 8%, transparent);
-  transition: color 150ms var(--mf-quick-in), background-color 150ms var(--mf-quick-in), border-color 150ms var(--mf-quick-in), --mf-day-rule 150ms var(--mf-quick-in);
+  transition: color 150ms var(--mf-quick-in), background-color 150ms var(--mf-quick-in), border-color 150ms var(--mf-quick-in);
 }
 :root[data-day-writing] [data-day-write]:not([data-room]) {
-  border-color: transparent; background-color: transparent; --mf-day-rule: transparent;
-  transition: border-color 200ms var(--mf-quick-in), background-color 200ms var(--mf-quick-in), --mf-day-rule 200ms var(--mf-quick-in);
+  border-color: transparent; background-color: transparent;
+  transition: border-color 200ms var(--mf-quick-in), background-color 200ms var(--mf-quick-in);
 }
 [data-day-write] [data-day-caption] { transition: opacity 600ms var(--mf-ease); }
 :root:is([data-day-writing], [data-in-room]) [data-day-write] [data-day-caption] { opacity: 0.7; }

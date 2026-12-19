@@ -6322,7 +6322,8 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 // The rules' pitch is the words' own line, from one measure: the words were set by the writing box's size (main.css
 // [data-write-box], 1.0625rem) while the rules kept this page's old 1.125rem, so they drifted apart a little more each
 // line, and a Return's paragraph gap put every new line between two rules (the owner, 16 Dec: "i guess its all journal
-// inputs that look like dogshit"). Each Return is the next ruled line, as in a diary: no gap between lines here.
+// inputs that look like dogshit"). Each Return is the next line, with no gap between lines here. No ruled lines under them
+// (the owner, 19 Dec: "remove the horizontal lines on the journal > day input. its inconsistent with the other inputs").
 [data-day-write] {
   --day-line: calc(1.0625rem * var(--mf-text-scale, 1) * 1.7);
 }
@@ -6331,10 +6332,6 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
   p:not(:first-child):not(td p):not(th p) { margin-top: 0; }
   // Each paragraph's own line, too: a note's paragraph sets 1.6 of its size, under the 1.7 the rules are spaced at.
   p:not(td p):not(th p) { line-height: var(--day-line); }
-}
-[data-day-write] .haligtree-editor-content {
-  // The rules' ink is --mf-day-rule (main.css), so writing alone can fade them out and back.
-  background: linear-gradient(to bottom, transparent calc(100% - 1px), var(--mf-day-rule) 0) 0 0.25rem / 100% var(--day-line) repeat-y;
 }
 // In the quiet room the room is the page: no tinted sheet behind the words, and no band where the room's foot fades. The
 // page's own colour, never see-through: "transparent" here let the banner, the weather and "On this day" show through

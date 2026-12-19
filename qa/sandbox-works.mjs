@@ -737,35 +737,25 @@ try {
   check('the Journal\'s empty page: the question typed in is still the one there 9 s later', asked.length > 6 && day.asked === asked, JSON.stringify({ asked, later: day.asked }))
   check('the Journal says plainly what its box is for and where you are: a caption that says to write, "Today" not a greyed button', /\bwrite\b/i.test(day.caption) && !day.nowButton, JSON.stringify(day))
   check('the Journal\'s box keeps a few lines of room to write, not a third of the window', day.lines !== null && day.lines <= 6, JSON.stringify(day))
-  // Written in, line after line, each line sits on its own rule, as on a diary page: the rules were set for a larger
-  // size than the words, and every Return left a gap, so lines crossed the rules (the owner, 16 Dec: "i guess its all
-  // journal inputs that look like dogshit").
+  // Written in, line after line, with no ruled lines under the words, as every other Journal input (the owner, 19 Dec:
+  // "remove the horizontal lines on the journal > day input. its inconsistent with the other inputs under journal").
   // The desktop's stickies and goal cards on the screen now, to see them step away while the words are written alone.
   const stickiesUp = () => c.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => /[?&]view=sticky/.test(w.webContents.getURL()) && w.isVisible()).length)
   const upBefore = await stickiesUp()
   // Written alone from the third word, the words grow a step over 0.9 s: read once they have settled.
   await today.click(); await h.keyboard.type('Morning: three coffees.'); await h.keyboard.press('Enter'); await h.keyboard.type('this is a test'); await h.keyboard.press('Enter'); await h.keyboard.type('and a third'); await wait(1300)
-  const ruled = await h.evaluate(() => {
-    const content = document.querySelector('[data-day-write] .haligtree-editor-content')
-    const words = content.querySelector('.tiptap.ProseMirror')
-    const cs = getComputedStyle(content)
-    const pitch = parseFloat(cs.backgroundSize.split(' ')[1]); const from = parseFloat(cs.backgroundPositionY)
-    const top = content.getBoundingClientRect().top
-    // Each line's foot against the nearest rule under it (a rule is the last pixel of each pitch, from the offset).
-    return [...words.querySelectorAll(':scope > p')].map((p) => { const foot = p.getBoundingClientRect().bottom - top - from; const off = ((foot % pitch) + pitch) % pitch; return Math.round(Math.min(off, pitch - off)) }).concat([Math.round(pitch), Math.round(parseFloat(getComputedStyle(words.querySelector(':scope > p') ?? words).lineHeight))])
-  })
-  const [pitchSeen, lineSeen] = ruled.slice(-2); const offs = ruled.slice(0, -2)
-  check('the Journal\'s box: three lines written each sit on a rule, the rules one line apart', offs.length === 3 && offs.every((one) => one <= 2) && Math.abs(pitchSeen - lineSeen) <= 1, JSON.stringify({ offs, pitchSeen, lineSeen }))
+  const ruled = await h.evaluate(() => [...document.querySelectorAll('[data-day-write], [data-day-write] *')].filter((el) => /gradient/.test(getComputedStyle(el).backgroundImage) && el.closest('.haligtree-editor-wrapper')).map((el) => el.className.toString().slice(0, 60)))
+  check('the Journal\'s box: three lines written, and no ruled lines drawn under them', ruled.length === 0, JSON.stringify(ruled))
   // Written alone, the words stand straight on the page with no sheet round them, as a typing test sets them (the owner,
   // 17 Dec: "should we remove the note look when in quiet pages, i.e blank monkeytype look"): no edge, no shade, no ruled
   // lines; the caption gone once typed under; "Quiet room" and "Speak" out of the way until the pointer moves; the
   // desktop's stickies away. Esc brings the sheet back as it was.
   const clear = (colour) => colour === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(colour) || /\/\s*0\)$/.test(colour)
   const alone = () => h.evaluate(() => {
-    const box = document.querySelector('[data-day-write]'); const content = box?.querySelector('.haligtree-editor-content'); const ways = document.querySelector('[data-ways-in]')
+    const box = document.querySelector('[data-day-write]'); const ways = document.querySelector('[data-ways-in]')
     const cs = box && getComputedStyle(box)
     return { writing: document.documentElement.hasAttribute('data-day-writing'), calm: matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.getAttribute('data-motion') === 'off', edge: cs?.borderTopColor, shade: cs?.backgroundColor,
-      rule: content && getComputedStyle(content).getPropertyValue('--mf-day-rule').trim(), size: parseFloat(getComputedStyle(box.querySelector('.tiptap.ProseMirror')).fontSize),
+      size: parseFloat(getComputedStyle(box.querySelector('.tiptap.ProseMirror')).fontSize),
       caption: Number(getComputedStyle(document.querySelector('[data-day-caption]')).opacity), ways: ways ? Number(getComputedStyle(ways).opacity) : null }
   })
   const typedAlone = await alone()
@@ -782,11 +772,11 @@ try {
   let upAfter = await stickiesUp()
   for (let tries = 0; tries < 10 && upAfter !== upBefore; tries++) { await wait(500); upAfter = await stickiesUp() }
   if (shots) await h.screenshot({ path: `${shots}/journal-left-alone.png` })
-  check('written alone, the Journal\'s words stand on the page with no sheet: no edge, no shade, no ruled lines, a step larger; the caption gone, "Quiet room" and "Speak" hidden until the pointer moves; the stickies away',
-    typedAlone.writing && clear(typedAlone.edge) && clear(typedAlone.shade) && clear(typedAlone.rule) && (typedAlone.calm ? typedAlone.size === left.size : typedAlone.size > left.size + 1) && typedAlone.caption < 0.05 && typedAlone.ways !== null && typedAlone.ways < 0.05 && wayBack > 0.95 && upAlone === 0,
+  check('written alone, the Journal\'s words stand on the page with no sheet: no edge, no shade, a step larger; the caption gone, "Quiet room" and "Speak" hidden until the pointer moves; the stickies away',
+    typedAlone.writing && clear(typedAlone.edge) && clear(typedAlone.shade) && (typedAlone.calm ? typedAlone.size === left.size : typedAlone.size > left.size + 1) && typedAlone.caption < 0.05 && typedAlone.ways !== null && typedAlone.ways < 0.05 && wayBack > 0.95 && upAlone === 0,
     JSON.stringify({ typedAlone, upBefore, upAlone, wayBack }))
-  check('…the page emptied brings the caption back, and Esc brings the sheet back as it was: its edge, its ruled lines and the stickies',
-    emptied > 0.5 && !left.writing && !clear(left.edge) && !clear(left.rule) && upAfter === upBefore, JSON.stringify({ emptied, left, upBefore, upAfter }))
+  check('…the page emptied brings the caption back, and Esc brings the sheet back as it was: its edge and the stickies',
+    emptied > 0.5 && !left.writing && !clear(left.edge) && upAfter === upBefore, JSON.stringify({ emptied, left, upBefore, upAfter }))
   // A note archived from ⌘K in a narrow window: its notice keeps clear of the floating "New" over the thought bar, never
   // pressed against it ("The margin is put away · Undo" beside "New", 13 Dec frames). Then Undo, as they would.
   await h.locator('aside [data-side-row]', { hasText: 'Why the Pale Blue' }).first().click()
