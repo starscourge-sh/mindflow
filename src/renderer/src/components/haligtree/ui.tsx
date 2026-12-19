@@ -3276,7 +3276,7 @@ export const FIRST_PICTURES = 30
  * sit under cards or headings; the keyboard's row is scrolled to even before it
  * is drawn, so gg and G land.
  */
-/** A list longer than this measures its new rows once laid out, not as they come in. */
+/** A list longer than this draws fewer rows past the screen's edges. */
 const LAZY = 500
 
 /**
@@ -3410,7 +3410,18 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     if (list.parentElement) watch.observe(list.parentElement)
     return () => watch.disconnect()
   }, [scroller, items.length])
+  // A row's height told by the size watch: the list is drawn again with it before the frame is painted, not a frame
+  // later (the virtualizer's own redraw waits for the next turn), so a row first placed at its guess never shows there.
+  const late = useRef(false)
+  const lateDraw = useRef(false)
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
   const rows = useVirtualizer({
+    onChange: () => {
+      if (!late.current || lateDraw.current) return
+      lateDraw.current = true
+      // Once, after the watch has told every row it saw this time round.
+      queueMicrotask(() => ((lateDraw.current = false), flushSync(redraw)))
+    },
     count: items.length,
     getScrollElement: () => scroller,
     // Taken up by its scroller where that scroller already is: the virtualizer otherwise scrolls it to where it
@@ -3428,23 +3439,23 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     // that eases its own scrolls (a note's), the correction glided, and the page drifted under the reader.
     scrollToFn: (offset, options, list) => elementScroll(offset, options.adjustments ? { ...options, behavior: 'instant' } : options, list),
     getItemKey: (index) => keyOf(items[index]),
-    // In a long list, a row newly drawn is measured by the observer once laid out, never read at once: read as each
-    // row came in, the whole page was laid out there and then (unfolding a 2,500-note folder spent about 30 ms on it).
-    // Short lists read at once still: carrying a row in one leans on its rows' heights from the first draw.
+    // A row newly drawn is measured by the size watch once laid out, never read at once: read as each row came in, the
+    // whole page was laid out there and then (unfolding a 2,500-note folder spent about 30 ms on it; a short list in a
+    // note opened from a drop, 14 ms, 19 Dec plain profile). Until then it stands at its last known height, else its
+    // guess, and the watch's answer is drawn before the frame is painted (`late`), so a carry still finds every row at
+    // its real height from the first frame on.
     measureElement: (row, seen, list) => {
       // Folding out or opening in (lib/room.ts `leaveRows`, `expectBack`): its whole height all through the motion. Read
       // on every frame of it, the list was drawn again on every frame, and the rows under it glided on a busy page.
       const folding = (row as HTMLElement).dataset[FOLDING]
       if (folding) return Number(folding)
-      const box = seen?.borderBoxSize?.[0]
-      if (box) return Math.round(box.blockSize)
       if (!seen) {
         const index = list.indexFromElement(row)
-        const known = list.itemSizeCache.get(list.options.getItemKey(index))
-        if (known !== undefined) return known
-        if (list.options.count > LAZY) return list.options.estimateSize(index)
+        return list.itemSizeCache.get(list.options.getItemKey(index)) ?? list.options.estimateSize(index)
       }
-      return (row as HTMLElement).offsetHeight
+      if (!late.current) ((late.current = true), queueMicrotask(() => void (late.current = false)))
+      const box = seen.borderBoxSize?.[0]
+      return box ? Math.round(box.blockSize) : (row as HTMLElement).offsetHeight
     }
   })
   rows.shouldAdjustScrollPositionOnItemSizeChange = aboveScreen
