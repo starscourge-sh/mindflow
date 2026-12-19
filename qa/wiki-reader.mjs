@@ -146,7 +146,7 @@ try {
   await h.mouse.click(outAt.x, outAt.y, { button: 'right' }); await wait(500)
   const linkMenu = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.trim()))
   // Not “Open in the browser”: the click just above did that (the owner, 19 Dec: the most basic open is too obvious to take up space).
-  check('its right-click offers the reader, the reader to the side and its link, never the browser a click already opens', ['Open in the reader', 'Open in the reader to the side', 'Copy link'].every((one) => linkMenu.includes(one)) && !linkMenu.includes('Open in the browser'), JSON.stringify(linkMenu))
+  check('its right-click offers the reader, the reader to the side, its link and “Keep the link”, as a link in a note does, never the browser a click already opens', ['Open in the reader', 'Open in the reader to the side', 'Copy link', 'Keep the link'].every((one) => linkMenu.includes(one)) && !linkMenu.includes('Open in the browser'), JSON.stringify(linkMenu))
   await h.screenshot({ path: `${shots}/w4-reader-link-menu.png` })
   await h.keyboard.press('Escape'); await wait(300)
 

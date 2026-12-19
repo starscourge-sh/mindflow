@@ -11,6 +11,7 @@ import { openPdf } from "@/components/pdf/pdf-reader"
 import { isWebPage, openArticle } from "@/components/pdf/web-reader"
 import { haligtree } from "@/lib/haligtree"
 import { host, said } from "@/lib/host"
+import { keepLink } from "@/lib/keep-link"
 import { pictureLines } from "@/lib/picture-actions"
 import { lookUp } from "@/components/pdf/look-up"
 import { playAt } from "@/extensions/line-cards"
@@ -332,8 +333,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
         label: "Keep the link",
         hint: "In the Inbox, with its card",
         data: "keep-link",
-        run: () => void window.api.captures.create({ kind: "link", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }] }] }, markdown: href } as never)
-          .then((id: string) => (said("Kept in the Inbox", true, { type: "capture", id, title: href }, { cue: "noted" }), void import("@/lib/link-card").then(({ cardUp }) => window.api.captures.get(id).then((one) => one && cardUp(one as never)))), () => said("Could not keep it", false)),
+        run: () => keepLink(href),
       },
       { label: "Edit link", edits: true, data: "edit-link", run: () => (pick(editor, from, to), editor.view.dom.dispatchEvent(new CustomEvent("mf:edit-link", { bubbles: true }))) },
       { label: "Remove link", edits: true, hint: "Keeps the words", data: "unlink", run: () => (pick(editor, from, to), removeLink(editor)) },

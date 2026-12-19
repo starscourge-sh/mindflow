@@ -49,6 +49,7 @@ import { call } from '@/lib/haligtree'
 import { touch } from '@/lib/open-today'
 import { keepWebPlace, webPlaces } from '@/lib/note-place'
 import { said } from '@/lib/host'
+import { keepLink } from '@/lib/keep-link'
 import { Orb } from '@/components/haligtree/orb'
 import { listEnd, stopJob } from '@/components/haligtree/ui'
 import { markRoom } from '@/extensions/block-room'
@@ -1174,13 +1175,14 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
               {linkHit && <ContextMenuSeparator />}
             </>
           )}
-          {/* A link: here or to the side, as a link in a note offers them (turn-into/clicked.tsx). No “Open in the browser”:
-              a click on it does that (the owner, 14 Dec, 19 Dec). */}
+          {/* A link: here or to the side, its link and keeping it, as a link in a note offers them (turn-into/clicked.tsx),
+              in its order. No “Open in the browser”: a click on it does that (the owner, 14 Dec, 19 Dec). */}
           {linkHit && !hit && !picked && (
             <>
               {isReadable(linkHit) && <ContextMenuItem onSelect={() => openArticle(linkHit, undefined, undefined, pane)}>Open in the reader</ContextMenuItem>}
               {isReadable(linkHit) && canSplit() && <ContextMenuItem onSelect={() => openArticle(linkHit, undefined, 'aside', pane)}>Open in the reader to the side</ContextMenuItem>}
               <ContextMenuItem onSelect={() => copyLink(linkHit)}>Copy link</ContextMenuItem>
+              <ContextMenuItem data-reader-link="keep" onSelect={() => keepLink(linkHit)}>Keep the link</ContextMenuItem>
             </>
           )}
           {/* The page itself: as the bar's buttons, with their keys. */}
