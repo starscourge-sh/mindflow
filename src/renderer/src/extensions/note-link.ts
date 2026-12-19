@@ -802,7 +802,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       return [...notItself(editor, found).filter((one) => !loose.has(one.id)), ...files]
     }
     // A space follows what a menu wrote, so the next word can start; the
-    // space you then type out of habit is taken as that one, not a second.
+    // space you then type without thinking is taken as that one, not a second.
     let spaced: number | null = null
     const space = (editor: Editor): void => {
       spaced = editor.state.selection.from

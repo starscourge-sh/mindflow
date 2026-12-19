@@ -1165,7 +1165,7 @@ try {
       return {
         thin: false, hours, hour: 1, captures: hours.reduce((a, b) => a + b, 0),
         goals: [], well: [], learned: [], drafts: [], sites: [], planRows: [], minutes: 0, line: null, tag: null, moods: null, pictures: [],
-        book: { ...book, lines: [], thought: null, habits: [], themes: [], used: [], again: null, back: null, known: null, about: null, nights: { well: [], learned: [] }, journal: { ...book.journal, days: 0 } }
+        book: { ...book, lines: [], thought: null, themes: [], used: [], again: null, back: null, known: null, about: null, nights: { well: [], learned: [] }, journal: { ...book.journal, days: 0 } }
       }
     }, id)
     await h.evaluate(([one, facts]) => window.dispatchEvent(new CustomEvent('haligtree:wrap', { detail: { id: one, worst: facts } })), [id, worst])

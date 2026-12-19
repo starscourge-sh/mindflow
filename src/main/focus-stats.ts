@@ -40,7 +40,7 @@ export function registerFocusStats(): void {
 
   ipcMain.handle('haligtree:focus:task', (_event, taskId: string) => taskFocus(rows('and s.task_id = ?', String(taskId))))
   // The other things done again and again, for Stats: routines (their count this week and the best run going) and the reading queue.
-  ipcMain.handle('haligtree:habits:stats', () => {
+  ipcMain.handle('haligtree:kept-up:stats', () => {
     const local = (iso: string): string => { const at = new Date(iso); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}` }
     const since = (days: number): string => new Date(Date.now() - days * 86400000).toISOString()
     const routines = db.prepare("select id, title from tasks where coalesce(recurrence, '') != '' and status = 'open' and held_at is null").all() as { id: string; title: string }[]

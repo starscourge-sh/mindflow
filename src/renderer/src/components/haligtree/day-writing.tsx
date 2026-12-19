@@ -32,7 +32,7 @@ import { tellDeskWriting } from './writing-room'
 /** The caption over today's words, for the hour the page opened in: the same parts of the day the page's question
  * takes (dayPart), so 4:51 in the morning is late at night for both, never "Morning pages" over "What's keeping you up?".
  * Brought back as it was on 12 Dec (the owner: "i want it back"; gone since 6 Dec, when it "asked the same thing twice"). */
-// Each says what the box is for, a place to write freely, never only a name for a habit the app knows ("Afternoon pages:
+// Each says what the box is for, a place to write freely, never only a name for a practice the app knows ("Afternoon pages:
 // wherever the day has got to." read as a riddle, 13 Dec frames).
 export const dayCaption = (hour = new Date().getHours()): string =>
   dayPart(hour) === 'late' ? 'Night pages: write down whatever is keeping you awake.'

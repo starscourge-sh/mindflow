@@ -463,44 +463,44 @@ export function RoutineNumbers({ done, recurrence }: { done: { at: string }[]; r
   )
 }
 
-type Habits = { goals: { made: number; missed: number; letGo: number; open: number }; tags: { tag: string; dealt: number; waiting: number }[]; routines: number; doneWeek: number; best: { title: string; run: number } | null; read30: number; readAll: number }
+type KeptUp = { goals: { made: number; missed: number; letGo: number; open: number }; tags: { tag: string; dealt: number; waiting: number }[]; routines: number; doneWeek: number; best: { title: string; run: number } | null; read30: number; readAll: number }
 
 /**
  * Stats' "Kept up": what is done again and again besides focus, each led by
  * its number. Routines this week and the longest run going, reviews on days
  * in a row, and what was read from the queue. Shown once any of it has begun.
  */
-export function HabitSections(): React.JSX.Element | null {
-  const habits = useHabits()
+export function KeptUpSection(): React.JSX.Element | null {
+  const kept = useKeptUp()
   const days = useLive(haligtree.daysInARow, null as { run: number; banked: number } | null, [], ['item'])
   const reviewRun = days?.run ?? 0
-  useReading(!habits || !days)
-  if (!habits || (!habits.routines && !habits.readAll && reviewRun < 2)) return null
+  useReading(!kept || !days)
+  if (!kept || (!kept.routines && !kept.readAll && reviewRun < 2)) return null
   return (
-    <Section title="Kept up" big={habits.routines ? { value: habits.doneWeek, label: `${habits.doneWeek === 1 ? 'routine' : 'routines'} done in the last 7 days` } : undefined}>
-      <p data-habits>
-        {habits.routines ? (
+    <Section title="Kept up" big={kept.routines ? { value: kept.doneWeek, label: `${kept.doneWeek === 1 ? 'routine' : 'routines'} done in the last 7 days` } : undefined}>
+      <p data-kept-up>
+        {kept.routines ? (
           <>
-            You keep <N>{plural(habits.routines, 'routine', 'routines')}</N>
-            {habits.best ? <>; {quoted(taskName(habits.best.title).text, 80)} is on a run of <N>{plural(habits.best.run, 'day', 'days')}</N>.</> : '.'}{' '}
+            You keep <N>{plural(kept.routines, 'routine', 'routines')}</N>
+            {kept.best ? <>; {quoted(taskName(kept.best.title).text, 80)} is on a run of <N>{plural(kept.best.run, 'day', 'days')}</N>.</> : '.'}{' '}
           </>
         ) : ''}
         {reviewRun >= 2 ? <>You have reviewed <N>{plural(reviewRun, 'day', 'days')}</N> in a row. </> : ''}
-        {habits.readAll ? <>From your reading queue you read <N>{plural(habits.read30, 'thing')}</N> in the last 30 days, <N>{num(habits.readAll)}</N> in all.</> : ''}
+        {kept.readAll ? <>From your reading queue you read <N>{plural(kept.read30, 'thing')}</N> in the last 30 days, <N>{num(kept.readAll)}</N> in all.</> : ''}
       </p>
     </Section>
   )
 }
 
 /** One read for the goal and tag sections both. */
-const useHabits = (): Habits | null => useLive(() => call<Habits>('habits:stats'), null as Habits | null)
+const useKeptUp = (): KeptUp | null => useLive(() => call<KeptUp>('kept-up:stats'), null as KeptUp | null)
 
 /** How goals have ended: made it, missed, let go, with those still under way. */
 export function GoalSection(): React.JSX.Element | null {
-  const habits = useHabits()
-  useReading(!habits)
-  if (!habits) return null
-  const { made, missed, letGo, open } = habits.goals
+  const kept = useKeptUp()
+  useReading(!kept)
+  if (!kept) return null
+  const { made, missed, letGo, open } = kept.goals
   const ended = made + missed + letGo
   if (!ended && !open) return null
   const parts = [
@@ -527,14 +527,14 @@ export function GoalSection(): React.JSX.Element | null {
 
 /** Each tag's captures: how many are dealt with, how many still wait in the Inbox. */
 export function TagSection(): React.JSX.Element | null {
-  const habits = useHabits()
-  if (!habits?.tags.length) return null
-  const top = Math.max(...habits.tags.map((one) => one.dealt + one.waiting))
-  const most = [...habits.tags].sort((a, b) => b.waiting - a.waiting)[0]
+  const kept = useKeptUp()
+  if (!kept?.tags.length) return null
+  const top = Math.max(...kept.tags.map((one) => one.dealt + one.waiting))
+  const most = [...kept.tags].sort((a, b) => b.waiting - a.waiting)[0]
   return (
-    <Section title="By tag" big={{ value: `#${habits.tags[0].tag}`, label: 'your most used tag' }}>
+    <Section title="By tag" big={{ value: `#${kept.tags[0].tag}`, label: 'your most used tag' }}>
       <div data-tag-split data-chart="tag-split" className="space-y-2.5">
-        {habits.tags.map((one) => (
+        {kept.tags.map((one) => (
           <div key={one.tag} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
             <span className="truncate font-medium text-foreground">#{one.tag}</span>
             <span className="text-right text-foreground tabular-nums">{[one.dealt > 0 && <><strong key="d" className="font-semibold">{num(one.dealt)}</strong> dealt with</>, one.waiting > 0 && <><strong key="w" className="font-semibold">{num(one.waiting)}</strong> waiting</>].filter(Boolean).map((part, at) => <Fragment key={at}>{at > 0 && ' · '}{part}</Fragment>)}</span>

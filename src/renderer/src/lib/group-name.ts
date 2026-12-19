@@ -35,8 +35,8 @@ export function sharedWords(titles: string[]): string | null {
 
 /**
  * A name on any Mac, when the titles share no words and the model gave none (no Apple Intelligence, or no answer): the
- * main word of each of the first notes, as a person would label a pile ("Ambition and Habits" for "On ambition and
- * failure" and "On habits and addiction"), never "Group 3" (17 Nov: "group renaming still does not work"). The main
+ * main word of each of the first notes, as a person would label a pile ("Ambition and Memory" for "On ambition and
+ * failure" and "On memory and forgetting"), never "Group 3" (17 Nov: "group renaming still does not work"). The main
  * word is a title's first of four letters or more that is not a little word. Null with fewer than two such words.
  */
 export function namesOf(titles: string[]): string | null {

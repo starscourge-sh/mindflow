@@ -285,7 +285,7 @@ export function Welcome(): React.JSX.Element | null {
     setRushed(true)
     setArrival((n) => n + 1)
   }
-  // When the box last went away: an Esc a moment after is the same Esc, pressed twice out of habit.
+  // When the box last went away: an Esc a moment after is the same Esc, pressed twice without thinking.
   const awayAt = useRef(0)
   // A second press of Next within 400ms is one press, not two.
   const pressedAt = useRef(0)

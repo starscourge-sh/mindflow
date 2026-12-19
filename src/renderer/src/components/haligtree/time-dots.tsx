@@ -42,7 +42,7 @@ export const pagesPerDot = (pages: number, most = 60): number => Math.max(1, Mat
 
 /**
  * A heat map's or day grid's cell: a small square with soft corners, 10px, 3px apart (the year of study, the 30 days,
- * the days written, habits, focus, how much of a book has cards). Dots stay for the Goals road; strokes draw the
+ * the days written, focus, how much of a book has cards). Dots stay for the Goals road; strokes draw the
  * Journal's year and a book's pages (time-strokes.tsx).
  */
 export const SQUARE = 10

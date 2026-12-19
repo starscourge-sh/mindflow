@@ -5,7 +5,6 @@ import { topCount, topName } from '@/lib/tasks'
 import { calendar } from '@/lib/mac-calendar'
 import { SunPlace } from './sun-setting'
 import { eveningAt } from '@/lib/sun'
-import { HabitList } from './habits'
 import { WRAP_SETTING, openWrap } from './wrap-story'
 import { musicSample } from './wrap-music'
 import iconBronze from '@/assets/app-icon/bronze.png'
@@ -1188,8 +1187,6 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             </>}
             <Switch checked={settings.closeDay !== false} onCheckedChange={(closeDay) => set({ closeDay })} />
           </Setting>
-          <Setting under title="Habits this season" note="Each one gets a tick on Close the day, and Stats shows how they went." more="No reminders and no streak to keep. A day not ticked shows what you wrote that night, so it keeps its reason." keywords="habit habits tracker tick checkbox daily season streak routine"
-            below={<HabitList />} />
           <Setting under title="For tomorrow, at night" note="After that time, Today ends with a “For tomorrow” box for what is on your mind." more="Until 4 in the morning, on Tasks' Today and in the Journal; each line becomes a task for tomorrow. Writing it down helps you sleep." keywords="tomorrow bedtime worry list night evening sleep to-do brain dump"
             below={<TomorrowPreview at={eveningAt(settings)} on={settings.tomorrowBox !== false} />}>
             <Switch checked={settings.tomorrowBox !== false} onCheckedChange={(tomorrowBox) => set({ tomorrowBox })} />

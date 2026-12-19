@@ -2540,7 +2540,7 @@ const PinchDemo: Demo = ({ live }) => {
   )
 }
 
-const GEM_PICKS = ['Attention is the rarest form of generosity.', 'A habit is a vote for who you become.']
+const GEM_PICKS = ['Attention is the rarest form of generosity.', 'Well begun is half done.']
 /** A folder's lines that could be gems: ↵ keeps one, ⌫ lets one go. */
 const GemPicksDemo: Demo = ({ live }) => {
   const at = useSteps([1300, 1300, 1800], live, 2)

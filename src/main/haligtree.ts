@@ -662,8 +662,6 @@ const DEFAULTS = {
   homeTimeGone: false,
   // Home's "Start here" card: on until turned off (its right-click, or Settings).
   homeStartHere: true,
-  // This season's habits, ticked on Close the day: their names, in order.
-  habits: [] as string[],
   closeDayAt: '18:00',
   // Tomorrow's first task, picked when the day was closed: it leads Today and the day brief that day.
   frog: null as { id: string; day: string } | null,
@@ -5192,7 +5190,7 @@ export function registerHaligtree(): void {
       books,
       kinds: byKind.all(since, until) as { kind: string; n: number }[],
       before: kindsBefore.length ? { label: before.format(period === 'year' ? 'YYYY' : period === 'week' ? '[the week of] D MMMM' : 'MMMM YYYY'), kinds: kindsBefore } : null,
-      // The days anything was reviewed on: a habit, counted, never a streak to keep.
+      // The days anything was reviewed on: counted, never a streak to keep.
       reviewDays: (db.prepare("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ? and reviewed_at < ?").get(since, until) as { n: number }).n,
       // For "Your month", card by card: the study side of the month.
       study: period === 'month' ? studyIn(since, until, start) : null

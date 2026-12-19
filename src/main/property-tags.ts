@@ -22,7 +22,7 @@ export const isTagsName = (name: string): boolean => /^#?tags?$/i.test(name.trim
 
 /**
  * Tags as typed into a value: "a, b", "#a #b", or a list of them. Obsidian's nested "a/b" is kept as a-b, since a tag
- * here holds no "/" (the owner's imported notes carry "discipline/habits").
+ * here holds no "/" (the owner's imported notes carry "discipline/focus").
  */
 function tagsFrom(raw: unknown): string[] {
   const words = Array.isArray(raw) ? raw.filter((one): one is string => typeof one === 'string') : typeof raw === 'string' ? raw.split(/[,\s]+/) : []

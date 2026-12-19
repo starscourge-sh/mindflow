@@ -149,7 +149,6 @@ const DAY = "day || 'T99'"
 const ROWS: { table: string; key: string; made: string }[] = [
   { table: 'day_pages', key: 'day', made: 'updated_at' },
   { table: 'journal', key: "day || '|' || question", made: DAY },
-  { table: 'habit_days', key: "day || '|' || habit", made: DAY },
   { table: 'day_moods', key: 'day', made: 'at' },
   { table: 'day_place', key: 'day', made: 'at' },
   { table: 'day_weather', key: 'day', made: 'at' },

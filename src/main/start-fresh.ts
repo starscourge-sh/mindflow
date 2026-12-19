@@ -33,7 +33,7 @@ import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLef
  *   every project archived, under Projects' “Archived”, its tasks with it; done tasks in no project into "From before";
  *   a routine's practice is no longer offered while its task is on hold (practices.ts);
  * Put away whole (each row written to fresh_away with all it held, then taken out of its table, as nothing reads them
- * archived; fresh-goals.ts putRowsAway): the Journal (day pages, its questions' answers, habits ticked, moods, places and
+ * archived; fresh-goals.ts putRowsAway): the Journal (day pages, its questions' answers, moods, places and
  * skies picked, week, month and year pages, week paragraphs, letters to the future), every Calendar event made here and
  * its notes' links, milestones, study sets, reading collections, and the page of every person or source with nothing
  * left in sight. Kept, as it comes from outside: Apple Calendar's events (never stored), the weather fetched, web pages
@@ -222,7 +222,7 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       db.prepare("update nuggets set closed_at = ?, closed_how = 'on ice' where id = ?").run(at, one.id)
       away++
     }
-    // Everything else the person made with no archived state of its own: the Journal (day pages, answers, habits, moods,
+    // Everything else the person made with no archived state of its own: the Journal (day pages, answers, moods,
     // places, skies picked, week, month and year pages, week paragraphs, letters to the future), the Calendar's events and
     // milestones, study sets, reading collections, and the People and Sources pages of names with nothing left in sight.
     // Each row written whole to fresh_away and taken out of its table (fresh-goals.ts putRowsAway).

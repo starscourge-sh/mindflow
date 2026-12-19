@@ -66,7 +66,7 @@ export type Chapter = 'Kept' | 'Read' | 'Days' | 'Time'
 export const CHAPTER: Record<string, Chapter> = {
   lines: 'Kept', thought: 'Kept', idea: 'Kept', back: 'Kept', curious: 'Kept', own: 'Kept', themes: 'Kept', tag: 'Kept', words: 'Kept', pictures: 'Kept',
   reading: 'Read', met: 'Read',
-  weeks: 'Days', journal: 'Days', known: 'Days', learned: 'Days', well: 'Days', habits: 'Days', days: 'Days', moods: 'Days', about: 'Days',
+  weeks: 'Days', journal: 'Days', known: 'Days', learned: 'Days', well: 'Days', days: 'Days', moods: 'Days', about: 'Days',
   hours: 'Time', focus: 'Time', sites: 'Time', plan: 'Time', goals: 'Time'
 }
 /** Each chapter's colour of silk, from the page's own washes; the title page and the last page wear the page's red. */

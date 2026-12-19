@@ -73,8 +73,6 @@ export type WrapBook = {
    * night, oldest first: the person's own lines, quoted as written (journal.ts).
    */
   nights: { well: { day: string; text: string }[]; learned: { day: string; text: string }[] }
-  /** The season's habits ticked in the span, most ticked first: each with the days it was ticked (journal.ts habit_days). */
-  habits: { name: string; days: string[] }[]
   /** What your own journal and tasks show about you over time (work list 9), counted on this Mac; null when turned off or nothing to say. */
   about: AboutYou | null
   /**
@@ -483,7 +481,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     union all select title, attribution from nuggets where tier = 'goal' and binned_at is null and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
     .map((one) => ({ title: withoutTags(one.title ?? '').trim(), by: one.by?.trim() || null })).filter((one) => one.title)
 
-  // Close the day's answers and the habits ticked, read only if their tables are there (journal.ts makes them at start).
+  // Close the day's answers, read only if their table is there (journal.ts makes it at start).
   const table = (name: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
   const answers = table('journal') ? db.prepare('select day, question, answer from journal where day >= ? and day <= ? order by day').all(from, to) as { day: string; question: string; answer: string }[] : []
   // A day in the journal is its page or its answers to Close the day: a night that answered "What went well today?" was
@@ -498,9 +496,6 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     .filter((one) => one.text.length >= 30 && one.text.length <= 180 && new RegExp(`\\b${used[0].word}\\b`, 'i').test(one.text))
     .sort((a, b) => Math.abs(a.text.length - 90) - Math.abs(b.text.length - 90))[0] ?? null : null
   const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
-  const ticks = table('habit_days') ? db.prepare('select day, habit from habit_days where day >= ? and day <= ? order by day').all(from, to) as { day: string; habit: string }[] : []
-  const byHabit = new Map<string, string[]>()
-  for (const one of ticks) (byHabit.get(one.habit) ?? byHabit.set(one.habit, []).get(one.habit)!).push(one.day)
   // How what was kept links together, from the notes' own links; never a private note's.
   const nameOf = (one: { title: string | null; body: string | null }): string => withoutTags((one.title ?? '').trim()).slice(0, 80) || firstLine(plain(parse(one.body))).slice(0, 80)
   const shared = [...notes, ...gemsOnly].filter((one) => !one.private)
@@ -553,7 +548,6 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   return {
     links, again, back, known,
     nights: { well: nightly('well'), learned: nightly('learned') },
-    habits: [...byHabit].map(([name, list]) => ({ name, days: list })).sort((a, b) => b.days.length - a.days.length || a.name.localeCompare(b.name)).slice(0, 6),
     kept: gems.length,
     margins: glosses.length,
     quotes: said.length,

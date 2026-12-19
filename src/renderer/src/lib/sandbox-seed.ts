@@ -3050,7 +3050,7 @@ Brought in from my old Obsidian vault, with the rest of this folder. A little sc
 
 The code block says which file it is in its header, and numbers its lines.
 `, [{ type: 'codeBlock', attrs: { language: 'python', fileName: 'words_per_month.py', lineNumbers: true }, content: [{ type: 'text', text: script }] }])
-  // Brought in plain, then made a page in the book's own way: the two oldest descriptions of the habit copied out with
+  // Brought in plain, then made a page in the book's own way: the two oldest descriptions of the practice copied out with
   // where they are from in the margin (Seneca in Gummere's English, 1920; Leonardo in Richter's, 1883: both checked), and
   // what I make of them in my hand.
   const commonplace = await newPage()

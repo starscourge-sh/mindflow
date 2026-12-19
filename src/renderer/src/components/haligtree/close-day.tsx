@@ -1,7 +1,6 @@
 import { JournalQuestions } from './journal'
 import { eveningAt } from '@/lib/sun'
 import { useReading } from '@/lib/reads-in'
-import { HabitTicks } from './habits'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useMinute } from '@/lib/clock'
@@ -33,7 +32,7 @@ import twilightUrl from '@/assets/scenery/twilight-wilderness.webp'
  * italic serif on the left and its substance on the right: what got done; each task still open sent to Tomorrow,
  * Next week or the Bin (T, N, B or D, or on pointing); anything on your mind for tomorrow, a task a line
  * (tomorrow-lines.tsx); tomorrow's first task, the frog, which leads Today and the morning's report; one line for
- * today's page; the night's two questions; the season's habits. It ends signed: a closing line kept on the day's
+ * today's page; the night's two questions. It ends signed: a closing line kept on the day's
  * page, and the light dims. Offered on Home once an evening after the hour Settings gives, and from ⌘K any time.
  */
 
@@ -120,7 +119,7 @@ const SENT: Record<Choice, string> = { tomorrow: 'To tomorrow', move: 'To next w
 
 /**
  * The page's night: its own dark whatever the app's theme, so it never reads as Home's brief (item 305). Set as the
- * app's own colour names, so every part drawn inside (buttons, keys, the habits, the lines) takes it on.
+ * app's own colour names, so every part drawn inside (buttons, keys, the lines) takes it on.
  */
 const NIGHT = {
   '--background': 'oklch(0.165 0.008 265)',
@@ -553,9 +552,6 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
 
           {/* The night's two questions, kept by day for the year's look back in Stats. */}
           <JournalQuestions day={today} heading={NAME} className={`${PART} *:mt-0 [&>h3]:[font-family:var(--mf-display)]`} />
-
-          {/* This season's habits, a tick each: kept beside the day's own words, so a gap keeps its reason. */}
-          <HabitTicks day={today} heading={NAME} className={`${PART} *:mt-0 [&_h3]:[font-family:var(--mf-display)]`} />
 
         </div>
 

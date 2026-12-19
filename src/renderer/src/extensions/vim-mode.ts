@@ -2547,7 +2547,7 @@ export const VimMode = Extension.create<VimModeOptions>({
                 editor.commands.setWholeWord(false)
                 return true
               }
-              // Resting in normal mode, Escape stays in the note, as in vim and Obsidian's Vim mode: pressed again by habit,
+              // Resting in normal mode, Escape stays in the note, as in vim and Obsidian's Vim mode: pressed again without thinking,
               // it left the note, and the next vim keys went to the page (the lead's ruling, 18 Nov). With Vim off,
               // Escape still steps out a layer at a time. A field that is left with Escape (a folder's words, marked
               // data-vim-esc-out) is let go of there: the note's rule kept its Esc, and "Add words" never closed.

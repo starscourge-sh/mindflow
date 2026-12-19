@@ -111,7 +111,7 @@ const USE_DOES: Record<Use, string> = {
   life: 'A recipe, a plan, a line from a film: one key from any app, and it is kept and findable.'
 }
 const USE_SAID: Record<Use, string> = { study: 'studying', work: 'work', writing: 'writing and reading', life: 'everyday life' }
-/** For someone coming from each tool: one habit that carries over. Advice, not something set up, so it is shown apart from the ticks. */
+/** For someone coming from each tool: one way of working that carries over. Advice, not something set up, so it is shown apart from the ticks. */
 const FROM_SAID: Record<string, string> = {
   Anki: 'Cards still wait longer each time you remember them, and each one keeps the note it came from.',
   Obsidian: 'Type [[ or @ to link notes, and “Map” draws every note and its links.',
@@ -315,7 +315,7 @@ export const QUESTIONS: Question[] = ['mind', 'use', 'from', 'tag', 'goal']
 const ASKED: Record<Question, { title: string; line: (setup: Setup) => string }> = {
   mind: { title: 'What’s on your mind?', line: () => 'It becomes your first note. Old notes can come over at the end.' },
   use: { title: `What is ${APP_NAME} for, mostly?`, line: () => 'Pick the one that fits best, or none.' },
-  from: { title: 'What did you use before?', line: () => 'Any that apply. Each brings a habit that carries over.' },
+  from: { title: 'What did you use before?', line: () => 'Any that apply. Each brings a way of working that carries over.' },
   tag: { title: 'Your first tag.', line: (setup) => (setup.use === 'study' ? 'One word for a course, to gather its notes and count down to its exam.' : 'One word to gather the notes of a project, a book or a subject.') },
   goal: { title: 'A goal, if you have one.', line: () => 'It counts down on your desktop, so it stays in sight.' }
 }
@@ -323,7 +323,7 @@ export const askedOf = (q: Question, setup: Setup): { title: string; line: strin
 
 /**
  * One question of About you, as Name it is set: its answer under the step's words (`answer`), and beside them the one
- * thing it makes (`side`): your note in the Inbox, what Haligtree will do for what it is for, the habit that carries
+ * thing it makes (`side`): your note in the Inbox, what Haligtree will do for what it is for, the way of working that carries
  * over, the tag on a note, the goal's card on the desktop. Before anything is answered the side shows an example,
  * lighter and said to be one. Return in a field keeps it and goes on (`onNext`), as on Name it.
  */
@@ -430,7 +430,7 @@ export function useYouQuestion({ q, setup, onChange, still, onNext }: { q: Quest
   const side: Record<Question, ReactNode> = {
     mind: <Slip head="Inbox · just now" said={mind.trim() || 'Call the dentist before Friday'} example={!mind.trim()} caption="It waits in your Inbox, with everything you catch later." still={still} />,
     use: <Slip head={`For ${USE_SAID[setup.use ?? 'study']}`} said={USE_DOES[setup.use ?? 'study']} example={!setup.use} caption="What it will do for you, from the first day." still={still} />,
-    from: <Slip head={`From ${lastFrom ?? 'Obsidian'}`} said={<TipLine line={tipsOf({ ...setup, from: [lastFrom ?? 'Obsidian'] })[0]?.line ?? ''} />} example={!lastFrom} caption="A habit that carries over." still={still} />,
+    from: <Slip head={`From ${lastFrom ?? 'Obsidian'}`} said={<TipLine line={tipsOf({ ...setup, from: [lastFrom ?? 'Obsidian'] })[0]?.line ?? ''} />} example={!lastFrom} caption="A way of working that carries over." still={still} />,
     tag: <Slip head="A note, tagged" said={<>Chapter notes, and the questions they raised <span className="text-[color-mix(in_oklab,var(--primary)_80%,var(--foreground))]">#{tagShown || picks[0]}</span></>} example={!tagShown} caption="Add it to anything you catch. Tags are easy to rename or drop later." still={still} />,
     goal: <GoalOnDesk title={shownGoal || example} example={!shownGoal && !!example} by={goalDay(setup)} still={still} />
   }

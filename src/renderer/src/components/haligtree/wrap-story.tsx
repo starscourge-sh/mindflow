@@ -50,7 +50,7 @@ import { Cover, COVER_SHARE, IssueStamp, Piled, PileLine, PrintPile, usePrint, t
 import { TicketChip, Tickets, type TicketFigure } from './digest-tickets'
 import { MonthOfWeeks, YearOfMonths } from './digest-gathered'
 import { Planner, type PlannerDay } from './digest-planner'
-import { Art, DAY_SMALL, DayMark, freshPaintings, Struck, HabitDots, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
+import { Art, DAY_SMALL, DayMark, freshPaintings, Struck, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
 
 /**
  * A week, a month or a year, wrapped: a short run of cream pages, one thing each, turning like a trailer. The lines
@@ -190,7 +190,7 @@ const FIGURES_IN = 0.3
  * object set down and postmarked, stubs slid in, spines risen, the timeline drawn, tags hung, the film slid a frame,
  * the torn days lifted, the closing stamps laid; a count rolling up. The rest have none.
  */
-const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set', goals: 'set', moods: 'set', about: 'set', well: 'set', intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', learned: 'set', habits: 'roll', days: 'roll', figures: 'roll', words: 'set', hours: 'roll', focus: 'roll', sites: 'roll', plan: 'roll' }
+const ACCENT_OF: Partial<Record<Kind, 'stamp' | 'roll' | 'set'>> = { tag: 'set', goals: 'set', moods: 'set', about: 'set', well: 'set', intro: 'stamp', lines: 'set', reading: 'set', met: 'set', themes: 'set', pictures: 'set', journal: 'set', learned: 'set', days: 'roll', figures: 'roll', words: 'set', hours: 'roll', focus: 'roll', sites: 'roll', plan: 'roll' }
 
 /**
  * The type system. Four roles, each one face (wrap-look.ts TYPE), each stepped by rank in size and never in a second
@@ -431,16 +431,16 @@ function picturesOf(pictures: Picture[]): Promise<Picture[]> {
   return found
 }
 
-type Kind = 'quiet' | 'intro' | 'weeks' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'habits' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'drafts' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
+type Kind = 'quiet' | 'intro' | 'weeks' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'drafts' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
 /** Each page's name: for the counter, the running head and screen readers. */
 /** The word down each page's margin, as a notebook's section tab. */
 const TAB: Record<Kind, string> = {
   quiet: 'Quiet', intro: 'Title', weeks: 'Weeks', lines: 'Lines', thought: 'Margins', own: 'Yours', reading: 'Read', met: 'People', themes: 'Themes', tag: 'Tag', words: 'Words', pictures: 'Seen',
-  journal: 'Journal', learned: 'Learned', habits: 'Habits', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', drafts: 'Week', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
+  journal: 'Journal', learned: 'Learned', days: 'Days', moods: 'Moods', about: 'You', hours: 'Hours', well: 'Well', drafts: 'Week', focus: 'Focus', sites: 'Sites', plan: 'Plan', goals: 'Goals', figures: 'Figures', next: 'Next', letter: 'Post', idea: 'Again', back: 'Back', known: 'Known', curious: 'Curious',
 }
 const LABEL: Record<Kind, string> = {
   quiet: 'Not much yet', intro: 'Title page', weeks: 'The weeks you kept', lines: 'Lines worth keeping', thought: 'A thought of yours', own: 'In your own words', reading: 'What you read from', met: 'People and sources', tag: 'Your tag',
-  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', habits: 'Your habits', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
+  themes: 'Index of themes', words: 'The words you used most', pictures: 'What you saw', journal: 'The journal', learned: 'What you learned', days: 'The days you wrote', moods: 'How the days felt', about: 'What you keep returning to',
   hours: 'When ideas came', well: 'What went well', drafts: 'A draft summary', focus: 'Focus', sites: 'Sites kept off', plan: 'Planned and did', goals: 'Your goals', figures: 'In figures', next: 'What comes next', letter: 'A note to future you', idea: 'The idea you kept having', back: 'The note that came back most', known: 'Things you still know', curious: 'Your kind of curious'
 }
 /**
@@ -456,14 +456,14 @@ const MOST = 17
 const ORDER: Kind[] = ['intro', 'weeks',
   'lines', 'thought', 'idea', 'own', 'themes', 'tag', 'back', 'curious', 'words', 'pictures',
   'reading', 'met',
-  'journal', 'well', 'drafts', 'learned', 'known', 'habits', 'days', 'moods', 'about',
+  'journal', 'well', 'drafts', 'learned', 'known', 'days', 'moods', 'about',
   'hours', 'focus', 'sites', 'plan', 'goals',
   // The ticket of the whole span ("In figures"), the one to keep and download, is the last page, after the asks for next
   // time (the owner, 17 Dec: "the ticket takes its last page"; then "at no point did i notice the page what has a ticket
   // ui summarising the whole week and dowloadable"): before them it sat two pages from the end, behind "Finish".
   'next', 'letter', 'figures']
 /** Which pages are kept when there are too many: what you kept and wrote first (your own nightly answers among it), focus and plans last. */
-const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'drafts', 'learned', 'habits', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
+const WORTH: Kind[] = ['goals', 'lines', 'own', 'thought', 'journal', 'well', 'drafts', 'learned', 'reading', 'met', 'themes', 'tag', 'idea', 'back', 'known', 'curious', 'days', 'moods', 'about', 'words', 'pictures', 'hours', 'focus', 'sites', 'plan']
 
 const kindsOf = (f: Facts): Kind[] => {
   // A thin span is one quiet page, then its ticket with only the figures it has (the 18 Dec board, day one: the first
@@ -486,7 +486,6 @@ const kindsOf = (f: Facts): Kind[] => {
     // Close the day's answers and the week pages' own lines (the owner, 27 Nov: "a bunch of stuff available in the
     // journal pages ... that we could possibly pull insights from"): a page each only with something in it.
     learned: b.nights.learned.length + f.learned.length > 0,
-    habits: b.habits.length > 0,
     days: b.wroteOn.length >= 2,
     // Only once there are enough days with a mood to say anything over time (main/day-moods.ts PATTERNS_FROM).
     moods: !!f.moods?.patterns && (f.moods.patterns.lines.length > 0 || f.moods.days.length >= 3),
@@ -2292,34 +2291,6 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         b: rest.length ? <Ruled at={accent} lines={rest} /> : undefined
       })
     }
-    case 'habits': {
-      // The season's habits as ticked at the day's close (Settings › Habits this season), never a score: how many days
-      // each was ticked, its longest run with its dates, and the dots of every day so each figure can be checked.
-      const [top] = b.habits
-      const runs = b.habits.map((one) => ({ ...one, run: longestRun(one.days) }))
-      return sheet({
-        a: <>
-          <Heading lead title={<>“{cut(top.name, 40)}”, on {num(top.days.length)} of {plural(f.days, 'day')}</>}
-            note="Ticked at the day's close. Not a streak to keep: just how it went." />
-          <ul data-wrap-habit-runs className="m-0 my-auto list-none space-y-[0.9em] p-0">
-            {runs.slice(0, 4).map((one) => (
-              <li key={one.name}>
-                <Label>{cut(one.name, 40)}</Label>
-                <p className="m-0 mt-[0.2em] text-pretty" style={ROLE.body}>
-                  {plural(one.days.length, 'day')}{one.run.n >= 2 ? <>; the longest run {num(one.run.n)} days, {dayFull(one.run.from)} to {dayFull(one.run.to)}</> : <>, first on {dayFull(one.days[0])}</>}.
-                </p>
-              </li>
-            ))}
-          </ul>
-        </>,
-        b: <div data-wrap-habits className="my-auto">
-          <MonoCard at={accent} hero={num(top.days.length)} unit={`days “${cut(top.name, 28)}” was ticked`}
-            chips={[plural(b.habits.length, 'habit'), `${plural(f.days, 'day')} so far`.replace(' so far', f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? ' so far' : '')]}>
-            <HabitDots habits={b.habits.slice(0, 5)} from={f.from} to={f.to} of={f.days} at={accent} />
-          </MonoCard>
-        </div>
-      })
-    }
     case 'weeks':
       return sheet({ ratio: '1fr', a: <><Heading title={`${f.name}, as you kept it`} /><MonthOfWeeks from={f.from} /></> })
     case 'days': {
@@ -2792,19 +2763,6 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
 
 /** At most `most` of a list, spread evenly from its first to its last, in order: a month of answers read across, never only its first week. */
 const spreadOut = <T,>(list: T[], most: number): T[] => (list.length <= most ? list : Array.from({ length: most }, (_, i) => list[Math.round((i * (list.length - 1)) / (most - 1))]))
-
-/** The longest run of days in a row in `days` (day keys, oldest first), and where it began and ended. */
-const longestRun = (days: string[]): { n: number; from: string; to: string } => {
-  let best = { n: 0, from: '', to: '' }
-  let n = 0
-  let from = ''
-  days.forEach((day, i) => {
-    n = i && dayjs(day).diff(dayjs(days[i - 1]), 'day') === 1 ? n + 1 : 1
-    if (n === 1) from = day
-    if (n > best.n) best = { n, from, to: day }
-  })
-  return best
-}
 
 /**
  * Lines of yours on a ruled leaf, numbered in the margin as a list in a notebook is, each written on as the page lands;

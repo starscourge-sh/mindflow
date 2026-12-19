@@ -26,7 +26,7 @@ import { still } from '@/lib/motion'
  * first time it is seen, it rocks a little, to show it turns. Large, a faint
  * stream of light runs round it toward the notch (dial-particles.tsx).
  */
-// The rock is shown once a session: a hint, not a habit.
+// The rock is shown once a session: a hint, not a nag.
 
 /** The event the welcome sends the dial to turn it one detent for you (`turnDial`): a glide, not a key's jump. */
 const DIAL_TURN = 'haligtree:dial-turn'

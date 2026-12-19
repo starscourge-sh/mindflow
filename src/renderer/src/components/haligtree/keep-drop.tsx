@@ -8,9 +8,9 @@ import { num } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 
 /**
- * Keep or drop: in the periodic review, each habit (a routine) and each goal
- * asked once, at its own cadence. Habits kept every day come up in the week's
- * review; slower habits and goals in the month's, so nothing is asked twice.
+ * Keep or drop: in the periodic review, each routine and each goal
+ * asked once, at its own cadence. Routines kept every day come up in the week's
+ * review; slower routines and goals in the month's, so nothing is asked twice.
  * Past seven active ones, a soft line says so; nothing is
  * stopped. Drop sends a routine to the Bin and lets a goal go, each with Undo.
  */
@@ -27,7 +27,7 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
         ...goals.map((goal) => ({ id: goal.id, name: goal.title, how: 'a goal', type: 'goal' as const }))
       ]
   const active = routines.length + goals.length
-  // Past seven habits and goals at once, the page says so softly: one number, no setting (cut list #53).
+  // Past seven routines and goals at once, the page says so softly: one number, no setting (cut list #53).
   const cap = 7
   const over = overCap(active, cap)
   const kept = new Set<string>(JSON.parse(page?.fields.kept ?? '[]') as string[])
@@ -51,9 +51,9 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
   }
   return (
     <section data-keep-drop={scale} className="mt-8">
-      <SectionHead chip="Habits" title="Keep or drop" className="mb-2" />
+      <SectionHead chip="Routines" title="Keep or drop" className="mb-2" />
       <p className="mb-2 text-body text-foreground/85">
-        {scale === 'week' ? 'Your daily habits, once a week: still worth it?' : 'Your weekly and monthly habits, and your goals: still worth it?'}
+        {scale === 'week' ? 'Your daily routines, once a week: still worth it?' : 'Your weekly and monthly routines, and your goals: still worth it?'}
         {scale === 'month' && daily.length > 0 && ` The ${num(daily.length)} daily ${daily.length === 1 ? 'one is' : 'ones are'} asked in the week's review instead.`}
       </p>
       {over > 0 && (

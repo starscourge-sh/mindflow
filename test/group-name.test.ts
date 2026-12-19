@@ -47,6 +47,6 @@ test('what the model says becomes a name only if it is one', () => {
 })
 
 test('nothing shared and no model: the main word of each note (the owner\'s "Group 3", 17 Nov)', () => {
-  assert.equal(namesOf(['On ambition and failure', 'On habits and addiction']), 'Ambition and Habits')
+  assert.equal(namesOf(['On ambition and failure', 'On memory and forgetting']), 'Ambition and Memory')
   assert.equal(namesOf(['Row one', 'Row two']), null)
 })

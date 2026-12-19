@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
  * What ⌘K remembers of what you pick in it (Raycast's and Alfred's way): each pick of a note, gem, page, task or action,
  * with the words typed before it. Read two ways:
  *   `used`: how much each thing is picked, every pick counting less as it ages (half as much after 14 days), so what you
- *           reach for this week leads, and last month's habit fades;
+ *           reach for this week leads, and what you reached for last month fades;
  *   `learned`: what was picked after typing these words (or longer words starting with them), so "ke" brings back the
  *           thing you went to after "ke" before.
  * Kept in the book (one per book), read by main for the actions and by the reading thread for the notes it finds.

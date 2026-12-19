@@ -3,7 +3,7 @@ import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type 
 import { EASE, still } from '@/lib/motion'
 import { pageTurn, paper as paperSound, stamp as stampSound } from '@/lib/sound'
 import { barsOf } from '@/lib/share-card'
-import { dayjs, num } from '../../../../main/dates'
+import { num } from '../../../../main/dates'
 import { barCount, hourName, hourTicks, tickAlign } from '@/lib/hour-chart'
 import { TYPE } from './wrap-look'
 import { RollText } from './wrap-art'
@@ -531,46 +531,6 @@ export function HourDots({ hours, hour, at }: { hours: number[]; hour: number; a
       <div data-hour-axis className="mt-[0.4em] grid border-t pt-[0.4em]" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))', ...caps('max(0.55em, var(--wp-floor, 0px))', { color: MONO.grey, letterSpacing: '0.06em' }), borderColor: MONO.dim }}>
         {hourTicks(hour).map((h) => <span key={h} data-hour-tick={h} className="whitespace-nowrap" style={{ gridColumn: `${h + 1}`, gridRow: 1, justifySelf: tickAlign(h), color: h === hour ? MONO.lit : undefined }}>{hourName(h)}</span>)}
       </div>
-    </div>
-  )
-}
-
-/**
- * The season's habits as Mono Charts' dot matrix (the hours card the owner kept, "ok"): one row a habit, one dot a day
- * of the span, white where it was ticked at the day's close; a year is one dot a week, brighter the more of its days
- * were ticked. Each row ends with its count, so the dots and the figure always say the same thing.
- */
-export function HabitDots({ habits, from, to, of, at }: { habits: { name: string; days: string[] }[]; from: string; to: string; /** Days of the span so far, which each count is out of. */ of: number; at?: number }): React.JSX.Element {
-  const span = Math.max(1, dayjs(to).diff(dayjs(from), 'day') + 1)
-  const weeks = span > 62
-  const cells = weeks ? Math.ceil(span / 7) : span
-  return (
-    <div data-series-habits className="space-y-[0.8em]">
-      {habits.map((habit, row) => {
-        const ticked = new Set(habit.days)
-        const fill = Array.from({ length: cells }, (_, i) => {
-          if (!weeks) return ticked.has(dayjs(from).add(i, 'day').format('YYYY-MM-DD')) ? 1 : 0
-          let n = 0
-          for (let d = 0; d < 7; d++) n += ticked.has(dayjs(from).add(i * 7 + d, 'day').format('YYYY-MM-DD')) ? 1 : 0
-          return n / 7
-        })
-        return (
-          <div key={habit.name}>
-            <div className="mb-[0.35em] flex items-baseline justify-between gap-[1em]" style={{ fontFamily: TYPE.label }}>
-              <span className="min-w-0 truncate text-[0.95em]" style={{ color: MONO.ink, fontFamily: TYPE.serif }}>{habit.name}</span>
-              <span className="shrink-0 tabular-nums" style={caps('0.62em', { color: MONO.grey })}>{num(habit.days.length)} of {num(of)} days</span>
-            </div>
-            {/* A year's weeks on one line, as a month's days are: at 31 to a row its 53 weeks broke over two rows that read as two habits. */}
-            <div className="grid gap-[0.16em]" style={{ gridTemplateColumns: `repeat(${weeks ? cells : Math.min(cells, 31)}, minmax(0, 1fr))` }}>
-              {fill.map((n, i) => (
-                <motion.span key={i} className="aspect-square w-full max-w-[0.55em] rounded-full" style={{ background: n ? (weeks ? `color-mix(in srgb, var(--wp-ink) ${Math.round(30 + 70 * n)}%, transparent)` : MONO.ink) : MONO.dim }}
-                  initial={n && at !== undefined && !still() ? { opacity: 0.25 } : false} animate={{ opacity: 1 }}
-                  transition={{ duration: 0.25, ease: EASE, delay: (at ?? 0) + row * 0.12 + i * 0.012 }} />
-              ))}
-            </div>
-          </div>
-        )
-      })}
     </div>
   )
 }
