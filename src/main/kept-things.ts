@@ -135,6 +135,60 @@ export function passagesFolder(db: DatabaseSync, at = new Date().toISOString()):
   return id
 }
 
+/** What a card put away with its note says it is (`archived_was`), so only those come back with it. */
+export const WITH_NOTE = '{"with":"note"}'
+/**
+ * A note's own cards (a remembered term's, "Make a card", a gem that was asked) go away and come back with it: binned
+ * or archived, its cards leave Review; back, they are back. One place, every writer (the Bin, Start fresh, an Undo).
+ */
+export function keptTriggers(db: DatabaseSync): void {
+  const away = "(new.status = 'discarded' or new.archived_at is not null)"
+  const was = "(old.status = 'discarded' or old.archived_at is not null)"
+  db.exec(`create trigger if not exists note_cards_away after update of status, archived_at on captures when ${away} and not ${was}
+    begin update nuggets set archived_at = coalesce(new.archived_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), archived_was = '${WITH_NOTE}'
+      where tier = 'card' and capture_id = new.id and archived_at is null; end;
+    create trigger if not exists note_cards_back after update of status, archived_at on captures when ${was} and not ${away}
+    begin update nuggets set archived_at = null, archived_was = null where tier = 'card' and capture_id = new.id and archived_was = '${WITH_NOTE}'; end;`)
+}
+
+/** A term's term and meaning, out of its words: its first line (before a dash or colon on it), and what follows. */
+export function termOf(body: string | null | undefined): { term: string; meaning: string } {
+  const [first = '', ...rest] = plainOf(body).trim().split('\n')
+  const split = /^(.+?)\s+[-—–:]\s+(.+)$/.exec(first) ?? /^(.+?):\s*(.+)$/.exec(first)
+  return { term: (split?.[1] ?? first).trim(), meaning: [split?.[2] ?? '', ...rest].map((one) => one.trim()).filter(Boolean).join('\n') }
+}
+
+/**
+ * A marked term's card (the plan: "a term's card asks the first line and answers with the body"): made from the note
+ * and kept in step with it on every save, as a note's "question :: answer" line keeps its card (line-cards.ts). A
+ * term no longer marked, or with no meaning, keeps a card it was reviewed on (its history) and loses one never asked.
+ * Gives back the card's id, or null.
+ */
+export function termCard(db: DatabaseSync, id: string, at = new Date().toISOString()): string | null {
+  const note = db.prepare('select kind, body, private, remembered_at as marked, status from captures where id = ?').get(id) as
+    { kind: string; body: string | null; private: number; marked: string | null; status: string } | undefined
+  const card = db.prepare("select id, prompt, body, private, state from nuggets where tier = 'card' and capture_id = ? and line_of is null order by created_at, rowid limit 1").get(id) as
+    { id: string; prompt: string | null; body: string | null; private: number; state: string | null } | undefined
+  const { term, meaning } = termOf(note?.body)
+  // A card asked in your own words ("Make a card", or one a gem had) is yours: never written over or taken away here.
+  if (card && !/^What does “.*” mean\?$/s.test(card.prompt ?? '')) return card.id
+  if (!note || note.kind !== 'word' || !note.marked || note.status === 'discarded' || !term || !meaning) {
+    if (card && !card.state) db.prepare('delete from nuggets where id = ?').run(card.id)
+    return card?.state ? card.id : null
+  }
+  const prompt = `What does “${term}” mean?`
+  const answer = JSON.stringify(meaning)
+  if (card) {
+    if (card.prompt !== prompt || card.body !== answer || card.private !== note.private)
+      db.prepare('update nuggets set prompt = ?, body = ?, title = ?, private = ?, updated_at = ? where id = ?').run(prompt, answer, term, note.private, at, card.id)
+    return card.id
+  }
+  const made = randomUUID()
+  db.prepare(`insert into nuggets (id, tier, kind, title, body, prompt, capture_id, origins, private, created_at, updated_at)
+    values (?, 'card', 'note', ?, ?, ?, ?, ?, ?, ?, ?)`).run(made, term, answer, prompt, id, JSON.stringify([id]), note.private, at, at)
+  return made
+}
+
 /** Every place a note's words are kept, where a link to a gem or a question may be written. */
 const WORDS: [table: string, column: string][] = [
   ['captures', 'body'], ['captures', 'original_body'], ['nuggets', 'body'], ['nuggets', 'prompt'], ['versions', 'body'],
@@ -246,7 +300,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       pinned_at, remind_at, attribution, medium, exited_at, surfacing_weight, origin_id, kind_was, archived_at, archived_was, fields, aliases, binned_was,
       window_title, page_url, folder_id, last_visited_at, origins, written_from, source_at, revisions, starred_at, remembered_at, mode, passage, closed_at,
       closed_how, answer, question_pinned_at, superseded_by, context, why, kept_at, gem_group_id, gem_group_order)
-      values (?, (select coalesce(max(number), 0) + 1 from captures), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      values (?, (select coalesce(max(number), 0) + 1 from captures), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     const str = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value))
     const groupOf = (gem: Gem): string | null => str(gem.group_id) ?? (gem.folder_id && gemFolders.has(String(gem.folder_id)) ? String(gem.folder_id) : null)
     const writingFolder = (gem: Gem): string | null => (gem.folder_id && !gemFolders.has(String(gem.folder_id)) ? String(gem.folder_id) : null)
@@ -332,6 +386,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
           .run(card, String(gem.title ?? ''), gem.body ?? 'null', String(gem.prompt), str(gem.state), str(gem.due_at), Number(gem.suspended ?? 0),
             Number(gem.edited_since_review ?? 0), str(gem.line_of), str(gem.deck), Number(gem.held ?? 0), Number(gem.private ?? 0), str(gem.attribution),
             str(gem.medium), note, JSON.stringify([note]), String(gem.created_at), str(gem.updated_at), binned ? String(gem.binned_at) : str(gem.archived_at))
+        if (binned || gem.archived_at) db.prepare('update nuggets set archived_was = ? where id = ?').run(WITH_NOTE, card)
         if (tables.has('review_log')) db.prepare('update review_log set item_id = ? where item_id = ?').run(card, gem.id)
         cards[gem.id] = card
       }
@@ -407,6 +462,14 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       meanings++
     }
 
+    // A note's one "last seen" is `surfaced_at` (the Feed's and the hints'): a gem's last visit carried over is folded in.
+    db.prepare("update captures set surfaced_at = last_visited_at where last_visited_at > coalesce(surfaced_at, '')").run()
+
+    // A remembered term asks its term and answers with its meaning, from its words (its card made or put in step).
+    const beforeTerms = count(db, 'select count(*) as n from nuggets')
+    for (const row of db.prepare("select id from captures where kind = 'word' and remembered_at is not null").all() as { id: string }[]) termCard(db, row.id, at)
+    const termCards = count(db, 'select count(*) as n from nuggets') - beforeTerms
+
     // Gem folders are Gems' own groups now; a group of the Gems list stays one.
     if (gemFolders.size) db.exec(`update note_groups set folder = 0, list = 'nugget' where list = 'folders' and side = 'gems'`)
     const groups = has('note_groups', 'list') ? count(db, "select count(*) as n from note_groups where list = 'nugget'") : 0
@@ -426,9 +489,9 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
     const cardCount = Object.keys(cards).length
     const marked = count(db, `select count(*) as n from captures where ${remembered()}`)
     const gemCount = gems.filter((one) => one.tier === 'nugget').length
-    if (after.captures !== before.captures + made.length + passageNote || after.nuggets !== before.nuggets - gems.length + cardCount
+    if (after.captures !== before.captures + made.length + passageNote || after.nuggets !== before.nuggets - gems.length + cardCount + termCards
       || after.reviews !== before.reviews || after.hints !== before.hints || after.versions !== before.versions + olderWords || marked !== markedBefore + gemCount)
-      throw new Error(`The counts did not add up: notes ${before.captures} + ${made.length} + ${passageNote} = ${after.captures}, rows of nuggets ${before.nuggets} - ${gems.length} + ${cardCount} = ${after.nuggets}, `
+      throw new Error(`The counts did not add up: notes ${before.captures} + ${made.length} + ${passageNote} = ${after.captures}, rows of nuggets ${before.nuggets} - ${gems.length} + ${cardCount} + ${termCards} = ${after.nuggets}, `
         + `reviews ${before.reviews} = ${after.reviews}, hints ${before.hints} = ${after.hints}, versions ${before.versions} + ${olderWords} = ${after.versions}, marked ${markedBefore} + ${gemCount} = ${marked}`)
 
     const done: KeptThings = { at, moved: Object.fromEntries(moved), made, cards, passages, questions, merged, groups, meanings, backup }

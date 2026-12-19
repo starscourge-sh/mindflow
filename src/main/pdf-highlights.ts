@@ -79,6 +79,8 @@ export function registerPdfHighlights(): void {
   // A mark's colour (none is the book's own) and a note written on it.
   // An EPUB's mark is found by its CFI, the place in the book's own files (`page` is then its chapter, `start` where in it).
   for (const name of ['color', 'note', 'cfi']) if (!columns.includes(name)) db.exec(`alter table pdf_highlights add column ${name} text`)
+  // A passage deleted for good takes its mark off the book it came from (kept things, 19 Dec): one place, every way of deleting.
+  db.exec('create trigger if not exists passage_mark_gone after delete on captures begin delete from pdf_highlights where gem_id = old.id; end')
   // How often it comes back in the Feed, as a note's surfacing_weight: a heart raises it, "Less of this" lowers it.
   if (!columns.includes('surfacing_weight')) db.exec('alter table pdf_highlights add column surfacing_weight real not null default 1')
   ipcMain.handle('haligtree:pdf:highlights', (_event, src: unknown) =>

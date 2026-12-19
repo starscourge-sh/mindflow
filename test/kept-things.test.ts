@@ -173,6 +173,7 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.deepEqual([asked.tier, asked.capture_id, asked.prompt, asked.state, asked.due_at, asked.origins],
       ['card', 'c-word', 'What does “Petrichor” mean?', '{"s":1}', '2026-12-30T00:00:00.000Z', '["c-word"]'])
     assert.equal(n(db, "select count(*) as n from review_log where item_id = 'card-1'"), 2)
+    assert.equal(asked.body, '"The smell of rain on dry earth."', "a term's card answers with its meaning, the term's body under it")
 
     // Made in Gems, and binned: notes of their own, marked; the binned one in the Bin.
     assert.deepEqual([note('g-alone').status, !!note('g-alone').remembered_at, note('g-alone').folder_id], ['filed', true, null])

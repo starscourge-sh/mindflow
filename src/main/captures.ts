@@ -34,7 +34,7 @@ import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
-import { KEPT_COLUMNS, passagesFolder } from './kept-things'
+import { KEPT_COLUMNS, keptTriggers, passagesFolder, termCard } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -173,6 +173,8 @@ export const bookOpen = (): boolean => !!db?.isOpen
  * editor still owed for its words before is owed no more, so one sent as that editor goes never lands over the join.
  */
 export let owedNoMore: (id: string) => void = () => undefined
+/** A note's one save (`captures:save`), for a save that reaches a note by another way: a gem's editor (haligtree.ts `item:save`). */
+export let saveNote: (sender: Electron.WebContents | null, id: string, raw: unknown) => SaveResult = () => ({ was: undefined, refused: true })
 /**
  * Shut the database cleanly as this run ends: its log (-wal) folded back into
  * the file and gone, so a copy of the file alone is whole. Safe to call twice.
@@ -202,7 +204,7 @@ export function shutDatabase(): void {
  * six; a bit and a book are tags now (#bit, #book), an excerpt a long quote, a
  * decision, an experiment and a Check back a note with a reminder that asks (properties.ts), a goal made from Goals.
  */
-export const KINDS = ['note', 'todo', 'quote', 'word', 'link'] as const
+export const KINDS = ['note', 'todo', 'quote', 'word', 'link', 'passage', 'question'] as const
 const makePatch = () => z.object({
   // A title past 500 letters is cut at a word: the words are all in the body.
   title: z.string().transform((title) => fittedTitle(title) ?? title).optional(),
@@ -490,6 +492,7 @@ export function registerCaptures(): void {
   }
   db.exec('create index if not exists captures_by_group on captures(group_id, group_order)')
   db.exec('create index if not exists captures_remembered on captures(remembered_at) where remembered_at is not null')
+  keptTriggers(db)
   // A note's words written in as bytes rather than text (a script's write, 28 Nov) read back as bytes, and every page
   // that reads them (Wrapped's recap) failed on them: kept as the text they are.
   db.exec("update captures set body = cast(body as text) where typeof(body) = 'blob'")
@@ -768,6 +771,7 @@ export function registerCaptures(): void {
     quietly(() => unmark.run(id))
   }
   owedNoMore = settled
+  saveNote = (sender, id, raw) => saveOne(sender as Electron.WebContents, id, raw, true)
   quietly(() => db.exec('delete from copies_owed where id not in (select id from captures)'))
   for (const row of db.prepare('select o.id, c.number from copies_owed o join captures c on c.id = o.id').all() as { id: string; number: number }[]) {
     owed.set(row.id, { number: row.number, copy: ++copies })
@@ -871,6 +875,8 @@ export function registerCaptures(): void {
     // Its "question :: answer" lines kept as review cards: after this has answered for an editor's words.
     if (landed && patch.words) lineCardsSoon('captures', key)
     else if (landed) syncLineCards(`capture:${key}`, patch.body, (db.prepare('select private from captures where id = ?').get(key) as { private: number }).private)
+    // A remembered term's card asks its first line and answers with the rest (kept-things.ts): in step with its words, its kind and the Bin.
+    if ((landed || patch.kind !== undefined || patch.status !== undefined) && db.prepare("select 1 from captures where id = ? and remembered_at is not null and (kind = 'word' or ?)").get(key, patch.kind !== undefined ? 1 : 0)) termCard(db, key)
     // The Markdown copy. It comes with an ordinary note's words. A long note's editor sends it after them, under
     // the number its save was answered with, and it is taken only while those are still the last words saved;
     // a document saved without one (a sticky's tick) is turned into it here.
