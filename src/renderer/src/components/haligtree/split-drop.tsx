@@ -20,7 +20,6 @@ import { goneAtOnce } from '@/lib/fly-home'
 import { toWriting } from '@/lib/capture-links'
 import { CarriedCard, GRIP_IN, SEE, swallowClick, swallowRelease, titleOf } from './carry'
 import type { Held } from '@/components/paper-crumple-flight'
-import { rowPaper } from '@/lib/row-paper'
 import { PlaceIcon, SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import { cardBox, setLand, takenElsewhere } from './sortable'
@@ -463,6 +462,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let paper: Held | null = null
     let shot = 0
     let carryNo = 0
+    // Its picture is being taken: the row waits to fade until it is.
+    let pending = false
     // The row taken, faded in its list while it is in the hand, and the sidebar's places marked that take it.
     let taken: HTMLElement | null = null
     let marked: HTMLElement[] = []
@@ -503,33 +504,33 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       cancelAnimationFrame(paperFrame)
       paperFrame = 0
       shot = 0
+      pending = false
       paper?.clear()
       paper = null
       cardShow.set(1)
       fold.jump(0)
     }
-    /**
-     * The row drawn as paper as it is first moved (lib/row-paper.ts: by the page, from the row's own words, type and
-     * pictures; a capture of the window held the page twice on every carry).
-     */
+    /** The row's picture, taken as it is first moved (it stands whole in its list then), for its paper. */
     const askPaper = (row: HTMLElement): void => {
-      if (still()) return
+      if (still() || !window.api.pictureOfRect) return
       const box = row.getBoundingClientRect()
       if (box.width < 40 || box.height < 12 || box.bottom < 0 || box.top > window.innerHeight) return
       const ask = (shot = carryNo)
-      const started = performance.now()
-      // Read now, in this move, while the row stands whole: the list's own lift hides its insides a move later.
-      const drawn = rowPaper(row).catch(() => null)
-      // Timed: what reading the row costs the move (keep-walk reads it beside the long frames).
-      performance.measure('carry: row read for its paper', { start: started })
-      void import('@/components/paper-crumple-flight')
-        .then((made) => (shot === ask ? made.heldSheet({ left: box.left, top: box.top, width: box.width, height: box.height }, drawn) : (void drawn.then((one) => one?.close()), null)))
+      pending = true
+      void Promise.all([window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height }), import('@/components/paper-crumple-flight')])
+        .then(([png, made]) => (png && shot === ask ? made.heldSheet({ left: box.left, top: box.top, width: box.width, height: box.height }, png) : null))
         .then((held) => {
           if (!held) return
           if (shot !== ask || paper) return held.clear()
           paper = held
           drawPaper()
         }, () => undefined)
+        // The row fades in its list only once its picture is taken: faded first, the paper wore the faded row.
+        .finally(() => {
+          if (shot !== ask) return
+          pending = false
+          if (carryOn) fadeFrom()
+        })
     }
     const fadeFrom = (): void => void (taken && (taken.dataset.carriedFrom = ''))
     /** Every place in the sidebar that would take what is in hand, marked from the lift, so the hand sees where it can go. */
@@ -1183,11 +1184,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       cardFade.jump(1)
       for (const side of ['left', 'right'] as const) (leanS[side].jump(0), growS[side].jump(1))
       setZones(shown)
-      // The row itself in the hand, faded in its list, and every place that takes it marked.
+      // The row itself in the hand, faded in its list (once its picture for the paper is taken), and every place that takes it marked.
       taken = rowOfSource(down.source)
       setRowFace(taken)
       carryOn = true
-      fadeFrom()
+      if (!pending) fadeFrom()
       for (const one of marked) delete one.dataset.dropCan
       marked = []
       // The places marked a frame on: the lift's own frame draws the card, the well and the faded row, and each marked

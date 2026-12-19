@@ -113,12 +113,11 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
  * Null when the stage is busy (a row's paper still flying from a ⌫): the copy is carried as it is.
  */
 export type Held = { at: (fold: number, cx: number, cy: number, width: number, see: number) => void; fall: (x: number, y: number, ms: number, done: () => void) => void; clear: () => void; folded: () => number }
-export async function heldSheet(box: Box, picture: Promise<ImageBitmap | null>): Promise<Held | null> {
+export async function heldSheet(box: Box, png: Uint8Array): Promise<Held | null> {
   // Laid in the middle of a carry, so only when it takes a frame: not yet made ready while the app was idle, laying it
   // would build its folds and compile its shaders with the hand held still, and the row is carried as itself.
-  if (stageBusy() || !stageReady(box.width, box.width * nearest(box.height / box.width))) return (void picture.then((one) => one?.close()), null)
-  const image = await picture
-  if (!image) return null
+  if (stageBusy() || !stageReady(box.width, box.width * nearest(box.height / box.width))) return null
+  const image = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }), { imageOrientation: 'flipY' })
   if (stageBusy()) return (image.close(), null)
   const tall = box.width * nearest(box.height / box.width)
   const sheet = stageSheet(image, box.width, tall, box.left + box.width / 2, box.top + box.height / 2, paperBack(), () => {})
