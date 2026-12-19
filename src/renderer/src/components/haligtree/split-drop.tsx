@@ -1693,10 +1693,16 @@ function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit;
   const faint = useTransform(standDown, (d) => 1 - (1 - SHADOW_SEEN) * d)
   const air = useTransform(() => glow.get() * (1 - standDown.get()))
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: calm ? 0 : 0.16, ease: EASE } }
-  const motes = (lively: boolean): React.JSX.Element[] => MOTES.map((one, i) => (
+  // Only the motes that can be seen: the circle runs past the sidebar's foot and the window's, where its layer cuts it,
+  // and a mote there would run all the while for nothing (a fifth of them, zz-animations 19 Dec).
+  const seen = (one: (typeof MOTES)[number]): boolean => {
+    const [x, y] = [at.x + one.x * half, at.y + one.y * half]
+    return x >= at.box.left && x <= at.box.right && y >= at.box.top && y <= Math.min(at.box.bottom, window.innerHeight)
+  }
+  const motes = (lively: boolean): React.JSX.Element[] => MOTES.map((one, i) => seen(one) && (
     <span key={i} className={cn('mf-mote', !calm && (lively ? 'mf-mote-lively' : 'mf-mote-calm'), one.cream && 'mf-mote-cream')}
       style={{ left: half + one.x * half, top: half + one.y * half, width: one.size, height: one.size, animationDuration: `${lively ? one.lively : one.calm}s`, animationDelay: `${one.wait}s` }} />
-  ))
+  )).filter((one): one is React.JSX.Element => !!one)
   const box = at.box
   return (
     <>
