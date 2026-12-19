@@ -143,9 +143,11 @@ try {
   // ⌘Z takes back the last thing done in the window, a notice's Undo or one of the steps held after it went (ui.tsx,
   // `expire` and `held`), on any page. With nothing done yet it has nothing to take back. Pressed late in this walk, as
   // this step once was, it rightly took back the split the chapter before had ended ("Ended the split", Undo ⌘Z, still
-  // on screen), and Gems read no count in its narrow pane (18 Dec: null vs 43).
+  // on screen), and Gems read no count in its narrow pane (18 Dec: null vs 43). The window opens on the Journal with the
+  // caret in the day's box, where G N is two letters written, not a way to Gems ("Morning: three coffees, one idea.g",
+  // 19 Dec): a first-timer who knows no keys finds Gems through Search, which ⌘K opens from inside the box too.
   await chapter('A stray ⌘Z', async () => {
-    await keys('g', 'n'); await wait(600)
+    await cmdk('Go to Gems', 'Go to Gems'); await wait(600)
     // Its rows, as a person sees them: on first opening Gems shows no count to read (round 10, 18 Dec: null vs null).
     const before = (await rows()).join()
     await h.keyboard.press('Meta+z'); await wait(900)
@@ -202,7 +204,10 @@ try {
     })
     if (!pick) return check('the Inbox has a row and the sidebar a Bin to carry it to', false, await said())
     // Long tasks over 50 ms, counted from here (the paper is laid once, then only folded and drawn).
-    await h.evaluate(() => { window.__long = []; try { new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((one) => Math.round(one.duration)))).observe({ type: 'longtask' }) } catch {} })
+    // Each with when it began, against the steps of the walk (`window.__at`), and the paper's own timings: a long one says
+    // where it fell, not only that it did.
+    await h.evaluate(() => { window.__long = []; window.__at = { from: performance.now() }; try { new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from) })))).observe({ type: 'longtask' }) } catch {} })
+    const mark = (name) => h.evaluate((name) => (window.__at[name] = Math.round(performance.now() - window.__at.from)), name)
     const seen = () => h.evaluate(({ id }) => {
       const card = document.querySelectorAll('[data-split-card]')
       const one = card[0]
@@ -222,6 +227,9 @@ try {
         // Over the Bin's well, never under it: the carry's layer (and the paper's stage) stands above the well's.
         above: !well || Math.max(z(layer), stage?.style.visibility === 'visible' ? z(stage) : 0) > z(well),
         fold: stage?.style.visibility === 'visible' ? Number(stage.dataset.fold ?? 0) : 0,
+        // The paper as drawn, while it shows (the card is out of sight then): what a person sees in the hand.
+        ball: stage?.style.visibility === 'visible' && stage.dataset.box ? (([left, top, right, bottom]) => ({ left, top, right, bottom }))(stage.dataset.box.split(',').map(Number)) : null,
+        seen: one ? Number(getComputedStyle(one.parentElement ?? one).opacity) : 0,
         stage: !!stage,
         row: row ? Number(getComputedStyle(row).opacity) : null,
         pins: [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) > 0.5).length,
@@ -235,9 +243,10 @@ try {
       const [x0, y0] = from ?? [x, y]
       for (let i = 1; i <= steps; i++) { await h.mouse.move(x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps); await wait(40) }
     }
-    await h.mouse.move(pick.x, pick.y); await h.mouse.down()
+    await h.mouse.move(pick.x, pick.y); await mark('down'); await h.mouse.down()
     await go(pick.sideX, pick.y, 14, [pick.x, pick.y])
     await wait(250)
+    await mark('sidebar')
     const over = await seen()
     check('over the sidebar, what is in the hand is the row itself, once: its own words, and no chip under it unless over a place that takes it', over.cards === 1 && over.text === pick.text && (over.tags.length === 0 || over.hot > 0), JSON.stringify({ cards: over.cards, text: over.text, row: pick.text, tags: over.tags, hot: over.hot }))
     check('the row carried stays in its list faded, so you see where it came from', over.row !== null && over.row > 0.2 && over.row < 0.6, `opacity ${over.row}`)
@@ -245,6 +254,7 @@ try {
     // Toward the Bin from well above it, in steps: the paper folds more at each step, then opens again backing away.
     const top = pick.bin.y - 160
     await go(pick.bin.x, top, 6, [pick.sideX, pick.y])
+    await mark('toward')
     const folds = []
     for (let i = 1; i <= 14; i++) {
       await h.mouse.move(pick.bin.x, top + ((pick.bin.y - top) * i) / 14); await wait(70)
@@ -257,12 +267,15 @@ try {
     if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-paper-ball.png` })
     const rising = folds.every((one, at) => at === 0 || one >= folds[at - 1] - 0.001)
     check('near the Bin the row folds into paper, more at each step in, balled up on the Bin', on.stage && folds.some((one) => one > 0) && rising && on.fold >= 0.9, JSON.stringify({ stage: on.stage, folds: folds.map((one) => Math.round(one * 100) / 100), on: on.fold }))
-    check('on the Bin what is in the hand is whole: inside the window and drawn over the Bin, never cut by it', !!on.box && on.box.left >= 0 && on.box.top >= 0 && on.box.right <= on.w && on.box.bottom <= on.h && on.above, JSON.stringify(on))
+    // What is in sight: the paper while it shows (the card under it out of sight), else the card.
+    const held = on.ball ?? on.box
+    check('on the Bin what is in the hand is whole: inside the window and drawn over the Bin, never cut by it', !!held && held.left >= 0 && held.top >= 0 && held.right <= on.w && held.bottom <= on.h && on.above && (!on.ball || on.seen < 0.05), JSON.stringify(on))
+    await mark('away')
     const back = []
     for (let i = 1; i <= 8; i++) { await h.mouse.move(pick.bin.x, pick.bin.y - (200 * i) / 8); await wait(70); back.push((await seen()).fold) }
     check('backing away from the Bin the paper opens flat again, step by step', back.every((one, at) => at === 0 || one <= back[at - 1] + 0.001) && back[back.length - 1] === 0, JSON.stringify(back.map((one) => Math.round(one * 100) / 100)))
-    const long = await h.evaluate(() => window.__long ?? [])
-    check('no long task over 50 ms while carrying toward the Bin and back', long.every((one) => one <= 50), JSON.stringify(long))
+    const long = await h.evaluate(() => ({ tasks: window.__long ?? [], steps: window.__at, paper: performance.getEntriesByType('measure').filter((one) => one.name.startsWith('paper:') && one.startTime >= window.__at.from).map((one) => `${one.name.trim()} ${Math.round(one.duration)}ms at ${Math.round(one.startTime - window.__at.from)}`) }))
+    check('no long task over 50 ms while carrying toward the Bin and back', long.tasks.every((one) => one.ms <= 50), JSON.stringify(long))
     await go(pick.bin.x, pick.bin.y, 10, [pick.bin.x, pick.bin.y - 200])
     await wait(300)
     await h.mouse.up()
@@ -969,7 +982,8 @@ try {
     await h.keyboard.press('Meta+z'); await wait(1200)
     // Carried from under its folder in the sidebar onto Writing's top, the note does what the card says, "Move to
     // Writing": a page there. It only left the folder, back to the Inbox and out of the sidebar (the owner, 14 Dec:
-    // "moving pages out of a folder and onto the top level is buggy").
+    // "moving pages out of a folder and onto the top level is buggy"). Since every page became a note (4435e4ca3, 18 Dec), a
+    // page in Writing is a note kept there ('filed') in no folder; 'promoted' is a gem.
     const fold = h.locator(`aside [data-side-folder="${folder.id}"]`).first()
     if ((await fold.getAttribute('aria-expanded').catch(() => null)) === 'false') { await fold.click(); await wait(800) }
     const held = await h.locator(`aside [data-side-thing="${note.id}"]`).first().boundingBox().catch(() => null)
@@ -989,7 +1003,7 @@ try {
       await h.mouse.up(); await wait(900)
       const notice = await h.locator('[data-toast]').last().innerText().catch(() => '')
       const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)
-      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Write it out' && after.status === 'promoted' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
+      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Write it out' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
     }
   })
 

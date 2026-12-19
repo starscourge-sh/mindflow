@@ -467,22 +467,39 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // The row taken, faded in its list while it is in the hand, and the sidebar's places marked that take it.
     let taken: HTMLElement | null = null
     let marked: HTMLElement[] = []
-    /** The paper where the card is drawn, as folded as the hand is near the Bin, the card itself out of sight while it shows. */
-    const drawPaper = (): void => {
+    // The pointer, last seen: the paper balls up on the hand.
+    let hand = { x: 0, y: 0 }
+    let paperFrame = 0
+    /**
+     * The paper where the card is drawn, as folded as the hand is near the Bin, the card itself out of sight while it
+     * shows. Drawn once a frame, however many of the hand, the fold and the card's springs moved in it: each drawing folds
+     * every point of the sheet and draws the scene, and three a move held the page.
+     */
+    const drawPaper = (): void => void (paper && !paperFrame && (paperFrame = requestAnimationFrame(paintPaper)))
+    const paintPaper = (): void => {
+      paperFrame = 0
       if (!paper) return
       const el = document.querySelector<HTMLElement>('[data-split-card]')
       const folded = el && carryOn ? fold.get() : 0
       if (!el || folded <= 0) return void (paper.at(0, 0, 0, 0, 1), cardShow.set(1))
       const w = el.offsetWidth
-      // Where the card stands: its near end on the hand (anchor 0) or its middle (1), held up by half its height.
-      paper.at(folded, card.x.get() + w * (0.5 - 0.5 * cardAnchor.get()), card.y.get(), w * cardScale.get(), SEE + (1 - SEE) * folded)
+      const docking = cardAnchor.get()
+      // Flat, it lies where the card is (its near end on the hand, anchor 0, or its middle, 1, held up by half its
+      // height); balled up, in the hand, or over the Bin's mouth once docked there. Laid at the card's middle at every
+      // fold, a long row's ball hung half the row's width off the hand, out over the page (keep-walk's frames, 19 Dec).
+      const flat = { x: card.x.get() + w * (0.5 - 0.5 * docking), y: card.y.get() }
+      const ball = { x: hand.x + (card.x.get() - hand.x) * docking, y: hand.y + (card.y.get() - hand.y) * docking }
+      paper.at(folded, flat.x + (ball.x - flat.x) * folded, flat.y + (ball.y - flat.y) * folded, w * cardScale.get(), SEE + (1 - SEE) * folded)
       cardShow.set(0)
     }
     // Whether the card is out and the paper may show: from `begin` until the carry is put away, its glide home included.
     let carryOn = false
     const offFold = fold.on('change', drawPaper)
     const offScale = cardScale.on('change', drawPaper)
+    const offAnchor = cardAnchor.on('change', drawPaper)
     const dropPaper = (): void => {
+      cancelAnimationFrame(paperFrame)
+      paperFrame = 0
       shot = 0
       pending = false
       paper?.clear()
@@ -867,6 +884,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       closeWell()
     }
     const follow = (px: number, py: number): void => {
+      hand = { x: px, y: py }
       x.set(px)
       y.set(py)
       const tab = down?.source.carried.tab
@@ -1501,6 +1519,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       window.removeEventListener('dragstart', onDragStart, true)
       window.removeEventListener('blur', hide)
       offFold()
+      offAnchor()
       offScale()
       letGo()
       delete document.documentElement.dataset.splitDrag

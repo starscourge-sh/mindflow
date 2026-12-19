@@ -172,7 +172,14 @@ export async function binDrop(h, check, from) {
     // The card in the hand, whoever draws it: the split's (over a place) or the list's own lifted picture (in its own tree).
     const card = [...document.querySelectorAll('[data-carried-card], [data-drag-card]')].filter((one) => one.getBoundingClientRect().width > 0 && shown(one) > 0.5).at(-1)
     const c = card?.getBoundingClientRect()
+    // The paper the row balls up into near the Bin (split-drop.tsx, paper-crumple-flight.ts heldSheet), as drawn while it shows.
+    const stage = document.querySelector('[data-paper-stage]')
+    const ball = stage?.style.visibility === 'visible' && stage.dataset.box ? stage.dataset.box.split(',').map(Number) : null
+    const mouth = document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect()
     return {
+      paper: ball ? { fold: Number(stage.dataset.fold ?? 0), x: Math.round((ball[0] + ball[2]) / 2), y: Math.round((ball[1] + ball[3]) / 2), w: ball[2] - ball[0], h: ball[3] - ball[1], inside: ball[0] >= 0 && ball[1] >= 0 && ball[2] <= innerWidth && ball[3] <= innerHeight } : null,
+      mouth: mouth ? { x: Math.round(mouth.left + mouth.width / 2), y: Math.round(mouth.top + mouth.height / 2) } : null,
+      words: [...document.querySelectorAll('[data-split-card] [data-drag-label]')].filter((one) => shown(one) > 0.5).map((one) => one.textContent).join(''),
       well: b ? { w: Math.round(b.width), h: Math.round(b.height), left: Math.round(b.left), top: Math.round(b.top), shown: Math.round(shown(face) * 100) / 100 } : null,
       says: [...document.querySelectorAll('[data-bin-well] [data-bin-word]')].filter((one) => shown(one) > 0.5).map((one) => one.textContent).join(' + '),
       ink: face ? getComputedStyle(face).color : '', paper: face ? getComputedStyle(face).backgroundColor : '', behind,
@@ -246,9 +253,16 @@ export async function binDrop(h, check, from) {
   check('First-timer: with the hand on the well it says “Move to the Bin” in the Bin\'s red, and nothing filled lies behind its icon: only the rounded well itself, the same paper and the same size as before, the small icon under it neither filled nor swollen',
     armed.says === 'Move to the Bin' && armed.ink !== up.ink && armed.paper === up.paper && Math.abs((armed.well?.w ?? 0) - (up.well?.w ?? 0)) <= 12 && armed.behind.length >= 1 && rounded && !!armed.small && !armed.small.filled && (armed.small.scale === 'none' || armed.small.scale === '1'),
     JSON.stringify({ says: armed.says, ink: `${up.ink} > ${armed.ink}`, paper: `${up.paper} > ${armed.paper}`, wide: `${up.well?.w} > ${armed.well?.w}`, behind: armed.behind, small: armed.small }))
-  check('First-timer: on the well the card is docked over its mouth as a small tile that still reads (its title, drawn at 70 to 90% of its size, its foot at the well\'s lip), and says nothing itself: the well says it',
-    !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 60 && armed.card.title.length > 0 && armed.card.words === '' && Math.abs(armed.card.bottom - well.top) <= 24,
-    JSON.stringify({ inHand: up.card, docked: armed.card, well }))
+  // On the well the row is balled up into paper resting over the Bin's mouth (the owner, 19 Dec: "when you are
+  // sufficiently close to the bin, what you are dragging transforms into the crumbled paper"): the whole ball in the
+  // window, smaller than the row was, its middle within a ball's reach of the mouth, the row's own copy out of sight
+  // under it. With Motion off, or the paper's stage busy, it is the row as a small tile resting on the well's lip, still
+  // reading. Either way it says nothing itself: the well says it.
+  const ballDocked = !!armed.paper && !!armed.mouth && armed.paper.fold >= 0.9 && armed.paper.inside && armed.paper.w >= 12 && armed.paper.w < (up.card?.w ?? 0) * 0.6 && Math.hypot(armed.paper.x - armed.mouth.x, armed.paper.y - armed.mouth.y) <= Math.max(24, armed.paper.w) && !armed.card
+  const tileDocked = !armed.paper && !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 60 && armed.card.title.length > 0 && Math.abs(armed.card.bottom - well.top) <= 24
+  check('First-timer: on the well what is in hand rests over its mouth: balled up into paper over the Bin\'s mouth (or, with no paper, a small tile that still reads on the well\'s lip), whole in the window, and says nothing itself: the well says it',
+    (ballDocked || tileDocked) && armed.words === '',
+    JSON.stringify({ inHand: up.card, paper: armed.paper, mouth: armed.mouth, docked: armed.card, words: armed.words, well }))
   // A mind changed: off it, upward. Everything goes back as it was, the card on the hand at its own size.
   await to(on.x, on.y - 110); await wait(400)
   const off = await look()

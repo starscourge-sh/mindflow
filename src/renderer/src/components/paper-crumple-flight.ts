@@ -1,4 +1,4 @@
-import { bezier, stageBusy, stageSheet, warmShape, warmStage, PAPER } from './paper-crumple'
+import { bezier, stageBusy, stageReady, stageSheet, warmShape, warmStage, PAPER } from './paper-crumple'
 import { keepPath, pathKey, type PaperPath } from './paper-path'
 import type { Box, Landing } from '@/lib/fly-home'
 import { warmLater } from '@/lib/warm'
@@ -68,7 +68,8 @@ export type Sheet = { go: (to: () => Landing | null, after?: () => void) => void
  * stage taken (several rows at once), the copy simply fades.
  */
 export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean) => void, crumpleMs: number, flightMs: number): Promise<Sheet> {
-  if (stageBusy()) return { go: (_to, after) => (lay(true), after?.()), drop: () => lay() }
+  // Busy, or not yet made ready while the app was idle (the first seconds after it opens): the copy simply fades.
+  if (stageBusy() || !stageReady(box.width, box.width * nearest(box.height / box.width))) return { go: (_to, after) => (lay(true), after?.()), drop: () => lay() }
   // Decoded off the page's thread, upside down as WebGL reads it.
   const image = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }), { imageOrientation: 'flipY' })
   if (stageBusy()) return (image.close(), { go: (_to, after) => (lay(true), after?.()), drop: () => lay() })
@@ -111,7 +112,9 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
  */
 export type Held = { at: (fold: number, cx: number, cy: number, width: number, see: number) => void; fall: (x: number, y: number, ms: number, done: () => void) => void; clear: () => void; folded: () => number }
 export async function heldSheet(box: Box, png: Uint8Array): Promise<Held | null> {
-  if (stageBusy()) return null
+  // Laid in the middle of a carry, so only when it takes a frame: not yet made ready while the app was idle, laying it
+  // would build its folds and compile its shaders with the hand held still, and the row is carried as itself.
+  if (stageBusy() || !stageReady(box.width, box.width * nearest(box.height / box.width))) return null
   const image = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }), { imageOrientation: 'flipY' })
   if (stageBusy()) return (image.close(), null)
   const tall = box.width * nearest(box.height / box.width)

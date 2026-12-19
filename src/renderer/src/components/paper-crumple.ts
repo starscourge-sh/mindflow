@@ -204,8 +204,9 @@ function theStage(): Stage {
 }
 
 /** The shape for a paper this size, built once (its fold path from the cache, worked out at idle). */
+const shapeKey = (paperWidth: number, paperHeight: number): string => (Math.round((paperHeight / paperWidth) * 1000) / 1000).toString();
 function shapeFor(paperWidth: number, paperHeight: number): Shape {
-  const key = (Math.round((paperHeight / paperWidth) * 1000) / 1000).toString();
+  const key = shapeKey(paperWidth, paperHeight);
   let shape = shapes.get(key);
   if (!shape) shapes.set(key, (shape = buildShape(paperWidth, paperHeight)));
   return shape;
@@ -340,6 +341,7 @@ export function warmStage(width = 1000, height = 1000 / 18): void {
   deform(s, shape, 0.5);
   s.renderer.compile(s.scene, s.camera);
   s.renderer.render(s.scene, s.camera);
+  compiled = true;
   // A new window size (or app size) laid out while idle too: a new drawing buffer cost the move 15ms.
   if (!relaid) {
     relaid = true;
@@ -348,6 +350,13 @@ export function warmStage(width = 1000, height = 1000 / 18): void {
   performance.measure('paper:warm stage (idle)', { start: started });
 }
 let relaid = false;
+let compiled = false;
+/**
+ * Whether a sheet this size can be laid in a frame: the stage made and its shaders compiled, and this shape built, all
+ * while the app was idle (`warmStage`, `warmShape`). Before then, laying one would build its folds and compile the
+ * shaders on the spot, a tenth of a second or more with the page held.
+ */
+export const stageReady = (width: number, height: number): boolean => compiled && shapes.has(shapeKey(width, height));
 /** Builds a shape ahead (its geometry), once its fold path is in. */
 export const warmShape = (width: number, height: number): void => void shapeFor(width, height);
 
@@ -491,6 +500,17 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
       [x, y, size] = [px, py, wide];
       place();
       draw();
+      // Where the paper is drawn in the window, as a box round it (the sheet's points, as the scene draws 1 unit a pixel),
+      // so what is in the hand can be measured where it is seen.
+      const points = shape.renderPositions;
+      let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < points.length; i += 3) {
+        left = Math.min(left, points[i]);
+        right = Math.max(right, points[i]);
+        bottom = Math.min(bottom, points[i + 1]);
+        top = Math.max(top, points[i + 1]);
+      }
+      s.canvas.dataset.box = [x + left * size, y - top * size, x + right * size, y - bottom * size].map(Math.round).join(',');
     },
     fly: (to: Flight) => {
       flight = { ...to, started: performance.now(), from: { x, y, size } };
@@ -506,6 +526,7 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
       s.canvas.style.visibility = 'hidden';
       // A sheet held in the hand stood over the carry's layer; the next one lies where a row's does.
       s.canvas.style.zIndex = '60';
+      delete s.canvas.dataset.box;
       s.frontMaterial.map = s.backMaterial.map = s.depthMaterial.map = s.blank;
       texture.dispose();
       image.close();
