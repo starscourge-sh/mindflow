@@ -296,6 +296,30 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     // “478 words” (13 Dec long run).
     const counts = await h.evaluate(() => ({ head: document.querySelector('[data-open] [data-note-head]')?.innerText.match(/([\d,]+) words?/)?.[0] ?? null, details: document.querySelector('[data-open] [data-writing-spent]')?.textContent ?? null }))
     check('details shown: the note says one count of words, the header\'s, none other in Details', !counts.details || !/\d[\d,]* words?/.test(counts.details) || counts.details.includes(counts.head ?? '\u0000'), JSON.stringify(counts))
+    // The Details column beside the note runs under the floating “New note” while it is read, as every page does under
+    // its foot; wheeled to its end, its last island (“Like this note”'s links, Details) stands whole above the button
+    // (the gate's frames, 19 Dec: “Start here” and its “Link” under “New note”). Thrown to the end by the wheel.
+    const side = await h.locator('[data-open] aside[data-props]').last().boundingBox()
+    if (side) {
+      await h.mouse.move(side.x + side.width / 2, side.y + side.height / 2)
+      for (let i = 0; i < 12; i++) { await h.mouse.wheel(0, 1500); await wait(60) }
+      await wait(900)
+      const under = await h.evaluate(() => {
+        const fab = document.querySelector('div[data-new-float]:not(:root) button')?.getBoundingClientRect()
+        const aside = [...document.querySelectorAll('[data-open] aside[data-props]')].at(-1)
+        if (!fab?.width || !aside) return { fab: !!fab?.width, aside: !!aside }
+        const hits = []
+        const walk = document.createTreeWalker(aside, NodeFilter.SHOW_TEXT)
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          if (!node.textContent.trim() || !node.parentElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+          const range = document.createRange(); range.selectNodeContents(node)
+          if ([...range.getClientRects()].some((one) => one.width && one.right > fab.left && one.left < fab.right && one.bottom > fab.top && one.top < fab.bottom)) hits.push(node.textContent.trim().slice(0, 30))
+        }
+        return { hits, end: aside.scrollHeight - aside.clientHeight - aside.scrollTop <= 2 }
+      })
+      check('details shown, wheeled to their end: none of their words is under “New note”', under.end && under.hits?.length === 0, JSON.stringify(under))
+      for (let i = 0; i < 12; i++) { await h.mouse.wheel(0, -1500); await wait(40) }
+    } else check('details shown: the Details column stands beside the note', false)
     await setting('Properties', choose('beside')); await look('properties beside')
     await setting('Paper', choose('grid')); await look('grid paper')
     await setting('Text font', font('Monospace')); await look('monospace text')

@@ -693,6 +693,10 @@ try {
   // no row of tiles ends with one alone at any width from narrow to wide (the owner, 16 Dec, of “Dim all but…”: “its
   // not weird to you that this is not centered etc?”, its sample pinned top left and “Paragraph” alone on a second
   // row). ──
+  // Read at rest, as a person sees a picture once it holds still: with the Mac's Reduce motion on, every sample that
+  // plays on a loop (Progress bars' Dino run runs, hops and sits by its flag) shows its still frame (lib/use-alive.ts).
+  // Read while playing, the Dino's drawing moved under the measure: 0,2.5 in one gate, centred when run alone (19 Dec).
+  await h.emulateMedia({ reducedMotion: 'reduce' }); await wait(400)
   await openSettings()
   const sectionNames = await h.evaluate(() => [...new Set([...document.querySelectorAll('[data-section]')].map((one) => one.getAttribute('data-section')))])
   const offCentre = []
@@ -773,6 +777,7 @@ try {
   }
   check('…Page width\'s pictures: Narrow, Wide and Full each clearly wider than the one before (by 18% of the little page or more; by eye they were 56, 78, 94)',
     pageWidths.length === 3 && pageWidths.every((one) => one !== null) && pageWidths[1] - pageWidths[0] >= 18 && pageWidths[2] - pageWidths[1] >= 18, JSON.stringify(pageWidths))
+  await h.emulateMedia({ reducedMotion: null })
   check('Settings: every tile picker\'s picture stands in the middle of its tile, within 2 px', pickers > 10 && offCentre.length === 0, `${pickers} pickers; ${offCentre.length} off: ${offCentre.join(' | ')}`)
   // The switch for looking through a book by pointing at its cover is in Settings, and turns that off (the owner, 16 Dec:
   // it "was for seeking through the thumbnails themselves", not the strip in a book's panel).
