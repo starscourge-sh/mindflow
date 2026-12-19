@@ -38,7 +38,7 @@ import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, ex
 import { hoursSaid } from '@/lib/day-plan'
 import { useKept, useNav as useNavNow } from '@/lib/nav'
 import { Switch } from '@/components/ui/switch'
-import { splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, type Item, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
+import { call, splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, type Item, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
 /** Writing's own list, whose groups and order are kept under this name (main groups.ts `WRITING`). */
 const WRITING_LIST = 'writing'
 import { makeTasks, oneTask, picked, taskName } from '@/lib/tasks'
@@ -206,6 +206,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     seen.current = new Set(all.map((one) => one.id))
   }
   const inView = (one: CaptureMeta): boolean => !windowed || isOlder(one) === olderShown
+  // The Inbox opened: any reminder now due comes back first (main haligtree.ts `remindersDue`), as it does on the minute
+  // and as a window comes forward, so a note whose time has come is at the top when you look.
+  useEffect(() => void (inboxPage && call('reminders:due').catch(() => undefined)), [inboxPage])
   // Pressed at the list's end, the older ones are read from their start: the line saying what they are, at the top.
   // Only when pressed: a tab or a step shown again on them keeps the place it was left at (panes.tsx).
   const turned = useRef(false)

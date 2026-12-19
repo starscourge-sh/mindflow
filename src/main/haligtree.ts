@@ -5650,7 +5650,9 @@ export function registerHaligtree(): void {
   handle('remind', (table: 'captures' | 'nuggets', id: string, at: string | null) =>
     write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set remind_at = ? where id = ?`).run(at, id))
   )
-  setInterval(() => {
+  // Every reminder now due, brought about: on the minute, as a person comes back to a window, and as the Inbox opens, so
+  // one that came due while the app sat in the background is there when they look, not up to a minute after.
+  const remindersDue = (): number => {
     let fired = 0
     for (const table of ['captures', 'nuggets'])
       for (let due; (due = db.prepare(`select id from ${table} where remind_at <= ? and archived_at is null order by remind_at limit 1`).get(now()) as { id: string } | undefined); fired++)
@@ -5658,7 +5660,11 @@ export function registerHaligtree(): void {
           db.prepare("update captures set snoozed_until = date('now', 'localtime'), remind_at = null where id = ?").run(due.id)
         else db.prepare(`update ${table} set pinned_at = ?, remind_at = null where id = ?`).run(now(), due.id)
     if (fired) changed()
-  }, 60_000)
+    return fired
+  }
+  setInterval(remindersDue, 60_000)
+  app.on('browser-window-focus', () => void remindersDue())
+  handle('reminders:due', remindersDue)
   // No cap: the sidebar lists every pin, and quick capture keeps to the top three.
   handle('pin', (table: 'captures' | 'nuggets', id: string, on: boolean) => {
     // An Inbox note is never put in Favorites (the owner, 19 Dec: "inbox items should not have attributes made for

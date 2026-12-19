@@ -1057,16 +1057,17 @@ try {
     }
     // An Inbox note's reminder comes due: it is never a favourite (the owner, 19 Dec: "cannot be an inbox and a
     // favourite"), so it comes back to the top of the Inbox marked as back, and Favorites stays as it was. The reminder is
-    // set a minute past through the app's own door (as sandbox-lib.mjs sets the seed's), and the app's one-minute look
-    // at reminders brings it back: waited for, at most 75 seconds.
+    // set a minute past through the app's own door (as sandbox-lib.mjs sets the seed's); the person then opens the Inbox,
+    // which brings every due reminder about (main `remindersDue`, also on the minute and as a window comes forward).
     {
       const id = plainOne?.id
       await h.evaluate((one) => window.api.haligtree('remind', 'captures', one, new Date(Date.now() - 60_000).toISOString()), id)
       const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
       const came = async () => (await h.evaluate(() => window.api.captures.list())).find((one) => one.id === id)
+      await main('inbox')
       let back = null
-      for (let i = 0; i < 75 && !(back?.snoozedUntil === today && !back.remindAt); i++) (await h.waitForTimeout(1000), (back = await came()))
-      await main('inbox'); await h.waitForTimeout(800)
+      for (let i = 0; i < 10 && !(back?.snoozedUntil === today && !back.remindAt); i++) (await h.waitForTimeout(300), (back = await came()))
+      await h.waitForTimeout(800)
       const top = await h.evaluate((root) => [...document.querySelectorAll(`${root} [data-row][data-id]`)].find((one) => one.getBoundingClientRect().height > 0)?.dataset.id, I)
       const mark = await h.locator(`${I} [data-row][data-id="${id}"]`).first().innerText().catch(() => '')
       const pins = await h.evaluate(() => window.api.haligtree('pins'))
