@@ -1276,6 +1276,26 @@ try {
     cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca|Second thought.=check the date|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca|Second thought.=check the date|After them.=',
     JSON.stringify({ startedOn, upOn, homeAt, cut, pushed }))
 
+  // A power user on keys: ↑ ↑ ↑ from a line under a noted one, through it, then ↓ ↓ ↓ back down. The caret keeps its
+  // column all the way, as it does on lines with no note: ↑ at the start of a noted line went two lines up (19 Dec),
+  // and the page's own move took its column afresh, so the caret drifted to where the move into the line had landed.
+  {
+    const rows = ['A plain line above, long enough to reach past the caret.', 'A noted line, also long enough to reach past it.', 'A plain line under it, long enough to reach past the caret.', 'The line the caret starts on, long enough to reach past it.']
+    await setDoc([p('Margin walk'), ...rows.map((words) => p(words))])
+    const noted = await lineOf(rows[1])
+    await h.mouse.click(noted.left - 140, noted.top + noted.height / 2); await wait(450)
+    await type('a note to step through'); await h.keyboard.press('Enter'); await wait(400)
+    const start = await lineOf(rows[3])
+    await h.mouse.click(start.left + 180, start.top + start.height / 2); await wait(250)
+    const caret = () => h.evaluate((sel) => { const view = document.querySelector(sel).editor.view; const { head, $head } = view.state.selection; return [$head.parent.textContent.slice(0, 14), Math.round(view.coordsAtPos(head, head === $head.start() ? 1 : -1).left)] }, sel)
+    const walked = [await caret()]
+    for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown']) { await h.keyboard.press(key); await wait(120); walked.push(await caret()) }
+    const lines = walked.map((one) => one[0]).join('|')
+    const want = [3, 2, 1, 0, 1, 2, 3].map((at) => rows[at].slice(0, 14)).join('|')
+    const drift = Math.max(...walked.map((one) => Math.abs(one[1] - walked[0][1])))
+    check('margin, the power user on keys: ↑ ↑ ↑ through a noted line, then ↓ ↓ ↓ back, steps one line each and keeps the caret’s column (within 6px, half a letter either way)', lines === want && drift <= 6, JSON.stringify({ walked, drift }))
+  }
+
   // A list: the pointer beside its third item says a note can be written there, and a click writes it for that item,
   // level with it in the margin's one column. A list took one note, drawn beside its first item wherever it was clicked.
   await setDoc([p('Margin walk'), { type: 'bulletList', content: ['Bread', 'Olives', 'Cheese', 'Figs', 'Wine'].map((words) => ({ type: 'listItem', content: [p(words)] })) }, p('After the list.')])

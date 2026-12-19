@@ -1031,6 +1031,64 @@ const MarginWords = Mark.create({
   },
 })
 
+/** The caret on the first row of a line with a note: where the browser's own caret moves step past the note. */
+function notedFirstRow(view: EditorView): boolean {
+  const { $head } = view.state.selection
+  if (!$head.parent.isTextblock) return false
+  let tied = false
+  $head.parent.forEach((one) => void (one.marks.some((mark) => mark.type.name === WORD_MARK) && (tied = true)))
+  const noted = tied || !!$head.parent.attrs.margin || ($head.depth > 1 && !!$head.node(-1).attrs.margin)
+  return noted && view.endOfTextblock("up")
+}
+
+/** The place level with `top` at `left`, when it is inside [from, to]; else `or`. */
+function placeAt(view: EditorView, left: number, top: number, from: number, to: number, or: number): number {
+  const found = view.posAtCoords({ left, top })
+  return found && found.pos >= from && found.pos <= to ? found.pos : or
+}
+
+/**
+ * The column ↑ and ↓ keep: the caret's left as a run of them began, and where the last of them put the caret. Any
+ * other key, a click or typing moves the caret elsewhere, and the run is over.
+ */
+const goals = new WeakMap<EditorView, { x: number; at: number | null; from: number }>()
+
+/**
+ * ↑ or ↓ a row, keeping the run's column, as the browser does. From the first row of a noted line the browser's own
+ * move stepped past the note at the start of the words: ↑ there went two lines up, past the line above (editor walk,
+ * 19 Dec), so the page makes that move itself; and once it has, the rest of the run too, wherever the caret stands
+ * off the run's column, since the browser takes its column afresh from the caret (↑ ↑ ↑ through a noted line drifted
+ * left to where the move into it had landed). Where the caret is on the column, the browser's own move does the same
+ * and is left to do it, the run's column kept for the next.
+ */
+function upDown(view: EditorView, up: boolean, shift: boolean): boolean {
+  const { state } = view
+  const { $head, head } = state.selection
+  const was = goals.get(view)
+  // Measured from the letter after it at a line's start, where the note stands before the words.
+  const row = view.coordsAtPos(head, head === $head.start() ? 1 : -1)
+  const x = was && was.at === head ? was.x : row.left
+  if (!$head.parent.isTextblock || (!notedFirstRow(view) && Math.abs(row.left - x) <= 1)) {
+    goals.set(view, { x, at: null, from: head })
+    return false
+  }
+  let to: number
+  if (!view.endOfTextblock(up ? "up" : "down")) {
+    // A row of the same line.
+    const y = up ? row.top - (row.bottom - row.top) / 2 : row.bottom + (row.bottom - row.top) / 2
+    to = placeAt(view, x, y, $head.start(), $head.end(), up ? $head.start() : $head.end())
+  } else {
+    // The nearest row of the line above or below.
+    const next = Selection.findFrom(state.doc.resolve(up ? $head.before() : $head.after()), up ? -1 : 1, true)
+    if (!next) return false
+    const edge = view.coordsAtPos(up ? next.$head.end() : next.$head.start())
+    to = placeAt(view, x, (edge.top + edge.bottom) / 2, next.$head.start(), next.$head.end(), up ? next.$head.end() : next.$head.start())
+  }
+  view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, shift ? state.selection.anchor : to, to)).scrollIntoView())
+  goals.set(view, { x, at: to, from: head })
+  return true
+}
+
 export const MarginNotes = Extension.create({
   name: "marginNotes",
 
@@ -1092,8 +1150,14 @@ export const MarginNotes = Extension.create({
           decorations: (state) => key.getState(state)?.set,
           // A click in the empty margin beside a block writes there, as a pencil would (the owner, 13 Dec: "it says the
           // 'margin' is for my own notes but ive never been able to type in it"; it opened only from the “⋮⋮” menu).
+          // Any key but ↑ and ↓ ends a run of them (`upDown`).
+          handleKeyDown: (view, event) => {
+            if (!["ArrowUp", "ArrowDown", "Shift", "Meta", "Alt", "Control"].includes(event.key)) goals.delete(view)
+            return false
+          },
           handleDOMEvents: {
             mousedown: (view, event) => {
+              goals.delete(view)
               if (event.button !== 0) return false
               const found = inMargin(view, event)
               if (!found) return false
@@ -1128,6 +1192,9 @@ export const MarginNotes = Extension.create({
           view.dom.addEventListener("focusout", turned)
           return {
             update: (now, before) => {
+              // The browser's own ↑ or ↓ in a run: the run's column kept for the next (`upDown`).
+              const goal = goals.get(now)
+              if (goal && goal.at === null && now.state.selection.head !== goal.from) goal.at = now.state.selection.head
               // Lit after the change is done with, a frame on: run inside the update, it wrote to the notes while the
               // input rules were still at work, and "> " at a line's start stopped making a quote (18 Dec).
               cancelAnimationFrame(litSoon.get(now) ?? 0)
@@ -1168,51 +1235,30 @@ export const MarginNotes = Extension.create({
         startMarginNote(editor, found.pos)
         return true
       },
-      // From a noted line's first row: to its start or end, or up or down a row, as on any line. The note stands at
-      // the very start of the line's words, a piece that cannot be written in, and the browser's own moves stepped past
-      // it and out: ⌘← at the start of a noted line put the caret on the line above (editor walk, 18 Dec), End there left
-      // it where it was, so ↵ meant for the line's end pushed the line and its note down, and ↑ there went two lines up,
-      // past the line above (editor walk, 19 Dec). So the page makes these moves itself, read where the page draws its
-      // rows. Other rows, and lines with no note, are the browser's own.
-      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Mod-ArrowRight", "End", "ArrowUp", "ArrowDown"].flatMap((key) => [key, `Shift-${key}`]).map((key) => [key, ({ editor }: { editor: Editor }) => {
+      // From a noted line's first row: to its start or end, as on any line. The note stands at the very start of the
+      // line's words, a piece that cannot be written in, and the browser's own moves stepped past it and out: ⌘← at the
+      // start of a noted line put the caret on the line above (editor walk, 18 Dec), and End there left it where it
+      // was, so ↵ meant for the line's end pushed the line and its note down (editor walk, 19 Dec). ↑ and ↓ are
+      // `upDown`'s. Other rows, and lines with no note, are the browser's own.
+      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Mod-ArrowRight", "End"].flatMap((key) => [key, `Shift-${key}`]).map((key) => [key, ({ editor }: { editor: Editor }) => {
         const { state, view } = editor
         const { $head } = state.selection
-        let tied = false
-        $head.parent.forEach((one) => void (one.marks.some((mark) => mark.type.name === WORD_MARK) && (tied = true)))
-        const noted = tied || $head.parent.attrs.margin || ($head.depth > 1 && $head.node(-1).attrs.margin)
-        if (!$head.parent.isTextblock || !noted || !view.endOfTextblock("up")) return false
-        const row = view.coordsAtPos($head.pos)
-        const box = (view.nodeDOM($head.before()) as HTMLElement | null)?.getBoundingClientRect()
-        /** The place level with `top` at `left`, if it is inside [from, to]; else `or`. */
-        const at = (left: number, top: number, from: number, to: number, or: number): number => {
-          const found = view.posAtCoords({ left, top })
-          return found && found.pos >= from && found.pos <= to ? found.pos : or
-        }
-        const oneRow = view.endOfTextblock("down")
+        if (!notedFirstRow(view)) return false
         let to = $head.start()
-        if (key.endsWith("End") || key.endsWith("Mod-ArrowRight")) {
-          // Wrapped: the first row's end.
-          to = oneRow || !box ? $head.end() : at(box.right - 1, (row.top + row.bottom) / 2, $head.start(), $head.end(), $head.end())
-        } else if (key.endsWith("ArrowUp")) {
-          // The last row of the line above, as near the caret's own left as it reaches.
-          const above = Selection.findFrom(state.doc.resolve($head.before()), -1, true)
-          if (!above) return false
-          const last = view.coordsAtPos(above.head)
-          to = at(row.left, (last.top + last.bottom) / 2, above.$head.start(), above.$head.end(), above.head)
-        } else if (key.endsWith("ArrowDown")) {
-          // The line's own second row, else the first row of the line below.
-          if (!oneRow) to = at(row.left, row.bottom + (row.bottom - row.top) / 2, $head.start(), $head.end(), $head.end())
-          else {
-            const below = Selection.findFrom(state.doc.resolve($head.after()), 1, true)
-            if (!below) return false
-            const first = view.coordsAtPos(below.$head.start())
-            to = at(row.left, (first.top + first.bottom) / 2, below.$head.start(), below.$head.end(), below.$head.start())
+        if (key.endsWith("End") || key.endsWith("ArrowRight")) {
+          to = $head.end()
+          // Wrapped: the first row's end, read where the page draws it.
+          const box = (view.nodeDOM($head.before()) as HTMLElement | null)?.getBoundingClientRect()
+          if (box && !view.endOfTextblock("down")) {
+            const row = view.coordsAtPos($head.pos)
+            to = placeAt(view, box.right - 1, (row.top + row.bottom) / 2, $head.start(), $head.end(), to)
           }
         }
         const keep = key.startsWith("Shift") ? state.selection.anchor : to
         view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, keep, to)).scrollIntoView())
         return true
       }])),
+      ...Object.fromEntries(["ArrowUp", "ArrowDown"].flatMap((key) => [key, `Shift-${key}`]).map((key) => [key, ({ editor }: { editor: Editor }) => upDown(editor.view, key.endsWith("Up"), key.startsWith("Shift"))])),
     }
   },
 })
