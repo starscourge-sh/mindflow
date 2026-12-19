@@ -1030,7 +1030,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     // Each picture's faces are asked for as the pages are gathered, never waited on: a slow Mac's Vision held the pages
     // back past the arrival (the 2 Dec runs). A crop stays unseen until its framing is known and fades in right
     // (useFramed), so it never jumps to its faces after showing.
-    void picturesOf(all).then((found) => (void framePictures(found.slice(0, 8).map((one) => one.stored ?? one.src)), found)).then((found) => live && setPictures(found), () => live && setPictures([]))
+    void picturesOf(all).then((found) => (void framePictures(found.slice(0, 8).map((one) => one.stored ?? one.src)), found)).then((found) => (performance.mark('wrap:pictures'), live && setPictures(found)), () => live && setPictures([]))
     return () => void (live = false)
   }, [all])
   const facts = useMemo<Facts | null>(() => (read && pictures ? { ...read, pictures, thin: !enough(read), ...worst } : null), [read, pictures, worst])
@@ -1151,6 +1151,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     if (!facts || rise) return
     // Read before the card set off: how long the page waits for it. Read after (the full arrival never waits for its
     // facts): how far into the arrival it already is, so every moment keeps the arrival's own clock (a negative gap).
+    performance.mark('wrap:facts')
     setGap(stage === 'room' ? Math.max(0, OPEN.lead - (performance.now() - openedAt) / 1000) : -(performance.now() - cardAt.current) / 1000)
     setRise(true)
   }, [facts]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1159,6 +1160,8 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     // them (the 2 Dec run showed the loader standing in for the arrival while the pictures were framed and read).
     if (stage !== 'room' || !led || !(rise || slow || full)) return
     cardAt.current = performance.now()
+    // Marks for the probes: what lands while the card draws in (qa/digests.mjs reads them beside its frames).
+    performance.mark('wrap:card')
     setStage('card')
     setLate(!rise)
   }, [stage, led, rise, slow])

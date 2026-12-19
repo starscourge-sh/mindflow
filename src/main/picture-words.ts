@@ -39,13 +39,23 @@ const words = (): Map<string, string> => {
   return known
 }
 
-/** Read the words of one stored picture now; '' when it holds none, null when it could not be read. */
+/**
+ * Read the words of one stored picture now; '' when it holds none, null when it could not be read. One reading per
+ * picture at a time, shared by all who ask: a digest asked for its pictures while the list of them had just queued
+ * every one for search (readSoon), and each picture's Vision ran twice at once, holding the digest on "Gathering your
+ * pages…" (the 19 Dec runs).
+ */
+const reads = new Map<string, Promise<string | null>>()
 export function readPicture(name: string): Promise<string | null> {
   if (!PICTURE.test(name) || process.platform !== 'darwin') return Promise.resolve(null)
   const kept = words().get(name)
   if (kept !== undefined) return Promise.resolve(kept)
   const path = join(assetsDir(), name)
   if (!existsSync(path)) return Promise.resolve(null)
+  if (!reads.has(name)) reads.set(name, readNow(name, path).finally(() => reads.delete(name)))
+  return reads.get(name)!
+}
+function readNow(name: string, path: string): Promise<string | null> {
   return new Promise((done) => {
     execFile(helper, ['--text', path], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (error, out) => {
       let text: string | null = null

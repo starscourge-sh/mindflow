@@ -817,6 +817,8 @@ try {
       }
       if (shrink) {
         const drawn = await shrink
+        // When the pictures and the pages' facts were read, in ms after the card set off (the draw-in runs 8200 to 10200).
+        drawn.marks = await h.evaluate(() => { const card = performance.getEntriesByName('wrap:card').at(-1)?.startTime ?? 0; return Object.fromEntries(['wrap:pictures', 'wrap:facts'].map((name) => [name, Math.round((performance.getEntriesByName(name).at(-1)?.startTime ?? NaN) - card)])) })
         check(`${period}: the card draws in from the whole window to its place on every frame, none held 34 ms or more, at most 3 over 20 ms (${wide ? 1890 : WIDTH} wide)`, drawn.frames >= 20 && drawn.longest < 34 && drawn.over20 <= 3, JSON.stringify(drawn))
       }
       // The counts at rest: their last line (the promise) written out to its end, before they go back into the light.
