@@ -147,7 +147,7 @@ try {
   await h.mouse.move(2, 2)
   await h.waitForTimeout(900)
   const plain = await row.evaluate((one) => ({ private: !!one.querySelector('[data-private]'), filter: getComputedStyle(one.querySelector('[data-task-title]')).filter })).catch((error) => ({ error: String(error) }))
-  check('…and its row menu offers “Make it not private”, after which its name is plain', offered > 0 && plain.private === false && !/blur/.test(plain.filter ?? ''), JSON.stringify({ offered, ...plain }))
+  check('…and its row menu offers “Make it not private”, after which its name is plain', unprivate > 0 && plain.private === false && !/blur/.test(plain.filter ?? ''), JSON.stringify({ unprivate, ...plain }))
 
   // 4. ⌥⌘↵, the box kept for the next one: it says it there itself, still with one sound.
   await typed('pay the rent')
