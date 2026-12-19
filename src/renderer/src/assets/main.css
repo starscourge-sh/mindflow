@@ -717,7 +717,7 @@ html[data-overhang][data-hint-side='below'] [data-hint-room] {
 html[data-overhang][data-card-held][data-hint-side='below'] [data-hint-room] {
   top: calc(var(--mf-room-top) + var(--mf-card-held) + 12px);
 }
-html[data-overhang][data-hint-side='below']:not([data-hint-menu]):has([role=menu], [role=dialog], [role=alertdialog], [role=listbox], .tiptap-suggestion-popup, [data-shot-button][data-open]) [data-hint-room] {
+html[data-overhang][data-hint-side='below'][data-pop-up]:not([data-hint-menu]) [data-hint-room] {
   transition: none;
 }
 html[data-overhang]:is([data-hint-side='left'], [data-hint-side='right']) [data-hint-room] {
@@ -743,18 +743,19 @@ html[data-overhang][data-glass] [data-hint-room] [data-hint-surface] {
 html[data-overhang] [data-hint-room] [data-hint-card] {
   margin: 0;
 }
-/* Waiting: no room for it anywhere, or away (the first word, the pill, recording, reading, ⌘K), or a pop-up open.
+/* Waiting: no room for it anywhere, or away (the first word, the pill, recording, reading, ⌘K), or a pop-up open
+   (data-pop-up, kept by windows/box.tsx: never a :has() on the root, which had every change restyle the whole window).
    The first key fades it with the footer (data-zen, lib/zen.ts), in the same beat; `away` keeps it gone after. */
 html[data-overhang]:not([data-hint-side]) [data-hint-room],
 html[data-overhang] [data-hint-room][data-away],
 html[data-overhang][data-zen] [data-hint-room],
-html[data-overhang]:not([data-hint-menu]):has([role=menu], [role=dialog], [role=alertdialog], [role=listbox], .tiptap-suggestion-popup, [data-shot-button][data-open]) [data-hint-room] {
+html[data-overhang][data-pop-up]:not([data-hint-menu]) [data-hint-room] {
   opacity: 0;
 }
 html[data-overhang]:not([data-hint-side]) [data-hint-in],
 html[data-overhang] [data-hint-room][data-away] [data-hint-in],
 html[data-overhang][data-zen] [data-hint-in],
-html[data-overhang]:not([data-hint-menu]):has([role=menu], [role=dialog], [role=alertdialog], [role=listbox], .tiptap-suggestion-popup, [data-shot-button][data-open]) [data-hint-in] {
+html[data-overhang][data-pop-up]:not([data-hint-menu]) [data-hint-in] {
   pointer-events: none;
 }
 /* Quick capture's grabber (App.tsx): a 32x4 bar in muted ink, centred just above the card or pill in the 8px gap
@@ -859,7 +860,7 @@ html[data-overhang] [data-control-name] {
   pointer-events: none;
   transition: opacity 120ms var(--mf-ease);
 }
-html[data-overhang]:has(.app-container[data-pill]) [data-control-name][data-shown] {
+html[data-overhang][data-pill-on]:not([data-pill-words]) [data-control-name][data-shown] {
   opacity: 1;
 }
 /* "⌃Tab for the buttons" (windows/box.tsx): said once, quietly, level with the round controls and left of them, the
@@ -880,10 +881,10 @@ html[data-overhang] [data-ctrl-tab-hint][data-shown] {
 }
 /* While one is chosen its name is what the bar says, as Spotlight's word does: the empty line's prompt steps aside;
    with words in the bar, the name does not show over them. */
-html[data-overhang]:has([data-control-name][data-shown]) .app-container[data-pill] .ProseMirror p.is-editor-empty::before {
+html[data-overhang][data-control-named] .app-container[data-pill] .ProseMirror p.is-editor-empty::before {
   opacity: 0;
 }
-html[data-overhang]:has(.app-container[data-pill] .ProseMirror p:not(.is-empty)) [data-control-name] {
+html[data-overhang][data-pill-words] [data-control-name] {
   opacity: 0;
 }
 /* No card drawn (squeezed to a line, or out of the window): nothing of quick capture shows (windows/box.tsx). */

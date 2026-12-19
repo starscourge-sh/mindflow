@@ -146,7 +146,7 @@
 :root[data-zen-hide] [data-zen-row]:not(:hover) > :not([data-zen-keep]):not(:has([data-state=open], [aria-expanded=true])) { pointer-events: none !important; }
 /* Quick capture with nothing written: no "+ ⠿" handle beside the placeholder. There is nothing to move or pick,
    and the placeholder already says "/" for more. It comes with the first word. */
-:root[data-overhang]:has(.ProseMirror.haligtree-editor > .is-editor-empty:only-child) .tiptap-drag-handle { visibility: hidden !important; }
+:root[data-overhang] .haligtree-editor-content:has(> .ProseMirror.haligtree-editor > .is-editor-empty:only-child) .tiptap-drag-handle { visibility: hidden !important; }
 
 /* While a voice note records in quick capture (voice-note.tsx), the recorder bar takes the footer's row: what it
    covers fades out in place under it, so nothing moves, out of reach of the pointer and of Tab alike (inert, App.tsx).

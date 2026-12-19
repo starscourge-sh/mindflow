@@ -20,6 +20,20 @@ start(<App />)
 // The box's own page, named on the root for main.css (its menus' size and shadow): asked as html:has(.app-container),
 // the root itself was asked again at every change in the window.
 document.documentElement.dataset.boxPage = ''
+
+// What main.css's quick capture rules ask about the page, named on the root as it changes: a pop-up open over the card
+// (a menu, a dialog, a list of choices, "/"'s list, the shot button's), the card drawn as the pill, and words in the
+// pill. They were asked as html:has(...), and a :has() on the root had Chromium restyle every element of the window
+// at each change anywhere in it (test/no-root-has.test.ts).
+const POP_UP = '[role=menu], [role=dialog], [role=alertdialog], [role=listbox], .tiptap-suggestion-popup, [data-shot-button][data-open]'
+const markBox = (): void => {
+  const root = document.documentElement
+  root.toggleAttribute('data-pop-up', !!document.querySelector(POP_UP))
+  root.toggleAttribute('data-pill-on', !!document.querySelector('.app-container[data-pill]'))
+  root.toggleAttribute('data-pill-words', !!document.querySelector('.app-container[data-pill] .ProseMirror p:not(.is-empty)'))
+}
+new MutationObserver(markBox).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'class', 'data-open', 'data-pill'] })
+markBox()
 // Quick capture is a card inside a larger see-through window (main's overhang): the page draws the card inside
 // the room, its menus may hang past the card's edge into it, and clicks on the empty room pass to the app behind.
 // A note's own window (the same page) has no room and is left as it is.
@@ -57,6 +71,7 @@ if (window.api.room.left) {
     // What it opens, as its tip says it, without the keys after it ("Open the Inbox in the side panel  ⌘\\").
     name.textContent = chosen ? (chosen.getAttribute('aria-label') ?? chosen.textContent ?? '').split('  ')[0].trim() : ''
     name.toggleAttribute('data-shown', !!chosen)
+    root.toggleAttribute('data-control-named', !!chosen)
     root.toggleAttribute('data-controls-out', n >= 0)
   }
   const TOLD = 'mf-ctrl-tab-told'
