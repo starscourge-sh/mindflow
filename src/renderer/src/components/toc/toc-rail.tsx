@@ -61,8 +61,12 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
   // the "Lines" style, no room), when the bar is back.
   useLayoutEffect(() => {
     if (!scroller) return
+    // The note's pane too, when it is what scrolls the words (a narrow window): named here, never found by a :has() on
+    // the pane, which had it look through the whole note on every change in it (19 Dec trace of a note opening).
+    const pane = scroller.parentElement?.closest('.note-pane')
     scroller.setAttribute(SHOWN_BY_RAIL, '')
-    return () => scroller.removeAttribute(SHOWN_BY_RAIL)
+    pane?.setAttribute('data-place-pane', '')
+    return () => (scroller.removeAttribute(SHOWN_BY_RAIL), pane?.removeAttribute('data-place-pane'))
   }, [scroller])
 
   // The line, drawn from where each row stands: down each row at its level's place, across to the next level between

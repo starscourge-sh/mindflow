@@ -9,6 +9,7 @@ import { heroOpen } from '@/lib/hero'
 import { realMove } from '@/lib/real-move'
 import { scrollerOf } from '@/lib/note-place'
 import { VirtualList } from './ui'
+import { BlurLayers } from './blur-edge'
 import { RowMenu, type RowItem } from './row-menu'
 import { SoundPlayer, soundTitle } from './sound-player'
 import { useMotionValue } from 'motion/react'
@@ -542,7 +543,7 @@ const Square = memo(function Square({ one, here, picked, ways, small = false }: 
         {(one.kind === 'gif' || one.kind === 'video') && <span className="absolute top-1.5 left-1.5 rounded-[3px] bg-background px-1 text-[0.6471rem] font-medium">{kindWord(one)}</span>}
         {/* Pointed at, its name rises out of a frosted foot, the blur thinning as it rises (the Map's own): no band. */}
         {!small && <span data-square-foot className="files-square-foot pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-2 pt-8 pb-1.5 text-white">
-          <span aria-hidden className="mf-blur-edge files-square-blur"><span /><span /><span /><span /></span>
+          <BlurLayers className="files-square-blur" />
           {/* A picture with no name of its own is called after its note: then the note is said once. */}
           {nameOf(one) !== one.uses[0]?.title && <span dir="auto" data-media-name className={`relative truncate text-xs font-medium ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>}
           <span data-media-where className={`relative truncate ${nameOf(one) !== one.uses[0]?.title ? 'text-[0.6471rem] text-white' : 'text-xs font-medium'}`}>{whereOf(one)}</span>

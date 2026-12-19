@@ -9,7 +9,7 @@ import { LengthMark } from './length-mark'
 import { DROP_LIT, SortableList, SortableRow } from './sortable'
 import type { Stands } from './carry'
 import { Branches } from './branches'
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSameWords } from '@/lib/same-words'
 import { remindersItem } from '@/lib/reminders'
 import { useToday } from '@/lib/use-today'
@@ -1791,6 +1791,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }, [project]) // eslint-disable-line react-hooks/exhaustive-deps
   // One light over the rows, gliding to the nearest, as the sidebar's does: the gap between two tasks never goes dark.
   const rowsBox = useRef<HTMLDivElement>(null)
+  // The box that scrolls the list is named as the list comes (main.css [data-task-scroll], its width the numbers' room),
+  // never found by a :has() on every scrolling box, which had each look through all it holds on every change.
+  const listIn = useCallback((el: HTMLDivElement | null) => {
+    rowsBox.current = el
+    const box = el?.closest('.overflow-y-auto')
+    box?.setAttribute('data-task-scroll', '')
+    return () => (box?.removeAttribute('data-task-scroll'), void (rowsBox.current = null))
+  }, [])
   const rowsHover = useFluidHover(rowsBox, { items: '[data-task-row]' })
   /** The rows of these tasks' subtasks as drawn now: each one's own row in the list. */
   const kidRows = (ids: string[]): HTMLElement[] =>
@@ -2734,7 +2742,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         {!listShown ? null : rows.length ? (
           <Example on={example} seed={scene} tryIt={TRY_TASKS[mode]}>
           {/* data-task-list: the box of its rows, inside which a carried task aims at the list, never the split (split-drop.tsx). */}
-          <div ref={rowsBox} data-task-list="" {...rowsHover.handlers} className="relative isolate">
+          <div ref={listIn} data-task-list="" {...rowsHover.handlers} className="relative isolate">
           <Highlight light={rowsHover.light} className="bg-accent/25" />
           {(three.length > 0 || threeOn) && <ThreeBand three={three} />}
           {/* On Today, a row is dragged into your own order, or onto the Upcoming or Later tab. */}

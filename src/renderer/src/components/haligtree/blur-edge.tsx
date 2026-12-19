@@ -11,6 +11,41 @@ const ownFoot = (card: HTMLElement, one: Element, shown: boolean): void => {
   card.toggleAttribute('data-own-foot', set.size > 0)
 }
 
+/** Boxes that clip what they hold (main.css [data-round-clip]). */
+const CLIPS = '.overflow-hidden, .overflow-clip, .overflow-auto, .overflow-y-auto'
+const clipping = new WeakMap<Element, number>()
+/**
+ * Every box round a soft blur that clips it keeps the circle's corner (main.css [data-round-clip]): under a continuous
+ * corner's clip Chromium dropped the blur's fading mask. Named by the blur as it comes, never found by a :has() on
+ * every clipping box, which had each one look through all it holds whenever anything changed inside it (a note
+ * opening restyled the pane's boxes at 6 ms each: 19 Dec trace).
+ */
+function useRoundClips(self: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const held: Element[] = []
+    for (let at = self.current?.parentElement?.closest(CLIPS); at; at = at.parentElement?.closest(CLIPS)) {
+      held.push(at)
+      const count = (clipping.get(at) ?? 0) + 1
+      clipping.set(at, count)
+      if (count === 1) at.setAttribute('data-round-clip', '')
+    }
+    return () => {
+      for (const at of held) {
+        const count = (clipping.get(at) ?? 1) - 1
+        clipping.set(at, count)
+        if (!count) at.removeAttribute('data-round-clip')
+      }
+    }
+  }, [self])
+}
+
+/** The soft blur's own layers alone, for a foot drawn inside something of its own (a picture square, a video). */
+export function BlurLayers({ className }: { className?: string }): React.JSX.Element {
+  const self = useRef<HTMLSpanElement>(null)
+  useRoundClips(self)
+  return <span ref={self} aria-hidden className={cn('mf-blur-edge', className)}><span /><span /><span /><span /></span>
+}
+
 /**
  * The soft blur along a foot (main.css .mf-blur-edge): four layers, each blurring more over less of the band. With
  * `bar` it sits under a bar at a view's foot, as tall as the bar and its fade above it, so what scrolls under the bar
@@ -20,6 +55,7 @@ const ownFoot = (card: HTMLElement, one: Element, shown: boolean): void => {
  */
 export function BlurEdge({ bar, foot, hide, className, ...data }: { bar?: boolean; /** The pane's own foot (PaneFoot), drawn in a page's own layer so what stands on it stays sharp (the Map's key and buttons). */ foot?: boolean; /** Faded out (a bar that comes and goes): its layers fade, never the edge itself. */ hide?: boolean; className?: string } & { [key: `data-${string}`]: string | boolean | undefined }): React.JSX.Element {
   const self = useRef<HTMLSpanElement>(null)
+  useRoundClips(self)
   useLayoutEffect(() => {
     const el = self.current
     const card = el?.closest<HTMLElement>('[data-pane-card]')
@@ -149,7 +185,9 @@ export function useClearOfFootHole(ref: RefObject<HTMLElement | null>, on = true
  * 200 ms, for a foot of the page's own (a note's bar, the Map's).
  */
 export function PaneFoot(): React.JSX.Element {
-  return <span aria-hidden data-pane-foot className="mf-blur-edge mf-blur-foot"><span /><span /></span>
+  const self = useRef<HTMLSpanElement>(null)
+  useRoundClips(self)
+  return <span ref={self} aria-hidden data-pane-foot className="mf-blur-edge mf-blur-foot"><span /><span /></span>
 }
 
 /**

@@ -4358,7 +4358,7 @@ html:not([data-light]) {
    editor's own thin bars on everything in it (haligtree-editor.scss), which come later in the sheet. */
 /* The note's pane too, when it is what scrolls the words (a narrow window): its bar stood beside the rail (together-looks,
    step 22). */
-:root [data-place-shown], :root .note-pane:has([data-place-shown]) { scrollbar-width: none; }
+:root [data-place-shown], :root [data-place-pane] { scrollbar-width: none; }
 
 /* The hand over everything that is pressed: a row of any list (Writing, Gems, the Inbox, the Bin, tasks), a
    button, a link, a tab, a chip, a switch; over the words inside it too, where the text cursor showed. Weightless
@@ -5445,7 +5445,8 @@ aside:has(> .mf-orbit) { isolation: isolate; }
    box then cut in half (the owner, 4 Dec). Measured on the list's own box, not the pane: alone the list stops at
    56rem and leaves its margin once the box is wider than that and the numbers' room (58.5rem). */
 /* The box that scrolls it, smooth scrolling on or off (with it off there is no .lenis). */
-.overflow-y-auto:has([data-task-list]):not(:has(.overflow-y-auto [data-task-list])) { container: task-list / inline-size; }
+/* Named by the list (tasks-view.tsx listIn), never found with a :has() on every box that scrolls. */
+[data-task-scroll] { container: task-list / inline-size; }
 @container task-list (max-width: 58.5rem) { [data-three] { display: none; } }
 
 /* A task row's + (tasks-view.tsx, data-add-subtask): a new subtask under it, shown on pointing at the row.
@@ -5545,9 +5546,9 @@ html[data-dragging] [data-task-row] button[data-add-subtask] { opacity: 0; visib
 /* A rounded box that clips a soft blur at its foot keeps the circle's arc: Chromium clips a continuous corner with a
    path, and under that path the blur's fading mask is dropped, so the fade at a page's foot became a hard-edged
    square (the owner, 7 Dec, Home's "From this week"). */
-/* Only boxes that clip are asked: a bare :has() on every element made each one look through all it holds on every
-   change, in a book of thousands of notes. */
-:where(:is(.overflow-hidden, .overflow-clip, .overflow-auto, .overflow-y-auto):has(.mf-blur-edge)) { corner-shape: round; }
+/* Named by the blur itself (blur-edge.tsx useRoundClips), never found with a :has(): asked of every box that clips, it
+   had each look through all it holds whenever anything in it changed (19 Dec trace of a note opening). */
+:where([data-round-clip]) { corner-shape: round; }
 
 /* A toolbar menu that drops down in a column ("Aa": strikethrough, hands, alignment) has the rows every other menu has
    (min-h-7, the control text size), not the toolbar button's 2rem: the owner, 11 Dec, asked why it had "way more spacing

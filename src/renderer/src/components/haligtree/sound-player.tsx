@@ -1,6 +1,7 @@
 import { keepLength, keepPlace, markOpened } from '@/lib/media-opened'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Pause, PictureInPicture2, Play, RotateCcw } from 'lucide-react'
+import { BlurLayers } from './blur-edge'
 
 import { cue } from '@/lib/cues'
 import { realMove } from '@/lib/real-move'
@@ -436,7 +437,7 @@ function Player({ src, name, length, onLength, onPlaying, onPlace, status, class
         {!broken && (
           <div className="mf-video-foot">
             {/* The frost rises out of the foot by a clip and only the controls fade (the Shared Frost Rule), as a picture square's foot does in Files. */}
-            <span aria-hidden className="mf-blur-edge mf-video-blur"><span /><span /><span /><span /></span>
+            <BlurLayers className="mf-video-blur" />
             {bar}
           </div>
         )}
