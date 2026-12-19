@@ -803,6 +803,61 @@ try {
     reached.add('question:answered')
   })
 
+  // ---------- 10c. Notes made clues afterwards ----------
+  // The owner, 19 Dec: "some people might still save something that should have been a clue as a note, then want to
+  // connect retroactively in inbox ...? or maybe even in writing?". An everyday user holds a question, then finds an
+  // Inbox note and a Writing page that belong to it, and makes each a clue from its right-click. The Inbox note leaves
+  // the Inbox for the question; the Writing page stays in Writing; both show under the question, each clue pointing at it.
+  await chapter('Notes made clues afterwards', async () => {
+    await cmdk('New question', 'New question')
+    await h.locator('[data-ask] [data-ask-field]').first().waitFor({ timeout: 4000 }).catch(() => {})
+    await h.keyboard.type('Why does rain smell so good?', { delay: 15 })
+    await h.keyboard.press('Enter'); await wait(1500)
+    const question = await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)
+    check('clue walk: a question is held to add clues to', !!question, await said())
+    if (!question) return
+    // Picked from the menu, then the question by its words in the picker, Enter.
+    const clueFrom = async (row) => {
+      await row.click({ button: 'right' }); await wait(500)
+      const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^A clue to a question/ }).first()
+      if (!(await line.count())) { const menu = await h.locator('[role="menu"]').last().innerText().catch(() => ''); await h.keyboard.press('Escape'); return menu.replace(/\s+/g, ' ').slice(0, 200) }
+      await line.click(); await wait(600)
+      const picker = h.locator('[role="dialog"][aria-label="Add to a question"]').first()
+      if (!(await picker.waitFor({ timeout: 3000 }).then(() => true, () => false))) return 'no question picker'
+      await h.keyboard.type('rain smell', { delay: 15 }); await wait(400)
+      await h.keyboard.press('Enter'); await wait(1500)
+      return ''
+    }
+    const sources = async () => ((await v('item', question))?.glosses ?? []).map((one) => one.sourceId).filter(Boolean)
+    const status = (id) => h.evaluate((id) => window.api.captures.list().then((all) => all.find((one) => one.id === id)?.status ?? null), id)
+    // An Inbox note.
+    await side('Inbox')
+    // The first note row on show (the Inbox may list tasks among its notes).
+    const note = await h.evaluate(() => window.api.captures.list().then((all) => {
+      const open = new Set(all.filter((one) => one.status === 'open' && !one.archivedAt && one.kind !== 'word').map((one) => one.id))
+      return [...document.querySelectorAll('[data-page="inbox"] [data-row][data-id]')].map((one) => one.getAttribute('data-id')).find((id) => open.has(id)) ?? null
+    }))
+    const inboxRow = h.locator(`[data-page="inbox"] [data-row][data-id="${note}"]`).first()
+    const inboxSaid = note ? await clueFrom(inboxRow) : 'no Inbox note on show'
+    check('clue walk: an Inbox note\'s right-click makes it a clue to the question', !inboxSaid && (await sources()).includes(note), inboxSaid || JSON.stringify(await sources()))
+    check('clue walk: the Inbox note has left the Inbox, kept in the question', (await status(note)) === 'promoted' && !(await rows('[data-page="inbox"]')).includes(note), `${await status(note)}: ${await said()}`)
+    // A page kept at Writing's top, in no folder, found by its words in Writing's own search.
+    const folderOf = await v('folders:of', 'captures')
+    const page = (await c.writing()).find((one) => !folderOf[one.id] && String(one.title ?? '').trim().split(/\s+/).length >= 2) ?? null
+    check('clue walk: the book has a page at Writing\'s top', !!page)
+    if (!page) return
+    await side('Writing')
+    const find = h.locator('[data-page="articles"] label[data-list-search]').first()
+    const searched = (await find.count()) > 0
+    if (searched) { await find.click(); await wait(300); await h.keyboard.type(String(page.title).replace(/#\S+/g, '').trim().split(/\s+/).slice(0, 3).join(' '), { delay: 15 }); await wait(1000) }
+    const pageRow = h.locator(`[data-page="articles"] [data-row][data-id="${page.id}"]`).first()
+    const pageSaid = (await pageRow.count()) ? await clueFrom(pageRow) : 'its row is not on Writing'
+    check('clue walk: a Writing page\'s right-click makes it a clue to the question', !pageSaid && (await sources()).includes(page.id), pageSaid || JSON.stringify(await sources()))
+    check('clue walk: the Writing page stays in Writing', (await status(page.id)) === 'filed', String(await status(page.id)))
+    if (searched) { await find.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+    reached.add('question:clues-afterwards')
+  })
+
   // ---------- 11. Gems as a grid, Sources as a grid ----------
   await chapter('Gems and Sources as grids', async () => {
     await side('Gems')

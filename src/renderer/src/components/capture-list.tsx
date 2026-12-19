@@ -1,6 +1,7 @@
 import { voiceOf } from '@/lib/sources'
 import { askFolder } from '@/lib/folders'
 import { startGoal } from '@/components/haligtree/goals-view'
+import { addToQuestion } from '@/components/haligtree/questions-view'
 import type { Picking } from '@/lib/pick-range'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chime } from '@/lib/sound'
@@ -370,6 +371,9 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     one && inbox.length > 0 && { label: 'A goal…', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
     // A question of its own (its words the first clue).
     ...made('question'),
+    // Or a clue to a question already held, for a note saved that should have been one (the owner, 19 Dec): from the
+    // Inbox it leaves for the question; kept in Writing it stays where it is, linked from its clue.
+    every((each) => each.status === 'open' || each.status === 'filed') && { label: one ? 'A clue to a question…' : `${num(n)} clues to a question…`, run: then(() => addToQuestion(ids, undefined, { kept: !unsettled })) },
     ...kinds,
     // Only where a picked note has a quoted passage, and kept: offered on every note, it said no on most of them.
     !unsettled && !terms && all.some((each) => !!each.quoted) && { label: 'A gem of each quoted passage', run: then(() => highlightsToGems(ids)) }

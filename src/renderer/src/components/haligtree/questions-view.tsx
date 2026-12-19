@@ -267,23 +267,30 @@ const pickQuestion = (): Promise<Picked | null> =>
   new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:pick-question', { detail: { answer } })))
 
 /**
- * A capture's words become a dated clue in a question, and the capture takes
- * its exit, kept there. Undone, the clue goes and the capture is open again.
+ * Notes' words become dated clues in a question, each clue pointing at the note it came from (its `source_id`). One
+ * still in the Inbox takes this exit (it leaves the Inbox, kept in the question); one kept in Writing stays where it is,
+ * only linked (the owner, 19 Dec: a note "that should have been a clue", connected afterwards "in inbox ...? or maybe
+ * even in writing?"). The one action behind “A clue to a question…” on every menu and ⌘K. Undone, the clues go and a
+ * note that left the Inbox is back in it. `kept`: the notes are kept in Writing, so nothing flies away.
  */
-export async function addToQuestion(captureId: string, onUndo?: () => void): Promise<void> {
+export async function addToQuestion(captureIds: string | string[], onUndo?: () => void, { kept = false }: { kept?: boolean } = {}): Promise<void> {
+  const ids = [captureIds].flat()
+  if (!ids.length) return
   const picked = await pickQuestion()
   if (!picked) return
+  const go = <T,>(id: string, work: () => Promise<T>): Promise<T> => (kept || ids.length > 1 ? work() : flying(id, 'question', work))
   if (!picked.id) {
-    const id = await flying(captureId, 'question', () => haligtree.newQuestion(picked.title, captureId))
+    const id = await go(ids[0], () => haligtree.newQuestion(picked.title, ids[0]))
     // A capture that already took another exit keeps it.
     if (!id) return refuse('That capture was already dealt with. Put it back in the Inbox first')
+    const rest = (await Promise.all(ids.slice(1).map((one) => haligtree.addClue(id, '', one)))).filter((one): one is string => !!one)
     chime('hold')
-    return toast('Added to a new question, as its first clue', () => void haligtree.dropQuestion(id).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
+    return toast(rest.length ? `Added to a new question, as its first ${num(rest.length + 1)} clues` : 'Added to a new question, as its first clue', () => void haligtree.dropQuestion(id).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
   }
-  const clue = await flying(captureId, 'question', () => haligtree.addClue(picked.id, '', captureId))
-  if (!clue) return
+  const clues = (await Promise.all(ids.map((one) => go(one, () => haligtree.addClue(picked.id, '', one))))).filter((one): one is string => !!one)
+  if (!clues.length) return
   chime('clue')
-  toast(`A clue in ${quoted(picked.title, 40)}`, () => void haligtree.dropClue(clue).then(() => onUndo?.()))
+  toast(clues.length === 1 ? `A clue in ${quoted(picked.title, 40)}` : `${num(clues.length)} clues in ${quoted(picked.title, 40)}`, () => void Promise.all(clues.map((clue) => haligtree.dropClue(clue))).then(() => onUndo?.()))
 }
 
 /** The question picker over the page: type to narrow, Enter to choose. */

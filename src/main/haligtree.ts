@@ -3342,8 +3342,10 @@ export function registerHaligtree(): void {
   }
   // A new question, from nothing or from a capture whose words become its first clue.
   handle('question:new', (title: string, captureId?: string) => {
-    // Held from the inbox only, like every exit.
-    if (captureId && (db.prepare('select status from captures where id = ?').get(captureId) as { status: string } | undefined)?.status !== 'open') return null
+    // From the Inbox, where it takes this exit, or kept in Writing, where it stays and is linked as the first clue (the
+    // owner, 19 Dec: a note saved that should have been a clue, connected afterwards, "in inbox ...? or maybe even in writing?").
+    const status = captureId ? (db.prepare('select status from captures where id = ?').get(captureId) as { status: string } | undefined)?.status : undefined
+    if (captureId && status !== 'open' && status !== 'filed') return null
     const from = captureId ? capturedWords(captureId) : undefined
     const id = randomUUID()
     db.prepare("insert into nuggets (id, tier, kind, title, body, capture_id, private, created_at, updated_at) values (?, 'question', 'note', ?, 'null', ?, ?, ?, ?)")
@@ -3351,7 +3353,7 @@ export function registerHaligtree(): void {
     resolveWaiting(linkOf('nuggets', id))
     if (from && captureId) {
       db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(randomUUID(), id, from.text, from.doc, now(), captureId)
-      db.prepare("update captures set status = 'promoted' where id = ?").run(captureId)
+      db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(captureId)
     }
     return write(id)
   })
@@ -3395,9 +3397,10 @@ export function registerHaligtree(): void {
   handle('question:drop', (id: string) => {
     const row = db.prepare("select capture_id from nuggets where id = ? and tier = 'question'").get(id) as { capture_id: string | null } | undefined
     if (!row) return write(false)
+    // Only a note that left the Inbox for it goes back there: one kept in Writing stays where it is.
     for (const clue of db.prepare('select source_id from glosses where item_id = ? and source_id is not null').all(id) as { source_id: string }[])
-      db.prepare("update captures set status = 'open' where id = ?").run(clue.source_id)
-    if (row.capture_id) db.prepare("update captures set status = 'open' where id = ?").run(row.capture_id)
+      db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(clue.source_id)
+    if (row.capture_id) db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(row.capture_id)
     db.prepare('delete from glosses where item_id = ?').run(id)
     db.prepare('delete from nuggets where id = ?').run(id)
     return write(true)
@@ -3415,19 +3418,20 @@ export function registerHaligtree(): void {
     const clue = randomUUID()
     db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(clue, id, words, kept, now(), sourceId ?? null)
     db.prepare('update nuggets set updated_at = ? where id = ?').run(now(), id)
-    if (sourceId) db.prepare("update captures set status = 'promoted' where id = ?").run(sourceId)
+    // From the Inbox it takes this exit; a note kept in Writing stays where it is, linked from the clue (`source_id`).
+    if (sourceId) db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(sourceId)
     return write(clue)
   })
   handle('clue:drop', (clue: string) => {
     const row = db.prepare('select source_id from glosses where id = ?').get(clue) as { source_id: string | null } | undefined
-    if (row?.source_id) db.prepare("update captures set status = 'open' where id = ?").run(row.source_id)
+    if (row?.source_id) db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(row.source_id)
     return write(db.prepare('delete from glosses where id = ?').run(clue))
   })
   // A log or clue deleted, kept whole for its undo: gives back the row it was.
   handle('clue:cut', (clue: string) => {
     const row = db.prepare('select id, item_id, body, doc, created_at, source_id from glosses where id = ?').get(clue) as Record<string, string | null> | undefined
     if (!row) return write(null)
-    if (row.source_id) db.prepare("update captures set status = 'open' where id = ?").run(row.source_id)
+    if (row.source_id) db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(row.source_id)
     db.prepare('delete from glosses where id = ?').run(clue)
     return write(row)
   })
@@ -3435,7 +3439,7 @@ export function registerHaligtree(): void {
   handle('clue:put', (row: { id: string; item_id: string; body: string; doc?: string | null; created_at: string; source_id: string | null }) => {
     if (!row?.id || !row.item_id) return write(false)
     db.prepare('insert or ignore into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(row.id, row.item_id, row.body, row.doc ?? null, row.created_at, row.source_id ?? null)
-    if (row.source_id) db.prepare("update captures set status = 'promoted' where id = ?").run(row.source_id)
+    if (row.source_id) db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(row.source_id)
     return write(true)
   })
   // Answered, with what you concluded in one line (`answer`, kept on the question above its clues; empty, none), or
