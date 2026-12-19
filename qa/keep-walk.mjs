@@ -225,7 +225,7 @@ try {
     const folder = await h.evaluate(() => {
       const one = [...document.querySelectorAll('aside [data-keep-drop]:not([data-keep-drop="none"])')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 12 && at.height < 44 && at.top > 60 && at.bottom < innerHeight - 280 })
       const at = one?.getBoundingClientRect()
-      return at ? { id: one.dataset.keepDrop, x: at.left + at.width / 2, y: at.top + at.height / 2, w: Math.round(at.width) } : null
+      return at ? { id: one.dataset.keepDrop, x: at.left + at.width / 2, y: at.top + at.height / 2, w: Math.round(at.width), l: Math.round(at.left), r: Math.round(at.right) } : null
     })
     if (!folder) return check('the sidebar shows a folder to file a row into', false, await said())
     const inHand = (px, py) => h.evaluate(({ px, py }) => {
@@ -233,7 +233,9 @@ try {
       // Whichever draws it: the split's row in the hand, or the list's own row carried as itself.
       const card = [...document.querySelectorAll('[data-split-card] [data-card-face]'), ...document.querySelectorAll('[data-carried-self]')].find((el) => el.getClientRects().length && shown(el) > 0.05)
       const at = card?.getBoundingClientRect()
-      return { w: at ? Math.round(at.width) : 0, seen: card ? Math.round(shown(card) * 100) / 100 : 0, under: !!at && py >= at.top - 6 && py <= at.bottom + 6 && px >= at.left - 30 && px <= at.right + 30, words: card ? card.textContent.trim().length : 0, empty: !!card?.querySelector('[data-carried-from]') || !!card?.closest('[data-carried-from]') }
+      // Every place lit in the sidebar drawn as a block of colour, a row as much as a wide place: none (a line alone).
+      const filled = [...document.querySelectorAll('aside :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].filter((el) => !/rgba\(.*,\s*0\)|transparent/.test(getComputedStyle(el).backgroundColor)).length
+      return { l: at ? Math.round(at.left) : 0, r: at ? Math.round(at.right) : 0, filled, w: at ? Math.round(at.width) : 0, seen: card ? Math.round(shown(card) * 100) / 100 : 0, under: !!at && py >= at.top - 6 && py <= at.bottom + 6 && px >= at.left - 30 && px <= at.right + 30, words: card ? card.textContent.trim().length : 0, empty: !!card?.querySelector('[data-carried-from]') || !!card?.closest('[data-carried-from]') }
     }, { px, py })
     const fileOne = async (round) => {
       // Carry 1 takes the first row (opened by a click first); the next take a row that is not the note open beside it.
@@ -262,6 +264,10 @@ try {
       // Over the folder it is as wide as the folder's row, within 8px (the owner, 19 Dec: "the width of the item needs to
       // correspond to where its about to be dropped").
       check(`carry ${round}: over the folder the row in the hand is as wide as the folder's row`, Math.abs(over.w - folder.w) <= 8, JSON.stringify({ hand: over.w, folder: folder.w }))
+      // And lies on it: its left and right edges on the folder's own, within 2px, lying flat (lifted and turned it stood
+      // 7px left of the folder's line and past it on the right, the lead's frames, 19 Dec); and the folder lights by a
+      // line alone, never a filled block.
+      check(`carry ${round}: over the folder the row in the hand lies exactly on the folder's row, its edges on the folder's within 2px, and nothing in the sidebar lights as a filled block`, Math.abs(over.l - folder.l) <= 2 && Math.abs(over.r - folder.r) <= 2 && over.filled === 0, JSON.stringify({ hand: [over.l, over.r], folder: [folder.l, folder.r], filled: over.filled }))
       const slow = await letGoWatched()
       // The first carries the note open beside the list, so the Inbox opens the next one as it leaves: that is a note
       // opening, held to 50 ms a frame (the lead, 19 Dec: opening a note must be cheap). The second carries a row that
@@ -270,7 +276,12 @@ try {
       else check(`carry ${round}: a row that is not open let go on the folder, no frame of the drop runs over 20 ms`, slow.length === 0, JSON.stringify(slow))
       const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
       check(`carry ${round}: let go on the folder, the row leaves the Inbox and the notice says where it went`, filed, await said())
-      await wait(900)
+      // Settled into the folder, it is gone within half a second: no copy of it left lying over the folder's name, and none
+      // running past the sidebar over the list (the lead's frames, 19 Dec: a faded copy on the folder, its title over the Inbox).
+      await wait(500)
+      const left = await h.evaluate(() => [...document.querySelectorAll('[data-landing]')].filter((one) => Number(getComputedStyle(one).opacity) > 0.05).map((one) => { const b = one.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)] }))
+      check(`carry ${round}: half a second after the drop no copy of the row is left on the folder`, left.length === 0, JSON.stringify(left))
+      await wait(400)
     }
     // What hangs open under the folder, counted before and after: a drop leaves it as it was (the owner, 19 Dec: "dont
     // expand the folder just because i dropped an item in it").
@@ -393,6 +404,10 @@ try {
         // Behind the sidebar's rows: below them in the sidebar's own layer, so no word or icon is drawn under the glow.
         behind: !!orbit && Number(getComputedStyle(orbit).zIndex) < 0,
         markSeen: mark ? Math.round(shown(mark) * 100) / 100 : 0,
+        // The Bin drawn over the ball (its paper's stage, the drawn ball's layer): under them a ball held over it hid it whole.
+        markOver: !!mark && [stage, document.querySelector('[data-split-drop]')].every((one) => !one || Number(getComputedStyle(mark.parentElement).zIndex) > Number(getComputedStyle(one).zIndex)),
+        // Whatever is docked in the sidebar's corner over the foot (the sandbox's welcome) is put away under the orbit.
+        dock: (() => { const one = document.querySelector('[data-corner-dock]'); return one && one.children.length ? Math.round(shown(one) * 100) / 100 : 0 })(),
         footLine: foot ? getComputedStyle(foot).borderTopColor : null,
         more: more ? Math.round(shown(more) * 100) / 100 : 0,
         faceW: face ? Math.round(face.getBoundingClientRect().width) : 0,
@@ -522,6 +537,9 @@ try {
       const off = inRing.ball ? Math.round(Math.hypot(inRing.ball.x - px, inRing.ball.y - py) * 10) / 10 : null
       check(`in the ring the ball stays under the pointer, within 2px (${at ? 'right over the Bin' : 'far out from the Bin'}), and the haze is whole`, off !== null && off <= 2 && inRing.haze >= 0.9, JSON.stringify({ ball: inRing.ball, pointer: { x: Math.round(px), y: Math.round(py) }, off, haze: inRing.haze }))
       if (at) check('the Bin\'s icon never answers the hand: drawn the same right over it as far out in its ring', inRing.bin === bin0, JSON.stringify({ before: bin0, now: inRing.bin }))
+      // The Bin itself is seen with the ball right over it, the ball going in behind it, and nothing docked over the foot
+      // shows under the orbit (the lead's frames, 19 Dec: only the ball and the glow, the ball on the sandbox's welcome).
+      if (at) check('with the ball right over the Bin, the Bin is seen, drawn over the ball, and nothing docked at the foot shows', inRing.markSeen >= 0.9 && inRing.markOver && inRing.dock <= 0.02, JSON.stringify({ mark: inRing.markSeen, over: inRing.markOver, dock: inRing.dock }))
       else check('balled up, the row is a ball a hand closes round (48 to 90px across), never a smudge', inRing.ballW >= 48 && inRing.ballW <= 90, JSON.stringify({ ball: inRing.ballW }))
       bin0 = inRing.bin
     }

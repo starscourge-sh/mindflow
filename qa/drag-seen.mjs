@@ -374,6 +374,27 @@ export async function carryWalk(h, go, check) {
       const hot = await lit(), say = await words()
       check(`Everyday user: held over a page inside an open folder, the folder and its rows light as one and the card says “Move into “${held.name}””`,
         hot.length === 1 && hot[0] === `folder “${held.name}” with its rows` && say === `Move into “${held.name}”` && heldClear(r2) && r2.end <= 4, `lit: ${hot.join(', ') || 'nothing'}; ${said({ ...r2, words: say })}`)
+      // The folder lights by a line alone, never a block of colour, and the page in the hand is itself, whole, in full ink,
+      // and ends inside the sidebar, never over the page beside it (the lead's frames, 19 Dec: the folder a filled block,
+      // the dark row 30px past the sidebar with its words faint).
+      const look = await h.evaluate(() => {
+        const side = document.querySelector('aside')?.getBoundingClientRect()
+        const face = [...document.querySelectorAll('[data-carried-card] [data-card-face]')].find((one) => one.getClientRects().length)
+        const b = face?.getBoundingClientRect()
+        const words = face?.querySelector('[data-row-face] *')
+        // Brightness as drawn, whatever the colour is written in (oklab, color-mix): painted on a pixel and read back.
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+        const lum = (css) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); const [r, g, bl] = pen.getImageData(0, 0, 1, 1).data; return 0.2126 * r + 0.7152 * g + 0.0722 * bl }
+        const ink = (one) => lum(getComputedStyle(one).color)
+        const ground = (one) => lum(getComputedStyle(one).backgroundColor)
+        const row = face?.querySelector('[data-row-face]')
+        return { filled: [...document.querySelectorAll('aside :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].filter((el) => !/rgba\(.*,\s*0\)|transparent/.test(getComputedStyle(el).backgroundColor)).length,
+          face: b ? [Math.round(b.left), Math.round(b.right)] : null, side: side ? [Math.round(side.left), Math.round(side.right)] : null,
+          // How far apart its words and its ground are in brightness (0 to 255): faint words on the dark were 40 or so.
+          contrast: row && words ? Math.round(Math.abs(ink(words) - ground(row))) : null }
+      })
+      check('Everyday user: over the open folder it lights by a line, no block of colour, and the page in the hand ends inside the sidebar with its words clear on its ground',
+        look.filled === 0 && !!look.face && !!look.side && look.face[0] >= look.side[0] - 2 && look.face[1] <= look.side[1] + 2 && (look.contrast === null || look.contrast >= 90), JSON.stringify(look))
       await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
       // Taken down to just short of the Bin's orbit, where its haze is reddest, then off quickly up the sidebar: nothing
       // pulls at the card, which moves with the hand all the way, never trailing it. A pull toward the Bin once set off a

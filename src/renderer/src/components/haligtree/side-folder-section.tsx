@@ -506,8 +506,8 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
           onClick={(event) => onPick?.(event) || (foldsOnClick && !event.metaKey && !event.ctrlKey ? onFold?.() : (chime('page'), onOpen()))}
           className={page
-            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]')
-            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)] data-[queue-hot]:text-foreground data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]`}>
+            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'mf-side-place cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent')
+            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-side-place data-[queue-hot]:text-foreground`}>
           {page ? (
             // On a folder's page, Writing's folder row from before Folders (kept-groups.tsx `GroupTile`): the drawn folder
             // with its icon in a page thumbnail's box, the name on the titles' line, what it holds in words on the right.

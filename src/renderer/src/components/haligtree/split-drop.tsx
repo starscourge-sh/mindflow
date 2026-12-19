@@ -443,7 +443,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const faceW = useMotionValue(0)
   // Lifted and a little turned as picked up, lying flat by the Bin's ring: drawn in as the hand nears, so it crosses the
   // ring lying as its paper lies, and the paper takes over with nothing turning.
-  const tilt = useTransform(near, (n) => 1 - n)
+  // Lying on a place in the sidebar it lies flat too, exactly on that place's row: lifted and turned there it stood a few
+  // pixels past the folder's line on both sides (the lead's frames, 19 Dec: "starts about 7px left of the folder's line").
+  const lie = useMotionValue(1)
+  const tilt = useTransform(() => Math.min(1 - near.get(), lie.get()))
   const cardSeen = useTransform(() => cardShow.get() * (1 - drawnBall.get()) * (1 - cardIn.get()))
   const ballSeen = useTransform(() => drawnBall.get() * (1 - ballIn.get()))
   const ballScale = useTransform(() => (0.3 + 0.7 * drawnBall.get()) * (1 - 0.45 * ballIn.get()))
@@ -514,6 +517,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // The row's own width (inside the window), the width it is gliding to, and the sidebar's box while it shows.
     let rowW = 0
     let wantW = 0
+    // Lying flat on a place (0) or lifted on the hand (1), as `lie` is gliding to.
+    let lieTo = 1
     let sideBox: DOMRect | null = null
     /** The sidebar, while it shows as a column (not folded to its icons). */
     const sideNow = (): DOMRect | null => {
@@ -528,10 +533,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
      * over the list beside it, whichever side of the sidebar the hand is on (the owner, 19 Dec: "the width of the item
      * needs to correspond to where its about to be dropped"). Balled up in the Bin's ring, and while it opens out again,
      * it keeps the ring's width, the width its paper was taken at, so the paper opens out into exactly the row in the
-     * hand; then it glides to the place under the hand. Returns where its near end stands, or null: on the hand.
+     * hand; then it glides to the place under the hand. Returns where its near end stands: `onHand`, where the hand alone puts it, off the sidebar.
      */
-    const fitFace = (px: number, queue: HTMLElement | null): number | null => {
-      if (!rowW) return null
+    const fitFace = (px: number, queue: HTMLElement | null, onHand: number): number => {
+      if (!rowW) return onHand
       const overSide = !!sideBox && px >= sideBox.left && px <= sideBox.right
       const folded = !!sideBox && (inRing || crumple.get() > 0)
       // Only a row carried in from a page is kept to the sidebar's rows: one carried from the sidebar is already as wide as
@@ -539,13 +544,24 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const fromPage = !!down?.sideLeft
       const lit = overSide && !folded && queue && queue.dataset.binDrop === undefined ? queue.getBoundingClientRect() : null
       const place = lit && lit.left >= sideBox!.left && lit.right <= sideBox!.right ? lit : null
-      const want = folded ? sideWidth(rowW, sideBox!) : overSide ? Math.round(Math.min(rowW, place?.width ?? Infinity, sideBox!.width - 16)) : rowW
+      // Taken in the sidebar it rides on the hand where it was taken, and ends inside the sidebar, cut short as the hand
+      // goes right: on the hand alone it ran 30px past the sidebar over the page (the lead's frames, 19 Dec, a folder's
+      // note carried onto the folder). Its end then answers the hand itself, in the same frame, as the hand does.
+      const room = !fromPage && overSide && !folded ? Math.max(GRIP_IN * 4, Math.round(sideBox!.right - 8 - onHand)) : Infinity
+      const fits = folded ? sideWidth(rowW, sideBox!) : overSide ? Math.round(Math.min(rowW, place?.width ?? Infinity, sideBox!.width - 16)) : rowW
+      const want = Math.min(fits, room)
       if (Math.abs(want - wantW) >= 1) {
         wantW = want
-        if (quiet) faceW.jump(want)
+        if (quiet || room < fits) faceW.jump(want)
         else animate(faceW, want, { duration: 0.2, ease: EASE })
       }
-      return fromPage && (folded || overSide) ? (place ? place.left : sideBox!.left + 8) : null
+      const flat = fromPage && !!place ? 0 : 1
+      if (flat !== lieTo) {
+        lieTo = flat
+        if (quiet) lie.jump(flat)
+        else animate(lie, flat, { duration: 0.2, ease: EASE })
+      }
+      return fromPage && (folded || overSide) ? (place ? place.left : sideBox!.left + 8) : onHand
     }
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
@@ -1173,8 +1189,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // turns it away (a Gems folder for a note) stood the orbit down unlit. And only while the Bin is coming in: far up
       // nothing of it shows to stand down, and a shrunk circle there was the one a hand coming down then met.
       standFor(queue?.dataset.queueHot !== undefined && near.get() > 0 ? queue : null)
-      const kept = fitFace(px, queue)
-      aimCard(kept ?? toX, toY, px, py)
+      aimCard(fitFace(px, queue, toX), toY, px, py)
       const take = target || queue ? null : takeAt(px, py)
       if (take !== taking) {
         letTake()
@@ -1291,6 +1306,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       sideBox = taken ? sideNow() : null
       rowW = wantW = taken ? Math.min(taken.getBoundingClientRect().width, window.innerWidth - 32) : 0
       faceW.jump(rowW)
+      lieTo = 1
+      lie.jump(1)
       setRowFace(taken)
       carryOn = true
       if (!pending) emptyFrom()
@@ -1470,9 +1487,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const settleIn = (into: HTMLElement | null): void => {
         const box = cardBox()
         const icon = document.querySelector('[data-split-card] svg')?.outerHTML
-        // Its row there is found by what it opens, or a folder by its own id; with neither, it settles onto the place.
-        const id = what.open ?? down?.source.node?.closest<HTMLElement>('[data-side-folder]')?.dataset.sideFolder ?? ''
-        if (box && place) setLand({ shot: { id, title: what.title, icon, folded: box.height, within: null }, words: null, box, into, only: place })
+        // Its row there is found by its id (what it opens, less its kind: an Inbox capture filed into a folder is a note
+        // there, and looked for as "capture:…" it was never found, so the card hung on the folder's row and faded there),
+        // or a folder by its own id; with neither, it settles onto the place. A row carried as itself lands as itself, as
+        // wide as it was in the hand and lying flat, never swapped for a see-through card of its title.
+        const id = what.open ? what.open.slice(what.open.indexOf(':') + 1) : down?.source.node?.closest<HTMLElement>('[data-side-folder]')?.dataset.sideFolder ?? ''
+        if (box && place) setLand({ shot: { id, title: what.title, icon, folded: box.height, within: null, row: taken ?? undefined }, wide: taken ? faceW.get() : undefined, words: null, box, into, only: place })
         reset()
       }
       const turnDown = (words: string): void => (refuse(words), putBack())
@@ -1780,8 +1800,10 @@ function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit;
         </motion.div>
       </motion.div>, at.aside)}
       {/* The Bin: the app's own bin drawing, centred in the foot, over the foot's row (faded out under it, main.css
-          `data-bin-open`), seen as near as the hand is. It wiggles on its base, never round its middle. */}
-      <motion.div {...fade} className="pointer-events-none fixed z-[79]" style={{ left: at.x, top: at.y }}>
+          `data-bin-open`), seen as near as the hand is. It wiggles on its base, never round its middle. Drawn over the
+          ball (its paper's stage, paper-crumple-flight.ts, and the drawn ball), which goes into it from behind: under
+          them, a ball held or landing over the Bin hid it whole, and the Bin was never seen (the lead's frames, 19 Dec). */}
+      <motion.div {...fade} className="pointer-events-none fixed z-[83]" style={{ left: at.x, top: at.y }}>
         <motion.div data-bin-mark="" aria-hidden className="flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-(--mf-muted-strong)" style={{ opacity: near }}>
           <motion.span className="flex" style={{ rotate: wig, transformOrigin: '50% 90%' }}><BinDrawing /></motion.span>
         </motion.div>

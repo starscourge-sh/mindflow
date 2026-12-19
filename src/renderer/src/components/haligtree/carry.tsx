@@ -1223,6 +1223,8 @@ export const FADE_PX = 24
  * Marks a copy of a row carries no more: a copy in the hand is never found as the row (by its id, as picked, as a place
  * or a thing to carry), nor read out.
  */
+/** The inks a place sets for itself (main.css: the sidebar on the window's dark frame), carried with a copy of its row. */
+const INKS = ['--foreground', '--muted-foreground', '--mf-muted-strong', '--mf-muted', '--accent', '--muted', '--border', '--card', '--mf-line', '--tt-color-text-yellow']
 const ROW_MARKS = ['id', 'data-id', 'data-row', 'data-picked', 'data-sortable-id', 'data-drag-open', 'data-side-row', 'data-side-thing', 'data-carried-from', 'data-index', 'aria-current', 'aria-selected', 'tabindex']
 /**
  * The row in hand drawn as itself: a copy of the row as it stands in its list (its icon, its title, its age and source),
@@ -1234,6 +1236,9 @@ function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the pla
   const holder = useRef<HTMLDivElement>(null)
   const width = useMemo(() => Math.round(row.getBoundingClientRect().width), [row])
   const ground = useMemo(() => groundOf(row), [row])
+  // The inks of where it was taken: drawn over the page, a sidebar row on the window's dark frame kept the frame's ground
+  // but took the page's dark ink, its words faint on it (the lead's frames, 19 Dec).
+  const inks = useMemo(() => { const css = getComputedStyle(row); return Object.fromEntries(INKS.map((name) => [name, css.getPropertyValue(name)]).filter(([, value]) => value)) }, [row])
   // Cut short, its far end fades into its ground over FADE_PX, as a name too long for its row does.
   const fade = useTransform(() => (fit ? Math.max(0, Math.min(1, (width - fit.get()) / FADE_PX)) : 0))
   useLayoutEffect(() => {
@@ -1248,7 +1253,7 @@ function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the pla
     return () => at.replaceChildren()
   }, [row, width])
   return (
-    <motion.div aria-hidden data-row-face="" className="relative overflow-hidden rounded-lg shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ width: fit ?? `min(${width}px, calc(100vw - 2rem))`, backgroundColor: ground }}>
+    <motion.div aria-hidden data-row-face="" className="relative overflow-hidden rounded-lg shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ ...inks, color: inks['--foreground'] ? 'var(--foreground)' : undefined, width: fit ?? `min(${width}px, calc(100vw - 2rem))`, backgroundColor: ground }}>
       <div ref={holder} className="flex" />
       <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 right-0" style={{ width: FADE_PX, opacity: fade, backgroundImage: `linear-gradient(to right, transparent, ${ground})` }} />
     </motion.div>

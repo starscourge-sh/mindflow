@@ -4,9 +4,9 @@ import { createPortal, flushSync } from 'react-dom'
 import { DndContext, DragOverlay, type AutoScrollOptions, defaultDropAnimationSideEffects, useDndMonitor, closestCenter, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type DropAnimation, type Modifier } from '@dnd-kit/core'
 import { RowSensor } from '@/lib/own-press'
 import { SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, useSortable, verticalListSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, motionValue, useMotionValue } from 'motion/react'
 import { EASING, spring, still } from '@/lib/motion'
-import { CARD, CarriedCard, SEE, byHand, useSaid, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
+import { CARD, CarriedCard, GRIP_IN, SEE, byHand, useSaid, CarryRow, HELD, Hand, LAND_MS, OUT, OwnRoom, RoomAt, Shaped, clearWay, makeWay, pointerAt, restBox, rowAt, swallowRelease, titleOf, useAim, useRest, useTargets, headRow, offWindow, type Aim, type Parts, type Places, type Spot } from './carry'
 import { chime } from '@/lib/sound'
 import { slotTicker } from '@/lib/proximity'
 import { refuse, refuse as sayNo } from './ui'
@@ -168,7 +168,10 @@ const carriedOf = (id: string, event: Event): Lift | null => {
     node.getBoundingClientRect()
     node.removeAttribute('data-held-measure')
   }
-  return { id, title: titleOf(node), icon: icon?.outerHTML, marks: marksOf(node), grab: x - box.left, from: x, top: y - box.top, tall: box.height, folded, within }
+  // A sidebar row is carried as itself (carry.tsx RowFace), as wide as its rows and in line with them: its own line, never
+  // what hangs open under a folder.
+  const self = node.closest('aside') ? (node.querySelector<HTMLElement>('[data-side-row]') ?? node) : undefined
+  return { id, title: titleOf(node), icon: icon?.outerHTML, marks: marksOf(node), grab: x - box.left, from: x, top: y - box.top, tall: box.height, folded, within, row: self }
 }
 /**
  * The row's own small marks (`data-carry-mark`, a task's "0/7" count), for its card: in the hand it is drawn as its
@@ -186,7 +189,14 @@ const marksOf = (node: HTMLElement): string | undefined => {
     return copy.outerHTML
   }).join('')
 }
-type Lift = { id: string; title: string; icon?: string; /** Its row's own small marks, drawn after its title on the card (marksOf). */ marks?: string; grab: number; from: number; /** How far down the row it was taken, how tall the row was then, and how tall it is folded in the hand. */ top: number; tall: number; folded: number; within: HTMLElement | null }
+type Lift = { id: string; title: string; icon?: string; /** Its row's own small marks, drawn after its title on the card (marksOf). */ marks?: string; grab: number; from: number; /** How far down the row it was taken, how tall the row was then, and how tall it is folded in the hand. */ top: number; tall: number; folded: number; within: HTMLElement | null
+  /**
+   * The row itself, drawn as itself in the hand: a sidebar row. Carried as a small see-through card of its title there, a
+   * page reordered among the loose pages was a 110px chip, or a dark card running 30px past the sidebar over the page
+   * with its words faint (the lead's frames, 19 Dec); the Inbox's rows carried to the sidebar are drawn so already
+   * (split-drop.tsx). Its list reads it only up and down, so it stays in line with the rows it goes between.
+   */
+  row?: HTMLElement }
 
 function Lifted({ shot, axis = 'y', words, refused, at, shape = 'row', own = false, wide }: { shot: Lift; axis?: 'x' | 'y'; /** What letting go here does. */ words?: string | null; refused?: boolean; at?: number
   /** As wide as the rows of the place it is over (an icon turned into a sidebar row): never wider than that place. */ wide?: number
@@ -212,11 +222,36 @@ function Lifted({ shot, axis = 'y', words, refused, at, shape = 'row', own = fal
       </div>
     )
   }
+  if (shot.row && shape === 'row') return <SideRowInHand shot={shot} row={shot.row} axis={axis} at={at} words={words} refused={refused} icon={icon} />
   return (
     <Hand grab={shot.grab} from={axis === 'x' ? null : shot.from} at={at}>
       {shape === 'icon'
         ? <div className="relative size-8"><IconInHand icon={icon} words={words} refused={refused} /></div>
         : <CarriedCard attrs={{ 'data-lifted': '' }} title={shot.title} marks={<Marks shot={shot} />} words={words} refused={refused} icon={icon} />}
+    </Hand>
+  )
+}
+
+/**
+ * A sidebar row in the hand: itself, lying flat, held where it was taken (its near end where the row's was, while the hand
+ * keeps to the column), and ending inside the sidebar, cut short as the hand goes right, never over the page beside it.
+ */
+function SideRowInHand({ shot, row, axis, at, words, refused, icon }: { shot: Lift; row: HTMLElement; axis: 'x' | 'y'; at?: number; words?: string | null; refused?: boolean; icon?: ReactNode }): React.JSX.Element {
+  const fit = useMotionValue(Math.round(row.getBoundingClientRect().width))
+  useLayoutEffect(() => {
+    const box = row.getBoundingClientRect()
+    const side = row.closest('aside')?.getBoundingClientRect()
+    if (!side) return
+    // Where its near end stands as the hand moves: the row's own, moved as far as the hand has.
+    const size = (x: number): void => fit.set(Math.round(Math.max(GRIP_IN * 4, Math.min(box.width, side.right - 8 - (box.left + x - shot.from)))))
+    size(shot.from)
+    const follow = (event: PointerEvent): void => size(axis === 'x' ? shot.from : event.clientX)
+    window.addEventListener('pointermove', follow, true)
+    return () => window.removeEventListener('pointermove', follow, true)
+  }, [row, shot.from, axis, fit])
+  return (
+    <Hand grab={0} from={axis === 'x' ? null : shot.from} at={at}>
+      <CarriedCard attrs={{ 'data-lifted': '' }} row={row} width={fit} tilt={FLAT} title={shot.title} words={words} refused={refused} icon={icon} />
     </Hand>
   )
 }
@@ -277,7 +312,9 @@ const Marks = ({ shot }: { shot: Pick<Lift, 'marks'> }): React.JSX.Element | nul
  * drawn; `only`: its own row is looked for there alone, never anywhere else (its old row, still where it was taken from,
  * is not where it went).
  */
-export type Land = { shot: Pick<Lift, 'id' | 'title' | 'icon' | 'marks' | 'folded' | 'within'>; words: string | null; box: DOMRect; into?: string | HTMLElement | null; only?: HTMLElement }
+export type Land = { shot: Pick<Lift, 'id' | 'title' | 'icon' | 'marks' | 'folded' | 'within' | 'row'>; words: string | null; box: DOMRect; into?: string | HTMLElement | null; only?: HTMLElement
+  /** How wide the row carried as itself was drawn in the hand (split-drop.tsx, the width of the place it went into). */
+  wide?: number }
 /** The cards a hand can hold: a list's lifted picture, and the sidebar's and the edges' card (split-drop.tsx). */
 const HAND_CARDS = '.mf-drag-picture [data-lifted], [data-split-card]'
 /**
@@ -298,6 +335,9 @@ const intoPlace = (aim: Aim): Pick<Land, 'into' | 'only'> => {
   const place = aim.act === 'place' ? document.querySelector<HTMLElement>(`[data-row-drop="${CSS.escape(aim.target)}"]`) : null
   return place ? { into: place, only: place } : {}
 }
+
+/** A row carried as itself lies flat: unturned, its own size, exactly over the rows it goes between. */
+const FLAT = motionValue(0)
 
 /** How long a landing waits for its row to be drawn (the save coming back) before it fades into the place it went. */
 const LAND_WAIT = 700
@@ -334,11 +374,12 @@ export function LandingHost(): React.JSX.Element | null {
  */
 export function Landing({ land, done }: { land: Land; done: () => void }): React.JSX.Element {
   const card = useRef<HTMLDivElement>(null)
+  const wide = useMotionValue(land.wide ?? 0)
   useLayoutEffect(() => {
     const el = card.current
     if (!el) return done()
     const seen = (one: HTMLElement | null | undefined): one is HTMLElement => { const box = one?.getBoundingClientRect(); return !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight }
-    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"], [data-drag-open="${CSS.escape(land.shot.id)}"], [data-side-folder="${CSS.escape(land.shot.id)}"]`
+    const sel = `[data-sortable-id="${CSS.escape(land.shot.id)}"], [data-drag-open="${CSS.escape(land.shot.id)}"], [data-drag-open$=":${CSS.escape(land.shot.id)}"], [data-side-folder="${CSS.escape(land.shot.id)}"]`
     const own = (): HTMLElement | null => {
       if (!land.shot.id) return null
       const one = land.only ? land.only.querySelector<HTMLElement>(sel) : (land.shot.within?.isConnected ? land.shot.within.querySelector<HTMLElement>(sel) : null) ?? document.querySelector<HTMLElement>(sel)
@@ -348,6 +389,11 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
       const one = typeof land.into === 'string' ? document.querySelector<HTMLElement>(`[data-sortable-id="${CSS.escape(land.into)}"]`) : land.into
       return seen(one) ? one : null
     }
+    // A folder folded shut never draws its row: the card settles onto the folder and goes the moment it is there, as
+    // into a folder on the Mac. It waited there for a row that never came, a copy of it lying over the folder's name for
+    // most of a second (the lead's frames, 19 Dec).
+    // Its own fold is the first in it: those after it are folders inside it.
+    const shut = land.only?.querySelector(':is([data-folder-fold], [data-folder-page-fold], [data-side-folder])[aria-expanded]')?.getAttribute('aria-expanded') === 'false'
     // Words on words: the card's title onto the row's own (its slide left out), or its middle onto the row's first line.
     // Read again on every frame: the row's words settle into their new place after the drop is drawn (into Today's
     // three, the card stopped 12px short of them), so it lands on where they end.
@@ -396,7 +442,7 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
         at[0] += (x - at[0]) * k
         at[1] += (y - at[1]) * k
         el.style.transform = `translate(${at[0]}px, ${at[1]}px)`
-        if (row && Math.hypot(x - at[0], y - at[1]) < 0.5) return fade(row)
+        if ((row || shut) && Math.hypot(x - at[0], y - at[1]) < 0.5) return fade(row)
       }
       last = now
       if (now - start > LAND_MS + LAND_WAIT) return fade(row)
@@ -415,7 +461,7 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
     <div ref={card} aria-hidden data-landing="" className="pointer-events-none fixed z-[80]" style={{ left: land.box.left, top: land.box.top, width: land.box.width }}>
-      <CarriedCard settled title={land.shot.title} marks={<Marks shot={land.shot} />} words={land.words} icon={land.shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: land.shot.icon }} /> : undefined} />
+      <CarriedCard settled row={land.shot.row?.isConnected ? land.shot.row : undefined} width={land.wide ? wide : undefined} tilt={FLAT} title={land.shot.title} marks={<Marks shot={land.shot} />} words={land.words} icon={land.shot.icon ? <span aria-hidden className="shrink-0 [&_svg]:block [&_svg]:size-4" dangerouslySetInnerHTML={{ __html: land.shot.icon }} /> : undefined} />
     </div>,
     document.body
   )
