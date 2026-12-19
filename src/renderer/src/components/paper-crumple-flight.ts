@@ -112,7 +112,7 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
  * Bin's mouth; `clear` takes it off. The stage is laid once per carry; every move after that only folds and draws.
  * Null when the stage is busy (a row's paper still flying from a ⌫): the copy is carried as it is.
  */
-export type Held = { at: (fold: number, cx: number, cy: number, width: number, see: number) => void; fall: (x: number, y: number, ms: number, done: () => void) => void; clear: () => void; folded: () => number }
+export type Held = { /** `ball`: how wide it is balled up all the way, whatever `width` it is flat. */ at: (fold: number, cx: number, cy: number, width: number, see: number, ball?: number) => void; fall: (x: number, y: number, ms: number, done: () => void) => void; clear: () => void; folded: () => number }
 export async function heldSheet(box: Box, png: Uint8Array): Promise<Held | null> {
   // Laid in the middle of a carry, so only when it takes a frame: not yet made ready while the app was idle, laying it
   // would build its folds and compile its shaders with the hand held still, and the row is carried as itself.
@@ -126,12 +126,12 @@ export async function heldSheet(box: Box, png: Uint8Array): Promise<Held | null>
   let [fold, gone, falling] = [0, false, false]
   return {
     folded: () => fold,
-    at: (next, cx, cy, width, see) => {
+    at: (next, cx, cy, width, see, ball) => {
       if (gone || falling) return
       fold = next
       sheet.canvas.dataset.fold = next.toFixed(3)
       if (next <= 0) return void (sheet.canvas.style.visibility = 'hidden')
-      sheet.hold(next, cx, cy, width)
+      sheet.hold(next, cx, cy, width, ball)
       sheet.canvas.style.opacity = `${see}`
       sheet.canvas.style.visibility = 'visible'
     },

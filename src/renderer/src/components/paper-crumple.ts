@@ -495,12 +495,12 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
      * the Bin crumples it), its middle at `px`,`py`, `wide` across; drawn at once, in this frame, with no spring, so how
      * folded it is follows the hand exactly, and back flat as the hand draws away.
      */
-    hold: (fold: number, px: number, py: number, wide: number) => {
+    hold: (fold: number, px: number, py: number, wide: number, ball?: number) => {
       if (gone) return;
       if (frame) (cancelAnimationFrame(frame), (frame = 0));
-      amount.value = amount.target = clamp(fold, 0, 1) * clamp(PAPER.crumpleAmount, 0, 1);
+      const folded = clamp(fold, 0, 1);
+      amount.value = amount.target = folded * clamp(PAPER.crumpleAmount, 0, 1);
       amount.velocity = 0;
-      size = wide;
       // Folded first, so where its drawn points lie is known: the ball's own middle goes on `px`,`py`, never the flat
       // sheet's, which a crumple leaves off to one side (the owner, 19 Dec: the ball stays exactly under the pointer).
       deform(s, shape, clamp(amount.value, 0, 1));
@@ -514,6 +514,9 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
         bottom = Math.min(bottom, points[i + 1]);
         top = Math.max(top, points[i + 1]);
       }
+      // Asked for a ball of its own size: grown toward it as it folds, so a thin row's strip balls up to a ball a hand
+      // closes round, never a smudge (as wide as `wide` flat, `ball` across balled up all the way).
+      size = ball ? wide + (ball / Math.max(1e-3, right - left, top - bottom) - wide) * folded : wide;
       [x, y] = [px - ((left + right) / 2) * size, py + ((top + bottom) / 2) * size];
       place();
       placeFloor(s, shape, size);

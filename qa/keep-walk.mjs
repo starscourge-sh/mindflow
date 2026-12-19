@@ -324,8 +324,14 @@ try {
       const drawn = document.querySelector('[data-paper-ball]')
       const dot = drawn && shown(drawn) >= 0.95 ? drawn.getBoundingClientRect() : null
       const orbit = document.querySelector('[data-bin-orbit]')
-      const o = orbit?.getBoundingClientRect()
+      // The circle as drawn (a shadow round the Bin is drawn smaller), and the layer it is cut by.
+      const o = orbit?.querySelector('[data-orbit-circle]')?.getBoundingClientRect()
+      const layer = orbit?.getBoundingClientRect()
+      const aside = document.querySelector('aside')
+      const side = aside?.getBoundingClientRect()
       const mark = document.querySelector('[data-bin-mark]')
+      const foot = document.querySelector('aside [data-foot]')
+      const more = document.querySelector('aside [data-more-below]')
       const icon = mark?.querySelector('svg')
       const row = document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`)
       return {
@@ -339,6 +345,16 @@ try {
         ball: box ? { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, kind: 'paper' } : dot ? { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2, kind: 'drawn' } : null,
         haze: orbit ? Math.round(shown(orbit.querySelector('[data-orbit-haze]')) * 100) / 100 : 0,
         orbit: o && o.width ? { x: o.left + o.width / 2, y: o.top + o.height / 2, r: o.width / 2 } : null,
+        // Nothing of it outside the sidebar: its layer is the sidebar's own box, inside its border, cutting the circle.
+        inside: !!layer && !!side && layer.left >= side.left - 0.5 && layer.right <= side.right + 0.5 && layer.top >= side.top - 0.5 && layer.bottom <= side.bottom + 0.5 && getComputedStyle(orbit).overflow === 'hidden' && orbit.parentElement === aside,
+        // Behind the sidebar's rows: below them in the sidebar's own layer, so no word or icon is drawn under the glow.
+        behind: !!orbit && Number(getComputedStyle(orbit).zIndex) < 0,
+        markSeen: mark ? Math.round(shown(mark) * 100) / 100 : 0,
+        footLine: foot ? getComputedStyle(foot).borderTopColor : null,
+        more: more ? Math.round(shown(more) * 100) / 100 : 0,
+        faceW: face ? Math.round(face.getBoundingClientRect().width) : 0,
+        ballW: box ? Math.round(box[2] - box[0]) : dot ? Math.round(dot.width) : 0,
+        sideW: side ? Math.round(side.width) : 0,
         // The Bin as drawn: its ink, its turn, anything behind it, its size. Never changed by the hand.
         bin: icon ? [getComputedStyle(icon).color, getComputedStyle(icon.parentElement).transform, getComputedStyle(mark).backgroundColor, getComputedStyle(mark).boxShadow, Math.round(mark.getBoundingClientRect().width), Math.round(shown(mark) * 100) / 100].join(' | ') : null,
         pins: [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) > 0.5).length,
@@ -362,8 +378,12 @@ try {
     const over = await seen()
     check('over the sidebar, what is in the hand is the row itself, once: its own words, and no chip under it unless over a place that takes it', over.cards === 1 && over.text === pick.text && (over.tags.length === 0 || over.hot > 0), JSON.stringify({ cards: over.cards, text: over.text, row: pick.text, tags: over.tags, hot: over.hot }))
     check('the row in the hand is whole, never see-through, and its place in the list is a quiet empty slot', over.inHand >= 0.98 && over.slot, JSON.stringify({ inHand: over.inHand, slot: over.slot }))
-    check('carrying, the Bin stands centred in the sidebar\'s foot with its faint red haze round it, as wide as the sidebar and past each side', !!over.orbit && over.haze > 0.15 && over.haze < 0.5 && Math.abs(over.orbit.x - pick.sideX) <= 2 && Math.abs(over.orbit.r * 2 - (pick.sideW + 40)) <= 2 && !!over.bin, JSON.stringify({ orbit: over.orbit, haze: over.haze, side: { x: pick.sideX, w: pick.sideW }, bin: over.bin }))
-    check('the sidebar stays itself while carrying: Favorites still shows, no panel lit as one slab, and the places that take it are marked', (pick.pins === 0 || over.pins > 0) && over.slab === 0 && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, dashed: over.dashed }))
+    // Far from the Bin nothing of it shows: the foot is as it always is (the owner, 19 Dec: "bin should only appear when i
+    // am about this close").
+    check('far from the Bin, no Bin and no haze show yet', over.haze <= 0.02 && over.markSeen <= 0.02, JSON.stringify({ haze: over.haze, mark: over.markSeen }))
+    check('the orbit is a circle as wide as the sidebar, centred on its foot, drawn inside the sidebar behind its rows, nothing of it outside', !!over.orbit && Math.abs(over.orbit.x - pick.sideX) <= 2 && Math.abs(over.orbit.r * 2 - over.sideW) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, side: { x: pick.sideX, w: over.sideW }, inside: over.inside, behind: over.behind }))
+    // Writing's panel lit under the hand says what letting go there does; no part lights as one slab with nothing said.
+    check('the sidebar stays itself while carrying: Favorites still shows, no panel lit without saying what it does, no dashed edges', (pick.pins === 0 || over.pins > 0) && (over.slab === 0 || over.tags.length > 0) && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, tags: over.tags, dashed: over.dashed }))
     // Over Favorites, it lights as it did before the Bin's paper came in: its own fill, no dashed box round it or round anything else.
     const fav = await h.evaluate(() => { const el = [...document.querySelectorAll('aside [data-side-drop="pinned"]')].find((one) => one.getClientRects().length); const box = el?.getBoundingClientRect(); return box && box.height > 8 ? { x: box.left + box.width / 2, y: box.top + Math.min(18, box.height / 2) } : null })
     if (fav) {
@@ -373,15 +393,18 @@ try {
       check('carried over Favorites, Favorites lights in its own way and nothing in the sidebar has a dashed edge', onFav.favHot && onFav.dashed === 0, JSON.stringify({ hot: onFav.favHot, dashed: onFav.dashed }))
       await go(pick.sideX, pick.y, 6, [fav.x, fav.y])
     }
-    const o = over.orbit ?? { x: pick.sideX, y: pick.y + 300, r: (pick.sideW + 40) / 2 }
+    const o = over.orbit ?? { x: pick.sideX, y: pick.y + 300, r: pick.sideW / 2 }
     // Toward the Bin from above, stopping just short of its ring: still the row itself, whole, and the haze redder.
     const short = [o.x, o.y - o.r - 24]
     await go(...short, 10, [pick.sideX, pick.y])
     await mark('toward')
     await wait(250)
     const near = await seen()
-    check('just short of the ring the row is still itself and whole (no ball yet), and the haze is redder than far off', near.inHand >= 0.98 && !near.ball && near.fold === 0 && near.haze > over.haze, JSON.stringify({ inHand: near.inHand, ball: near.ball, fold: near.fold, haze: `${over.haze} > ${near.haze}` }))
-    // Across the ring in one move: the ball is there within 150 ms of the pointer crossing, under the hand.
+    check('just short of the ring the row is still itself and whole (no ball yet), and the Bin and its haze are coming in', near.inHand >= 0.98 && !near.ball && near.fold === 0 && near.haze > 0.05 && near.markSeen > 0.05, JSON.stringify({ inHand: near.inHand, ball: near.ball, fold: near.fold, haze: near.haze, mark: near.markSeen }))
+    check('the Bin coming in, the foot\'s line under it is gone and the sidebar\'s “More below” arrow is put away', /rgba\(.*,\s*0\)|transparent/.test(near.footLine ?? 'transparent') && near.more <= 0.02, JSON.stringify({ line: near.footLine, more: near.more }))
+    await h.evaluate(() => void (window.haligtreeHeard && (window.haligtreeHeard.length = 0)))
+    // Across the ring in one move: the row is seen crumpling into the ball over several frames from the moment the pointer
+    // crosses (the owner, 19 Dec: "its now transforming too abruptly"), and the crumple is heard as it starts.
     await h.evaluate((o) => { window.__cross = null; const on = (event) => { if (window.__cross === null && Math.hypot(event.clientX - o.x, event.clientY - o.y) <= o.r) (window.__cross = performance.now()), removeEventListener('pointermove', on, true) }; addEventListener('pointermove', on, true) }, o)
     await mark('cross')
     await h.mouse.move(o.x, o.y - o.r + 30)
@@ -389,20 +412,26 @@ try {
       const look = () => {
         const crossed = window.__cross
         const stage = document.querySelector('[data-paper-stage]')
-        const paper = stage?.style.visibility === 'visible' && Number(stage.dataset.fold ?? 0) >= 0.99
+        const fold = stage?.style.visibility === 'visible' ? Number(stage.dataset.fold ?? 0) : 0
         const drawn = document.querySelector('[data-paper-ball]')
         let o = drawn ? 1 : 0
         for (let at = drawn; at && at !== document.documentElement; at = at.parentElement) o *= Number(getComputedStyle(at).opacity)
-        if (crossed !== null && (paper || o >= 0.95)) return done({ ms: Math.round(performance.now() - crossed), kind: paper ? 'paper' : 'drawn' })
-        if (crossed !== null && performance.now() - crossed > 800) return done({ ms: null })
+        // How far balled up, whichever draws it: the row's own paper, or the drawn ball.
+        const now = fold > 0 ? fold : o
+        if (crossed !== null) (window.__steps ??= []).push(Math.round(now * 100) / 100)
+        if (crossed !== null && now >= 0.99) { const steps = window.__steps; window.__steps = null; return done({ ms: Math.round(performance.now() - crossed), kind: fold > 0 ? 'paper' : 'drawn', between: steps.filter((one) => one > 0.05 && one < 0.95).length, steps }) }
+        if (crossed !== null && performance.now() - crossed > 800) return done({ ms: null, steps: window.__steps })
         if (crossed === null && performance.now() - window.__at.from > window.__at.cross + 2000) return done({ ms: null, why: 'never crossed' })
         requestAnimationFrame(look)
       }
       look()
     }))
-    check('across the ring the row balls up at once: the ball is whole within 150 ms of the pointer crossing', balled.ms !== null && balled.ms <= 150, JSON.stringify(balled))
+    check('across the ring the row is seen crumpling into the ball: begun at once, over at least three frames, whole within 450 ms', balled.ms !== null && balled.ms <= 450 && balled.between >= 3 && (balled.steps?.[1] ?? 0) > 0, JSON.stringify(balled))
+    // Asked for as it crosses; logged once the recording is loaded and playing (lib/sound.ts `recording`).
+    const heard = await waitFor(() => h.evaluate(() => (window.haligtreeHeard ?? []).includes('crumple')), 1500)
+    check('the crumple is heard as the row crosses the ring', heard, JSON.stringify(await h.evaluate(() => [...(window.haligtreeHeard ?? [])])))
     // Anywhere in the ring the ball stays under the hand, within 2px: once far out from the Bin, once right over it.
-    const bin0 = near.bin
+    let bin0 = null
     const spots = [[o.x + o.r * 0.55, o.y - o.r * 0.55], [o.x + 6, o.y - 8]]
     let from = [o.x, o.y - o.r + 30]
     for (const [at, [px, py]] of spots.entries()) {
@@ -412,7 +441,28 @@ try {
       const inRing = await seen()
       const off = inRing.ball ? Math.round(Math.hypot(inRing.ball.x - px, inRing.ball.y - py) * 10) / 10 : null
       check(`in the ring the ball stays under the pointer, within 2px (${at ? 'right over the Bin' : 'far out from the Bin'}), and the haze is whole`, off !== null && off <= 2 && inRing.haze >= 0.9, JSON.stringify({ ball: inRing.ball, pointer: { x: Math.round(px), y: Math.round(py) }, off, haze: inRing.haze }))
-      check(`the Bin's icon never answers the hand: drawn the same with the hand ${at ? 'right over it' : 'far out in its ring'} as before the ring`, inRing.bin === bin0, JSON.stringify({ before: bin0, now: inRing.bin }))
+      if (at) check('the Bin\'s icon never answers the hand: drawn the same right over it as far out in its ring', inRing.bin === bin0, JSON.stringify({ before: bin0, now: inRing.bin }))
+      else check('balled up, the row is a ball a hand closes round (48 to 90px across), never a smudge', inRing.ballW >= 48 && inRing.ballW <= 90, JSON.stringify({ ball: inRing.ballW }))
+      bin0 = inRing.bin
+    }
+    // A place in the sidebar under the hand wins over the ring, and the orbit stands down to a shadow round the Bin
+    // (the owner, 19 Dec: "a folder should win, and if a folder looks like its about to accept it ... the bin atmosphere
+    // lessens dramatically"): a folder low in the sidebar inside the ring when there is one, else Favorites.
+    const low = await h.evaluate((o) => {
+      const places = [...document.querySelectorAll('aside [data-folder-group], aside [data-keep-drop]:not([data-keep-drop="none"]), aside [data-side-drop], aside [data-queue-drop], aside button[data-writing-drop]')]
+      for (const one of places) { const at = one.getBoundingClientRect(); if (!at.height || at.height > 44) continue; const [x, y] = [at.left + at.width / 2, at.top + at.height / 2]; if (Math.hypot(x - o.x, y - o.y) <= o.r - 10) return { x, y, low: true } }
+      return null
+    }, o) ?? (fav && { ...fav, low: false })
+    if (low) {
+      await go(low.x, low.y, 8, from)
+      await wait(400)
+      const shadow = await seen()
+      check(`${low.low ? 'a folder low in the sidebar, inside the ring,' : 'Favorites'} takes it over the Bin: lit, the row whole in the hand, and the orbit only a small shadow round the Bin`, shadow.hot > 0 && !shadow.ball && shadow.fold === 0 && !!shadow.orbit && shadow.orbit.r <= 50, JSON.stringify({ hot: shadow.hot, ball: shadow.ball, fold: shadow.fold, orbit: shadow.orbit, low: low.low }))
+      await go(...spots[0], 8, [low.x, low.y])
+      await wait(400)
+      const grown = await seen()
+      check('leaving the place, the orbit grows back round the Bin', !!grown.orbit && grown.orbit.r * 2 >= grown.sideW - 4, JSON.stringify({ orbit: grown.orbit }))
+      from = spots[0]
     }
     if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-orbit-ball.png` })
     // A mind changed: out of the ring, upward. The row is itself again, whole, on the hand.

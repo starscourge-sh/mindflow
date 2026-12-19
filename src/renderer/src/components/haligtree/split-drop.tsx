@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, animate, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
-import { chime, click } from '@/lib/sound'
+import { chime, click, crumple as crumpleSound } from '@/lib/sound'
 import { detent, edge as edgeTap } from '@/lib/haptics'
 import { canSplit } from '@/lib/split'
 import { enqueue } from '@/lib/reading-queue'
@@ -210,30 +210,43 @@ const GLIDE_MS = 220
  */
 const DOCK_K = 480
 const DOCK_C = 2 * Math.sqrt(DOCK_K) * 0.92
-/** The paper's size against the row's, balled up. */
-const BALL = 0.55
 /**
- * Across the orbit's ring the row balls up in this long, and opens out again leaving it: at once, never a fold that
- * follows the hand's nearness (the owner, 19 Dec: "crumbles slowly instead of instantly once its within distance").
+ * How wide the row's paper is, balled up all the way, whatever the row's width: a ball a hand closes round, as a row
+ * crumpled by ⌫ is. Counted against the row it was a thin strip, and a sidebar-wide row balled up to a grey smudge
+ * (the owner, 19 Dec: the orbit's shot, "are these apple/dia standards?").
  */
-const CRUMPLE = { duration: 0.12, ease: [0.2, 0.8, 0.2, 1] as const }
+const BALL_PX = 64
+/**
+ * Across the orbit's ring the row balls up in this long, and opens out again leaving it: started the moment the hand
+ * crosses, never a fold that follows the hand's nearness (the owner, 19 Dec: "crumbles slowly instead of instantly once
+ * its within distance"), and long enough to be seen crumpling, a slow start and a firm finish as hands close on paper.
+ * At 120 ms, mostly spent in its first frames, it read as one swap (the owner, 19 Dec: "its now transforming too abruptly").
+ */
+const CRUMPLE = { duration: 0.26, ease: [0.36, 0, 0.18, 1] as const }
 /** Let go in the orbit, the ball drops into the Bin in one arc this long, and is gone. */
 const FALL_MS = 220
 /** Then the Bin says it took it: one wiggle on its base, played again on every drop. */
 const WIGGLE = { duration: 0.46, times: [0, 0.2, 0.4, 0.6, 0.8, 1], ease: [0.3, 0.7, 0.3, 1] as const }
 const WIGGLE_DEG = [0, -12, 10, -6, 3, 0]
 /**
- * The orbit's sizes, from the design the owner approved (19 Dec, "great, this is it, implement"), drawn there for a 260px
- * sidebar: an orbit 300px across, so it spills 20px past each side ("let the width of the orbit overflow into the sides");
- * the ring counted from 12px off the Bin's middle (the icon's own reach); the haze waking 220px out. The orbit is as wide
- * as the sidebar plus SPILL twice, and the rest scale with it.
+ * The orbit's sizes, from the design the owner approved (19 Dec, "great, this is it, implement"), drawn there for a 300px
+ * orbit: the ring counted from 12px off the Bin's middle (the icon's own reach); the haze waking 220px out. The orbit is
+ * a circle as wide as the sidebar, kept inside the sidebar's own box (the owner, 19 Dec: "why is it overflowing OUT of the
+ * sidebar"), and the rest scale with it.
  */
-const SPILL = 20
 const DESIGN_ORBIT = 300
 const DESIGN_NEAR = 220
 const ICON_REACH = 12
-/** The haze while anything the Bin takes is carried, far from it: faint, so you know where it is. */
-const CALM = 0.28
+/** The haze at the ring's edge, as the hand reaches it; whole inside. */
+const EDGE_SEEN = 0.88
+/**
+ * While a sidebar place under the hand has it (a folder, Favorites, Writing), the orbit stands down to a soft shadow
+ * round the Bin this wide, at this share of its strength (the owner, 19 Dec: "the bin atmosphere lessens dramatically to
+ * cover just the immediate area around the bin pill almost like a shadow"); it grows back as the hand leaves the place.
+ */
+const SHADOW = 90
+const SHADOW_SEEN = 0.55
+const STAND_DOWN = { duration: 0.22, ease: EASE }
 /** The Bin, as the sidebar's foot draws it (places.tsx). Asked for as it is drawn, never as this file loads: the two files reach each other. */
 const binPlace = (): (typeof SECTIONS)[number] => SECTIONS.find((one) => one.id === 'discarded')!
 
@@ -279,12 +292,10 @@ const OPENS_ONLY = ['person', 'character', 'work', 'tag']
 
 const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefined): boolean => {
   if (place.dataset.binDrop !== undefined) return !!binRefOf(carried, node)
-  // The open space of the sidebar's Writing or Gems panel (home.tsx, headless) is a place only for what is moved inside
-  // the sidebar (a page out of its folder to the top). A row carried in from a page passes over that whole panel on its
-  // way to the Bin or a folder: taken there, the whole panel lit as one dark slab and the card said "Write it out", and a
-  // word let go short of the Bin became a page in Writing (the owner, 19 Dec, a word carried to the Bin). It goes to a
-  // place that names itself: a folder, Favorites, the Queue, the Bin.
-  if (place.dataset.sideTabTree !== undefined && node?.closest('[data-pane]')) return false
+  // The open space of the sidebar's Writing panel (home.tsx, headless) takes a note carried in from a page too, lit and
+  // saying "Write it out": it is one of the Inbox's ways out (the owner, 19 Dec: "why is the writing pane no longer
+  // indicating that you can just drop the note into writing as one of the resolution shortcuts?"). Near the foot the
+  // Bin's ring has it instead (`queueAt`), so a row on its way to the Bin is never kept in Writing short of it.
   // No folder, queue or Writing keeps a person or a work: lit, it promised a keep that filed "Mary Shelley" as a gem. A tag
   // still goes to a folder, which gathers what carries it.
   const opens = !carried.row && !carried.tab && carried.open ? carried.open.slice(0, carried.open.indexOf(':')) : ''
@@ -374,8 +385,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const [hot, setHot] = useState<string | null>(null)
   // The Bin's orbit: where it stands while something the Bin takes is carried (null: nothing is).
   const [orbitAt, setOrbitAt] = useState<Orbit | null>(null)
-  // The haze's strength (CALM far off, redder near the ring, 1 inside it), the ring's edge (shown only inside), and how
-  // excited the motes are (0 at the ring, 1 right over the Bin, where they stay).
+  // How near the Bin the hand is (0 past the haze's reach, rising to the ring's edge, 1 inside): the Bin and its haze are
+  // seen only this much, so far off the foot is as it always is (the owner, 19 Dec: "bin should only appear when i am
+  // about this close"). The haze's strength (none far off, EDGE_SEEN at the ring, 1 inside it), the ring's edge (shown
+  // only inside), how excited the motes are (0 at the ring, 1 right over the Bin, where they stay), and how far the orbit
+  // has stood down to its shadow for a sidebar place that has the hand (0 not at all, 1 a shadow).
+  const near = useMotionValue(0)
+  const standDown = useMotionValue(0)
   const glow = useMotionValue(0)
   const ring = useMotionValue(0)
   const excite = useMotionValue(0)
@@ -498,7 +514,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Flat, it lies where the card is (its near end on the hand, its middle half a row along); balled up, on the hand.
       const flat = { x: card.x.get() + w / 2, y: card.y.get() }
       // Never see-through: the row in hand is whole at every step (the owner, 19 Dec: "i hate that the item loses opacity").
-      paper.at(folded, flat.x + (hand.x - flat.x) * folded, flat.y + (hand.y - flat.y) * folded, w * (1 - (1 - BALL) * folded), 1)
+      paper.at(folded, flat.x + (hand.x - flat.x) * folded, flat.y + (hand.y - flat.y) * folded, w, 1, BALL_PX)
       cardShow.set(0)
     }
     // Whether the card is out and the paper may show: from `begin` until the carry is put away, its glide home included.
@@ -556,11 +572,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const ringOf = (at: Orbit): number => at.size / 2 - ICON_REACH
     /** How far out the haze starts to redden. */
     const nearOf = (at: Orbit): number => (DESIGN_NEAR * at.size) / DESIGN_ORBIT
-    const inRingAt = (px: number, py: number): boolean => !!orbit && offBin(px, py) <= ringOf(orbit)
+    /** Inside the ring, and inside the sidebar: the orbit is drawn only within the sidebar's box, and it takes only there. */
+    const inRingAt = (px: number, py: number): boolean => !!orbit && px >= orbit.box.left && px <= orbit.box.right && py >= orbit.box.top && offBin(px, py) <= ringOf(orbit)
     /** Whether the hand was in the ring at the last move: crossing it balls the row up, or opens it out. */
     let inRing = false
     /** The Bin has the hand (it is in the ring): the split's cards take nothing then. */
     let binWins = false
+    /** A sidebar place has the hand, and the orbit has stood down to its shadow round the Bin. */
+    let standingDown = false
     /** Something the Bin takes is in hand: the Bin stands centred in the sidebar's foot with its orbit round it (BinOrbit). */
     const openOrbit = (): void => {
       if (orbit || !down || !binRefOf(down.source.carried, down.source.node)) return
@@ -571,28 +590,32 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!bin || !box?.width || !foot?.width || !side?.width) return
       // Motion as it is set now: the haze answers before the split has the carry (`begin` reads it again).
       quiet = still()
-      glow.jump(CALM)
+      near.jump(0)
+      standingDown = false
+      standDown.jump(0)
+      glow.jump(0)
       ring.jump(0)
       excite.jump(0)
       wig.jump(0)
-      // Centred across the foot, level with its row; as wide as the sidebar and SPILL past each side.
-      orbit = { x: foot.left + foot.width / 2, y: box.top + box.height / 2, size: side.width + 2 * SPILL, bin }
+      // Centred across the foot, level with its row; a circle as wide as the sidebar, drawn only inside the sidebar's own
+      // box with its own rounded corners, so nothing of it lies over the list or past the window's sidebar.
+      const aside = bin.closest('aside')!
+      orbit = { x: foot.left + foot.width / 2, y: box.top + box.height / 2, size: side.width, bin, aside, box: { left: side.left + aside.clientLeft, top: side.top + aside.clientTop, right: side.right, bottom: side.bottom } }
       setOrbitAt(orbit)
-      // The foot's own row (the book's name, the Bin's small icon and the two beside it) fades out under the Bin (main.css).
-      document.documentElement.dataset.binOpen = ''
     }
     const closeOrbit = (): void => {
       delete document.documentElement.dataset.splitPin
       if (!orbit) return
       orbit = null
       inRing = false
+      standingDown = false
       setOrbitAt(null)
       binWins = false
       delete document.documentElement.dataset.binOwns
       delete document.documentElement.dataset.binOpen
     }
     /**
-     * The orbit's answer to the hand, on every move whoever has the carry: the haze CALM far off, redder within its near
+     * The orbit's answer to the hand, on every move whoever has the carry: nothing far off, the Bin and its haze coming in within its near
      * reach of the ring, whole inside it with the ring's edge; the motes livelier the nearer the Bin inside it, and at
      * their liveliest right over it (the owner, 19 Dec: "once in orbit, can they get more excited until im directly
      * above, then it just stays excited"). The Bin's icon itself never changes.
@@ -601,15 +624,28 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!orbit) return
       const off = offBin(px, py)
       const edge = ringOf(orbit)
-      const inside = off <= edge
+      // A sidebar place under the hand that takes the thing has it, even inside the ring: the orbit stands down to its shadow.
+      const yields = ownPlace(placeAt(px, py))
+      const inSide = px >= orbit.box.left && px <= orbit.box.right
+      const inside = !yields && inRingAt(px, py)
       binWins = inside
       // While the Bin has the hand, the split's cards step back out of the way: one place on offer at a time.
       if (inside) document.documentElement.dataset.binOwns = ''
       else delete document.documentElement.dataset.binOwns
-      const near = inside ? 1 : Math.max(0, Math.min(1, 1 - (off - edge) / (nearOf(orbit) - edge)))
-      glow.set(inside ? 1 : CALM + 0.6 * near)
+      const nearer = inside || (yields && off <= edge) ? 1 : inSide ? Math.max(0, Math.min(1, 1 - (off - edge) / (nearOf(orbit) - edge))) : 0
+      near.set(nearer)
+      // The foot's own row (the book's name, the Bin's small icon and the two beside it) fades out under the Bin only once
+      // the Bin is coming (main.css); far off the foot is as it always is.
+      if (nearer > 0) document.documentElement.dataset.binOpen = ''
+      else delete document.documentElement.dataset.binOpen
+      glow.set(inside ? 1 : EDGE_SEEN * nearer)
       ring.set(inside ? 1 : 0)
       excite.set(inside ? Math.max(0, Math.min(1, 1 - off / (edge - 4))) : 0)
+      if (yields !== standingDown) {
+        standingDown = yields
+        if (quiet) standDown.jump(yields ? 1 : 0)
+        else animate(standDown, yields ? 1 : 0, STAND_DOWN)
+      }
     }
     // The card gliding back to where it was taken from (let go where nothing takes it, or Esc), before it goes.
     let backing: { stop: () => void } | null = null
@@ -717,15 +753,27 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // A row of tabs is read from its bar's box as a carried tab's is (rowAt, below): anywhere on the bar and a little
     // above and below it, never only where a tab or the row itself is hit. Read by hit alone, a list row let go on
     // the middle of a row of tabs opened nothing there in the 20 Nov run (qa/split-tabs.mjs).
-    const queueAt = (px: number, py: number): HTMLElement | null => {
-      // While the orbit is up, the whole of it is the Bin: anywhere inside its ring, never only the small icon (the owner,
-      // 19 Dec: "the whole bin item should be the area available"). The foot's own Bin button stands for it as the place.
-      if (orbit && inRingAt(px, py)) return orbit.bin
+    const placeAt = (px: number, py: number): HTMLElement | null => {
       for (const one of document.elementsFromPoint(px, py)) {
         const place = one.closest<HTMLElement>('[data-bin-drop], [data-queue-drop], [data-side-drop], [data-folder-drop], [data-keep-drop], [data-project-drop], [data-writing-drop], [data-tab-row]')
         if (place) return place
       }
-      return rowAt(px, py)
+      return null
+    }
+    /**
+     * A place in the sidebar that names itself (a folder, Favorites, Writing's row, the Queue, a project) and takes what is
+     * in hand: it wins over the Bin's ring (the owner, 19 Dec: "a folder should win"). The open space of Writing's panel
+     * names nothing and runs down to the foot, so inside the ring the Bin has it there.
+     */
+    const ownPlace = (place: HTMLElement | null): boolean =>
+      !!place && !!down && place.dataset.binDrop === undefined && place.dataset.sideTabTree === undefined && !place.dataset.tabRow && takes(place, down.source.carried, down.source.node)
+    const queueAt = (px: number, py: number): HTMLElement | null => {
+      const place = placeAt(px, py)
+      // While the orbit is up, the whole of it is the Bin: anywhere inside its ring, never only the small icon (the owner,
+      // 19 Dec: "the whole bin item should be the area available"), unless a place of its own is under the hand. The
+      // foot's own Bin button stands for it as the place.
+      if (orbit && inRingAt(px, py) && !ownPlace(place)) return orbit.bin
+      return place ?? rowAt(px, py)
     }
     // The panes' pages: the rows of tabs over them are places of their own.
     // Read from its holder, which never moves: the pages themselves step back by a scale while the strips are up (below),
@@ -992,9 +1040,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // A tab carried says nothing until it lands: moving one is one act, one sound.
         // A light tap on the trackpad too, as a row coming over a new place in a list gives (lib/haptics.ts).
         // Crossing into the Bin's orbit is that tap too, once, on the way in (never on the way out): the ring is felt
-        // (the owner, 19 Dec: "no haptics when you get close enough"). Mac only: lib/haptics.ts, main/haptic.ts.
-        // The Bin itself is never lit: only the ring and the paper answer the hand.
-        else if (queue) (queue.dataset.binDrop === undefined && (queue.dataset.queueHot = '')), down?.source.carried.tab || (click('tick'), detent())
+        // (the owner, 19 Dec: "no haptics when you get close enough"). Mac only: lib/haptics.ts, main/haptic.ts. It is
+        // heard as the paper crumpling (below), never a tick on top. The Bin itself is never lit: only the ring and the
+        // paper answer the hand.
+        else if (queue?.dataset.binDrop !== undefined) detent()
+        else if (queue) (queue.dataset.queueHot = ''), down?.source.carried.tab || (click('tick'), detent())
         queued = queue
         // "Not in a folder" (and the Folders heading) take it out of the one it is in.
         // A capture over Writing's row becomes a page there (said first: the row also takes things out of their folders).
@@ -1016,11 +1066,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // sidebar's very foot, some 500px from the pointer, and which, carried across a column of folders, left the card
       // trailing row by row behind the hand (the owner, 13 Dec: "the actual grab cursor was way above where the drag
       // item popped in").
-      // In the orbit's ring the row balls up at once, and opens out again the moment the hand leaves it; the ball stays
+      // In the orbit's ring the row balls up from the moment it crosses, seen crumpling over CRUMPLE, and heard: the
+      // recording of real paper, timed to it (lib/sound.ts `crumple`, which also keeps the Bin's own sound quiet when it
+      // lands, so it is heard once). It opens out again the same way the moment the hand leaves the ring. The ball stays
       // under the hand wherever it is in the ring, and the card stays on the hand everywhere, at its own size.
       const inside = queue?.dataset.binDrop !== undefined
       if (inside !== inRing) {
         inRing = inside
+        if (inside) crumpleSound(CRUMPLE.duration)
         if (quiet) crumple.jump(inside ? 1 : 0)
         else animate(crumple, inside ? 1 : 0, CRUMPLE)
       }
@@ -1204,7 +1257,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // (qa/groups.mjs sweep). Read across only: for a list's row the column is the row the press began on, as wide as its
         // list but one row tall.
         const inColumn = px >= down.column.left - OUTSIDE && px <= down.column.right + OUTSIDE
-        const nearBin = !inColumn && !!orbit && offBin(px, event.clientY) <= nearOf(orbit)
+        const nearBin = !inColumn && !!orbit && px >= orbit.box.left && px <= orbit.box.right && offBin(px, event.clientY) <= nearOf(orbit)
         const elsewhere = (!!side && !side.contains(down.source.node)) || nearBin
         // Into another pane: the list it came from has nothing there, so the carry is the split's from the moment it
         // crosses, the cards up and a project, folder or tab there taking it. Before, only a project row there brought
@@ -1499,7 +1552,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   return createPortal(
     <>
     <AnimatePresence>
-      {orbitAt && <BinOrbit key="bin-orbit" at={orbitAt} glow={glow} ring={ring} excite={excite} wig={wig} />}
+      {orbitAt && <BinOrbit key="bin-orbit" at={orbitAt} near={near} standDown={standDown} glow={glow} ring={ring} excite={excite} wig={wig} />}
     </AnimatePresence>
     <AnimatePresence>
       {carried && (
@@ -1528,7 +1581,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
             <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
           {/* The row balled up with no paper of its own: its middle on the hand, anywhere in the ring. */}
-          <motion.div data-paper-ball="" aria-hidden className="absolute top-0 left-0 -mt-[18px] -ml-[18px] h-[36px] w-[36px]" style={{ x, y, scale: ballScale, rotate: ballTurn, opacity: ballSeen }}>
+          <motion.div data-paper-ball="" aria-hidden className="absolute top-0 left-0 -mt-[28px] -ml-[28px] h-[56px] w-[56px]" style={{ x, y, scale: ballScale, rotate: ballTurn, opacity: ballSeen }}>
             <PaperBall />
           </motion.div>
         </motion.div>
@@ -1539,8 +1592,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   )
 }
 
-/** Where the Bin's orbit stands: its middle (the Bin's icon, centred in the sidebar's foot), how wide it is, and the foot's own Bin button, the place it stands for. */
-type Orbit = { x: number; y: number; size: number; bin: HTMLElement }
+/** Where the Bin's orbit stands: its middle (the Bin's icon, centred in the sidebar's foot), how wide it is, the foot's own Bin button (the place it stands for), and the sidebar it is drawn in, with its box inside its border. */
+type Orbit = { x: number; y: number; size: number; bin: HTMLElement; aside: HTMLElement; box: { left: number; top: number; right: number; bottom: number } }
 
 /**
  * The orbit's motes, as the approved design lays them: forty, spread by the golden angle within the circle (as a share of
@@ -1556,42 +1609,59 @@ const MOTES = Array.from({ length: 40 }, (_, i) => {
 /**
  * The Bin while something it takes is carried (the owner, 19 Dec, from "the region around the pill has no ring or reddish
  * atmosphere indicating that is the orbit" to "great, this is it, implement"): a plain bin icon, centred in the sidebar's
- * foot, and round it a faint red haze with fine grain and slow motes, as wide as the sidebar and a little past each side
- * (main.css `.mf-orbit`). The haze reddens as the hand nears; inside its ring it is whole, with the ring's edge, and the
- * motes cross-fade to a livelier set the nearer the Bin, holding at their liveliest right over it (a cross-fade, never a
- * pace changed while running, which jumps). The icon never answers the hand: it only wiggles once on its base when
- * something lands in it (`wig`). Nothing here takes clicks; the carry reads the orbit's ring itself (`inRingAt`). With
- * Motion off nothing in it moves.
+ * foot, and round it a faint red haze with fine grain and slow motes, a circle as wide as the sidebar (main.css
+ * `.mf-orbit`). Both come only as the hand comes near (`near`): far off nothing shows and the foot is as it always is.
+ * The haze is drawn in the sidebar itself, behind its rows: cut by its own edges and corners, never over the list or past
+ * the window's sidebar (the owner, 19 Dec: "this is not circle shaped and why is it overflowing OUT of the sidebar"),
+ * and never over a row's words, icons or tree lines, which stained them and washed the row over it out (the owner,
+ * 19 Dec: "are these apple/dia standards?"). The
+ * haze reddens as the hand nears; inside its ring it is whole, with the ring's edge, and the motes cross-fade to a
+ * livelier set the nearer the Bin, holding at their liveliest right over it (a cross-fade, never a pace changed while
+ * running, which jumps). While a sidebar place has the hand the whole orbit shrinks to a soft shadow round the Bin
+ * (`standDown`, SHADOW), and grows back as the hand leaves it. The icon never answers the hand: it only wiggles once on
+ * its base when something lands in it (`wig`). Nothing here takes clicks; the carry reads the orbit's ring itself
+ * (`inRingAt`). With Motion off nothing in it moves.
  */
-function BinOrbit({ at, glow, ring, excite, wig }: { at: Orbit; glow: MotionValue<number>; ring: MotionValue<number>; excite: MotionValue<number>; wig: MotionValue<number> }): React.JSX.Element {
+function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit; near: MotionValue<number>; standDown: MotionValue<number>; glow: MotionValue<number>; ring: MotionValue<number>; excite: MotionValue<number>; wig: MotionValue<number> }): React.JSX.Element {
   const calm = still()
   const half = at.size / 2
   const calmSeen = useTransform(excite, (e) => 1 - 0.85 * e)
   const brighter = useTransform(excite, (e) => `brightness(${1 + 0.9 * e})`)
+  // Stood down, the circle is SHADOW across and fainter, and its ring and motes are not shown.
+  const shrink = useTransform(standDown, (d) => 1 - (1 - Math.min(1, SHADOW / at.size)) * d)
+  const faint = useTransform(standDown, (d) => 1 - (1 - SHADOW_SEEN) * d)
+  const air = useTransform(() => glow.get() * (1 - standDown.get()))
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: calm ? 0 : 0.16, ease: EASE } }
   const motes = (lively: boolean): React.JSX.Element[] => MOTES.map((one, i) => (
     <span key={i} className={cn('mf-mote', !calm && (lively ? 'mf-mote-lively' : 'mf-mote-calm'), one.cream && 'mf-mote-cream')}
       style={{ left: half + one.x * half, top: half + one.y * half, width: one.size, height: one.size, animationDuration: `${lively ? one.lively : one.calm}s`, animationDelay: `${one.wait}s` }} />
   ))
+  const box = at.box
   return (
     <>
-      {/* Its own layer, blended with what is under it (main.css), so the rows' words keep their ink through the haze. */}
-      <motion.div data-bin-orbit="" aria-hidden {...fade} className="mf-orbit pointer-events-none fixed z-[79]" style={{ left: at.x - half, top: at.y - half, width: at.size, height: at.size }}>
-        <motion.div data-orbit-haze="" className="mf-orbit-haze" style={{ opacity: glow }} />
-        <motion.div data-orbit-ring="" className="mf-orbit-ring" style={{ opacity: ring }} />
-        <motion.div className="mf-orbit-air" style={{ opacity: glow }}>
-          <motion.svg className={cn('mf-orbit-grain', !calm && 'mf-orbit-grain-on')} width={at.size} height={at.size} style={{ filter: brighter }}>
-            <filter id="mf-orbit-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={4} /><feColorMatrix values="0 0 0 0 1  0 0 0 0 0.55  0 0 0 0 0.55  0 0 0 0.9 0" /></filter>
-            <rect width={at.size} height={at.size} filter="url(#mf-orbit-grain)" />
-          </motion.svg>
-          <motion.div className="absolute inset-0" style={{ opacity: calmSeen }}>{motes(false)}</motion.div>
-          <motion.div className="absolute inset-0" style={{ opacity: excite }}>{motes(true)}</motion.div>
+      {/* Its own layer in the sidebar, behind everything the sidebar holds (main.css `.mf-orbit`); the circle inside it,
+          centred on the Bin. */}
+      {createPortal(
+      <motion.div data-bin-orbit="" aria-hidden {...fade} className="mf-orbit pointer-events-none absolute inset-0 overflow-hidden">
+        <motion.div data-orbit-circle="" className="mf-orbit-circle" style={{ left: at.x - half - box.left, top: at.y - half - box.top, width: at.size, height: at.size, scale: shrink, opacity: faint }}>
+          <motion.div data-orbit-haze="" className="mf-orbit-haze" style={{ opacity: glow }} />
+          <motion.div data-orbit-ring="" className="mf-orbit-ring" style={{ opacity: ring }} />
+          <motion.div className="mf-orbit-air" style={{ opacity: air }}>
+            <motion.svg className={cn('mf-orbit-grain', !calm && 'mf-orbit-grain-on')} width={at.size} height={at.size} style={{ filter: brighter }}>
+              <filter id="mf-orbit-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={4} /><feColorMatrix values="0 0 0 0 1  0 0 0 0 0.55  0 0 0 0 0.55  0 0 0 0.9 0" /></filter>
+              <rect width={at.size} height={at.size} filter="url(#mf-orbit-grain)" />
+            </motion.svg>
+            <motion.div className="absolute inset-0" style={{ opacity: calmSeen }}>{motes(false)}</motion.div>
+            <motion.div className="absolute inset-0" style={{ opacity: excite }}>{motes(true)}</motion.div>
+          </motion.div>
         </motion.div>
-      </motion.div>
+      </motion.div>, at.aside)}
       {/* The Bin: the app's own bin drawing, centred in the foot, over the foot's row (faded out under it, main.css
-          `data-bin-open`). It wiggles on its base, never round its middle. */}
-      <motion.div data-bin-mark="" aria-hidden {...fade} className="pointer-events-none fixed z-[79] flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-(--mf-muted-strong)" style={{ left: at.x, top: at.y }}>
-        <motion.span className="flex" style={{ rotate: wig, transformOrigin: '50% 90%' }}><BinDrawing /></motion.span>
+          `data-bin-open`), seen as near as the hand is. It wiggles on its base, never round its middle. */}
+      <motion.div {...fade} className="pointer-events-none fixed z-[79]" style={{ left: at.x, top: at.y }}>
+        <motion.div data-bin-mark="" aria-hidden className="flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-(--mf-muted-strong)" style={{ opacity: near }}>
+          <motion.span className="flex" style={{ rotate: wig, transformOrigin: '50% 90%' }}><BinDrawing /></motion.span>
+        </motion.div>
       </motion.div>
     </>
   )
@@ -1609,7 +1679,7 @@ function BinDrawing(): React.JSX.Element {
  */
 function PaperBall(): React.JSX.Element {
   return (
-    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden>
+    <svg width="56" height="56" viewBox="0 0 36 36" aria-hidden>
       <path d="M18 2 L27 5 L33 12 L34 21 L29 30 L20 34 L10 32 L4 25 L2 15 L8 6 Z" fill="#ece5d6" />
       <path d="M8 6 L15 14 L27 5 M15 14 L13 24 L4 25 M13 24 L22 22 L29 30 M22 22 L26 13 L33 12 M26 13 L15 14 M13 24 L20 34" fill="none" stroke="#b8ad97" strokeWidth={1.1} />
       <path d="M18 2 L27 5 L33 12 L34 21 L29 30 L20 34 L10 32 L4 25 L2 15 L8 6 Z" fill="none" stroke="#9c917c" strokeWidth={1} />

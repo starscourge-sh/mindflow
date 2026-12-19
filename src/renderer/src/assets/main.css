@@ -5220,12 +5220,16 @@ aside[data-side-on='window'][data-book-tint] {
   box-shadow: none !important;
 }
 
-/* The Bin at the sidebar's foot while something it takes is carried (split-drop.tsx BinOrbit): a plain bin icon centred
-   in the foot, with its orbit round it. What it stands over (the book's name, the Bin's own small icon and the two beside
-   it) fades out under it as it comes, so nothing else at the foot asks to be looked at, and comes back once it has gone
-   (the delay), so the two are never read one through the other (the owner, 19 Dec). At rest the foot is as it always was. */
+/* The Bin at the sidebar's foot while something it takes is carried near it (split-drop.tsx BinOrbit): a plain bin icon
+   centred in the foot, with its orbit round it. What it stands over (the book's name, the Bin's own small icon and the two
+   beside it) fades out under it as it comes, so nothing else at the foot asks to be looked at, and comes back once it has
+   gone (the delay), so the two are never read one through the other (the owner, 19 Dec). The foot's line goes with them:
+   seen through the haze it cut the circle flat ("this is not circle shaped"). Far off, and at rest, the foot is as it
+   always was. */
 [data-side-foot], [data-foot-book] { transition: opacity 140ms var(--mf-ease) 120ms, color 100ms var(--mf-ease), background-color 100ms var(--mf-ease), scale 100ms var(--mf-ease); }
+[data-foot] { transition: border-color 140ms var(--mf-ease) 120ms; }
 :root[data-bin-open] :is([data-side-foot], [data-foot-book]) { opacity: 0; transition-delay: 0s; transition-duration: 100ms; }
+:root[data-bin-open] [data-foot] { border-top-color: transparent; transition-delay: 0s; transition-duration: 100ms; }
 /* The row in hand leaves a quiet empty slot in its list, so what is carried is seen to have come from there, and the row
    itself is whole in the hand, never a faded copy left behind (the owner, 19 Dec: "i hate that the item loses opacity"). */
 [data-carried-from] { background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important; box-shadow: none !important; color: transparent !important; border-radius: 0.5rem; }
@@ -5235,12 +5239,17 @@ aside[data-side-on='window'][data-book-tint] {
    dragging was fine"). */
 /* The orbit (split-drop.tsx BinOrbit), as the owner approved it on 19 Dec: a red haze to the circle's edge, the ring's
    faint edge inside it only once the hand is in, and in the haze a fine breathing grain and slow motes, masked to the
-   circle. The Bin's red is the app's own (--tt-color-text-red, in every look). Its layer is blended with what lies under
-   it, so the rows' words keep their own ink through it: darkened over a light page, lightened over a dark one. Every
-   strength the hand sets is eased over 160ms. */
-.mf-orbit { --orbit-red: var(--tt-color-text-red); mix-blend-mode: multiply; }
-.dark:not(.light, .paper, [data-light]) .mf-orbit { mix-blend-mode: screen; }
-.mf-orbit > * { position: absolute; inset: 0; border-radius: 9999px; transition: opacity 160ms ease; }
+   circle. The Bin's red is the app's own (--tt-color-text-red, in every look). Its layer lies in the sidebar behind
+   everything the sidebar holds (the sidebar its own stacking layer for it), so the rows' words, icons and tree lines are
+   drawn over the glow in their own ink: drawn over them, it stained them and washed the row above it out (the owner,
+   19 Dec: "are these apple/dia standards?"). Every strength the hand sets is eased over 160ms. */
+.mf-orbit { --orbit-red: var(--tt-color-text-red); z-index: -1; }
+aside:has(> .mf-orbit) { isolation: isolate; }
+/* While something is carried, the sidebar's "More below" arrow is put away: it floated in the glow beside the ball. */
+[data-more-below] { transition: opacity 100ms var(--mf-ease); }
+:root:is([data-split-drag], [data-bin-open]) aside [data-more-below] { opacity: 0; pointer-events: none; }
+.mf-orbit-circle { position: absolute; }
+.mf-orbit-circle > * { position: absolute; inset: 0; border-radius: 9999px; transition: opacity 160ms ease; }
 .mf-orbit-haze { background: radial-gradient(closest-side, color-mix(in srgb, var(--orbit-red) 38%, transparent), color-mix(in srgb, var(--orbit-red) 16%, transparent) 62%, transparent 100%); }
 .mf-orbit-ring { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-red) 22%, transparent), inset 0 0 18px color-mix(in srgb, var(--orbit-red) 10%, transparent); }
 .mf-orbit-air { overflow: hidden; -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
@@ -5254,7 +5263,7 @@ aside[data-side-on='window'][data-book-tint] {
 @keyframes mf-orbit-grain { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.18; } }
 @keyframes mf-mote { 0%, 100% { opacity: 0.12; transform: translate(0, 0) scale(0.8); } 50% { opacity: 0.5; transform: translate(1px, -3px) scale(1.15); } }
 @keyframes mf-mote-lively { 0%, 100% { opacity: 0.25; transform: translate(0, 0) scale(0.9); } 50% { opacity: 0.95; transform: translate(2px, -7px) scale(1.5); } }
-@media (prefers-reduced-motion: reduce) { .mf-orbit-grain-on, .mf-mote-calm, .mf-mote-lively { animation: none; } .mf-orbit > * { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mf-orbit-grain-on, .mf-mote-calm, .mf-mote-lively { animation: none; } .mf-orbit-circle > * { transition: none; } }
 /* While something is carried, no tooltip shows (the Bin's "Bin  G D" sat over the place it was carried to); and while the
    hand is in the Bin's ring, the split's cards step back. */
 :root:is([data-split-drag], [data-bin-open]) [data-slot='tooltip-content'] { display: none; }
