@@ -38,7 +38,69 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
   let node = props.node
   let decorations = props.decorations as readonly Decoration[]
   let picked = false
+  // A card holds no text for the browser to paint, so a select-all swept past
+  // it and left it looking untouched: picked on its own, or inside a range
+  // (the decoration from extensions/selected-nodes.ts), it says so.
+  const shown = drawnCard(node.attrs as BookmarkAttributes, {
+    keeps: () => props.editor.isEditable,
+    selected: () => picked || decorations.some((decoration) => (decoration as unknown as { spec?: { inRange?: boolean } }).spec?.inRange === true),
+  })
+  const { dom } = shown
 
+  return {
+    dom,
+    update(next, nextDecorations) {
+      if (next.type !== node.type) return false
+      const changed = next.attrs !== node.attrs
+      node = next
+      decorations = nextDecorations
+      if (changed) shown.draw(next.attrs as BookmarkAttributes)
+      else shown.select()
+      return true
+    },
+    selectNode() {
+      picked = true
+      dom.classList.add("ProseMirror-selectednode")
+      shown.select()
+    },
+    deselectNode() {
+      picked = false
+      dom.classList.remove("ProseMirror-selectednode")
+      shown.select()
+    },
+    // The buttons own their clicks; a press anywhere else picks the card.
+    stopEvent: (event) => stopLikeTiptap(event, dom, null, node),
+    ignoreMutation: () => true,
+    destroy: shown.destroy,
+  }
+}
+
+/**
+ * What a card is drawn from: a card's attributes in a note's words, or a link note's properties (link-head.tsx), one
+ * shape for both. `failed`: the page was asked and gave no card, and why (link-card.ts `askLinkPage`).
+ */
+export type CardFacts = BookmarkAttributes & { failed?: CardFailure }
+export type CardFailure = "offline" | "unreachable" | "missing" | "none"
+
+/** Why a card has no preview, said where its site goes: the cause that was checked, never one word for all. */
+const FAILED: Record<CardFailure, string> = {
+  offline: "No preview: this Mac was offline",
+  unreachable: "No preview: the site could not be reached",
+  missing: "No preview: the site has no page at this address",
+  none: "No preview: the page names nothing to show",
+}
+
+/**
+ * The card itself, in a note's words or at the top of a link note's page. `keeps`: its pictures may be kept with the
+ * book (not in a note only being read); `selected`: whether it is picked.
+ */
+export function drawnCard(first: CardFacts, { keeps, selected = () => false }: { keeps: () => boolean; selected?: () => boolean }): {
+  dom: HTMLElement
+  draw: (next: CardFacts) => void
+  select: () => void
+  destroy: () => void
+} {
+  let attrs = first
   const dom = document.createElement("div")
   dom.className = "react-renderer node-bookmark"
   const card = document.createElement("div")
@@ -48,28 +110,22 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
   // A click opens it as a link in the words opens (pdf-reader.tsx followLink): the browser, and on ⌥-click the
   // reader, as the shortcuts list says of "a link, row or card" (⌥-click went to the browser too).
   card.addEventListener("click", (event) => {
-    const { href, loading } = node.attrs as BookmarkAttributes
-    if (!loading) followLink(href, event)
+    if (!attrs.loading) followLink(attrs.href, event)
   })
 
   // The buttons keep one place, after the card's words, across redraws.
   const buttons = document.createElement("span")
   buttons.style.display = "contents"
-  const drawnButtons = lazyRoot(buttons, card, () => createElement(BookmarkButtons, { href: (node.attrs as BookmarkAttributes).href, loading: !!node.attrs.loading }))
+  const drawnButtons = lazyRoot(buttons, card, () => createElement(BookmarkButtons, { href: attrs.href, loading: !!attrs.loading }))
 
-  // A card holds no text for the browser to paint, so a select-all swept past
-  // it and left it looking untouched: picked on its own, or inside a range
-  // (the decoration from extensions/selected-nodes.ts), it says so.
   const select = (): void => {
-    const on = picked || decorations.some((decoration) => (decoration as unknown as { spec?: { inRange?: boolean } }).spec?.inRange === true)
-    card.className = `tiptap-bookmark${on ? " is-selected" : ""}`
+    card.className = `tiptap-bookmark${selected() ? " is-selected" : ""}`
   }
 
   let undo: (() => void) | null = null
   const draw = (): void => {
     undo?.()
     undo = null
-    const attrs = node.attrs as BookmarkAttributes
     const { href, image: saved, loading } = attrs
     // The icon as the note has it, and the copy kept with the book when there is one.
     const iconFrom = attrs.icon ?? ""
@@ -83,6 +139,8 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
     select()
     if (loading) card.setAttribute("data-loading", "")
     else card.removeAttribute("data-loading")
+    if (attrs.failed) card.setAttribute("data-card-failed", attrs.failed)
+    else card.removeAttribute("data-card-failed")
     const parts: Node[] = []
 
     // The picture's place is always there, so the card is one shape from the
@@ -110,10 +168,10 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
       // Kept once it has shown, so the copy never races the picture you are waiting for, and one that never
       // comes (offline, gone) is not asked for twice.
       if (!loading && remote(wanted)) {
-        if (img.complete && img.naturalWidth) keepOnce(props, wanted, iconFrom)
-        else img.addEventListener("load", () => keepOnce(props, wanted, iconFrom), { once: true })
-      } else if (!loading) keepOnce(props, "", iconFrom)
-    } else if (!loading) keepOnce(props, "", iconFrom)
+        if (img.complete && img.naturalWidth) keepOnce(keeps(), wanted, iconFrom)
+        else img.addEventListener("load", () => keepOnce(keeps(), wanted, iconFrom), { once: true })
+      } else if (!loading) keepOnce(keeps(), "", iconFrom)
+    } else if (!loading) keepOnce(keeps(), "", iconFrom)
 
     const body = el("span", "tiptap-bookmark-body")
     body.append(el("span", "tiptap-bookmark-title", title || href))
@@ -137,7 +195,7 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
         setTimeout(() => root.unmount())
       }
       where.append(orb)
-    } else where.append(el("span", "", site))
+    } else where.append(el("span", "", attrs.failed ? FAILED[attrs.failed] : site))
     body.append(where)
     parts.push(body, buttons)
     card.replaceChildren(...parts)
@@ -147,42 +205,13 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
 
   return {
     dom,
-    update(next, nextDecorations) {
-      if (next.type !== node.type) return false
-      const changed = next.attrs !== node.attrs
-      node = next
-      decorations = nextDecorations
-      if (changed) draw()
-      else select()
-      return true
-    },
-    selectNode() {
-      picked = true
-      dom.classList.add("ProseMirror-selectednode")
-      select()
-    },
-    deselectNode() {
-      picked = false
-      dom.classList.remove("ProseMirror-selectednode")
-      select()
-    },
-    // The buttons own their clicks; a press anywhere else picks the card.
-    stopEvent: (event) => stopLikeTiptap(event, dom, null, node),
-    ignoreMutation: () => true,
+    draw: (next) => void ((attrs = next), draw()),
+    select,
     destroy() {
       undo?.()
       drawnButtons.destroy()
     },
   }
-}
-
-/**
- * The same card outside a note's words: a link note's own, drawn at the top of its page from its properties, where its
- * address is kept (link-head.tsx, main/link-facts.ts). Never picked or changed, so the view needs only the card.
- */
-export function linkCardView(attrs: BookmarkAttributes): { dom: HTMLElement; destroy: () => void } {
-  const view = bookmarkNodeView({ node: { attrs, type: null }, decorations: [], editor: { isEditable: true } } as unknown as NodeViewRendererProps)
-  return { dom: view.dom as HTMLElement, destroy: () => view.destroy?.() }
 }
 
 const el = (tag: string, className: string, text?: string): HTMLElement => {
@@ -344,10 +373,10 @@ function arrive(frame: HTMLElement, img: HTMLImageElement, image: string, href: 
  * changed: where the copy is, is written beside it (lib/card-pictures.ts).
  */
 const keeping = new Map<string, Promise<string>>()
-function keepOnce(props: NodeViewRendererProps, image: string, icon: string): void {
+function keepOnce(keeps: boolean, image: string, icon: string): void {
   const keep = (window as { api?: { keepCardPictures?: (image: string, icon: string) => Promise<{ image: string; icon: string }> } }).api?.keepCardPictures
   const ask = { image: remote(image) && keptOf(image) === image ? image : "", icon: remote(icon) && keptOf(icon) === icon ? icon : "" }
-  if (!keep || !props.editor.isEditable || !(ask.image || ask.icon)) return
+  if (!keep || !keeps || !(ask.image || ask.icon)) return
   // Each address once, a picture apart from an icon: one site's icon on thirty cards is fetched once.
   const once = (src: string, picture: boolean): void => {
     if (!src) return

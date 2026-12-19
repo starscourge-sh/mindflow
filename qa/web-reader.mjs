@@ -356,6 +356,36 @@ try {
   if (after.chip === 'true') await toRead.click().catch(() => {})
   await c.boxAway?.()
 
+  // A link to a page that is not there: the first time its card is drawn the site is asked, once, and the card says why
+  // it has no preview (the site's error, never a catch-all); opened again, nothing is asked (the 19 Dec gate).
+  await c.boxUp()
+  await c.page.waitForSelector(BOX, { state: 'visible' })
+  await c.page.click(BOX)
+  await c.page.keyboard.type(`${SITE}/gone`, { delay: 20 })
+  await c.page.waitForTimeout(1500)
+  await c.page.keyboard.press('Meta+Enter')
+  await wait(1500)
+  await c.go('inbox')
+  const goneRow = h.locator('[data-page="inbox"] button[data-row][data-id]', { hasText: /\/gone/ }).first()
+  await goneRow.waitFor({ timeout: 8000 }).catch(() => {})
+  const goneId = await goneRow.getAttribute('data-id').catch(() => null)
+  const goneCard = async () => {
+    await goneRow.click().catch(() => {}); await wait(1500)
+    return h.evaluate((id) => {
+      const card = document.querySelector(`[data-open="${id}"] [data-link-head] .tiptap-bookmark`)
+      return window.api.captures.get(id).then((one) => ({ failed: card?.getAttribute('data-card-failed') ?? null, says: card?.textContent ?? '', kept: JSON.parse(one?.fields ?? '{}')._card ?? null }))
+    }, goneId)
+  }
+  const goneFirst = await goneCard()
+  const hitsFirst = await electron.evaluate(() => globalThis.__webNet.hits)
+  await c.go('articles'); await c.go('inbox')
+  const goneAgain = await goneCard()
+  const hitsAgain = await electron.evaluate(() => globalThis.__webNet.hits)
+  check('a link to a page that is not there says why on its card, and opening it again does not ask the site again',
+    goneFirst.failed === 'missing' && /no page at this address/.test(goneFirst.says) && goneFirst.kept?.none === 'missing' && goneAgain.failed === 'missing' && goneAgain.kept?.at === goneFirst.kept?.at && hitsAgain === hitsFirst,
+    JSON.stringify({ goneId, goneFirst, goneAgain, hitsFirst, hitsAgain }))
+  await c.boxAway?.()
+
   // Pages the reader cannot read say why, never a blank pane.
   // A guard against robots is said as one (never as a sign-in it is not).
   for (const [path, words] of [['/login', /sign in/], ['/paid', /paywall/], ['/app', /scripts/], ['/guarded', /checks that a person is visiting/]]) {

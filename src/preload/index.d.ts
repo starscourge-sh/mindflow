@@ -14,6 +14,11 @@ export interface LinkMetadata {
   /** The site's own address for the picture and icon, kept beside the copies in `image` and `icon`. */
   imageSource?: string
   iconSource?: string
+  /**
+   * Why the page gave no card, when it gave none (the address alone came back): `unreachable`, it could not be fetched;
+   * `missing`, the site answered with an error (no page there); `none`, the page was read and names nothing for a card.
+   */
+  failed?: 'unreachable' | 'missing' | 'none'
 }
 
 /** A picture as the look window shows it; `rect` is where it sits on screen, if it is in view. */

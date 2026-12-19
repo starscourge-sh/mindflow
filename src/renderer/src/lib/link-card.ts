@@ -67,41 +67,43 @@ async function fillCard(editor: Editor, id: string, href: string, placeholder: R
 }
 
 type Node = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Node[] }
-const words = (node: Node): string => node.text ?? (node.content ?? []).map(words).join(' ')
 const remote = (src: unknown): boolean => typeof src === 'string' && /^https?:/.test(src)
 
 /**
- * A link note's card, and every card's own picture.
- *
- * A link note keeps its address and its card in its properties (main/link-facts.ts), drawn at the top of its page
- * (link-head.tsx): one whose page was never asked about is asked once, and what the page publishes is kept there
- * (its title where none is written, the rest as the card's own), named after the page if it has no name of
- * its own. A card anywhere in a note's words whose picture or icon still lives on the site has both kept with the
- * book, so the card survives going offline and the site changing: where each copy is, is written beside the notes
- * (lib/card-pictures.ts), and the note itself is left as it was. Offline now, nothing changes and the card keeps
+ * A link note's page, asked the first time its card is drawn (link-head.tsx), once: what it publishes is kept in the
+ * note's properties (main/link-facts.ts), its title where none is written and the rest as the card's own (`_card`), and
+ * the note named after the page while its name is only its address. A page that gives nothing is kept as that, and
+ * why (`none`: offline, unreachable, no page there, or nothing named for a card), with when: never asked again until
+ * the Address changes, which clears it (notes.ts).
+ */
+export async function askLinkPage(id: string, url: string): Promise<void> {
+  const look = host().fetchLinkMetadata
+  if (!look) return
+  const card = await look(url).catch(() => null)
+  const set = (key: string, value: unknown): Promise<unknown> => window.api.haligtree('notes:fields:set', 'captures', id, key, value)
+  const at = new Date().toISOString()
+  // Nothing to show: why, as checked (main/index.ts `lookUp`), and offline before anything else.
+  const failed = offline() ? 'offline' : !card?.href ? 'unreachable' : card.failed
+  if (failed || !card) return void (await set('_card', { none: failed ?? 'unreachable', at }))
+  const note = await window.api.captures.get(id)
+  let facts: { title?: string } = {}
+  try { facts = JSON.parse(String(note?.fields ?? '{}')) ?? {} } catch { /* none readable */ }
+  const named = !!card.title && card.title !== card.href
+  if (named && !facts.title) await set('title', card.title)
+  await set('_card', { at, ...Object.fromEntries(Object.entries({ description: card.description, image: card.image, icon: card.icon }).filter(([, value]) => !!value)) })
+  // Named after its page while it has no name but its address.
+  const title = String(note?.title ?? '').trim()
+  if (named && (!title || title === url)) await window.api.captures.save(id, { title: card.title, fetched: true })
+}
+
+/**
+ * Every card in a note's words keeps its own picture: one whose picture or icon still lives on the site has both kept
+ * with the book, so the card survives going offline and the site changing: where each copy is, is written beside the
+ * notes (lib/card-pictures.ts), and the note itself is left as it was. Offline now, nothing changes and the card keeps
  * them when it is next shown.
  */
-export async function cardUp(capture: { id: string; kind: string; body: unknown; fields?: string | null }): Promise<void> {
-  const look = host().fetchLinkMetadata
-  const { id } = capture
-  if (!look) return
-  if (capture.kind === 'link') {
-    const note = capture.fields === undefined ? await window.api.captures.get(id) : null
-    let facts: { url?: string; title?: string; _card?: unknown } = {}
-    try { facts = JSON.parse(String((capture.fields === undefined ? note?.fields : capture.fields) ?? '{}')) ?? {} } catch { /* none readable */ }
-    if (facts.url && !facts._card) {
-      const card = await look(facts.url).catch(() => null)
-      if (card?.href) {
-        const set = (key: string, value: unknown): Promise<unknown> => window.api.haligtree('notes:fields:set', 'captures', id, key, value)
-        const named = !!card.title && card.title !== card.href
-        if (named && !facts.title) await set('title', card.title)
-        await set('_card', Object.fromEntries(Object.entries({ description: card.description, image: card.image, icon: card.icon }).filter(([, value]) => !!value)))
-        // Named after its page while it has no name but its address.
-        const title = String((note ?? (await window.api.captures.get(id)))?.title ?? '').trim()
-        if (named && (!title || title === facts.url)) await window.api.captures.save(id, { title: card.title, fetched: true })
-      }
-    }
-  }
+export async function cardUp(capture: { id: string; body: unknown }): Promise<void> {
+  if (!host().fetchLinkMetadata) return
   if (!capture.body) return
   const body = capture.body as Node | string
   if (typeof body === 'string') return

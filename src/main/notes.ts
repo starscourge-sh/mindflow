@@ -9,7 +9,8 @@ import { ask } from './reader'
 import { versionTriggers } from './version-rule'
 import { celebrateAfter, watches } from './celebrate'
 import { assetsDir, known, smallCopy } from './pictures'
-import { gate, tellGoals } from './haligtree'
+import { gate, markdown, tellGoals } from './haligtree'
+import { writeMarkdown } from './backup'
 import { syncLineCards } from './line-cards'
 import { wroteDay } from './day-sky'
 import { centredOn, glide, stillNow } from './glide'
@@ -28,7 +29,7 @@ import { foldersBackFor } from './archive'
 import { TAGS_KEY, foldTagFields, isTagsName } from './property-tags'
 import { keptTagsDo } from './kept-tags-do'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
-import type { SavedWords } from './kept-words'
+import { readKept, type SavedWords } from './kept-words'
 
 /**
  * What a note carries beyond its words, for captures and gems alike: its
@@ -243,6 +244,9 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(kept).length ? JSON.stringify(kept) : null, id)
     // A tag put on in Properties does what it does typed: #bit makes it private, any sorts an imported note.
     keptTagsDo(db, table(name), id, had, kept)
+    // Its Markdown copy says its properties at its top (backup.ts): written again with them.
+    const copy = table(name) === 'captures' ? db.prepare('select number, body from captures where id = ?').get(id) as { number: number; body: string | null } | undefined : undefined
+    if (copy) void writeMarkdown(copy.number, markdown(readKept(copy.body)))
     // A remembered term's card answers with its "Meaning or answer": in step with it as it is written (kept-things.ts).
     if (key === 'definition' && table(name) === 'captures' && db.prepare("select 1 from captures where id = ? and kind = 'word' and remembered_at is not null").get(id)) termCard(db, id)
     changed()

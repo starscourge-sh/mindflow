@@ -32,6 +32,8 @@ type Row = {
   source: string | null
   deck: string | null
   front: Record<string, unknown>
+  /** Its properties, written after `front` in its frontmatter (`frontmatter`). */
+  fields?: unknown
 }
 
 const safe = (name: string): string => name.replace(/[\\/:*?"<>|#^[\]\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'Note'
@@ -66,7 +68,7 @@ const shelfOf = (kind: string): string => SHELVES[kind] ?? (safe(kind.charAt(0).
 const depthOf = (path: string): string => '../'.repeat(path.split('/').length - 1)
 
 /** The tags kept in a note's Properties, as the frontmatter's `tags` list; those written as #tags stay in its words. */
-const keptTags = (fields: unknown): string[] | null => {
+export const keptTags = (fields: unknown): string[] | null => {
   const tags = tagsKept(fields)
   return tags.length ? tags : null
 }
@@ -82,6 +84,16 @@ const propertiesOf = (fields: unknown, said: Record<string, unknown>): Record<st
   if (!all || typeof all !== 'object' || Array.isArray(all)) return {}
   return Object.fromEntries(Object.entries(all as Record<string, unknown>).filter(([key, value]) => !key.startsWith('_') && !isTagsName(key) && !(key in said)
     && value !== null && value !== '' && (typeof value !== 'object' || Array.isArray(value))))
+}
+
+/**
+ * A note's frontmatter: what the app says of it (`said`: its kind, when, who and where), then its own properties. The
+ * one writer for every Markdown file of a note, the export's and its own copy beside the backups (backup.ts), so its
+ * facts travel with it whichever file is read (the owner, 19 Dec: "each type indicates all its info in the properties").
+ */
+export function frontmatter(said: Record<string, unknown>, fields: unknown): string {
+  const head = Object.entries({ ...said, ...propertiesOf(fields, said) }).filter(([, value]) => value !== null && value !== undefined && value !== '')
+  return head.length ? `---\n${head.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join('\n')}\n---\n\n` : ''
 }
 
 /** [[Name]], [[Name#here]] and [[Name|shown]], the name only. */
@@ -167,7 +179,7 @@ export function layoutBook(
       rows.push({
         id: String(row.id), kind: gem ? 'gem' : row.status === 'filed' ? 'page' : 'note', shelf: gem ? shelfOf(String(row.kind)) : undefined, title: title || 'Note',
         body: row.body, folder, source: row.source ? String(row.source) : null, deck: null,
-        front: { ...said, ...propertiesOf(row.fields, { ...said, title: true }) }
+        front: said, fields: row.fields
       })
     }
   }
@@ -238,8 +250,7 @@ export function layoutBook(
     const mine = stem.get(row.id)!
     const back = (pointed.get(row.id) ?? []).filter((one) => one !== mine)
     const tail = back.length ? `\n\n## Backlinks\n\n${back.map((one) => `- [[${one}]]`).join('\n')}\n` : ''
-    const head = Object.entries({ ...row.front, title: row.title }).filter(([, value]) => value !== null && value !== undefined && value !== '')
-    const front = head.length ? `---\n${head.map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join('\n')}\n---\n\n` : ''
+    const front = frontmatter({ ...row.front, title: row.title }, row.fields)
     owners.set(pathOf(row), row.id)
     files.set(pathOf(row), `${front}# ${row.title}\n\n${(text.get(row.id) ?? '').trim()}\n${tail}`)
   }

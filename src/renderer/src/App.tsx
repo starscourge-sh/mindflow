@@ -10,7 +10,7 @@ import { useAbandonAction } from '@/lib/abandon'
 import { usePracticeActions } from '@/lib/practices'
 import { LivingCaret } from '@/components/haligtree/day-writing'
 import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { cardUp, cardsUp } from './lib/link-card'
+import { cardsUp } from './lib/link-card'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, byKeys, shift, spring } from './lib/motion'
 import { morphBox, startRoom } from './lib/box-morph'
@@ -2072,8 +2072,6 @@ export default function App(): React.JSX.Element {
         // Anything captured out of this note while it was a draft now points
         // back to it, so its lineage holds.
         for (const piece of pieces) await haligtree.setCapture(piece, 'origin', id)
-        // A link shows as its card, filled in once the page answers.
-        if (sorted === 'link') void cardUp({ id, kind: sorted, body: hasContent(doc) ? doc : null })
         // Named after the page: its title kept as the source, so it can be renamed after its topic.
         if (plan?.card && !plan.card.loading && plan.card.title && plan.card.title !== plan.card.href) await notes.setField('captures', id, 'title', plan.card.title)
         if (meaning) {

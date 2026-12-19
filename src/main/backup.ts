@@ -12,6 +12,7 @@ import type { Checked } from './copy-worker'
 import { keepNewest } from './keep-days'
 import { BOOK, SANDBOX, apart, readShelf, realRoot, writeShelf, type Shelf } from './sandbox'
 import { NOTE_KEY } from './name'
+import { frontmatter, keptTags } from './premium-export'
 
 /** The list of books, with the backup folder chosen in Settings beside them. */
 type Kept = Shelf & { backupFolder?: string }
@@ -169,6 +170,16 @@ const fileOf = (number: number): string => join(backupDir(), 'captures', `${NOTE
 let parts = 0
 const partOf = (number: number): string => `${fileOf(number)}.${process.pid}.${++parts}.part`
 
+/**
+ * A note's frontmatter over its words, as the export writes it (premium-export.ts `frontmatter`): its kind, when, who
+ * and where, and its properties, so a link's copy keeps its address and a term's its meaning.
+ */
+function headed(number: number, markdown: string): string {
+  const row = database().prepare(`select kind, captured_at as captured, attribution as who, medium as "where", fields, remembered_at is not null as gem
+    from captures where number = ?`).get(number) as { kind: string; captured: string; who: string | null; where: string | null; fields: string | null; gem: number } | undefined
+  return row ? frontmatter({ ...(row.gem ? { gem: true } : {}), kind: row.kind, captured: row.captured, who: row.who, where: row.where, tags: keptTags(row.fields) }, row.fields) + markdown : markdown
+}
+
 /** A capture as Markdown, under its handle, replacing the last version of it. */
 export async function writeMarkdown(number: number, markdown: string): Promise<void> {
   // Asked before anything waits, so a capture made private in the same breath is never written.
@@ -177,7 +188,7 @@ export async function writeMarkdown(number: number, markdown: string): Promise<v
   // only a copy: the capture itself is already safe in the database.
   const part = partOf(number)
   await mkdir(join(backupDir(), 'captures'), { recursive: true })
-    .then(() => writeFile(part, markdown))
+    .then(() => writeFile(part, headed(number, markdown)))
     .then(() => rename(part, fileOf(number)))
     .catch((error) => console.error('Markdown copy failed:', error))
 }
@@ -188,7 +199,7 @@ export function writeMarkdownNow(number: number, markdown: string): void {
     if (!mayCopy(number)) return rmSync(fileOf(number), { force: true })
     mkdirSync(join(backupDir(), 'captures'), { recursive: true })
     const part = partOf(number)
-    writeFileSync(part, markdown)
+    writeFileSync(part, headed(number, markdown))
     renameSync(part, fileOf(number))
   } catch (error) {
     console.error('Markdown copy failed:', error)

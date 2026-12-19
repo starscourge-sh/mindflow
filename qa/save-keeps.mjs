@@ -269,12 +269,15 @@ try {
     const name = existsSync(copies) ? readdirSync(copies).find((one) => new RegExp(`^[A-Z]+-${number}\\.md$`).test(one)) : null
     return name ? readFileSync(join(copies, name), 'utf8') : ''
   }
-  // An ordinary note: its copy is there with its save.
+  // An ordinary note: its copy is there with its save, its properties at its top as the export writes them (the
+  // owner, 19 Dec: "each type indicates all its info in the properties").
   const other = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc('Copy probe first line', 'Copy probe last line'))
+  await v('notes:fields:set', 'captures', other, 'location', 'p. 7')
   await openAtEnd(other, 'Copy probe last line')
   await h.keyboard.type(' marker-small', { delay: 30 })
   await wait(1100)
-  check("an ordinary note's Markdown copy is there with its save", kept(other).includes('marker-small') && copyOf(other).includes('Copy probe last line marker-small'), JSON.stringify(copyOf(other).slice(0, 160)))
+  check("an ordinary note's Markdown copy is there with its save, its properties in its frontmatter", kept(other).includes('marker-small') && copyOf(other).includes('Copy probe last line marker-small')
+    && /^---\n[\s\S]*\nlocation: "p\. 7"\n[\s\S]*---\n/.test(copyOf(other)), JSON.stringify(copyOf(other).slice(0, 200)))
   // A long note (past 200,000 letters as kept): its copy is made apart from its saves.
   const long = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }),
     doc('Long copy probe first line', ...Array.from({ length: 2600 }, (_, n) => `Filler line ${n} of the long copy probe, with enough words on it to count as a line of a note.`)))

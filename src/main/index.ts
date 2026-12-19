@@ -7430,7 +7430,7 @@ app.whenReady().then(() => {
 
   // Link previews are fetched here: the renderer cannot, being subject to CORS
   // and its own content policy.
-  const lookUp = async (url: unknown): Promise<{ href: string; title: string; description: string; image: string; icon: string; site: string }> => {
+  const lookUp = async (url: unknown): Promise<{ href: string; title: string; description: string; image: string; icon: string; site: string; failed?: 'unreachable' | 'missing' | 'none' }> => {
     const empty = { href: '', title: '', description: '', image: '', icon: '', site: '' }
     if (typeof url !== 'string') return empty
 
@@ -7482,8 +7482,10 @@ app.whenReady().then(() => {
       // Only read the body once it is known to be a page of a sane size -
       // otherwise a link to a video or an archive is downloaded in full to
       // find no tags.
+      // No page there (a 404, a server error): said as that, never as a page with nothing to show.
+      if (!response.ok) return { ...fallback, failed: 'missing' }
       if (!/text\/html|application\/xhtml/i.test(response.headers.get('content-type') ?? '')) {
-        return fallback
+        return { ...fallback, failed: 'none' }
       }
       if (Number(response.headers.get('content-length')) > 1_500_000) return fallback
 
@@ -7562,7 +7564,7 @@ app.whenReady().then(() => {
       const extra = await fromOembed()
       return extra
         ? { ...fallback, title: extra.title || fallback.title, description: extra.description, image: extra.image }
-        : fallback
+        : { ...fallback, failed: 'unreachable' }
     }
   }
   // A card's picture and icon are kept with your notes, not fetched each time

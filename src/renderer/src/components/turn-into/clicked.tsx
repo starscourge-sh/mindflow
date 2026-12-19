@@ -333,7 +333,8 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
         label: "Keep the link",
         hint: "In the Inbox, with its card",
         data: "keep-link",
-        run: () => keepLink(href),
+        run: () => void window.api.captures.create({ kind: "link", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }] }] }, markdown: href } as never)
+          .then((id: string) => said("Kept in the Inbox", true, { type: "capture", id, title: href }, { cue: "noted" }), () => said("Could not keep it", false)),
       },
       { label: "Edit link", edits: true, data: "edit-link", run: () => (pick(editor, from, to), editor.view.dom.dispatchEvent(new CustomEvent("mf:edit-link", { bubbles: true }))) },
       { label: "Remove link", edits: true, hint: "Keeps the words", data: "unlink", run: () => (pick(editor, from, to), removeLink(editor)) },
