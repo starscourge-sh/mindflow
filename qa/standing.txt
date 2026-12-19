@@ -27,7 +27,9 @@ web-reader
 wiki-reader
 files-walk
 search-kinds
-folders
+# folders runs as its two parts, each its own launch under 300 s: folders made, kept in, moved and emptied; then Writing and Gems around them
+folders QA_ONLY=first
+folders QA_ONLY=second
 books
 box-parity
 box-shot-copy

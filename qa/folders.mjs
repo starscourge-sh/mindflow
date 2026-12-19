@@ -54,7 +54,57 @@ const reveal = async (sel) => {
   }
   return h.locator(sel)
 }
+// The walk runs in two parts, each its own launch under the 300 s a job may take (it took about 280 s whole on the main
+// line, and kept things' scrolling through Gems took it past): first, folders made, kept in, moved and emptied; second,
+// the rest of Writing and Gems around them. Unset, both run in one launch.
+//   qa/run-one.sh out-x folders QA_ONLY=first|second
+const ONLY = (process.env.QA_ONLY ?? 'first,second').split(',')
+// The gem the first part files in “Wisdom”, which Gems' rows then name (the second part files one there itself when run alone).
+let aGem = null
+// Writing's own row takes what leaves a folder: no "Not in a folder" row anywhere (22 Nov).
+const unfiledRow = writingRow()
+// The sidebar's own list, where a right-click on its empty foot gives its menu.
+const sideList = h.locator('aside [data-menu-room][data-row-drop="sidebar"]').first()
+let seen = []
+const drag = async (from, to, watch) => {
+  // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
+  // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
+  if (!watch?.stay) await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await wait(300)
+  const a = await from.boundingBox()
+  const b = await to.boundingBox()
+  await h.mouse.move(a.x + 30, a.y + a.height / 2)
+  await h.mouse.down()
+  // The card in the hand after each step: carried from the first move, over rows that are no place too, never coming and going.
+  seen = []
+  for (let i = 1; i <= 14; i++) {
+    await h.mouse.move(a.x + 30 + (b.x + 40 - a.x - 30) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14))
+    await wait(30)
+    seen.push(await h.locator('[data-split-card]').count())
+  }
+  await wait(250)
+  if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
+  // Every frame from here, read where the page's row stands (under which folder) and whether the notice is up: at most
+  // 240 frames, then the watch stops itself.
+  // `there` and `here` (CSS): where it goes and where it was, when the two are not folders of the tree.
+  if (watch) await h.evaluate(({ id, from: was, to: into, there, here }) => {
+    const frames = (window.__landing = [])
+    let dropped = false
+    window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
+    const look = () => {
+      const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
+      const toast = [...document.querySelectorAll('[role="status"]')].some((one) => /Moved|Favorites/.test(one.textContent ?? ''))
+      if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), toast })
+      else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast })
+      if (frames.length < 240) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  }, watch)
+  await h.mouse.up()
+  await wait(700)
+}
 try {
+  if (ONLY.includes('first')) {
   console.log(`load ${loadavg()[0].toFixed(1)}`)
   // One place: no Folders section of its own, Writing holds the folders.
   check('the sidebar has no Folders section: Writing holds the folders', (await h.locator('[data-side-section-handle="folders"]').count()) === 0)
@@ -65,7 +115,6 @@ try {
   // under its last row, gives the sidebar's own menu in this look too (not only the writing-focused one).
   // A full sidebar (the sandbox's, the owner's ~1,000 notes) has its empty space only at its foot: scrolled there by the
   // wheel as a person would, then a right-click under the last row.
-  const sideList = h.locator('aside [data-menu-room][data-row-drop="sidebar"]').first()
   const sideBox = await sideList.boundingBox().catch(() => null)
   if (sideBox) {
     await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
@@ -635,46 +684,7 @@ try {
 
   // The tree's own drag: a page under Thesis carried onto Reading list goes into it; onto Writing's row, out of every
   // folder; ⌘Z puts it back. The app's one carry (split-drop.tsx), as a pin's.
-  let seen = []
-  const drag = async (from, to, watch) => {
-    // Writing's row at the sidebar's top first: with Journal's Week, Month and Year and the rest above it, the page
-    // under Thesis sat under the sidebar's foot, and the press opened the book's menu instead of carrying it.
-    if (!watch?.stay) await writingRow().evaluate((el) => el.scrollIntoView({ block: 'start' }))
-    await wait(300)
-    const a = await from.boundingBox()
-    const b = await to.boundingBox()
-    await h.mouse.move(a.x + 30, a.y + a.height / 2)
-    await h.mouse.down()
-    // The card in the hand after each step: carried from the first move, over rows that are no place too, never coming and going.
-    seen = []
-    for (let i = 1; i <= 14; i++) {
-      await h.mouse.move(a.x + 30 + (b.x + 40 - a.x - 30) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14))
-      await wait(30)
-      seen.push(await h.locator('[data-split-card]').count())
-    }
-    await wait(250)
-    if (shots) await h.screenshot({ path: `${shots}/tree-drag-${to === unfiledRow ? 'out' : 'across'}.png` })
-    // Every frame from here, read where the page's row stands (under which folder) and whether the notice is up: at most
-    // 240 frames, then the watch stops itself.
-    // `there` and `here` (CSS): where it goes and where it was, when the two are not folders of the tree.
-    if (watch) await h.evaluate(({ id, from: was, to: into, there, here }) => {
-      const frames = (window.__landing = [])
-      let dropped = false
-      window.addEventListener('pointerup', () => void (dropped = true), { capture: true, once: true })
-      const look = () => {
-        const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
-        const toast = [...document.querySelectorAll('[role="status"]')].some((one) => /Moved|Favorites/.test(one.textContent ?? ''))
-        if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), toast })
-        else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast })
-        if (frames.length < 240) requestAnimationFrame(look)
-      }
-      requestAnimationFrame(look)
-    }, watch)
-    await h.mouse.up()
-    await wait(700)
-  }
   // Writing's own row takes what leaves a folder: no "Not in a folder" row anywhere (22 Nov).
-  const unfiledRow = writingRow()
   const folderOfPage = async () => (await c.v('folders:of', 'captures'))[page] ?? null
   await c.v('folders:file', [{ type: 'capture', id: page }], thesis.id)
   await fRow.hover()
@@ -905,7 +915,7 @@ try {
   // The owner, 6 Dec ("does this sequence of events make sense to you"): a folder of two pages and a gem, its pages put
   // in the Bin one by one. A folder is one list since kept things (19 Dec: a gem is a note, kept in a folder like any):
   // the gem stays on show in it, the folder's title stays, and back later, the gem is still what shows.
-  const aGem = (await c.v('gems'))[0]?.id
+  aGem = (await c.v('gems'))[0]?.id
   if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], thesis.id)
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   for (const one of (await ids()).filter((id) => id !== aGem)) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
@@ -923,6 +933,14 @@ try {
   await c.go('articles'); await wait(800)
   await h.locator(`[data-side-folder="${fresh}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   check('a folder holding only a gem, opened from Writing, shows its gem', !aGem || (await ids()).includes(aGem), JSON.stringify(await ids()))
+
+  }
+  if (ONLY.includes('second')) {
+  // Run alone, a gem is filed in “Wisdom” as the first part leaves one there, for Gems' rows to name.
+  if (!ONLY.includes('first')) {
+    aGem = (await c.v('gems'))[0]?.id ?? null
+    if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], await c.v('folders:make', 'Wisdom'))
+  }
 
   // An everyday user searches a folder's list in a narrow pane (the owner, 12 Dec: "Search in haligtree" ran past the
   // pane's edge and hid the ⋯): the field opens into the room the icons leave, the ⋯ stays in sight, Esc closes it.
@@ -1463,7 +1481,6 @@ try {
   await h.getByRole('button', { name: 'Import and backups' }).first().click().catch(() => h.getByText('Import and backups').first().click())
   await wait(500)
   await shot('settings-backups')
-  const errors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
   // Last, as they change how the sidebar is drawn: quick changes in the sidebar's menu (the owner, 16 Dec).
   await c.go('articles'); await wait(800)
   // To the foot of the list first, by the wheel: a long List has its empty room only there.
@@ -1661,7 +1678,10 @@ try {
       await h.mouse.wheel(0, 400); await wait(150)
     }
     check('Gems groups its gems by kind to start, Quotes and Terms each under its own head', [...seen].some((one) => /^Quotes \d/.test(one)) && [...seen].some((one) => /^Terms \d/.test(one)), [...seen].filter((one) => /^(Notes|Quotes|Terms|Passages|Links) \d/.test(one)).join(' | '))
-    await h.mouse.wheel(0, -20000); await wait(400)
+    // Back up as a person goes back up a long list: its "Back to top", then the page's own bar is on show again.
+    const toTop = h.locator('[data-page="nuggets"] button[aria-label="Back to top"]').first()
+    if (await toTop.isVisible().catch(() => false)) await toTop.click()
+    await until(() => h.locator('[data-page="nuggets"] [data-display]').first().isVisible())
     check('and draws no folder of its own', (await h.locator('[data-page="nuggets"] [data-folder-open]').count()) === 0)
     const lines = (await c.v('groups', 'nugget')).find((one) => one.name === 'Lines from books')
     if (OWNER && !lines) notInBook('the example book\'s “Lines from books” group of gems')
@@ -1913,7 +1933,9 @@ try {
     await h.keyboard.press('Escape'); await wait(500)
   }
 
-  check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
+  }
+  const pageErrors = c.errors.filter((one) => !/ERR_FILE_NOT_FOUND|status of 404/.test(one))
+  check('no page errors', !pageErrors.length, pageErrors.slice(0, 3).join(' | '))
 } finally {
   await c.close()
 }
