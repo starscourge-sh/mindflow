@@ -2,7 +2,7 @@ import { Children, cloneElement, createContext, Fragment, isValidElement, useCal
 import { afterLayout } from '@/lib/after-layout'
 import { scrollerOf } from '@/lib/note-place'
 import { useToolKeys } from '@/lib/tool-keys'
-import { caretTakesEscape, layerOpen } from '@/lib/menu-keys'
+import { caretTakesEscape, layerOpen, menuShowing } from '@/lib/menu-keys'
 import { tagHue } from '@/extensions/tokens'
 import { createPortal, flushSync } from 'react-dom'
 import { elementScroll, useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual'
@@ -745,7 +745,11 @@ export function CloseBeside({ onClose, label = 'Close', className = '' }: { onCl
 /**
  * Where an open item sits in its list, and the way to the next and the one
  * before, the way Linear's issue view has it: "3 / 426 ↓ ↑". ↓ and ↑ step
- * through the list whenever you are not typing.
+ * through the list whenever you are not typing. ⌃⌥J and ⌃⌥K step even while
+ * you are (in the note, Vim's insert or normal mode too), and give the keyboard
+ * back to the list, on the row of the one opened: J and K go on from there, and
+ * ↵ on that row goes back into its words (useListKeys). The owner, 19 Dec: "ctrl+opt+j
+ * to focus back onto the list so i can continue moving down".
  */
 /** Whether the focus is in a page that takes its own list keys (↑ ↓ ⌫ ⌘A), as a note seen as a board does: the list round it stands down. */
 export const ownKeys = (): boolean => !!(document.activeElement as HTMLElement | null)?.closest?.('[data-own-keys]')
@@ -755,8 +759,27 @@ export function Stepper({ at, total, onStep, turns = false }: { at: number; tota
   latest.current = { at, total, onStep, turns }
   // Split, only the pane in front steps.
   const here = useHere()
+  useKeyChanges()
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      // ⌃⌥J and ⌃⌥K, from anywhere on the page: taken before the editor (and Vim) sees them. A menu or a box over the
+      // page keeps its keys. At either end, nothing, as the arrow there is off.
+      if (event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey && (event.code === 'KeyJ' || event.code === 'KeyK')) {
+        if (event.defaultPrevented || !here() || document.querySelector(HELD) || menuShowing()) return
+        event.preventDefault()
+        event.stopPropagation()
+        const { at, total, onStep, turns } = latest.current
+        const to = at + (event.code === 'KeyJ' ? 1 : -1)
+        if (to < 0 || to >= total) return
+        // The keyboard on the list first, on the open one's row (the keyboard's row follows what is open), so the
+        // list moves it on to the next one's row as it opens (useListKeys), gliding it into view.
+        const row = keyRow((box.current?.closest('[data-pane]') ?? document).querySelector('[data-cursor]'))
+        row?.focus({ preventScroll: true })
+        if (document.activeElement !== row) (document.activeElement as HTMLElement | null)?.blur?.()
+        if (!turns) chime('tap')
+        return onStep(to)
+      }
       // ⇧↑ and ⇧↓ are the list's, picking a run.
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || typing() || event.defaultPrevented || !here()) return
       // A page that takes its own list keys (a note seen as a board, its cards) keeps them while it has the focus.
@@ -779,10 +802,10 @@ export function Stepper({ at, total, onStep, turns = false }: { at: number; tota
     onStep(at + by)
   }
   return (
-    <div data-stepper className="flex shrink-0 items-center gap-1 text-control text-muted-foreground">
+    <div ref={box} data-stepper className="flex shrink-0 items-center gap-1 text-control text-muted-foreground">
       <span className="mr-1 shrink-0 whitespace-nowrap tabular-nums"><span className="text-foreground"><Rolling text={at + 1} /></span> / <Rolling text={total} /></span>
-      <Tip label="Next  ↓"><button type="button" aria-label="Next" disabled={at >= total - 1} onClick={() => go(1)} className="flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-35"><ArrowDown className="size-4" /></button></Tip>
-      <Tip label="Previous  ↑"><button type="button" aria-label="Previous" disabled={at <= 0} onClick={() => go(-1)} className="flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-35"><ArrowUp className="size-4" /></button></Tip>
+      <Tip label={`Next  ↓${keyFor('⌃⌥J') && `\n${keyFor('⌃⌥J')} while writing, back to the list`}`}><button type="button" aria-label="Next" disabled={at >= total - 1} onClick={() => go(1)} className="flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-35"><ArrowDown className="size-4" /></button></Tip>
+      <Tip label={`Previous  ↑${keyFor('⌃⌥K') && `\n${keyFor('⌃⌥K')} while writing, back to the list`}`}><button type="button" aria-label="Previous" disabled={at <= 0} onClick={() => go(-1)} className="flex size-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-35"><ArrowUp className="size-4" /></button></Tip>
     </div>
   )
 }
@@ -1115,8 +1138,8 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
   // -1 until a key is pressed: the ring belongs to the keyboard, so a list you
   // only ever click never shows one.
   const [at, setAt] = useState(-1)
-  const latest = useRef({ count, onOpen, onEscape, onExtend, at, across, upDown })
-  latest.current = { count, onOpen, onEscape, onExtend, at, across, upDown }
+  const latest = useRef({ count, onOpen, onEscape, onExtend, at, across, upDown, opened })
+  latest.current = { count, onOpen, onEscape, onExtend, at, across, upDown, opened }
   useEffect(() => setAt((index) => Math.min(index, Math.max(0, count - 1))), [count])
   // Taken in the same draw the open row's place changes, never a draw later: in between, the cursor stood on the row
   // after it, and the list was scrolled there.
@@ -1137,15 +1160,19 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
     if (at < 0) return
     const row = document.querySelector(pane ? `[data-pane="${pane}"] [data-cursor]` : '[data-cursor]')
     const id = row?.getAttribute('data-id') ?? null
-    const same = !!row && (row === shownRow.current.row || (!!id && id === shownRow.current.id))
+    const was = shownRow.current.row
+    const same = !!row && (row === was || (!!id && id === shownRow.current.id))
     if (row) shownRow.current = { row, id }
     if (!same) showRow(row)
+    // The focus on the row the keyboard left (a row clicked, or ⌃⌥J from the note) goes with it to the next: one row
+    // wears the keyboard's place, and ↵ there is that row's.
+    if (row && was && row !== was && document.activeElement === keyRow(was)) keyRow(row)?.focus({ preventScroll: true })
   }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!enabled) return
     const onKey = (event: KeyboardEvent): void => {
-      const { count, onOpen, onEscape, onExtend, at, across, upDown } = latest.current
+      const { count, onOpen, onEscape, onExtend, at, across, upDown, opened } = latest.current
       // A key something in front already took, like search over this list.
       if (event.defaultPrevented || !here()) return
       // The editor has its own vim, and its menus their own Ctrl-J and K.
@@ -1179,6 +1206,9 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
       const control = held instanceof HTMLElement && held.matches('button, a[href], input, textarea, select, [role="button"], [contenteditable="true"]') && !held.closest('[data-row], [data-cursor]')
       if (event.key === 'Enter' && onOpen && at >= 0 && at < count && !control) {
         event.preventDefault()
+        // On the row of the one open beside the list, ↵ goes into its words, the caret where it was left: opening it
+        // again did nothing (Stepper's ⌃⌥J brings the keyboard out to the list, and this takes it back).
+        if (at === opened && intoOpen(pane)) return
         onOpen(at)
       }
       if (event.key === 'Escape' && onEscape) onEscape()
@@ -1188,6 +1218,20 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
   }, [enabled])
 
   return [at, setAt]
+}
+
+/** The part of the keyboard's row that takes the focus: the row itself, or the row's button inside a line drawn round it (a task's). */
+const keyRow = (row: Element | null | undefined): HTMLElement | null =>
+  !(row instanceof HTMLElement) ? null : row.matches('button, [tabindex]') ? row : (row.querySelector<HTMLElement>('[data-row]') ?? row)
+
+/** The caret into the words of what is open beside the list (a note's, a task's), where it was left: false with none. */
+function intoOpen(pane: string | null): boolean {
+  const page = (pane ? document.querySelector(`[data-pane="${pane}"]`) : document)?.querySelector('.note-pane[data-open]')
+  const words = page?.querySelector<HTMLElement & { editor?: { commands: { focus: (at: null, options: { scrollIntoView: boolean }) => boolean } } }>('.tiptap.ProseMirror[contenteditable="true"]')
+  if (!words) return false
+  if (words.editor) words.editor.commands.focus(null, { scrollIntoView: false })
+  else words.focus({ preventScroll: true })
+  return true
 }
 
 /**

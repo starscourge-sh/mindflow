@@ -518,6 +518,55 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
 
+  // ---------- A power user writing in an Inbox note moves on to the next without the mouse ----------
+  // The owner, 19 Dec: "what do you think about ctrl+opt+j to focus back onto the list so i can continue moving down".
+  // In a note, a word typed, ⌃⌥J opens the next one and leaves the keyboard on its row in the list (the focus on that row,
+  // no longer in the words); J goes on to the row after; ↵ opens that one; ↵ again on its row puts the caret in its words
+  // (ui.tsx: Stepper and useListKeys, shared by every list with a page beside it).
+  {
+    await main('inbox')
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    const IN = page('inbox')
+    const ids = (await readAt(h, IN, '[data-row][data-id][data-type="capture"]')).rows
+    const where = () => h.evaluate((root) => {
+      const pane = [...document.querySelectorAll('.note-pane[data-open]')].find((one) => one.getBoundingClientRect().width > 0)
+      const held = document.activeElement
+      const row = held?.closest?.('[data-row][data-id]')
+      return {
+        open: pane?.getAttribute('data-open') ?? null,
+        step: document.querySelector('[data-stepper]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        row: row && document.querySelector(root)?.contains(row) && !row.closest('.note-pane') ? row.getAttribute('data-id') : null,
+        cursor: document.querySelector(`${root} [data-row][data-cursor]`)?.getAttribute('data-id') ?? null,
+        inWords: !!held?.closest?.('.note-pane .ProseMirror'),
+        inOpen: !!(pane && held && pane.contains(held))
+      }
+    }, IN)
+    if (ids.length >= 4) {
+      await rowAt(h, IN, ids[0]).click({ position: { x: 140, y: 12 } }); await h.waitForTimeout(800)
+      await h.locator('.note-pane[data-open] .tiptap.ProseMirror').first().click({ position: { x: 30, y: 12 } }); await h.waitForTimeout(250)
+      await h.keyboard.press('End'); await h.keyboard.type(' tide'); await h.waitForTimeout(300)
+      const typing = await where()
+      check('⌃⌥J: the first Inbox note is open and the caret is in its words', typing.open === ids[0] && typing.inWords, JSON.stringify(typing))
+      await h.keyboard.press('Control+Alt+KeyJ'); await h.waitForTimeout(900)
+      const next = await where()
+      const at = Number((next.step.match(/(\d+)\s*\//) ?? [])[1])
+      const was = Number((typing.step.match(/(\d+)\s*\//) ?? [])[1])
+      check('⌃⌥J: from inside the note, the next note opens and the keyboard is on its row in the list, out of the words',
+        !!next.open && next.open !== ids[0] && at === was + 1 && next.row === next.open && next.cursor === next.open && !next.inWords, JSON.stringify({ typing, next }))
+      await h.keyboard.press('j'); await h.waitForTimeout(400)
+      const moved = await where()
+      check('⌃⌥J then J: the keyboard goes on to the row after, the focus with it, the note still open, nothing typed',
+        !!moved.cursor && moved.cursor !== next.open && moved.row === moved.cursor && moved.open === next.open && !moved.inWords, JSON.stringify(moved))
+      await h.keyboard.press('Enter'); await h.waitForTimeout(800)
+      const opened = await where()
+      check('⌃⌥J, J, ↵: the row the keyboard is on opens beside the list', opened.open === moved.cursor && opened.row === moved.cursor, JSON.stringify(opened))
+      await h.keyboard.press('Enter'); await h.waitForTimeout(400)
+      const into = await where()
+      check('↵ on the open note\'s row puts the caret back in its words', into.open === moved.cursor && into.inWords && into.inOpen, JSON.stringify(into))
+    } else check('⌃⌥J: the Inbox has four notes to walk', false, ids.join(', '))
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  }
+
   // ---------- ⌫ on picked rows, watched: one glide, out and back ----------
   // The owner, 19 Dec: "fram drpping when backspace deleting multiple notes". The picked rows stood lit, then left an
   // empty gap four rows tall, and the rows under it jumped up in one frame; ⌘Z put them back at once. Now they fade as
