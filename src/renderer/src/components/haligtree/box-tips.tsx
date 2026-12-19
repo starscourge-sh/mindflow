@@ -18,8 +18,7 @@ export const BOX_TIPS = [
   'dentist friday 3pm  →  a task at that hour',
   'start 25m email  →  a 25 minute timer',
   'Call Sam @1y  →  out of sight until a year from now',
-  '!milestone Exam on 3 Dec  →  that day marked',
-  '/  →  pictures, drawings, tables and more'
+  '!milestone Exam on 3 Dec  →  that day marked'
 ] as const
 
 /** The box's one quiet line, the “Quiet” choice (and the small window's shorter one). */
