@@ -1054,35 +1054,37 @@ function placeAt(view: EditorView, left: number, top: number, from: number, to: 
 const goals = new WeakMap<EditorView, { x: number; at: number | null; from: number }>()
 
 /**
- * ↑ or ↓ a row, keeping the run's column, as the browser does. From the first row of a noted line the browser's own
- * move stepped past the note at the start of the words: ↑ there went two lines up, past the line above (editor walk,
- * 19 Dec), so the page makes that move itself; and once it has, the rest of the run too, wherever the caret stands
- * off the run's column, since the browser takes its column afresh from the caret (↑ ↑ ↑ through a noted line drifted
- * left to where the move into it had landed). Where the caret is on the column, the browser's own move does the same
- * and is left to do it, the run's column kept for the next.
+ * ↑ or ↓ from the first row of a noted line, at the run's column. There the browser's own move stepped past the note
+ * at the start of the words: ↑ went two lines up, past the line above (editor walk, 19 Dec). Everywhere else the move
+ * is the browser's own (a folded heading, a callout, a table, code each step as they always do), and the run's column
+ * is kept through its moves, so the move off a noted line goes on in the column the run began with, not where the
+ * move onto that line happened to land.
  */
 function upDown(view: EditorView, up: boolean, shift: boolean): boolean {
   const { state } = view
   const { $head, head } = state.selection
   const was = goals.get(view)
-  // Measured from the letter after it at a line's start, where the note stands before the words.
-  const row = view.coordsAtPos(head, head === $head.start() ? 1 : -1)
-  const x = was && was.at === head ? was.x : row.left
-  if (!$head.parent.isTextblock || (!notedFirstRow(view) && Math.abs(row.left - x) <= 1)) {
+  const x = was && was.at === head ? was.x : view.coordsAtPos(head, head === $head.start() ? 1 : -1).left
+  if (!notedFirstRow(view)) {
     goals.set(view, { x, at: null, from: head })
     return false
   }
+  const row = view.coordsAtPos(head, head === $head.start() ? 1 : -1)
   let to: number
-  if (!view.endOfTextblock(up ? "up" : "down")) {
-    // A row of the same line.
-    const y = up ? row.top - (row.bottom - row.top) / 2 : row.bottom + (row.bottom - row.top) / 2
-    to = placeAt(view, x, y, $head.start(), $head.end(), up ? $head.start() : $head.end())
+  if (!up && !view.endOfTextblock("down")) {
+    // The line's own second row.
+    to = placeAt(view, x, row.bottom + (row.bottom - row.top) / 2, $head.start(), $head.end(), $head.end())
   } else {
-    // The nearest row of the line above or below.
-    const next = Selection.findFrom(state.doc.resolve(up ? $head.before() : $head.after()), up ? -1 : 1, true)
+    // The nearest row of the nearest line drawn above or below (a folded section's lines are not), at the column;
+    // in a table, the cell there.
+    let next = Selection.findFrom(state.doc.resolve(up ? $head.before() : $head.after()), up ? -1 : 1, true)
+    while (next && !(view.nodeDOM(next.$head.before()) as HTMLElement | null)?.getClientRects?.().length)
+      next = Selection.findFrom(state.doc.resolve(up ? next.$head.before() : next.$head.after()), up ? -1 : 1, true)
     if (!next) return false
     const edge = view.coordsAtPos(up ? next.$head.end() : next.$head.start())
-    to = placeAt(view, x, (edge.top + edge.bottom) / 2, next.$head.start(), next.$head.end(), up ? next.$head.end() : next.$head.start())
+    const found = view.posAtCoords({ left: x, top: (edge.top + edge.bottom) / 2 })
+    const $found = found ? state.doc.resolve(found.pos) : null
+    to = $found && $found.parent.isTextblock && $found.parent !== $head.parent ? $found.pos : up ? next.$head.end() : next.$head.start()
   }
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, shift ? state.selection.anchor : to, to)).scrollIntoView())
   goals.set(view, { x, at: to, from: head })

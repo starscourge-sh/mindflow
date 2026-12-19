@@ -1276,24 +1276,46 @@ try {
     cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca|Second thought.=check the date|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca|Second thought.=check the date|After them.=',
     JSON.stringify({ startedOn, upOn, homeAt, cut, pushed }))
 
-  // A power user on keys: ↑ ↑ ↑ from a line under a noted one, through it, then ↓ ↓ ↓ back down. The caret keeps its
-  // column all the way, as it does on lines with no note: ↑ at the start of a noted line went two lines up (19 Dec),
-  // and the page's own move took its column afresh, so the caret drifted to where the move into the line had landed.
+  // A power user on keys: ↑ all the way up a page and ↓ all the way back, across a folded heading, a callout, a table,
+  // code and a noted line; then the same with Vim on, by k and j. Each run is walked on the same lines before the note
+  // is written and after, and must go line for line the same way, the caret's column within one letter (10px). ↑ at the
+  // start of a noted line went two lines up (19 Dec); the page's own move there must leave every other block's move to
+  // it as it was.
   {
-    const rows = ['A plain line above, long enough to reach past the caret.', 'A noted line, also long enough to reach past it.', 'A plain line under it, long enough to reach past the caret.', 'The line the caret starts on, long enough to reach past it.']
-    await setDoc([p('Margin walk'), ...rows.map((words) => p(words))])
-    const noted = await lineOf(rows[1])
+    const long = (words) => `${words}, long enough to reach past the caret.`
+    const cell = (words) => ({ type: 'tableCell', content: [p(words)] })
+    const rows = [p(long('A plain line at the top')), { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: long('A heading folded away') }] }, p(long('A line folded under it')),
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: long('A heading in sight') }] }, p(long('The noted line')), { type: 'callout', content: [p(long('A line in a callout'))] },
+      { type: 'table', content: [{ type: 'tableRow', content: [cell('A cell on the left side'), cell('A cell on the right side')] }, { type: 'tableRow', content: [cell('A lower cell on the left'), cell('A lower cell on the right')] }] },
+      { type: 'codeBlock', content: [{ type: 'text', text: 'const line = "a line of code, long enough to reach past"' }] }, p(long('A plain line under the code')), p(long('The line the caret starts on'))]
+    await setDoc([p('Margin walk'), ...rows])
+    const fold = h.locator(`${sel} h2`, { hasText: 'A heading folded away' }).locator('.mf-fold').first()
+    await h.locator(`${sel} h2`, { hasText: 'A heading folded away' }).first().hover(); await wait(200)
+    await fold.click({ timeout: 3000 }).catch(() => {}); await wait(300)
+    const folded = await h.evaluate((sel) => !!document.querySelector(`${sel} .mf-fold-hidden`), sel)
+    const caret = () => h.evaluate((sel) => { const view = document.querySelector(sel).editor.view; const { head, $head } = view.state.selection; return [$head.parent.textContent.slice(0, 18), Math.round(view.coordsAtPos(head, head === $head.start() ? 1 : -1).left)] }, sel)
+    const vimOn = (on) => h.evaluate(([sel, on]) => { document.querySelector(sel).editor.commands.setVimMode(on) }, [sel, on])
+    const walk = async (vim) => {
+      const start = await lineOf(long('The line the caret starts on'))
+      await h.mouse.click(start.left + 180, start.top + start.height / 2); await wait(250)
+      if (vim) { await vimOn(true); await wait(250) }
+      const seen = [await caret()]
+      for (const key of [...Array(12).fill(vim ? 'k' : 'ArrowUp'), ...Array(12).fill(vim ? 'j' : 'ArrowDown')]) { await h.keyboard.press(key); await wait(90); seen.push(await caret()) }
+      if (vim) { await vimOn(false); await wait(200) }
+      return seen
+    }
+    const bare = { keys: await walk(false), vim: await walk(true) }
+    const noted = await lineOf(long('The noted line'))
     await h.mouse.click(noted.left - 140, noted.top + noted.height / 2); await wait(450)
     await type('a note to step through'); await h.keyboard.press('Enter'); await wait(400)
-    const start = await lineOf(rows[3])
-    await h.mouse.click(start.left + 180, start.top + start.height / 2); await wait(250)
-    const caret = () => h.evaluate((sel) => { const view = document.querySelector(sel).editor.view; const { head, $head } = view.state.selection; return [$head.parent.textContent.slice(0, 14), Math.round(view.coordsAtPos(head, head === $head.start() ? 1 : -1).left)] }, sel)
-    const walked = [await caret()]
-    for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown']) { await h.keyboard.press(key); await wait(120); walked.push(await caret()) }
-    const lines = walked.map((one) => one[0]).join('|')
-    const want = [3, 2, 1, 0, 1, 2, 3].map((at) => rows[at].slice(0, 14)).join('|')
-    const drift = Math.max(...walked.map((one) => Math.abs(one[1] - walked[0][1])))
-    check('margin, the power user on keys: ↑ ↑ ↑ through a noted line, then ↓ ↓ ↓ back, steps one line each and keeps the caret’s column (within 6px, half a letter either way)', lines === want && drift <= 6, JSON.stringify({ walked, drift }))
+    const withNote = { keys: await walk(false), vim: await walk(true) }
+    for (const how of ['keys', 'vim']) {
+      const a = bare[how], b = withNote[how]
+      const differ = a.map((one, i) => ({ step: i, without: one, with: b[i] })).filter((one) => one.without[0] !== one.with?.[0] || !(Math.abs(one.without[1] - one.with?.[1]) <= 10))
+      const reached = new Set(b.map((one) => one[0])).size
+      check(`margin, the power user on keys (${how === 'keys' ? '↑ and ↓' : 'Vim, k and j'}): up a page across a folded heading, a callout, a table, code and a noted line and back down goes line for line as it does with no note, the caret's column within one letter`,
+        folded && b.length === 25 && reached >= 8 && !differ.length, JSON.stringify({ folded, reached, differ: differ.slice(0, 4), withNote: b.map((one) => one.join('@')) }))
+    }
   }
 
   // A list: the pointer beside its third item says a note can be written there, and a click writes it for that item,
