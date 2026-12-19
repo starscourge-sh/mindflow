@@ -239,6 +239,17 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   const onSandbox = await h.evaluate(() => new URLSearchParams(location.search).has('sandbox'))
+  // The book's name at the sidebar's foot: whole when the foot has room for it, else cut at a word with the whole name in its
+  // tip, never mid-word ("Garden of Loo…" on the owner's book, 19 Dec). Read on the owner's book and the sandbox's.
+  const footName = await h.evaluate(() => {
+    const el = document.querySelector('[data-sidebar-book-name]')
+    if (!el) return null
+    const shown = el.textContent ?? ''
+    const ruler = document.createElement('canvas').getContext('2d'); ruler.font = getComputedStyle(el).font
+    return { shown, cut: el.hasAttribute('data-cut'), room: el.clientWidth, overflows: el.scrollWidth > el.clientWidth + 1, shownWidth: Math.round(ruler.measureText(shown).width) }
+  })
+  const fullName = onSandbox ? 'Sandbox' : await h.evaluate(async () => (await window.api.haligtree('books:list'))?.name ?? null).catch(() => null)
+  check('the book name at the foot is whole when it fits, else cut at a word with an ellipsis, never mid-word', !!footName && !footName.overflows && (!footName.cut ? (fullName === null || footName.shown === fullName) : (/…$/.test(footName.shown) && (fullName === null || (fullName.startsWith(footName.shown.slice(0, -1)) && /[\s,;:.-]/.test(fullName.charAt(footName.shown.length - 1) || ' '))))), JSON.stringify({ footName, fullName }))
   check('the book menu never says a bare “Rename…”: on a real book it says “Rename the book…”', renameWords !== null && !renameWords.includes('Rename…') && (onSandbox || renameWords.includes('Rename the book…')), JSON.stringify({ renameWords, onSandbox }))
   // The whole Inbox, every capture a row (the sandbox's are older than the Inbox's usual 7 days): its gestures are what this checks.
   // Something in every list: a resolved capture among the open ones, an archived pair, a goal, a question, a later task.

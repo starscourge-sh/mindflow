@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ago } from '../../../../main/dates'
 import './shelf.css'
-import { refuse, toast, whyFailed } from './ui'
+import { Tip, refuse, toast, whyFailed } from './ui'
 import { NameInMenu } from './name-in-place'
 import type { RowItem } from './row-menu'
 import { APP_NAME } from '../../../../main/name'
@@ -256,16 +256,57 @@ export function BookAsker(): React.JSX.Element | null {
   )
 }
 
-/** The open book's name, where the sidebar's foot says which Haligtree this is. */
-export function BookName(): React.JSX.Element {
+/** One canvas to measure words in a given font, never laid out. */
+let ruler: CanvasRenderingContext2D | null = null
+/**
+ * The longest run of whole words of `full`, with an ellipsis, that fits `room` px in `font`; `full` when it all fits, and
+ * null when not even its first word does (then the line is cut by its box's own ellipsis).
+ */
+export function wordsThatFit(full: string, room: number, font: string): string | null {
+  ruler ??= document.createElement('canvas').getContext('2d')
+  if (!ruler) return full
+  ruler.font = font
+  const fits = (text: string): boolean => ruler!.measureText(text).width <= room + 0.5
+  if (fits(full)) return full
+  const words = full.split(/\s+/)
+  for (let n = words.length - 1; n > 0; n--) {
+    const text = `${words.slice(0, n).join(' ').replace(/[\s,;:.-]+$/, '')}…`
+    if (fits(text)) return text
+  }
+  return null
+}
+
+/**
+ * The open book's name, where the sidebar's foot says which Haligtree this is: all the room the foot leaves it (`flex-1`),
+ * and where it still runs long, cut at a word with the whole name in its tip. Cut by the box mid-word it read "Garden of
+ * Loo…", with nothing to say the rest (the owner, 19 Dec).
+ */
+export function BookName({ fixed }: { /** A name that is not the shelf's (the sandbox's). */ fixed?: string }): React.JSX.Element {
   const [name, setName] = useState('')
   useEffect(() => {
+    if (fixed) return
     const load = (): void => void shelf().then((now) => setName(now.name))
     load()
     window.addEventListener('haligtree:books-changed', load)
     return () => window.removeEventListener('haligtree:books-changed', load)
-  }, [])
-  return <>{name || APP_NAME}</>
+  }, [fixed])
+  const full = fixed || name || APP_NAME
+  const box = useRef<HTMLSpanElement>(null)
+  const [shown, setShown] = useState<string | null>(full)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = (): void => setShown(wordsThatFit(full, el.clientWidth, getComputedStyle(el).font))
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [full])
+  return (
+    <Tip label={shown === full ? '' : full}>
+      <span ref={box} data-sidebar-book-name="" data-cut={shown === full ? undefined : ''} className="min-w-0 flex-1 truncate text-left">{shown ?? full}</span>
+    </Tip>
+  )
 }
 
 /**

@@ -5234,12 +5234,10 @@ aside[data-side-on='window'][data-book-tint] {
 :root[data-bin-open] :is([data-side-foot], [data-foot-book]) { opacity: 0; transition-delay: 0s; transition-duration: 100ms; }
 /* The row in hand, left in its list faded, so what is carried is seen to have come from there (split-drop.tsx). */
 [data-carried-from] { opacity: 0.38 !important; transition: opacity 150ms var(--mf-ease); }
-/* While a row is carried, each place in the sidebar that would take it shows a quiet dashed edge (split-drop.tsx
-   markPlaces), and the one under the hand lights in its own way (data-queue-hot) with the edge firm in the accent. The
-   sidebar's own rows stay as they are: nothing is laid over them. */
-[data-drop-can] { outline: 1px dashed color-mix(in srgb, var(--foreground) 24%, transparent); outline-offset: -1px; transition: outline-color 150ms var(--mf-ease); }
-[data-drop-can][data-queue-hot] { outline-style: solid; outline-color: color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent); }
-@media (prefers-reduced-motion: reduce) { [data-carried-from], [data-drop-can] { transition: none; } }
+/* The place under the hand lights in its own way (data-queue-hot), and only that one: a dashed edge round every place
+   that would take the row read as rectangles round the sidebar's parts (the owner, 19 Dec: "the highlighting when
+   dragging was fine"). */
+@media (prefers-reduced-motion: reduce) { [data-carried-from] { transition: none; } }
 /* The well's lid lifts with the hand's nearness (--bin-t, sprung in split-drop.tsx: 0 far off, 1 on it, a little under 0
    as it claps shut on what was let go). */
 [data-bin-well] :is(.trash-lid-upper, .trash-lid-lower) {

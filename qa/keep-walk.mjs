@@ -251,7 +251,10 @@ try {
         stage: !!stage,
         row: row ? Number(getComputedStyle(row).opacity) : null,
         pins: [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) > 0.5).length,
-        marked: document.querySelectorAll('aside [data-drop-can]').length,
+        // Drawn with a dashed edge anywhere in the sidebar: none, carrying or not (the owner, 19 Dec: a dashed box round Favorites).
+        dashed: [...document.querySelectorAll('aside *')].filter((el) => { const css = getComputedStyle(el); return css.outlineStyle === 'dashed' || css.borderTopStyle === 'dashed' }).filter((el) => !el.closest('[data-folder-empty]')).length,
+        // Favorites under the hand: its place lit as it always was (data-queue-hot on it, its panel or heading filled), never a dashed box.
+        favHot: !!document.querySelector('aside [data-side-drop="pinned"][data-queue-hot]'),
         hot: document.querySelectorAll('aside [data-queue-hot]').length,
         slab: [...document.querySelectorAll('aside [data-side-tab-tree][data-queue-hot]')].length,
         w: innerWidth, h: innerHeight
@@ -268,7 +271,16 @@ try {
     const over = await seen()
     check('over the sidebar, what is in the hand is the row itself, once: its own words, and no chip under it unless over a place that takes it', over.cards === 1 && over.text === pick.text && (over.tags.length === 0 || over.hot > 0), JSON.stringify({ cards: over.cards, text: over.text, row: pick.text, tags: over.tags, hot: over.hot }))
     check('the row carried stays in its list faded, so you see where it came from', over.row !== null && over.row > 0.2 && over.row < 0.6, `opacity ${over.row}`)
-    check('the sidebar stays itself while carrying: Favorites still shows, no panel lit as one slab, and the places that take it are marked', (pick.pins === 0 || over.pins > 0) && over.slab === 0 && over.marked > 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, marked: over.marked }))
+    check('the sidebar stays itself while carrying: Favorites still shows, no panel lit as one slab, and the places that take it are marked', (pick.pins === 0 || over.pins > 0) && over.slab === 0 && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, dashed: over.dashed }))
+    // Over Favorites, it lights as it did before the Bin's paper came in: its own fill, no dashed box round it or round anything else.
+    const fav = await h.evaluate(() => { const el = [...document.querySelectorAll('aside [data-side-drop="pinned"]')].find((one) => one.getClientRects().length); const box = el?.getBoundingClientRect(); return box && box.height > 8 ? { x: box.left + box.width / 2, y: box.top + Math.min(18, box.height / 2) } : null })
+    if (fav) {
+      await go(fav.x, fav.y, 6, [pick.sideX, pick.y])
+      await wait(200)
+      const onFav = await seen()
+      check('carried over Favorites, Favorites lights in its own way and nothing in the sidebar has a dashed edge', onFav.favHot && onFav.dashed === 0, JSON.stringify({ hot: onFav.favHot, dashed: onFav.dashed }))
+      await go(pick.sideX, pick.y, 6, [fav.x, fav.y])
+    }
     // Toward the Bin from well above it, in steps: the paper folds more at each step, then opens again backing away.
     const top = pick.bin.y - 160
     await go(pick.bin.x, top, 6, [pick.sideX, pick.y])
@@ -307,6 +319,27 @@ try {
     check('let go on the Bin, the row leaves its list and the notice says so, whole inside the window', after.gone && /Bin/.test(after.toast) && after.inside && after.cards === 0, JSON.stringify(after))
     await h.keyboard.press('Meta+z'); await wait(1500)
     check('⌘Z brings the row back to its list', await h.evaluate((id) => !!document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), pick.id))
+    // A mind changed: the same row carried out over the sidebar and back into its own list, and let go there. Only the list's
+    // own drag had it at the end, and the row stayed faded in its list, read as greyed out with its menu open on it, and
+    // Favorites kept its drop mark at rest (the owner, 19 Dec, 12:51).
+    const again = await h.evaluate((id) => { const row = document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`); const at = row?.getBoundingClientRect(); return at && { x: at.left + 40, y: at.top + at.height / 2 } }, pick.id)
+    if (again) {
+      await h.mouse.move(again.x, again.y); await h.mouse.down()
+      await go(pick.sideX, again.y, 12, [again.x, again.y]); await wait(200)
+      await go(again.x + 30, again.y, 12, [pick.sideX, again.y]); await wait(200)
+      await h.mouse.up(); await wait(500)
+      const rested = async () => h.evaluate((id) => {
+        const row = document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`)
+        return { row: row ? Number(getComputedStyle(row).opacity) : null, faded: document.querySelectorAll('[data-carried-from]').length,
+          dashed: [...document.querySelectorAll('aside *')].filter((el) => { const css = getComputedStyle(el); return css.outlineStyle === 'dashed' || css.borderTopStyle === 'dashed' }).filter((el) => !el.closest('[data-folder-empty]')).length }
+      }, pick.id)
+      const put = await rested()
+      check('carried out and let go back in its list, the row is in full ink and nothing in the sidebar is left marked', put.row === 1 && put.faded === 0 && put.dashed === 0, JSON.stringify(put))
+      await h.mouse.click(again.x, again.y, { button: 'right' }); await wait(400)
+      const menuOpen = await rested()
+      check('its menu open on it, the row keeps its full ink', menuOpen.row === 1 && menuOpen.faded === 0, JSON.stringify(menuOpen))
+      await h.keyboard.press('Escape'); await wait(300)
+    }
   })
 
   // ---------- 3. The Inbox as tiles (Display, by key) ----------

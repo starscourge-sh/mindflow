@@ -464,9 +464,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let carryNo = 0
     // Its picture is being taken: the row waits to fade until it is.
     let pending = false
-    // The row taken, faded in its list while it is in the hand, and the sidebar's places marked that take it.
+    // The row taken, faded in its list while it is in the hand.
     let taken: HTMLElement | null = null
-    let marked: HTMLElement[] = []
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
     // Over the Bin's mouth, where the ball rests while the hand is on the well (null off it).
@@ -533,23 +532,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         })
     }
     const fadeFrom = (): void => void (taken && (taken.dataset.carriedFrom = ''))
-    /** Every place in the sidebar that would take what is in hand, marked from the lift, so the hand sees where it can go. */
-    const markPlaces = (): void => {
-      if (!down) return
-      for (const one of document.querySelectorAll<HTMLElement>('aside :is([data-queue-drop], [data-side-drop], [data-folder-drop], [data-keep-drop], [data-project-drop], [data-writing-drop])')) {
-        if (one.matches('[data-side-tab-tree]') || !one.getClientRects().length || one.contains(down.source.node)) continue
-        if (!takes(one, down.source.carried, down.source.node) || wrongFolder(one, down.source.node)) continue
-        one.dataset.dropCan = ''
-        marked.push(one)
-      }
-    }
-    let markFrame = 0
     const letGo = (): void => {
-      cancelAnimationFrame(markFrame)
-      markFrame = 0
       carryOn = false
-      for (const one of marked) delete one.dataset.dropCan
-      marked = []
       if (taken) delete taken.dataset.carriedFrom
       taken = null
       setRowFace(null)
@@ -1186,17 +1170,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       cardFade.jump(1)
       for (const side of ['left', 'right'] as const) (leanS[side].jump(0), growS[side].jump(1))
       setZones(shown)
-      // The row itself in the hand, faded in its list (once its picture for the paper is taken), and every place that takes it marked.
+      // The row itself in the hand, faded in its list (once its picture for the paper is taken).
       taken = rowOfSource(down.source)
       setRowFace(taken)
       carryOn = true
       if (!pending) fadeFrom()
-      for (const one of marked) delete one.dataset.dropCan
-      marked = []
-      // The places marked a frame on: the lift's own frame draws the card, the well and the faded row, and each marked
-      // place restyles the sidebar, all of it in one task held the page past 50 ms (keep-walk, 19 Dec: 59 ms on the lift).
-      cancelAnimationFrame(markFrame)
-      markFrame = requestAnimationFrame(() => ((markFrame = 0), carryOn && markPlaces()))
       setCarried(down.source.carried)
       setSaid(down.source.node.dataset.type === 'capture' ? null : undefined)
       follow(px, py)
@@ -1208,6 +1186,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const onDown = (event: PointerEvent): void => {
       // A tab or card still gliding home is home at once: the next press is never kept waiting on it.
       if (home || backing) reset()
+      // A press still held from before (its let-go fell outside the window, or never came): over now, with all it left.
+      else if (down) endPress()
       if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
       const source = sourceOf(event.target)
       carryNo++
@@ -1330,6 +1310,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (active) return follow(event.clientX, event.clientY)
       begin(event.clientX, event.clientY)
     }
+    /**
+     * The press is over while the list's own drag had the carry (handed back to it, or the window lost the keys): the row
+     * taken comes back to full ink and the paper goes, as when the split has it to the end (`reset`). Only `down` was let
+     * go here before, so the row stayed faded in its list after the carry, read as greyed out (the owner, 19 Dec).
+     */
+    const endPress = (): void => {
+      letGo()
+      down = null
+      closeWell()
+    }
     const onUp = (event: PointerEvent): void => {
       letSide()
       // Anything carried and let go before the places came up (a row short of the edge, a Home card put back where it was)
@@ -1337,7 +1327,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // open it?").
       if (!active && down?.travelled) swallowClick()
       // Let go in its own list (the list's own drag had it all the way): the Bin's well goes back into its icon.
-      if (!active || !down) return void ((down = null), closeWell())
+      if (!active || !down) return endPress()
       // Let go over its own place: put back, whatever place lies there too (a side's strip reaches over the cards by the
       // page's edge, so a card set back where it was opened on the left, the owner, 29 Nov).
       // Read from where the press began, not the card's box, which the drag has lifted and moved by now.
@@ -1507,7 +1497,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       // A list's own drag put back with Esc: the press is over, so moving on while still held starts nothing here.
-      if (!active) return void ((down = null), closeWell())
+      if (!active) return endPress()
       event.preventDefault()
       event.stopPropagation()
       swallowRelease()
