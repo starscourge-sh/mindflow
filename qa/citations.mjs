@@ -242,6 +242,16 @@ try {
   check('words that are neither: the sheet asks again, saying what a DOI and an ISBN look like, the words kept to mend', again, await h.evaluate(() => document.querySelector('[data-ask]')?.textContent ?? 'no sheet'))
   for (const name of ['light', 'dark']) { await c.look(name); await shot(`sources-${name}`) }
   await c.look('light')
+  // An everyday user looks for one person on Sources: the count at the top says how many the name found, as every list's
+  // does, never the whole book's (19 Dec frames: “49 people and works” over the one row left).
+  await h.keyboard.press('Escape'); await wait(300)
+  await c.go('sources'); await wait(300)
+  const before = await h.evaluate(() => Number(document.querySelector('[data-list-count]')?.getAttribute('data-list-count') ?? 0))
+  await h.locator('header label[data-list-search]:visible').first().click(); await wait(300)
+  await type('Shelley'); await wait(600)
+  const narrowed = await h.evaluate(() => ({ count: Number(document.querySelector('[data-list-count]')?.getAttribute('data-list-count') ?? 0), said: document.querySelector('[data-list-count]')?.textContent?.trim() ?? '', rows: [...document.querySelectorAll('[data-page="sources"] [data-row][data-id]')].filter((one) => one.getBoundingClientRect().height > 0).length }))
+  check('Sources, a name typed in its search: the count says how many it found, not the whole book', before > narrowed.count && narrowed.count >= 1, JSON.stringify({ before, ...narrowed }))
+  await h.keyboard.press('Escape'); await wait(300)
 
   // 9. ⌘K finds the work by its title.
   await h.keyboard.press('Escape'); await wait(200)

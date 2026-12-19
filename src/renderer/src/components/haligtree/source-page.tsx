@@ -1167,9 +1167,11 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
   const caps = useCaps()
   const barcodeOk = !caps || meets(caps, 'macos13')
   const [zotero, setZotero] = useState(false)
+  // Searched, the count is of the ones found, as every list's is: it kept saying "49 people and works" over the one row a
+  // name had narrowed it to (19 Dec frames).
   return (
     // Waits for both its reads: drawn before, "No sources yet" showed for a beat, and the quotes with no source came in above the list.
-    <Page title="Sources" search={!unloaded(list) && list.length > 0 && <ListSearch fold="always" value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find by name" />} waiting={unloaded(list) || unloaded(missing)} count={live.length || list.length} unit={live.length ? ['selected', 'selected'] : ['person or work', 'people and works']}
+    <Page title="Sources" search={!unloaded(list) && list.length > 0 && <ListSearch fold="always" value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find by name" />} waiting={unloaded(list) || unloaded(missing)} count={live.length || (words ? shown.length : list.length)} unit={live.length ? ['selected', 'selected'] : ['person or work', 'people and works']}
       // The list toolbar every list page has: Sort and View as behind the one ⋯, “New” on the line.
       tools={
       <Display view={view} onChange={setView} facets={[]} count={list.length} density={asGrid ? 'grid' : 'list'} onDensity={(density) => setView({ ...view, density })} densities={['list', 'grid']}
