@@ -383,6 +383,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A group made a folder (the one place its notes live) wears the folder; a folder made a group, the group's stack.
   [/^make it a folder$/i, Folder],
   [/^make it a group$/i, Layers],
+  // Gems' "Your groups" as a way to group: the groups' own stack.
+  [/^your groups$/i, Layers],
   // A new folder and a new page side by side in one menu (Writing's, a folder's) each wear their own sign.
   [/^new folder/i, FolderPlus],
   // Folders (side-folder-section.tsx, folder-view.tsx): kept in one, taken out, on or off the sidebar, archived, gone.
@@ -487,6 +489,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/question|^test me|^ask/i, MessageCircleQuestion],
   [/^study|^review|tested/i, GraduationCap],
   [/thought|^comment/i, MessageSquare],
+  // "Remember this" and "Stop remembering": a gem is a remembered note, so the gem's bulb.
+  [/^remember this$|^stop remembering$/i, Lightbulb],
   [/idea|\bgems?\b/i, Lightbulb],
   [/^goal|^set a goal|^make it a goal|^a goal/i, Target],
   [/^like$/i, ThumbsUp],
