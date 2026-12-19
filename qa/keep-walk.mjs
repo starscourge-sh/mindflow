@@ -55,10 +55,17 @@ const anyDialog = () => h.evaluate(() => [...document.querySelectorAll('[role="d
 // 20 ms from the let-go until 800 ms after, each with the scripts that ran in it by function and file and the style and
 // layout after them, so a slow drop names what held it (the owner, 19 Dec: "dropping is slow and drops frames").
 const letGoWatched = async () => {
-  await h.evaluate(() => { window.__drop = { from: performance.now(), frames: [] }; try { const watch = new PerformanceObserver((list) => window.__drop?.frames.push(...list.getEntries().filter((one) => one.duration > 20 && one.startTime + one.duration >= window.__drop.from).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__drop.from), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))); watch.observe({ type: 'long-animation-frame' }); window.__drop.watch = watch } catch {} })
+  await h.evaluate(() => { window.__drop = { from: performance.now(), frames: [] }; try { const watch = new PerformanceObserver((list) => window.__drop?.frames.push(...list.getEntries().filter((one) => one.duration > 20 && one.startTime + one.duration >= window.__drop.from).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__drop.from), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), work: Math.round((one.renderStart || one.startTime + one.duration) - one.startTime), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), inScripts: Math.round(one.scripts.reduce((sum, run) => sum + run.duration, 0)), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))); watch.observe({ type: 'long-animation-frame' }); window.__drop.watch = watch } catch {} })
   await h.mouse.up()
   await wait(800)
-  return h.evaluate(() => { const drop = window.__drop; drop?.watch?.disconnect(); window.__drop = null; return drop?.frames ?? [] })
+  // Each slow frame says where its time went: the task before drawing (`work`, of it `inScripts` in scripts the frame
+  // names) and the drawing (`render`, of it `style` for style and layout); the drop's own handler is timed apart (`letGo`).
+  return h.evaluate(() => {
+    const drop = window.__drop; drop?.watch?.disconnect(); window.__drop = null
+    const frames = drop?.frames ?? []
+    const own = performance.getEntriesByType('measure').filter((one) => one.name === 'carry: let go' && one.startTime >= (drop?.from ?? 0)).map((one) => Math.round(one.duration))
+    return frames.map((one, at) => (at ? one : { ...one, letGo: own }))
+  })
 }
 // A chapter fails alone: what it did not reach is said, and the walk goes on to the next.
 const chapter = async (name, run) => {
@@ -324,7 +331,7 @@ try {
       // The frames that ran long, as Chromium takes them apart (Long Animation Frames): the scripts in each, by function and
       // file, how long each ran, and the style and layout after them, so a slow pick-up names what held it.
       window.__frames = []
-      try { new PerformanceObserver((list) => window.__frames.push(...list.getEntries().filter((one) => one.duration > 50).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))).observe({ type: 'long-animation-frame' }) } catch {} })
+      try { new PerformanceObserver((list) => window.__frames.push(...list.getEntries().filter((one) => one.duration > 50).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), work: Math.round((one.renderStart || one.startTime + one.duration) - one.startTime), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), inScripts: Math.round(one.scripts.reduce((sum, run) => sum + run.duration, 0)), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))).observe({ type: 'long-animation-frame' }) } catch {} })
     const mark = (name) => h.evaluate((name) => (window.__at[name] = Math.round(performance.now() - window.__at.from)), name)
     // What a person sees: the row in the hand and how solid it is drawn, its slot in the list, the ball (the row's own
     // paper, or the drawn one with no paper), the orbit's haze and the Bin's icon as drawn.

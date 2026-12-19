@@ -1377,7 +1377,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       down = null
       closeOrbit()
     }
+    /** Timed, as the lift is: a slow let-go says whether it was the drop's own work or the frames after it (keep-walk reads it). */
     const onUp = (event: PointerEvent): void => {
+      const started = performance.now()
+      try {
+        letGoAt(event)
+      } finally {
+        performance.measure('carry: let go', { start: started })
+      }
+    }
+    const letGoAt = (event: PointerEvent): void => {
       letSide()
       // Anything carried and let go before the places came up (a row short of the edge, a Home card put back where it was)
       // was a drag, not a click: it does not open (the owner, 29 Nov: "why does changing my mind and placing it back down
