@@ -594,6 +594,16 @@ try {
       await h.keyboard.press('Escape'); await wait(400)
       check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
     }
+    // A place's name typed in ⌘K, with an Inbox note open, is that place first: never one of the note's own lines whose
+    // hint names it (19 Dec: “A clue to a question…”, its hint ending “out of the Inbox”, took Enter here).
+    {
+      const open = await h.locator('[data-open]:not([data-open=""])').count()
+      await h.keyboard.press('Meta+k'); await wait(600)
+      await h.keyboard.type('Inbox', { delay: 20 }); await wait(1200)
+      const top = (await h.locator('[role=dialog][aria-label=Search] [data-action-label]').allInnerTexts().catch(() => [])).map((one) => one.trim())
+      await h.keyboard.press('Escape'); await wait(400)
+      check('⌘K: “Inbox” typed with a note open puts “Go to Inbox” first', top[0] === 'Go to Inbox', `${open} open; ${top.join(' | ')}`)
+    }
     // In the Inbox, Tidy and Decide are rows behind its line's one ⋯ (Display's `middle`, not the panel "f" opens), folded under
     // “Go through” only when both have something; the “Go through…” button is quick capture's (App.tsx).
     let goSaid = 'no "Decide what to keep" behind the Inbox\'s ⋯'

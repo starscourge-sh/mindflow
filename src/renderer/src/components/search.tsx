@@ -353,7 +353,11 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       // in another's hint ("Add many cards at once" before "New deck", whose hint says "add many at once").
       // Picked after these words before, first; then the best answer; then the one picked most and most lately.
       // Before typing: the page's own first, then the ones you pick most.
-      .sort((a, b) => (settled.trim() ? Number(!!b.own) - Number(!!a.own) || learnedOf(b) - learnedOf(a) || named(a) - named(b) || usedOf(b) - usedOf(a) : Number(!!b.own) - Number(!!a.own) || usedOf(b) - usedOf(a)))
+      // A line whose name (or its own keywords) answers the words always comes before one that answers only in its hint
+      // or not by a word's start, whatever note is open: "Inbox" with an Inbox note open is “Go to Inbox”, never one of
+      // the note's own lines whose hint says “Inbox” (19 Dec: “A clue to a question…”, its hint “out of the Inbox”, took
+      // Enter and opened its picker). Among lines that answer alike, the open note's own first, as before.
+      .sort((a, b) => (settled.trim() ? Number(named(a) >= 5) - Number(named(b) >= 5) || Number(!!b.own) - Number(!!a.own) || learnedOf(b) - learnedOf(a) || named(a) - named(b) || usedOf(b) - usedOf(a) : Number(!!b.own) - Number(!!a.own) || usedOf(b) - usedOf(a)))
       // Before typing, only the few most used (the page's own first), as Raycast opens: the rest are a word away.
       .filter((one, _, all) => settled.trim() || scoped || !all.some((each) => each.own || each.first) || one.own || one.first || usedOf(one) > 0)
       .slice(0, settled.trim() ? 4 : scoped ? 12 : 6)
