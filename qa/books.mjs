@@ -42,6 +42,20 @@ const relaunched = async (c) => {
 }
 const argsOf = (args) => (args ?? []).filter((one) => one.startsWith('--book=') || one.startsWith('--sandbox')).join(' ')
 const shelf = (c) => c.v('books:list')
+// The sidebar foot's menu, opened by a click on the book's name as a person opens it: its shelf of books and any
+// “New book…” row. The owner, 19 Dec, of a shelf holding one book and a “New book…” row: "remove, only show if user has
+// more than one book, leave the 'new book' to the settings".
+const footMenu = async (c) => {
+  await c.h.locator('[data-foot-book]').first().click()
+  await c.h.waitForSelector('[role=menu]', { timeout: 4000 }).catch(() => {}); await c.h.waitForTimeout(300)
+  const seen = await c.h.evaluate(() => ({
+    menu: !!document.querySelector('[role=menu]'),
+    books: [...document.querySelectorAll('[role=menu] [data-book-shelf] [data-book]')].map((one) => one.dataset.book),
+    newRow: [...document.querySelectorAll('[role=menu] [role^=menuitem]')].some((one) => /^New book/.test(one.textContent.trim()))
+  }))
+  await c.h.keyboard.press('Escape'); await c.h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
+  return seen
+}
 const labels = async (c) => (await c.h.evaluate(() => window.api.captures.list())).map((one) => one.label)
 const fileHash = (path) => existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : 'none'
 const mine = join(root, 'haligtree.db')
@@ -57,6 +71,21 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   const first = await shelf(c)
   check('My book is the one open, by that name', first.current === 'default' && first.name === 'My book' && first.books.length === 1, JSON.stringify(first))
   check('the sidebar says My book', (await c.h.$eval('[aria-label="Haligtree menu"]', (one) => one.textContent).catch(() => '')).includes('My book'))
+  // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”.
+  const alone = await footMenu(c)
+  check('one book: the foot\'s menu opens with no shelf and no “New book…” row', alone.menu && !alone.books.length && !alone.newRow, JSON.stringify(alone))
+  // A power user on keys asks ⌘K for a new book: it is named in Settings › Your book, its name field ready.
+  await c.h.keyboard.press('Meta+k'); await c.h.waitForTimeout(700)
+  await c.h.keyboard.type('New book'); await c.h.waitForTimeout(500)
+  await c.h.keyboard.press('Enter'); await c.h.waitForTimeout(1200)
+  const naming = await c.h.evaluate(() => {
+    const row = document.querySelector('[data-book-row="new"]')
+    return { row: !!row, typing: !!row && row.contains(document.activeElement) && /input|textarea/i.test(document.activeElement?.tagName ?? ''), shown: !!row && row.getBoundingClientRect().height > 0 }
+  })
+  check('⌘K “New book…” lands in Settings › Your book with the new book\'s name ready to type', naming.row && naming.typing && naming.shown, JSON.stringify(naming))
+  // Esc leaves it unmade: still one book.
+  await c.h.keyboard.press('Escape'); await c.h.waitForTimeout(500)
+  check('…and Esc there leaves no book made', (await shelf(c)).books.length === 1)
   const made = await c.h.evaluate(async (png) => {
     const src = await window.api.saveImage('image/png', new Uint8Array(png))
     const plain = await window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'My real thought: renew the passport' }] }] } })
@@ -113,6 +142,9 @@ const before = print()
   const state = await c.v('onboarding:state')
   check('a new book gets Getting started, not the whole welcome', !state.firstRun && !!state.welcomed)
   check('the sidebar says Scratch', (await c.h.$eval('[aria-label="Haligtree menu"]', (one) => one.textContent).catch(() => '')).includes('Scratch'))
+  // Two books now: the foot's menu shelves both, and still has no “New book…” (made in Settings only).
+  const two = await footMenu(c)
+  check('two books: the foot\'s menu shelves both, with no “New book…” row', two.menu && two.books.length === 2 && two.books.includes(book) && two.books.includes('default') && !two.newRow, JSON.stringify(two))
   await c.h.evaluate(() => window.api.captures.create({ body: 'Scratch thought' }))
   await c.h.waitForTimeout(1500)
   check('a backup of the book, in its own place', existsSync(join(root, 'backups', 'books', book, 'database', `haligtree-${day()}.db`)))

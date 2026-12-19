@@ -1544,7 +1544,7 @@ const BOOK_KEYS = 'book books rename delete open switch colour color accent tint
  * a folder. (The user, 20 Nov, of the old rows, each with nine swatches, a paragraph and three buttons: "something
  * feels busy about this and un-Apple/Dia like".)
  */
-function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or 'book-delete:<id>', from a book's own menu. */ asked?: string; nonce?: number }): React.JSX.Element | null {
+function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or 'book-delete:<id>', from a book's own menu; 'book-new', from ⌘K or the menu bar's New book (books.tsx askNewBook). */ asked?: string; nonce?: number }): React.JSX.Element | null {
   const shelf = useShelf()
   const { query, all } = useContext(Query)
   const shown = all ? '' : query
@@ -1567,6 +1567,15 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
     return () => void (live = false)
   }, [otherIds])
   useEffect(() => {
+    // A new book asked for elsewhere: its row here, ready to name. This is the one place books are made (the owner, 19
+    // Dec: "leave the 'new book' to the settings").
+    if (asked === 'book-new' && loaded && nonce !== bookAsked && !SANDBOX) {
+      bookAsked = nonce
+      chime('open')
+      // Its name field takes the focus as it is drawn (name-in-place.tsx), which brings it into view.
+      setNaming('new')
+      return
+    }
     const [, what, id] = /^(book|book-rename|book-delete):(.+)$/.exec(asked ?? '') ?? []
     if (!what || !loaded || nonce === bookAsked) return
     bookAsked = nonce
@@ -1584,7 +1593,7 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
         onDone={(words) => {
           setNaming(null)
           if (!words || words === book?.name) return
-          if (!book) return void newBook(words)
+          if (!book) return void newBook(words).then(() => chime('settled'), (cause: unknown) => refuse(`Could not make ${quoted(words, 80)}: ${whyFailed(cause)}`, 'error'))
           void renameBook(book.id, words).then((ok) => ok && (chime('settled'), toast(`Now called ${words}`)))
         }} />
     </span>

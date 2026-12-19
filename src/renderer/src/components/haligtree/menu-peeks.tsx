@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Book, BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Undo2, Upload } from 'lucide-react'
+import { BookOpen, Check, FlaskConical, Keyboard, Lightbulb, Bookmark, RotateCcw, Settings2, Undo2, Upload } from 'lucide-react'
 import { BesidePeek, MCard, MChip, MRow, MTitle, PeekCard, carrying, tinted } from './peek'
 import { APP_NAME } from '../../../../main/name'
 import { Win, Words } from './settings-show'
@@ -128,15 +128,6 @@ const PEEKS: Record<string, MenuPeekEntry> = {
           <Keyboard className="size-3 text-muted-foreground" /><span className="flex-1">{what}</span>
           <span className="flex gap-0.5">{keys.split(' ').map((key) => <span key={key} className="rounded border border-foreground/20 px-1 text-[0.5294rem]">{key}</span>)}</span>
         </div>
-      ))}
-    </>)
-  },
-  'new-book': {
-    text: `**New book: an empty ${APP_NAME} of its own.** Its notes and settings are kept apart from this book's; your look comes along.`,
-    art: () => (<>
-      <MTitle>Your books</MTitle>
-      {[['Reading', 'brown', true], ['Work', 'blue', false], ['The Hamlet course', 'purple', false]].map(([name, tint, on]) => (
-        <MRow key={name as string} icon={Book} tint={tint as string} meta={on ? <MChip tint="green">Open</MChip> : ''}>{name as string}</MRow>
       ))}
     </>)
   },

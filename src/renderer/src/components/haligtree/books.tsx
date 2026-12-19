@@ -10,7 +10,7 @@ import { Book as BookIcon, Plus } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { ShelfList, ShelfRow, useCarried as useHeldInRow } from './sortable'
 import { pointerAt } from './carry'
-import { HUES, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, newBook, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
+import { HUES, moveBook, moveToBook, type MovedKind, askCards, bookCardNow, bookCardOf, copyToBook, followBookHue, hueName, markInk, pickBookColor, shelf, switchBook, useShelf, type Book, type BookCard, type BookRef, type Hue, type RunningAsk } from '@/lib/books'
 import { SANDBOX } from '@/lib/sandbox'
 import { chime } from '@/lib/sound'
 import { applyTheme, currentTheme } from '@/lib/theme'
@@ -20,7 +20,6 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ago } from '../../../../main/dates'
 import './shelf.css'
 import { Tip, refuse, toast, whyFailed } from './ui'
-import { NameInMenu } from './name-in-place'
 import type { RowItem } from './row-menu'
 import { APP_NAME } from '../../../../main/name'
 import { cut, quoted } from '../../../../main/clip'
@@ -35,27 +34,14 @@ const TITLE: Record<Asked['mode'], string> = {
 }
 
 /**
- * Name a new book, then go into it: from ⌘K and the menu bar, the sidebar's book menu opens with its "New book…" row
- * turned into the name (NewBookRow, home.tsx), as choosing that row does. Never a box with a title over a field.
+ * Name a new book, then go into it: from ⌘K and the menu bar, Settings › Your book opens with its new book's row ready
+ * to name (settings-view.tsx BookRows, 'book-new'; home.tsx hears the ask). New books are made there only: the
+ * sidebar foot's menu has no “New book…” (the owner, 19 Dec: "leave the 'new book' to the settings"). Never a box with
+ * a title over a field.
  */
 export function askNewBook(): void {
   if (SANDBOX) return refuse('Leave the sandbox first, then make a new book')
   window.dispatchEvent(new CustomEvent('haligtree:book-naming'))
-}
-
-/**
- * The "New book…" row in the sidebar's book menu, turned into the new book's name where it was chosen (NameInMenu): a
- * blank book in the theme's own colour beside it. Enter or a click away makes the book and opens it, Esc leaves it
- * unmade. The menu holds open while it is typed (home.tsx).
- */
-export function NewBookRow({ onDone }: { onDone: () => void }): React.JSX.Element {
-  return (
-    <NameInMenu data-new-book mark={<BookMark hue={null} />} placeholder="Name the new book" label="New book name" onDone={onDone}
-      onMake={(words) => {
-        chime('settled')
-        void newBook(words).catch((cause: unknown) => refuse(`Could not make ${quoted(words, 80)}: ${whyFailed(cause)}`, 'error'))
-      }} />
-  )
 }
 
 /**

@@ -121,8 +121,7 @@ import { SandboxHost, SandboxPill } from '@/components/haligtree/sandbox'
 import { SANDBOX, enterSandbox, leaveSandbox, resetSandbox } from '@/lib/sandbox'
 import { deletedNote, switchBook, useShelf, type Book } from '@/lib/books'
 import { nameNewDeck, useMadeDecks } from './components/haligtree/decks'
-import { NAMING_MENU } from '@/components/haligtree/name-in-place'
-import { BookMark, BookName, BookShelf, NewBookRow, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
+import { BookMark, BookName, BookShelf, askNewBook, bookMenu, colourChoices, colourHeading, colourSwatches } from '@/components/haligtree/books'
 import { Welcome } from '@/components/haligtree/welcome'
 import { PageHint, pageSaid } from '@/components/haligtree/page-hint'
 import { onboarding, playWelcome } from '@/lib/onboarding'
@@ -1505,16 +1504,12 @@ export function Home(): React.JSX.Element {
   const [footMenu, setFootMenu] = useState(false)
   // Shut that way it is gone at once: its 60ms fade would show for a moment under the book's own menu.
   const [footCut, setFootCut] = useState(false)
-  // A new book being named in the menu's own row (New book…, here, from ⌘K or the menu bar): the menu holds open while it is typed.
-  const [namingBook, setNamingBook] = useState(false)
   // The row of the menu a press began on (none: the press began on the button that opened it, or off the rows).
   const footPressed = useRef<Element | null>(null)
   useEffect(() => {
-    const onNaming = (): void => {
-      setFootCut(false)
-      setNamingBook(true)
-      setFootMenu(true)
-    }
+    // A new book asked for (⌘K, the menu bar): named in Settings › Your book, the one place books are made (the owner,
+    // 19 Dec: "leave the 'new book' to the settings"; books.tsx askNewBook).
+    const onNaming = (): void => setView({ id: 'settings', focus: 'book-new', nonce: Date.now() })
     window.addEventListener('haligtree:book-naming', onNaming)
     return () => window.removeEventListener('haligtree:book-naming', onNaming)
   }, [])
@@ -3732,7 +3727,7 @@ export function Home(): React.JSX.Element {
           }}>
             <span ref={bookMenuAt} aria-hidden data-book-menu-at className="pointer-events-none fixed top-0 left-0 size-0" />
           </RowMenu>
-          <DropdownMenu modal={false} open={footMenu} onOpenChange={(open) => (open && setFootCut(false), !open && setNamingBook(false), setFootMenu(open))}>
+          <DropdownMenu modal={false} open={footMenu} onOpenChange={(open) => (open && setFootCut(false), setFootMenu(open))}>
             <DropdownMenuTrigger asChild>
               <button type="button" data-foot-book="" aria-label={`${APP_NAME} menu`} onContextMenu={(event) => openBookMenu(event, openBook)}
                 className={`flex min-w-0 items-center gap-2 text-(--mf-muted-strong) transition-colors hover:bg-accent/60 data-[state=open]:bg-accent/60 ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2 py-1.5'}`}>
@@ -3741,10 +3736,7 @@ export function Home(): React.JSX.Element {
                 {!narrow && <AliveIcon icon={DownChevron} size={14} className="text-muted-foreground" />}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" className={`w-60 ${footCut ? 'data-[state=closed]:hidden' : ''} ${namingBook ? NAMING_MENU : ''}`}
-              // While a new book is named in its row, the rows under the pointer never take the focus from the name (so
-              // they are not pointed at), and Esc leaves the name, not the menu.
-              onEscapeKeyDown={(event) => namingBook && event.preventDefault()}
+            <DropdownMenuContent side="top" align="start" className={`w-60 ${footCut ? 'data-[state=closed]:hidden' : ''}`}
               // A spine's own menu up over it: a press or the focus in it, or a click away from both, leaves this one open.
               onInteractOutside={(event) => spineHeld.current && event.preventDefault()}
               // A row runs only for a press that began on it. A menu's own way, a press held and let go over another row
@@ -3761,13 +3753,11 @@ export function Home(): React.JSX.Element {
               onCloseAutoFocus={(event) => { if (footGave.current) (footGave.current = false, event.preventDefault()) }}>
               {/* Each row's card beside the menu: what it does, before you choose it. A book's says its whole name, however long. */}
               <MenuPeek />
-              {/* Your books first, on a shelf: the open one turned to its face, the one pointed at pulled out (books.tsx). */}
-              {!!shelfNow?.books.length && <BookShelf books={shelfNow.books} menuFor={spineMenu} onMenu={(event, book) => openBookMenu(event, book, event.currentTarget)}
+              {/* Your books first, on a shelf: the open one turned to its face, the one pointed at pulled out (books.tsx). Only
+                  with two or more: one book alone on it said only what the name on the button says (the owner, 19 Dec:
+                  "remove, only show if user has more than one book"). No “New book…” here: books are made in Settings. */}
+              {!!shelfNow && shelfNow.books.length > 1 && <BookShelf books={shelfNow.books} menuFor={spineMenu} onMenu={(event, book) => openBookMenu(event, book, event.currentTarget)}
                 onPick={(book) => (book.current ? setView({ id: 'settings', focus: `book:${book.id}`, nonce: Date.now() }) : void switchBook(book.id))} />}
-              {/* New book…: the row itself becomes the new book's name, typed in place as Finder names a folder (books.tsx NewBookRow). */}
-              {!SANDBOX && (namingBook ? <NewBookRow onDone={() => setNamingBook(false)} /> : (
-                <DropdownMenuItem data-peek="new-book" data-book-new-row onSelect={(event) => (event.preventDefault(), chime('open'), setNamingBook(true))}>New book…</DropdownMenuItem>
-              ))}
               {/* The open book's colour, where a person looks for it first: under the books, the nine in the menu itself
                   under a small heading, as its right-click menu has them (row-menu.tsx lines). A submenu holding one row of
                   swatches was a second step for nothing (the user, 21 Nov: "why did color have to be a submenu"). */}
