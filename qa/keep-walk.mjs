@@ -229,11 +229,14 @@ try {
       return { w: at ? Math.round(at.width) : 0, seen: card ? Math.round(shown(card) * 100) / 100 : 0, under: !!at && py >= at.top - 6 && py <= at.bottom + 6 && px >= at.left - 30 && px <= at.right + 30, words: card ? card.textContent.trim().length : 0, empty: !!card?.querySelector('[data-carried-from]') || !!card?.closest('[data-carried-from]') }
     }, { px, py })
     const fileOne = async (round) => {
-      const row = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 200 }); const at = one?.getBoundingClientRect(); return at ? { id: one.dataset.id, x: at.left + 40, y: at.top + at.height / 2 } : null })
+      const rowNow = (id) => h.evaluate((id) => { const one = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((el) => { const at = el.getBoundingClientRect(); return (id ? el.dataset.id === id : true) && at.height > 20 && at.top > 80 && at.bottom < innerHeight - 200 }); const at = one?.getBoundingClientRect(); return at ? { id: one.dataset.id, x: at.left + 40, y: at.top + at.height / 2 } : null }, id)
+      let row = await rowNow(null)
       if (!row) return check(`carry ${round}: the Inbox has a row to carry`, false, await said())
       const go = async (x, y, steps, [x0, y0]) => { for (let i = 1; i <= steps; i++) { await h.mouse.move(x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps); await wait(40) } }
       // The first is the note open in front, picked by a click first: filed away, its folder still stays as it was.
-      if (round === 1) { await h.mouse.click(row.x, row.y); await wait(700) }
+      // Opened, the list narrows to a column beside the note: the row is found again where it now stands (pressed where it
+      // stood before, the press fell in the note's words and carried nothing).
+      if (round === 1) { await h.mouse.click(row.x, row.y); await wait(700); row = (await rowNow(row.id)) ?? row }
       await h.mouse.move(row.x, row.y); await h.mouse.down()
       await go(row.x, row.y + 30, 4, [row.x, row.y]); await wait(150)
       const lifted = await inHand(row.x, row.y + 30)
