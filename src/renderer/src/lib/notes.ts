@@ -464,7 +464,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       // A capture's and a gem's kind, by name, as their menus' “Make it” has them: a page or a question has no kind to change.
       ...(note.type === 'capture' || note.type === 'nugget' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
       // A clue to a question already held, as its menus' “Make it” has it: from the Inbox it leaves; kept in Writing it stays.
-      ...(note.type === 'capture' && (note.status === 'open' || note.status === 'filed') ? [{ label: 'A clue to a question…', hint: note.status === 'filed' ? 'Linked from a question you hold; it stays where it is' : 'Kept in a question you hold, out of the Inbox', cue: null, run: () => void addToQuestion(note.id, undefined, { kept: note.status === 'filed' }) }] : []),
+      ...(note.type === 'capture' && (note.status === 'open' || note.status === 'filed') ? [{ label: 'A clue to a question…', hint: note.status === 'filed' ? 'Linked from a question you hold; it stays where it is' : 'Kept in a question you hold', cue: null, run: () => void addToQuestion(note.id, undefined, { kept: note.status === 'filed' }) }] : []),
       // Archive is for kept notes that have served their turn, never an Inbox note's way out (the owner, 19 Dec).
       kept && { label: 'Archive this note', hint: 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], true) },
       // A capture's Bin is among its ways out, above.

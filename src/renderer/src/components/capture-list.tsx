@@ -261,8 +261,8 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     // A question of its own, its words the first clue, for every kind (the owner, 19 Dec: "what if i want to convert to a
     // question"). A word's lookup no longer keeps being asked ("Keep asking" is gone): made a question, it is asked as any.
     // An Inbox note is not settled yet, so it is offered only what it is and where it goes (the owner, 19 Dec: "inbox
-    // items should not get the options meant for permanent notes"): no clue under another question, no merge from a
-    // menu (its details still offer the same thought caught twice, `MergeInto`).
+    // items should not get the options meant for permanent notes"): no merge from a menu (its details still offer the same
+    // thought caught twice, `MergeInto`). A clue to a question already held is offered with what it becomes (`captureMenu`).
     way('question', 'Its words become the first clue'),
     // A term is kept in Words, its glossary; a note is kept in Writing or let go to the Bin, never "done with" in between
     // (the owner, 19 Dec: "if something does not make it past inbox ... its being discarded").

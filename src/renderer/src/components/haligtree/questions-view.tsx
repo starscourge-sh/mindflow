@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NoteList, type Entry } from './note-list'
 import { captureEntry, useCaptures } from '../capture-list'
+import { defaultFilter } from 'cmdk'
 import { itemEntry } from './items-view'
 import { useFullMenu } from './side-menu'
 import { Page } from './ui'
@@ -316,7 +317,10 @@ export function QuestionAsker(): React.JSX.Element | null {
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-[22vh]" onMouseDown={() => done(null)}>
       <div role="dialog" aria-modal="true" aria-label="Add to a question" className="w-[min(28rem,90vw)] overflow-hidden rounded-xl bg-popover shadow-(--mf-panel-shadow)" onMouseDown={(event) => event.stopPropagation()}>
-        <Command onKeyDown={(event) => {
+        {/* A question you already hold comes before holding the words as a new one, so Enter after its words files the
+            clue there: "Hold as a new question" matched the typed words best and stood first, and Enter made a second
+            question of three words (19 Dec, the walk's "rain smell"). The new one is always the last line. */}
+        <Command filter={(value, search, keywords) => (value.startsWith('new ') ? 0.0001 : defaultFilter(value, search, keywords))} onKeyDown={(event) => {
           event.stopPropagation()
           if (event.key === 'Escape') done(null)
         }}>

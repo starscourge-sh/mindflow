@@ -838,11 +838,12 @@ try {
     }))
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const decided = more.groups.filter((one) => /^(Make it|Where it goes|Mark it)$/.test(one))
-    // Still in the Inbox, not settled: no “Mark it”, no clue under another question, nothing meant for a kept note (the
-    // owner, 19 Dec: "inbox items should not get the options meant for permanent notes").
-    check('Inbox: a word\'s page “…” leads with “Make it” and “Where it goes”, then “Open and look”, with no “Mark it”, “Turn it into” or “Change kind…”, and offers “A question” but no “A clue to a question…”, Favorites, lock or Export',
+    // Still in the Inbox, not settled: no “Mark it”, nothing meant for a kept note (the owner, 19 Dec: "inbox items should
+    // not get the options meant for permanent notes"). A clue to a question it is offered, under “Make it” (the owner, 19
+    // Dec: a note saved that should have been a clue, connected afterwards).
+    check('Inbox: a word\'s page “…” leads with “Make it” and “Where it goes”, then “Open and look”, with no “Mark it”, “Turn it into” or “Change kind…”, and offers “A question” and “A clue to a question…” but no Favorites, lock or Export',
       !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Where it goes']) && more.groups.indexOf('Where it goes') < more.groups.indexOf('Open and look')
-        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|A clue to a question|Add to Favorites|Lock this note|Export|Date it|Open in)/.test(one)) && more.lines.includes('A question'), JSON.stringify({ word: word?.label, ...more }))
+        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|Add to Favorites|Lock this note|Export|Date it|Open in)/.test(one)) && more.lines.includes('A question') && more.lines.includes('A clue to a question…'), JSON.stringify({ word: word?.label, ...more }))
     // The key it shows, pressed on the word's row in the list: the same gem (a word without a meaning is asked for one).
     await h.evaluate(() => document.activeElement?.blur?.())
     await h.keyboard.press(more.gemKey.toLowerCase() || 'p'); await h.waitForTimeout(900)
@@ -1005,9 +1006,9 @@ try {
     const inbox = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const BOOK = /^Move (\d+ )?to (a new book…|book|another book)/
-    const exact = ['A gem', 'A task', 'A goal…', 'A question', 'A quote', 'A term', 'Keep as a permanent note', 'Keep in folder…', 'Hide until…', 'Move to the Bin']
-    const REMOVED = /^(A clue to a question|Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select)/
-    check('Inbox: a plain note\'s right-click holds exactly “Make it” (A gem, A task, A goal…, A question, A quote, A term) and “Where it goes” (Keep as a permanent note, Keep in folder…, Hide until…, another book), the Bin last, and none of a kept note\'s lines',
+    const exact = ['A gem', 'A task', 'A goal…', 'A question', 'A clue to a question…', 'A quote', 'A term', 'Keep as a permanent note', 'Keep in folder…', 'Hide until…', 'Move to the Bin']
+    const REMOVED = /^(Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select)/
+    check('Inbox: a plain note\'s right-click holds exactly “Make it” (A gem, A task, A goal…, A question, A clue to a question…, A quote, A term) and “Where it goes” (Keep as a permanent note, Keep in folder…, Hide until…, another book), the Bin last, and none of a kept note\'s lines',
       !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['Make it', 'Where it goes']) && !inbox.rows.some((one) => REMOVED.test(one)),
       JSON.stringify({ note: plainOne?.label?.slice(0, 40), ...inbox }))
     check('Inbox: every line of its menu is its name alone (no grey second line), and the menu stands in the window with its first line on show, never opened scrolled', inbox.grey === 0 && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; grey ${inbox.grey}`)
