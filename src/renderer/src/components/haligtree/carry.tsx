@@ -1209,7 +1209,7 @@ const ROW_MARKS = ['id', 'data-id', 'data-row', 'data-picked', 'data-sortable-id
  * name with a split icon, and a second pill under it, which read as two loose things, not the row picked up (the owner,
  * 19 Dec, "critique"). Copied once as it is lifted: nothing in the list is moved or restyled.
  */
-function RowFace({ row }: { row: HTMLElement }): React.JSX.Element {
+function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the place under the hand would draw it (split-drop.tsx), gliding; else the row's own width. */ width?: MotionValue<number> }): React.JSX.Element {
   const holder = useRef<HTMLDivElement>(null)
   const width = useMemo(() => Math.round(row.getBoundingClientRect().width), [row])
   useLayoutEffect(() => {
@@ -1221,10 +1221,10 @@ function RowFace({ row }: { row: HTMLElement }): React.JSX.Element {
     at.replaceChildren(copy)
     return () => at.replaceChildren()
   }, [row])
-  return <div ref={holder} aria-hidden data-row-face="" className="overflow-hidden rounded-lg bg-popover shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ width: `min(${width}px, calc(100vw - 2rem))` }} />
+  return <motion.div ref={holder} aria-hidden data-row-face="" className="overflow-hidden rounded-lg bg-popover shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ width: fit ?? `min(${width}px, calc(100vw - 2rem))` }} />
 }
 
-export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null }): React.JSX.Element {
+export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, width }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number> }): React.JSX.Element {
   const said = useSaid(words)
   return (
     <motion.div {...attrs} data-carried-card="" data-carried-row={row ? '' : undefined} aria-label={row ? title : undefined} className={cn('relative w-max cursor-grabbing', !row && CARD_MAX, className)}
@@ -1233,7 +1233,7 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
           a little turned and a touch larger, held where it was taken (the owner, 19 Dec: "i hate that the item loses
           opacity"). */}
       {row ? (
-        <div data-card-face="" style={{ rotate: '1.2deg', scale: 1.02, transformOrigin: `${GRIP_IN}px 50%` }}><RowFace row={row} /></div>
+        <div data-card-face="" style={{ rotate: '1.2deg', scale: 1.02, transformOrigin: `${GRIP_IN}px 50%` }}><RowFace row={row} width={width} /></div>
       ) : (
         <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
           {icon}

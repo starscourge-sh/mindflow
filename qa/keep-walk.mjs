@@ -209,7 +209,7 @@ try {
     const folder = await h.evaluate(() => {
       const one = [...document.querySelectorAll('aside [data-keep-drop]:not([data-keep-drop="none"])')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 12 && at.height < 44 && at.top > 60 && at.bottom < innerHeight - 280 })
       const at = one?.getBoundingClientRect()
-      return at ? { id: one.dataset.keepDrop, x: at.left + at.width / 2, y: at.top + at.height / 2 } : null
+      return at ? { id: one.dataset.keepDrop, x: at.left + at.width / 2, y: at.top + at.height / 2, w: Math.round(at.width) } : null
     })
     if (!folder) return check('the sidebar shows a folder to file a row into', false, await said())
     const inHand = (px, py) => h.evaluate(({ px, py }) => {
@@ -217,7 +217,7 @@ try {
       // Whichever draws it: the split's row in the hand, or the list's own row carried as itself.
       const card = [...document.querySelectorAll('[data-split-card] [data-card-face]'), ...document.querySelectorAll('[data-carried-self]')].find((el) => el.getClientRects().length && shown(el) > 0.05)
       const at = card?.getBoundingClientRect()
-      return { seen: card ? Math.round(shown(card) * 100) / 100 : 0, under: !!at && py >= at.top - 6 && py <= at.bottom + 6 && px >= at.left - 30 && px <= at.right + 30, words: card ? card.textContent.trim().length : 0, empty: !!card?.querySelector('[data-carried-from]') || !!card?.closest('[data-carried-from]') }
+      return { w: at ? Math.round(at.width) : 0, seen: card ? Math.round(shown(card) * 100) / 100 : 0, under: !!at && py >= at.top - 6 && py <= at.bottom + 6 && px >= at.left - 30 && px <= at.right + 30, words: card ? card.textContent.trim().length : 0, empty: !!card?.querySelector('[data-carried-from]') || !!card?.closest('[data-carried-from]') }
     }, { px, py })
     const fileOne = async (round) => {
       const row = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 200 }); const at = one?.getBoundingClientRect(); return at ? { id: one.dataset.id, x: at.left + 40, y: at.top + at.height / 2 } : null })
@@ -239,6 +239,9 @@ try {
       await go(folder.x, folder.y, 14, from); await wait(250)
       const over = await inHand(folder.x, folder.y)
       check(`carry ${round}: the row is in the hand the whole way, whole and under the pointer (lifted, ${round > 1 ? 'back over its list, ' : ''}over the folder)`, [lifted, back, over].every((one) => one.seen >= 0.95 && one.under && one.words > 0 && !one.empty), JSON.stringify({ lifted, back, over }))
+      // Over the folder it is as wide as the folder's row, within 8px (the owner, 19 Dec: "the width of the item needs to
+      // correspond to where its about to be dropped").
+      check(`carry ${round}: over the folder the row in the hand is as wide as the folder's row`, Math.abs(over.w - folder.w) <= 8, JSON.stringify({ hand: over.w, folder: folder.w }))
       await h.mouse.up()
       const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
       check(`carry ${round}: let go on the folder, the row leaves the Inbox and the notice says where it went`, filed, await said())
@@ -382,6 +385,9 @@ try {
     // am about this close").
     check('far from the Bin, no Bin and no haze show yet', over.haze <= 0.02 && over.markSeen <= 0.02, JSON.stringify({ haze: over.haze, mark: over.markSeen }))
     check('the orbit is a circle as wide as the sidebar, centred on its foot, drawn inside the sidebar behind its rows, nothing of it outside', !!over.orbit && Math.abs(over.orbit.x - pick.sideX) <= 2 && Math.abs(over.orbit.r * 2 - over.sideW) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, side: { x: pick.sideX, w: over.sideW }, inside: over.inside, behind: over.behind }))
+    // Over the sidebar the row is as wide as the sidebar's rows (the owner, 19 Dec: "the width of the item needs to
+    // correspond to where its about to be dropped"), within 8px.
+    check('over the sidebar the row in the hand is as wide as a sidebar row, within 8px', over.faceW > 0 && Math.abs(over.faceW - (over.sideW - 16)) <= 8, JSON.stringify({ face: over.faceW, side: over.sideW }))
     // Writing's panel lit under the hand says what letting go there does; no part lights as one slab with nothing said.
     check('the sidebar stays itself while carrying: Favorites still shows, no panel lit without saying what it does, no dashed edges', (pick.pins === 0 || over.pins > 0) && (over.slab === 0 || over.tags.length > 0) && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, tags: over.tags, dashed: over.dashed }))
     // Over Favorites, it lights as it did before the Bin's paper came in: its own fill, no dashed box round it or round anything else.

@@ -427,6 +427,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const cardTurn = useTransform(drawnBall, (t) => 8 * t)
   // Let go in the orbit, it is in the Bin: out of sight until the next carry, its exit included.
   const cardIn = useMotionValue(0)
+  // How wide the row in the hand is drawn: as wide as a row of the place under the hand, the sidebar's over the sidebar
+  // and its own list's over the list, gliding from one to the other (the owner, 19 Dec: "please, i have complained about
+  // this before, the width of the item needs to correspond to where its about to be dropped").
+  const faceW = useMotionValue(0)
   const cardSeen = useTransform(() => cardShow.get() * (1 - drawnBall.get()) * (1 - cardIn.get()))
   const ballSeen = useTransform(() => drawnBall.get() * (1 - ballIn.get()))
   const ballScale = useTransform(() => (0.3 + 0.7 * drawnBall.get()) * (1 - 0.45 * ballIn.get()))
@@ -494,6 +498,21 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let pending = false
     // The row taken, an empty slot in its list while it is in the hand.
     let taken: HTMLElement | null = null
+    // The row's own width (inside the window), the width it is gliding to, and the sidebar's box while it shows.
+    let rowW = 0
+    let wantW = 0
+    let sideBox: DOMRect | null = null
+    /** The row in the hand as wide as a row where the hand is: a place in the sidebar, the sidebar, or its own list. */
+    const fitFace = (px: number, queue: HTMLElement | null): void => {
+      if (!rowW) return
+      const overSide = !!sideBox && px >= sideBox.left && px <= sideBox.right
+      const place = overSide && queue && queue.dataset.binDrop === undefined ? queue.getBoundingClientRect().width : Infinity
+      const want = Math.round(overSide ? Math.min(rowW, place, sideBox!.width - 16) : rowW)
+      if (Math.abs(want - wantW) < 1) return
+      wantW = want
+      if (quiet) faceW.jump(want)
+      else animate(faceW, want, { duration: 0.2, ease: EASE })
+    }
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
     let paperFrame = 0
@@ -1077,6 +1096,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (quiet) crumple.jump(inside ? 1 : 0)
         else animate(crumple, inside ? 1 : 0, CRUMPLE)
       }
+      fitFace(px, queue)
       aimCard(toX, toY, px, py)
       const take = target || queue ? null : takeAt(px, py)
       if (take !== taking) {
@@ -1187,6 +1207,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setZones(shown)
       // The row itself in the hand, an empty slot in its list (once its picture for the paper is taken).
       taken = rowOfSource(down.source)
+      const sidebar = taken ? document.querySelector('aside') : null
+      sideBox = sidebar && sidebar.offsetWidth > 64 ? sidebar.getBoundingClientRect() : null
+      rowW = wantW = taken ? Math.min(taken.getBoundingClientRect().width, window.innerWidth - 32) : 0
+      faceW.jump(rowW)
       setRowFace(taken)
       carryOn = true
       if (!pending) emptyFrom()
@@ -1578,7 +1602,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           {/* As the drawn ball, it shrinks into the ball at the point it was taken by. */}
           <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTurn, transformOrigin: `${GRIP_IN}px 50%`, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardSeen }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
-            <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+            <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} width={faceW} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
           {/* The row balled up with no paper of its own: its middle on the hand, anywhere in the ring. */}
           <motion.div data-paper-ball="" aria-hidden className="absolute top-0 left-0 -mt-[28px] -ml-[28px] h-[56px] w-[56px]" style={{ x, y, scale: ballScale, rotate: ballTurn, opacity: ballSeen }}>
