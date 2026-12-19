@@ -4971,8 +4971,10 @@ textarea[data-talking]::selection {
 /* Where the page keeps a foot of its own, the pane's fades out over 200 ms as that one fades in, and back: its layers
    fade, never the foot itself (a faded parent leaves a blur nothing to see). Taken away at once it blinked as a note's
    bar came and went (the owner, 18 Dec: "you can sometimes notice it appearting or disappearing"). */
-.mf-blur-foot::before, .mf-blur-foot > span { transition: opacity 200ms var(--mf-ease); }
-[data-own-foot] > .mf-blur-foot::before, [data-own-foot] > .mf-blur-foot > span { opacity: 0; }
+/* The foot itself is told (a variable its layers read), never its layers by name: a rule ending in "> span" had every
+   span in the pane restyled each time data-own-foot came or went, as a note opened (560 in one drop, 19 Dec trace). */
+.mf-blur-foot::before, .mf-blur-foot > span { opacity: var(--mf-pane-foot, 1); transition: opacity 200ms var(--mf-ease); }
+[data-own-foot] > .mf-blur-foot { --mf-pane-foot: 0; }
 @media (prefers-reduced-motion: reduce) { .mf-blur-foot::before, .mf-blur-foot > span { transition: none; } }
 /* A foot of a page's own drawn as the pane's (BlurEdge foot: the Map's, under its key and buttons): the same two layers,
    in the page's own layer so what stands on it stays sharp. */
