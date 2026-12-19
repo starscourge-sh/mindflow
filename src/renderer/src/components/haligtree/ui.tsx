@@ -3346,7 +3346,10 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
   // size (after layout, from the observer), never in the middle of a draw:
   // read on every draw, it laid out the whole page each time a list showed.
   useLayoutEffect(() => {
-    if (!scroller?.isConnected) return void findScroller()
+    // Its scroller gone (the note it was in closed under it): looked for again once the page is laid out, never in the
+    // middle of the draw that took it away, where asking each box's style made the window work its layout out at once
+    // (19 ms in a note opened from a drop, 19 Dec trace).
+    if (!scroller?.isConnected) return box.current ? afterLayout(box.current, () => void findScroller()) : void findScroller()
     const list = box.current
     if (!list) return
     const read = (): void => {

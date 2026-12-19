@@ -9,6 +9,7 @@ import { glideIntoView } from "@/lib/glide-into-view"
 import { Tree, treeOf } from "@/components/haligtree/branches"
 import { TocRail, useRailOn, useRailStays } from "@/components/toc/toc-rail"
 import { scrollerOf } from "@/lib/note-place"
+import { afterLayout } from "@/lib/after-layout"
 import { WORDS_A_MINUTE, railFoot, railRoom, standing, type Wide } from "@/components/toc/rail-first"
 import { railHead } from "@/components/toc/rail-head"
 
@@ -29,13 +30,11 @@ function outlineOf(editor: Editor): Outline {
  * of the scrolling box, and how many minutes of words are left from the top of the view down. Read on scroll, a frame
  * at a time; the words left at most four times a second (a long note's text read on every frame cost a scroll).
  */
-function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean, chosen: React.RefObject<number | null>, from: { at: number; minutes: number }): { at: number; minutes: number } {
+function useReading(editor: Editor | null, scroller: HTMLElement | null, on: boolean, chosen: React.RefObject<number | null>, from: { at: number; minutes: number }): { at: number; minutes: number } {
   const [reading, setReading] = useState(from)
   useEffect(() => {
-    if (!on || !editor || !dom) return
-    // The box the note scrolls in, as every part of the page finds it (a held one, not scrolling yet, counts too).
-    const scroller = scrollerOf(dom)
-    if (!scroller) return
+    // The box the note scrolls in, found once by the rail after the note is laid out (`TableOfContents`).
+    if (!on || !editor || !scroller) return
     let frame = 0
     let wordsAt = 0
     let minutes = 0
@@ -81,7 +80,7 @@ function useReading(editor: Editor | null, dom: HTMLElement | null, on: boolean,
       scroller.removeEventListener("keydown", byHand)
       editor.off("update", soon)
     }
-  }, [editor, dom, on])
+  }, [editor, scroller, on])
   return reading
 }
 
@@ -143,7 +142,10 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   // The box the note scrolls in, whose place the rail shows. Found once the words are in it: the editor's words are
   // put in their box in that box's own layout effect, after this one is drawn, so read in a render they had no box yet.
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
-  useEffect(() => setScroller(dom ? scrollerOf(dom) : null), [dom])
+  // Looked for after the note is next laid out (lib/after-layout.ts), when asking costs nothing: asked in the effect, as
+  // a note opened, it asked the style of every box above the words while the page was still being built, and the
+  // window worked its whole layout out there and then (39 ms in a note opened from a drop, 19 Dec trace).
+  useEffect(() => (setScroller(null), dom ? afterLayout(dom, () => setScroller(scrollerOf(dom))) : undefined), [dom])
   const chosen = useRef<number | null>(null)
   // Where the rail stands open beside the note, when there is room for it; null folds it to the line at the edge.
   const [wide, setWide] = useState<Wide | null>(first?.wide ?? null)
@@ -152,7 +154,7 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   // glitching in every time the app loads").
   const [settled, setSettled] = useState(!!first)
   const open = rail && !!wide
-  const reading = useReading(editor, dom, rail && shown, chosen, first ?? { at: -1, minutes: 0 })
+  const reading = useReading(editor, scroller, rail && shown, chosen, first ?? { at: -1, minutes: 0 })
   const active = rail ? reading.at : state?.active ?? -1
   const lit = keyed ?? active
 
