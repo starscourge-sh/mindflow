@@ -964,13 +964,15 @@ html[data-overhang][data-blurred='on'] .app-container::after {
 /* Quick capture is a small box: its menus cast a lighter shadow and stop well
    short of its height, so "Turn into" or the kind picker never fill it. A
    block's own menu (a table's seven lines and its name) fits whole: at 13rem
-   the last line, "Delete", was cut by the list's own fade. */
-html:has(.app-container):not([data-style]) {
+   the last line, "Delete", was cut by the list's own fade. Named on the root by the box's own page (windows/box.tsx
+   data-box-page), never asked as html:has(.app-container): a :has() on the root had Chromium restyle every element of
+   the window at each change anywhere in it, 2,284 of them twice as a row was picked up (keep-walk's trace, 19 Dec). */
+html[data-box-page]:not([data-style]) {
   --mf-panel-shadow:
     0 1px 2px color-mix(in oklab, var(--mf-shadow-ink) 10%, transparent),
     0 4px 12px -4px color-mix(in oklab, var(--mf-shadow-ink) 16%, transparent);
 }
-html:has(.app-container) :is(.tiptap-block-menu, .tiptap-slash-menu) {
+html[data-box-page] :is(.tiptap-block-menu, .tiptap-slash-menu) {
   max-height: min(18rem, calc(100vh - 4rem)) !important;
   /* Over the vendored dropdown's heavier dark-theme shadow, which won in dark. */
   box-shadow: var(--mf-panel-shadow) !important;
@@ -3045,8 +3047,10 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
    and the window's own buttons (new note, actions, the side panel) wait. */
 :root[data-welcome-ph] [data-lesson='calm'] { opacity: 0.4; pointer-events: none; }
 :root[data-welcome-ph] .mf-pill { display: none; }
-/* The examples typing into the empty line are not blocks yet: no "+" or grip beside them. */
-:root[data-welcome-ph] :has(> .tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain) > .is-empty:only-child) .tiptap-drag-handle { visibility: hidden !important; }
+/* The examples typing into the empty line are not blocks yet: no "+" or grip beside them. Asked of the editor's own box
+   (the grip's parent), never of any box at all: a bare :has() could be asked of the body, and then every change in the
+   window restyled all of it. */
+:root[data-welcome-ph] .haligtree-editor-content:has(> .tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain) > .is-empty:only-child) .tiptap-drag-handle { visibility: hidden !important; }
 :root[data-welcome-ph] :is([data-lesson='hide'], .tiptap-word-count) { display: none !important; }
 /* The welcome's theme dial changes the page with a quick plain crossfade,
    colours only, the dial itself live on its own layer (welcome.tsx). */
@@ -4111,8 +4115,9 @@ html:not([data-light]) {
 }
 :root[data-day-writing] [data-new-float]:not(:root) * { pointer-events: none !important; }
 /* Map settings runs down the map's right side to its foot, in New's corner, with rows to the bottom: New steps away
-   while it is open, as it does over a book's panel (home.tsx), never standing on a control. */
-:root:has(aside[data-map-panel]) div[data-new-float] {
+   while it is open, as it does over a book's panel (home.tsx), never standing on a control. Named on the root while it
+   is open (map-panel.tsx data-map-open), never asked as :root:has(): see html[data-box-page] above. */
+:root[data-map-open] div[data-new-float] {
   opacity: 0 !important; visibility: hidden;
   transition: opacity 150ms var(--mf-ease), visibility 150ms var(--mf-ease) !important;
 }

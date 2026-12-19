@@ -27,6 +27,12 @@ export function MapPanel({ look, groups, nodes, onChange, onClose }: {
   onChange: (patch: Partial<MapLook>, save?: boolean) => void
   onClose: () => void
 }): React.JSX.Element {
+  // Open, it is named on the root, where main.css steps New aside for it: asked as :root:has(aside[data-map-panel]), the
+  // root was asked again at every change in the window, and restyled whole.
+  useEffect(() => {
+    document.documentElement.dataset.mapOpen = ''
+    return () => void delete document.documentElement.dataset.mapOpen
+  }, [])
   // Esc closes the panel, before the page hears it; a field's own Esc (clearing it) comes first.
   useEffect(() => {
     const key = (event: KeyboardEvent): void => {

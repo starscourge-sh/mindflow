@@ -17,6 +17,9 @@ import { menuShowing } from '../lib/menu-keys'
 
 // Collecting what you copy is said in the card's own row here (App.tsx, CollectChip), not floating.
 start(<App />)
+// The box's own page, named on the root for main.css (its menus' size and shadow): asked as html:has(.app-container),
+// the root itself was asked again at every change in the window.
+document.documentElement.dataset.boxPage = ''
 // Quick capture is a card inside a larger see-through window (main's overhang): the page draws the card inside
 // the room, its menus may hang past the card's edge into it, and clicks on the empty room pass to the app behind.
 // A note's own window (the same page) has no room and is left as it is.
