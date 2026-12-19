@@ -48,6 +48,8 @@ export type Item = {
   /** A card is a "question :: answer" line written in a note (lineOf says which), or a study card made while reading: in Review only. */
   tier: 'nugget' | 'question' | 'goal' | 'card' | 'deck'
   kind: string
+  /** A term: 'asked' until its meaning is written under it, 'answered' after (book-words.ts LOOKUP); null otherwise. */
+  lookup?: 'asked' | 'answered' | null
   title: string
   /** Still called the “Untitled” it began with: its first line, for lists to show in muted ink instead. */
   line?: string | null

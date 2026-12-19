@@ -19,7 +19,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Unfold, Weighted } from './glide'
 import { useTreeFolds } from '@/lib/side-folds'
 import { RowMenu, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
-import { Count, Tip, quietly, refuse, showRow, toast, typing } from './ui'
+import { Count, Tip, askSure, quietly, refuse, showRow, toast, typing } from './ui'
 import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
@@ -29,7 +29,8 @@ import { newBoard } from '@/lib/boards'
 import { EntryRow, type Entry } from './note-list'
 import { signOf } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
-import { FOLDER_DEPTH, askFolderFor, folders, gatherItem, writeFrom, pathOf, useFolders, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
+import { APP_NAME } from '../../../../main/name'
+import { FOLDER_DEPTH, askFolderFor, folders, gatherItem, writeFrom, pathOf, useFolders, usePassages, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
 import { moveToBin } from '@/lib/to-bin'
 import { calendarInk, calendarsNow, events, type Calendar } from '@/lib/events'
 
@@ -43,7 +44,7 @@ export type FolderPlace = string | null
  * A new folder (in `parent`, or at Writing's top), named in place where it appears, as Finder names one: on Writing's
  * page when the page shows that level (FolderRows takes it), else in Writing's tree in the sidebar (WritingFolders).
  */
-export const newFolderHere = (parent: string | null = null, side: Side = 'writing'): void => void folders.make('New folder', parent, side).then((id) => {
+export const newFolderHere = (parent: string | null = null, side: Side = 'writing'): void => void folders.make('New folder', parent).then((id) => {
   chime('promote')
   quietly(() => void folders.remove(id))
   const detail = { id, parent, side }
@@ -76,8 +77,8 @@ const within = (all: Folder[], inner: string | null, outer: string): boolean => 
 
 /** Where a folder is carried to besides its neighbours: Writing's own row or the path's "Writing" (the top), or a folder named in a path. */
 export const TOP_DROP = 'folders-top'
-/** The page a folder's side is: "Writing" or "Gems", for its path and its "Move to the top of …". */
-export const pageOf = (side?: Side): string => (side === 'gems' ? 'Gems' : 'Writing')
+/** The page every folder is on, for its path and its "Move to the top of …": Writing (Gems keeps groups, never folders). */
+export const pageOf = (_side?: Side): string => 'Writing'
 export const folderDrop = (id: string): string => `folder:${id}`
 
 /**
@@ -294,17 +295,24 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
   )
 }
 
-/** Folders deleted together, what each held moving up a level, said once with one Undo for all (the folder menu's own delete). */
-const removeFolders = (ids: string[], all: Folder[], after?: () => void): void => {
+/**
+ * Folders deleted, one or several together, what each held moving up a level, said once with one Undo for all (the
+ * folder menu's own delete). Passages are lines kept from somewhere else, so they go with their folder: asked first,
+ * then to the Bin, each taking its gem (it is the same note) and, once deleted for good, its mark where it came from.
+ */
+const removeFolders = async (ids: string[], all: Folder[], after?: () => void): Promise<void> => {
   if (!ids.length) return
+  const one = all.find((f) => f.id === ids[0])
+  const named = ids.length === 1 ? `“${one?.name ?? 'the folder'}”` : `${num(ids.length)} folders`
+  const passages = [...new Set((await Promise.all(ids.map((id) => folders.passages(id)))).flat())]
+  if (passages.length && !(await askSure(`Delete ${named}?`, `It takes ${plural(passages.length, 'passage')} and their gems to the Bin. Anything else in it moves up a level.`, 'Delete', { danger: true }))) return
   after?.()
-  void Promise.all(ids.map((id) => folders.remove(id))).then((done) => {
-    const was = done.filter((one): one is NonNullable<typeof one> => !!one)
-    if (!was.length) return
-    chime('separate')
-    const one = all.find((f) => f.id === ids[0])
-    toast(was.length === 1 ? `Deleted “${one?.name ?? 'the folder'}”: what it held stays` : `Deleted ${num(was.length)} folders: what they held stays`, () => void Promise.all(was.map((row) => folders.restore(row))).then(() => chime('undo')))
-  })
+  const was = (await Promise.all(ids.map((id) => folders.remove(id)))).filter((row): row is NonNullable<typeof row> => !!row)
+  if (!was.length) return
+  const restore = (): void => void Promise.all(was.map((row) => folders.restore(row))).then(() => chime('undo'))
+  if (passages.length) return void moveToBin(passages.map((id) => ({ type: 'capture', id })), restore, `Deleted ${named}, and ${plural(passages.length, 'passage')} went to the Bin with their gems`)
+  chime('separate')
+  toast(ids.length === 1 ? `Deleted ${named}: what it held stays` : `Deleted ${named}: what they held stays`, restore)
 }
 
 /**
@@ -367,8 +375,8 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
         run: () => cal.folder === folder.id ? tie(cal, null, `Notes for ${cal.name}'s events stay in the Inbox`) : tie(cal, folder.id, `A note for an event on ${cal.name} now goes to ${folder.name}, and ${folder.name} shows its events`)
       })) }
     ] },
-    alone ? { label: 'Delete folder, keep what’s in it', hint: 'It moves up a level', danger: true, run: () => void folders.remove(folder.id).then((was) => was && (chime('separate'), toast(`Deleted ${folder.name}: what it held stays`, () => void folders.restore(was)))) }
-      : { label: `Delete ${n} folders, keep what’s in them`, hint: 'What they hold moves up a level', danger: true, run: () => removeFolders(these.map((one) => one.id), all, after) },
+    alone ? { label: 'Delete folder, keep what’s in it', hint: 'It moves up a level', danger: true, run: () => void removeFolders([folder.id], all) }
+      : { label: `Delete ${n} folders, keep what’s in them`, hint: 'What they hold moves up a level', danger: true, run: () => void removeFolders(these.map((one) => one.id), all, after) },
     alone && folder.edited ? { heading: age(folder.edited) === 'now' ? 'Edited just now' : `Edited ${age(folder.edited)} ago` } : null
   ]
 }
@@ -458,6 +466,9 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
   const spring = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(spring.current), [])
   const store = kind ?? folders
+  // The book's Passages folder is the app's, not the person's (main/kept-things.ts): drawn muted wherever it shows, its
+  // own note inside saying what it holds (the owner, 19 Dec: "graying the folder out").
+  const appKept = !kind && usePassages().id === folder.id
   const name = (words: string | null): void => {
     onNamed()
     const next = words?.trim()
@@ -502,9 +513,10 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
       <div className="group/fold relative flex flex-col" style={{ '--tools': toolsRoom } as React.CSSProperties}
         onPointerEnter={() => kind?.spring && document.documentElement.dataset.dragging !== undefined && (spring.current = setTimeout(kind.spring, SPRING_MS))}
         onPointerLeave={() => clearTimeout(spring.current)}>
-        <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} title={folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined} aria-expanded={foldsOnClick && onFold ? open : undefined}
+        <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} data-app-kept={appKept ? '' : undefined} title={appKept ? `${folder.name}: the lines you kept, kept by ${APP_NAME}` : folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined} aria-expanded={foldsOnClick && onFold ? open : undefined}
           data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
           onClick={(event) => onPick?.(event) || (foldsOnClick && !event.metaKey && !event.ctrlKey ? onFold?.() : (chime('page'), onOpen()))}
+          style={appKept ? { opacity: 0.6 } : undefined}
           className={page
             ? cn(ROW_SHAPE, ROW_PAD, roomy, 'mf-drop-place cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent')
             : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-drop-place data-[queue-hot]:text-foreground`}>
@@ -690,7 +702,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
           const block = ({ group, entries, parts }: Extract<Part, { group: unknown }>, inner = false): React.JSX.Element => (
             <GroupBlock key={group.id} group={group} entries={entries} parts={parts} inner={inner} start={0} cursor={-1} estimate={40} carried={false} row={(entry) => row(entry.id)}
               sub={(sub) => block(sub, true)} renaming={round.folds?.renaming === group.id} born={round.folds?.born === group.id} suggested={round.folds?.suggested?.id === group.id ? round.folds.suggested.name : null}
-              onRenaming={(on) => round.folds?.onRenaming(on ? group.id : null)} onFold={(open) => round.folds?.onFold(group, open)} onNewNote={(id) => onOpenItem(side === 'gems' ? 'nugget' : 'capture', id, listOf ?? one.id)} noun={round.folds?.noun} />
+              onRenaming={(on) => round.folds?.onRenaming(on ? group.id : null)} onFold={(open) => round.folds?.onFold(group, open)} onNewNote={(id) => onOpenItem('capture', id, listOf ?? one.id)} noun={round.folds?.noun} />
           )
           return inGroups([...held.keys()]).map((part) => (typeof part === 'string' ? row(part) : block(partOf(part) as Extract<Part, { group: unknown }>)))
           })()}
@@ -722,7 +734,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
     last.current = id
     return true
   }
-  const removeAll = (ids: string[]): void => removeFolders(ids, live, () => setPicked([]))
+  const removeAll = (ids: string[]): void => void removeFolders(ids, live, () => setPicked([]))
   // Keys on the rows, as on every list: ⌘A picks them all, ⌫ deletes what is picked (or the row with the keys), Esc lets go.
   const keys = (event: React.KeyboardEvent): void => {
     if (typing()) return

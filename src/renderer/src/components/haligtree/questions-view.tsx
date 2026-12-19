@@ -16,7 +16,7 @@ import { EASE, shift } from '@/lib/motion'
 import { HaligtreeEditor } from '../haligtree'
 import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
-import { unloaded, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
+import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, lockMany, privateMany, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
@@ -28,15 +28,8 @@ import { queueItems } from '@/lib/reading-queue'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NoteList, type Entry } from './note-list'
-import { captureEntry, useCaptures } from '../capture-list'
-import { defaultFilter } from 'cmdk'
-import { itemEntry } from './items-view'
-import { useFullMenu } from './side-menu'
-import { Page } from './ui'
+import { type Entry } from './note-list'
 import { useNoteLocked } from './page-looks'
-import { Example } from './example'
-import { EXAMPLE, exampleIdeas, exampleInbox } from '@/lib/examples'
 import { Lineage } from './lineage'
 import { pinQuestion } from './pinned-questions'
 import { NoteFoot } from './note-foot'
@@ -75,59 +68,9 @@ import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark
 export { heldFor }
 const cluesSaid = (n: number): string => (n ? `${plural(n, 'clue')}` : 'no clues yet')
 
-/** Questions: open and gathering clues, answered, or words (looked up at once, or kept as gems to learn). */
-export type Asked = 'open' | 'answered' | 'words'
-/** Words: every word you looked up and every word kept as a gem, one list (Looked up folded in, cut list #69). */
-export const ASKED: { id: Asked; label: string }[] = [{ id: 'open', label: 'Open' }, { id: 'answered', label: 'Answered' }, { id: 'words', label: 'Words' }]
-
-/**
- * Questions › Words: the words you looked up (quick captures of the kind Term) and the words you kept as gems to learn,
- * one list, newest first. Each row is drawn and opened as its own kind is everywhere else, with its own full menu.
- */
-export function WordsView({ onOpen, onAsk }: { onOpen: (type: string, id: string) => void; onAsk: (one: Asked) => void }): React.JSX.Element {
-  const captures = useCaptures()
-  const gems = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'], 'questions-words')
-  const fullMenu = useFullMenu()
-  const waiting = unloaded(captures) || unloaded(gems)
-  const looked = waiting ? [] : captures.filter((one) => one.kind === 'word' && one.status !== 'discarded' && one.status !== 'question' && !one.archivedAt)
-  const kept = waiting ? [] : gems.filter((one) => one.kind === 'word')
-  const rows: [string, Entry][] = [
-    ...looked.map((one): [string, Entry] => [one.capturedAt, { ...captureEntry(one), menu: fullMenu('capture', one.id, () => onOpen('capture', one.id)) ?? undefined }]),
-    ...kept.map((one): [string, Entry] => [one.createdAt, itemEntry(one, () => fullMenu('nugget', one.id, () => onOpen('nugget', one.id)) ?? [])])
-  ].sort((a, b) => b[0].localeCompare(a[0]))
-  const pick = (id: string): void => { const row = rows.find(([, one]) => one.id === id)?.[1]; if (row) (chime('open'), onOpen(row.type, row.id)) }
-  return (
-    <>
-    <Page title="Questions" count={rows.length} unit={['word', 'words']} waiting={waiting}>
-      <div data-words-list className="pb-16">
-        <div className="list-edge"><div className="list-words pt-4 pb-2 empty:hidden"><QuestionsSaid on="words" /></div></div>
-        {rows.length ? <div className="list-edge"><NoteList groups={[['', rows.map(([, one]) => one)]]} density="list" table="nuggets" cursor={-1} onPick={pick} className="list-edge my-2" /></div>
-          // No word yet, looked up or kept: the page as it will look, as every first-time page shows itself (example.tsx).
-          : !waiting && <Example tryIt="press ⌘. and pick Term, or look a word up as you type it. Choose “Make it a gem” in its “Details”, and Review asks you for it.">
-            <NoteList groups={[['', exampleWords()]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
-          </Example>}
-      </div>
-    </Page>
-    <QuestionTabs on="words" pick={onAsk} />
-    </>
-  )
-}
-/**
- * Words' made-up rows, for a book with none yet: words looked up (a quick capture of the kind Term) and words kept to
- * learn (a gem of the kind word), newest first, each drawn by its own kind's row as the real list draws it.
- */
-const exampleWords = (): Entry[] => {
-  const looked = exampleInbox().find((one) => one.kind === 'word')!
-  const kept = exampleIdeas().find((one) => one.kind === 'word')!
-  const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString()
-  return [
-    itemEntry({ ...kept, id: `${EXAMPLE}word-sfumato`, title: 'Sfumato: soft edges and no hard lines, as in the Mona Lisa’s smile.', prompt: 'What is sfumato?', createdAt: daysAgo(0.1) }),
-    captureEntry({ ...looked, id: `${EXAMPLE}word-quattrocento`, number: 3, label: 'Quattrocento: the 1400s in Italian art, the first age in Vasari’s Lives', capturedAt: daysAgo(1) }),
-    itemEntry({ ...kept, id: `${EXAMPLE}word-contrapposto`, title: 'Contrapposto: the weight on one leg, so a statue stands as if alive, as Michelangelo’s David does.', prompt: 'What is contrapposto?', createdAt: daysAgo(3), dueAt: daysAgo(-2) }),
-    captureEntry({ ...looked, id: `${EXAMPLE}word-chiaroscuro`, number: 2, label: 'Chiaroscuro: strong light against deep dark, as in Caravaggio', capturedAt: daysAgo(6) }),
-    itemEntry({ ...kept, id: `${EXAMPLE}word-soliloquy`, createdAt: daysAgo(12) })
-  ]
-}
+/** Questions: open and gathering clues, or answered. The words that were its third tab are Gems' Terms (kept things, 19 Dec). */
+export type Asked = 'open' | 'answered'
+export const ASKED: { id: Asked; label: string }[] = [{ id: 'open', label: 'Open' }, { id: 'answered', label: 'Answered' }]
 
 /**
  * Under Questions' tabs, only when it is true: that open questions no longer come back, with the way to turn them on.

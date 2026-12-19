@@ -35,7 +35,7 @@ export const KEPT_IN = `case when status = 'promoted' then
   (select 'writing:' || label(a.title, a.body, a.named) from captures a where a.origin_id = captures.id and a.status = 'filed' limit 1)
 end`
 /** A term to look up: asked until its meaning is written under it (its body past its first line, kept things 19 Dec), answered after. */
-const LOOKUP = `case when kind = 'word' then case when instr(trim(words(id, body)), char(10)) > 0 then 'answered' else 'asked' end end`
+export const LOOKUP = `case when kind = 'word' then case when instr(trim(words(id, body)), char(10)) > 0 then 'answered' else 'asked' end end`
 /** A link not yet opened, in the browser or in the reader (link-opens.ts, the address kept without its #part or last
  *  "/"): Writing's "To read" (the owner, 19 Dec). Null for other kinds. */
 const TO_READ = `case when kind = 'link' then not exists (select 1 from link_opens o where instr(body, '"' || o.href || '"') > 0 or instr(body, '"' || o.href || '/"') > 0) end`

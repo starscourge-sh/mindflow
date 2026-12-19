@@ -1,7 +1,7 @@
 import { createContext, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Item } from '@/lib/haligtree'
-import { keepIn, useCaptureFolderOf, useFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
+import { keepIn, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
 import { groups } from '@/lib/groups'
 import { type Selecting } from '@/lib/one-or-many'
 import { num } from '../../../../main/dates'
@@ -37,12 +37,11 @@ export function useKept(on = true): { byId: Map<string, Kept>; homes: Record<str
   const gems = useLive(read('nugget'), [] as Item[], [on], ['item'], 'kept:nugget')
   const questions = useLive(read('question'), [] as Item[], [on], ['item'], 'kept:question')
   const captures = useCaptures(true, on)
-  const ofItems = useFolderOf()
-  const ofCaptures = useCaptureFolderOf()
+  // Every note lives in captures, a gem and a question too (kept things, 19 Dec): one map says where each is kept.
+  const homes = useCaptureFolderOf()
   const folders = useFolders()
   const pinned = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>)
   const byId = useMemo(() => new Map<string, Kept>([...gems, ...questions, ...captures.map(fromCapture)].map((one) => [one.id, one])), [gems, questions, captures])
-  const homes = useMemo(() => ({ ...ofItems, ...ofCaptures }), [ofItems, ofCaptures])
   return { byId, homes, folders, inView: new Set(pinned.map((one) => one.id)) }
 }
 

@@ -50,8 +50,8 @@ import { sources, type SourceSummary } from '@/lib/sources'
 import { HomeView } from './components/haligtree/home-view'
 import { PracticeAsked } from './components/haligtree/practice-now'
 import { LAST_PLACE } from './components/haligtree/resume-cards'
-import { ItemsView } from './components/haligtree/items-view'
-import { ASKED, WordsView, startQuestion, type Asked } from './components/haligtree/questions-view'
+import { ItemsView, TERMS } from './components/haligtree/items-view'
+import { ASKED, startQuestion, type Asked } from './components/haligtree/questions-view'
 import { GoalsView, startGoal, wantGoalLog } from './components/haligtree/goals-view'
 import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
@@ -73,7 +73,7 @@ import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
 import { WritingList, WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
-import { askFolder, folders, useCaptureFolderOf, useFolderOf, useFolders, type FolderKind } from '@/lib/folders'
+import { askFolder, folders, passagesItem, useCaptureFolderOf, useFolders, usePassages, type FolderKind } from '@/lib/folders'
 import { writingHolds } from '@/lib/writing-count'
 import { Check, FolderOpen, X } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
@@ -342,8 +342,9 @@ function landing(view: View): View {
   if (view.id === 'kind:practice') return { ...view, id: 'practices' }
   if (view.id.startsWith('kind:')) return { ...view, id: 'inbox', tab: 'sorted' }
   if (view.id === 'tomorrow' || view.id === 'week') return { ...view, id: 'upcoming' }
-  // Lookups, then Questions' Looked up: one Words tab with the word gems now.
-  if (view.id === 'lookups' || (view.id === 'questions' && view.folder === 'looked')) return { ...view, id: 'questions', folder: 'words' }
+  // Lookups, Questions' Looked up, then Questions' Words: Gems › Terms now, the terms kept to remember (kept things,
+  // 19 Dec); a term looked up and not kept is a note, in Writing and the Inbox under Kind › Term.
+  if (view.id === 'lookups' || (view.id === 'questions' && (view.folder === 'looked' || view.folder === 'words'))) return { id: 'nuggets', tab: TERMS }
   // Stats' "Your month" and "Your year" are at the foot of the Month and Year pages now.
   if (view.id === 'stats' && (view.tab === 'month' || view.tab === 'year')) return { id: view.tab === 'month' ? 'monthpage' : 'yearpage' }
   if (view.id === 'design' && !DesignLanguage) return { id: 'home' }
@@ -546,8 +547,6 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
   splitRef: RefObject<SplitState>
 }): React.JSX.Element {
   const go = (type: string, id: string): void => does.open(type, id, key)
-  // Gems' own folders, over its loose gems as Writing's are over its pages (the owner, 17 Dec: "i see gems folders and groups on the gems page").
-  const gemTops = useFolders('gems').filter((one) => !one.parent).length
   const scale = (to: Scale): void => does.toScale(to, key)
   // What the page sees of its pane's trail: the same for as long as it is on this step, and each call asks the window as it is now.
   const nav = useMemo<Nav>(() => ({
@@ -606,9 +605,6 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <HomeView onOpen={(type, id) => (via('home'), go(type, id))} onView={(id, focus) => (via('home'), does.setView({ id, focus }, key))} />
       ) : view.id === 'discarded' ? (
         <BinView onOpen={go} focus={view.focus} />
-      ) : view.id === 'questions' && view.folder === 'words' ? (
-        // Questions › Words: the words looked up and the word gems, one list (Looked up folded in, cut list #69).
-        <WordsView onOpen={go} onAsk={(one) => does.setView({ id: 'questions', folder: one }, key)} />
       ) : view.id === 'archived' ? (
         <ArchiveView onOpen={go} focus={view.focus} />
       ) : view.id === 'inbox' ? (
@@ -637,17 +633,12 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
       ) : view.id === 'articles' || view.id === 'folders' ? (
         // Writing: its top level (folders, then the pages and gems in none, and Recent) or one folder's page, one place.
         <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder)}
-          onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)} sideTree={sideTree} onGems={() => does.setView({ id: 'nuggets' }, key)} />
+          onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)} sideTree={sideTree} />
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Gems, or Questions: the same list, of its own kind.
-        <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'question'} focus={view.focus}
-          // Gems' top level: its folders first, beside the sidebar's tree of them too (the owner, 18 Dec: "why are they only
-          // appearing if i close the sidebar"), then its groups, then only the gems in none of its folders (folders isolate).
-          // A folder opens as "Gems › its name".
-          {...(view.id === 'nuggets' ? {
-            inFolder: { id: 'unfiled', name: 'Gems', folders: gemTops },
-            under: <div className={gemTops ? 'pt-4' : undefined}><FolderRows side="gems" parent={null} listOf="unfiled" lit={view.focus} onPlace={(id) => does.setView({ id: 'folders', folder: id }, key)} onOpenItem={(type, id, folder) => does.open(type, id, key, folder)} /></div>
-          } : {})}
+        // Gems is a view of every note marked to remember, wherever it is kept, grouped by kind or in your own groups,
+        // never foldered (the owner, 19 Dec: "the gems page is more of a view"). Terms: opened on its Term filter.
+        <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'question'} focus={view.focus} terms={view.id === 'nuggets' && view.tab === TERMS}
           ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
           // note stays open and Back is as it was. Asked for (a press on a folder), it is a step of its own.
@@ -2105,7 +2096,7 @@ export function Home(): React.JSX.Element {
     // A note kept in Writing, opened from anywhere else (⌘K, a link), opens in Writing where it lives: its folder's
     // page, or the top. A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
-    const kept = type === 'nugget' ? keptGems[id] : type === 'capture' ? keptCaptures[id] : undefined
+    const kept = type === 'nugget' || type === 'capture' ? keptCaptures[id] : undefined
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
     // Its standing read from the note itself as well as the lists: a note made a moment ago (Writing's "New note", a page
     // sent from another window) is read before it opens, while the lists, and the lists this was made with when it was
@@ -2262,7 +2253,7 @@ export function Home(): React.JSX.Element {
   // something the person never opened (13 Dec).
   // A folder's page is named for the folder in its tab, as a note's is for the note.
   const folderLabel = (focus?: string): string => (!focus || focus === 'all' || focus === 'unfiled' ? 'Writing' : everyFolder.find((one) => one.id === focus)?.name ?? 'Folder')
-  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' || view.id === 'lookups' ? 'Questions' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
+  const labelOf = (view: View): string => datedName(view) ?? (view.id === 'folders' ? folderLabel(view.folder) : null) ?? (view.id === 'project' ? everyProject.find((one) => one.id === view.folder)?.name ?? 'Project' : null) ?? (TASK_PAGES.includes(view.id) ? 'Tasks' : view.id === 'questions' ? 'Questions' : view.id === 'lookups' ? 'Gems' : null) ?? SECTIONS.find((section) => section.id === view.id)?.label ?? (view.id === 'source' ? view.focus?.slice(view.focus.indexOf(':') + 1) || 'Source' : view.id === 'settings' ? 'Settings' : view.id === 'pick' ? 'Open anything here' : view.id === 'recent' ? 'Recent' : view.id === 'design' ? 'Design language' : view.id === 'pdf' ? pdfName(fromPdfFocus(view.focus ?? '').src, fromPdfFocus(view.focus ?? '').name) : view.id === 'web' ? articleName(view.focus ?? '') : view.id === 'practices' ? 'Practices' : view.id === 'yearpage' ? 'Year' : view.id === 'day' ? 'Day' : view.id === 'weekpage' ? 'Week' : view.id === 'monthpage' ? 'Month' : '')
   const paneWidth = (key: string, width: PaneWidth): void => {
     chime(width === 'narrow' ? 'fold' : 'slide')
     setSplit((now) => ({ ...now, panes: now.panes.map((one) => (one.key === key ? { ...one, width } : one)) }))
@@ -2351,9 +2342,8 @@ export function Home(): React.JSX.Element {
   })()
   // Where the note in front lives in Folders (any kind but a task): Folders' own record of it.
   const openedFrom = useRef<{ id: string; where: 'pin' | 'recent' } | null>(null)
-  const keptGems = useFolderOf()
   const keptCaptures = useLive(() => folders.of('captures'), {} as Record<string, string>, [], undefined, 'folders:of:captures')
-  const keptFolder = noteNow && noteNow.type !== 'task' ? (noteNow.type === 'capture' ? keptCaptures[noteNow.id] : keptGems[noteNow.id]) : undefined
+  const keptFolder = noteNow && noteNow.type !== 'task' ? keptCaptures[noteNow.id] : undefined
   // A page pressed under a folder in the sidebar while Writing's list (or a folder's) shows it, under a folder unfolded
   // there: it opens beside that list, which keeps its place and path (the owner, 27 Nov: "when opened from collapsed
   // note, open in place"). Shown nowhere on the list, it opens in its own folder's page, as before.
@@ -2374,7 +2364,8 @@ export function Home(): React.JSX.Element {
   // Gems keep their own folders (the owner, 17 Dec): the same for Gems' tree, under Gems' row or in the top tab's panel,
   // which shows the folders of the page you are on (`gemsHere`).
   const gemsTree = sidebar && !narrow && !quiet && (sideTab === 'articles' || (homeHere('nuggets') === 'sidebar' && shown.includes('nuggets') && gemKept && foldersOn('nugget')))
-  const gemsSide = (one: View): boolean => one.id === 'nuggets' || (one.id === 'folders' && everyFolder.find((folder) => folder.id === one.folder)?.side === 'gems')
+  // Gems keeps no folders since kept things (19 Dec): a folder's page is always Writing's.
+  const gemsSide = (one: View): boolean => one.id === 'nuggets'
   // On Gems (its page, one of its folders, a gem open from it): the top tab's panel shows Gems' folders, not Writing's.
   const gemsHere = gemsSide(view) || (noteList === 'nugget' && view.id !== 'folders')
   // The sidebar row a page lights: a Gems folder's page lights Gems, never Writing (places.tsx `litRow`).
@@ -2547,7 +2538,7 @@ export function Home(): React.JSX.Element {
   const placesTo = (key?: string): Action[] => [
     ...SECTIONS.map((section) => ({ label: `Go to ${section.label}`, hint: pageSaid(section.id), keys: `G ${section.key.toUpperCase()}`, run: () => setView({ id: section.id }, key) })),
     // The Tasks row's other tabs, and the pages that are a chip or a menu line now: still a G and a letter away.
-    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Words', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) })),
+    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Gems: Terms', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) })),
     // Tasks › New: where a task just made is found, now tasks never wait in the Inbox (the owner, 19 Dec).
     { label: 'Go to New tasks', hint: pageSaid('newtasks'), run: () => setView({ id: 'newtasks' }, key) }
   ]
@@ -2634,10 +2625,12 @@ export function Home(): React.JSX.Element {
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
   // The making rows, and the rest: the List's own menu has its own making island and takes only the rest (by name, never
   // by place: "New board" put in at the top once let "New folder" through twice, 18 Dec).
+  const passages = usePassages()
   const spaceMenu = (): RowItem[] => [
     { label: 'New note', run: () => addPage() },
     { label: 'New board', run: () => addBoard() },
     { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
+    passagesItem(passages),
     ...spaceRest()
   ]
   const spaceRest = (): RowItem[] => [
@@ -2897,7 +2890,7 @@ export function Home(): React.JSX.Element {
               } }
             })()] : []),
             ...(noteNow && ['capture', 'nugget', 'question'].includes(noteNow.type) ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: noteNow.type as FolderKind, id: noteNow.id }]) }] : []),
-            { label: 'New folder', hint: view.id === 'nuggets' ? 'In Gems, named as it is made' : 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null, view.id === 'nuggets' ? 'gems' : 'writing') },
+            { label: 'New folder', hint: 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null) },
             // Projects: the open task moved to one, a new one, every one. Tasks live in projects, never in folders.
             ...(noteNow?.type === 'task' ? [{ label: 'Move to project…', hint: 'The open task, into a project you pick or make', keys: '⇧⌘M', cue: null, run: () => askProject([noteNow.id]) }] : []),
             { label: 'New project', hint: 'Under Tasks, named as it is made', cue: null, run: () => void newProjectHere(null) },
@@ -3140,7 +3133,7 @@ export function Home(): React.JSX.Element {
               // Only the loose ones: a note in a folder shows under its folder (folders isolate).
               const pages = list === 'writing' && folders ? keptNotes.filter((one) => !captureHomes[one.id]) : []
               // Writing's folders hang under it first, as Finder's sidebar has them (side-folder-section.tsx `WritingFolders`).
-              const writingTops = list && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent && one.side === (list === 'writing' ? 'writing' : 'gems')).length : 0
+              const writingTops = list === 'writing' && !narrow ? everyFolder.filter((one) => !one.archived && !one.parent).length : 0
               // What the chevron over the icon folds: Writing's folders, groups and loose pages, Gems' folders, or Tasks'
               // projects; only with something to fold (a Writing with no pages and no folders has none, nor Gems with no
               // folders: its chevron once folded nothing, the user 25 Nov).
@@ -3161,11 +3154,11 @@ export function Home(): React.JSX.Element {
               <Branches bare={narrow || headless} className={narrow ? '' : headless ? 'flex flex-col' : 'ml-5 flex flex-col'}>
               {/* Writing's folders first, always mounted so a new one can be named in them (WritingFolders). */}
               {/* Settings' "Folders in the sidebar" off: no tree under the row; the page lists its folders instead. */}
-              {list && !narrow && (asTab || foldersOn(list)) && (
+              {list === 'writing' && !narrow && (asTab || foldersOn(list)) && (
                 <div data-own-press="">
-                  <WritingFolders key={list} side={list === 'writing' ? 'writing' : 'gems'} keys={(list === 'nugget') === gemsHere} open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={noteNow?.id} noteLit={!!keptFolder && light.startsWith('kept:')}
+                  <WritingFolders key={list} side="writing" keys={!gemsHere} open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteLit={!!keptFolder && light.startsWith('kept:')}
                     here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
-                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: list === 'nugget' ? 'nuggets' : 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
+                    onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
                 </div>
               )}
               {folders && list && (
@@ -3191,7 +3184,7 @@ export function Home(): React.JSX.Element {
               // this make sense"). A page or folder carried onto the space between or below the rows goes to Writing's
               // top, as one let go on the row did. The panel runs to the sidebar's foot, so there is always room to aim at.
               if (headless) return (
-                <RowMenu key={section.id} list items={list === 'writing' ? spaceMenu : () => [{ label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, 'gems') }]}>
+                <RowMenu key={section.id} list items={list === 'writing' ? spaceMenu : () => []}>
                   <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop={list === 'writing' ? '' : undefined} data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
                     className={`mf-drop-place flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'}`}>
                     {/* Notes first's "List": Gems' own list in the sidebar's place, its rows, groups, Display and filters
@@ -3208,10 +3201,9 @@ export function Home(): React.JSX.Element {
                         {/* Writing's page's own top level (folder-view.tsx OneFolder): its folders first, each folding open in place
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
-                        {/* On Gems, the same for Gems: its folders, then the gems in none of them (the owner, 17 Dec). */}
-                        <ItemsView key={list} tier="nugget" inFolder={{ id: 'unfiled', name: section.label }} sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: [] }}
-                          under={<FolderRows side="gems" parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />}
-                          menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Gems' folders and groups as a file tree" onSelect={() => setWritingView('tree')} />} />
+                        {/* On Gems, Gems' own list: every gem, by kind or in your groups, never in folders (kept things, 19 Dec). */}
+                        <ItemsView key={list} tier="nugget" sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: [] }}
+                          menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Gems' groups as a file tree" onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}
                   </div>

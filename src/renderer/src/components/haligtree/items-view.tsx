@@ -1,5 +1,5 @@
 import { QuestionTabs, QuestionsSaid, type Asked } from './questions-view'
-import { askFolder, keepIn, pathOf, useFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
+import { askFolder, keepIn, pathOf, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
 import { newFolderHere } from './side-folder-section'
 import { BlankPanel, cardPerNumber } from './blank-panel'
 import { BLANK, addBlank, clozeNumbers, listItemCount, typedAsGaps } from '@/lib/blanks'
@@ -24,7 +24,7 @@ import { SimilarNotes } from './similar-notes'
 import { chime, openAlready, pageShown, pageTurn } from '@/lib/sound'
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, TextQuote, Trash2 } from 'lucide-react'
 
 
 import { HaligtreeEditor } from '../haligtree'
@@ -314,7 +314,9 @@ const triedNaming = (id: string): void => {
   try { localStorage.setItem(AUTO_TRIED, JSON.stringify([...autoTried].slice(-2000))) } catch { /* kept for this run only */ }
 }
 
-export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, ask = 'open', onAsk, inFolder, lead: givenLead, said, under, menu, sidebar }: {
+export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, ask = 'open', onAsk, inFolder, lead: givenLead, said, under, menu, sidebar, terms = false }: {
+  /** Gems opened on its Term filter (⌘K's "Go to Gems: Terms", and the Words page that was): the filter set as it opens. */
+  terms?: boolean
   /**
    * Drawn as the sidebar (Notes first's "List" view, home.tsx): the same list, rows, groups, Display, sort and filters,
    * with its search and ⋯ on one short line and no page round it; a row pressed opens its note in the page, never beside
@@ -353,7 +355,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
   // Where each row lives, for its quiet folder label (`placed`).
   const everyFolder = useFolders()
   const folderById = useMemo(() => new Map(everyFolder.map((one) => [one.id, one])), [everyFolder])
-  const folderOfItem = useFolderOf()
+  const folderOfItem = useCaptureFolderOf()
   const pinnedQuestions = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>)
   const inView = new Set(pinnedQuestions.map((one) => one.id))
   // Whether open questions come back at all, so each row's "can come back" line is true (question:back).
@@ -374,7 +376,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
     }
     // A page's or gem's top level ('unfiled') holds what is in none of its own page's folders: a gem kept in a Writing
     // folder (one from before Writing and Gems kept their folders apart) stays on the Gems page, loose, never lost.
-    if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? folderById.get(folderOfItem[one.id] ?? '')?.side !== (questionsOnly ? 'writing' : 'gems') : folderOfItem[one.id] === inFolder.id))
+    if (inFolder) return all.filter((one) => (inFolder.id === 'unfiled' ? !folderById.has(folderOfItem[one.id] ?? '') : folderOfItem[one.id] === inFolder.id))
     if (!opened) return all
     const under = new Set([opened.id])
     for (let grew = true; grew; ) {
@@ -385,6 +387,13 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
     return all.filter((one) => held.has(one.id))
   }, [all, shelf, opened, inFolder, folderOfItem, folderById, everyFolder, questionsOnly, query])
   const { groups: arranged, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order, mine, heads: sourceHeads, sourceSaid, dateOf, groupings } = useItemDisplay(tier, listed, !questionsOnly, !(inFolder && inFolder.id !== 'unfiled'), !!inFolder && inFolder.id !== 'unfiled')
+  // Opened on Terms: the Kind filter set to Term, a chip over the list like any filter, taken off the same way.
+  useEffect(() => {
+    if (terms && view.filter.kind?.join() !== 'word') setView({ ...view, filter: { ...view.filter, kind: ['word'] } })
+  }, [terms]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Gems grouped by "Your groups": the groups you made, and the gems in none loose beside them. Under any other grouping
+  // (Kind to start) the groups stand aside and every gem is in its section. Questions keep no groups.
+  const ownGroups = !questionsOnly && view.group === YOUR_GROUPS
   // The list's width: beside the note, over the whole page, or a rail of pictures.
   const pane = view.pane ?? 'list'
   // As the sidebar: its search, shown once asked for in its right-click (or ⌘F), gone again when emptied and left.
@@ -410,7 +419,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
   // notes, in every order; a folder's notes show only once it is opened. Groups are the one way a note shows twice.
   // Questions is a view by kind, not a place: every question is a plain row there, and a folder (Writing's or Gems')
   // shows only in the section that owns it. A question in one says so on its row (`inFolder`, qa/questions-no-folders.mjs).
-  const folding = useFolding(tier, all, ownOrder, order, !questionsOnly && (density === 'list' || density === 'compact') && !query.trim() ? everyShown : null,
+  const folding = useFolding(tier, all, ownOrder, order, ownGroups && (density === 'list' || density === 'compact') && !query.trim() ? everyShown : null,
     view.sort === 'manual' && plain, () => setChosen([]), chosen, mine, heads, opened?.id, undefined, heads ? (id) => heads.get(id) : undefined, !!inFolder && inFolder.id !== 'unfiled')
   // Under headings (by kind, by date) the list's own rule says which heading a row stands under: carried over another
   // heading's rows it is refused in words, as Tasks' rows are (carry.tsx's useTargets), never offered a place it would not keep.
@@ -420,12 +429,12 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
     drop: () => undefined
   } : undefined
   // As tiles, each group is one folder card; opened, the grid shows only its notes, under a chip back.
-  const noteGroups = questionsOnly ? NO_GROUPS : filed
+  const noteGroups = ownGroups ? filed : NO_GROUPS
   const tiled = (density === 'grid' || density === 'small') && !query.trim()
   const [inGroup, setInGroup] = useState<string | null>(null)
   const folder = tiled && inGroup ? noteGroups.find((one) => one.id === inGroup) : undefined
   const flat = groups.flatMap(([, list]) => list)
-  const tiles = tiled && !folder && !questionsOnly ? folding.tiles(flat) : null
+  const tiles = tiled && !folder && ownGroups ? folding.tiles(flat) : null
   const folders = new Map(tiles?.flatMap((one) => ('group' in one ? [[KEY + one.group.id, one] as const] : [])))
   const items = folding.rows
     ?? (folder ? flat.filter((one) => folder.members.includes(one.id))
@@ -661,10 +670,14 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
   // ⌘K's "Group the picked notes" and "Ungroup": the same as ⌘G and ⇧⌘G.
   // Under an unfolded folder too, where the group is drawn (side-folder-section.tsx): a group is of this list's own
   // kind, and of one place.
-  const group = (these: string[], ungroup = false): void =>
-    these.some((id) => drawn.current.includes(id) && byId.get(id)?.tier !== tier) ? refuse(`Only ${tier === 'nugget' ? 'gems' : 'questions'} can be grouped here`)
-      : !ungroup && new Set(these.map((id) => kept.homes[id] ?? '')).size > 1 ? refuse('Pick notes in one folder to group them')
-        : ungroup ? folding.ungroup(these) : folding.groupNew(these)
+  // Grouped from Kind (or any grouping but your own), the list turns to "Your groups" so the new group is seen made.
+  const group = (these: string[], ungroup = false): void => {
+    if (these.some((id) => drawn.current.includes(id) && byId.get(id)?.tier !== tier)) return refuse(`Only ${tier === 'nugget' ? 'gems' : 'questions'} can be grouped here`)
+    if (!ungroup && new Set(these.map((id) => kept.homes[id] ?? '')).size > 1) return refuse('Pick notes in one folder to group them')
+    if (ungroup) return folding.ungroup(these)
+    if (!questionsOnly && !ownGroups) setView({ ...view, group: YOUR_GROUPS })
+    folding.groupNew(these)
+  }
   const groupKeys = useRef<(ungroup: boolean) => void>(() => undefined)
   groupKeys.current = (ungroup) => {
     group(acted(), ungroup)
@@ -697,7 +710,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
         return these.some((id) => drawn.current.includes(id)) ? askFolder(these.map(thing), document.querySelector(`[data-row][data-id="${CSS.escape(these[0])}"]`)) : folding.gatherNew(these)
       }
       // ⌘G groups the picked rows where they are, as Figma does (⌘K's "Group the picked notes" too); ⇧⌘G takes apart the group they (or the row under the cursor) are in.
-      if (event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyG' && folding.rows) {
+      if (event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyG' && (folding.rows || !questionsOnly)) {
         event.preventDefault()
         event.stopPropagation()
         return group(acted(), event.shiftKey)
@@ -749,7 +762,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
   const sortItem: RowItem | false = sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) }
   const listMenu: RowItem[] = sidebar ? [
     // As the sidebar, the bar's and the head's actions in one menu, in islands: making, then the list's own ways.
-    { island: 'New', rows: [{ label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, questionsOnly ? 'writing' : 'gems') }] },
+    // Gems keeps groups, never folders (kept things, 19 Dec): a folder is made in Writing, from Questions.
+    questionsOnly && { island: 'New', rows: [{ label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) }] },
     { island: 'This list', rows: [
       ...(sortItem ? [sortItem] : []),
       { label: 'Group', items: groupings.map((one) => ({ label: one.label, trail: (view.group ?? 'none') === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, group: one.id })) })) },
@@ -757,8 +771,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
     ] },
     ...(sidebar.room ?? [])
   ] : [
-    // Gems keep their own folders (the owner, 17 Dec): one made on the Gems page, or inside a Gems folder, is a Gems folder.
-    !questionsOnly && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(inFolder && inFolder.id !== 'unfiled' ? inFolder.id : null, 'gems') },
     sortItem
   ]
   // A row's right-click menu, the same on a row and on a card: one builder for one and for several picked (gemMenu,
@@ -1007,7 +1019,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           {/* In the sidebar the room left under the list, never a sidebar's height more under its last row: that let the
               List scroll far past its end, the ↓ saying more was below (the owner, 16 Dec: "why can i scroll that far?"). */}
           <div data-list-space="" className={sidebar ? 'flex-1 pb-6' : 'min-h-full pb-24'}>
-          <NoteList groups={entries} density={density} table="nuggets" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={sidebar ? undefined : setCursor} chosen={chosen}
+          <NoteList groups={entries} density={density} table="captures" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={sidebar ? undefined : setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
             folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
@@ -1020,7 +1032,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           // No questions yet, or all in the Archive after "Start fresh": the page as it will look, as every other list shows
           // itself, saying where yours went (the owner, 18 Dec, a plain "in the Archive" card: "regarding ghost examples").
           <Example tryIt={`press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
-            <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
+            <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
           (sidebar || inFolder?.folders) && [...inside.entries()].some(([id, list]) => (inFolder?.id === 'unfiled' || (id !== inFolder?.id && pathOf(kept.folders, id).some((one) => one.id === inFolder?.id))) && list.some((one) => matches(one.title, query, one.fields))) ? null : <NoMatch typed={query} what="No title here" />
@@ -1039,7 +1051,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
               {all.length && all.every((one) => one.archivedAt) ? 'All in the Archive' : questionsOnly ? 'No questions yet' : tier === 'nugget' ? 'No gems yet' : 'No pages yet'}
             </p>
           ) : <Example tryIt={`pick a note in your Inbox list and press P. It lands here, ready to come back to you.${all.length ? ARCHIVED : ''}`}>
-            <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+            <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         )}
       </Shell>
@@ -1064,13 +1076,12 @@ const itemOpens = (item: Item): (MenuItem | { label: string; items: MenuItem[] }
 
 /** What a gem or an article offers besides opening and pinning, for its note's dots, which group the lines by name. */
 const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[] => [
-  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
+  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', item.id, !item.private) },
   ...itemOpens(item),
   // What it becomes, as its row's “Make it” has it (gemMenu), so the page's group holds more than its kind.
   ...taskLines(1, () => void makeTasks([{ id: item.id, title: item.title, private: !!item.private }])),
-  ...(item.tier === 'nugget' ? kindLines('nuggets', item.id, item.kind ?? 'note') : []),
-  // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
-  item.archivedAt ? bringBackLine('nuggets', item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('nuggets', [item.id], true) },
+  ...(item.tier === 'nugget' ? kindLines('captures', item.id, item.kind ?? 'note') : []),
+  { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', [item.id], !item.archivedAt) },
   itemExport(item)
 ]
 
@@ -1085,7 +1096,7 @@ const itemExport = (item: Item): { label: string; items: RowItem[] } => (
     'separator',
     cardItem({ ...item, body: () => haligtree.item(item.id).then((one) => one?.body), document: `item-${item.id}` }),
     'separator',
-    { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'nuggets', id: item.id }]) },
+    { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: item.id }]) },
     { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(item.id) }
   ] }
 )
@@ -1119,24 +1130,24 @@ export const gemMenu = (picked: Item | Item[], { keep = [], turn = [], pick, aft
       ...turn,
       ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())).map(madeLine),
       !!page && every((each) => each.tier === 'nugget') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page },
-      ...(one && item.tier === 'nugget' ? kindLines('nuggets', item.id, item.kind ?? 'note').map(({ hint: _, ...line }) => madeLine(line)) : [])
+      ...(one && item.tier === 'nugget' ? kindLines('captures', item.id, item.kind ?? 'note').map(({ hint: _, ...line }) => madeLine(line)) : [])
     ] },
     { island: ISLANDS.where, rows: [
       ...whereLines(n, {
         folder: () => askFolder(things),
-        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
+        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
       }),
       ...splitAtRule(keep)[0]
     ] },
     { island: ISLANDS.mark, rows: markLines(n, {
-      pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('nuggets', ids, !every((each) => !!each.pinnedAt))) },
-      private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
-      lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) }
+      pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
+      private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
+      lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
     }) },
     // Where else it opens, as Tasks' menu names it.
     { island: 'Elsewhere', rows: one ? itemOpens(item) : [!words && queueMenu(ids)] },
     { island: ISLANDS.own, said: false, rows: splitAtRule(keep)[1] },
-    { island: ISLANDS.share, rows: [one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },
+    { island: ISLANDS.share, rows: [one && copyLinkItem(item.id, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), things)] },
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
     binItem(all.map((each) => ({ type: each.tier, id: each.id })), one ? undefined : after)
@@ -1155,9 +1166,9 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // What is around its words (who links to it, its map, the notes like it) comes the frame after them.
   const later = useAfterFirstPaint()
   // Locked (“Lock this note”, kept with it): its words read only.
-  const locked = useNoteLocked('nuggets', item.id)
+  const locked = useNoteLocked('captures', item.id)
   // Its question and where it came from are the note's too: locked, they say so and take no change.
-  const refused = (): boolean => refuseLocked('nuggets', item.id, locked)
+  const refused = (): boolean => refuseLocked('captures', item.id, locked)
   const lockedKeys = (event: React.KeyboardEvent): void => void (writesKey(event) && (event.preventDefault(), refused()))
   // A card whose words start with its who (a deck's "Artist?" card answers "Max Ernst") does not say the name again in the margin; "Open Max Ernst's page" stays under it.
   const leadIsWho = typeof item.body === 'string' && !!item.attribution?.trim() && item.body.split('\n').find((line) => line.trim())?.trim() === item.attribution.trim()
@@ -1201,8 +1212,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
     void readAgain(haligtree.item(id), (fresh) => (setRestored((was) => ({ body: fresh ? fresh.body : (was ? was.body : item.body), rev: (was?.rev ?? 0) + 1 })), setRereading(false)))
   }
   // Saved only over the words it was opened on: another window's never lost.
-  const words = useSameWords('nuggets', item.id, restored ? restored.body : item.body, (id, words, wordsBase) => haligtree.saveItem(id, { words, wordsBase }), reread)
-  useOpenNote({ table: 'nuggets', type: item.tier, id: item.id, kind: item.kind, archived: !!item.archivedAt })
+  const words = useSameWords('captures', item.id, restored ? restored.body : item.body, (id, words, wordsBase) => haligtree.saveItem(id, { words, wordsBase }), reread)
+  useOpenNote({ table: 'captures', type: item.tier, id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Its words seen as a board, in their place, as an Inbox note can be (board-view.tsx).
   const [ready, setReady] = useState<Editor | null>(null)
   // A note opens at its top, not at the last note's scroll: the scroller outlives the note in it. Its own kept place, or Back's, is put back after this.
@@ -1210,7 +1221,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
     const box = ready?.view.dom.parentElement
     if (box) box.scrollTop = 0
   }, [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const board = useBoard('nuggets', item.id, ready, item.fields)
+  const board = useBoard('captures', item.id, ready, item.fields)
   const boardShown = board.on && !past && !!ready && !ready.isDestroyed
   // The board needs the room: the details step aside while it shows, a click away.
   const [propsOut, setPropsOut] = useState(false)
@@ -1298,7 +1309,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   // The quote's own caption, right under it in the page and apart from your words (25 Nov: the owner read four places
   // to write on a gem's page): who said it, signed in a pen's hand (a click changes it), then the page it is on.
   const signed = item.kind === 'quote' && !!item.attribution
-  const facts = <SourceFoot part="caption" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'nuggets', id: item.id, fields: item.fields }} body={item.body} />
+  const facts = <SourceFoot part="caption" page={pageIn(item.pageUrl, item.pageName)} who={item.attribution} where={item.medium} quote={item.kind === 'quote'} gem={item.tier === 'nugget'} cite={{ table: 'captures', id: item.id, fields: item.fields }} body={item.body} />
   const caption = (signed || item.tier === 'nugget' || item.kind === 'quote') ? (
     <>
       {signed && (
@@ -1315,11 +1326,11 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       <div data-voice={voiceOf({ type: item.tier, kind: item.kind, attribution: item.attribution, medium: item.medium, label: name })} data-voice-edge className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
-        <NoteHeader className="-mt-3 mb-1" left={top} back={back} type={item.tier} table="nuggets" id={item.id} copyKey={noteLinkText(`${item.tier}:${item.id}`, name)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
+        <NoteHeader className="-mt-3 mb-1" left={top} back={back} type={item.tier} table="captures" id={item.id} copyKey={noteLinkText(item.id, name)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
           onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
           edited={item.updatedAt} captured={item.createdAt} made="Saved" stage={stageOf({ archivedAt: item.archivedAt })}
           source={{ who: item.attribution, where: item.medium, year: fieldOf(item.fields, 'year') }}
-          pinned={!!item.pinnedAt} onPin={() => pin('nuggets', item.id, !item.pinnedAt)}
+          pinned={!!item.pinnedAt} onPin={() => pin('captures', item.id, !item.pinnedAt)}
           board={board} details={!boardShown} tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={ready} body={item.body} />}
           menu={[
             ...(boardShown ? [
@@ -1331,7 +1342,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             { label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info'), false) },
             // Where it lives: the one folder picker, beside this menu's button.
             { label: 'Keep in folder…', run: () => askFolder([{ type: item.tier === 'question' ? 'question' : 'nugget', id: item.id }]) },
-            moveToBookItem([{ table: 'nuggets', id: item.id }], [{ type: item.tier === 'question' ? 'question' : 'nugget', id: item.id }]),
+            moveToBookItem([{ table: 'captures', id: item.id }], [{ type: item.tier === 'question' ? 'question' : 'nugget', id: item.id }]),
             ...itemMenu(item),
             // Housekeeping last, as on every card's menu.
             'separator', binItem([{ type: item.tier, id: item.id }])
@@ -1369,7 +1380,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           backToTop
           // A new page with no name starts in its words: its first line is its name.
           // A tag opens its page: everything carrying it.
-          {...notePowers({ table: 'nuggets', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
+          {...notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: name, body: item.body, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, attribution: item.attribution, from: item.id }, cites: leadIsWho ? undefined : { who: item.attribution, where: item.medium }, onOpen: (type, id) => onOpen?.(type, id), caption })}
           caretOnOpen
           // A gem's page is a canvas under its quote: one quiet line says where your words go, and a press anywhere
           // in the empty page under it puts the caret there (extensions/body-hint.ts, 25 Nov).
@@ -1461,16 +1472,16 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
 
       {(!boardShown || propsOut) && <Props fold={!boardShown}>
         {/* The note's properties head its details, as Linear's issues have them. */}
-        <PropertyStrip panel table="nuggets" id={item.id} kind={item.kind} fields={item.fields} text={item.title} created={item.createdAt} updated={item.updatedAt} sourced={!!(item.attribution?.trim() || item.medium?.trim())} cited={!!item.medium?.trim()} />
+        <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={item.title} created={item.createdAt} updated={item.updatedAt} sourced={!!(item.attribution?.trim() || item.medium?.trim())} cited={!!item.medium?.trim()} />
         {item.tier === 'nugget' && (
           <>
             <Island compact title="Kind">
-              <CaptureKindPicker flat value={item.kind as CaptureType} onChange={(kind) => void changeKind('nuggets', item.id, item.kind, kind)} />
+              <CaptureKindPicker flat value={item.kind as CaptureType} onChange={(kind) => void changeKind('captures', item.id, item.kind, kind)} />
             </Island>
-            <KindFields table="nuggets" id={item.id} kind={item.kind} onOpen={onOpen} />
+            <KindFields table="captures" id={item.id} kind={item.kind} onOpen={onOpen} />
           </>
         )}
-        <Aliases table="nuggets" id={item.id} />
+        <Aliases table="captures" id={item.id} />
 
         {/* How it comes back, one choice: with a question it is tested in
             Review; without one, a hint now and then, or often (a standing
@@ -1523,15 +1534,15 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
         </Island>
 
         <Island compact name="Surfacing" title={<Term>Surfacing</Term>}>
-          <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('nuggets', item.id, !item.private)}>
+          <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('captures', item.id, !item.private)}>
             {item.private ? 'Private' : 'Not private'}
           </Prop>
-          <Prop icon={Pin} active={!!item.pinnedAt} onClick={() => pin('nuggets', item.id, !item.pinnedAt)} tip="Kept in the sidebar and in quick capture">
+          <Prop icon={Pin} active={!!item.pinnedAt} onClick={() => pin('captures', item.id, !item.pinnedAt)} tip="Kept in the sidebar and in quick capture">
             {item.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
-          <RemindMe table="nuggets" id={item.id} at={item.remindAt} />
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('nuggets', item.id, item.title).run : () => void archive('nuggets', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
-            {item.archivedAt ? 'Bring back' : 'Archive'}
+          <RemindMe table="captures" id={item.id} at={item.remindAt} />
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('captures', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
+            {item.archivedAt ? 'Unarchive' : 'Archive'}
           </Prop>
         </Island>
 
@@ -1607,7 +1618,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
           <Prop icon={Calendar}>Saved {whenInLine(item.createdAt)}</Prop>
           <WritingSpent id={item.id} />
           {item.revisions > 0 && <Prop icon={History}>Rewritten {item.revisions === 1 ? 'once' : `${item.revisions} times`}</Prop>}
-          <Prop icon={Download} onClick={() => void saveAttachments([{ table: 'nuggets', id: item.id }])}>Save its pictures and files…</Prop>
+          <Prop icon={Download} onClick={() => void saveAttachments([{ table: 'captures', id: item.id }])}>Save its pictures and files…</Prop>
         </Island>
 
         {/* Glosses: present-you beside the material, one row each and never an
@@ -1903,8 +1914,11 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   groupings: Choice[]
 } {
   // Newest first under date headings to start, as Notebook Navigator's list (Today, Previous 7 days, Previous 30 days,
-  // then each year): a sort or grouping the person chose is kept as theirs (useView).
-  const [kept, keep] = useView(name, { sort: 'newest', group: 'date' })
+  // then each year): a sort or grouping the person chose is kept as theirs (useView). Gems is a view grouped by kind to
+  // start (the owner, 19 Dec: "by default we can group by kind"), kept under a name of its own: the choice kept for the
+  // foldered Gems it replaced was a different page's.
+  const gems = name === 'nugget'
+  const [kept, keep] = useView(gems ? 'gems' : name, { sort: 'newest', group: gems ? 'kind' : 'date' })
   // Inside a folder, no date headings: its pages read the same opened as unfolded under it, folders first then its pages
   // (the owner, 26 Nov: one folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
   // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
@@ -1918,7 +1932,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Marked asks for them (the owner, 24 Nov: "they do not appear anywhere until I have explicitly chosen to resurrect them").
   // Archived ones live only on the Archive page (archive-view.tsx), never in a list, whatever Display says.
   const all = every.filter((one) => !one.archivedAt)
-  const folderOf = useFolderOf()
+  const folderOf = useCaptureFolderOf()
   const own = useOwnOrder(name)
   // Moving a row is choosing your own order: the list switches to it.
   // Gives back the way to undo that, when it did switch.
@@ -1941,7 +1955,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     return true
   }
   const facets: Facet<Item>[] = [
-    { key: 'kind', label: 'Kind', options: CAPTURE_TYPES.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })), test: (one, kind) => one.kind === kind },
+    { key: 'kind', label: 'Kind', options: [...CAPTURE_TYPES.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })),
+      ...(all.some((one) => one.kind === PASSAGE.id) ? [PASSAGE] : [])].sort((a, b) => byKind(a.id, b.id)), test: (one, kind) => one.kind === kind },
     { key: 'when', label: 'Saved', options: AGES, test: (one, when) => inAge(one.createdAt, when) },
     { key: 'tested', label: 'Review', options: [{ id: 'tested', label: 'Tested' }, { id: 'not', label: 'Not tested' }, { id: 'leech', label: 'Forgotten often' }], test: (one, how) => (how === 'leech' ? one.lapses >= 4 : !!one.prompt === (how === 'tested')) },
     { key: 'flags', label: 'Marked', options: [{ id: 'pinned', label: 'Favorites' }, { id: 'private', label: 'Private' }, { id: 'pushed', label: 'Note to self' }], test: (one, flag) => (flag === 'pinned' ? !!one.pinnedAt : flag === 'private' ? !!one.private : one.mode === 'pushed') },
@@ -1953,6 +1968,9 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   const rated = all.some((one) => propOf(one).rating)
   if (statuses.length) facets.push({ key: 'status', label: 'Status', options: statuses.map((id) => ({ id, label: id })), test: (one, status) => propOf(one).status === status })
   if (rated) facets.push({ key: 'rating', label: 'Rating', options: [5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: '★'.repeat(n) })), test: (one, n) => propOf(one).rating === Number(n) })
+  // A term's meaning written under it or not yet, as Writing's own Term filter has it (captures-view.tsx): what the
+  // Words page showed as asked and answered (the owner, 19 Dec: Words became Gems' Terms).
+  if (all.some((one) => one.lookup)) facets.push({ key: 'lookup', label: 'Meaning', options: [{ id: 'asked', label: 'No meaning yet' }, { id: 'answered', label: 'Written' }], test: (one, state) => one.lookup === state })
   const ownOrder = (a: Item, b: Item): number => own.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt)
   const kinds = facets[0].options.length > 1
   // A word files under its headword ("Petrichor: the smell of rain" under P); anything else under its title.
@@ -1995,7 +2013,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   }
   const sortAs = (list: Kept[]): Kept[] => arrange(list as Item[], { ...view, group: 'none' }, facets, orders)[0][1] as Kept[]
   const arranged = arrange(all, view, facets, orders, {
-    kind: (one) => CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes',
+    kind: (one) => (one.kind === PASSAGE.id ? PASSAGE.many : CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes'),
     // A list ordered by when it was last touched is headed by that day, or its headings would not run in order.
     date: (one) => period(dateOf(one)),
     letter: (one) => letterOf(word(one)),
@@ -2048,7 +2066,9 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // Named once: Display's "Sort" and the list's own right-click "Sort" offer the same orders.
   // Recently changed turns round to Longest unchanged on its own row's arrow; Custom order says, while chosen, where folders go.
   const sorts: Choice[] = [{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(all.some((one) => one.dueAt) ? [{ id: 'due', label: 'Next review' }] : []), ...(rated ? [{ id: 'rating', label: 'Highest rated' }] : []), ...byProp.choices, { id: 'manual', label: 'Custom order', hint: withGroups ? 'Folders on top, in your order; then the loose pages, where you put them' : undefined }]
-  const groupings: Choice[] = [...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]
+  // Gems' "Your groups": each gem loose, or in a group you made (old gem folders became these, kept things 19 Dec);
+  // under any other grouping the groups stand aside and every gem is in its section.
+  const groupings: Choice[] = [...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(gems ? [{ id: YOUR_GROUPS, label: 'Your groups', hint: 'Loose, or in groups you made' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]
   const display = (
     <Display
       view={view}
@@ -2070,6 +2090,13 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   const chips = <FilterChips view={view} onChange={setView} facets={facets} />
   return { groups, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order: own.order, mine, heads, sourceSaid, dateOf, groupings }
 }
+
+/** Gems' grouping by the groups you made (useItemDisplay's `groupings`). */
+export const YOUR_GROUPS = 'groups'
+/** Gems opened on its Term filter: ⌘K's "Go to Gems: Terms", and the Words page that was. */
+export const TERMS = 'terms'
+/** A line kept from a note, PDF or web page: a kind lists name, never one to pick (capture-kind-picker.tsx kindRank). */
+const PASSAGE = { id: 'passage', label: 'Passage', many: 'Passages', icon: TextQuote, tint: 'var(--tt-color-text-brown)' }
 
 /** Where a gem came from, as Sources files it (main/sources.ts): its book or site, else its person; `key` as Sources keys a page, whatever the case. */
 const sourceOf = (one: Item): { field: SourceField; name: string; key: string } | null => {
@@ -2123,8 +2150,6 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   reveal: (id: string) => boolean
   /** These notes carried onto a folder in the sidebar: into that group, at its end. */
   moveInto: (group: string, ids: string[]) => boolean
-  /** A new, empty folder in the one open (or the list itself), its name open for typing. */
-  newFolder: () => void
   /** These rows of an unfolded folder in the groups they are in, each group where the first of its rows here stands. */
   grouped: (ids: string[]) => Grouped[]
   marks: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'>
@@ -2136,7 +2161,7 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
   ungroup: (ids: string[]) => void
 } {
   const list = useGroups(tier)
-  const folderOf = useFolderOf()
+  const folderOf = useCaptureFolderOf()
   const everyFolder = useFolders()
   // What a row is, as Folders files it: a question is still a question, and a note of Writing's (captures-view.tsx, its
   // rows read as kept things by `fromCapture`) a note.
@@ -2589,7 +2614,6 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
     commit(moveMany(layout, these, { group, after: (layout.groups[group] ?? []).filter((one) => !picked.has(one)).at(-1) ?? null }), 'gather', `Moved ${notes(these.length)} to ${target.name}`)
     return true
   }
-  const newFolder = (): void => newFolderHere(null, tier === 'nugget' ? 'gems' : 'writing')
   const home = (id: string): NoteGroup | null => {
     for (let at = groupOf(layout, id), up = 0; at && up < 8; at = groupOf(layout, KEY + at), up++) if (folders.has(at)) return info.get(at) ?? null
     return null
@@ -2612,6 +2636,6 @@ export function useFolding(tier: string, every: Item[], ownOrder: (a: Item, b: I
       return [{ group: viewOf(outer, parts.flatMap(idsIn)), parts }]
     })
   }
-  return { rows: shown ? rowsOf(layout) : null, grouped, marks, tiles, step, menu, gatherNew, groupNew, ungroup, folds, reveal, moveInto, newFolder, home }
+  return { rows: shown ? rowsOf(layout) : null, grouped, marks, tiles, step, menu, gatherNew, groupNew, ungroup, folds, reveal, moveInto, home }
 }
 

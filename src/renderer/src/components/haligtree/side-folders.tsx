@@ -22,8 +22,6 @@ import { FolderPen, FolderHeart, Plus } from 'lucide-react'
 import { Count, Tip, quietly, refuse, sayNow, toast } from './ui'
 import '@/lib/carry-cursor'
 
-/** A new, empty folder, in Folders (one tree for the whole book), named as it is made. */
-export const newFolder = (list: 'writing' | 'nugget', parent: string | null = null): void => newFolderHere(parent, list === 'nugget' ? 'gems' : 'writing')
 
 /**
  * A folder named as a tag is (case aside, "Money" and #money), once: an offer
@@ -46,7 +44,7 @@ export async function offerTag(list: 'writing' | 'nugget' | null, id: string, na
   const n = ids.length === 1 ? 'the 1 note' : `the ${num(ids.length)} notes`
   toast(`Move ${n} tagged #${tag} in?`, undefined, 'info', {
     label: 'Move in', key: 'M',
-    run: () => void groups.place(ids.map((one) => ({ id: one, group: id }))).then((was) => (chime('gather'), toast(`Moved ${n} tagged #${tag} in`, () => void groups.place(was))))
+    run: () => void groups.place(ids.map((one) => ({ id: one, group: id })), list).then((was) => (chime('gather'), toast(`Moved ${n} tagged #${tag} in`, () => void groups.place(was, list))))
   })
 }
 
@@ -394,7 +392,7 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
       group.parent ? { label: 'Move to the top', run: () => onNest(group.id, null) } : null,
       onNewPage && { label: 'New note inside', run: () => onNewPage(group.id) },
       onNewBoard && { label: 'New board inside', run: () => onNewBoard(group.id) },
-      depth < DEPTH - 1 && { label: 'New folder inside', run: () => newFolder(list, group.id) }
+      depth < DEPTH - 1 && { label: 'New folder inside', run: () => newFolderHere(group.id) }
     ] },
     'separator',
     // Its notes go to the Bin with it, as a deleted folder's do in Finder; keeping them is the second choice.

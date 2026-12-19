@@ -23,7 +23,8 @@ export const groups = {
   note: (id: string) => call<string | null>('groups:note', id),
   make: (list: string, name: string, parent: string | null = null, folder = true) => call<string>('groups:make', list, name, parent, folder),
   remove: (id: string) => call<boolean>('groups:delete', id),
-  place: (moves: { id: string; group: string | null; order?: number | null }[]) => call<{ id: string; group: string | null; order: number | null }[]>('groups:place', moves),
+  /** `list`: whose group a note leaves when taken out of every one (`group` null): Writing's, or Gems' ('nugget'). */
+  place: (moves: { id: string; group: string | null; order?: number | null }[], list?: string) => call<{ id: string; group: string | null; order: number | null }[]>('groups:place', moves, list),
   nest: (id: string, parent: string | null) => call<boolean>('groups:nest', id, parent)
 }
 

@@ -23,6 +23,7 @@ import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, gener
 
 import { rollOver } from './held'
 import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, noteTable, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
+import { LOOKUP } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
@@ -714,6 +715,10 @@ const DEFAULTS = {
   sidebarCountsOff: [] as string[],
   // Pinned and Recent switched off (places.tsx, SIDE_GROUPS): none to start, so every book shows both.
   sidebarGroupsOff: [] as string[],
+  // The book's Passages folder (kept-things.ts `passagesFolder`, written there as it is made) and whether Writing shows
+  // it: hidden to start, Writing's menu shows it (the owner, 19 Dec: "make it initially hidden").
+  passagesFolder: null as string | null,
+  showPassages: false,
   // The sidebar's sections under the places, top to bottom, as dragged by their headings.
   sideSections: ['library', 'look', 'pinned', 'recent', 'tags'] as string[],
   // The box's tabs, Recent among them: a note filed away as it was kept is found there (the owner, 7 Dec).
@@ -1981,8 +1986,8 @@ export function registerHaligtree(): void {
       for (const [key, value] of Object.entries(patch))
         db.prepare('insert or replace into settings (key, value) values (?, ?)').run(key, JSON.stringify(value))
     })
-    // Snoozed things shown or hidden: every list looks again.
-    if ('showSnoozed' in patch) changed()
+    // Snoozed things, or the Passages folder, shown or hidden: every list looks again.
+    if ('showSnoozed' in patch || 'showPassages' in patch) changed()
     if (patch.safeMode !== undefined && patch.safeMode !== wasSafe) safeModeTold(patch.safeMode)
     if ('stepAway' in patch || 'quietDesk' in patch || 'quietStart' in patch || 'quietEnd' in patch) stepAwayTold()
     // The focus keys from anywhere are taken only while the timer is on, so turning it on or off takes or frees them.
@@ -2619,7 +2624,8 @@ export function registerHaligtree(): void {
     superseded_by as supersededBy, archived_at as archivedAt, revisions, why, closed_at as closedAt, closed_how as closedHow,
     case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = captures.id) as clues,
     null as goalAt, null as goalFrom, null as beacon, null as goalColor, (select max(created_at) from glosses where item_id = captures.id) as lastLog, null as lineOf,
-    starred_at as starredAt, fields, status = 'open' as unsorted, page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt`
+    starred_at as starredAt, fields, status = 'open' as unsorted, page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt,
+    ${LOOKUP} as lookup`
   // A question's row says its answer (`answer`, kept on it as it was answered) and when it may come back to you: a
   // fortnight after it last did (question:back), or any day if it never has.
   // One kind's list, kept until anything at all is written (a page asks for goals, questions and pages three or four

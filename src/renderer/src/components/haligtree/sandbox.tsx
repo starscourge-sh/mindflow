@@ -339,7 +339,7 @@ export function SandboxHost(): React.JSX.Element | null {
         // Its sidebar, laid out by its owner: the Feed with the writing, and the places they use most switched on.
         // Home above Inbox, as every book and the sidebar's usual order (places.tsx; the user, 20 Nov).
         sidebarShown: ['home', 'inbox', 'day', 'articles', 'questions', 'nuggets', 'feed', 'review', 'today', 'calendar', 'tags', 'goals', 'queue', 'reading', 'sources', 'stats', 'map', 'media', 'discarded', 'powers'],
-        sidebarOrder: ['home', 'inbox', 'day', 'articles', 'questions', 'nuggets', 'feed', 'review', 'today', 'calendar', 'weekpage', 'monthpage', 'lookups', 'goals', 'queue', 'reading', 'tags', 'sources', 'stats', 'map', 'media', 'discarded', 'archived', 'powers'] }
+        sidebarOrder: ['home', 'inbox', 'day', 'articles', 'questions', 'nuggets', 'feed', 'review', 'today', 'calendar', 'weekpage', 'monthpage', 'goals', 'queue', 'reading', 'tags', 'sources', 'stats', 'map', 'media', 'discarded', 'archived', 'powers'] }
       // An editor on the page reads Markdown for the seed; wait for one, five seconds at most.
       for (let waited = 0; !readMarkdown('x') && waited < 5000; waited += 100) await new Promise((wait) => setTimeout(wait, 100))
       try {

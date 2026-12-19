@@ -89,6 +89,9 @@ export function Sign({ type, kind, id, className }: { type: string; kind?: strin
  * where Task does; anything else after them all.
  */
 export function kindRank(kind: string): number {
+  // A passage (a line kept from a note, PDF or web page, kept things 19 Dec) is no kind to pick, but lists name it: after
+  // Terms, before Links, as Gems' kinds are read (Notes, Quotes, Terms, Passages, Links).
+  if (kind === "passage" || kind === "Passages") return kindRank("word") + 0.5
   const at = CAPTURE_TYPES.findIndex((type) => type.id === kind || type.label === kind || type.many === kind || (type.id === "todo" && (kind === "task" || kind === "Tasks")))
   return at < 0 ? CAPTURE_TYPES.length : at
 }

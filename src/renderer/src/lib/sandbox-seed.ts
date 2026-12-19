@@ -2464,24 +2464,28 @@ By the way, I wanted to find out who painted it, and nobody knows. It was given 
   // Begun a month ago, so it sits under the newer pages.
   threadAges.push({ createdAt: at(-34, '21:00'), gemId: shelf })
 
-  // Folders in Writing and Gems, as the sidebar shows them: an icon each, one three deep, one still empty. Made as
-  // folders are made now (folders.ts), never the old folder-shaped groups: those only became folders at the next start,
-  // so a fresh sandbox showed two kinds side by side, the old ones opening inside Writing's list (the owner, 25 Nov).
-  const folder = async (list: 'capture' | 'nugget', name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
-    // Gems keep their own folders, apart from Writing's (folders.ts `settleSides`): Space and Lines from books are the Gems page's.
-    const id = await call<string>('folders:make', name, parent, list === 'nugget' ? 'gems' : 'writing')
+  // Folders in Writing, as the sidebar shows them: an icon each, one three deep, one still empty. Made as folders are
+  // made now (folders.ts), never the old folder-shaped groups: those only became folders at the next start, so a fresh
+  // sandbox showed two kinds side by side, the old ones opening inside Writing's list (the owner, 25 Nov).
+  const folder = async (list: 'capture', name: string, icon: string, ids: string[], parent: string | null = null): Promise<string> => {
+    const id = await call<string>('folders:make', name, parent, 'writing')
     await call('folders:set', id, { icon })
     if (ids.length) await call('folders:file', ids.map((one) => ({ type: list, id: one })), id)
     return id
+  }
+  // Gems' own groups ("Your groups" in its Display): Gems keeps groups, never folders (kept things, 19 Dec).
+  const gemGroup = async (name: string, icon: string, ids: string[]): Promise<void> => {
+    const id = await call<string>('groups:make', 'nugget', name, null, false)
+    await call('groups:set', id, { icon })
+    await call('groups:place', ids.map((one) => ({ id: one, group: id })), 'nugget')
   }
   await folder('capture', 'Films and books', '🎬', [matrix, timeGiven, hermione, shelf])
   const history = await folder('capture', 'History', '🏛️', [rosetta, article])
   const renaissanceFolder = await folder('capture', 'Renaissance', '🎨', [florence, ceiling], history)
   await folder('capture', 'Leonardo', '📐', [notebooks], renaissanceFolder)
   await folder('capture', 'Trips to write up', '🧳', [])
-  await folder('nugget', 'Space', '🔭', [schwarzschild, lagrange])
-  await folder('nugget', 'Lines from books', '📖', [walden, eyre, emerson, wilde, gandalf, aurelius])
-  await folder('nugget', 'Words worth knowing', '🌧️', [petrichor])
+  await gemGroup('Space', '🔭', [schwarzschild, lagrange])
+  await gemGroup('Lines from books', '📖', [walden, eyre, emerson, wilde, gandalf, aurelius])
 
   // Two words looked up and not answered yet: Lookups holds them until their meaning is in.
   for (const [text, n] of [['Sonder', -3], ['Hiraeth', -12]] as const) await write(await capture({ kind: 'word' }, at(n, '22:10')), text)

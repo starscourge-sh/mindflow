@@ -431,11 +431,11 @@ export function registerFolders(): void {
     if (was) changed()
     return was
   })
-  // How many passages a folder holds at any depth, for the ask before it is deleted (the Passages folder above all:
-  // made again by the next passage kept, kept-things.ts `passagesFolder`).
+  // The passages a folder holds at any depth, for the ask before it is deleted and the Bin they go to with it (the
+  // Passages folder above all: made again by the next passage kept, kept-things.ts `passagesFolder`).
   handle('folders:passages', (id: string) => {
     const inside = subtree(db, id)
-    return (db.prepare(`select count(*) as n from captures where kind = 'passage' and status != 'discarded' and folder_id in (${inside.map(() => '?').join(', ')})`).get(...inside) as { n: number }).n
+    return (db.prepare(`select id from captures where kind = 'passage' and status != 'discarded' and folder_id in (${inside.map(() => '?').join(', ')})`).all(...inside) as { id: string }[]).map((one) => one.id)
   })
   handle('folders:restore', (was: FolderGone) => {
     atomically(() => restoreFolder(db, was))

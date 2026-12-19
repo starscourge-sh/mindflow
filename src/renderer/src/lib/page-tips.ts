@@ -16,7 +16,7 @@ export const HINTS: Record<string, string> = {
   day: '**Write a line a day.** What you catch, finish and review gathers under it.',
   today: `**Type a task the way you would say it.** ${APP_NAME} reads the when in ‘call Mum friday 6pm’.`,
   goals: '**A day you are aiming for, and the road to it.** Log each step as you take it.',
-  nuggets: '**Gems are the notes you chose to keep.** Right-click “Gems” in the sidebar for ready lists, like Overheard.',
+  nuggets: '**Gems are the notes you marked to remember.** Right-click “Gems” in the sidebar for ready lists, like Overheard.',
   queue: '**What you mean to read next, in order.** Drag a note onto “Queue” in the sidebar.',
   reading: '**The books and papers you read.** Right-click a cover for Want to Read, a collection or finished.',
   tags: '**Every #tag has a page.** Give it a colour, or a date to be ready by.',
@@ -39,6 +39,7 @@ export const HINTS: Record<string, string> = {
 export const ALSO: Record<string, string> = {
   stats: `How you have been using ${APP_NAME}, in plain figures`,
   questions: 'What you keep wondering about, each one collecting clues',
+  lookups: 'The terms you marked to remember, with their meanings',
   weekpage: 'This week on one page: what you wrote, did and kept',
   monthpage: 'This month on one page: what you wrote, did and kept',
   yearpage: 'Each month’s story, month by month',

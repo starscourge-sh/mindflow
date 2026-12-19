@@ -27,13 +27,14 @@ import { rowOf } from './row-card'
 import '@/lib/carry-cursor'
 
 /**
- * Whether what is carried is in a folder, from what the lists last read (lib/folders.ts `useFolderOf`): over Writing's
+ * Whether what is carried is in a folder, from what the lists last read (lib/folders.ts `useCaptureFolderOf`): over Writing's
  * top, a gem in no folder was told “Take out of its folder”, and letting go said “Already in no folder” (the owner, 17
  * Dec: "very weird sequence of events"). Not read yet, it counts as in one, as before.
  */
 const inAFolder = (source?: { node: HTMLElement; carried: { open?: string } }): boolean => {
-  const [type, id] = source?.carried.open ? [source.carried.open.slice(0, source.carried.open.indexOf(':')), source.carried.open.slice(source.carried.open.indexOf(':') + 1)] : [source?.node.dataset.type, source?.node.dataset.id]
-  const of = liveNow<Record<string, string>>(type === 'capture' ? 'folders:of:captures' : 'folders:of:nuggets')
+  const [, id] = source?.carried.open ? [source.carried.open.slice(0, source.carried.open.indexOf(':')), source.carried.open.slice(source.carried.open.indexOf(':') + 1)] : [source?.node.dataset.type, source?.node.dataset.id]
+  // Every note (a gem and a question too) lives in captures: one map for all (kept things, 19 Dec).
+  const of = liveNow<Record<string, string>>('folders:of:captures')
   return !of || !id || !!of[id]
 }
 
