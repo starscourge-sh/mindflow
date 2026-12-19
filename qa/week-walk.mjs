@@ -1326,7 +1326,7 @@ try {
       let last = 0, start = 0, was = null, seen = null
       // Said, not judged: each frame over 30 ms and what held it (Chromium's long-animation-frame: the scripts by name,
       // and the style and layout after them), so a held frame names its cause in the log.
-      const held = []
+      const held = [], slow = []
       const frames = new PerformanceObserver((list) => { for (const one of list.getEntries()) if (one.duration > 30) held.push({ ms: Math.round(one.duration), styleLayout: one.styleAndLayoutStart ? Math.round(one.startTime + one.duration - one.styleAndLayoutStart) : null, scripts: (one.scripts ?? []).map((run) => `${run.invoker || run.invokerType} ${Math.round(run.duration)}ms ${run.sourceFunctionName || ''}@${(run.sourceURL || '').split('/').pop()}`) }) })
       try { frames.observe({ type: 'long-animation-frame', buffered: false }) } catch {}
       const tick = (now) => {
@@ -1338,10 +1338,13 @@ try {
         const moving = (value) => value !== null && value > 0.02 && value < 0.98
         if (seen === null && moving(fade)) seen = Math.round(now - start)
         if (last && (moving(fade) || moving(was))) gaps.push(now - last)
+        // Each slow frame said with when it fell and what stage the move was at: the room fading out, gone with the words
+        // fading in on the page, or the room coming in.
+        if (last && (moving(fade) || moving(was)) && now - last > 20) slow.push({ ms: Math.round(now - last), at: Math.round(now - start), leaving: !!document.querySelector('[data-room-leaving]'), back: document.documentElement.hasAttribute('data-room-out'), room: !!document.querySelector('[data-room]'), fade: Math.round(fade * 100) / 100 })
         last = now
         was = fade
         if (now - start < 700) requestAnimationFrame(tick)
-        else (frames.disconnect(), done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]'), writing: document.documentElement.hasAttribute('data-day-writing'), held }))
+        else (frames.disconnect(), done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]'), writing: document.documentElement.hasAttribute('data-day-writing'), held, slow }))
       }
       const go = () => (start = performance.now(), requestAnimationFrame(tick))
       if (kind !== 'writing') return void addEventListener(kind, go, { capture: true, once: true })

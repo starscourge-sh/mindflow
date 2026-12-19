@@ -56,28 +56,38 @@ export function useWritingRoom(editor: Editor | null): { on: boolean; way: RoomW
   const [leaving, setLeaving] = useState(false)
   const going = useRef(0)
   const back = useRef(0)
-  useEffect(() => () => clearTimeout(going.current), [])
+  // The frames between Esc and the fade's start (close, below): the page drawn again under the room first.
+  const rising = useRef(0)
+  useEffect(() => () => (clearTimeout(going.current), cancelAnimationFrame(rising.current)), [])
   // The focus band, if chosen: in the room only.
   const focus = useFocus()
   useFocusBand(editor, on && !leaving)
   const open = (how: RoomWay): void => {
-    if (on && !leaving) return
+    if (on && !leaving && !rising.current) return
     clearTimeout(going.current)
+    cancelAnimationFrame(rising.current)
+    rising.current = 0
     setLeaving(false)
     setWay(how)
     setOn(true)
     chime('open')
   }
   const close = (): void => {
-    if (!on || leaving) return
+    if (!on || leaving || rising.current) return
     chime('fold')
     // The page under it drawn again, and open again, before the room fades off it: one look at the window, not two.
     document.querySelectorAll<HTMLElement>('[data-room-shut]').forEach((one) => ((one.inert = false), one.removeAttribute('data-room-shut')))
     if (still()) return setOn(false)
-    setLeaving(true)
-    going.current = window.setTimeout(() => (setOn(false), setLeaving(false)), LEAVE)
+    // And drawn in a frame of its own, the room still whole over it, before the fade starts: laid out in the fade's first
+    // frame, the whole window held that frame 35 ms at 1890 by 1050 (week-walk, 19 Dec), as going in once did until
+    // what the room covers was shut only once it had faded in (the layout effect, below).
+    rising.current = requestAnimationFrame(() => (rising.current = requestAnimationFrame(() => {
+      rising.current = 0
+      setLeaving(true)
+      going.current = window.setTimeout(() => (setOn(false), setLeaving(false)), LEAVE)
+    })))
   }
-  const toggle = (): void => (on && !leaving ? close() : open('write'))
+  const toggle = (): void => (on && !leaving && !rising.current ? close() : open('write'))
   // Spoken words ended (Done, Esc, or the Mac stopped listening): the room goes, the words in place on the page.
   const speaking = useTalkingInRoom()
   const spoke = useRef(false)
