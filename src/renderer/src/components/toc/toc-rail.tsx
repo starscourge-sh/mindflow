@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 /**
  * The contents as a rail (the one look; the owner, 9 Dec, after uiarc's table of contents:
@@ -106,8 +107,10 @@ export function TocRail({ entries, active, keyed, activeRef, onGo, rowId, head, 
       // rows it was never on (the owner, 9 Dec: "feeling janky").
       setDrawn((was) => (was.path === path && was.lit === length && was.height === height && was.dot?.[0] === dot?.[0] && was.dot?.[1] === dot?.[1] ? was : { path, lit: length, dot, height, jump: was.path !== path }))
     }
-    read()
-    const watch = new ResizeObserver(read)
+    // Read in the size watcher's own time, after layout, drawn before the paint (flushSync): a watcher reports once as it
+    // is set, so a new note's rows are read in the frame they first stand. Read here as the rail was laid down, it forced a
+    // layout of the window in the middle of the note's opening (19 Dec profile, a note opened as another left the Inbox).
+    const watch = new ResizeObserver(() => flushSync(read))
     for (const row of rows) watch.observe(row)
     return () => watch.disconnect()
   }, [entries, lit, spread])
