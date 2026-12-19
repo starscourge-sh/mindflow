@@ -1012,6 +1012,32 @@ try {
       if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
       check(`archive walk: ${thing.name} is in the Archive`, there, `“${thing.words}”, searched: ${searched}`)
     }
+    // An archived note is put away (the owner, 19 Dec: "why am i getting such options on an archived item?", "align the
+    // 'bring backs'"). Found by its words, the page hangs under its folder, and the folder's “Bring back” and the page's
+    // end at one right edge, whatever the tree indents. Opened beside the list, its “…” offers its way back and the Bin,
+    // never what is made of or done to a kept note; its place chip offers those two alone.
+    const kept = things[2]
+    const found = await search('archived')
+    if (found) { await h.keyboard.press('Meta+a'); await h.keyboard.type(kept.words, { delay: 15 }); await wait(1000) }
+    const edges = await h.evaluate((id) => {
+      const row = document.querySelector(`[data-page="archived"] [data-archive-row][data-id="${id}"]`)
+      const right = (el) => el?.getBoundingClientRect().right ?? null
+      return { folder: right(row?.closest('[data-archive-section]')?.querySelector(':scope > div [data-archive-back]')), page: right(row?.querySelector('[data-archive-back]')) }
+    }, kept.id)
+    check('archive walk: the folder\'s “Bring back” and the page\'s under it end at one right edge', edges.folder !== null && edges.page !== null && Math.abs(edges.folder - edges.page) <= 1, JSON.stringify(edges))
+    await h.locator(`[data-page="archived"] [data-archive-row][data-id="${kept.id}"]`).first().click(); await wait(1200)
+    const lines = async () => (await h.locator('[role="menu"] [role="menuitem"]').allInnerTexts()).map((one) => one.split('\n')[0].trim())
+    const opened = h.locator(`[data-open="${kept.id}"]`).first()
+    await opened.locator('button[aria-label="More"]').first().click(); await wait(500)
+    const dots = await lines()
+    await h.keyboard.press('Escape'); await wait(300)
+    check('archive walk: the archived page\'s “…” offers “Bring back” and the Bin, and nothing meant for a kept note',
+      dots.includes('Bring back') && dots.includes('Move to the Bin') && !dots.some((one) => ['A gem', 'A task', 'Add to Favorites', 'Lock this note', 'Duplicate', 'Version history', 'Date it…', 'Hide until…'].includes(one)), dots.join(' | '))
+    await opened.locator('[data-place-chip]').first().click(); await wait(500)
+    const chip = await lines()
+    await h.keyboard.press('Escape'); await wait(300)
+    check('archive walk: its place chip offers “Bring back” and the Bin alone', chip.length === 2 && chip.includes('Bring back') && chip.includes('Move to the Bin'), chip.join(' | '))
+    if (found) { await search('archived'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
     reached.add('archive:every-list')
   })
 

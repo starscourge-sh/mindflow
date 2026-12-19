@@ -75,7 +75,7 @@ import BookIcon from '@/components/ui/book-icon'
 import TrashIcon from '@/components/ui/trash-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, TopicName, WritingSpent } from './note-extras'
 import { ListSearch, NoteRail, PaneButtons, matches } from './note-list'
-import { archive, changeKind, notes, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook } from '@/lib/books'
 import { useCaptureFolderOf, useFolders } from '@/lib/folders'
@@ -1109,8 +1109,8 @@ export function PageTitle({ meta, titled, titling, board = false, onLeave }: { m
 }
 
 /** A capture's head, wherever its page is drawn (the Inbox, a window of its own, over the page): a word's entry, a source. */
-export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word' | 'inbox'> => ({
-  inbox: meta.status === 'open',
+export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word' | 'stage'> => ({
+  stage: stageOf(meta),
   source: { who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') },
   word: meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, fieldOf(meta.fields, 'definition')), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined
 })
@@ -1249,14 +1249,16 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
  * opens the same ways out its details list under “Where it goes” (one list, capture-list.tsx), Writing's folders
  * beside “Write it out”. One that has left the Inbox says where it went, with the way back.
  */
-export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'>; onBack?: (id: string) => void }): React.JSX.Element {
+export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label'>>; onBack?: (id: string) => void }): React.JSX.Element {
   const folders = useGroups('writing')
   // Kept in a folder: the chip names it, read live, so a note open in its own tab or window says where it went at once.
   const allFolders = useFolders()
   const folderOf = useCaptureFolderOf()[capture.id]
   const keptIn = folderOf ? allFolders.find((one) => one.id === folderOf) : undefined
-  const inInbox = capture.status === 'open' && !keptIn
-  const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
+  // Archived, it is in the Archive whatever it was before: the chip says so, and offers only its way back and the Bin.
+  const archived = !!capture.archivedAt && capture.status !== 'discarded'
+  const inInbox = capture.status === 'open' && !keptIn && !archived
+  const Status = archived ? Archive : STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
   // Each line its name alone, as its menus have it (capture-list.tsx `captureMenu`).
   const ways = captureWays(capture, { onBack, folders }).map(({ hint: _, ...way }) => way)
   // What it can become, a rule, then the ways to be done with it; the menu puts the Bin last itself.
@@ -1264,9 +1266,9 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
   return (
     <>
       <PlaceChip
-        label={keptIn ? keptIn.name : inInbox ? 'Inbox' : statusSaid(capture.status, capture.keptIn)}
+        label={archived ? 'Archive' : keptIn ? keptIn.name : inInbox ? 'Inbox' : statusSaid(capture.status, capture.keptIn)}
         // The Inbox's own mark and colour, as the sidebar draws its row; a folder's, as the sidebar draws it.
-        icon={keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${INBOX.tint})` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
+        icon={archived ? <Status aria-hidden className="size-3.5 shrink-0" /> : keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${INBOX.tint})` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
         tip={inInbox ? 'Where it goes' : 'Where it went'}
         items={[{ heading: inInbox ? 'Where it goes' : 'Where it went' }, ...(done > 0 ? [...ways.slice(0, done), 'separator' as const, ...ways.slice(done)] : ways)]} />
     </>
@@ -1317,7 +1319,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
   }, [capture.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Its ways out, from the one list every surface draws them from (capture-list.tsx).
   const ways = captureWays(capture, { onBack })
-  const inInbox = capture.status === 'open'
+  const inInbox = capture.status === 'open' && !capture.archivedAt
 
   return (
     <Props className={className} fold={fold}>
@@ -1327,7 +1329,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
       {/* Where it can go, open to see; where it is now is the island's own state, at its heading's end, never a row
           among the things to press. Folded by hand, it stays folded. */}
       <Island compact name="Status" filled title="Where it goes"
-        actions={<span data-where-now className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"><Status aria-hidden className="size-3.5 shrink-0" /><Rolling text={inInbox ? 'In the Inbox' : statusSaid(capture.status, capture.keptIn) || (keptIn ? `In ${keptIn.name}` : 'In a folder')} /></span>}>
+        actions={<span data-where-now className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"><Status aria-hidden className="size-3.5 shrink-0" /><Rolling text={inInbox ? 'In the Inbox' : capture.archivedAt && capture.status !== 'discarded' ? 'In the Archive' : statusSaid(capture.status, capture.keptIn) || (keptIn ? `In ${keptIn.name}` : 'In a folder')} /></span>}>
         {ways.map((way) => (
           <Fragment key={way.id}>
             {/* The same thought caught twice: found by its words, not a number. Before the Bin, which is last. */}

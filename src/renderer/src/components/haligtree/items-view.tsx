@@ -75,7 +75,8 @@ import { NoteSize } from '@/components/count/note-size'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, kindLines, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, kindLines, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { bringBackLine } from '@/lib/archive'
 import { lockedIn } from '@/lib/page-look-keys'
 import { ISLANDS, actsOn, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
@@ -1068,7 +1069,8 @@ const itemMenu = (item: Item): (MenuItem | { label: string; items: RowItem[] })[
   // What it becomes, as its row's “Make it” has it (gemMenu), so the page's group holds more than its kind.
   ...taskLines(1, () => void makeTasks([{ id: item.id, title: item.title, private: !!item.private }])),
   ...(item.tier === 'nugget' ? kindLines('nuggets', item.id, item.kind ?? 'note') : []),
-  { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
+  // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
+  item.archivedAt ? bringBackLine('nuggets', item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('nuggets', [item.id], true) },
   itemExport(item)
 ]
 
@@ -1315,7 +1317,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
       <div data-voice={voiceOf({ type: item.tier, kind: item.kind, attribution: item.attribution, medium: item.medium, label: name })} data-voice-edge className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
         <NoteHeader className="-mt-3 mb-1" left={top} back={back} type={item.tier} table="nuggets" id={item.id} copyKey={noteLinkText(`${item.tier}:${item.id}`, name)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
           onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
-          edited={item.updatedAt} captured={item.createdAt} made="Saved"
+          edited={item.updatedAt} captured={item.createdAt} made="Saved" stage={stageOf({ archivedAt: item.archivedAt })}
           source={{ who: item.attribution, where: item.medium, year: fieldOf(item.fields, 'year') }}
           pinned={!!item.pinnedAt} onPin={() => pin('nuggets', item.id, !item.pinnedAt)}
           board={board} details={!boardShown} tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={ready} body={item.body} />}

@@ -25,6 +25,7 @@ import { isFolder, type NoteGroup } from '@/lib/groups'
 import { GroupIcon, type Folds } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
+import { bringBack, bringBackLine } from '@/lib/archive'
 import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
 import { EyeOff, Quill, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
@@ -211,7 +212,7 @@ const backToInbox = async (id: string): Promise<void> => {
  * task made of it (it stays where it is), the way back, and the Bin. Otherwise out of the Inbox: the way back, and the
  * Bin. `folders`: Writing's folders, offered beside “Write it out” where a menu can open them.
  */
-export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>, { onBack, folders = [] }: {
+export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label'>>, { onBack, folders = [] }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void
   folders?: NoteGroup[]
 } = {}): Way[] => {
@@ -221,6 +222,10 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     return { id: status, label: one.label, hint, keys: one.key.toUpperCase(), tint: one.tint, run: () => void exit(capture.id, status, back) }
   }
   const task: Way = { id: 'task', label: 'Make it a task', tint: 'orange', run: () => void makeTask({ capture: capture.id }, undefined, { onUndo: back }) }
+  const bin: Way = { id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }
+  // Archived, it is put away: it is brought back first, where it came from, or binned. Nothing is made of it and it is
+  // sent nowhere else from here (the owner, 19 Dec: "why am i getting such options on an archived item?").
+  if (capture.archivedAt && capture.status !== 'discarded') return [bringBackLine('captures', capture.id, capture.label), bin]
   if (capture.status !== 'open') return [
     // Kept in Writing, a note is still yours to make things of: a gem or a task, and it stays where it is (one kind of
     // note, 18 Dec: seven notes in a Writing folder said "Nothing to make").
@@ -228,7 +233,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     // A promoted capture stays out: what it became is where it lives now.
     ...(capture.status !== 'promoted' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void backToInbox(capture.id) }] : []),
     // Dealt with, it can still go to the Bin, and comes back from there as it was.
-    ...(capture.status !== 'discarded' ? [{ id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }] : [])
+    ...(capture.status !== 'discarded' ? [bin] : [])
   ]
   // Writing's folders, named as a page's own “Move to folder” names them (items-view.tsx): by name, and two of one
   // name (a "Drafts" in "Notes" and one in "Essays") with the folders they sit in, "Notes / Drafts".
@@ -413,6 +418,17 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // Dec: "the most basic open (via enter) is too obvious to take up space"). Its other ways in stay, under “Elsewhere”.
   // Every line is its name alone: a grey second line under each made the menu twice as tall and said what the name
   // says (the owner, 19 Dec: "why did you make this longer?"). Only a count that leaves some out says which.
+  // Archived, it is put away: its menu brings it back (where it came from) or bins it, and opens or copies it to read it.
+  // What is made of a kept note, its marks, its dates, its folder and its copies wait until it is back (the owner, 19 Dec:
+  // "why am i getting such options on an archived item?"). The note's “…”, its place chip and ⌘K offer the same.
+  if (all.every((each) => !!each.archivedAt && each.status !== 'discarded')) return plain([
+    ...(also?.rows ?? []),
+    { island: 'Where it went', rows: one ? by('back') : [{ id: 'back', label: `Bring back ${num(n)}`, run: then(() => bringBack(ids.map((id) => ({ kind: 'thing' as const, table: 'captures' as const, id })), `${num(n)} things, each where it came from`)) }] },
+    { island: 'Elsewhere', rows: one ? openItems('capture', capture.id, true) : [] },
+    { island: ISLANDS.share, rows: [one && copyLinkItem(capture.id, capture.label)] },
+    ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : []),
+    ...bin
+  ])
   if (unsettled) return plain([
     ...(also?.rows ?? []),
     !one && mixed.length > 1 && { heading: mixed.join(', ') },

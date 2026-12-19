@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button'
 import { stepTap } from '@/lib/haptics'
 import { chime, step, type Cue } from '@/lib/sound'
 import { tintFor } from '@/lib/pictures'
-import { notes, readFront, setNoteLock, useSmallPicture, useThumb, type GraphNode, type MapEdge, type NoteTable, type Version } from '@/lib/notes'
+import { notes, readFront, setNoteLock, useSmallPicture, useThumb, type GraphNode, type MapEdge, type NoteStage, type NoteTable, type Version } from '@/lib/notes'
 import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
@@ -658,10 +658,12 @@ export const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md
  * right, quietly, when it last changed (a click goes back through its
  * versions), and everything else behind the dots. `looking` takes the right side while an older text is shown.
  */
-export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, inbox = false, className = '', ...versions }: {
-  /** In the Inbox still, not settled: its “…” offers only what it is and where it goes, as its row's menu does
-   *  (capture-list.tsx `captureMenu`), never Favorites, the lock, a date or Export, which are for kept notes. */
-  inbox?: boolean
+export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, stage = 'kept', className = '', ...versions }: {
+  /** Where the note is in its life (lib/notes.ts `stageOf`), as its row's menu reads it (capture-list.tsx `captureMenu`).
+   *  In the Inbox, not settled: its “…” offers only what it is and where it goes, never Favorites, the lock, a date or
+   *  Export, which are for kept notes. Put away (archived): only its way back, the Bin, and opening, reading and looking
+   *  at it, and its link; nothing is made of it, marked, dated, laid out or copied until it is back. */
+  stage?: NoteStage
   /** Where its words came from, for “Source in the margin” (page-looks.tsx). */
   source?: { who?: string | null; where?: string | null; year?: string | null }
   /** A kept word as a dictionary prints it, for “Dictionary entry” (page-looks.tsx). */
@@ -694,6 +696,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   details?: boolean
   className?: string
 } & Parameters<typeof Versions>[0]): React.JSX.Element {
+  const inbox = stage === 'inbox'
+  const away = stage === 'away'
   const at = edited && edited > captured ? edited : captured
   const old = age(at)
   const verb = edited && edited > captured ? 'Edited' : made
@@ -711,8 +715,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // Read only until unlocked (“Lock this note”), kept with the note: its sign beside “More”, its line under Edit.
   const locked = useNoteLocked(ownTable, String(versions.id))
   const lockTo = (on: boolean): void => void (ownTable && setNoteLock(ownTable, String(versions.id), on))
-  const dating = ownTable ? [...(inbox ? [] : [{ label: 'Date it…', run: () => void dateIt(ownTable, String(versions.id)) }]), ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
-  const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
+  const dating = ownTable ? [...(inbox || away ? [] : [{ label: 'Date it…', run: () => void dateIt(ownTable, String(versions.id)) }]), ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
+  const all = (fits([...(show && !away ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
     'Quiet room': 'The page alone, full screen, to write',
@@ -737,26 +741,29 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
   const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a (task|note|quote|term)|Start a note in Writing)$/
-  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
+  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
   const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
   // Where it sits in its list (the owner, 28 Nov: "where is the currently opened note in the list?"), first of its ways in.
-  const finds = named((label) => /^Show in (list|Files)$/.test(label))
+  // Put away, a note keeps only its way back, the Bin, and the ways to open, read and look at it (`stage`): `kept` empties
+  // every other group, so no line meant for a kept note is drawn, whichever list gave it.
+  const kept = <T,>(lines: T[]): T[] => (away ? [] : lines)
+  const finds = kept(named((label) => /^Show in (list|Files)$/.test(label)))
   const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
   const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
   // An Inbox note's queue and other book are where it goes, as its row's menu has them; a kept note reads its queue under Read.
-  const queue = inbox ? [] : named((label) => label === 'Reading queue')
-  const ends = named((label) => ENDS.test(label))
-  const makes = named((label) => MAKE.test(label))
-  const wheres = named((label) => WHERE.test(label) || (inbox && (label === 'Reading queue' || /^Move .*book/.test(label))))
-  const marks = named((label) => MARK.test(label))
-  const changes = named((label) => CHANGE.test(label))
-  const exported = named((label) => label === 'Export')
-  const books = inbox ? [] : named((label) => /^Move .*book/.test(label))
+  const queue = inbox ? [] : kept(named((label) => label === 'Reading queue'))
+  const ends = kept(named((label) => ENDS.test(label)))
+  const makes = kept(named((label) => MAKE.test(label)))
+  const wheres = away ? named((label) => label === 'Bring back') : named((label) => WHERE.test(label) || (inbox && (label === 'Reading queue' || /^Move .*book/.test(label))))
+  const marks = kept(named((label) => MARK.test(label)))
+  const changes = kept(named((label) => CHANGE.test(label)))
+  const exported = kept(named((label) => label === 'Export'))
+  const books = inbox ? [] : kept(named((label) => /^Move .*book/.test(label)))
   const binned = given.filter((item) => 'run' in item && item.danger)
   const placed = new Set([...finds, ...ends, ...makes, ...wheres, ...marks, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
-  const rest = given.filter((item) => !placed.has(item.label))
+  const rest = kept(given.filter((item) => !placed.has(item.label)))
   const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
@@ -916,16 +923,16 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 // Under “Make it”, each says only what it becomes (“Make it a task” reads “A task”), as the row's menu has it.
                 island(ISLANDS.make, true, makes.map((one) => entry(madeLine(one)))),
                 // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
-                island(wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
+                island(away || wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
                 island(ISLANDS.mark, true, [
-                  // Never in the Inbox: Favorites and the lock are for kept notes (its row's menu says why).
-                  onPin && !inbox && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
+                  // Only on a kept note: Favorites and the lock are never offered in the Inbox or on a note put away.
+                  onPin && stage === 'kept' && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
                   ...marks.map((one) => entry(one)),
-                  ownTable && !inbox && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
+                  ownTable && stage === 'kept' && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
                 ])
                 ], [])}
                 {/* How the page is laid out, with the ways to open and look at it: after what is done with the note. */}
-                {ownTable && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
+                {ownTable && !away && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
                 {grouped([
                 island('Open and look', false, [
                   ...finds.map((one) => entry(one)),
@@ -936,14 +943,15 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   nest('Look', lookLines, lookExtra)
                 ]),
                 island(ISLANDS.own, false, rest.map((one) => entry(one))),
-                island('Edit', true, [
+                island('Edit', true, away ? [] : [
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),
                   /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
                   type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
                 ]),
                 // Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin.
-                island(ISLANDS.share, true, inbox ? [] : [
+                // Put away, only its link, to point to it from a note.
+                island(ISLANDS.share, true, inbox ? [] : away ? [copyLine && line(copyLine)] : [
                   ...(exported.length
                     ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items), 'separator', ...files])) : entry(one)))
                     : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),

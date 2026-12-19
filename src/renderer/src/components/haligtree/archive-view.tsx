@@ -272,9 +272,12 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       { label: one ? 'Move to the Bin' : `Move ${num(countOf(on))} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }
     ]
   }
-  // "Bring back", shown on the row under the pointer or the keys, left of a folder row's own "…" (FolderRow).
-  const backButton = (keys: string[], right = 'right-2'): React.JSX.Element => (
-    <span className={cn('absolute top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity duration-80 group-hover/arch:opacity-100 group-focus-within/arch:opacity-100', right)}>
+  // "Bring back", shown on the row under the pointer or the keys, left of a folder row's own "…" (FolderRow). One column
+  // for the whole list, whatever a row's depth: every row's ends where the folder rows' does, never further right on the
+  // rows the tree indents (the owner, 19 Dec: "align the 'bring backs'"). The tree indents on the left only, so one right
+  // edge lines them all up.
+  const backButton = (keys: string[]): React.JSX.Element => (
+    <span className="absolute top-1/2 right-8 flex -translate-y-1/2 items-center opacity-0 transition-opacity duration-80 group-hover/arch:opacity-100 group-focus-within/arch:opacity-100">
       <Tip label="Back where it came from">
         <Button size="sm" variant="ghost" data-archive-back className="h-7 cursor-pointer gap-1.5 px-2.5 hover:bg-accent"
           onClick={(event) => (event.stopPropagation(), back(keys))}><ArchiveRestore className="size-3.5" /> Bring back</Button>
@@ -309,7 +312,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
         // Pointed at, its words end short of "Bring back", never under it (a narrow list beside the open one).
         // Beside the open one the list is narrow: its rows keep their names whole and leave "Bring back" to the open one's
         // head and the row's menu, as the Bin leaves Restore (bin-view.tsx `narrow`); there "Floren… Bring back" (R1, 13 Dec).
-        className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
+        className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-40 [&:focus-within_button[data-row]]:pr-40', lit(key, index))}>
         <EntryRow entry={entry} open={one.id === openId} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
         {!opened && backButton([key])}
       </div>
@@ -335,7 +338,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     return (
       <div key={key} data-archive-person={one.name} data-field={one.field} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
-        className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-32 [&:focus-within_button[data-row]]:pr-32', lit(key, index))}>
+        className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-40 [&:focus-within_button[data-row]]:pr-40', lit(key, index))}>
         <EntryRow entry={entry} open={false} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
         {!opened && backButton([key])}
       </div>
@@ -372,7 +375,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
             picked={isChosen(group.key)} onPick={group.kind === 'loose' ? undefined : (event) => (setCursor(index), picking.click(event, group.key))}
             kind={{ set: () => Promise.resolve(), menu: () => menuFor(group.key, own), held, add: null, tile,
               marks: { 'data-folder-open': group.key, 'data-archive-group': group.kind, 'data-name': group.name } }} />
-          {group.kind !== 'loose' && !opened && backButton([group.key], 'right-8')}
+          {group.kind !== 'loose' && !opened && backButton([group.key])}
         </div>
         {open && holds && (
           <div data-no-twig="" data-folder-step="">

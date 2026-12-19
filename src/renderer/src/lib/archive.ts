@@ -2,6 +2,7 @@ import { call } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { toast } from '@/components/haligtree/ui'
 import { num } from '../../../main/dates'
+import { quoted } from '../../../main/clip'
 import type { ArchiveList, Item, Was } from '../../../main/archive'
 
 export type { ArchiveFolder, ArchiveList, ArchivePerson, Item, Thing, Was } from '../../../main/archive'
@@ -25,3 +26,11 @@ export async function bringBack(items: Item[], said: string): Promise<void> {
   chime('unshelve')
   toast(`Brought back: ${said}`, () => void call('archive:restore', was).then(() => chime('shelve')))
 }
+
+/**
+ * “Bring back”, on an archived note's every menu (its “…”, its place chip, its details, ⌘K): what the Archive's own
+ * button does, back where it came from, its folder with it. An archived note is put away: this and the Bin are what it
+ * is offered, with reading it (the owner, 19 Dec: "why am i getting such options on an archived item?").
+ */
+export const bringBackLine = (table: 'captures' | 'nuggets', id: string, title?: string): { id: string; label: string; hint: string; run: () => void } =>
+  ({ id: 'back', label: 'Bring back', hint: 'Back where it came from', run: () => void bringBack([{ kind: 'thing', table, id }], title?.trim() ? quoted(title, 48) : 'this note') })

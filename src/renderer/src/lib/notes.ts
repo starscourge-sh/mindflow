@@ -17,6 +17,7 @@ import { canSplit, frontPane, usePane } from '@/lib/split'
 import { makeQuestions, questionsFit } from '@/components/haligtree/note-questions'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
+import { bringBackLine } from '@/lib/archive'
 import { useMade } from '@/lib/decoded'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
 
@@ -190,6 +191,17 @@ export function useOwnOrder(list: string): {
   }
   return { order, compare, move }
 }
+
+// --- where a note is in its life, which decides what its menus offer
+
+/**
+ * A note's stage, which every menu of it reads to offer only what fits (the owner, 19 Dec: "inbox items should not get
+ * the options meant for permanent notes", "why am i getting such options on an archived item?"): unsorted in the Inbox
+ * (what it is, where it goes); kept (everything); put away, archived or in the Bin (brought back, binned, read).
+ */
+export type NoteStage = 'inbox' | 'kept' | 'away'
+export const stageOf = ({ status, archivedAt }: { status?: string | null; archivedAt?: string | null }): NoteStage =>
+  archivedAt || status === 'discarded' ? 'away' : status === 'open' ? 'inbox' : 'kept'
 
 // --- the note open now, for ⌘K to act on
 
@@ -413,13 +425,27 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
   // A capture's ways out, every one, from the list its details and its right-click menu draw from (capture-list.tsx),
   // each with its key: for the capture open now, or with none open the one the keys are on in the Inbox; with
   // several picked, the selection's, taken by the list that holds them as its own keys take them.
-  const lit = note?.type === 'capture' ? { id: note.id, kind: note.kind, status: note.status ?? 'open' } : note ? null : picked.lit
+  // Put away (archived), the note open now is offered its way back, the Bin and reading it, as its “…” offers (`stageOf`).
+  const stage = note && stageOf({ status: note.type === 'capture' ? note.status ?? 'open' : null, archivedAt: note.archived ? 'archived' : null })
+  const lit = note?.type === 'capture' ? (stage === 'away' ? null : { id: note.id, kind: note.kind, status: note.status ?? 'open' }) : note ? null : picked.lit
   const ways: Action[] = picked.inbox.length > 1
     ? selectionWays(picked.inbox).map((way) => ({ label: way.label, hint: 'Every selected capture still in the Inbox', keys: way.keys, cue: null, own: true, run: () => void window.dispatchEvent(new CustomEvent('haligtree:exit-picked', { detail: way.id })) }))
     : lit ? captureWays(lit)
       .map((way) => ({ label: way.label, hint: way.hint ?? (note ? 'This note' : 'The highlighted capture'), keys: way.keys, cue: null, own: true, run: way.run }))
     : []
   if (!note) return [...page, ...ways, ...read, width, all]
+  if (stage === 'away') return [
+    ...page,
+    ...([
+      { ...bringBackLine(note.table, note.id), cue: null },
+      { label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id, status: note.status }]) },
+      windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
+      ...read,
+      { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) }
+    ] as (Action | false)[]).filter((one): one is Action => !!one).map((one) => ({ ...one, own: true })),
+    width,
+    all
+  ]
   // A capture still in the Inbox is not settled: ⌘K offers it what its menus do, never the lock, a window of its own or
   // its files sent out, which are for kept notes (the owner, 19 Dec). A lock it already carries can still come off.
   const kept = !(note.type === 'capture' && (note.status ?? 'open') === 'open')

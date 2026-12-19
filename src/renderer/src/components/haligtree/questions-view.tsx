@@ -18,7 +18,8 @@ import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
 import { unloaded, useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
-import { archive, lockMany, privateMany, saveAttachments, useOpenNote } from '@/lib/notes'
+import { archive, lockMany, privateMany, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
+import { bringBackLine } from '@/lib/archive'
 import { lockedIn } from '@/lib/page-look-keys'
 import { ISLANDS, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { makeTasks } from '@/lib/tasks'
@@ -498,7 +499,8 @@ export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
   'separator',
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-  { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('nuggets', [item.id], !item.archivedAt) },
+  // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
+  item.archivedAt ? bringBackLine('nuggets', item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('nuggets', [item.id], true) },
   'separator',
   copyLinkItem(`question:${item.id}`, item.title),
   { label: 'Copy the question', run: () => copy(item.title) }
@@ -538,7 +540,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
         <NoteHeader className="-mt-3 mb-1" left={top} back={back} type={item.tier} table="nuggets" id={item.id} copyKey={noteLinkText(`question:${item.id}`, item.title)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
           onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
           size={past ? undefined : <NoteSize editor={editor} body={item.body} />}
-          edited={item.updatedAt} captured={item.createdAt} made="Asked" menu={[...ends, 'separator', ...questionMenu(item, inView), 'separator', binItem([{ type: 'question', id: item.id }])]} />
+          edited={item.updatedAt} captured={item.createdAt} made="Asked" stage={stageOf({ archivedAt: item.archivedAt })} menu={[...ends, 'separator', ...questionMenu(item, inView), 'separator', binItem([{ type: 'question', id: item.id }])]} />
         {/* The question itself, as a page's title: in the words' own column (main.css), so it starts where they start. */}
         <div data-question-head className="note-column mb-2 shrink-0">
           <PlainField
