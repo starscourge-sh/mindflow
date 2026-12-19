@@ -887,8 +887,14 @@ html[data-overhang] [data-ctrl-tab-hint][data-shown] {
 }
 /* While one is chosen its name is what the bar says, as Spotlight's word does: the empty line's prompt steps aside;
    with words in the bar, the name does not show over them. */
-html[data-overhang][data-control-named] .app-container[data-pill] .ProseMirror p.is-editor-empty::before {
+html[data-overhang][data-control-named] .app-container[data-pill] .ProseMirror p.is-editor-empty::before,
+html[data-overhang][data-control-named] .app-container[data-pill] [data-box-tip] {
   opacity: 0;
+}
+/* The one-line pill keeps a tip to its one line, as it keeps its hint (paragraph-node.scss). */
+.app-container[data-pill] [data-box-tip] {
+  height: 1lh;
+  overflow: hidden;
 }
 html[data-overhang][data-pill-words] [data-control-name] {
   opacity: 0;

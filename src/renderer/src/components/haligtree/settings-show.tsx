@@ -16,7 +16,8 @@ import { Ring, SHADOW, SOLID } from './focus-pill'
 import { drawingFor } from './grain'
 import { Chips } from './display'
 import { Button } from '@/components/ui/button'
-import { Kbd, Tip, refuse, toast } from './ui'
+import { Kbd, Tip, Typed, refuse, toast } from './ui'
+import { BOX_TIPS, quietLine } from './box-tips'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
 import { Swatch as ColourSwatch } from './row-menu'
 import { LOOKS, pickLook, type Look } from './place-homes'
@@ -898,6 +899,14 @@ const TwoScreens = ({ on }: { on: 'left' | 'right' }): React.JSX.Element => (
     ))}
   </span>
 )
+/** The empty box's words, as the box draws them: a tip typing in, or its one quiet line (box-tips.tsx). */
+const EmptyBox = ({ children }: { children: ReactNode }): React.JSX.Element => (
+  <span className="w-full px-3 text-left text-[0.6875rem] leading-snug text-(--placeholder-color)">{children}</span>
+)
+export const boxHintChoices = [
+  { id: 'tips', label: 'A tip each time', show: <EmptyBox><Typed text={BOX_TIPS[0]} /></EmptyBox> },
+  { id: 'quiet', label: 'Quiet', show: <EmptyBox>{quietLine(false)}</EmptyBox> }
+]
 export const boxScreenChoices = [
   { id: 'pointer', label: 'Where the pointer is', show: <TwoScreens on="right" /> },
   { id: 'same', label: 'Where it was', show: <TwoScreens on="left" /> }

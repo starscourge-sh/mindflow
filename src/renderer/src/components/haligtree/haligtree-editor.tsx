@@ -1044,6 +1044,8 @@ function Surface({
   // are the editor's own, read from it where they are drawn below: never one element shared by every editor made here.
   const hasStrip = useLatest(!!belowTitle)
   const bodyHintRef = useLatest(bodyHint)
+  // Read as it is drawn, so a box whose empty line changes (box-tips.tsx: a tip, or its quiet line) says the one asked now.
+  const placeholderRef = useLatest(placeholder)
   const stripTop = useLatest(stripFirst)
   const propertyLineRef = useLatest(onPropertyLine)
   // A link drawn before its kind is known gains its kind's icon in place of its "@" a moment later,
@@ -2016,7 +2018,7 @@ function Surface({
       // Otherwise the hint is the whole editor's, shown only while it is empty: an empty line between written ones has
       // none (the owner, 8 Dec: a task's "Add a description: …" on the empty line between two link cards, its second
       // line running over the card under it). None is said as an empty attribute, which the hint's rules pass over.
-      Placeholder.configure({ placeholder: ({ editor: one, pos }) => (bodyHintRef.current && hintLineAt(one.state.doc, pos) ? bodyHintRef.current : one.isEmpty ? placeholder : "") }),
+      Placeholder.configure({ placeholder: ({ editor: one, pos }) => (bodyHintRef.current && hintLineAt(one.state.doc, pos) ? bodyHintRef.current : one.isEmpty ? placeholderRef.current : "") }),
       BodyHint.configure({ hint: () => bodyHintRef.current ?? null }),
       // Pasting a YouTube link embeds it; `/` is the deliberate way in.
       // The blocks a journal's box makes, and only those, however they are asked for (extensions/only-blocks.ts).

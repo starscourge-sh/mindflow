@@ -373,6 +373,8 @@ const DEFAULTS = {
   // pointer is on, or the one it was last on.
   boxPlace: 'last' as 'last' | 'top' | 'centre',
   boxScreen: 'pointer' as 'pointer' | 'same',
+  // What the empty box says: a tip a time it opens, typed in (box-tips.tsx), or its one quiet line.
+  boxHint: 'tips' as 'tips' | 'quiet',
   // Which of the nine packs they play through.
   soundPack: 'soft' as string,
   // The share of prompt opens that show a hint.

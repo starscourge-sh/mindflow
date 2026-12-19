@@ -62,6 +62,25 @@ const one = (got, cue) => own(got).length === 1 && own(got)[0] === cue
 try {
   await v('settings:set', { sounds: true, hintRate: 0 })
 
+  // 0. The empty box teaches what it reads (the owner, 19 Dec: "i did not know that 'said by' is a short cut to adding
+  // attribution"): each opening types in the next tip, in order; “Quiet” in Settings keeps its one line instead.
+  const emptySays = () => page.evaluate(() => ({
+    tip: document.querySelector('[data-box-tip]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    line: document.querySelector('.tiptap.ProseMirror p.is-editor-empty')?.getAttribute('data-placeholder') ?? ''
+  }))
+  const reopen = async () => { await boxAway(); await boxUp(); await page.waitForSelector(EDITOR, { state: 'visible' }); await page.waitForTimeout(2500) }
+  await reopen()
+  const firstTip = await emptySays()
+  await reopen()
+  const nextTip = await emptySays()
+  check('the empty box types in a tip, and the next opening the next one', !!firstTip.tip && !!nextTip.tip && firstTip.tip !== nextTip.tip && !firstTip.line, JSON.stringify([firstTip, nextTip]))
+  await v('settings:set', { boxHint: 'quiet' })
+  await reopen()
+  const quiet = await emptySays()
+  check('with “Quiet” chosen it says its one line, and no tip', !quiet.tip && /^Write/.test(quiet.line), JSON.stringify(quiet))
+  await v('settings:set', { boxHint: 'tips' })
+  await boxAway()
+
   // 1. The user's case: "test 3" is a task on your list already.
   await v('task:add', 'test 3')
   const had = await capture('test 3')

@@ -1,0 +1,71 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import type { Editor } from '@tiptap/react'
+import { useStill } from '@/lib/motion'
+import { Typed } from './ui'
+
+/**
+ * What the empty quick capture box says. By default a tip, a new one each time the box opens, typed in: the box reads
+ * plain words as commands (lib/box-tokens.ts) and nothing on screen says so (the owner, 19 Dec: "i did not know that
+ * 'said by' is a short cut to adding attribution"). Each line here is something the box really reads today; in this
+ * order, never at random, so every one is seen. "Quiet" in Settings keeps the one line it always had.
+ */
+export const BOX_TIPS = [
+  'Start with + and a question’s name, then a colon, to add a clue to it',
+  'End a quote with - and who said it, to credit them',
+  'Paste a link and it is kept as a link card',
+  'Type > and a folder’s name to keep it there',
+  'dentist friday 3pm becomes a task at that hour',
+  'start 25m email starts a 25 minute timer',
+  '@1y keeps it out of sight until a year from now',
+  '!milestone Exam on 3 Dec marks that day',
+  'Type / for more: pictures, drawings, tables and more'
+] as const
+
+/** The box's one quiet line, the “Quiet” choice (and the small window's shorter one). */
+export const quietLine = (small: boolean): string => (small ? 'Write, or type / for more' : 'Write a thought, a quote, a link… or type / for more')
+
+const KEY = 'box-tip'
+/** The tip shown now: the one after the last shown, kept on this Mac, so the next opening moves on. */
+const shownLast = (): number => Number(localStorage.getItem(KEY) ?? -1)
+const next = (): number => {
+  const at = (shownLast() + 1) % BOX_TIPS.length
+  localStorage.setItem(KEY, String(at))
+  return at
+}
+
+/**
+ * The tip, laid where the empty line's own hint is drawn (its first paragraph, in its type), while the box is empty.
+ * The next one each time the box is shown (window.api.onShown). With the Mac's Reduce motion or Motion off it is
+ * simply there, whole; otherwise it types in through the app's one typed line (`Typed`).
+ */
+export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element | null {
+  const [at, setAt] = useState(() => Math.max(0, shownLast()))
+  useEffect(() => window.api.onShown(() => setAt(next())), [])
+  const still = useStill()
+  const [empty, setEmpty] = useState(true)
+  const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string; lineHeight: string } | null>(null)
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const read = (): void => {
+      setEmpty(editor.isEmpty)
+      const line = editor.view.dom.firstElementChild as HTMLElement | null
+      const room = editor.view.dom.closest('[data-box-words]') as HTMLElement | null
+      if (!line || !room) return setPlace(null)
+      const [a, b] = [line.getBoundingClientRect(), room.getBoundingClientRect()]
+      const style = getComputedStyle(line)
+      setPlace({ top: a.top - b.top, left: a.left - b.left, width: a.width, font: style.font, lineHeight: style.lineHeight })
+    }
+    read()
+    editor.on('update', read)
+    const sized = new ResizeObserver(read)
+    sized.observe(editor.view.dom)
+    return () => (editor.off('update', read), sized.disconnect())
+  }, [editor])
+  if (!empty || !place) return null
+  const tip = BOX_TIPS[at % BOX_TIPS.length]
+  return (
+    <span data-box-tip className="pointer-events-none absolute text-(--placeholder-color)" style={{ top: place.top, left: place.left, width: place.width, font: place.font, lineHeight: place.lineHeight }}>
+      {still ? tip : <Typed text={tip} />}
+    </span>
+  )
+}

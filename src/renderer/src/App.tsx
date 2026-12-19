@@ -55,6 +55,7 @@ import { startQuestion } from './components/haligtree/questions-view'
 import { clueInto } from './components/haligtree/pinned-questions'
 import { logInto } from './components/haligtree/goals-view'
 import { BoxOffers, askedLine } from './components/haligtree/box-offers'
+import { BoxTip, quietLine } from './components/haligtree/box-tips'
 import { RecentPanel } from './components/haligtree/recent-panel'
 import { BOX_TABS, dropOrder, orderItems, useInOrder, useOrder, useShown, type Place } from './components/haligtree/places'
 import { SortableList, SortableRow } from './components/haligtree/sortable'
@@ -3208,6 +3209,11 @@ const CapturePrompt = ({
   const editorNow = useRef<Editor | null>(null)
   editorNow.current = editor
   const [bigPaste] = useState(() => [BigPaste.configure({ onBig: (text) => void keepBigPaste(text, editorNow.current) })])
+  // The empty box's words: a tip typed in each time it opens (box-tips.tsx), or, chosen “Quiet” in Settings, its one line.
+  const tips = (useLive(haligtree.settings, null as Settings | null)?.boxHint ?? 'tips') === 'tips'
+  const placeholder = tips ? '' : quietLine(!!SMALL)
+  // The empty line's hint is read as it is drawn: drawn again when the choice changes under an open box.
+  useEffect(() => void (editor && !editor.isDestroyed && editor.view.dispatch(editor.state.tr)), [placeholder, editor])
   return (
     // mf-faded: the note fades out at its top and bottom edges as it scrolls,
     // the way Raycast Notes reads, instead of being cut by a hard line. No
@@ -3233,7 +3239,7 @@ const CapturePrompt = ({
         extensions={bigPaste}
         backToTop={!pill}
         // A small window's column (368px) wrapped the box's words onto a second line, cut off under each new row.
-        placeholder={SMALL ? 'Write, or type / for more' : 'Write a thought, a quote, a link… or type / for more'}
+        placeholder={placeholder}
         defaultContent={initial}
         tokens={tokens}
         onTokenClick={(token) => token.name === 'tag' && onTag(token.value)}
@@ -3275,6 +3281,7 @@ const CapturePrompt = ({
         foot={(editor) => <SessionFooter editor={editor} note={from ? `capture-${from}` : 'box'} />}
       />
       <LivingCaret editor={editor} />
+      {tips && <BoxTip editor={editor} />}
     </div>
   )
 }
