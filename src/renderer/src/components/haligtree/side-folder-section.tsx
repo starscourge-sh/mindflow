@@ -599,11 +599,16 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
   const unfolded = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
   // A note come to the front opens its folder, and those holding it, so its own row shows, as the sidebar's tree does
   // (WritingFolders). Only the tree did: in the List a note opened from anywhere else showed nowhere (the owner, 16 Dec).
+  // Only as it comes to the front: the note in front moved into a folder (carried there, or by its menu) leaves the
+  // folder as it was, the notice saying where it went (the owner, 19 Dec: "dont expand the folder just because i dropped
+  // an item in it").
+  const noteInNow = useRef(noteIn)
+  noteInNow.current = noteIn
   useEffect(() => {
-    if (!lit || !noteIn) return
-    const way = pathOf(live, noteIn).map((one) => one.id)
+    if (!lit || !noteInNow.current) return
+    const way = pathOf(live, noteInNow.current).map((one) => one.id)
     if (way.some((id) => !PAGE_FOLDS.open.has(id))) PAGE_FOLDS.set(new Set([...PAGE_FOLDS.open, ...way]))
-  }, [lit, noteIn, all.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lit, all.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const moves = useFolderMoves()
   // Searched, only folders with something that matches (or whose own name does) stand, open on it.
   const about = useContext(RoundRowsContext)

@@ -659,7 +659,18 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     // Pinned in the sidebar takes a note the same way (side-menu.tsx).
     let queued: HTMLElement | null = null
     // Rested on a folded folder, it springs open after a moment, as Finder's do, so what is carried can go further in.
+    // Each folder sprung open folds away again once the hand leaves it, and every one still open when the carry ends,
+    // let go in it or not: a drop leaves the sidebar's folders as they were (the owner, 19 Dec: "dont expand the folder
+    // just because i dropped an item in it").
     let spring = 0
+    let sprung: HTMLElement[] = []
+    const foldBack = (keep: HTMLElement | null = null): void => {
+      sprung = sprung.filter((fold) => {
+        if (keep && fold.closest('[data-folder-group]')?.contains(keep)) return true
+        if (fold.isConnected && fold.getAttribute('aria-expanded') === 'true') fold.click()
+        return false
+      })
+    }
     // The sidebar, while something carried rests at its top or bottom edge: it scrolls. The list a row came from stops
     // scrolling by itself once the split has the carry (carry.tsx offWindow), so Favorites could not be reached from far down.
     const SIDE_EDGE = 14
@@ -836,6 +847,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (queued) (delete queued.dataset.queueHot, delete queued.dataset.folderNo)
       queued = null
       window.clearTimeout(spring)
+      foldBack()
       gapped = null
       setCarry({ from: null, width: 0, gap: null })
       unlift()
@@ -870,6 +882,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (queued) (delete queued.dataset.queueHot, delete queued.dataset.folderNo)
       queued = null
       window.clearTimeout(spring)
+      foldBack()
       gapped = null
       setCarry({ from: null, width: 0, gap: null })
       unlift()
@@ -971,7 +984,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (queue !== queued) {
         window.clearTimeout(spring)
         const fold = queue?.dataset.keepDrop && queue.dataset.keepDrop !== 'none' ? queue.parentElement?.querySelector<HTMLElement>(`[data-folder-fold="${CSS.escape(queue.dataset.keepDrop)}"][aria-expanded="false"]`) : null
-        if (fold) spring = window.setTimeout(() => fold.isConnected && fold.click(), SPRING_MS)
+        foldBack(queue)
+        if (fold) spring = window.setTimeout(() => void (fold.isConnected && (fold.click(), sprung.push(fold))), SPRING_MS)
         if (queued) (delete queued.dataset.queueHot, delete queued.dataset.folderNo)
         // A folder of the other list takes no note: it stays unlit, and says why on letting go.
         if (queue && wrongFolder(queue, down?.source.node)) queue.dataset.folderNo = ''

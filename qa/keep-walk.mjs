@@ -223,6 +223,8 @@ try {
       const row = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 200 }); const at = one?.getBoundingClientRect(); return at ? { id: one.dataset.id, x: at.left + 40, y: at.top + at.height / 2 } : null })
       if (!row) return check(`carry ${round}: the Inbox has a row to carry`, false, await said())
       const go = async (x, y, steps, [x0, y0]) => { for (let i = 1; i <= steps; i++) { await h.mouse.move(x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps); await wait(40) } }
+      // The first is the note open in front, picked by a click first: filed away, its folder still stays as it was.
+      if (round === 1) { await h.mouse.click(row.x, row.y); await wait(700) }
       await h.mouse.move(row.x, row.y); await h.mouse.down()
       await go(row.x, row.y + 30, 4, [row.x, row.y]); await wait(150)
       const lifted = await inHand(row.x, row.y + 30)
@@ -242,7 +244,13 @@ try {
       check(`carry ${round}: let go on the folder, the row leaves the Inbox and the notice says where it went`, filed, await said())
       await wait(900)
     }
+    // What hangs open under the folder, counted before and after: a drop leaves it as it was (the owner, 19 Dec: "dont
+    // expand the folder just because i dropped an item in it").
+    const hanging = () => h.evaluate((id) => { const group = document.querySelector(`aside [data-keep-drop="${CSS.escape(id)}"]`)?.closest('[data-folder-group]') ?? document.querySelector(`aside [data-folder-group="${CSS.escape(id)}"]`); return group ? [...group.querySelectorAll('[data-folder-thing], [data-side-thing], [data-drag-open]')].filter((el) => el.getClientRects().length).length : -1 }, folder.id)
+    const before = await hanging()
     await fileOne(1)
+    const after = await hanging()
+    check('a drop leaves the folder as it was: nothing more hangs open under it after (the note filed was the one open in front)', before === -1 || (before === 0 ? after === 0 : after <= before + 1), JSON.stringify({ before, after }))
     await fileOne(2)
     // Over a note hanging open under a folder, the drop is into that folder (the owner, 19 Dec: "why cant i drop in
     // here"): the folder and its rows light as one, the tag names it, and letting go files the row there.
