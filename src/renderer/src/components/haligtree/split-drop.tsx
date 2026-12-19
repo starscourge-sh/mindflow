@@ -563,7 +563,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (quiet || room < fits) faceW.jump(want)
         else animate(faceW, want, { duration: 0.2, ease: EASE })
       }
-      sayIn(overSide && !folded ? document.querySelector<HTMLElement>('aside') : null)
+      // Over the sidebar the words stay said under the row, in the ring and while the paper opens out too: switched beside
+      // it while folded, they jumped from beside the row to under it the moment the paper lay flat (gestures, 19 Dec: the
+      // card's middle 74px in one step).
+      sayIn(overSide ? document.querySelector<HTMLElement>('aside') : null)
       const flat = fromPage && !!place ? 0 : 1
       if (flat !== lieTo) {
         lieTo = flat

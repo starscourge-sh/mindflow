@@ -506,8 +506,10 @@ export async function carryWalk(h, go, check) {
       // carried at its full size, grey, over the rows (the owner, 16 Dec: "what the fuck").
       const card = await h.evaluate(() => {
         const one = [...document.querySelectorAll('[data-carried-card]')].filter((it) => it.getBoundingClientRect().width > 0).at(-1)
-        // The folder's picture as drawn: a row carried as itself holds every look a folder can take, the unchosen ones hidden.
-        const pic = [...(one?.querySelectorAll('img, svg') ?? [])].map((it) => it.getBoundingClientRect()).find((box) => box.width > 0)
+        // The folder's mark as drawn: a picture, a drawing or its emoji (“Renaissance” wears 🎨), the first one shown. A row
+        // carried as itself holds every look a folder can take, the unchosen ones hidden.
+        const marks = [...(one?.querySelectorAll('img, svg, span') ?? [])].filter((it) => it.tagName !== 'SPAN' || (!it.children.length && /\p{Extended_Pictographic}/u.test(it.textContent ?? '')))
+        const pic = marks.map((it) => it.getBoundingClientRect()).find((box) => box.width > 0)
         return one ? { h: Math.round(one.getBoundingClientRect().height), pic: pic ? Math.round(Math.max(pic.width, pic.height)) : 0 } : null
       })
       check('Everyday user: a folder carried is a row-sized card, its folder drawn small (at most 34px)', !!card && card.h <= 64 && card.pic > 0 && card.pic <= 34, JSON.stringify(card))
