@@ -936,10 +936,17 @@ try {
   await h.evaluate((sel) => { document.querySelector(sel).closest('.haligtree-editor-content').scrollTop = 0 }, sel); await wait(500)
   const above = await railAt()
   await h.mouse.move(note.x, note.y)
-  for (let i = 0; i < 4; i++) { await h.mouse.wheel(0, 250); await wait(80) }
+  // Each turn of the wheel read where it went (what was under the pointer, and how far the note had scrolled), so a
+  // turn lost or a scroll still under way is named, not read as the contents not lighting (round 8: 753 of 1,000).
+  const turns = []
+  for (let i = 0; i < 4; i++) {
+    await h.mouse.wheel(0, 250); await wait(80)
+    turns.push(await h.evaluate(([sel, x, y]) => { const at = document.elementFromPoint(x, y); return [Math.round(document.querySelector(sel).closest('.haligtree-editor-content').scrollTop), `${at?.tagName.toLowerCase()}.${String(at?.className?.baseVal ?? at?.className ?? '').split(' ')[0]}`] }, [sel, note.x, note.y]))
+  }
   await wait(600)
   const past = await railAt()
-  check('scrolled from above the first heading to past it, the contents beside the note stay where they are', above.top !== null && !above.lit && past.lit && past.scrolled > 0 && Math.abs(past.top - above.top) <= 1, JSON.stringify({ above, past }))
+  const heading = await h.evaluate((sel) => { const one = [...document.querySelectorAll(`${sel} h2`)].find((el) => el.textContent === 'The red pill'); const box = one?.closest('.haligtree-editor-content'); return one && box ? Math.round(one.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop) : null }, sel)
+  check('scrolled from above the first heading to past it, the contents beside the note stay where they are', above.top !== null && !above.lit && past.lit && past.scrolled > 0 && Math.abs(past.top - above.top) <= 1, JSON.stringify({ above, past, turns, heading }))
 
   // The owner, 13 Dec: "when a line overflows horizontally, the code snippet loses padding", and "what if i want line
   // breaking ? ... make it one of the tool bar tolable options when it applies". Typed as a person would: "/" Code, a
@@ -1045,12 +1052,13 @@ try {
     // frame count alone said only that it blinked.
     const name = (el) => (el ? `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className ?? '').split(' ').slice(0, 2).join('.')}` : 'none')
     const last = { y: null, over: null }
-    const moved = (event) => { last.y = Math.round(event.clientY); last.over = name(event.target) }
+    const main = cue.parentElement?.querySelector('.tiptap.ProseMirror.haligtree-editor')
+    const moved = (event) => { last.y = Math.round(event.clientY); last.x = Math.round(event.clientX); last.over = `${name(event.target)}${event.target === main ? ' (the page)' : ''}`; last.page = Math.round(main?.getBoundingClientRect().left ?? -1) }
     const left = (event) => { if (event.target === cue.parentElement) last.over = `left to ${name(event.relatedTarget)}` }
     document.addEventListener('mousemove', moved, true)
     cue.parentElement?.addEventListener('mouseleave', left)
     const why = (window.__cueWhy = [])
-    const watch = new MutationObserver(() => { if (cue.hidden) why.push({ ...last }) })
+    const watch = new MutationObserver(() => { if (cue.hidden && why.length < 6) why.push({ ...last, off: cue.dataset.off ?? null }) })
     watch.observe(cue, { attributes: true, attributeFilter: ['hidden'] })
     setTimeout(() => { watch.disconnect(); document.removeEventListener('mousemove', moved, true); cue.parentElement?.removeEventListener('mouseleave', left) }, 3000)
   })
@@ -1289,19 +1297,28 @@ try {
       { type: 'table', content: [{ type: 'tableRow', content: [cell('A cell on the left side'), cell('A cell on the right side')] }, { type: 'tableRow', content: [cell('A lower cell on the left'), cell('A lower cell on the right')] }] },
       { type: 'codeBlock', content: [{ type: 'text', text: 'const line = "a line of code, long enough to reach past"' }] }, p(long('A plain line under the code')), p(long('The line the caret starts on'))]
     await setDoc([p('Margin walk'), ...rows])
-    const fold = h.locator(`${sel} h2`, { hasText: 'A heading folded away' }).locator('.mf-fold').first()
-    await h.locator(`${sel} h2`, { hasText: 'A heading folded away' }).first().hover(); await wait(200)
-    await fold.click({ timeout: 3000 }).catch(() => {}); await wait(300)
-    const folded = await h.evaluate((sel) => !!document.querySelector(`${sel} .mf-fold-hidden`), sel)
+    const isFolded = () => h.evaluate((sel) => !!document.querySelector(`${sel} .mf-fold-hidden`), sel)
+    // Folded by its own arrow, as a person folds it, before each walk: every walk starts from the same page.
+    const foldIt = async () => {
+      if (await isFolded()) return
+      await h.locator(`${sel} h2`, { hasText: 'A heading folded away' }).first().hover(); await wait(200)
+      await h.locator(`${sel} h2`, { hasText: 'A heading folded away' }).locator('.mf-fold').first().click({ timeout: 3000 }).catch(() => {}); await wait(300)
+    }
+    await foldIt()
+    const folded = await isFolded()
     const caret = () => h.evaluate((sel) => { const view = document.querySelector(sel).editor.view; const { head, $head } = view.state.selection; return [$head.parent.textContent.slice(0, 18), Math.round(view.coordsAtPos(head, head === $head.start() ? 1 : -1).left)] }, sel)
     const vimOn = (on) => h.evaluate(([sel, on]) => { document.querySelector(sel).editor.commands.setVimMode(on) }, [sel, on])
+    const opened = []
     const walk = async (vim) => {
+      await foldIt()
       const start = await lineOf(long('The line the caret starts on'))
       await h.mouse.click(start.left + 180, start.top + start.height / 2); await wait(250)
       if (vim) { await vimOn(true); await wait(250) }
       const seen = [await caret()]
       for (const key of [...Array(12).fill(vim ? 'k' : 'ArrowUp'), ...Array(12).fill(vim ? 'j' : 'ArrowDown')]) { await h.keyboard.press(key); await wait(90); seen.push(await caret()) }
       if (vim) { await vimOn(false); await wait(200) }
+      // Stepping across a folded heading never opens it: the arrows step over it, and so must k and j.
+      if (!(await isFolded())) opened.push(`${vim ? 'vim' : 'keys'} walk ${opened.length + 1}`)
       return seen
     }
     const bare = { keys: await walk(false), vim: await walk(true) }
@@ -1314,7 +1331,7 @@ try {
       const differ = a.map((one, i) => ({ step: i, without: one, with: b[i] })).filter((one) => one.without[0] !== one.with?.[0] || !(Math.abs(one.without[1] - one.with?.[1]) <= 10))
       const reached = new Set(b.map((one) => one[0])).size
       check(`margin, the power user on keys (${how === 'keys' ? '↑ and ↓' : 'Vim, k and j'}): up a page across a folded heading, a callout, a table, code and a noted line and back down goes line for line as it does with no note, the caret's column within one letter`,
-        folded && b.length === 25 && reached >= 8 && !differ.length, JSON.stringify({ folded, reached, differ: differ.slice(0, 4), withNote: b.map((one) => one.join('@')) }))
+        folded && !opened.length && b.length === 25 && reached >= 8 && !differ.length, JSON.stringify({ folded, opened, reached, differ: differ.slice(0, 4), withNote: b.map((one) => one.join('@')) }))
     }
   }
 

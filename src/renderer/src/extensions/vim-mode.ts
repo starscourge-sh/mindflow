@@ -726,22 +726,34 @@ function blockRanges(doc: ProseMirrorNode): { from: number; to: number }[] {
  * move that legitimately lands part-way into it keeps its column.
  */
 function clampToNeighbour(
-  state: EditorState,
+  view: EditorView,
   from: number,
   to: number,
   dir: 1 | -1
 ): number {
+  const { state } = view
   const $from = state.doc.resolve(from)
   if (!$from.parent.isTextblock) return to
 
+  // The neighbour is the nearest block drawn: a folded section's lines are not, and k past a folded heading was
+  // put into the line hidden under it, which opened the fold (editor walk, 19 Dec), where ↑ steps over it.
+  const drawn = (range: { from: number }): boolean => {
+    const $at = state.doc.resolve(range.from)
+    const dom = view.nodeDOM($at.parent.isTextblock ? $at.before() : range.from) as HTMLElement | null
+    return !dom?.getClientRects || dom.getClientRects().length > 0
+  }
   const ranges = blockRanges(state.doc)
 
   if (dir < 0) {
-    const previous = ranges.filter((range) => range.to < $from.start()).pop()
+    const before = ranges.filter((range) => range.to < $from.start())
+    let previous = before.pop()
+    while (previous && !drawn(previous)) previous = before.pop()
     return previous && to < previous.from ? previous.from : to
   }
 
-  const next = ranges.find((range) => range.from > $from.end())
+  let at = ranges.findIndex((range) => range.from > $from.end())
+  while (at >= 0 && at < ranges.length && !drawn(ranges[at])) at += 1
+  const next = at >= 0 ? ranges[at] : undefined
   return next && to > next.to ? next.from : to
 }
 
@@ -790,7 +802,7 @@ function positionAfterRows(
           ? candidate.top >= from.bottom - 1
           : candidate.bottom <= from.top + 1
       if (onAnotherRow) {
-        next = clampToNeighbour(view.state, pos, found.pos, dir)
+        next = clampToNeighbour(view, pos, found.pos, dir)
         break
       }
     }

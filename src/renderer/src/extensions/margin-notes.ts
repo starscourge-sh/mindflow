@@ -505,6 +505,8 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
     if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect) {
+      // Why it went, for the walk to read (editor walk's glide step).
+      cue.dataset.off = at == null ? "no line" : !col ? "no room" : state?.editing != null ? "writing" : "no block"
       cue.hidden = true
       return
     }
@@ -532,6 +534,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const spare = Math.max(0, (parseFloat(looks.lineHeight) - parseFloat(looks.fontSize)) / 2) || 0
     const top = inside ? view.coordsAtPos(under!).top - spare : dom.getBoundingClientRect().top
     if (at != null && covered(view, at, top + spare)) {
+      cue.dataset.off = "covered"
       cue.hidden = true
       return
     }
@@ -544,6 +547,7 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
       return r.height > 0 && r.top < to && r.bottom > from && r.left < col.left + col.width && r.right > col.left
     })
     if (onNote) {
+      cue.dataset.off = "on a note"
       cue.hidden = true
       return
     }
@@ -1195,8 +1199,15 @@ export const MarginNotes = Extension.create({
           return {
             update: (now, before) => {
               // The browser's own ↑ or ↓ in a run: the run's column kept for the next (`upDown`).
+              // Its column is where the caret came down, as the browser's own is, unless the line was too short to reach
+              // it (the caret at the line's end, short of it), where the browser keeps it for the next line.
               const goal = goals.get(now)
-              if (goal && goal.at === null && now.state.selection.head !== goal.from) goal.at = now.state.selection.head
+              const { head, $head } = now.state.selection
+              if (goal && goal.at === null && head !== goal.from) {
+                goal.at = head
+                const left = now.coordsAtPos(head, head === $head.start() ? 1 : -1).left
+                if (!(head === $head.end() && left < goal.x)) goal.x = left
+              }
               // Lit after the change is done with, a frame on: run inside the update, it wrote to the notes while the
               // input rules were still at work, and "> " at a line's start stopped making a quote (18 Dec).
               cancelAnimationFrame(litSoon.get(now) ?? 0)
