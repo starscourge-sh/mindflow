@@ -159,10 +159,10 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   /** Writing's notes: every note kept (filed), its name as `title`, as a page of Writing was once listed. */
   const writing = () => h.evaluate(() => window.api.captures.list().then((all) => all.filter((one) => one.status === 'filed' && !one.archivedAt).map((one) => ({ ...one, title: one.label }))))
   if (seeded) await untilSeeded(() => v('sandbox:state').catch(() => null), h)
-  // The sandbox's reminder ("Call Mr Wolf", set by the seed for tomorrow at 9:00) pins itself once it is due, on the
-  // app's one-minute look at reminders (src/main/haligtree.ts). A seeded copy kept for days has it overdue, so a minute
-  // into every run a new row landed at the top of the sidebar's Pinned and pushed every pin and tag under it down one
-  // row: whichever probe was comparing boxes at that second failed a line. Put back to tomorrow at 9:00, as the seed
+  // The sandbox's reminder ("Call Mr Wolf", set by the seed for tomorrow at 9:00) comes back once it is due, on the
+  // app's one-minute look at reminders (src/main/haligtree.ts): to the top of the Inbox, since it is an Inbox note (it
+  // pinned itself to Favorites before 19 Dec). A seeded copy kept for days has it overdue, so a minute into every run a
+  // row moved under whichever probe was comparing boxes at that second, and it failed a line. Put back to tomorrow at 9:00, as the seed
   // meant it, through the app's own door, before anything is read. The sandbox only: a real book's reminders are its own.
   // QA_OLD_REMINDER=1 leaves it overdue, to see the fault.
   if (seeded && !process.env.QA_OLD_REMINDER && (await v('sandbox:state').catch(() => null))?.on) {

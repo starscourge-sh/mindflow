@@ -307,7 +307,11 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     [headStickerUrl, amphoraStickerUrl, watchStickerUrl, wedjatStickerUrl, denariusStickerUrl, medalStickerUrl, beadStickerUrl, rossettiUrl, kellarUrl, caveUrl, earthriseUrl, jeremiahUrl, ignudoUrl, pridePageUrl, frankensteinPageUrl].map(picture))
 
   // --- the captures, newest first as the Inbox reads them --------------------------------
-  const start = await capture({}, earlier(2))
+  // "Start here" is a kept page, in Writing and in Favorites: an Inbox note is never a favourite (the owner, 19 Dec:
+  // "cannot be an inbox and a favourite").
+  const start = await newPage()
+  await call('capture:set', start, 'capturedAt', earlier(2))
+  captures++
   const errands = await capture({}, earlier(5))
   const hal = await capture({}, earlier(9))
   const kessel = await capture({}, earlier(16))
@@ -656,9 +660,7 @@ The tortoise question first. Watch the eyes, not the answers, and keep the tea w
   gems++
 
   // --- the notes themselves ------------------------------------------------------------
-  await write(start, `
-# Start here
-
+  await savePage(start, { title: 'Start here', body: doc(`
 This is someone else's book: their reading, films, questions, tasks and goals. Look around and try anything; your own notes are safe. “Reset”, in the bar at the top, puts it all back.
 
 ![A clay school tablet from Babylon, covered in cuneiform|300](${tablet})
@@ -734,7 +736,7 @@ Each of these is done on one of their notes. Open it from the link, do the one t
 - **The outline.** In ${link(duneNotes, 'Dune, as I read it')}, press ⇧⌘O, pick Book Three with the arrows and press ↵.
 - **Finding a book by its lines.** Press ⌘K and type *Dorian*: ${link(dorian, 'the book')} and the line kept from it come up together.
 - **A reminder that asks.** ${link(walk, 'The ten-minute walk')} comes back on its day and asks what they found; answer it in a line or two on Home. “Remind me…” in any note's details has “Ask me then” for the question. ${link(hal, 'HAL or TARS')} keeps its call in a table: click in it and press Tab to go cell to cell.
-- **Reminders.** ${link(wolf, 'Call Mr Wolf')} joins Favorites tomorrow at 9:00. Set one on any note with “Remind me…”, in its details.
+- **Reminders.** ${link(wolf, 'Call Mr Wolf')} comes back to the top of the Inbox tomorrow at 9:00. Set one on any note with “Remind me…”, in its details.
 - **Stuck to the desktop.** Right-click ${link(team, 'The road to Mordor')} and choose “Stick on the desktop”: it stays on every Space, and its boxes tick from there.
 - **Lines into tasks.** In ${link(saturday, 'Saturday saturday')}, select the three lines under “And if there is time” and choose “3 tasks” in the bar. Each line is then ticked with its task, here or in Today.
 - **Tasks in plain words.** Press G then T for Today, press A, and type *feed the cat tomorrow 8am*: the date comes out of the words. Tick it off with its circle, or press E on it.
@@ -746,7 +748,7 @@ Each of these is done on one of their notes. Open it from the link, do the one t
 - **The Bin.** ${link(pitch, 'A pitch in the Bin')} is not deleted: everything in the Bin waits there, to bring back whenever you like.
 
 *Nisaba, keeper of the tablets*
-`)
+`) })
   await call('pin', 'captures', start, true)
 
   // A pocket diary's page: written straight through in one hand on the bus, and an aside after it with a sticker to open it.

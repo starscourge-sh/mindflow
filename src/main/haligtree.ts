@@ -5644,7 +5644,9 @@ export function registerHaligtree(): void {
       )
       .all()
   })
-  // A reminder is a pin with a date: when it comes round, it pins itself.
+  // A reminder is a pin with a date: when it comes round, a kept note or a gem pins itself. A note still in the Inbox is
+  // never a favourite (the owner, 19 Dec: "cannot be an inbox and a favourite"): it comes back to the Inbox's top instead,
+  // as a note hidden until a day comes back, marked as back today (capture-list.tsx `backSaid`, captures-view `cameAt`).
   handle('remind', (table: 'captures' | 'nuggets', id: string, at: string | null) =>
     write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set remind_at = ? where id = ?`).run(at, id))
   )
@@ -5652,11 +5654,16 @@ export function registerHaligtree(): void {
     let fired = 0
     for (const table of ['captures', 'nuggets'])
       for (let due; (due = db.prepare(`select id from ${table} where remind_at <= ? and archived_at is null order by remind_at limit 1`).get(now()) as { id: string } | undefined); fired++)
-        db.prepare(`update ${table} set pinned_at = ?, remind_at = null where id = ?`).run(now(), due.id)
+        if (table === 'captures' && db.prepare("select 1 from captures where id = ? and status = 'open'").get(due.id))
+          db.prepare("update captures set snoozed_until = date('now', 'localtime'), remind_at = null where id = ?").run(due.id)
+        else db.prepare(`update ${table} set pinned_at = ?, remind_at = null where id = ?`).run(now(), due.id)
     if (fired) changed()
   }, 60_000)
   // No cap: the sidebar lists every pin, and quick capture keeps to the top three.
   handle('pin', (table: 'captures' | 'nuggets', id: string, on: boolean) => {
+    // An Inbox note is never put in Favorites (the owner, 19 Dec: "inbox items should not have attributes made for
+    // permanent notes. cannot be an inbox and a favourite"): no way in offers it, and the book says no to any that would.
+    if (on && table === 'captures' && db.prepare("select 1 from captures where id = ? and status = 'open'").get(id)) return false
     // Which note it was (as 'private' above): one row read again, not the whole book.
     write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set pinned_at = ? where id = ?`).run(on ? now() : null, id), { kind: table === 'nuggets' ? 'item' : 'capture', id })
     return true

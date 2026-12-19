@@ -1725,11 +1725,12 @@ function AskLine({ onAsk }: { onAsk: (question: string) => void }): React.JSX.El
 
 /**
  * A reminder is a pin with a date: pick a time and the item pins itself to the
- * prompt when it comes round. The only kind of nudge that runs on your clock.
+ * prompt when it comes round. A note still in the Inbox (`inbox`) is never a favourite: it comes back to the Inbox's
+ * top instead, marked as back (main haligtree.ts 'remind'). The only kind of nudge that runs on your clock.
  * It can carry a question ("Was it worth it?"), kept as the note's `ask` with its day as `back`: on that day Home's
  * "Returning" shelf asks it and takes your answer in place (kind-back.tsx). This is what the Check back kind was.
  */
-export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id: string; at: string | null }): React.JSX.Element {
+export function RemindMe({ table, id, at, inbox = false }: { table: 'captures' | 'nuggets'; id: string; at: string | null; inbox?: boolean }): React.JSX.Element {
   // Linear's picker: say when in words, or take one of four, each showing the
   // date it lands on.
   const [open, setOpen] = useState(false)
@@ -1756,7 +1757,7 @@ export function RemindMe({ table, id, at }: { table: 'captures' | 'nuggets'; id:
       ? [notes.setField(table, id, 'ask', question), notes.setField(table, id, 'back', date.toISOString()), notes.setField(table, id, 'answeredAt', null)]
       : [notes.setField(table, id, 'back', null)])
     void haligtree.remind(table, id, date ? date.toISOString() : null).then(() =>
-      (chime(date ? 'pin' : 'off'), toast(date ? `Joins your Favorites ${whenInLine(date.toISOString(), false)}, with a “waiting” chip at the top of quick capture` : 'Reminder cleared', () => void haligtree.remind(table, id, was))))
+      (chime(date ? 'pin' : 'off'), toast(date ? (inbox ? `Back at the top of the Inbox ${whenInLine(date.toISOString(), false)}` : `Joins your Favorites ${whenInLine(date.toISOString(), false)}, with a “waiting” chip at the top of quick capture`) : 'Reminder cleared', () => void haligtree.remind(table, id, was))))
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>

@@ -93,7 +93,7 @@ import { exampleArchived, exampleDiscarded, exampleInbox } from '@/lib/examples'
 import { headword, letterOf } from '@/lib/headword'
 import { flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
 import { Board, useBoard } from './board-view'
-import { dayjs, num, plural } from '../../../../main/dates'
+import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 import { Signed } from './signature'
 import { DictionaryEntry, useNoteLocked, usePageLooks } from './page-looks'
 import { SessionFooter } from './session-footer'
@@ -1361,7 +1361,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
             {capture.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
         )}
-        <RemindMe table="captures" id={capture.id} at={capture.remindAt} />
+        <RemindMe table="captures" id={capture.id} at={capture.remindAt} inbox={inInbox} />
         {/* Out of sight, apart from the exits: whatever became of it, it can be put away. */}
         <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
           {capture.archivedAt ? 'Bring back' : 'Archive'}
@@ -1527,9 +1527,9 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const byProp = propertySorts(kept, (a, b) => b.capturedAt.localeCompare(a.capturedAt))
   const groups = arrange(kept, view, facets, {
     ...byProp.compare,
-    newest: (a, b) => b.capturedAt.localeCompare(a.capturedAt),
+    newest: (a, b) => cameAt(b).localeCompare(cameAt(a)),
     // Newest turned round ('first': a kept 'oldest' is read as Longest unchanged, display.tsx useView).
-    first: (a, b) => a.capturedAt.localeCompare(b.capturedAt),
+    first: (a, b) => cameAt(a).localeCompare(cameAt(b)),
     changed: (a, b) => (b.editedAt ?? b.capturedAt).localeCompare(a.editedAt ?? a.capturedAt),
     untouched: (a, b) => touched(a).localeCompare(touched(b)),
     name: (a, b) => word(a).localeCompare(word(b), undefined, { sensitivity: 'base' }),
@@ -1538,7 +1538,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     manual: (a, b) => own.compare(a.id, b.id) || b.capturedAt.localeCompare(a.capturedAt)
   }, {
     kind: (one) => (isTask(one) || one.kind === 'todo' ? 'Tasks' : CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes'),
-    date: (one) => period(one.capturedAt),
+    date: (one) => period(cameAt(one)),
     source: (one) => (isTask(one) ? 'Tasks' : one.source ? whereFrom(one.source) || 'Vault' : 'Typed here'),
     folder: (one) => one.folder ?? 'Archived',
     letter: (one) => letterOf(word(one)),
@@ -1562,6 +1562,17 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   // Rows only: tiles keep their plain headings.
   const island = useIslands(name, islandsOn(view) && (density === 'list' || density === 'compact'))
   return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order), reorders: view.sort === 'manual' || view.sort === first }
+}
+
+/**
+ * When a note came into the list: when it was caught, or, back from hiding or from its reminder (an Inbox note's
+ * reminder brings it back here, never to Favorites: main haligtree.ts 'remind'), the day it came back, read as that day's
+ * end so it stands at the top of the day it came back on, above what was caught that day.
+ */
+const cameAt = (one: CaptureMeta): string => {
+  if (!one.snoozedUntil || one.snoozedUntil > dayKey()) return one.capturedAt
+  const back = dayjs(one.snoozedUntil).endOf('day').toISOString()
+  return back > one.capturedAt ? back : one.capturedAt
 }
 
 /** The Kind chip for the links not yet opened (main/link-opens.ts), beside Link. */

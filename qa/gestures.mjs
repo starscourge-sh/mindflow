@@ -1055,6 +1055,26 @@ try {
       if (!was?.pinnedAt) await choose(/^Remove from Favorites$/)
       if (!locked(was)) await choose(/^Unlock this note$/)
     }
+    // An Inbox note's reminder comes due: it is never a favourite (the owner, 19 Dec: "cannot be an inbox and a
+    // favourite"), so it comes back to the top of the Inbox marked as back, and Favorites stays as it was. The reminder is
+    // set a minute past through the app's own door (as sandbox-lib.mjs sets the seed's), and the app's one-minute look
+    // at reminders brings it back: waited for, at most 75 seconds.
+    {
+      const id = plainOne?.id
+      await h.evaluate((one) => window.api.haligtree('remind', 'captures', one, new Date(Date.now() - 60_000).toISOString()), id)
+      const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+      const came = async () => (await h.evaluate(() => window.api.captures.list())).find((one) => one.id === id)
+      let back = null
+      for (let i = 0; i < 75 && !(back?.snoozedUntil === today && !back.remindAt); i++) (await h.waitForTimeout(1000), (back = await came()))
+      await main('inbox'); await h.waitForTimeout(800)
+      const top = await h.evaluate((root) => [...document.querySelectorAll(`${root} [data-row][data-id]`)].find((one) => one.getBoundingClientRect().height > 0)?.dataset.id, I)
+      const mark = await h.locator(`${I} [data-row][data-id="${id}"]`).first().innerText().catch(() => '')
+      const pins = await h.evaluate(() => window.api.haligtree('pins'))
+      check('Inbox: a note whose reminder comes due is back at the top of the Inbox, marked as back, and not in Favorites',
+        back?.snoozedUntil === today && !back.remindAt && !back.pinnedAt && top === id && /Back today|You wrote this/.test(mark) && !pins.some((one) => one.id === id),
+        JSON.stringify({ back: [back?.snoozedUntil, back?.remindAt, !!back?.pinnedAt], top, id, mark: mark.slice(0, 80) }))
+      await h.evaluate((one) => window.api.haligtree('capture:snooze', one, null), id)
+    }
     await main('inbox')
   }
   // Grouped by kind, each kind shows a few: one ⌘A still picks the whole Inbox, those behind “Show N more” too.
