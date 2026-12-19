@@ -328,7 +328,7 @@ try {
     await wait(2000)
     const tour = h.getByRole('button', { name: /^Skip/ }).first()
     if (await tour.isVisible().catch(() => false)) { await tour.click(); await wait(800) }
-    // The book menu's “New book…”, named in its row. The switch restarts the app: the restart is caught here, as
+    // ⌘K's “New book…”, named in its row in Settings › Your book, the one place books are made. The switch restarts the app: the restart is caught here, as
     // qa/books.mjs catches it, and the app opened again on the new book with the arguments it was given.
     await s.electron.evaluate(({ app }) => {
       globalThis.__relaunched = null
@@ -338,15 +338,16 @@ try {
       app.quit = () => void (globalThis.__quit = true)
       app.exit = () => void (globalThis.__quit = true)
     })
-    await h.locator('[aria-label="Haligtree menu"]').click(); await wait(700)
-    await h.locator('[data-book-new-row]').click(); await wait(600)
-    await shot('newbook', 'new-book', 'naming', 'The book menu, “New book…” chosen: the row takes the new book’s name')
+    await h.keyboard.press('Meta+k'); await wait(700)
+    await h.keyboard.type('New book', { delay: 20 }); await wait(500)
+    await h.keyboard.press('Enter'); await wait(1200)
+    await shot('newbook', 'new-book', 'naming', 'Settings › Your book, from ⌘K “New book…”: the new book’s row takes its name')
     await h.keyboard.type('Second book', { delay: 20 }); await wait(300)
     await h.keyboard.press('Enter')
     let args = null
     for (let i = 0; i < 80 && !args; i++) { await wait(100); args = await s.electron.evaluate(() => globalThis.__relaunched).catch(() => null) }
     const book = (args ?? []).find((one) => one.startsWith('--book='))
-    check('New book: “New book…” named makes the book and goes into it', !!book, JSON.stringify(args))
+    check('New book: ⌘K “New book…” named in Settings makes the book and goes into it', !!book, JSON.stringify(args))
     await s.close()
     if (book) {
       process.env.QA_ARGS = book
