@@ -35,7 +35,7 @@ test('no words the app shows say "Todo" or "to-do"', () => {
       for (const raw of strings(line)) {
         // What a template fills in is code, not words; a database query is not shown either.
         const text = raw.replace(/\$\{[^}]*\}/g, '')
-        if (/^\s*select\b/i.test(text)) continue
+        if (/^\s*(select|update|insert|delete)\b/i.test(text)) continue
         // Prose only: a string with a space in it, or a label starting with a capital. Ids ('todo') and icon names pass.
         if (!/\s/.test(text.trim()) && !/^[A-Z]/.test(text)) continue
         if (/\b(todos?|to-dos?)\b/i.test(text) && !/Todoist|ListTodo/.test(text)) found.push(`${relative(root, path)}:${i + 1}  ${text.trim().slice(0, 80)}`)

@@ -5815,7 +5815,7 @@ app.whenReady().then(() => {
   try {
     tasksOutOfInbox()
   } catch (error) {
-    console.error('Could not move the Inbox’s to-dos to Tasks', error)
+    console.error('Could not move the Inbox’s tasks to Tasks', error)
   }
   whenIcon(wearIcon)
   registerSessionLog()

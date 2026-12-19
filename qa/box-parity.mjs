@@ -142,7 +142,7 @@ try {
   // And it can stop being private as a note does: its row's right-click menu, “Mark it” › “Make it not private”.
   const row = h.locator('[data-page="newtasks"] [data-task-row]', { hasText: /buy a gift for sam/i }).first()
   await row.click({ button: 'right' }); await h.waitForTimeout(400)
-  const offered = await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).count()
+  const unprivate = await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).count()
   await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click().catch(() => {})
   await h.mouse.move(2, 2)
   await h.waitForTimeout(900)
