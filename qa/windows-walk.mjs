@@ -683,12 +683,17 @@ try {
     // Brought to the middle of its side from the page (this measures where the link is; the journey is the press and
     // the carry). Every link to “The Turn” in the panes is tried in turn, since one may stand in a page kept behind the
     // one on show, which no scroll brings into view; the one whose first line's middle is then the link itself under the
-    // point is pressed. Looked at again after 300 ms each time, at most 10 rounds, as the note may still be put at its old place.
-    const seek = () => h.evaluate(() => {
+    // point is pressed. The note opens at the place it was last left (lower down, from earlier in this walk), and is put
+    // there once laid out, a moment after its link is on the page: brought to the middle in that moment, the link was
+    // then carried off by the note's own placing, and the press fell on the words of another line, which only picked
+    // them (19 Dec). So it is pressed only once it holds still: looked at again 300 ms after it is brought (`bring`
+    // false: measured, not moved) and pressed where both looks agree, at most 10 rounds, as a person reaches for a
+    // link they see standing still.
+    const seek = (bring = true) => h.evaluate((bring) => {
       const links = [...document.querySelectorAll('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]')]
       const tried = []
       for (const one of links) {
-        one.scrollIntoView({ block: 'center', behavior: 'instant' })
+        if (bring) one.scrollIntoView({ block: 'center', behavior: 'instant' })
         // The middle of its first line: a link that wraps over two lines has its box's middle between them, on the
         // paragraph's words, not on the link.
         const r = one.getClientRects()[0] ?? one.getBoundingClientRect()
@@ -699,9 +704,15 @@ try {
         if (link) return { links: links.length, link, x, y, tried }
       }
       return { links: links.length, link: false, tried }
-    })
-    let hit = await seek()
-    for (let tries = 1; tries < 10 && !hit.link; tries++) (await wait(300), (hit = await seek()))
+    }, bring)
+    const still = async () => {
+      const first = await seek()
+      await wait(300)
+      const then = await seek(false)
+      return { ...then, link: !!first.link && !!then.link && Math.abs(first.x - then.x) <= 1 && Math.abs(first.y - then.y) <= 1, first: first.tried }
+    }
+    let hit = await still()
+    for (let tries = 1; tries < 10 && !hit.link; tries++) hit = await still()
     const onLink = !!hit.link
     const start = onLink ? { x: hit.x, y: hit.y } : null
     const at = start
