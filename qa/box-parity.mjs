@@ -139,6 +139,15 @@ try {
     return { found: !!row, private: !!row?.querySelector('[data-private]'), filter: title ? getComputedStyle(title).filter : '' }
   })
   check('a to-do made private in the box is a private task: its name blurred under Tasks › New', secret.found && secret.private && /blur/.test(secret.filter), JSON.stringify(secret))
+  // And it can stop being private as a note does: its row's right-click menu, “Mark it” › “Make it not private”.
+  const row = h.locator('[data-page="newtasks"] [data-task-row]', { hasText: /buy a gift for sam/i }).first()
+  await row.click({ button: 'right' }); await h.waitForTimeout(400)
+  const offered = await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).count()
+  await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click().catch(() => {})
+  await h.mouse.move(2, 2)
+  await h.waitForTimeout(900)
+  const plain = await row.evaluate((one) => ({ private: !!one.querySelector('[data-private]'), filter: getComputedStyle(one.querySelector('[data-task-title]')).filter })).catch((error) => ({ error: String(error) }))
+  check('…and its row menu offers “Make it not private”, after which its name is plain', offered > 0 && plain.private === false && !/blur/.test(plain.filter ?? ''), JSON.stringify({ offered, ...plain }))
 
   // 4. ⌥⌘↵, the box kept for the next one: it says it there itself, still with one sound.
   await typed('pay the rent')

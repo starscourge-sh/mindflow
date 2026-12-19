@@ -2000,8 +2000,10 @@ export function registerHaligtree(): void {
   // spelt right. One session serves every window, so it is set once.
   spelling()
   handle('spelling:languages', () => ({ all: session.defaultSession.availableSpellCheckerLanguages, on: spellingLanguages() }))
-  handle('private', (table: 'captures' | 'nuggets', id: string, on: boolean) => {
-    const result = db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set private = ? where id = ?`).run(on ? 1 : 0, id)
+  handle('private', (table: 'captures' | 'nuggets' | 'tasks', id: string, on: boolean) => {
+    const result = db.prepare(`update ${table === 'nuggets' ? 'nuggets' : table === 'tasks' ? 'tasks' : 'captures'} set private = ? where id = ?`).run(on ? 1 : 0, id)
+    // A task (privateFrom): its lists read again; it has no backup copy and no one row to tell.
+    if (table === 'tasks') return write(result)
     // Made private, its plain-text backup copy goes at once.
     if (table !== 'nuggets') checkMarkdown(id)
     // Told which note it was, so the windows read that one row again rather than the whole book: made private, the

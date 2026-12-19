@@ -89,7 +89,8 @@ import { Marked } from './shortcut-sheet'
 import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
-import { notes, useOpenOver, type Day } from '@/lib/notes'
+import { notes, privateMany, useOpenOver, type Day } from '@/lib/notes'
+import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
 import { SessionFooter } from './session-footer'
 import { Example } from './example'
@@ -1105,6 +1106,8 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
     { island: 'Priority', rows: priority },
     { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
     { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), one && goalMenuItem(task), { label: one ? 'Move to…' : `Move ${n} to…`, items: [...moves, ...moreMoves] }, one && { label: 'Share', items: share }, ...elsewhere] },
+    // Private as a note is, by the note's own line and words (one-or-many.ts privateLine, notes.ts privateMany).
+    { island: ISLANDS.mark, rows: [privateLine(all.length, { on: allAre((each) => !!each.private), run: then(() => privateMany('tasks', ids, !allAre((each) => !!each.private))) })] },
     ...(order.length ? [{ island: 'Order', rows: order }] : []),
     ...leaving
   ]

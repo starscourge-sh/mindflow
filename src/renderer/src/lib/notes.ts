@@ -342,10 +342,11 @@ export async function pinMany(table: 'captures' | 'nuggets', ids: string[], on: 
 }
 
 /** Private or not, one or several at once: one sound and one Undo. */
-export async function privateMany(table: 'captures' | 'nuggets', ids: string[], on: boolean): Promise<void> {
+export async function privateMany(table: 'captures' | 'nuggets' | 'tasks', ids: string[], on: boolean): Promise<void> {
   await Promise.all(ids.map((id) => haligtree.setPrivate(table, id, on, true)))
   chime(on ? 'on' : 'off')
-  if (ids.length === 1) return
+  // One: the blur comes or goes in front of you, so no notice; ⌘Z takes it back, as the box's “Private” does.
+  if (ids.length === 1) return quietly(() => void haligtree.setPrivate(table, ids[0], !on, true).then(() => chime('undo')))
   toast(on ? `${num(ids.length)} made private` : `${num(ids.length)} no longer private`, () => void Promise.all(ids.map((id) => haligtree.setPrivate(table, id, !on, true))).then(() => chime('undo')))
 }
 
