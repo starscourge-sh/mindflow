@@ -349,7 +349,7 @@ try {
     await h.keyboard.press('Escape'); await wait(400)
     const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Keep (2 )?in folder…/, 'folder'], [/^Make (it|2) (not )?private/, 'private'],
       [/^(Un)?[Aa]rchive(?![a-z])/, 'archive'], [/^Take out of /, 'take-out'], [/^Remove from group/, 'leave-group'], [/^Ungroup/, 'ungroup'],
-      [/^Make (it a task|2 tasks)/, 'task'], [/^Duplicate/, 'duplicate'], [/^Copy (its web links|web links from 2)/, 'links']]
+      [/^(A task|2 tasks)/, 'task'], [/^Duplicate/, 'duplicate'], [/^Copy (its web links|web links from 2)/, 'links']]
     const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
     const counted = both.some((row) => /^Duplicate 2/.test(row)) && both.some((row) => /^Copy web links from 2/.test(row))
     check('a page in a group: two picked and right-clicked give the same lines as one page\'s, in the same order, with the count',

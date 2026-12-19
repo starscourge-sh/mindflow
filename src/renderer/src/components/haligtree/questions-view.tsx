@@ -478,8 +478,8 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { open, k
       ...(one ? openItems('question', item.id, true) : []),
       ...queueItems(ids)
     ] },
+    { island: ISLANDS.own, said: false, rows: splitAtRule(keep)[1] },
     { island: ISLANDS.share, rows: [
-      ...splitAtRule(keep)[1],
       one && copyLinkItem(`question:${item.id}`, item.title),
       one && { label: 'Copy the question', run: () => copy(item.title) },
       moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), ids.map((id) => ({ type: 'question', id })))

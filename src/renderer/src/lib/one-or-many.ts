@@ -46,9 +46,11 @@ export const archiveLine = (n: number, { on, run }: Toggle): Line => ({ id: 'arc
  * The islands every note's menu shares, each named for what is in it (the owner, 19 Dec: "the group names lie": a
  * "Keep" island held Archive, private, the kind and the date, none of them keeping). "Make it": what it becomes (each
  * list adds its own). "Where it goes": where it is put and when, a folder and Archive among them. "Mark it": marks on
- * it that change nothing of where it is: Favorites, a tag, private, the lock. "Copy and share": its copies and links.
+ * it that change nothing of where it is: Favorites, a tag, private, the lock. "This note", unnamed: its copies (Duplicate,
+ * its web links), apart from "Share", whose two copy lines would otherwise fold into a “Copy” of their own for one note
+ * and not for several (row-menu.tsx `nest`), so one and several read alike.
  */
-export const ISLANDS = { make: 'Make it', where: 'Where it goes', mark: 'Mark it', share: 'Copy and share' } as const
+export const ISLANDS = { make: 'Make it', where: 'Where it goes', mark: 'Mark it', own: 'This note', share: 'Share' } as const
 
 /** "Where it goes"'s shared lines, in one order on every list: a folder, then Archive. */
 export const whereLines = (n: number, keeping: Keeping): Line[] => ([
@@ -66,7 +68,7 @@ export const markLines = (n: number, keeping: Keeping): Line[] => ([
 
 /**
  * A list's own lines for a note, split at the rule it set between them (inside-folders.tsx `placeLines`): where it is
- * kept above, for "Where it goes"; its copies below (Duplicate, its web links), for "Copy and share".
+ * kept above, for "Where it goes"; its copies below (Duplicate, its web links), for "This note".
  */
 export const splitAtRule = <T>(lines: T[]): [T[], T[]] => {
   const at = lines.indexOf('separator' as T)

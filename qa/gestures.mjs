@@ -868,7 +868,7 @@ try {
     const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim()).slice(0, want.length)
     // Elsewhere and Share hold mostly one note's own lines: for two, what is left of each can be one line, which then
     // joins the group beside it (lib/menu-fold.ts), so they are left out of the comparison.
-    const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Copy and share')
+    const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Share')
     check('Inbox: two notes picked and right-clicked, the same islands and “Mark it” lines as one note\'s, in the same order, with the count',
       two.length === 2 && alone.keep.length >= 4 && JSON.stringify(named(both.islands)) === JSON.stringify(named(alone.islands)) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
     // The owner, 17 Dec: "One-row groups: … several picked notes' “Elsewhere” and “Share” … and the Bin alone at the foot

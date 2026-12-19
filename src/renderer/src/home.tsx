@@ -2484,7 +2484,7 @@ export function Home(): React.JSX.Element {
     const paneAt = now.panes.indexOf(pane)
     const moveTo = (to: PaneState): void => moveCarried(key, tabKey, (one) => moveTab(one, key, tabKey, to.key, to.tabs.length), 'settled')
     const note = noteIn(tabStep(tab))
-    // The note’s own full menu (Make it, Where it goes, Mark it, Open, Copy and share, the Bin), the same as its row's wherever it shows, less
+    // The note’s own full menu (Make it, Where it goes, Mark it, Open, its copies, Share, the Bin), the same as its row's wherever it shows, less
     // opening it: it is open, in this tab (item 183: the tab offered a short menu of its own, with other names).
     const lines: RowItem[] = !note ? [] : note.type === 'task'
       ? [copyLinkItem(`task:${note.id}`, note.name.title)]

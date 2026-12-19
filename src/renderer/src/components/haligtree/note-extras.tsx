@@ -930,7 +930,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   nest('Read', [...readLines, ...queue.flatMap((one): (Line | Nest | 'separator')[] => ['separator', ...('items' in one ? shown(one.items) : [one])])]),
                   nest('Look', lookLines, lookExtra)
                 ]),
-                island('This note', false, rest.map((one) => entry(one))),
+                island(ISLANDS.own, false, rest.map((one) => entry(one))),
                 island('Edit', true, [
                   ...changes.map((one) => entry(one)),
                   line({ label: 'Version history', run: open }),

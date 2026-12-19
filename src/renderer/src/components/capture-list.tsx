@@ -339,7 +339,7 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     // Only where a picked note has a quoted passage: offered on every note, it said no on most of them.
     !terms && all.some((each) => !!each.quoted) && { label: 'A gem of each quoted passage', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
   ] : []
-  // Where it is kept goes with where it goes; its copies (Duplicate, its web links) with sharing it.
+  // Where it is kept goes with where it goes; its copies (Duplicate, its web links) in a group of their own, unnamed.
   const [placed, copies] = splitAtRule(keep)
   const where: RowItem[] = [
     ...(inbox.length ? [
@@ -381,8 +381,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
       { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
       capture.kind !== 'word' && queueMenu(capture.id)
     ] : [!terms && queueMenu(ids)] },
+    { island: ISLANDS.own, said: false, rows: copies },
     { island: ISLANDS.share, rows: [
-      ...copies,
       one && copyLinkItem(capture.id, capture.label),
       // In three groups (owner, 27 Nov, "there are issues here"): copying it, its one picture line (the sheet copies or
       // saves, a card or the whole note as it reads), then its files.

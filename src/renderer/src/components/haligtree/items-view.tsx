@@ -1133,7 +1133,8 @@ export const gemMenu = (picked: Item | Item[], open: () => void, { keep = [], tu
     }) },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
     { island: 'Elsewhere', rows: one ? itemOpens(item) : [!words && queueMenu(ids)] },
-    { island: ISLANDS.share, rows: [...splitAtRule(keep)[1], one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },
+    { island: ISLANDS.own, said: false, rows: splitAtRule(keep)[1] },
+    { island: ISLANDS.share, rows: [one && copyLinkItem(`${item.tier}:${item.id}`, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), things)] },
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
     binItem(all.map((each) => ({ type: each.tier, id: each.id })), one ? undefined : after)
