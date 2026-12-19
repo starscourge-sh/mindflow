@@ -715,6 +715,17 @@ try {
       const then = await seek(false)
       return { ...then, link: !!first.link && !!then.link && Math.abs(first.x - then.x) <= 1 && Math.abs(first.y - then.y) <= 1, first: first.tried }
     }
+    // First the note's own placing, over: the scroller its place is kept in (`data-note-place`) reads the same at two
+    // looks two frames apart, three times running, at most 40 looks. Only then is the link brought, each round again.
+    const settled = () => h.evaluate(async () => {
+      const box = document.querySelector('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]')?.closest('[data-note-place]')
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      if (!box) return null
+      const was = box.scrollTop
+      await frames()
+      return box.isConnected && Math.abs(box.scrollTop - was) < 1 ? Math.round(box.scrollTop) : null
+    })
+    for (let looks = 0, run = 0; looks < 40 && run < 3; looks++) run = (await settled()) === null ? 0 : run + 1
     let hit = await still()
     for (let tries = 1; tries < 10 && !hit.link; tries++) hit = await still()
     const onLink = !!hit.link
