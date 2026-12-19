@@ -38,7 +38,7 @@ import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, ex
 import { hoursSaid } from '@/lib/day-plan'
 import { useKept, useNav as useNavNow } from '@/lib/nav'
 import { Switch } from '@/components/ui/switch'
-import { call, splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, type Item, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
+import { splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, isNote, type Item, type KeptWhole, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
 /** Writing's own list, whose groups and order are kept under this name (main groups.ts `WRITING`). */
 const WRITING_LIST = 'writing'
 import { makeTasks, oneTask, picked, taskName } from '@/lib/tasks'
@@ -84,6 +84,7 @@ import { FolderIcon } from './kept-groups'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readCapture, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
+import { QuestionDetail } from './questions-view'
 import { Rest } from './scenery'
 import { InboxBinned, InboxZero, useJustCleared } from './inbox-zero'
 import { PutAwayLine, TagsMovedLine } from './put-away'
@@ -985,7 +986,15 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       {sorting && <OneAtATime items={sorting.map((id) => ({ type: 'capture', id }))} sorting onClose={() => setSorting(null)} />}
       {task && <ShowInListContext.Provider value={showOpen}><TaskDetail key={task.id} task={task} onClose={() => setTask(null)} onOpen={onOpen}
         top={<Stepper at={whole.findIndex((one) => one.id === task.id)} total={whole.length} onStep={stepTo} />} /></ShowInListContext.Provider>}
-      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.label} /> : open && rereading === open.id ? <NoteComing id={open.id} title={meta?.label} /> : open && meta ? (
+      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.label} /> : open && rereading === open.id ? <NoteComing id={open.id} title={meta?.label} /> : open && meta?.kind === 'question' ? (
+        // A question opens where it is clicked, its own page drawn there (its clues, how it ends): the kind decides how a
+        // page is drawn, never which section it opens in (nothing moves between tabs).
+        <ShowInListContext.Provider value={showOpen}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
+          onBack={() => window.api.captures.get(open.id).then((found) => found && (setOpen(found), setRev((n) => n + 1)))}>
+          <QuestionHere id={open.id} title={meta.label} onOpen={onOpen}
+            top={<Stepper turns at={whole.findIndex((one) => one.id === open.id)} total={whole.length} onStep={stepTo} />} />
+        </Apart></ShowInListContext.Provider>
+      ) : open && meta ? (
         // Opened in a window of its own, its place says so (lib/apart.tsx),
         // and only that window's editor saves it; back, it is read afresh.
         <ShowInListContext.Provider value={showOpen}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
@@ -1625,4 +1634,10 @@ async function bulkUndoable(ids: string[], change: { tag?: string; capturedAt?: 
       change.tag && !one.private ? haligtree.setPrivate('captures', one.id, false, true) : undefined
     ])
   })))
+}
+
+/** A question opened in Writing: its own page (questions-view.tsx QuestionDetail), read as Questions reads it. */
+function QuestionHere({ id, title, onOpen, top }: { id: string; title: string; onOpen?: (type: string, id: string) => void; top?: React.ReactNode }): React.JSX.Element {
+  const item = useLive(() => haligtree.item(id), null as KeptWhole | null, [id], ['capture', 'item'], `question-here:${id}`)
+  return item && isNote(item) ? <QuestionDetail key={id} item={item} onOpen={onOpen} top={top} /> : <NoteComing id={id} title={title} />
 }

@@ -873,6 +873,30 @@ try {
     check('Esc on a list stays on Questions', (await page()) === 'questions')
   })
 
+  // ---------- 10a. A question clicked in Writing ----------
+  // An everyday user scans Writing's Edited and clicks a question: it opens there, in Writing (nothing moves between
+  // tabs), drawn as a question's page with its clues, never sent off to Questions (the owner's continuity rule, 19 Dec).
+  await chapter('A question clicked in Writing', async () => {
+    const asked = (await v('questions')).find((one) => !one.closedAt && !one.archivedAt && one.clues > 0)
+    check('the book has an open question with clues', !!asked)
+    if (!asked) return
+    await side('Writing')
+    await h.locator('[data-folder-kinds] [data-chip]', { hasText: /^Edited/ }).first().click({ timeout: 3000 }).catch(() => {}); await wait(800)
+    const row = h.locator(`[data-page="articles"] [data-recent] [data-id="${asked.id}"]`).first()
+    for (let i = 0; i < 40 && !(await row.count()); i++) {
+      await h.evaluate(() => {
+        let box = document.querySelector('[data-recent] [data-row]')?.parentElement
+        while (box && !(box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+        if (box) box.scrollTop += box.clientHeight * 0.8
+      })
+      await wait(80)
+    }
+    await row.click({ timeout: 5000 }); await wait(1500)
+    check('a question clicked in Writing\'s Edited stays in Writing', ['articles', 'folders'].includes(await page()), await said())
+    check('…and shows its page there, its clues under it', await h.locator(`[data-open="${asked.id}"] [data-question-clues]`).first().isVisible().catch(() => false), await said())
+    reached.add('writing:question')
+  })
+
   // ---------- 10b. A question held, a clue, then “Answered” ----------
   // The owner, 17 Dec: "since when are answers notes and since when do we store answers in general?" “Answered” asks
   // for one line, what you concluded, and keeps it on the question's own page above its clues; no page is made in
