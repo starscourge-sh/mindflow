@@ -24,9 +24,12 @@ import { checkBackOf, holdNext, localDay, type CheckBack } from './insight-check
  * once shown. Never private unless "Private too" is on, never a #bit, nothing at all in Safe mode.
  */
 export type FeedPost = {
-  type: 'capture' | 'nugget' | 'question' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback' | 'someday'
+  type: 'capture' | 'day' | 'highlight' | 'poll' | 'quiz' | 'pair' | 'insight' | 'checkback' | 'someday'
   id: string
+  /** A note's kind: a question is a note of the kind 'question' (kept things). */
   kind: string
+  /** A note marked to remember: a gem. */
+  gem?: boolean
   title: string
   text: string
   who: string | null
@@ -60,9 +63,9 @@ export type FeedPost = {
   /** A gem you restacked: the note it quotes. */
   restack: { type: FeedPost['type']; id: string; title: string; text: string; who: string | null; kind: string } | null
   /** A decision made weeks ago, asked about again: what you said today, and every answer you have given it. */
-  poll?: { open: { type: 'capture' | 'nugget'; id: string }; answer: PollAnswer | null; answers: Record<PollAnswer, number> }
+  poll?: { open: { type: 'capture' | 'goal'; id: string }; answer: PollAnswer | null; answers: Record<PollAnswer, number> }
   /** A decision's check-back date near: its call, the question it said to ask, what would reopen it, in its own words. No model. */
-  checkback?: CheckBack & { open: { type: 'capture' | 'nugget'; id: string } }
+  checkback?: CheckBack & { open: { type: 'capture' | 'goal'; id: string } }
   /** A someday goal asked "Still want this?" (Settings' "What comes back", goals' dial): what was said today, if anything. */
   someday?: { why: string | null; made: string; said: 'kept' | 'real' | 'let go' | null }
   /** A Review card due, asked here: its question, its answer, each grade's next date, and today's grade once given. */
@@ -195,7 +198,8 @@ export function registerFeed(): void {
     const off = back ? (offOn.get(offKey(one.table, one.id, back)) as { at: string } | undefined) : undefined
     const found = checkBackOf(one.kind, fields, today, off ? localDay(off.at) : null)
     if (!found) return []
-    const type = one.table === 'captures' ? 'capture' : 'nugget'
+    // Decisions are notes, or goals (the one kept thing still apart).
+    const type = one.table === 'captures' ? 'capture' : 'goal'
     return [{ ...blank, type: 'checkback', id: `${one.table}:${one.id}`, kind: 'decision', title: one.title.replace(/\s+/g, ' ').trim() || 'Untitled', text: '', made: one.made, checkback: { ...found, open: { type, id: one.id } } }]
   })
   const writeFields = (table: 'captures' | 'nuggets', id: string, fields: Record<string, unknown>): void => {
@@ -321,7 +325,7 @@ export function registerFeed(): void {
       const one = decisionOf(table, id)
       if (!one) return []
       return [{ ...blank, type: 'poll', id: rest, kind: 'decision', title: chosen(one), text: '', made: decidedOn(one),
-        poll: { open: { type: table === 'captures' ? 'capture' : 'nugget', id }, answer: ((pollAnswer.get(today, key) as { answer: PollAnswer } | undefined)?.answer) ?? null, answers: answersOf(key) } }]
+        poll: { open: { type: table === 'captures' ? 'capture' : 'goal', id }, answer: ((pollAnswer.get(today, key) as { answer: PollAnswer } | undefined)?.answer) ?? null, answers: answersOf(key) } }]
     }
     // A card suspended, private or binned since the morning is not asked.
     const card = cardForQuiz(rest) as { id: string; prompt: string | null; body: unknown; title: string; createdAt?: string; intervals: Record<number, string> } | null
@@ -441,7 +445,7 @@ export function registerFeed(): void {
     const gloss = (db.prepare('select body, created_at as at from glosses where item_id = ? order by created_at desc limit 1').get(row.id) as { body: string; at: string } | undefined) ?? null
     const span = db.prepare('select count(*) as n, min(created_at) as first from glosses where item_id = ?').get(row.id) as { n: number; first: string | null }
     return {
-      type: row.type, id: row.id, kind: row.kind, title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made, seen: null,
+      type: row.type, id: row.id, kind: row.kind, ...(row.gem ? { gem: true } : {}), title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made, seen: null,
       gloss: row.kind === 'question' ? null : gloss, clue: null, react: 'like', replies: span.n, firstReply: span.first,
       seenTimes: 0, faded: 0, liked: Math.max(likes, row.type === 'day' ? 0 : likedSteps(row.weight)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: null, links: linksOf(row.body ?? ''),
       ...(row.href ? { from: { name: row.title, page: Number(/[#&]page=(\d+)/.exec(row.href)?.[1]) || null, href: row.href } } : {})

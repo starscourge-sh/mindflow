@@ -108,9 +108,10 @@ export async function keep(kind: Kind, text: string, origin: Origin, from?: HTML
     // The words stay in the note, marked as kept, their mark opening the gem.
     const unmark = markKept(at, 'nugget', id)
     // One line, so the notice stays clear of the note.
-    toast(unmark ? 'Kept as a gem; the line is marked in your note' : 'Kept as a gem',
-      () => (unmark?.(), void haligtree.unlift('nugget', id).then(() => forget(kind, words))),
-      'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('nugget', id) }, { type: 'nugget', id, title: words })
+    // A passage: a note of its own in Passages, marked to remember, opened as the note it is (kept things).
+    toast(unmark ? 'Kept as a passage; the line is marked in your note' : 'Kept as a passage',
+      () => (unmark?.(), void haligtree.unlift('capture', id).then(() => forget(kind, words))),
+      'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) }, { type: 'capture', id, title: words })
     return true
   } catch (error) {
     forget(kind, words)

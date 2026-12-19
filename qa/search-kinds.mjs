@@ -35,7 +35,8 @@ try {
   // A gem is named by its first line, as its page names it when the line is written (items-view.tsx): a title set apart
   // from its words made a tab saying "Zephyrgemname" over a page starting "Quillongembody", a gem no person can make.
   await v('item:save', gemId, { title: 'Zephyrgemname', body: doc('Zephyrgemname', 'Quillongembody') })
-  made.push({ what: 'gem', type: 'nugget', id: gemId, name: 'Zephyrgemname', body: 'Quillongembody' })
+  // Words kept from reading are a passage: a note, found once as the note it is, under Passages.
+  made.push({ what: 'passage', type: 'capture', id: gemId, name: 'Zephyrgemname', body: 'Quillongembody' })
   // A note in Writing (once a page, a kind of its own): one of the notes, opened as a note.
   const pageId = await v('article:new')
   await h.evaluate(([id, body]) => window.api.captures.save(id, { title: 'Zephyrpagename', body }), [pageId, doc('Zephyrpagename', 'Quillonpagebody')])
@@ -43,7 +44,7 @@ try {
   const question = await v('question:new', 'Zephyrquestionname')
   const questionId = typeof question === 'string' ? question : question.id
   await v('item:save', questionId, { body: doc('Quillonquestionbody') })
-  made.push({ what: 'question', type: 'question', id: questionId, name: 'Zephyrquestionname', body: 'Quillonquestionbody' })
+  made.push({ what: 'question', type: 'capture', id: questionId, name: 'Zephyrquestionname', body: 'Quillonquestionbody' })
   const goal = await v('goal:new', 'Zephyrgoalname', null)
   const goalId = typeof goal === 'string' ? goal : goal.id
   // A goal's page shows "Why it matters", not a body: found by that, and never by words it hides.
@@ -97,7 +98,7 @@ try {
     check(`⌘K "${words}" lists the ${what}`, there)
     // Under a group named for what it is: a question and a goal were lumped under "Gems" with the gems. A note in
     // Writing is a note, among the notes (every note one kind, 18 Dec).
-    const island = { 'note in Writing': 'Notes', question: 'Questions', goal: 'Goals' }[what]
+    const island = { 'note in Writing': 'Notes', question: 'Questions', passage: 'Passages', goal: 'Goals' }[what]
     if (there && island) {
       const under = await row.first().evaluate((one) => one.closest('[data-island]')?.getAttribute('data-island') ?? null)
       check(`⌘K lists the ${what} under "${island}"`, under === island, String(under))
@@ -144,8 +145,8 @@ try {
     await h.keyboard.press('Escape')
     await h.waitForTimeout(300)
   }
-  // A gem's page shows its words, not a name.
-  for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.type === 'nugget' ? one.body : one.name)
+  // A passage's page shows its words, not a name.
+  for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.what === 'passage' ? one.body : one.name)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
   // The writer who notes beside a line: what they wrote in the margin is found as their other words are. Written
   // through the screen (⌥⌘M beside the line), then looked for by a word only the margin holds (16 Dec: ⌘K read a

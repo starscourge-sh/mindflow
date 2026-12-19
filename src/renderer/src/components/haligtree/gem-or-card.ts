@@ -3,10 +3,10 @@ import { chime } from '@/lib/sound'
 import { refuse, toast } from './ui'
 
 /**
- * A gem or a study card, one click either way and nothing lost. A gem is a
- * keepsake: it comes back in the Feed, Home and hints and lives in Gems, and
- * may be tested too. A study card is for Review alone. A card a note's own
- * "question :: answer" line keeps cannot move: the note owns it.
+ * A gem or a study card, one click either way and nothing lost. A gem is a note marked to remember (kept things, 19
+ * Dec): it comes back in the Feed, Home and hints and lives in Gems, and may be tested too. "Study only" takes the mark
+ * off and asks it as a card; "Keep as a gem" marks the card's note (a card made in Review is given one, taken back on
+ * Undo). A card a note's own "question :: answer" line keeps cannot move: the note owns it.
  */
 export const canMoveTier = (item: { tier: string; lineOf?: string | null }): boolean => (item.tier === 'nugget' || item.tier === 'card') && !item.lineOf
 

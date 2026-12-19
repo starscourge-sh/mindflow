@@ -1905,9 +1905,8 @@ export function registerHaligtree(): void {
   let quiet = 0
   const write = <T>(result: T, what?: Change): T => (quiet || changed(what), result)
   /** The tier a card made while reading is kept in: a study card, or a gem when ⌥ was held or Settings says so. */
-  // Words picked while reading become a card, or (⌥ held, or so set) a passage remembered: a gem is a note now, and a
-  // card made in Review is a card (kept things, 19 Dec).
-  const cardTier = (gem = false): 'card' | 'nugget' => (gem || settings().readCards === 'gem' ? 'nugget' : 'card')
+  // A card made while reading keeps its words as a passage too when ⌥ is held or Settings says so (kept things, 19 Dec).
+  const keepsPassage = (gem = false): boolean => gem || settings().readCards === 'gem'
 
   // --- settings and privacy
   handle('settings', () => settings())
@@ -3147,17 +3146,24 @@ export function registerHaligtree(): void {
     const attribution = origin.attribution !== undefined ? origin.attribution : (origin.captureId ? (db.prepare('select attribution from captures where id = ?').get(origin.captureId) as { attribution: string | null } | undefined)?.attribution : null)
     // The page it was lifted from, exactly: the reader's own address, else the last web link in the words (item 51).
     const address = addressInWords(text)
-    if (origin.card && cardTier(origin.card.gem) === 'card') {
+    const from = origin.captureId && db.prepare('select 1 from captures where id = ?').get(origin.captureId) ? origin.captureId : null
+    const passageOf = (): string => rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' ? 'quote' : 'note', body: text, attribution, medium: origin.medium,
+      private: !!from && !!(db.prepare('select private from captures where id = ?').get(from) as { private: number }).private,
+      passage: { from, key: origin.passage, pageUrl: address || null, pageName: (address && nameInWords(text)) || null } }).id
+    // A card made while reading is a card; ⌥ held (or Settings' "Cards made while reading: a passage") keeps its words
+    // as a passage too, the card made from it. Gives back the card.
+    if (origin.card) {
+      const note = keepsPassage(origin.card.gem) ? passageOf() : null
+      // No words of its own: made from the note, it answers with the note's (and follows them, kept-things.ts).
+      const body = !text.trim() && from ? (db.prepare('select body from captures where id = ?').get(from) as { body: string | null }).body ?? 'null' : JSON.stringify(text)
       const id = randomUUID()
-      db.prepare("insert into nuggets (id, tier, capture_id, kind, title, body, attribution, medium, passage, page_url, page_name, created_at, updated_at) values (?, 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(id, origin.captureId ?? null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), JSON.stringify(text), attribution?.trim() || null, origin.medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
+      db.prepare("insert into nuggets (id, tier, capture_id, origins, kind, title, body, attribution, medium, passage, page_url, page_name, created_at, updated_at) values (?, 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(id, note ?? origin.captureId ?? null, note ? JSON.stringify([note]) : from && !text.trim() ? JSON.stringify([from]) : null, origin.kind === 'quote' ? 'quote' : 'note', cut(text.split('\n')[0], 160), body, attribution?.trim() || null, origin.medium?.trim() || null, origin.passage?.trim() || null, address || null, (address && nameInWords(text)) || null, now(), now())
+      if (note && from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
       resolveWaiting(linkOf('nuggets', id))
       return write(id)
     }
-    const from = origin.captureId && db.prepare('select 1 from captures where id = ?').get(origin.captureId) ? origin.captureId : null
-    const { id } = rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' ? 'quote' : 'note', body: text, attribution, medium: origin.medium,
-      private: !!from && !!(db.prepare('select private from captures where id = ?').get(from) as { private: number }).private,
-      passage: { from, key: origin.passage, pageUrl: address || null, pageName: (address && nameInWords(text)) || null } })
+    const id = passageOf()
     resolveWaiting(id)
     // The note it was lifted from has done its job in the Inbox: it is kept in Writing, where its passage points.
     if (from) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(from)
@@ -3169,18 +3175,35 @@ export function registerHaligtree(): void {
   // Says what it was, for Undo. A card a note's own "question :: answer" line keeps is left alone: the note owns it.
   handle('item:tier', (id: string, tier: unknown) => {
     if (tier !== 'card' && tier !== 'nugget') return write(null)
-    const note = db.prepare('select remembered_at as marked, body from captures where id = ?').get(id) as { marked: string | null; body: string | null } | undefined
-    if (note) {
-      const was = note.marked ? 'nugget' : 'card'
-      if (tier === 'card') {
-        db.prepare('update captures set remembered_at = null where id = ?').run(id)
-        if (!db.prepare("select 1 from nuggets where tier = 'card' and capture_id = ? and line_of is null").get(id)) askedOn(id, plain(readKept(note.body)).split('\n')[0] || 'What is this?')
-      } else db.prepare("update captures set remembered_at = coalesce(remembered_at, ?), mode = coalesce(mode, 'encounter') where id = ?").run(now(), id)
-      return write(was, { kind: 'capture', id })
+    // Given a card or a note: a card's own note is the one marked (a gem is a note marked to remember, kept things).
+    const card = db.prepare("select id, title, body, private, line_of as line, capture_id as note from nuggets where id = ? and tier = 'card'").get(id) as
+      { id: string; title: string | null; body: string | null; private: number; line: string | null; note: string | null } | undefined
+    if (card?.line) return write(null)
+    const noteId = card ? card.note : id
+    const note = noteId ? db.prepare('select id, remembered_at as marked, body, origins, edited_at as edited from captures where id = ?').get(noteId) as
+      { id: string; marked: string | null; body: string | null; origins: string | null; edited: string | null } | undefined : undefined
+    if (card && !note) {
+      if (tier === 'card') return write('card')
+      // A card made in Review, kept as a gem: a note of its own, marked, made from it (`origins`), the card now its card.
+      const made = rememberedNote({ title: card.title ?? '', kind: 'note', body: readKept(card.body), private: !!card.private })
+      db.prepare('update captures set origins = ? where id = ?').run(JSON.stringify([card.id]), made.id)
+      db.prepare('update nuggets set capture_id = ?, origins = ? where id = ?').run(made.id, JSON.stringify([made.id]), card.id)
+      return write('card', { kind: 'capture', id: made.id })
     }
-    const row = db.prepare("select tier from nuggets where id = ? and tier = 'card' and line_of is null").get(id) as { tier: string } | undefined
-    if (!row || tier === 'card') return write(row ? 'card' : null)
-    return write(null)
+    if (!note) return write(null)
+    const was = note.marked ? 'nugget' : 'card'
+    if (tier === 'nugget') db.prepare("update captures set remembered_at = coalesce(remembered_at, ?), mode = coalesce(mode, 'encounter') where id = ?").run(now(), note.id)
+    else if (card && note.origins === JSON.stringify([card.id]) && !note.edited) {
+      // Its Undo: the note made from the card a moment ago, never written in since, goes, and the card is as it was.
+      db.prepare('update nuggets set capture_id = null, origins = null where id = ?').run(card.id)
+      db.prepare('delete from captures where id = ?').run(note.id)
+      checkMarkdown(note.id)
+    } else {
+      db.prepare('update captures set remembered_at = null where id = ?').run(note.id)
+      // Study only: asked as a card made from it, made now if it had none.
+      if (!db.prepare("select 1 from nuggets where tier = 'card' and capture_id = ? and line_of is null").get(note.id)) askedOn(note.id, plain(readKept(note.body)).split('\n')[0] || 'What is this?')
+    }
+    return write(was, { kind: 'capture', id: note.id })
   })
   // Taken back straight after: words lifted out of a note as a capture or a passage (Undo on its toast). Called only
   // with what that lift just made; a passage must still be only a passage to go.
@@ -3190,10 +3213,12 @@ export function registerHaligtree(): void {
     // A passage goes as a note deleted for good does, the mark it put on a PDF with it (before-bin.ts).
     else if (passage) deleteNoteForGood(db, id)
     else {
-      const row = db.prepare("select id from nuggets where id = ? and tier = 'card' and line_of is null and state is null").get(id)
+      const row = db.prepare("select id, capture_id as note, origins from nuggets where id = ? and tier = 'card' and line_of is null and state is null").get(id) as { id: string; note: string | null; origins: string | null } | undefined
       if (!row) return write(false)
       db.prepare('delete from glosses where item_id = ?').run(id)
       db.prepare('delete from nuggets where id = ?').run(id)
+      // Made with a passage of its words (gem:from, ⌥): the passage goes with it.
+      if (row.note && row.origins === JSON.stringify([row.note]) && db.prepare("select 1 from captures where id = ? and kind = 'passage'").get(row.note)) deleteNoteForGood(db, row.note)
     }
     return write(true)
   })
@@ -3431,15 +3456,14 @@ export function registerHaligtree(): void {
   }
   // A question is a note of the kind 'question' (kept things, 19 Dec): "Make it a question" only changes a note's kind,
   // and a new one is a note whose first line asks it. Kept in Writing like every note.
-  // How a note made a question was, for its Undo while the app is open.
-  const madeQuestion = new Map<string, { status: string; named: number; title: string | null }>()
   handle('question:new', (title: string, captureId?: string) => {
     if (captureId) {
       const note = db.prepare('select kind, status, named, title from captures where id = ?').get(captureId) as { kind: string; status: string; named: number; title: string | null } | undefined
       if (!note || note.status === 'discarded' || note.kind === 'question') return null
-      madeQuestion.set(captureId, { status: note.status, named: note.named, title: note.title })
-      // Only its kind changes (a kind is a property): it stays where it is, in the Inbox until it is kept.
-      db.prepare("update captures set kind = 'question', kind_was = ?, edited_at = ? where id = ?").run(note.kind, now(), captureId)
+      // Only its kind changes (a kind is a property): it stays where it is, in the Inbox until it is kept. How it was is
+      // kept on it (`question_was`), so taking it back puts it back however long after.
+      db.prepare("update captures set kind = 'question', kind_was = ?, question_was = ?, edited_at = ? where id = ?")
+        .run(note.kind, JSON.stringify({ status: note.status, named: note.named, title: note.title }), now(), captureId)
       // Named by what it asks, unless you named it already.
       if (title?.trim() && !note.named) db.prepare('update captures set title = ?, named = 1 where id = ?').run(cut(title.trim(), 300), captureId)
       return write(captureId, { kind: 'capture', id: captureId })
@@ -3489,12 +3513,11 @@ export function registerHaligtree(): void {
   })
   // Taken back: a note made a question is the kind it was; a question made from nothing goes.
   handle('question:drop', (id: string) => {
-    const row = db.prepare("select kind_was from captures where id = ? and kind = 'question'").get(id) as { kind_was: string | null } | undefined
+    const row = db.prepare("select kind_was, question_was from captures where id = ? and kind = 'question'").get(id) as { kind_was: string | null; question_was: string | null } | undefined
     if (!row) return write(false)
     // A note made a question is the note it was: its kind, the Inbox if it came from there, and no name it was not given.
-    const was = madeQuestion.get(id)
-    madeQuestion.delete(id)
-    if (row.kind_was) db.prepare('update captures set kind = ?, kind_was = null, status = coalesce(?, status), named = coalesce(?, named), title = case when ? then ? else title end where id = ?')
+    const was = row.question_was ? JSON.parse(row.question_was) as { status: string; named: number; title: string | null } : null
+    if (row.kind_was) db.prepare('update captures set kind = ?, kind_was = null, question_was = null, status = coalesce(?, status), named = coalesce(?, named), title = case when ? then ? else title end where id = ?')
       .run(row.kind_was, was?.status ?? null, was?.named ?? null, was ? 1 : 0, was?.title ?? null, id)
     else db.prepare('delete from captures where id = ?').run(id)
     return write(true)
@@ -4557,11 +4580,6 @@ export function registerHaligtree(): void {
   // An imported deck's cards, every one (held, paused or not): what "Delete deck" sends to the Bin.
   handle('decks:cards', (deck: string) =>
     (db.prepare("select id from nuggets where (deck = ? or deck like ? || '::%') and binned_at is null and archived_at is null").all(deck, deck) as { id: string }[]).map((row) => row.id))
-  // "Show in Gems" is gone with gems as rows of their own (kept things, 19 Dec): a gem is a note marked to remember, and
-  // an imported deck's cards are cards. Taking it back (`on` false) still puts any shown before on their shelf.
-  handle('decks:show', (deck: string, on: boolean) =>
-    write(on ? 0 : db.prepare(`update nuggets set tier = 'deck' where (deck = ? or deck like ? || '::%') and tier = 'nugget'`).run(deck, deck).changes))
-
   // --- the tags on cards in Review, for ⌘K's "Study #tag"
   // Read off the kept cards: Home asks again after every write, and every grade is one (30,000 cards' words: 110 ms).
   handle('cards:tags', () => {

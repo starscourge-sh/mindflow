@@ -97,7 +97,7 @@ function DoesChip({ tag, color, action }: { tag: string; color?: string | null; 
 const exampleCalls = (): TagRead[] => {
   const call = (n: number, daysAgo: number, body: string): TagRead => {
     const at = new Date(Date.now() - daysAgo * 86400000).toISOString()
-    return { id: `${EXAMPLE}call-${n}`, type: 'capture', kind: 'note', status: 'open', title: '', label: body.split('\n')[0], body, private: false, at, changed: at, tags: ['meeting'], later: false }
+    return { id: `${EXAMPLE}call-${n}`, type: 'capture', kind: 'note', status: 'open', title: '', label: body.split('\n')[0], body, private: false, at, changed: at, tags: ['meeting'], later: false, gem: false }
   }
   return [
     call(1, 1, 'Lecture: Vasari’s Lives, week 3\nDr. Hale: Vasari starts everything with Giotto so Florence can own the story. Me: is he fair to Siena and Duccio?\nTo take away: read the Life of Duccio before Thursday.'),

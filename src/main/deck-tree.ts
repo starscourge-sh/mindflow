@@ -6,9 +6,9 @@ import type { DatabaseSync } from 'node:sqlite'
  * own: each still gets a row, counting everything under it, so the Decks page draws the tree and not 384 flat rows.
  */
 export type Topic = { deck: string; label: string; cards: number; held: number; due: number; fresh: number }
-export type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; shown: boolean; topics: Topic[] }
+export type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; topics: Topic[] }
 
-type Own = { deck: string; cards: number; held: number; fresh: number; due: number; shown: number }
+type Own = { deck: string; cards: number; held: number; fresh: number; due: number }
 const PICTURE = /!\[[^\]]*\]\(((?:haligtree|mindflow):\/\/assets\/[^)\s]+)\)/
 
 /**
@@ -22,7 +22,7 @@ export function decksList(db: DatabaseSync, at: string): Shelf[] {
   const own = db.prepare(`select deck, count(*) cards, coalesce(sum(held != 0), 0) held,
       coalesce(sum(held = 0 and suspended = 0 and coalesce(state, '') = ''), 0) fresh,
       coalesce(sum(held = 0 and suspended = 0 and coalesce(state, '') != '' and due_at is not null and due_at <= ?), 0) due,
-      max(tier != 'deck') shown, min(created_at) first, min(rowid) firstRow
+      min(created_at) first, min(rowid) firstRow
     from nuggets where ${live} group by deck order by first, firstRow`).all(at) as Own[]
   const shelves = new Map<string, Shelf>()
   const topics = new Map<string, Topic>()
@@ -30,13 +30,12 @@ export function decksList(db: DatabaseSync, at: string): Shelf[] {
   for (const row of own) {
     const parts = row.deck.split('::')
     const top = parts[0].trim()
-    const shelf = shelves.get(top) ?? { name: top, cover: null, sample: '', pictures: 0, cards: 0, fresh: 0, due: 0, held: 0, shown: false, topics: [] }
+    const shelf = shelves.get(top) ?? { name: top, cover: null, sample: '', pictures: 0, cards: 0, fresh: 0, due: 0, held: 0, topics: [] }
     shelves.set(top, shelf)
     shelf.cards += row.cards
     shelf.held += row.held
     shelf.fresh += row.fresh
     shelf.due += row.due
-    if (row.shown) shelf.shown = true
     // Cards kept in the top deck itself: a row of their own, as before. Every other deck adds itself to each level
     // above it, down to itself, each level named as the deck stores it so studying a level takes everything under it.
     const levels = parts.length === 1 ? [row.deck] : parts.slice(1).map((_, at) => parts.slice(0, at + 2).join('::'))

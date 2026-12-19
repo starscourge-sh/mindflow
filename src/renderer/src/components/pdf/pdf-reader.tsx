@@ -591,7 +591,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     if (gemId) setWhyFor({ id: gemId, x: picked.x, y: picked.y, bottom: picked.bottom })
     getSelection()?.removeAllRanges()
     setPicked(null)
-    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "nugget", id: gemId, title: picked.quote } : undefined, { cue: "saved" })
+    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "capture", id: gemId, title: picked.quote } : undefined, { cue: "saved" })
   }
   const copyCited = async (quote: string, page: number): Promise<void> => {
     const { author, where } = await whereFrom(page)
@@ -648,7 +648,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   // hour of reading, so past 15 the count says so, gently.
   const [cardsHere, setCardsHere] = useState(0)
   useEffect(() => {
-    void call<{ medium: string | null; prompt: string | null }[]>("items", "nugget").then((all) => setCardsHere(all.filter((one) => one.medium === title && one.prompt).length))
+    void call<{ medium: string | null; prompt: string | null }[]>("items", "card").then((all) => setCardsHere(all.filter((one) => one.medium === title && one.prompt).length))
   }, [title])
   /** A card from this page: the answer with the book and page under it, so Review's "From" line opens the page. */
   const cardOf = async (prompt: string, answer: string, page: number, quiet = false, gem = false): Promise<string> => {
@@ -747,7 +747,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     // Named for what it is, a figure from this page: its first line is the picture, which no list can show as a name.
     await call("item:save", gem, { title: `Figure from ${where}` })
     setSnipped(null)
-    said("Kept as a gem", true, { type: "nugget", id: gem, title: `Figure from ${where}` }, { cue: "saved" })
+    said("Kept as a gem", true, { type: "capture", id: gem, title: `Figure from ${where}` }, { cue: "saved" })
   }
   // Esc leaves snipping, and drops a snip not yet used.
   useEffect(() => {
@@ -859,7 +859,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     const band = scroller.current?.querySelector<HTMLElement>(`.pdf-mark[data-mark="${one.id}"]`)?.getBoundingClientRect()
     const frame = scroller.current?.getBoundingClientRect()
     if (band && frame && scroller.current) setWhyFor({ id: gemId, x: band.left + band.width / 2 - frame.left, y: band.top - frame.top + scroller.current.scrollTop, bottom: band.bottom - frame.top + scroller.current.scrollTop })
-    said("Kept as a gem", true, { type: "nugget", id: gemId, title: one.quote }, { cue: "saved" })
+    said("Kept as a gem", true, { type: "capture", id: gemId, title: one.quote }, { cue: "saved" })
   }
 
   /**
@@ -1641,7 +1641,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
               gem={!!hit.gemId}
               onColor={(color) => void change(hit, { color })}
               onKeep={() => void keepMark(hit)}
-              onOpenGem={() => window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "nugget", id: hit.gemId } }))}
+              onOpenGem={() => window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "capture", id: hit.gemId } }))}
               onCopy={() => void copyCited(hit.quote, hit.page)}
               onRemove={() => void remove(hit)}
               about={picked ? undefined : () => ({ words: hit.quote, sentence: hit.quote, where: `${title}, p. ${label(hit.page)}`, by: author })}

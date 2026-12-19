@@ -197,17 +197,24 @@ const keepPick = (key: string, typed: string): void => {
 if (typeof requestIdleCallback === 'function') requestIdleCallback(() => readPicksOnce(), { timeout: 5000 })
 
 /** The islands searched results fall into, in the Inbox's order (writing first): its kinds by their names, a gem among the writing, then the rest. */
-const ISLAND_ORDER = ['Notes', 'Gems', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
+const ISLAND_ORDER = ['Notes', 'Gems', 'Passages', 'Questions', 'Goals', ...CAPTURE_TYPES.slice(1).map((type) => type.many), 'Events', 'Journal', 'PDFs', 'Highlights', 'Web pages', 'Files', 'Sources', 'Close spellings']
 /** Which island a result goes in: a capture by its kind (a to-do among the tasks), anything else by what it is; one
  * found only by a close spelling of the words in an island of its own, last, never among the matches. */
 const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
+    // A note marked to remember is a gem; a passage and a question are notes of their own kinds (kept things, 19 Dec),
+    // each in its own island.
+    : one.type === 'capture' && one.kind === 'question' ? 'Questions'
+    : one.type === 'capture' && one.kind === 'passage' ? 'Passages'
+    : one.type === 'capture' && one.remembered ? 'Gems'
     : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
     // A question and a goal each under its own name: under "Gems" a question read as
     // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words). A work
     // (a book, a play) under Sources, where its page is: among the notes, a note named with the words left the fifth
     // of Shakespeare's works behind "Show 1 more" (18 Dec).
-    : ({ work: 'Sources', task: 'Tasks', nugget: 'Gems', question: 'Questions', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+    : ({ work: 'Sources', task: 'Tasks', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
+/** Which "Kind" chip a result answers to: a gem (a note marked to remember) or a goal to Gems, a note to Captures. */
+const chipOf = (one: Capture): string => (one.type === 'capture' ? (one.remembered ? 'nugget' : 'capture') : one.type === 'goal' ? 'nugget' : one.type)
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -287,7 +294,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
   const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') &&
     (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
-    (!types.length || types.includes(one.type === 'question' || one.type === 'goal' ? 'nugget' : one.type)) &&
+    (!types.length || types.includes(chipOf(one))) &&
     (!kinds.length || kinds.includes(one.kind)))
   // Before anything is typed, what you pick most and most lately comes first, under Suggested (Raycast's), then the
   // notes you opened last, under Recent. Typed, what you picked after these same words before ("ke" and then Kepler)

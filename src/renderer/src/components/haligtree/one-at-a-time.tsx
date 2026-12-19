@@ -283,7 +283,8 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   const size = useCounts(pageEditor && item && pageEditor.id === item.id ? pageEditor.editor : null)
   // What the composer under the page adds to: the note in front of you. A question's own page takes clues.
   const composerFor = item && item.body === undefined ? item.id : undefined
-  const clueMode = item?.type === 'question'
+  // A question (a note of the kind 'question', kept things) takes clues on its own page.
+  const clueMode = item?.type === 'question' || (page?.id === item?.id && page?.kind === 'question')
   // The bar for a thought for later, switched off in Settings (or by the “Notes first” look): a question keeps its clue bar.
   const thoughtBar = useLive(haligtree.settings, null)?.thoughtBar !== false
   // The way out shows when the pointer comes near the top, as a video's

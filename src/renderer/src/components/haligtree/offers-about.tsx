@@ -65,7 +65,8 @@ function useAbout(text: string | null, leave?: string): About[] | null {
 
 /** On a question's page: notes of yours that may answer it, each kept as a clue only when asked. */
 export function QuestionClues({ id, title, onOpen }: { id: string; title: string; onOpen: (type: string, id: string) => void }): React.JSX.Element | null {
-  const found = useAbout(title, `question:${id}`)
+  // A question is a note (kept things), left out of its own offers by its note's key.
+  const found = useAbout(title, `capture:${id}`)
   const [shown, setShown] = useState<Set<string>>(() => gone())
   const list = (found ?? []).filter((one) => !shown.has(`${id}|${one.key}`))
   if (!list.length) return null
@@ -79,7 +80,7 @@ export function QuestionClues({ id, title, onOpen }: { id: string; title: string
               <OfferNote link={one.key} onOpen={onOpen} className="cursor-pointer truncate rounded-sm text-left text-body text-foreground hover:underline">{one.title}</OfferNote>
               {one.words && <span data-clue-line className="line-clamp-2 text-meta text-muted-foreground">“{matchingLine(title, one.words)}”</span>}
             </span>
-            <button type="button" data-offer-keep className="mf-note-offer-button" onClick={() => void haligtree.addClue(id, `${one.title}: ${one.words}`).then((clue) => (chime('clue'), putAway(`${id}|${one.key}`), setShown(gone()), toast('Kept as a clue', clue ? () => void haligtree.dropClue(clue) : undefined)))}>Keep as a clue</button>
+            <button type="button" data-offer-keep className="mf-note-offer-button" onClick={() => void (one.key.startsWith('capture:') ? haligtree.addClue(id, '', one.key.slice(8)) : haligtree.addClue(id, `${one.title}: ${one.words}`)).then((clue) => (chime('clue'), putAway(`${id}|${one.key}`), setShown(gone()), toast('Kept as a clue', clue ? () => void haligtree.dropClue(clue) : undefined)))}>Keep as a clue</button>
             <button type="button" aria-label="Not it" title="Not it" className="mf-note-offer-close" onClick={() => (chime('fold'), putAway(`${id}|${one.key}`), setShown(gone()))}><X className="size-3.5" /></button>
           </li>
         ))}

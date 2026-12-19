@@ -108,7 +108,7 @@ export function bookTags(db: DatabaseSync) {
     }
     const among = 'and id in (select value from json_each(?)) order by rowid'
     const rows = [
-      ...db.prepare(`select id, 'capture' as type, kind, status, '' as title, ${LABEL} as label, body, private, captured_at as at, coalesce(edited_at, captured_at) as changed, ${KEPT_IN} as keptIn, (${CAPTURE_LATER}) as later from captures where ${TAG_CAPTURES} ${among}`).all(JSON.stringify(ids.capture)),
+      ...db.prepare(`select id, 'capture' as type, kind, status, '' as title, ${LABEL} as label, body, private, captured_at as at, coalesce(edited_at, captured_at) as changed, ${KEPT_IN} as keptIn, remembered_at is not null as gem, (${CAPTURE_LATER}) as later from captures where ${TAG_CAPTURES} ${among}`).all(JSON.stringify(ids.capture)),
       ...db.prepare(`select id, tier as type, kind, 'open' as status, title, label('', body) as label, body, private, created_at as at, coalesce(updated_at, created_at) as changed, 0 as later from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck') ${among}`).all(JSON.stringify(ids.gem)),
       ...db.prepare(`select id, 'task' as type, 'task' as kind, status, title, title as label, notes as body, private, created_at as at, coalesce(completed_at, created_at) as changed, status = 'done' as later from tasks where ${TAG_TASKS} ${among}`).all(JSON.stringify(ids.task))
     ] as Record<string, string>[]
@@ -119,7 +119,7 @@ export function bookTags(db: DatabaseSync) {
       let kept = readOf.get(key)
       if (kept?.body !== row.body) kept = { body: row.body, parsed: JSON.parse(row.body ?? 'null') }
       readOf.set(key, kept)
-      return [{ ...row, at: row.at, body: kept.parsed, private: !!Number(row.private), later: !!Number(row.later), tags: tags.filter((one) => one !== tag) }]
+      return [{ ...row, at: row.at, body: kept.parsed, private: !!Number(row.private), later: !!Number(row.later), gem: !!Number(row.gem ?? 0), tags: tags.filter((one) => one !== tag) }]
     }).sort((a, b) => String(b.at).localeCompare(String(a.at)))
   }
 

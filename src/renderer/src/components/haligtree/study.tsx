@@ -358,7 +358,7 @@ export function Blurt({ tag, onClose }: { tag: string; onClose: () => void }): R
   const [checked, setChecked] = useState<{ missed: TagRead[]; said: TagRead[]; sooner: number } | null>(null)
   const end = useRef(Date.now() + BLURT_MINUTES * 60000)
   const box = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => void haligtree.tagRead(tag).then((rows) => setGems(rows.filter((one) => one.type === 'nugget'))), [tag])
+  useEffect(() => void haligtree.tagRead(tag).then((rows) => setGems(rows.filter((one) => one.gem))), [tag])
   useEffect(() => box.current?.focus(), [])
   const finish = (): void => {
     if (checked) return
@@ -410,7 +410,7 @@ export function Blurt({ tag, onClose }: { tag: string; onClose: () => void }): R
             <li key={one.id} data-missed={lit.has(one.id) || undefined} data-private={one.private ? '' : undefined}
               className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${lit.has(one.id) ? 'bg-[color-mix(in_srgb,var(--tt-color-text-orange)_12%,var(--background))] text-foreground' : 'text-muted-foreground'}`}>
               {lit.has(one.id) ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--tt-color-text-orange)]" /> : <Check className="size-3.5 shrink-0" />}
-              <button type="button" className="private-text -my-0.5 min-w-0 flex-1 truncate py-0.5 text-left" onClick={() => (chime('open'), window.api.openInHome('nugget', one.id))}>{one.title || one.label || 'New note'}</button>
+              <button type="button" className="private-text -my-0.5 min-w-0 flex-1 truncate py-0.5 text-left" onClick={() => (chime('open'), window.api.openInHome('capture', one.id))}>{one.title || one.label || 'New note'}</button>
             </li>
           ))}
         </ul>

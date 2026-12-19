@@ -23,15 +23,14 @@ const undos = new Map<string, Undo[]>()
 
 /**
  * Where a link points: a note's id alone (a gem's and a question's too, since kept things, 19 Dec), or a goal's or a
- * card's tier (`goal:`, `card:`) and its id. A window opened before the move may still say `nugget:<id>` or
- * `question:<id>`: that gem or question is a note now, so the link lands on the note's row. (Phase 2: gone once every
- * window writes a gem's link as its bare id.)
+ * card's tier (`goal:`, `card:`, or `nugget:` as windows link a card) and its id. Questions' own page still links a
+ * question as `question:<id>`: a note's row too.
  */
 const partsOf = (link: string): { table: 'captures' | 'nuggets'; id: string } => {
   if (!link.includes(':')) return { table: 'captures', id: link }
   const tier = link.slice(0, link.indexOf(':'))
   const id = link.slice(link.indexOf(':') + 1)
-  return { table: tier === 'nugget' || tier === 'question' ? 'captures' : 'nuggets', id }
+  return { table: tier === 'question' ? 'captures' : 'nuggets', id }
 }
 
 /** The name a note goes by now, '' when it is gone or in the Bin. */

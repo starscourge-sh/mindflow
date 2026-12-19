@@ -877,7 +877,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     setMarks((all) => [...all, made])
     if (gemId) setWhyFor({ id: gemId, x: now.x, y: now.y, bottom: now.bottom })
     done()
-    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "nugget", id: gemId, title: now.quote } : undefined, {
+    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "capture", id: gemId, title: now.quote } : undefined, {
       cue: "saved",
       undo: () => void call("pdf:unhighlight", id).then(() => (setMarks((all) => all.filter((one) => one.id !== id)), chime("undo"))),
     })
@@ -940,7 +940,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     if (!one.cfi) return
     const gemId = await gemOf({ id: one.id, quote: one.quote, cfi: one.cfi, page: one.page })
     await change(one, { gemId })
-    said("Kept as a gem", true, { type: "nugget", id: gemId, title: one.quote }, { cue: "saved" })
+    said("Kept as a gem", true, { type: "capture", id: gemId, title: one.quote }, { cue: "saved" })
   }
   /** Every highlight gathered into one new note, in reading order, each with a link back to its place. */
   const gather = async (): Promise<void> => {
@@ -1118,7 +1118,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
             <ContextMenuContent>
               {hit && (
                 <MarkMenu color={hit.color} gem={!!hit.gemId} onColor={(color) => void change(hit, { color })} onKeep={() => void keepMark(hit)}
-                  onOpenGem={() => window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "nugget", id: hit.gemId } }))}
+                  onOpenGem={() => window.dispatchEvent(new CustomEvent("haligtree:open", { detail: { type: "capture", id: hit.gemId } }))}
                   onCopy={() => void copyCited(hit.quote, hit.page)} onRemove={() => void remove(hit)}
                   about={picked ? undefined : () => ({ words: hit.quote, sentence: hit.quote, where: whereOf(hit.page), by: author })} />
               )}

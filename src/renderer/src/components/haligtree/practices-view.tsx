@@ -103,7 +103,7 @@ function Desk({ practice, running, runningId, onOpen }: { practice: PracticeRow;
           <div data-desk-gems className="px-4 py-2">
             <p className="font-semibold text-foreground">Your gems on #{loaded.tag}</p>
             {loaded.gems.map((gem) => (
-              <button key={gem.id} type="button" onClick={() => onOpen('nugget', gem.id)} className="block w-full truncate py-0.5 text-left text-body text-foreground hover:underline">{gem.title}</button>
+              <button key={gem.id} type="button" onClick={() => onOpen('capture', gem.id)} className="block w-full truncate py-0.5 text-left text-body text-foreground hover:underline">{gem.title}</button>
             ))}
           </div>
         )}

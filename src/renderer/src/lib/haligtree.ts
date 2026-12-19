@@ -123,7 +123,7 @@ export type Due = Item & { body: unknown; intervals: Record<number, string>; glo
 /** How ready a tag with an exam date is. */
 export type Exam = { tag: string; at: string; days: number; total: number; solid: number; learning: number; struggling: number; unseen: number; behind: number; perDay: number }
 /** A tagged thing read whole on its tag's page. */
-export type TagRead = { id: string; type: string; kind: string; status: string; title: string; label: string; body: unknown; private: boolean; at: string; changed: string; tags: string[]; keptIn?: string | null; /** Done: kept under a click, not counted. */ later: boolean; /** A gem: the note it was saved from, which then shows only as this. */ fromNote?: string | null }
+export type TagRead = { id: string; type: string; kind: string; status: string; title: string; label: string; body: unknown; private: boolean; at: string; changed: string; tags: string[]; keptIn?: string | null; /** Done: kept under a click, not counted. */ later: boolean; /** A note marked to remember (kept things). */ gem: boolean }
 /** A capture in one of the two passes; `why` says how it got into the deciding one. */
 export type PassItem = { id: string; number: number; label: string; kind: string; status: string; private: number; capturedAt: string; attribution: string | null; medium?: string | null; body: unknown; backAt: string | null; why?: 'back' | 'untidied' | 'longest' }
 type PassState = { backAt: string | null; tidiedAt: string | null; passedAt: string | null }
@@ -286,7 +286,8 @@ export const isSession = (focus: Pick<Focus, 'taskId' | 'kind'>): boolean => !!f
 /** A session running in another book: which book, its name and colour, for the pill to name. */
 export type Elsewhere = Focus & { book: string; bookName: string; color: string | null }
 
-export type Pin = { id: string; type: 'capture' | 'nugget'; kind: string; title: string; pinnedAt: string; private: number }
+/** A note (a gem and a question too), or a goal or a card, by its tier. */
+export type Pin = { id: string; type: 'capture' | 'goal' | 'card'; kind: string; title: string; pinnedAt: string; private: number }
 /** Stats (main/haligtree.ts `stats`): every count of a span from counts.ts, one way (work list 303). */
 export type Stats = {
   spans: Record<SpanName, Counts>

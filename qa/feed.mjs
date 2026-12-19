@@ -14,7 +14,7 @@ try {
   // One gem made private before the day's set is picked: it must never come up.
   const gems = (await v('items', 'nugget')).filter((one) => !one.archivedAt)
   const secret = gems.find((one) => !one.private)
-  if (secret) await v('private', 'nuggets', secret.id, true)
+  if (secret) await v('private', 'captures', secret.id, true)
   const privateIds = new Set([...gems.filter((one) => one.private).map((one) => one.id), secret?.id].filter(Boolean))
 
   await go('home')
@@ -45,7 +45,7 @@ try {
   const account = await quote.locator('[data-feed-account]').innerText().catch(() => '')
   check('a quote card shows its author as the account', !!author && author === account, `${account} / ${author}`)
   // Your own post carries no name: its avatar says it is yours, and it leads with what it is ("Gem · 28 Nov").
-  check('a gem with no source names no one', await h.locator('[data-feed-post="nugget"]:not([data-feed-kind="quote"])').count() > 0 && await h.locator('[data-feed-post="nugget"]:not([data-feed-kind="quote"]) [data-feed-account]').count() === 0)
+  check('a gem with no source names no one', await h.locator('[data-feed-gem]:not([data-feed-kind="quote"])').count() > 0 && await h.locator('[data-feed-gem]:not([data-feed-kind="quote"]) [data-feed-account]').count() === 0)
   // The day's picks are by shares of new and old, so a day may hold no picture: when one comes, it shows.
   if (await h.locator('[data-feed-picture]').count()) {
     const picture = h.locator('[data-feed-picture] img').first()
@@ -55,7 +55,7 @@ try {
   }
 
   // Reply: the gloss line opens under the post, and the thought shows there at once.
-  const post = h.locator('[data-feed-post="nugget"]').first()
+  const post = h.locator('[data-feed-gem]').first()
   await post.locator('[data-feed-reply]').click()
   await h.waitForTimeout(400)
   await h.keyboard.type('Still true a year on', { delay: 15 })
@@ -113,7 +113,7 @@ try {
     await h.keyboard.press('Escape')
   }
   check('“Private too” is beside “Pages too”, off to start', (await v('settings')).feedPrivate !== true && (await h.locator('[data-feed-pages] + [data-feed-private-too]').count()) === 1)
-  for (const one of gems.filter((g) => !g.private).slice(0, Math.ceil(gems.length / 2))) await v('private', 'nuggets', one.id, true)
+  for (const one of gems.filter((g) => !g.private).slice(0, Math.ceil(gems.length / 2))) await v('private', 'captures', one.id, true)
   await flip()
   await h.waitForTimeout(2000)
   const locked = h.locator('[data-feed-post][data-private]')

@@ -255,12 +255,12 @@ async function use(): Promise<void> {
       const id = await haligtree.newQuestion(said.text)
       await haligtree.addClue(id, away ? `${words} (${away.where})` : words, undefined, picked)
       chime('promote')
-      return toast('A question you hold now, with these words as its first clue', () => void haligtree.dropQuestion(id), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('nugget', id) })
+      return toast('A question you hold now, with these words as its first clue', () => void haligtree.dropQuestion(id), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
     }
     if (help.id === 'quote' && away) {
       const id = await away.gem(said.text)
       chime('saved')
-      return toast('Kept as a gem, with where it came from', () => void haligtree.unlift('nugget', id), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('nugget', id) }, { type: 'nugget', id, title: said.text })
+      return toast('Kept as a passage, with where it came from', () => void haligtree.unlift('capture', id), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) }, { type: 'capture', id, title: said.text })
     }
   } catch (error) {
     return refuse(`Not made: ${whyFailed(error)}`, 'error')

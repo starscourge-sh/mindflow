@@ -27,11 +27,12 @@ import type { DatabaseSync } from 'node:sqlite'
 
 export const KEPT_THINGS_VERSION = 9
 
-/** The columns a note gains to hold all a gem or a question had. Added at every start too (captures.ts), so a new book has them. */
+/** The columns a note gains to hold all a gem or a question had. Added at every start too (captures.ts), so a new book has them.
+ *  `question_was`: how a note made a question was before (its status, name), so taking it back puts it back. */
 export const KEPT_COLUMNS = ['remembered_at text', 'mode text', 'passage text', 'closed_at text', 'closed_how text', 'answer text',
   'question_pinned_at text', 'superseded_by text', 'context text', 'why text', 'kept_at text', 'gem_group_id text', 'gem_group_order real',
   'group_id text', 'group_order real', 'source_at text', 'revisions integer not null default 0', 'starred_at text', 'last_visited_at text',
-  'origins text', 'written_from text']
+  'origins text', 'written_from text', 'question_was text']
 
 /** Where a marked note is: the one test every reader of gems uses. `alias` names the captures row (`c.`), or none. */
 export const remembered = (alias = ''): string => `${alias}remembered_at is not null`
@@ -55,6 +56,8 @@ export interface KeptThings {
   groups: number
   /** Terms whose meaning moved from the property into the body. */
   meanings: number
+  /** An imported deck's cards that were shown in Gems, back on their deck's shelf as its cards. */
+  shelved: number
   backup: string | null
 }
 
@@ -149,6 +152,10 @@ export function keptTriggers(db: DatabaseSync): void {
       where tier = 'card' and capture_id = new.id and archived_at is null; end;
     create trigger if not exists note_cards_back after update of status, archived_at on captures when ${was} and not ${away}
     begin update nuggets set archived_at = null, archived_was = null where tier = 'card' and capture_id = new.id and archived_was = '${WITH_NOTE}'; end;`)
+  // A card made from a note answers with the note's words as they are now: one whose answer is still the note's last
+  // words follows each change; one whose answer you worded yourself (it differs) is yours and is left alone.
+  db.exec(`create trigger if not exists note_card_answer after update of body on captures when new.body is not old.body
+    begin update nuggets set body = new.body where tier = 'card' and capture_id = new.id and line_of is null and body is old.body; end;`)
 }
 
 /** A term's term and meaning, out of its words: its first line (before a dash or colon on it), and what follows. */
@@ -280,6 +287,9 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
     }
     if (unplaced.length) throw new Error(`Gems hold words in columns a note has no place for: ${unplaced.join(', ')}`)
 
+    // An imported deck's cards shown in Gems ("Show in Gems", gone with kept things) go back to their deck's shelf:
+    // a deck's cards are cards, told apart in Review by where they came from (the owner's call, 19 Dec).
+    const shelved = Number(db.prepare("update nuggets set tier = 'deck' where tier = 'nugget' and deck is not null").run().changes)
     const gems = db.prepare("select * from nuggets where tier in ('nugget', 'question') order by created_at, id").all() as Gem[]
     const capture = db.prepare('select * from captures where id = ?')
     const highlighted = new Set(tables.has('pdf_highlights') ? (db.prepare('select gem_id as id from pdf_highlights where gem_id is not null').all() as { id: string }[]).map((one) => one.id) : [])
@@ -502,7 +512,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       throw new Error(`The counts did not add up: notes ${before.captures} + ${made.length} + ${passageNote} = ${after.captures}, rows of nuggets ${before.nuggets} - ${gems.length} + ${cardCount} + ${termCards} = ${after.nuggets}, `
         + `reviews ${before.reviews} = ${after.reviews}, hints ${before.hints} = ${after.hints}, versions ${before.versions} + ${olderWords} = ${after.versions}, marked ${markedBefore} + ${gemCount} = ${marked}`)
 
-    const done: KeptThings = { at, moved: Object.fromEntries(moved), made, cards, passages, questions, merged, groups, meanings, backup }
+    const done: KeptThings = { at, moved: Object.fromEntries(moved), made, cards, passages, questions, merged, groups, meanings, shelved, backup }
     db.prepare("insert or replace into settings (key, value) values ('keptThings', ?)").run(JSON.stringify({ ...done, moved: undefined, movedCount: moved.size }))
     db.exec(`pragma user_version = ${KEPT_THINGS_VERSION}`)
     db.exec('commit')

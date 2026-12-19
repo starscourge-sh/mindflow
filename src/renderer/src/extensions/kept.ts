@@ -42,7 +42,8 @@ const SAID: Record<KeptKind, Record<"live" | "bin", string>> = {
   task: { live: "Made a task: click to open it", bin: "Task in the Bin: click to see the Bin" },
 }
 const open = (kind: KeptKind, id: string, state: State): void =>
-  state === "bin" ? window.api.openInHome("view", "discarded") : window.api.openInHome(kind, id)
+  // A gem is a note marked to remember (kept things): its mark opens the note.
+  state === "bin" ? window.api.openInHome("view", "discarded") : window.api.openInHome(kind === "nugget" ? "capture" : kind, id)
 
 /** Just made in this window: its mark comes in with a small pop, once. */
 const fresh = new Set<string>()
@@ -142,11 +143,8 @@ function decorate(doc: PMNode, known: Map<string, State>): DecorationSet {
 
 /** Whether it is still there, in the Bin, or gone for good. */
 async function stateOf(kind: KeptKind, id: string): Promise<State> {
-  if (kind === "nugget") {
-    const item = await haligtree.item(id)
-    return !item ? "gone" : (item as { binnedAt?: string | null }).binnedAt ? "bin" : "live"
-  }
-  if (kind === "capture") {
+  // A gem's mark ("nugget", as notes written before kept things keep it) points at a note like any.
+  if (kind === "nugget" || kind === "capture") {
     const capture = await window.api.captures.get(id)
     return !capture ? "gone" : capture.status === "discarded" ? "bin" : "live"
   }

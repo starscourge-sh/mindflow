@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { keptThings, KEPT_THINGS_VERSION, KEPT_COLUMNS, plainOf } from '../src/main/kept-things.ts'
+import { keptThings, keptTriggers, KEPT_THINGS_VERSION, KEPT_COLUMNS, plainOf } from '../src/main/kept-things.ts'
 import { versionTriggers } from '../src/main/version-rule.ts'
 import { mentionsIn } from '../src/main/links-in.ts'
 
@@ -251,6 +251,34 @@ test('a book whose gems hold something a note has no place for is left exactly a
   assert.match(told.moved ? '' : told.why, /spoken_by \(1\)/)
   assert.equal(whole(), was)
   db.close()
+})
+
+// A student who once showed a Spanish deck's card in Gems, and asks their own notes as cards: after the update the deck
+// card is back on its shelf as a deck card (never a note), and a card made from a note answers with the note's words
+// as they are now, unless its answer was worded by the student.
+test('a deck card shown in Gems goes back to its deck, and a card made from a note follows its words', () => {
+  const db = book()
+  db.exec(`insert into nuggets (id, tier, kind, title, body, prompt, created_at, deck) values ('g-deck', 'nugget', 'note', 'perro', '"dog"', 'perro', '${OLD}', 'Spanish')`)
+  try {
+    const told = keptThings(db, { backupDir: null, versionTriggers })
+    assert.equal(told.moved, true, told.moved ? '' : told.why)
+    if (!told.moved) return
+    assert.equal(told.done.shelved, 1)
+    assert.deepEqual({ ...one(db, "select tier, deck, prompt from nuggets where id = 'g-deck'") }, { tier: 'deck', deck: 'Spanish', prompt: 'perro' })
+    assert.equal(n(db, "select count(*) as n from captures where id = 'g-deck' or origins like '%g-deck%'"), 0, 'a deck card is never made a note')
+
+    keptTriggers(db)
+    db.exec(`insert into captures (id, number, kind, status, body, captured_at) values ('c-asked-twice', 99, 'note', 'filed', '${doc('Tides', 'The moon pulls the sea.')}', '${OLD}');
+      insert into nuggets (id, tier, kind, title, body, prompt, created_at, capture_id) values
+        ('k-live', 'card', 'note', 'Tides', '${doc('Tides', 'The moon pulls the sea.')}', 'What makes the tides?', '${OLD}', 'c-asked-twice'),
+        ('k-own', 'card', 'note', 'Tides', '"Mostly the moon, a little the sun"', 'Which bodies make the tides?', '${OLD}', 'c-asked-twice')`)
+    const fixed = doc('Tides', 'The moon pulls the sea, and the sun a little.')
+    db.prepare("update captures set body = ? where id = 'c-asked-twice'").run(fixed)
+    assert.equal(one<{ body: string }>(db, "select body from nuggets where id = 'k-live'").body, fixed, 'the card made from the note answers with its words now')
+    assert.equal(one<{ body: string }>(db, "select body from nuggets where id = 'k-own'").body, '"Mostly the moon, a little the sun"', 'an answer the student worded stays theirs')
+  } finally {
+    db.close()
+  }
 })
 
 // The sandbox's own book (qa/local.noindex/seed/sandbox/haligtree.db), moved on a copy: every gem a marked note, every

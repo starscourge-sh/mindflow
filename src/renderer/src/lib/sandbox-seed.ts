@@ -396,22 +396,19 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     'A foolish consistency is the hobgoblin of little minds, adored by little statesmen and philosophers and divines.',
     'Everyone quotes it without "foolish". With it, it is a much kinder line.', 4, '07:35')
   // A card with a history: reviewed three times over three weeks, due again today.
-  const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', {})
+  const schwarzschild = await call<string>('gem:from', 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics', { card: {} })
   await call('item:save', schwarzschild, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
-  await call('item:tier', schwarzschild, 'card')
   for (const grade of [3, 3, 4]) await call('review:grade', schwarzschild, grade, 6000)
   gems++
 
   // A film card, new this week, waiting in Review today: a study card, in Review only (cards in your own words are not gems).
-  const redPill = await call<string>('gem:from', 'The red. He wakes up in a pod, and the comfortable lie is gone for good. Cypher later wants it back: ignorance is bliss. #film', {})
+  const redPill = await call<string>('gem:from', 'The red. He wakes up in a pod, and the comfortable lie is gone for good. Cypher later wants it back: ignorance is bliss. #film', { card: {} })
   await call('item:save', redPill, { title: 'Red pill or blue pill?', prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?' })
-  await call('item:tier', redPill, 'card')
   gems++
 
   // Missed four times: Review offered to rewrite it, split it or pause it, and it waits on the Struggling shelf.
-  const lagrange = await call<string>('gem:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics', {})
+  const lagrange = await call<string>('gem:from', 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics',{ card: {} })
   await call('item:save', lagrange, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
-  await call('item:tier', lagrange, 'card')
   for (const grade of [3, 1, 1, 1, 1, 2]) await call('review:grade', lagrange, grade, 9000)
   gems++
 
@@ -482,7 +479,7 @@ painting, 1881. Rossetti's Mnemosyne, the lamp of memory in her hand. Delaware A
 
 **The fix is old and dull, and it works.** Meet the thing again just as it starts to fade, and each time it lasts longer. ${link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget')} has come back three times, each gap longer than the last.
 
-What I keep comes back, not what I read: ${link(petrichor, 'Petrichor', 'nugget')}, ${link(overfitting, 'Overfitting', 'nugget')}.
+What I keep comes back, not what I read: ${link(petrichor, 'Petrichor')}, ${link(overfitting, 'Overfitting')}.
 
 <!-- /columns -->
 
@@ -695,7 +692,7 @@ Once a week: keep it (P), finish it (R) or move it to the Bin (D). Nothing is ev
 
 ## Come back
 
-What you keep comes back: as ${link(schwarzschild, 'a Review card', 'nugget')} that waits longer each time you remember it, as a hint in quick capture, and as what you caught on this day last year. Goals and questions stay in sight: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, ${link(top, 'Is the top still spinning?', 'question')}
+What you keep comes back: as ${link(schwarzschild, 'a Review card', 'nugget')} that waits longer each time you remember it, as a hint in quick capture, and as what you caught on this day last year. Goals and questions stay in sight: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, ${link(top, 'Is the top still spinning?')}
 
 ## Look back
 
@@ -929,7 +926,7 @@ Ice clouds, and data that was too good to be true.
 
 <!-- /columns -->
 
-Same director as the spinning top: ${link(top, 'Is the top still spinning?', 'question')} #interstellar
+Same director as the spinning top: ${link(top, 'Is the top still spinning?')} #interstellar
 
 Earthrise, Christmas Eve 1968: the first time anyone saw the Earth come up over the Moon. Bill Anders took it on a camera with no light meter, and nobody had planned to.
 `, {
@@ -1143,7 +1140,7 @@ The test with the box in the first chapter: pain, to tell a person from an anima
 
 Paul and his mother in the deep desert, with the Fremen. He sees the futures now, and most of them end in a holy war fought in his name.
 
-He knows, and he goes on. That is where I began to wonder: ${link(paul, 'Is Paul the hero of Dune?', 'question')}
+He knows, and he goes on. That is where I began to wonder: ${link(paul, 'Is Paul the hero of Dune?')}
 
 ## Book Three: The Prophet
 
@@ -1190,7 +1187,7 @@ flowchart LR
 
 ## Lines I marked
 
-Lord Henry gets all the good lines, ${link(wilde, 'this one', 'nugget')} most of all, and the book makes Dorian pay for every one.
+Lord Henry gets all the good lines, ${link(wilde, 'this one')} most of all, and the book makes Dorian pay for every one.
 
 | The line | Who says it | What I make of it |
 | --- | --- | --- |
@@ -1344,7 +1341,7 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     [92, 0, '21:55', 'William Shakespeare', 'Hamlet, Act 5, Scene 2', "There's a divinity that shapes our ends, / Rough-hew them how we will.", 'By the last act he has stopped planning. It goes no better, and no worse.'],
     [85, 0, '22:30', 'William Shakespeare', 'Hamlet, Act 5, Scene 2', 'The rest is silence.', 'Four words, after four hours.']
   ]
-  const kept: { id: string; n: number; book: string; line: string }[] = []
+  const kept: { id: string; card: string; n: number; book: string; line: string }[] = []
   for (const [n, weekday, time, who, where, line, mine] of lines) {
     const [back, when] = on(n, weekday, time)
     const id = await capture({ kind: 'quote', attribution: who, medium: where }, when)
@@ -1352,7 +1349,10 @@ This week: ${link(mars, 'Get to Mars before the dust storm', 'goal')}, and the L
     const gem = await call<string>('promote', id, mine)
     gems++
     const book = books.find(([title]) => where.startsWith(title))![0]
-    kept.push({ id: gem, n: back, book, line })
+    // Its card, made from the note, asks for the rest of the line and answers with the note's words.
+    const card = await call<string>('gem:from', '', { captureId: gem, card: {} })
+    await call('item:save', card, { prompt: `Finish the line: “${line.split(/\s+/).slice(0, 4).join(' ')}…”` })
+    kept.push({ id: gem, card, n: back, book, line })
     yearAges.push({ createdAt: at(-back, time), gemId: gem }, { exitedAt: at(-back, time), captureId: id })
   }
   // Read again later, and a word added each time.
@@ -1483,7 +1483,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   // the lines kept from it and the question it left, and the places two
   // books, or a book and a walk, meet. It is what the Map draws.
   const short = (text: string): string => clip(text, 40).replace(/[|\]]/g, '')
-  const lineLink = (line: (typeof kept)[number]): string => link(line.id, short(line.line), 'nugget')
+  const lineLink = (line: (typeof kept)[number]): string => link(line.id, short(line.line))
   const linesOf = (book: string): string => kept.filter((line) => line.book === book).map(lineLink).join(' · ')
   const bookLink = (title: string): string => link(bookId[title], title)
   // The question holds the lines that were its clues.
@@ -1497,8 +1497,8 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
     yearAges.push({ glossAt: at(-n, '21:40'), id: await call<string>('clue', mad, text) })
   gems += 3
 
-  const monsterLink = link(monster, 'Who is the monster in Frankenstein?', 'question')
-  const madLink = link(mad, 'Is Hamlet mad, or acting?', 'question')
+  const monsterLink = link(monster, 'Who is the monster in Frankenstein?')
+  const madLink = link(mad, 'Is Hamlet mad, or acting?')
   await call('item:save', mad, { body: doc(`The lines that keep it open: ${linesOf('Hamlet')}. From ${bookLink('Hamlet')}.`) })
   // Each book finished this year as a page of its own: the lines marked in it copied out (the same lines kept as gems,
   // each checked against its edition), the book in the margin, what it left me with in my hand, and something of its
@@ -1514,7 +1514,7 @@ Grandad's copy, his pencil still in the margins. He underlined the busy-body lin
 
 He paid the soldiers with coins like this one. Strange to carry his face about in my pocket, and his diary in my bag.
 
-Lines kept: ${linesOf('Meditations')} · ${link(aurelius, 'Very little is needed for a happy life', 'nugget')}
+Lines kept: ${linesOf('Meditations')} · ${link(aurelius, 'Very little is needed for a happy life')}
 `, {
     margins: [['“Begin the morning', 'book, 1862\nfrom Meditations by Marcus Aurelius, tr. George Long'], ['He paid the soldiers', 'coin, 176 to 177\na silver denarius, the Met']],
     hand: ["Grandad's copy", 'He paid the soldiers'],
@@ -1593,7 +1593,7 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
     ['Finished Hamlet', [bookLink('Hamlet'), madLink]],
     ['Odyssey, Book 12', [link(odyssey, 'A passage from Book 1'), link(book, 'The Odyssey')]],
     ['Started Dorian Gray', [link(dorian, 'The Picture of Dorian Gray')]],
-    ['Finished Dorian Gray', [link(dorian, 'The Picture of Dorian Gray'), link(wilde, 'The line kept from it', 'nugget')]],
+    ['Finished Dorian Gray', [link(dorian, 'The Picture of Dorian Gray'), link(wilde, 'The line kept from it')]],
     ['Reading on Sunday evenings', [...books.map(([title]) => bookLink(title)), link(dorian, 'Dorian Gray')]],
     ['Two-minute rule', [noteLink('Write the email')]],
     ['Meetings that could be a note', [noteLink('Ask for the decision'), noteLink('Write the plan'), noteLink('Walk at lunch')]],
@@ -1607,15 +1607,15 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
     ["Mum's lentil soup", [noteLink('Market')]],
     ['Market', [noteLink('Bread, third try')]],
     ['The library has a seed library', [noteLink("Planted the seed library's beans")]],
-    ['Started a list of the words', [link(apophenia, 'Apophenia'), link(petrichor, 'Petrichor', 'nugget')]],
-    ['A good question keeps', [madLink, link(top, 'Is the top still spinning?', 'question'), monsterLink]],
-    ['Rain all week', [link(petrichor, 'Petrichor', 'nugget')]],
+    ['Started a list of the words', [link(apophenia, 'Apophenia'), link(petrichor, 'Petrichor')]],
+    ['A good question keeps', [madLink, link(top, 'Is the top still spinning?'), monsterLink]],
+    ['Rain all week', [link(petrichor, 'Petrichor')]],
     ['Swam in the lake', [noteLink('First cold morning')]],
     ['Hunch: the 3pm slump', [link(walk, 'Does a ten-minute walk shrink the slump?'), noteLink('Ten-minute walk')]],
     ["Hermione's method", [link(article, "Mnemosyne's problem"), noteLink('Started a list of the words')]],
     ['A Remembrall', [link(schwarzschild, 'What is a Schwarzschild radius?', 'nugget'), noteLink("Hermione's method")]],
     ['Rosetta Stone', [link(gilgamesh, 'Gilgamesh came home with a story'), link(akkadian, 'Learn enough Akkadian?')]],
-    ["Ada Lovelace's Note G", [noteLink('The Antikythera mechanism'), link(overfitting, 'Overfitting', 'nugget')]],
+    ["Ada Lovelace's Note G", [noteLink('The Antikythera mechanism'), link(overfitting, 'Overfitting')]],
     ['Apollo 11', [noteLink('Wright Flyer'), link(blueDot, 'The Pale Blue Dot')]],
     ['Gutenberg', [noteLink('Magna Carta'), noteLink('Rosetta Stone')]],
     ['Darwin, 1837', [noteLink("Ada Lovelace's Note G"), noteLink("Marie Curie's notebooks")]]
@@ -1671,11 +1671,11 @@ Neo takes the red pill and wakes up cold, bald and weak, in a pod, in a world th
 Cypher eats a steak he knows is not real and says ignorance is bliss. He is the villain, but he says out loud what most of us do quietly: we pick the comfortable story and stop checking.
 
 > [!note] Why this is in my notes
-> A list of things I believe that I have never checked would be a long list. ${link(plutoFixed, 'Pluto', 'nugget')} was on it for twenty years.
+> A list of things I believe that I have never checked would be a long list. ${link(plutoFixed, 'Pluto')} was on it for twenty years.
 
 ## The small version
 
-Nobody offers me pills. The small version is the note I would rather not reread, the question I keep open instead of answering. ${link(top, 'Is the top still spinning?', 'question')} is a film asking the same thing with a spinning top.
+Nobody offers me pills. The small version is the note I would rather not reread, the question I keep open instead of answering. ${link(top, 'Is the top still spinning?')} is a film asking the same thing with a spinning top.
 `, {
     banners: ['T H E'],
     margins: [['T H E', 'film, 1999\nThe Matrix, by Lana and Lilly Wachowski'], ['“To them, I said', 'dialogue, about 375 BC\nfrom The Republic by Plato, Book VII, tr. Benjamin Jowett']],
@@ -1729,14 +1729,14 @@ Time, given
 
 ---
 
-Frodo, at Bag End, wishes none of this had happened in his time. Gandalf does not argue with the wish. He tells him, more or less, that nobody gets to choose their time, only what they do with it. Marcus Aurelius wrote ${link(gandalf, 'the same thing to himself', 'nugget')}, seventeen centuries earlier, in a tent on the Danube.
+Frodo, at Bag End, wishes none of this had happened in his time. Gandalf does not argue with the wish. He tells him, more or less, that nobody gets to choose their time, only what they do with it. Marcus Aurelius wrote ${link(gandalf, 'the same thing to himself')}, seventeen centuries earlier, in a tent on the Danube.
 
 Nobody picks their time. I only get to pick the Tuesday.
 
-${link(aurelius, 'Very little is needed for a happy life', 'nugget')}, he says elsewhere. Same advice, less wizard. And ${link(mars, 'Get to Mars before the dust storm', 'goal')} is only ever one day of steps at a time.
+${link(aurelius, 'Very little is needed for a happy life')}, he says elsewhere. Same advice, less wizard. And ${link(mars, 'Get to Mars before the dust storm', 'goal')} is only ever one day of steps at a time.
 
 > [!note] Still open
-> ${link(frodo, 'Did Frodo fail at Mount Doom?', 'question')} He did not choose the time either, and at the very end he could not choose at all.
+> ${link(frodo, 'Did Frodo fail at Mount Doom?')} He did not choose the time either, and at the very end he could not choose at all.
 `, {
     banners: ['Time, given'],
     hand: ['Nobody picks their time'],
@@ -1781,7 +1781,7 @@ In 1822 Champollion showed that hieroglyphs spell sounds as well as ideas, and t
 
 ## Why it is in my notes
 
-The same move works on anything hard. Put what you know beside what you do not. ${link(gilgamesh, 'Gilgamesh came home with a story')}, and ${link(akkadian, 'Learn enough Akkadian?')} is still a someday. And for what was lost instead of found: ${link(alexandria, 'Did the Library of Alexandria burn?', 'question')}
+The same move works on anything hard. Put what you know beside what you do not. ${link(gilgamesh, 'Gilgamesh came home with a story')}, and ${link(akkadian, 'Learn enough Akkadian?')} is still a someday. And for what was lost instead of found: ${link(alexandria, 'Did the Library of Alexandria burn?')}
 
 I stood in the crowd round it at the British Museum and could not get closer than three people deep. It is smaller than you expect, and darker, and everyone is photographing it instead of reading it. Me too.
 `, {
@@ -1801,14 +1801,14 @@ I stood in the crowd round it at the British Museum and could not get closer tha
       if (ago <= 0) {
         // Next due on the day the gap ends: today for some, later for most.
         // Today's are due from midnight, so they wait in Review at any hour.
-        yearAges.push({ dueAt: at(-ago, ago === 0 ? '00:00' : '08:00'), gemId: card.id })
+        yearAges.push({ dueAt: at(-ago, ago === 0 ? '00:00' : '08:00'), gemId: card.card })
         break
       }
       // Mostly remembered; now and then easy, now and then hard.
-      await call('review:grade', card.id, graded++ % 5 === 4 ? 4 : graded % 7 === 0 ? 2 : 3, 5000)
-      yearAges.push({ reviewedAt: at(-ago, `0${7 + (nth % 2)}:${String(10 + ((graded * 7) % 40)).padStart(2, '0')}`), itemId: card.id, nth: nth++ })
+      await call('review:grade', card.card, graded++ % 5 === 4 ? 4 : graded % 7 === 0 ? 2 : 3, 5000)
+      yearAges.push({ reviewedAt: at(-ago, `0${7 + (nth % 2)}:${String(10 + ((graded * 7) % 40)).padStart(2, '0')}`), itemId: card.card, nth: nth++ })
       // Past its last gap: a month from now.
-      if (gap === GAPS[GAPS.length - 1]) yearAges.push({ dueAt: at(30, '08:00'), gemId: card.id })
+      if (gap === GAPS[GAPS.length - 1]) yearAges.push({ dueAt: at(30, '08:00'), gemId: card.card })
     }
   }
 
@@ -1898,7 +1898,7 @@ I stood in the crowd round it at the British Museum and could not get closer tha
   // --- marked days, counted from today so they never go stale ------------------------
   // The astrophysics exam (in 21 days) is marked by its tag already.
   for (const mark of [
-    { day: day(9), title: 'Hamlet essay due', icon: '📚', color: 'red', note: `question:${mad}` },
+    { day: day(9), title: 'Hamlet essay due', icon: '📚', color: 'red', note: mad },
     // Days marked for a goal show on that goal's card and road, and nowhere else's.
     { day: day(12), title: 'Dune film night', icon: '🎬', color: 'purple', note: `goal:${duneGoal}` },
     { day: day(40), title: 'Dust storm season', icon: '🌪️', color: 'orange', note: `goal:${mars}` },
@@ -1952,8 +1952,11 @@ I stood in the crowd round it at the British Museum and could not get closer tha
   await write(vasariMasaccio, 'But the most beautiful thing, apart from the figures, is a barrel-shaped vaulting, drawn in perspective and divided into squares filled with rosettes, which are foreshortened and made to diminish so well that the wall appears to be pierced.')
   await field(vasariMasaccio, 'location', "On Masaccio's Trinity, Santa Maria Novella")
   const pierced = await call<string>('promote', vasariMasaccio, 'A flat wall painted to look like a room you could walk into. That is the trick the whole century learnt.')
-  await call('item:save', pierced, { title: 'The wall appears to be pierced', prompt: "What did Vasari say Masaccio's painted vault does to the wall of Santa Maria Novella?" })
-  await call('review:grade', pierced, 3, 6000)
+  await call('item:save', pierced, { title: 'The wall appears to be pierced' })
+  // Its card, made from the note: it answers with the note's words.
+  const piercedCard = await call<string>('gem:from', '', { captureId: pierced, card: {} })
+  await call('item:save', piercedCard, { title: 'The wall appears to be pierced', prompt: "What did Vasari say Masaccio's painted vault does to the wall of Santa Maria Novella?" })
+  await call('review:grade', piercedCard, 3, 6000)
   gems++
   const vasariBrunelleschi = await capture({ kind: 'quote', attribution: 'Giorgio Vasari', medium: vasari('Filippo Brunelleschi') }, at(-17, '22:05'))
   await write(vasariBrunelleschi, 'He gave much attention to perspective, which was then in a very evil plight by reason of many errors that were made therein; and in this he spent much time, until he found by himself a method whereby it might become true and perfect.')
@@ -2068,7 +2071,7 @@ He was twenty-four, with three years left. Everyone who painted in Florence afte
   // Laid out as the book's other pages are: the Latin with its book in the margin, pictures kept to the column, and the
   // reader's own last word in a hand.
   await pageOf(florence, 'How Florence learned perspective', `
-Between about 1415 and 1435, a handful of people in one city worked out how to make a flat wall look like a room. This started as ${link(pierced, 'one line of Vasari I kept', 'nugget')} and turned into ${link(perspectiveQ, 'a question', 'question')}. Here is what I have so far.
+Between about 1415 and 1435, a handful of people in one city worked out how to make a flat wall look like a room. This started as ${link(pierced, 'one line of Vasari I kept')} and turned into ${link(perspectiveQ, 'a question')}. Here is what I have so far.
 
 ## The mirror in the doorway
 
@@ -2117,7 +2120,7 @@ Fifty years on, painters could build a whole city on a panel with nobody in it, 
 
 ## Still open
 
-${link(perspectiveQ, 'Why did linear perspective arrive in Florence and not elsewhere?', 'question')} Money, guilds and one stubborn goldsmith explain some of it. Leonardo, a generation later, took it as the first rule: ${link(gateway, 'perspective is the guide and the gateway', 'nugget')}. More on him in ${link(notebooks, 'Leonardo kept a commonplace book')}.
+${link(perspectiveQ, 'Why did linear perspective arrive in Florence and not elsewhere?')} Money, guilds and one stubborn goldsmith explain some of it. Leonardo, a generation later, took it as the first rule: ${link(gateway, 'perspective is the guide and the gateway')}. More on him in ${link(notebooks, 'Leonardo kept a commonplace book')}.
 
 Before the seminar: ${link(brancacci, 'Brancacci Chapel')}, where Masaccio did the same with light. #renaissance
 
@@ -2138,7 +2141,7 @@ ${link(leonardo, "Leonardo's notebooks")} was where I first kept a few of his pa
 
 <!-- columns -->
 
-In the same breath he says sorry for repeating himself, because ${link(memoryLine, 'memory cannot retain them all', 'nugget')}. Five hundred years on, that is still the reason to write things down.
+In the same breath he says sorry for repeating himself, because ${link(memoryLine, 'memory cannot retain them all')}. Five hundred years on, that is still the reason to write things down.
 
 He apologises to a reader he was not sure he would ever have. I like him most for that.
 
@@ -2162,8 +2165,8 @@ He told every painter to carry one:
 
 1. **Catch first, sort later.** He copied things in, hoping to arrange them "later each in its place". The Inbox is that later.
 2. **Draw as well as write.** Many of his notes are drawings, and the drawing is the note.
-3. **Come back to it.** ${link(sfumato, 'Sfumato', 'nugget')} took him years of returning to the same faces.
-4. **Theory and practice together.** ${link(gateway, 'Perspective is the guide and the gateway', 'nugget')}, which he learnt from the Florentines: ${link(florence, 'How Florence learned perspective')}.
+3. **Come back to it.** ${link(sfumato, 'Sfumato')} took him years of returning to the same faces.
+4. **Theory and practice together.** ${link(gateway, 'Perspective is the guide and the gateway')}, which he learnt from the Florentines: ${link(florence, 'How Florence learned perspective')}.
 
 <!-- columns -->
 
@@ -2220,7 +2223,7 @@ Young, eyes wide, turned as if someone has just said her name. A scroll in one h
 
 ![One of the ignudi, by Michelangelo](${ignudoPic})
 
-Twenty nude young men sit between the scenes holding up garlands and bronze medallions, and no two sit alike: ${link(contrapposto, 'contrapposto', 'nugget')} pushed as far as it goes.
+Twenty nude young men sit between the scenes holding up garlands and bronze medallions, and no two sit alike: ${link(contrapposto, 'contrapposto')} pushed as far as it goes.
 
 <!-- /columns -->
 
@@ -2236,7 +2239,7 @@ High praise from a friend, and Vasari was one. Still, eighty years after ${link(
     hand: ['One figure from the ceiling', 'High praise from a friend']
   })
   // The question, closed over its clues, points on to where it was written up.
-  await call('item:save', perspectiveQ, { body: doc(`It began with ${link(pierced, 'a line of Vasari', 'nugget')}, and grew into ${link(florence, 'How Florence learned perspective')}. #renaissance`) })
+  await call('item:save', perspectiveQ, { body: doc(`It began with ${link(pierced, 'a line of Vasari')}, and grew into ${link(florence, 'How Florence learned perspective')}. #renaissance`) })
   // A study task from the article, as ⌘K's "Study" makes one.
   await call('study', florence, 'Reread How Florence learned perspective before the seminar')
   tasks++
@@ -2255,7 +2258,7 @@ Later: ${link(florence, 'How Florence learned perspective')}`)
 
   renAges.push(
     { createdAt: at(-19, '21:25'), gemId: pierced }, { exitedAt: at(-19, '21:25'), captureId: vasariMasaccio },
-    { reviewedAt: at(-6, '08:05'), itemId: pierced, nth: 0 }, { dueAt: at(0, '00:00'), gemId: pierced },
+    { reviewedAt: at(-6, '08:05'), itemId: piercedCard, nth: 0 }, { dueAt: at(0, '00:00'), gemId: piercedCard },
     { createdAt: at(-15, '07:45'), gemId: gateway }, { exitedAt: at(-15, '07:45'), captureId: leonardoTheory },
     { createdAt: at(-13, '22:20'), gemId: memoryLine },
     { createdAt: at(-8, '22:50'), gemId: florence },
@@ -2556,12 +2559,11 @@ By the way, I wanted to find out who painted it, and nobody knows. It was given 
    * ones were forgotten along the way and wait today too.
    */
   const deckCard = async (tag: string, prompt: string, answer: string, made: number, reviewed: number, missed = false): Promise<void> => {
-    const id = await call<string>('gem:from', `${answer}\n\n#${tag}`, {})
+    const id = await call<string>('gem:from', `${answer}\n\n#${tag}`, { card: {} })
     cardId[prompt] = id
     await call('item:save', id, { title: prompt.includes('_____') ? answer : prompt, prompt })
     // A study card in your own words lives in Review, never Gems: a lone answer there read as a stray line (the owner,
-    // 16 Dec: "how is this a gem?").
-    await call('item:tier', id, 'card')
+    // 16 Dec: "how is this a gem?"). Made a card, as Review's own card making makes one.
     gems++
     laterAges.push({ createdAt: at(-made, '21:00'), gemId: id })
     const gaps = reviewed ? DECK_GAPS.filter((gap) => gap < made) : []
@@ -2844,11 +2846,11 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
 
 Hiding beside the cottage, the creature finds a satchel with three books in it: Paradise Lost, Plutarch's Lives and The Sorrows of Young Werther ⟦shelley⟧. ==He learns what a person is from them before any person has been kind to him.==[^1]
 
-${person('Mary Shelley')} gives him Milton, so he reads himself as Adam, then as Satan. The subtitle reaches further back, to Prometheus, who steals fire for people and pays for it ⟦hesiod⟧. I worked that out in ${link(prometheusQ, 'Why is Frankenstein subtitled The Modern Prometheus?', 'question')}.
+${person('Mary Shelley')} gives him Milton, so he reads himself as Adam, then as Satan. The subtitle reaches further back, to Prometheus, who steals fire for people and pays for it ⟦hesiod⟧. I worked that out in ${link(prometheusQ, 'Why is Frankenstein subtitled The Modern Prometheus?')}.
 
 ==A made thing with a library and no friends.== The saddest idea in the book, and nobody in it says so.[^2]
 
-${person('Oscar Wilde')} would say a book is only well or badly written: ${link(wellWritten, 'Books are well written, or badly written', 'nugget')}. ${character("The creature")} is the case against him: three books made him who he is.
+${person('Oscar Wilde')} would say a book is only well or badly written: ${link(wellWritten, 'Books are well written, or badly written')}. ${character("The creature")} is the case against him: three books made him who he is.
 
 From ${link(bookId['Frankenstein'], 'Frankenstein')}.
 
@@ -2929,9 +2931,9 @@ My notes for it: ${link(creatureReads, "The creature's three books")}.
     [-2, `Morning pages before the alarm. Three pages of nothing, and one idea on the third, which is the usual rate.\n\n**Read:** Frankenstein, chapter 15 again, for the club. Wrote it up as ${link(creatureReads, "The creature's three books")}. ${person('Mary Shelley')} was eighteen.\n\n**Glad of:** the bakery opening early.`],
     [-3, "Book club at Sam's, on Dorian Gray. Everyone hated Lord Henry and quoted him all night.\n\n**Glad of:** people who argue kindly."],
     [-4, `**Read:** ${person('Giorgio Vasari')} on Michelangelo, the ceiling chapter.\n\nReview before coffee: the Penelope card again. I keep typing Helen.\n\n**Glad of:** a seat on the bus both ways.`],
-    [-6, `The drawings room at the museum. Red chalk is smaller than you expect, and better than any print.\n\nOn the bus home the Prometheus question came together: ${link(prometheusQ, 'Why is Frankenstein subtitled The Modern Prometheus?', 'question')}.`],
+    [-6, `The drawings room at the museum. Red chalk is smaller than you expect, and better than any print.\n\nOn the bus home the Prometheus question came together: ${link(prometheusQ, 'Why is Frankenstein subtitled The Modern Prometheus?')}.`],
     [-8, 'Morning pages, rain. Learnt the Fates at last: Clotho spins, Lachesis measures, Atropos cuts.\n\n**Glad of:** dry socks.'],
-    [-10, `Lecture on the Bronze Age collapse. One line worth keeping: no single cause, everything at once. It went straight into ${link(bronze, 'Why did the Bronze Age collapse around 1177 BC?', 'question')}.\n\n**Glad of:** the lecturer who stayed to answer.`],
+    [-10, `Lecture on the Bronze Age collapse. One line worth keeping: no single cause, everything at once. It went straight into ${link(bronze, 'Why did the Bronze Age collapse around 1177 BC?')}.\n\n**Glad of:** the lecturer who stayed to answer.`],
     [-16, `Began a physics deck: things I can say in one sentence, or cannot yet. The blue sky took four tries.\n\n**Read:** the preface to Dorian Gray. ${person('Oscar Wilde')} picking fights in the first page.`],
     [-22, '**Morning pages:** a full week ahead. One thing at a time.\n\n**Glad of:** an hour on the phone with Mum, about nothing.'],
     [-38, 'Started a lore deck for Dune and Middle-earth, in my own words, so I stop looking things up mid-chapter.'],
@@ -2976,7 +2978,7 @@ My notes for it: ${link(creatureReads, "The creature's three books")}.
   }
   await call('period:save', `week:${weekBack(1)}`, { base: null,
     fields: { theme: 'Myths and monsters', summary: 'Frankenstein for the club, the Prometheus question answered, the drawings room.', projects: 'Book club, the Greek myth deck', people: 'Sam, Mary Shelley' },
-    body: doc(`Closed ${link(prometheusQ, 'the Prometheus question', 'question')} and wrote ${link(creatureReads, "The creature's three books")}.`)
+    body: doc(`Closed ${link(prometheusQ, 'the Prometheus question')} and wrote ${link(creatureReads, "The creature's three books")}.`)
   })
   await call('period:save', `week:${weekBack(2)}`, {
     fields: { theme: 'Say it in a sentence', summary: 'Physics deck begun; Dorian Gray finished.', projects: 'Physics cards, twelve books', people: 'Oscar Wilde' }

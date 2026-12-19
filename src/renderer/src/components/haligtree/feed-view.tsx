@@ -95,18 +95,18 @@ const FEED_QUOTES = 3
 /** The made-up posts under the Feed's goal, in its example and in Liked's, drawn as real ones are. */
 export const SAMPLE_POSTS: FeedPost[] = ([
   { type: 'capture', kind: 'quote', title: 'There is no spoon.', text: 'There is no spoon.', who: 'The Matrix (1999)', days: 400 },
-  { type: 'nugget', kind: 'note', title: 'Old movies feel real because the sets were real', text: 'Painted backdrops, real rain, real dust. You can feel the weight of a place that was built, not drawn.', who: null, days: 40 },
-  { type: 'question', kind: 'question', title: 'Why does a story told out of order feel truer?', text: 'Memento, Pulp Fiction, Arrival: each one makes you put it together yourself.', who: null, days: 12 },
+  { type: 'capture', kind: 'note', gem: true, title: 'Old movies feel real because the sets were real', text: 'Painted backdrops, real rain, real dust. You can feel the weight of a place that was built, not drawn.', who: null, days: 40 },
+  { type: 'capture', kind: 'question', title: 'Why does a story told out of order feel truer?', text: 'Memento, Pulp Fiction, Arrival: each one makes you put it together yourself.', who: null, days: 12 },
   { type: 'capture', kind: 'quote', title: 'It is not down on any map; true places never are.', text: 'It is not down on any map; true places never are.', who: 'Herman Melville', days: 90 }
 ] as const).map((one, at) => ({
-  type: one.type, id: `sample-${at}`, kind: one.kind, title: one.title, text: one.text, who: one.who, made: new Date(Date.now() - one.days * 86_400_000).toISOString(),
+  type: one.type, id: `sample-${at}`, kind: one.kind, ...('gem' in one ? { gem: true } : {}), title: one.title, text: one.text, who: one.who, made: new Date(Date.now() - one.days * 86_400_000).toISOString(),
   seen: null, gloss: null, clue: null, react: null, replies: 0, firstReply: null, seenTimes: 0, faded: 0, liked: 0, tags: [], restack: null
 }))
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
-const KIND_WORD: Partial<Record<FeedPost['type'], string>> = { nugget: 'Gem', capture: 'Note', question: 'Question', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
+const KIND_WORD: Partial<Record<FeedPost['type'], string>> = { capture: 'Note', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
 // A capture is called by its kind ("Term", "Link"), as its mark shows it: a term headed "Note" beside a bookmark read as two kinds.
-export const kindWord = (post: { kind: string; type: FeedPost['type'] }): string => (post.kind === 'quote' ? 'Quote' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type] ?? 'Note')
+export const kindWord = (post: { kind: string; type: FeedPost['type']; gem?: boolean }): string => (post.kind === 'quote' ? 'Quote' : post.kind === 'question' ? 'Question' : post.gem ? 'Gem' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type] ?? 'Note')
 
 /**
  * What stands in the avatar's place on a post of your own: what it is, as a mark in the round the Feed's own cards
@@ -132,9 +132,10 @@ const ASKING = { picture: prayingHands }
 /** A post's own kind, as its mark: the capture's kind, else what the post is. */
 const markOf = (post: FeedPost): Face => {
   const kind = CAPTURE_TYPES.find((one) => one.id === post.kind)
+  // A question asks; a gem (a note marked to remember, not a quote) shows its gem.
+  if (post.kind === 'question') return ASKING
+  if (post.gem && post.kind !== 'quote') return { icon: Gem }
   if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
-  if (post.type === 'nugget' && post.kind !== 'quote') return { icon: Gem }
-  if (post.type === 'question') return ASKING
   if (post.type === 'day') return { icon: CalendarCheck }
   return kind ? { icon: kind.icon, tint: kind.tint } : { icon: signOf(post.type, post.kind) }
 }
@@ -701,7 +702,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const self = useRef<HTMLLIElement>(null)
   // A quote's link back is said once, on its own line under it, not again at the foot of its words.
   const words = quote ? (post.from ? (post.text || post.title).split('\n').filter((line) => line.trim().replace(/, p\. \d+$/, '') !== post.from!.name).join('\n') : post.text || post.title) : post.text
-  const link = post.type === 'capture' ? post.id : `${post.type === 'question' ? 'nugget' : post.type}:${post.id}`
+  const link = post.type === 'capture' ? post.id : `${post.type}:${post.id}`
   // What is not worth a glance on every post waits in ⋯: the reactions after "Still true", then Open and Copy link.
   const reaction = (value: Reaction): MenuItem => {
     const one = REACTIONS.find((it) => it.value === value)!
@@ -778,7 +779,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const likeItem: MenuItem = { id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => choose('like') }
   const row = (
     // Carried to the window's side, it opens beside the Feed (split-drop.tsx).
-    <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
+    <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-gem={post.gem ? '' : undefined} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
       className={cn('relative isolate flex flex-col gap-1 py-4 first:pt-0', !alone && 'border-b last:border-b-0', alone && joined && 'pb-3')} data-set-aside={chosen === 'less' ? '' : undefined}>
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
@@ -844,7 +845,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
           ) : (
             <>
               <button type="button" data-feed-title onClick={(event) => heroOpen(heroAround(event, 'li'), onOpen)} className="private-text w-fit rounded-sm text-left text-body font-semibold hyphens-auto [overflow-wrap:break-word] text-foreground underline-offset-2 hover:underline">{title}</button>
-              {post.type !== 'question' && text && <p data-feed-words onClick={(event) => !(event.target as HTMLElement).closest('a, button') && window.getSelection()?.isCollapsed !== false && heroOpen(heroAround(event, 'li'), onOpen)}
+              {post.kind !== 'question' && text && <p data-feed-words onClick={(event) => !(event.target as HTMLElement).closest('a, button') && window.getSelection()?.isCollapsed !== false && heroOpen(heroAround(event, 'li'), onOpen)}
                 className="private-text line-clamp-[8] cursor-pointer text-body leading-relaxed whitespace-pre-line hyphens-auto [overflow-wrap:break-word] text-foreground/90"><Linked text={text} links={post.links} onOpen={onOpenOther} /></p>}
             </>
           )}
@@ -853,7 +854,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               {post.tags.map((tag) => <button key={tag} type="button" data-feed-tag={tag} {...hoverNote('tag', tag)} onClick={(event) => (chime('page'), openTag(tag, event.altKey))} className="rounded-sm text-muted-foreground hover:text-foreground hover:underline">#{tag}</button>)}
             </p>
           )}
-          {post.changedTo && !preview && <ChangedLink to={post.changedTo} onOpen={(id) => onOpenOther('nugget', id)} />}
+          {post.changedTo && !preview && <ChangedLink to={post.changedTo} onOpen={(id) => onOpenOther('capture', id)} />}
           {post.restack && <Quoted note={post.restack} onOpen={() => onOpenOther(post.restack!.type, post.restack!.id)} />}
           {card && <LinkCard card={card} />}
           {/* Its picture still on its way, drawn before: its room kept, so the posts below never move. */}
@@ -947,7 +948,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
                   {history.length > 0 && <span aria-hidden>·</span>}
                   Shown less often ({timesSaid(faded)})
                   <span aria-hidden>·</span>
-                  <button type="button" data-show-as-before onClick={() => (setChosen(null), showAsBefore(post.type === 'question' ? 'nugget' : post.type, post.id))} className="rounded-sm text-foreground underline-offset-2 hover:underline">Show as before</button>
+                  <button type="button" data-show-as-before onClick={() => (setChosen(null), showAsBefore(post.type, post.id))} className="rounded-sm text-foreground underline-offset-2 hover:underline">Show as before</button>
                 </span>
               )}
             </p>
@@ -957,7 +958,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
               “Add a thought” keeps a dated line under it, “Say it again” puts it in your own words for tomorrow, and “Read later” keeps it in your Queue.
             </p>
           )}
-          {restacking && <Restack post={post} onDone={() => setRestacking(false)} onOpen={(id) => onOpenOther('nugget', id)} />}
+          {restacking && <Restack post={post} onDone={() => setRestacking(false)} onOpen={(id) => onOpenOther('capture', id)} />}
         </div>
       </div>
     </li>
@@ -1080,7 +1081,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
                     {/* A note, gem, question or Page opens as every note named in an offer does (note-offers.tsx OfferNote): beside
                         the Feed when there is room for a split, ⌘-click in a new tab, its card saying so. A Page opened in
                         place of the Feed (3 Dec: a Stretch on "How Florence learned perspective" took the Feed away). */}
-                    {one.type === 'capture' || one.type === 'nugget' || one.type === 'question'
+                    {one.type === 'capture'
                       ? <OfferNote link={`${one.type}:${one.id}`} onOpen={onOpen} className={look}>{name}</OfferNote>
                       : <button type="button" onClick={() => openSource(one)} className={look}>{name}</button>}
                   </li>
@@ -1090,7 +1091,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
           </div>
           <div data-feed-actions className="-ml-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground">
             {kept ? (
-              <button type="button" data-insight-kept onClick={() => card.gemId && onOpen('nugget', card.gemId)}
+              <button type="button" data-insight-kept onClick={() => card.gemId && onOpen('capture', card.gemId)}
                 className="flex h-7 items-center gap-1.5 rounded-md px-2 text-control text-foreground transition-colors hover:bg-foreground/[0.06]">
                 <Check className="size-4 shrink-0" /> Kept as a gem <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
               </button>

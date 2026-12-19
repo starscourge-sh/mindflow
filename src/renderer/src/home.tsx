@@ -1598,7 +1598,8 @@ export function Home(): React.JSX.Element {
   const { room: pinRoom, hold: holdRoom } = usePinRoom(pins)
   const pinHere = useRef<(refs: { type: string; id: string }[]) => void>(() => undefined)
   pinHere.current = (refs) => {
-    const ids = refs.map(({ type, id }) => `${type === 'capture' || type === 'question' ? type : 'nugget'}:${id}`)
+    // Named as the pins list names them (`pins`): a note as 'capture', a goal by its own type.
+    const ids = refs.map(({ type, id }) => `${type}:${id}`)
     const rest = pins.map((pin) => `${pin.type}:${pin.id}`)
     const at = document.querySelector('[data-pin-rooms]') ? pinRoom?.at ?? 0 : 0
     holdRoom(refs.map((one) => one.id))

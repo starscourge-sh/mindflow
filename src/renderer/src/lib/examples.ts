@@ -68,7 +68,7 @@ export const exampleArchived = (): CaptureMeta[] => [
 
 /** The reading queue: a gem and two notes, in the order you would read them. */
 export const exampleQueue = (): QueueRow[] => [
-  { id: `${EXAMPLE}queue-1`, type: 'nugget', itemId: `${EXAMPLE}queue-1`, title: 'Naming a fear out loud makes it smaller.', kind: 'note', private: false, addedAt: minutesAgo(40), doneAt: null, url: null, bare: false },
+  { id: `${EXAMPLE}queue-1`, type: 'capture', itemId: `${EXAMPLE}queue-1`, title: 'Naming a fear out loud makes it smaller.', kind: 'note', private: false, addedAt: minutesAgo(40), doneAt: null, url: null, bare: false },
   { id: `${EXAMPLE}queue-2`, type: 'capture', itemId: `${EXAMPLE}queue-2`, title: 'Why Victor never names his creature', kind: 'note', private: false, addedAt: minutesAgo(90), doneAt: null, url: null, bare: false },
   { id: `${EXAMPLE}queue-3`, type: 'capture', itemId: `${EXAMPLE}queue-3`, title: 'The Hero with a Thousand Faces, a summary', kind: 'note', private: false, addedAt: minutesAgo(200), doneAt: null, url: null, bare: false }
 ]
@@ -158,14 +158,14 @@ export const exampleTags = (): { tag: string; count: number; later: number; last
 ]
 
 export const exampleMap = (): NoteMap => {
-  const node = (id: string, title: string, kind: string, type = 'capture'): NoteMap['nodes'][number] => ({ type, id: `${EXAMPLE}${id}`, title, kind, links: 0 })
+  const node = (id: string, title: string, kind: string): NoteMap['nodes'][number] => ({ type: 'capture', id: `${EXAMPLE}${id}`, title, kind, links: 0 })
   const nodes = [
-    node('austen', 'Pride and Prejudice', 'note'), node('first', 'First impressions are often wrong', 'note', 'nugget'),
+    node('austen', 'Pride and Prejudice', 'note'), node('first', 'First impressions are often wrong', 'note'),
     node('darcy', 'Mr Darcy, misjudged', 'note'), node('bath', 'Visit Bath', 'todo'), node('ball', 'The Netherfield ball', 'note'),
-    node('frank', 'Frankenstein', 'note'), node('nameless', 'The creature has no name', 'note', 'nugget'), node('ambition', 'What Frankenstein gets right about ambition', 'note'),
-    node('hamlet', 'Hamlet', 'note'), node('waits', 'Why Hamlet waits', 'note'), node('soliloquy', 'Soliloquy', 'word'), node('mad', 'Is Hamlet mad?', 'note', 'question'),
-    node('dune', 'Decided: read Dune before the film', 'note'), node('fear', 'Naming a fear makes it smaller', 'quote', 'nugget'), node('yoda', 'Yoda shows, then stops talking', 'note'),
-    node('matrix', 'The Matrix', 'note'), node('pill', 'Red pill or blue pill?', 'note', 'nugget')
+    node('frank', 'Frankenstein', 'note'), node('nameless', 'The creature has no name', 'note'), node('ambition', 'What Frankenstein gets right about ambition', 'note'),
+    node('hamlet', 'Hamlet', 'note'), node('waits', 'Why Hamlet waits', 'note'), node('soliloquy', 'Soliloquy', 'word'), node('mad', 'Is Hamlet mad?', 'question'),
+    node('dune', 'Decided: read Dune before the film', 'note'), node('fear', 'Naming a fear makes it smaller', 'quote'), node('yoda', 'Yoda shows, then stops talking', 'note'),
+    node('matrix', 'The Matrix', 'note'), node('pill', 'Red pill or blue pill?', 'note')
   ]
   const pairs: [string, string][] = [['austen', 'first'], ['austen', 'darcy'], ['first', 'darcy'], ['austen', 'bath'], ['austen', 'ball'], ['darcy', 'ball'],
     ['frank', 'nameless'], ['frank', 'ambition'], ['nameless', 'ambition'], ['hamlet', 'waits'], ['hamlet', 'soliloquy'], ['hamlet', 'mad'], ['waits', 'mad'],

@@ -154,20 +154,13 @@ try {
   await c.go('home')
   await c.go('review')
   await h.evaluate(() => document.querySelector('[data-review-tab="decks"]')?.click())
-  // "Show in Gems" and back, from the deck's ⋯ menu: a pocket's actions live there.
-  const fromMenu = async (words) => {
-    await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')))
-    // Pressed in the page as the rest of this walk presses: the .apkg dropped on the window above left Playwright
-    // waiting on a navigation the app turned away, which only the old look switch's reload ever ended (13 Dec).
-    await h.evaluate(() => document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')?.click())
-    await waitFor(() => h.evaluate((w) => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent?.includes(w)), words))
-    await h.evaluate((w) => [...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent?.includes(w))?.click(), words)
-  }
-  await fromMenu('Show in Gems')
-  check('"Show in Gems" brings them into Gems', await waitFor(async () => (await inGems()) === 2))
-  await h.waitForTimeout(600)
-  await fromMenu('Keep out of Gems')
-  check('"Keep out of Gems" puts them back on the shelf', await waitFor(async () => (await inGems()) === 0))
+  // A deck's cards are cards: never in Gems, and its ⋯ menu offers no way to put them there (kept things, 19 Dec).
+  await waitFor(() => h.evaluate(() => !!document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')))
+  await h.evaluate(() => document.querySelector('[data-deck-row="Biology"] [data-deck-dots]')?.click())
+  await waitFor(() => h.evaluate(() => document.querySelectorAll('[role="menuitem"]').length > 0))
+  const dots = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent ?? '').join(' | '))
+  check('a deck\'s menu has no "Show in Gems"', !/Show in Gems|Keep out of Gems/.test(dots), dots)
+  await h.keyboard.press('Escape')
   await h.evaluate(() => document.querySelector('[data-review-tab="today"]')?.click())
   // Learn mode: a dozen steps, answered anyhow; what it offers to pick is read at each.
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-learn-new]')))
@@ -220,7 +213,7 @@ try {
   await h.evaluate(() => { const at = document.querySelector('[data-deck-row="Biology"] [data-deck-row-study]'); at.scrollIntoView({ block: 'center' }); const box = at.getBoundingClientRect(); at.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: box.left + 10, clientY: box.top + 5, button: 2 })) })
   await h.waitForTimeout(400)
   const right = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent ?? '').join(' | '))
-  check('right-click has its settings and Delete deck', ['Deck settings…', 'Show in Gems', 'Delete deck…'].every((one) => right.includes(one)) || ['Deck settings…', 'Keep out of Gems', 'Delete deck…'].every((one) => right.includes(one)), right)
+  check('right-click has its settings and Delete deck', ['Deck settings…', 'Delete deck…'].every((one) => right.includes(one)), right)
   await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent?.includes('Delete deck…'))?.click())
   check('Delete asks first, saying it removes the imported deck', await waitFor(() => h.evaluate(() => /removes the imported deck/.test(document.querySelector('[data-sure]')?.textContent ?? ''))))
   await h.evaluate(() => document.querySelector('[data-sure-yes]').click())

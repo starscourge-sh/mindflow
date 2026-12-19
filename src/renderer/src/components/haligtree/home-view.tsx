@@ -75,8 +75,10 @@ import { ArrowRight, Check, Gem, ChevronLeft, ChevronRight, Orbit, Bookmark as P
  * count to clear.
  */
 
-type Kind = 'capture' | 'nugget' | 'question' | 'task'
-type Card = { type: Kind; id: string; title: string; kind: string; private: number; at: string; excerpt?: string; sub?: string; clue?: string | null; count?: number; foot?: ReactNode; who?: string | null; where?: string | null; year?: string | null }
+/** A goal or a card is here only when pinned. */
+type Kind = 'capture' | 'task' | 'goal' | 'card'
+/** `gem`: a note marked to remember; a question is a note of the kind 'question' (kept things, 19 Dec). */
+type Card = { type: Kind; id: string; title: string; kind: string; private: number; at: string; gem?: boolean; excerpt?: string; sub?: string; clue?: string | null; count?: number; foot?: ReactNode; who?: string | null; where?: string | null; year?: string | null }
 type HomeData = {
   opened: Card[]
   edited: Card[]
@@ -92,26 +94,28 @@ type HomeData = {
 const NONE: HomeData = { opened: [], edited: [], due: [], unseen: [], questions: [], tags: [], week: [], memory: null, article: null, returning: [] }
 const home = (): Promise<HomeData> => window.api.haligtree<HomeData>('home')
 
+/** What a chip asks of a card: what it is, its kind, and whether it is marked to remember. */
+type Shown = Pick<Card, 'type' | 'kind' | 'gem'>
+const TASKS: Shown = { type: 'task', kind: 'todo' }
 const CHIPS = [
-  { id: 'all', label: 'All', keep: () => true },
-  { id: 'notes', label: 'Notes', keep: (type: Kind) => type === 'capture' },
-  { id: 'nuggets', label: 'Gems', keep: (type: Kind) => type === 'nugget' },
-  { id: 'questions', label: 'Questions', keep: (type: Kind) => type === 'question' },
-  { id: 'tasks', label: 'Tasks', keep: (type: Kind) => type === 'task' }
+  { id: 'all', label: 'All', keep: (_card: Shown) => true },
+  { id: 'notes', label: 'Notes', keep: (card: Shown) => card.type === 'capture' && !card.gem && card.kind !== 'question' },
+  { id: 'nuggets', label: 'Gems', keep: (card: Shown) => !!card.gem },
+  { id: 'questions', label: 'Questions', keep: (card: Shown) => card.kind === 'question' },
+  { id: 'tasks', label: 'Tasks', keep: (card: Shown) => card.type === 'task' }
 ] as const
 type Chip = (typeof CHIPS)[number]['id']
 
 /** A note opening turns a page, which is its one sound. */
-const turns = (type: string): boolean => type === 'capture' || type === 'nugget' || type === 'question'
-const KIND_NAME: Record<Kind, string> = { capture: 'Note', nugget: 'Gem', question: 'Question', task: 'Task' }
+const turns = (type: string): boolean => type === 'capture'
 const kindOf = (card: Pick<Card, 'type' | 'kind'>): (typeof CAPTURE_TYPES)[number] =>
   CAPTURE_TYPES.find((type) => type.id === (card.type === 'task' ? 'todo' : card.kind)) ?? CAPTURE_TYPES[0]
 /** A kept thing's colour is its tier's, as the sidebar gives Gems and Pages theirs. */
-const tintOf = (card: Pick<Card, 'type' | 'kind'>): string =>
-  card.type === 'nugget' ? 'var(--tt-color-text-pink)' : card.type === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
+const tintOf = (card: Pick<Card, 'type' | 'kind' | 'gem'>): string =>
+  card.gem ? 'var(--tt-color-text-pink)' : card.kind === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
 /** The icon that goes with its label: a Gem's gem, a question's orbit, a note's kind (a plain note's page or board sign, `signOf`). */
-const iconOf = (card: Pick<Card, 'type' | 'kind' | 'id'>): typeof Orbit => (card.type === 'question' ? Orbit : card.type === 'nugget' ? Gem : card.type === 'capture' ? signOf('capture', card.kind, card.id) : kindOf(card).icon)
-const kindLabel = (card: Card): string => (card.type === 'capture' ? kindOf(card).label : KIND_NAME[card.type])
+const iconOf = (card: Pick<Card, 'type' | 'kind' | 'id' | 'gem'>): typeof Orbit => (card.kind === 'question' ? Orbit : card.gem ? Gem : card.type === 'capture' ? signOf('capture', card.kind, card.id) : kindOf(card).icon)
+const kindLabel = (card: Card): string => (card.type === 'task' ? 'Task' : card.type === 'goal' ? 'Goal' : card.type === 'card' ? 'Card' : card.gem ? 'Gem' : card.kind === 'question' ? 'Question' : kindOf(card).label)
 /** A card's name without its `#tags`: the heading over it says those. */
 const nameOf = (card: Pick<Card, 'title'>): string => splitTags(card.title).text || card.title || 'New note'
 /** A few words after the name, tags out: they are said elsewhere. */
@@ -184,8 +188,7 @@ const menuFor = (card: Card, { menu, task, note }: Actions, pinned?: boolean): R
     return menu ? menu(card, own) : own
   }
   // A note or a gem can be pinned and linked to from here, as from its own list.
-  const table = card.type === 'capture' ? 'captures' : card.type === 'nugget' ? 'nuggets' : null
-  // No plain “Open”: a click on the card opens it (the owner, 19 Dec). Its other ways in lead.
+  const table = card.type === 'capture' ? 'captures' : card.type === 'goal' || card.type === 'card' ? 'nuggets' : null
   const own: MenuItem[] = [
     ...openItems(card.type, card.id),
     ...(card.type === 'task' ? [] : queueItems(card.id)),
@@ -530,8 +533,8 @@ function ExampleHome(): React.JSX.Element {
   const card = (one: { id: string; kind: string; private: number; attribution: string | null }, type: Kind, title: string, at: string, extra: Partial<Card> = {}): Card =>
     ({ type, id: one.id, title, kind: one.kind, private: 0, at, who: one.attribution, ...extra })
   const tiles = exampleInbox().slice(0, 4).map((one) => card(one, 'capture', one.label, one.capturedAt))
-  const ideas = exampleIdeas().slice(0, 3).map((one) => card(one, 'nugget', one.title, one.createdAt))
-  const held = exampleQuestions().filter((one) => !one.closedAt).slice(0, 3).map((one) => card(one, 'question', one.title, one.createdAt, { clue: null }))
+  const ideas = exampleIdeas().slice(0, 3).map((one) => card(one, 'capture', one.title, one.createdAt, { gem: true }))
+  const held = exampleQuestions().filter((one) => !one.closedAt).slice(0, 3).map((one) => card(one, 'capture', one.title, one.createdAt, { kind: 'question', clue: null }))
   return (
     <div className="flex flex-col gap-8 pt-2 pb-10">
       <div className="list-edge grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
@@ -766,7 +769,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   useKept('tab', chip, setChip, 'all')
   const [hover, setHover] = useState<{ src?: string; colour: string } | null>(null)
   const band = useTint(hover?.src, hover?.colour)
-  const keep = (CHIPS.find((one) => one.id === chip) ?? CHIPS[0]).keep as (type: Kind) => boolean
+  const keep = (CHIPS.find((one) => one.id === chip) ?? CHIPS[0]).keep as (card: Shown) => boolean
 
   // Rot, drawn once a visit like the box's cards: never reshuffled under you.
   const [rot, setRot] = useState<Card[]>(() => unread([]))
@@ -822,7 +825,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     ...(showSnoozed ? [] : hidden)
   ])
   const tiles = [...pinCards, ...data.opened, ...data.edited, ...(chip === 'questions' ? data.questions : [])]
-    .filter((card) => keep(card.type) && (!binned.has(card.id) || (pinned.has(card.id) && captures.find((one) => one.id === card.id)?.status !== 'discarded' && tasks.find((task) => task.id === card.id)?.status !== 'dropped')) && !tileSeen.has(card.id) && (tileSeen.add(card.id), true))
+    .filter((card) => keep(card) && (!binned.has(card.id) || (pinned.has(card.id) && captures.find((one) => one.id === card.id)?.status !== 'discarded' && tasks.find((task) => task.id === card.id)?.status !== 'dropped')) && !tileSeen.has(card.id) && (tileSeen.add(card.id), true))
 
   // Today's first, in Tasks › Today's own order (lib/tasks.ts todayInOrder: its three, then its sort), as the Journal
   // and the Today sticky list them; by priority they came in an order of their own (the owner, 3 Dec: "why does the 2
@@ -831,9 +834,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
   // Each task's day worked out once, not once per comparison: thousands of open tasks sorted on every draw.
   // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
   const stands = standsIn(tasks)
-  const todayFirst = keep('task') ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings) }) : null
+  const todayFirst = keep(TASKS) ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings) }) : null
   const todayIds = new Set(todayFirst?.tasks.map((task) => task.id))
-  const nextUp = keep('task') ? [
+  const nextUp = keep(TASKS) ? [
     ...todayFirst!.tasks.filter((task) => task.status === 'open' && !todayFirst!.nested.has(task.id)),
     ...tasks.filter((task) => task.status === 'open' && stands(task) && !todayIds.has(task.id)).map((task) => ({ task, at: placed(task) ?? Infinity }))
       .sort((a, b) => byPriority(a.task, b.task) || a.at - b.at).map((one) => one.task)
@@ -847,10 +850,10 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     data.memory && { card: data.memory, line: data.memory.memory },
     // Not a due card: those are Coming back's, once on the page (the owner, 29 Nov: the same cards in three places).
     data.article && { card: data.article, line: 'Your newest in Writing' }
-  ].find((one) => one && keep(one.card.type)) || null
+  ].find((one) => one && keep(one.card)) || null
 
   const dated = (card: Card): Card => ({ ...card, sub: card.sub ?? whenInLine(card.at) })
-  const only = (cards: Card[]): Card[] => cards.filter((card) => keep(card.type) && !binned.has(card.id) && card.id !== feature?.card.id)
+  const only = (cards: Card[]): Card[] => cards.filter((card) => keep(card) && !binned.has(card.id) && card.id !== feature?.card.id)
   // Not what the tiles already show: further back in what you had open or changed.
   const jumpSeen = new Set(tiles.slice(0, 8).map((card) => card.id))
   const jump = only([...data.opened, ...data.edited].filter((card) => !jumpSeen.has(card.id) && (jumpSeen.add(card.id), true)).map(dated)).slice(0, 12)

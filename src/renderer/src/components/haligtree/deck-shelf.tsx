@@ -12,7 +12,7 @@ import { SCRUB, ScrubField } from '../pdf/scrub-field'
 import { Tree, treeOf, withParents } from './branches'
 import { small } from '@/lib/small-picture'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Eye, EyeOff, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -28,7 +28,7 @@ import { PileEdges } from './deck-pile'
 import { heroAround, heroOpen } from '@/lib/hero'
 
 type Topic = { deck: string; label: string; cards: number; held: number; due: number; fresh: number }
-export type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; shown: boolean; topics: Topic[] }
+export type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; topics: Topic[] }
 
 /** A deck's #tag, as the import made it: "Great Works of Art::Artists" is great-works-of-art-artists. */
 export const deckTag = (name: string): string =>
@@ -65,8 +65,8 @@ export const placeOf = (words: string): DeckPlace => {
 /**
  * Review's Decks page: the shared decks you imported, each on its own shelf
  * with its cover, how many cards are new, due and held, and its topics, each
- * started when you study it. Their cards stay out of Gems, Media, Feed, hints
- * and Home unless "Show in Gems" is on, so your own never drown.
+ * started when you study it. Their cards are cards, out of Gems, Media, Feed,
+ * hints and Home, so your own never drown; Review says where each came from.
  */
 
 export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture, onShow }: { /** What is open on the shelf, kept by Review as a step of its own. */ place: DeckPlace; onPlace: (place: DeckPlace) => void; /** Show these cards in All cards, and only them. */ onShow: (ids: string[]) => void; onOpen: (type: string, id: string) => void; /** Study a deck's or topic's tag in Today. */ onStudy: (tag: string) => void; /** Paste cards into a deck, or make one card in it, in All cards. */ onPaste: (deck: string | null, one?: boolean) => void; /** Make cards from a picture, into a deck or none. */ onPicture: (deck: string | null) => void }): React.JSX.Element {
@@ -110,11 +110,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     order.splice(at + by, 0, tag)
     void call('decks:order', order).then(() => (chime('settled'), quietly(() => void call('decks:order', was))))
   }
-  const show = (shelf: Shelf): void =>
-    void call<number>('decks:show', shelf.name, !shelf.shown).then(() => {
-      chime(shelf.shown ? 'fold' : 'noted')
-      toast(shelf.shown ? `${shelf.name} is back on its shelf, out of Gems` : `${shelf.name} shows in Gems, Feed and Home now`, () => void call('decks:show', shelf.name, shelf.shown).then(() => chime('undo')))
-    })
   const settings = (tag: string, name: string, at: HTMLElement | null): void => void (at && (chime('open'), setSheet({ tag, name, at })))
   // A deck's cards in All cards, and only them: its sub-decks' too, as studying it takes them.
   const cardsOf = (tag: string): void => void call<{ id: string; tags: string[] }[]>('cards:all').then((all) => onShow(all.filter((card) => card.tags.some((one) => one === tag || one.startsWith(`${tag}-`))).map((card) => card.id)))
@@ -157,7 +152,6 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     { label: shelf.held > 0 ? 'Start the held cards' : 'Hold new cards', icon: glyph(Hourglass), run: () => startDeck(shelf.name, shelf.name, shelf.held > 0) },
     'separator',
     { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deckTag(shelf.name), shelf.name, at()) },
-    { label: shelf.shown ? 'Keep out of Gems' : 'Show in Gems', icon: glyph(shelf.shown ? EyeOff : Eye), run: () => show(shelf) },
     { label: 'Links…', icon: glyph(Link), run: () => (chime('open'), setLinking(shelf.name)) },
     'separator',
     shelf.pictures > 0 && { label: gallery === shelf.name ? 'Hide pictures' : 'Pictures', icon: glyph(Image), run: () => (chime('open'), setGallery(gallery === shelf.name ? null : shelf.name)) },

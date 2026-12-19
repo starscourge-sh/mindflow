@@ -349,7 +349,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const first = !gem && color !== 'later' && !localStorage.getItem(TOLD)
     if (first) localStorage.setItem(TOLD, '1')
     const words = gem ? 'Kept as a gem' : color === 'later' ? 'Marked for a card' : first ? 'Highlighted: the highlighter in the bar lists them all' : 'Highlighted'
-    said(words, true, gemId ? { type: 'nugget', id: gemId, title: picked.quote } : undefined, {
+    said(words, true, gemId ? { type: 'capture', id: gemId, title: picked.quote } : undefined, {
       cue: 'saved',
       undo: () => void call('pdf:unhighlight', id).then(() => (setMarks((all) => all.filter((one) => one.id !== id)), chime('undo')))
     })
@@ -407,7 +407,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   const [cardsHere, setCardsHere] = useState(0)
   useEffect(() => {
     const where = whereFrom()
-    if (where) void call<{ medium: string | null; prompt: string | null }[]>('items', 'nugget').then((all) => setCardsHere(all.filter((one) => one.medium === where && one.prompt).length))
+    if (where) void call<{ medium: string | null; prompt: string | null }[]>('items', 'card').then((all) => setCardsHere(all.filter((one) => one.medium === where && one.prompt).length))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article?.title, article?.site])
   /** A card from this article: the answer with "Article title, Site" linked under it. */
@@ -477,7 +477,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const band = drawn.current.find((each) => each.mark.id === one.id)?.range.getBoundingClientRect()
     const frame = scroller.current?.getBoundingClientRect()
     if (band && frame && scroller.current) setWhyFor({ id: gemId, x: band.left + band.width / 2 - frame.left, y: band.top - frame.top + scroller.current.scrollTop, bottom: band.bottom - frame.top + scroller.current.scrollTop })
-    said('Kept as a gem', true, { type: 'nugget', id: gemId, title: one.quote }, { cue: 'saved' })
+    said('Kept as a gem', true, { type: 'capture', id: gemId, title: one.quote }, { cue: 'saved' })
   }
   // Every highlight in the article, in reading order: a click brings it into view, lit.
   const [showMarks, setShowMarks] = useState(false)
@@ -1149,7 +1149,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
               onKeep={() => void keepMark(hit)}
               onOpenGem={() =>
                 window.dispatchEvent(
-                  new CustomEvent('haligtree:open', { detail: { type: 'nugget', id: hit.gemId } })
+                  new CustomEvent('haligtree:open', { detail: { type: 'capture', id: hit.gemId } })
                 )
               }
               onCopy={() => void copyCited(hit.quote)}

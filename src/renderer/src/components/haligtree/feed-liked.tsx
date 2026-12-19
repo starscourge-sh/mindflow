@@ -30,8 +30,6 @@ import { quoted } from '../../../../main/clip'
 const PAGE = 30
 type Kept = { rows: { day: string; was: string | null }[]; weight: number | null }
 const keyOf = (post: LikedPost): string => `${post.type}:${post.id}`
-/** Where a post opens: a question or a page is a gem's row. */
-const openType = (post: LikedPost): string => (post.type === 'question' ? 'nugget' : post.type)
 const readSide = (): Promise<LikedSide> => call<LikedSide>('feed:liked-side')
 const NO_SIDE = unread<LikedSide>({ total: 0, notes: 0, weeks: [], tags: [], sources: [], yearAgo: [], yearAgoExact: false })
 
@@ -93,7 +91,7 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
     return () => watch.disconnect()
   }, [more, load, posts])
 
-  const open = (post: LikedPost): void => (chime('open'), onOpen(openType(post), post.id))
+  const open = (post: LikedPost): void => (chime('open'), onOpen(post.type, post.id))
   const unlike = async (post: LikedPost): Promise<void> => {
     const list = posts ?? []
     const at = list.findIndex((one) => keyOf(one) === keyOf(post))
@@ -107,7 +105,7 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
       gone.current.delete(keyOf(post))
       void call('feed:relike', keyOf(post), kept)
       setPosts((was) => { const next = [...(was ?? [])]; next.splice(Math.min(at, next.length), 0, post); return next })
-    }, 'success', undefined, { type: openType(post), id: post.id, title })
+    }, 'success', undefined, { type: post.type, id: post.id, title })
   }
 
   // A week clicked in the strip: read on to it if it is near, or else read from that week alone (never every like
@@ -151,9 +149,10 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
   })
 
   const menuOf = (post: LikedPost): MenuItem[] => [
-    ...openItems(openType(post), post.id),
+    { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: () => open(post) },
+    ...openItems(post.type, post.id),
     { id: 'unlike', label: 'Unlike', hint: 'Take it out of Liked', keys: 'L', icon: <Heart className="size-4" />, run: () => void unlike(post) },
-    copyLinkItem(post.type === 'capture' ? post.id : post.type === 'day' ? `day:${post.id}` : `nugget:${post.id}`, post.type === 'day' ? dayLinkName(post.id) : post.title)
+    copyLinkItem(post.type === 'capture' ? post.id : `${post.type}:${post.id}`, post.type === 'day' ? dayLinkName(post.id) : post.title)
   ]
 
   const waiting = posts === null || unloaded(side)

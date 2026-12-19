@@ -324,7 +324,7 @@ export function bookFeed(db: DatabaseSync) {
       const gloss = (glossOf.get(row.id) as { body: string; at: string } | undefined) ?? null
       const span = glossSpan.get(row.id) as { n: number; first: string | null }
       return {
-        type: row.type, id: row.id, kind: row.kind, title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made,
+        type: row.type, id: row.id, kind: row.kind, ...(row.gem ? { gem: true } : {}), title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made,
         // A question's clues are links in its words (kept-things.ts), shown with them: no thought or clue of its own beside.
         seen: lastSeen(row), gloss: row.kind === 'question' ? null : gloss, clue: null,
         react: reacts.get(key) ?? null, replies: span.n, firstReply: span.first, seenTimes: times.get(row.id) ?? 0, faded: fadedSteps(weightOf(row)), liked: likedSteps(row.type === 'day' ? row.weight : weightOf(row)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: quoted(row),
