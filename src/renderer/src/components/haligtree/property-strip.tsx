@@ -439,6 +439,8 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
               {shown.map((prop) => {
                 // The dictionary's meaning, offered while the word's meaning is empty and its editor is not open (typing your own puts it away).
                 const offered = prop === meaningRow && open !== prop.key ? offer : null
+                // Its lines take the room they need: in the one-line field of a long value (the meaning is one) they stood centred
+                // on it, over the Tags row above and the words below (editor-abuse's frames, 19 Dec).
                 const found = offered && 'text' in offered ? offered : null
                 const use = (): void => {
                   if (!found) return
@@ -454,7 +456,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                           if (event.key === 'Enter' && found) (event.preventDefault(), event.stopPropagation(), use())
                           else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), hideOffer())
                         } : undefined}
-                        className={`inline-flex ${panel ? 'min-h-8 py-1.5' : prop.type === 'text' ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
+                        className={`inline-flex ${panel ? 'min-h-8 py-1.5' : prop.type === 'text' || found ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
                         {found ? <span data-meaning-offer className="mf-report-in private-text text-muted-foreground italic hyphens-auto [overflow-wrap:break-word]">{found.text}</span>
                           : prop.value === undefined || prop.value === '' ? <span className="text-muted-foreground">Empty</span>
                           : prop.type === 'text' && typeof prop.value === 'string' && !/^\d{4}-\d\d-\d\dT/.test(prop.value) ? <LongValue text={prop.value} />

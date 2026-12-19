@@ -166,14 +166,28 @@ try {
       // (they typed and moved for as long as the page lay open, 13 Dec).
       if (power === 'glossary') {
         await wait(12000)
-        // Read as a person sees it: two pictures of the page two seconds apart are the same.
-        const look = async () => (await h.locator('[data-page="powers"]').first().screenshot().catch(() => Buffer.alloc(0))).toString('base64')
+        // Read as a person sees it: two pictures of the page two seconds apart show the same. A pixel counts as changed
+        // when one of its colours moved more than a person can see (over 24 of 255). Byte for byte, the tilted sheets'
+        // soft shadows drawn again a shade apart (at most 9 of 765, on 1.3% of the page, 19 Dec gate) read as movement,
+        // where a letter typed changes a hundred pixels or more and a demo's step thousands.
+        const look = async () => await h.locator('[data-page="powers"]').first().screenshot().catch(() => Buffer.alloc(0))
         const first = await look()
         await wait(2000)
         const second = await look()
-        // Not the same: both pictures kept, so the eye can see what still moves.
-        if (first !== second && process.env.QA_SHOTS) for (const [n, one] of [['a', first], ['b', second]]) writeFileSync(`${process.env.QA_SHOTS}/powers-rest-${n}.png`, Buffer.from(one, 'base64'))
-        check('"What Haligtree can do", left to sit, rests: nothing types or moves 12 seconds on', first.length > 0 && first === second)
+        let moved = -1
+        if (first.length && second.length) {
+          const [a, b] = [readPng(first), readPng(second)]
+          if (a.width === b.width && a.height === b.height) {
+            moved = 0
+            for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) {
+              const [p, q] = [a.at(x, y), b.at(x, y)]
+              if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])) > 24) moved++
+            }
+          }
+        }
+        // Changed: both pictures kept, so the eye can see what still moves.
+        if (moved !== 0 && process.env.QA_SHOTS) for (const [n, one] of [['a', first], ['b', second]]) writeFileSync(`${process.env.QA_SHOTS}/powers-rest-${n}.png`, one)
+        check('"What Haligtree can do", left to sit, rests: nothing types or moves 12 seconds on', moved >= 0 && moved <= 40, `${moved} pixels changed as a person would see`)
       }
       const card = h.locator(`[data-power="${power}"]`).first()
       await card.scrollIntoViewIfNeeded().catch(() => {})
