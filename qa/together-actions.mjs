@@ -25,7 +25,7 @@
 //   QA_ARGS=--sandbox QA_DATA=<a copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/together-actions.mjs
 // The long run (qa/long-run.mjs) walks it as a chapter on its own book: `togetherActions(c, { check })`.
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
 import { readFileSync } from 'fs'
 import { pathToFileURL } from 'node:url'
@@ -292,14 +292,7 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       await openIt(noteId, 'The last line')
     } else {
       // A person's own setup, by hand. Two pages, each from Writing's "New".
-      const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(600) }
-      const newPage = async (title) => {
-        await writing()
-        await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(900)
-        await h.keyboard.type(title, { delay: 10 }); await h.keyboard.press('Enter'); await wait(300)
-        const id = await h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open'))
-        return id
-      }
+      const newPage = (title) => newWritingNote(h, title, { delay: 10 })
       otherId = await newPage('Why Rome fell')
       console.log('DATA-OPEN', JSON.stringify(otherId), JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[data-open]')].map((one) => `${one.className.toString().split(' ')[0]}=${one.getAttribute('data-open')}`))))
       await h.keyboard.type('Decline came from within.', { delay: 10 }); await wait(500)

@@ -38,7 +38,7 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 import { paste } from './pasteboard.mjs'
 import { dragSeen, letGoSeen } from './drag-seen.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -561,13 +561,7 @@ async function partLists() {
   const listCount = () => h.evaluate((LIST) => { const one = document.querySelector(`${LIST} [data-list-count]`); return one ? { n: Number(one.getAttribute('data-list-count')), said: one.textContent.trim() } : null }, LIST)
   const filed = async () => (await v('folders:of', 'nuggets').catch(() => ({}))) ?? {}
   const titleOf = async (id) => ((await v('item', id).catch(() => null)) ?? {}).title ?? null
-  const newPage = async (words) => {
-    await writing()
-    await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(900)
-    if (words.length > 60) await h.keyboard.insertText(words); else await type(words)
-    await h.keyboard.press('Enter'); await wait(500)
-    return h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open') ?? null)
-  }
+  const newPage = (words) => newWritingNote(h, words, { delay: 12 })
   // The Haligtree look, picked from the book menu as a person picks it, where the book is set to Notes first (folders.mjs).
   if ((await v('settings')).sidebarLook === 'notes') {
     await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)

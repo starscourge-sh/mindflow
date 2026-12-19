@@ -25,6 +25,20 @@ export { shiftClock } from './clock.cjs'
 export const CALM_HOUR = '14:10'
 
 /**
+ * A new note in Writing, made as a person makes one: Writing in the sidebar, its “New note” (the page's own button and
+ * the floating one at the window's foot both say so since 18 Dec; both make a kept note), the title typed, ↵. Says the
+ * opened note's id, or null. Every probe that starts from a fresh page of its own makes it here, so a renamed button is
+ * read in one place.
+ */
+export async function newWritingNote(h, title, { delay = 8 } = {}) {
+  await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await h.waitForTimeout(600)
+  await h.getByRole('button', { name: 'New note', exact: true }).last().click(); await h.waitForTimeout(900)
+  if (title.length > 60) await h.keyboard.insertText(title); else await h.keyboard.type(title, { delay })
+  await h.keyboard.press('Enter'); await h.waitForTimeout(300)
+  return h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open') ?? null)
+}
+
+/**
  * Past the digest's arrival as a person gets past it: one click on the card while it plays (wrap-story.tsx ARRIVAL;
  * any turn or click skips it), then waits for the page to be up. Probes about the pages call it after opening; the
  * arrival itself is watched once, whole, by qa/zz-digest-all.mjs.

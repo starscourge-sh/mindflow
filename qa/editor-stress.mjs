@@ -43,7 +43,7 @@
 //   QA_ONLY=<part>[,<part>]  (default: build). Each part is its own launch, well under 280 s:
 //   qa/run-one.sh out-x editor-stress QA_ONLY=move
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import { paste, pasteCopied, clearBoard, copiedTypes } from './pasteboard.mjs'
@@ -216,13 +216,7 @@ const openIt = async (id, words) => {
   await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
   await frame()
 }
-const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(500) }
-const newPage = async (title) => {
-  await writing()
-  await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(800)
-  await type(title); await h.keyboard.press('Enter'); await wait(250)
-  return h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open'))
-}
+const newPage = (title) => newWritingNote(h, title)
 const slash = async (name) => { await type(`/${name}`); await wait(300); await h.keyboard.press('Enter'); await wait(300) }
 
 /** Step 1: the note, built as a person writes one. Every part starts here. */

@@ -50,7 +50,7 @@
 // (a person scrolls; the wheel moves the page between the parts of a long sweep).
 //   qa/run-one.sh out-x break-pointer QA_ONLY=pointer-margin QA_SHOTS=/tmp/pointer
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { paste } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -185,13 +185,7 @@ const openIt = async (id, words) => {
   await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
   await frame()
 }
-const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(500) }
-const newPage = async (title) => {
-  await writing()
-  await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(800)
-  await type(title); await h.keyboard.press('Enter'); await wait(250)
-  return h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open'))
-}
+const newPage = (title) => newWritingNote(h, title)
 const slash = async (name) => { await type(`/${name}`); await wait(300); await h.keyboard.press('Enter'); await wait(300) }
 
 let noteId = null, otherId = null

@@ -37,7 +37,7 @@
 // Seams, each a stand-in for something outside the app: the picture comes in by a paste event carrying its bytes
 // (qa/pasteboard.mjs), and the note is opened again by the main window's own "open this note" message (home:open).
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 import { reachGrip } from './grip-lib.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { paste } from './pasteboard.mjs'
@@ -133,13 +133,7 @@ const openIt = async (id, words) => {
   await h.waitForFunction(([ED, words]) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())?.editor?.state.doc.textContent.includes(words), [ED, words], { timeout: 8000 })
   await frame()
 }
-const writing = async () => { await h.locator('nav, aside').getByText('Writing', { exact: true }).first().click(); await wait(500) }
-const newPage = async (title) => {
-  await writing()
-  await h.getByRole('button', { name: /^New( page)?$/ }).last().click(); await wait(800)
-  await type(title); await h.keyboard.press('Enter'); await wait(250)
-  return h.evaluate(() => [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('.tiptap'))?.getAttribute('data-open'))
-}
+const newPage = (title) => newWritingNote(h, title)
 const slash = async (name) => { await type(`/${name}`); await wait(300); await h.keyboard.press('Enter'); await wait(300) }
 /** A "/" command by its exact title in the menu, clicked as a person picks it. */
 const slashExact = async (name) => {

@@ -4,7 +4,7 @@
 // File, PDF), record (Voice note, Call or lecture, Dictate) or ask for a note or a link are left to their own probes.
 //   QA_DATA=<copy of the seeded sandbox> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/slash-every.mjs
 import { checks } from './harness.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { newWritingNote, sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 // What each name must make: a test on the block the cursor ends in, or on what came into the note.
@@ -55,11 +55,10 @@ const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
 const MINE = `${EDITOR}[data-mine]`
 const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
 const json = () => h.$$eval(MINE, (all) => all.at(-1).editor.getJSON())
-/** A fresh note holding a title line and an empty line, the cursor on the empty one. */
+/** A fresh note holding a title line and an empty line, the cursor on the empty one: made as a power user makes one,
+ *  with Writing's “New note”, so it is a kept note with a kept note's ⋯ (an Inbox capture's offers no Export, 19 Dec). */
 const fresh = async () => {
-  const made = await h.evaluate(() => window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Slash pass' }] }, { type: 'paragraph' }] } }))
-  await h.evaluate((one) => window.api.openInHome('capture', typeof one === 'string' ? one : one.id), made)
-  await wait(1200)
+  await newWritingNote(h, 'Slash pass', { delay: 10 })
   await mark('Slash pass')
   await h.locator(MINE).last().click()
   await h.keyboard.press('Meta+ArrowDown')

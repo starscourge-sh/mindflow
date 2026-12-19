@@ -131,10 +131,17 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.locator('[data-menu-line="Look"]').last().hover(); await wait(400)
     // A line one step further in, on keys as a power user goes: → into Look, its name typed to land on it, → to open
     // it, the next name typed, ↵. (Pointed at, the palette's lines closed Look under the pointer's path.)
+    // Each key goes once the line it is meant for is lit, as a person looks before pressing: pressed blind, → once
+    // went before “Look” was lit, the name was typed into the menu above, and ↵ took “Show in list” (19 Dec gate:
+    // “It is not in this list”, and the palette never set, so the black and white check below ran without sepia).
     if (path.length > 1) {
-      await h.keyboard.press('ArrowRight'); await wait(300)
+      const lit = async (label) => {
+        try { await h.locator(`[role="menu"] [data-menu-line="${label}"][data-highlighted]`).last().waitFor({ timeout: 5000 }) } catch { throw new Error(`“${label}” was never lit in the ⋯ menu, on the way to ${names.join(' › ')}`) }
+      }
+      await lit('Look')
+      await h.keyboard.press('ArrowRight')
       for (const [at, label] of path.entries()) {
-        await h.keyboard.type(label.split(' ')[0].slice(0, 4), { delay: 40 }); await wait(250)
+        await h.keyboard.type(label.split(' ')[0].slice(0, 4), { delay: 40 }); await lit(label)
         await h.keyboard.press(at < path.length - 1 ? 'ArrowRight' : 'Enter'); await wait(350)
       }
       path = []
@@ -220,7 +227,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       const box = one.getBoundingClientRect(), words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
       return { shown: true, text: one.textContent, right: Math.round(box.right), words: Math.round(words) }
     }, ED)
-    check('margin on and empty: its cue says “Click to write a note”, in the margin, short of the words', cue.shown && cue.text === 'Click to write a note' && cue.right <= cue.words, JSON.stringify(cue))
+    check('margin on and empty: its cue says “Add a note in the margin”, in the margin, short of the words', cue.shown && cue.text === 'Add a note in the margin' && cue.right <= cue.words, JSON.stringify(cue))
     // The cue is the app's print, never the margin's hand: in the hand it read as one more note (the owner, 17 Dec).
     // And a pointer resting just before a line's first letter, where its fold and grip stand, is not in the margin:
     // the cue blinked on and off there ("it even happens if my cursor is right behind the 'T'").
@@ -229,7 +236,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       probe.style.fontFamily = 'var(--mf-hand)'; one.parentElement.append(probe)
       const said = { cue: getComputedStyle(one).fontFamily, hand: getComputedStyle(probe).fontFamily }; probe.remove(); return said
     })
-    check('margin on: “Click to write a note” is in the app\'s print, not the hand the notes are written in', hand.cue !== hand.hand, JSON.stringify(hand))
+    check('margin on: “Add a note in the margin” is in the app\'s print, not the hand the notes are written in', hand.cue !== hand.hand, JSON.stringify(hand))
     const gap = await h.evaluate((ED) => {
       const ed = document.querySelector(ED), words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
       const lines = [...ed.children].filter((one) => one.matches('p, h1, h2, h3') && one.textContent.trim() && one.getClientRects().length)

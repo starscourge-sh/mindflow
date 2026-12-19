@@ -1013,7 +1013,7 @@ try {
       const a = cue.getBoundingClientRect(), b = note.getBoundingClientRect()
       return { cue: true, meets: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
     }, sel)
-    check('margin: beside a line where another line\'s long note stands, no "Click to write a note" is drawn over its words', !over.cue || !over.meets, JSON.stringify(over))
+    check('margin: beside a line where another line\'s long note stands, no "Add a note in the margin" is drawn over its words', !over.cue || !over.meets, JSON.stringify(over))
     // A list's note stands beside its first item: pointed at beside that item, still no cue over the note (the owner,
     // 17 Dec, Plato's note beside a list of quotes: "why does this still happen").
     const item = (text) => ({ type: 'listItem', content: [p(text)] })
@@ -1029,7 +1029,7 @@ try {
       const a = cue.getBoundingClientRect(), b = note.getBoundingClientRect()
       return { note: true, cue: true, meets: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
     }, sel)
-    check('margin: beside the first item of a list with a note, no "Click to write a note" is drawn over the list\'s note', !!first && listed.note && (!listed.cue || !listed.meets), JSON.stringify(listed))
+    check('margin: beside the first item of a list with a note, no "Add a note in the margin" is drawn over the list\'s note', !!first && listed.note && (!listed.cue || !listed.meets), JSON.stringify(listed))
   }
   await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Margin walk'), p('The line with a note.'), p('After it.'), p('A long thought that runs on. '.repeat(14).trim())]])
   await wait(400)
