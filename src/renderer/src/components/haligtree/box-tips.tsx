@@ -54,11 +54,19 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
   // While the box stays open and empty the tips turn over, one every few seconds, so a person waiting sees them all,
   // not one per opening (the owner, 19 Dec: "why dont they cycle?"). Typed types each new one in.
   const [empty, setEmpty] = useState(true)
+  // Only while the box is on screen: the window is kept hidden between uses, and turning there would step past tips
+  // no one saw (each turn moves the kept place on).
+  const [shown, setShown] = useState(() => !document.hidden)
   useEffect(() => {
-    if (!empty) return
+    const read = (): void => setShown(!document.hidden)
+    document.addEventListener('visibilitychange', read)
+    return () => document.removeEventListener('visibilitychange', read)
+  }, [])
+  useEffect(() => {
+    if (!empty || !shown) return
     const turn = window.setInterval(() => setAt(next()), TURN_MS)
     return () => window.clearInterval(turn)
-  }, [empty])
+  }, [empty, shown])
   const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string; lineHeight: string } | null>(null)
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return
