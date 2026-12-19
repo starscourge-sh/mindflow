@@ -62,11 +62,8 @@ export const highlightHref = (one: { id: string; src: string; page: number; cfi?
     : /\.epub$/i.test(one.src) ? `${one.src}#page=${one.page}${one.cfi ? `&cfi=${encodeURIComponent(one.cfi)}` : ''}&mark=${one.id}`
     : `haligtree://article?href=${encodeURIComponent(one.src)}&mark=${one.id}`
 
-/**
- * When a note was last in front of you, as the Feed and Home read it: the later of the Feed's own mark (surfaced_at)
- * and the one a gem brought with it from before gems were notes (last_visited_at).
- */
-export const VISITED = 'coalesce(max(surfaced_at, last_visited_at), surfaced_at, last_visited_at)'
+/** When a note was last in front of you, as the Feed, Home and hints read it: one mark, `surfaced_at` (the move folded a gem's last visit into it). */
+export const VISITED = 'surfaced_at'
 
 /** An edit counts once the note was changed an hour or more after it was made (not the save that made it). */
 const EDITED_AFTER = 3_600_000

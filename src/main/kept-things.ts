@@ -440,6 +440,14 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         const next = row.keys.replace(/"((?:nugget|question):[^"]+)"/g, (_all, key: string) => `"${rekey(key)}"`)
         if (next !== row.keys) db.prepare('update feed_days set keys = ? where day = ?').run(next, row.day)
       }
+    // An insight's sources, each named by type and id: a gem or a question among them is the note it is now.
+    if (has('feed_insights', 'sources'))
+      for (const row of db.prepare("select id, sources from feed_insights where sources like '%\"nugget\"%' or sources like '%\"question\"%'").all() as { id: string; sources: string }[]) {
+        let list: { type?: string; id?: string }[]
+        try { list = JSON.parse(row.sources) as typeof list } catch { continue }
+        const next = JSON.stringify(list.map((one) => (one.type === 'nugget' || one.type === 'question') && one.id && moved.has(one.id) ? { ...one, type: 'capture', id: moved.get(one.id) } : one))
+        if (next !== row.sources) db.prepare('update feed_insights set sources = ? where id = ?').run(next, row.id)
+      }
     // Where a gem or a question was named by its type: a note's type now.
     for (const [table, type, id] of TYPES) {
       if (!has(table, type) || !has(table, id)) continue

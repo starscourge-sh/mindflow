@@ -53,6 +53,7 @@ function book(): DatabaseSync {
     create table note_opens (id text primary key, type text not null, at text not null);
     create table feed_reacts (day text not null, key text not null, reaction text not null, was text, primary key (day, key));
     create table feed_days (day text primary key, keys text not null);
+    create table feed_insights (id text primary key, sources text not null, gem_id text);
     create table note_order (list text not null, id text not null, position real not null, primary key (list, id));
     create table note_groups (id text primary key, list text not null, name text not null, icon text, color text, folded integer not null default 0,
       created_at text not null, parent_id text, folder integer not null default 1, side text);
@@ -72,6 +73,9 @@ function book(): DatabaseSync {
   capture.run('c-links', 7, 'note', 'filed', JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [
     { type: 'noteLink', attrs: { id: 'nugget:g-inbox', label: 'Stay hungry' } }, { type: 'noteLink', attrs: { id: 'question:q1', label: 'Why?' } },
     { type: 'noteLink', attrs: { id: 'nugget:g-alone', label: 'Alone' } }, { type: 'noteLink', attrs: { id: 'card:k1', label: 'A card' } }] }] }), OLD, null, OLD, null)
+  // A term written before its meaning lived in its body: the meaning in the "Meaning or answer" property.
+  capture.run('c-term', 8, 'word', 'filed', doc('Cove'), OLD, null, OLD, null)
+  db.exec(`update captures set fields = '{"definition":"A small sheltered bay.","language":"en"}' where id = 'c-term'`)
   const gem = db.prepare(`insert into nuggets (id, tier, capture_id, kind, title, body, created_at, updated_at, prompt, state, due_at, passage, folder_id,
     group_id, binned_at, attribution, medium, private, mode) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   //       id          tier        capture          kind     title             body                                              made                        edited prompt                     state due   passage folder group binned attribution medium private mode
@@ -108,6 +112,7 @@ function book(): DatabaseSync {
     insert into note_opens values ('g-inbox', 'nugget', '${OLD}'), ('c-inbox-quote', 'capture', '2026-11-30T00:00:00.000Z'), ('q1', 'question', '${OLD}'), ('goal1', 'goal', '${OLD}');
     insert into feed_reacts values ('2026-11-21', 'nugget:g-inbox', 'like', null), ('2026-11-21', 'nugget:goal1', 'like', null);
     insert into feed_days values ('2026-11-21', '${JSON.stringify(['nugget:g-inbox', 'capture:c-long', 'question:q1', 'nugget:goal1'])}');
+    insert into feed_insights values ('i1', '${JSON.stringify([{ type: 'nugget', id: 'g-inbox', title: 'Stay hungry' }, { type: 'capture', id: 'c-long', title: 'A long essay' }])}', null);
     insert into note_order values ('nugget', 'g-alone', 1), ('nugget', 'g:gg', 2);
     insert into fresh_away values ('nugget', 'g-alone', '{}', '${OLD}', null);`)
   db.exec('pragma user_version = 8')
@@ -131,13 +136,13 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.equal(plainOf(one<{ body: string }>(db, "select body from captures where id = 'c-term'").body), 'Cove\nA small sheltered bay.')
     assert.equal(one<{ fields: string }>(db, "select fields from captures where id = 'c-term'").fields, '{"language":"en"}')
 
-    // Counts: 8 notes + 5 gems made notes (2 folded into their notes) + the question + Passages' own note = 15;
+    // Counts: 8 notes + 4 gems made notes (3 more folded into the notes they were kept from) + the question + Passages' own note = 14;
     // 10 rows of nuggets - 8 moved + 1 card for the asked term = 3; reviews and hints all kept.
-    assert.equal(n(db, 'select count(*) as n from captures'), 15)
+    assert.equal(n(db, 'select count(*) as n from captures'), 14)
     assert.deepEqual(all<{ id: string }>(db, 'select id from nuggets order by id').map((row) => row.id), ['card-1', 'goal1', 'k1'])
     assert.equal(n(db, 'select count(*) as n from review_log'), 3)
     assert.equal(n(db, 'select count(*) as n from hint_events'), 3)
-    assert.deepEqual([told.done.merged, told.done.passages, told.done.questions], [2, 2, 1])
+    assert.deepEqual([told.done.merged, told.done.passages, told.done.questions], [3, 2, 1])
 
     type Note = Record<string, string | number | null>
     const note = (id: string): Note => one<Note>(db, 'select * from captures where id = ?', id)
@@ -207,6 +212,7 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.equal(one<{ origins: string }>(db, "select origins from nuggets where id = 'k1'").origins, '["c-inbox-quote"]', 'a card made from the gem is made from the note now')
     assert.deepEqual(all<{ key: string }>(db, 'select key from feed_reacts order by key').map((row) => row.key), ['capture:c-inbox-quote', 'nugget:goal1'])
     assert.deepEqual(JSON.parse(one<{ keys: string }>(db, 'select keys from feed_days').keys), ['capture:c-inbox-quote', 'capture:c-long', 'capture:q1', 'nugget:goal1'])
+    assert.deepEqual(JSON.parse(one<{ sources: string }>(db, 'select sources from feed_insights').sources).map((one: { type: string; id: string }) => `${one.type}:${one.id}`), ['capture:c-inbox-quote', 'capture:c-long'], "an insight's sources name the notes")
     assert.deepEqual(all(db, 'select id, type, at from note_opens order by id'),
       [{ id: 'c-inbox-quote', type: 'capture', at: '2026-11-30T00:00:00.000Z' }, { id: 'goal1', type: 'goal', at: OLD }, { id: 'q1', type: 'capture', at: OLD }])
     assert.deepEqual(all(db, 'select kind, id from fresh_away'), [{ kind: 'capture', id: 'g-alone' }])
