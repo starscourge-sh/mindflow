@@ -982,7 +982,8 @@ try {
       await h.keyboard.press('Enter'); await wait(1500)
       return ''
     }
-    const sources = async () => ((await v('item', question))?.glosses ?? []).map((one) => one.sourceId).filter(Boolean)
+    // A clue is a link in the question's own words now (kept things, 19 Dec): the notes its words link to.
+    const sources = async () => [...JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), question))?.body ?? null).matchAll(/"type":"noteLink","attrs":\{"id":"([^"]+)"/g)].map((one) => one[1])
     const status = (id) => h.evaluate((id) => window.api.captures.list().then((all) => all.find((one) => one.id === id)?.status ?? null), id)
     // An Inbox note.
     await side('Inbox')
@@ -994,7 +995,7 @@ try {
     const inboxRow = h.locator(`[data-page="inbox"] [data-row][data-id="${note}"]`).first()
     const inboxSaid = note ? await clueFrom(inboxRow) : 'no Inbox note on show'
     check('clue walk: an Inbox note\'s right-click makes it a clue to the question', !inboxSaid && (await sources()).includes(note), inboxSaid || JSON.stringify(await sources()))
-    check('clue walk: the Inbox note has left the Inbox, kept in the question', (await status(note)) === 'promoted' && !(await rows('[data-page="inbox"]')).includes(note), `${await status(note)}: ${await said()}`)
+    check('clue walk: the Inbox note has left the Inbox, kept in Writing and linked from the question', (await status(note)) === 'filed' && !(await rows('[data-page="inbox"]')).includes(note), `${await status(note)}: ${await said()}`)
     // A page kept at Writing's top, in no folder, found by its words in Writing's own search.
     const folderOf = await v('folders:of', 'captures')
     const page = (await c.writing()).find((one) => !folderOf[one.id] && String(one.title ?? '').trim().split(/\s+/).length >= 2) ?? null
@@ -1161,8 +1162,9 @@ try {
     check('archive walk: the two notes caught with quick capture are in the book', !!note && !!sibling, JSON.stringify({ note, sibling }))
     if (!note || !sibling) return
     // The oldest gem with a name of three words or more: never "A foolish consistency…", which the first-timer's slips
-    // below type into.
-    const gem = (await v('gems')).filter((one) => !one.archivedAt && !/foolish consistency/i.test(one.title ?? '') && String(one.title ?? '').trim().split(/\s+/).length >= 3).at(-1) ?? null
+    // below type into. A kept one: a gem still in the Inbox (the example book marks some there) is archived only once
+    // it is moved to Writing (the owner's menus, 19 Dec).
+    const gem = (await v('gems')).filter((one) => !one.archivedAt && one.status !== 'open' && !/foolish consistency/i.test(one.title ?? '') && String(one.title ?? '').trim().split(/\s+/).length >= 3).at(-1) ?? null
     // Writing's pages are notes since 18 Dec: their folders are the notes' own, never the gems' (which found none).
     const filed = await v('folders:of', 'captures')
     const folders = await v('folders')

@@ -105,9 +105,10 @@ try {
   const id = undone[0]?.id
   await send('capture', id)
   await h.waitForTimeout(1200)
-  await clear(h)
   await h.locator(`[data-open="${id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
   await h.locator('[role=menu] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
+  // The sounds counted from the choice itself: the menu's own opening sound is the menu's, not the task's.
+  await clear(h)
   await h.locator('[role=menu] [data-menu-line="Task"]').last().click({ timeout: 4000 }).catch(() => {})
   const main = { said: await shown(JOINED), box: [], home: (await page.waitForTimeout(600), await cues(h)) }
   console.log(`(the main window's “Kind” › “Task”: ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)

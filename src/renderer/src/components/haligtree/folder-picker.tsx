@@ -203,7 +203,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
           {/* A name it was asked with (a tag's, "app ideas") starts picked, so typing another replaces it. */}
           <CommandInput autoFocus onFocus={(event) => event.currentTarget.select()} value={typed} onValueChange={setTyped} placeholder={forNotes ? 'Find a folder…' : `Find or make a ${word}…`} />
           {/* About seven rows, the rest a scroll away under the lists' own fades at either edge (main.css .mf-more). */}
-          <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(${browsing ? 11 : 7} * ${ROW})` }}>
+          <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(7 * ${ROW})` }}>
             {browsing && (
               <>
                 {islandOf('Writing', (

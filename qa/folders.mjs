@@ -421,22 +421,25 @@ try {
     check('every line of the two-picked menu is in a group, at one left edge', shape.loose.length === 0 && shape.lefts.length === 1, JSON.stringify(shape))
     check('"Clear the selection" shows its key as Esc, not spread out', !!shape.esc && shape.esc.text === 'Esc' && (shape.esc.spacing === 'normal' || parseFloat(shape.esc.spacing) <= 0.5), JSON.stringify(shape.esc))
     // Two pages kept in a folder, made tasks from the menu: tasks are made and the pages stay in the folder (18 Dec,
-    // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
-    const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^(Make )?2 tasks/ })
+    // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox"). Task is a
+    // kind (the owner's menus, 19 Dec): “Kind” › “Task”, a task for each.
+    const kindLine = h.locator('[role="menu"] [data-menu-line="Kind"]').first()
+    if (await kindLine.count()) await kindLine.hover().then(() => wait(500), () => {})
+    const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Task$/ })
     if (await make.count()) {
-      await make.first().click(); await wait(900)
+      await make.last().click(); await wait(900)
       const said = await h.evaluate(() => [...document.querySelectorAll('[role=status][aria-live]')].map((one) => one.textContent.trim()).join(' | '))
       const stay = await h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`).count()
-      check('two pages in a folder, "Make 2 tasks": tasks are made and both pages stay in the folder', /tasks made|Now a task|Made /.test(said) && !/Nothing to make|None of those/.test(said) && stay === 1, JSON.stringify({ said, stay }))
+      check('two pages in a folder, “Kind” › “Task”: tasks are made and both pages stay in the folder', /tasks made|Now a task|Made /.test(said) && !/Nothing to make|None of those/.test(said) && stay === 1, JSON.stringify({ said, stay }))
       await h.keyboard.press('Meta+z'); await wait(600)
     } else {
-      check('two pages in a folder, "Make 2 tasks": tasks are made and both pages stay in the folder', false, 'no "Make 2 tasks" in the menu: ' + both.join(' / '))
+      check('two pages in a folder, “Kind” › “Task”: tasks are made and both pages stay in the folder', false, 'no “Kind” › “Task” in the menu: ' + both.join(' / '))
       await h.keyboard.press('Escape'); await wait(300)
     }
     await h.keyboard.press('Escape'); await wait(400)
-    const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Keep (2 )?in folder…/, 'folder'], [/^Make (it|2) (not )?private/, 'private'],
+    const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Move (2 )?to…/, 'folder'], [/^Make (it|2) (not )?private/, 'private'],
       [/^(Un)?[Aa]rchive(?![a-z])/, 'archive'], [/^Take out of /, 'take-out'], [/^Remove from group/, 'leave-group'], [/^Ungroup/, 'ungroup'],
-      [/^(A task|2 tasks)/, 'task'], [/^Duplicate/, 'duplicate'], [/^Copy (its web links|web links from 2)/, 'links']]
+      [/^Kind/, 'kind'], [/^Duplicate/, 'duplicate'], [/^Copy (its web links|web links from 2)/, 'links']]
     const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
     const counted = both.some((row) => /^Duplicate 2/.test(row)) && both.some((row) => /^Copy web links from 2/.test(row))
     check('a page in a group: two picked and right-clicked give the same lines as one page\'s, in the same order, with the count',
@@ -1877,7 +1880,7 @@ try {
   }
 
   // Every note one kind (18 Dec), picked together: four notes made in a folder and three Inbox notes kept there show
-  // seven rows of one kind, and seven picked offer one menu: “Make 7 tasks”, a gem, the Bin.
+  // seven rows of one kind, and seven picked offer one menu: “Kind” › “Task” for seven tasks, “Remember 7”, the Bin.
   {
     const seven = await c.v('folders:make', 'Seven', null, 'writing')
     const sevenId = typeof seven === 'string' ? seven : seven.id
@@ -1942,11 +1945,11 @@ try {
     await rows.nth(3).click({ button: 'right' })
     await wait(300)
     const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
-    // Under “Make it”: “7 tasks” and “7 gems” (the island's name says “Make it”).
-    check('seven picked, pages and Inbox notes together: one menu with “7 tasks”, “Remember 7” and the Bin', /(Make )?7 tasks/.test(offered) && /Remember [0-9,]+/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
+    check('seven picked, pages and Inbox notes together: one menu with “Kind”, “Remember 7” and the Bin', /^Kind/m.test(offered) && /Remember [0-9,]+/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
     const tasksBefore = (await c.v('tasks')).length
-    await h.getByRole('menuitem', { name: /^(Make )?7 tasks/ }).first().click()
-    check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
+    await h.locator('[role="menu"] [data-menu-line="Kind"]').first().hover().catch(() => {}); await wait(500)
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Task$/ }).last().click().catch(() => {})
+    check('“Kind” › “Task” on seven makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
     await h.keyboard.press('Escape')
     await wait(300)
     // A note of the folder opened, as the last run did when the overlap stood: the sidebar unfolds “Seven” to light it.
