@@ -1058,7 +1058,7 @@ try {
     document.addEventListener('mousemove', moved, true)
     cue.parentElement?.addEventListener('mouseleave', left)
     const why = (window.__cueWhy = [])
-    const watch = new MutationObserver(() => { if (cue.hidden && why.length < 6) why.push({ ...last, off: cue.dataset.off ?? null }) })
+    const watch = new MutationObserver(() => { if (cue.hidden && why.length < 6) why.push({ ...last }) })
     watch.observe(cue, { attributes: true, attributeFilter: ['hidden'] })
     setTimeout(() => { watch.disconnect(); document.removeEventListener('mousemove', moved, true); cue.parentElement?.removeEventListener('mouseleave', left) }, 3000)
   })

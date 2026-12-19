@@ -400,11 +400,18 @@ function column(view: EditorView): { left: number; right: number; width: number;
   return { left: edge - (0.75 + room) * rem, right: edge, width: (room - 0.6) * rem, free: true }
 }
 
-/** The pointer in the margin's column, level with the page's lines (top to bottom of the words). */
+/**
+ * The pointer still in the margin, level with the page's lines (top to bottom of the words): in its column, or on in
+ * the bare strip between it and the words, the page's own edge, where the grip stands. The cue keeps to the line level
+ * with the pointer there, and goes only once the pointer is over the words or out of the margin: it went at the room's
+ * edge, a pixel into the page beside the very line it stood by, and came back beside the next (editor walk, 19 Dec:
+ * x 653 with the page's edge at 652). A click there is the page's own, never the margin's (`inMargin`).
+ */
 function stillInMargin(view: EditorView, event: MouseEvent): boolean {
   const at = column(view)
   const box = view.dom.getBoundingClientRect()
-  return !!at && event.clientX >= at.left && event.clientX < at.right && event.clientY >= box.top && event.clientY <= box.bottom
+  const words = box.left + parseFloat(getComputedStyle(view.dom).paddingLeft)
+  return !!at && event.clientX >= at.left && event.clientX < Math.max(at.right, words) && event.clientY >= box.top && event.clientY <= box.bottom
 }
 
 /** The block beside the pointer when it is in that column; else null. */
@@ -505,8 +512,6 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const node = at == null ? null : view.state.doc.nodeAt(at)
     const dom = at == null ? null : (view.nodeDOM(at) as HTMLElement | null)
     if (!col || state?.editing != null || !node || node.attrs.margin || !dom?.getBoundingClientRect) {
-      // Why it went, for the walk to read (editor walk's glide step).
-      cue.dataset.off = at == null ? "no line" : !col ? "no room" : state?.editing != null ? "writing" : "no block"
       cue.hidden = true
       return
     }
@@ -534,7 +539,6 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     const spare = Math.max(0, (parseFloat(looks.lineHeight) - parseFloat(looks.fontSize)) / 2) || 0
     const top = inside ? view.coordsAtPos(under!).top - spare : dom.getBoundingClientRect().top
     if (at != null && covered(view, at, top + spare)) {
-      cue.dataset.off = "covered"
       cue.hidden = true
       return
     }
@@ -547,7 +551,6 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
       return r.height > 0 && r.top < to && r.bottom > from && r.left < col.left + col.width && r.right > col.left
     })
     if (onNote) {
-      cue.dataset.off = "on a note"
       cue.hidden = true
       return
     }
@@ -1055,35 +1058,46 @@ function placeAt(view: EditorView, left: number, top: number, from: number, to: 
  * The column ↑ and ↓ keep: the caret's left as a run of them began, and where the last of them put the caret. Any
  * other key, a click or typing moves the caret elsewhere, and the run is over.
  */
-const goals = new WeakMap<EditorView, { x: number; at: number | null; from: number }>()
+const goals = new WeakMap<EditorView, { x: number; at: number | null; from: number; ours: boolean }>()
 
 /**
  * ↑ or ↓ from the first row of a noted line, at the run's column. There the browser's own move stepped past the note
  * at the start of the words: ↑ went two lines up, past the line above (editor walk, 19 Dec). Everywhere else the move
  * is the browser's own (a folded heading, a callout, a table, code each step as they always do), and the run's column
- * is kept through its moves, so the move off a noted line goes on in the column the run began with, not where the
- * move onto that line happened to land.
+ * is kept through its moves. One more: once the page has moved the caret, the browser takes its column afresh from
+ * where the caret stands, so while that is off the run's column (a short line the column did not reach: a callout's
+ * first words stand further in) the page makes the next move too, and hands the run back once the caret is on its
+ * column again. The browser's own then carries on from the same place it would have with no note on the page.
  */
 function upDown(view: EditorView, up: boolean, shift: boolean): boolean {
   const { state } = view
   const { $head, head } = state.selection
   const was = goals.get(view)
-  const x = was && was.at === head ? was.x : view.coordsAtPos(head, head === $head.start() ? 1 : -1).left
-  if (!notedFirstRow(view)) {
-    goals.set(view, { x, at: null, from: head })
+  const row = view.coordsAtPos(head, head === $head.start() ? 1 : -1)
+  const live = !!was && was.at === head
+  const x = live ? was.x : row.left
+  // Half a letter: a caret set by the page stands on the letter edge nearest the column.
+  const off = live && was.ours && Math.abs(row.left - x) > 6
+  if (!$head.parent.isTextblock || (!notedFirstRow(view) && !off)) {
+    goals.set(view, { x, at: null, from: head, ours: false })
     return false
   }
-  const row = view.coordsAtPos(head, head === $head.start() ? 1 : -1)
   let to: number
-  if (!up && !view.endOfTextblock("down")) {
-    // The line's own second row.
-    to = placeAt(view, x, row.bottom + (row.bottom - row.top) / 2, $head.start(), $head.end(), $head.end())
+  if (!view.endOfTextblock(up ? "up" : "down")) {
+    // A row of the same line.
+    const y = up ? row.top - (row.bottom - row.top) / 2 : row.bottom + (row.bottom - row.top) / 2
+    to = placeAt(view, x, y, $head.start(), $head.end(), up ? $head.start() : $head.end())
   } else {
-    // The nearest row of the nearest line drawn above or below (a folded section's lines are not), at the column;
-    // in a table, the cell there.
+    // The nearest row drawn above or below this one, at the column: a folded section's lines are not drawn, and a
+    // table's next cell along the same row is not above or below it; in a table, the cell under the column.
+    const near = (from: Selection): boolean => {
+      const dom = view.nodeDOM(from.$head.before()) as HTMLElement | null
+      if (!dom?.getClientRects?.().length) return false
+      const edge = view.coordsAtPos(up ? from.$head.end() : from.$head.start())
+      return up ? edge.bottom <= row.top + 1 : edge.top >= row.bottom - 1
+    }
     let next = Selection.findFrom(state.doc.resolve(up ? $head.before() : $head.after()), up ? -1 : 1, true)
-    while (next && !(view.nodeDOM(next.$head.before()) as HTMLElement | null)?.getClientRects?.().length)
-      next = Selection.findFrom(state.doc.resolve(up ? next.$head.before() : next.$head.after()), up ? -1 : 1, true)
+    while (next && !near(next)) next = Selection.findFrom(state.doc.resolve(up ? next.$head.before() : next.$head.after()), up ? -1 : 1, true)
     if (!next) return false
     const edge = view.coordsAtPos(up ? next.$head.end() : next.$head.start())
     const found = view.posAtCoords({ left: x, top: (edge.top + edge.bottom) / 2 })
@@ -1091,7 +1105,7 @@ function upDown(view: EditorView, up: boolean, shift: boolean): boolean {
     to = $found && $found.parent.isTextblock && $found.parent !== $head.parent ? $found.pos : up ? next.$head.end() : next.$head.start()
   }
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, shift ? state.selection.anchor : to, to)).scrollIntoView())
-  goals.set(view, { x, at: to, from: head })
+  goals.set(view, { x, at: to, from: head, ours: true })
   return true
 }
 
