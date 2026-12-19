@@ -220,6 +220,9 @@ try {
   check('“Back in Review” puts it in Review again', (await v('item', lagrange)).suspended === 0)
   await v('item:save', lagrange, { suspended: true })
 
+  // A card known and not due, so the book has cards in Review besides the paused one: its ending is the day's, not the
+  // first-time example shown to a book with none.
+  await gem('Iron oxide dust makes Mars red. #astro', 'Why is Mars red?', [3])
   // Review's ending, and a card comes due while it shows (a missed card back after its minutes, brought sooner here):
   // the page takes it up, as the sidebar and Home count it, never "Done for today" over a card that is due.
   await go('home')
@@ -578,7 +581,11 @@ try {
   await wait(1200)
   const added = await v('learn:count')
   check('one click adds the deck', added >= 18 && added <= 30, `${added} cards`)
-  check('tagged #learn-haligtree', (await v('tags')).some((one) => one.tag === 'learn-haligtree' && one.count === added))
+  // The deck's cards are cards (kept things, 19 Dec), not notes, so the Tags page (notes) does not list them: each card
+  // carries the tag in its words.
+  const learnCards = []
+  for (const one of await v('items', 'card')) if (JSON.stringify((await v('item', one.id))?.body ?? '').includes('#learn-haligtree')) learnCards.push(one.id)
+  check('tagged #learn-haligtree', learnCards.length === added, `${learnCards.length} of ${added}`)
   check('a second click adds nothing', (await v('learn:add')) === 0 && (await v('learn:count')) === added)
   check('Getting started then says where they are', await has('[data-learn="have"]'))
   const fresh = await v('review:buckets')

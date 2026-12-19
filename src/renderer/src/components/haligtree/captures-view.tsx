@@ -1203,7 +1203,7 @@ export function CaptureAfter({ capture: meta, body }: { capture: CaptureMeta; bo
           </Tip>
         </div>
       )}
-      {meta.kind !== 'todo' && <SourceFoot page={meta.kind === 'link' ? null : pageIn(meta.pageUrl, meta.windowTitle)} who={meta.attribution} where={meta.medium} quote={meta.kind === 'quote'} cite={{ table: 'captures', id: meta.id, fields: meta.fields }} body={body} />}
+      {meta.kind !== 'todo' && <SourceFoot page={meta.kind === 'link' ? null : pageIn(meta.pageUrl, meta.windowTitle)} who={meta.attribution} where={meta.medium} quote={meta.kind === 'quote'} gem={!!meta.rememberedAt} cite={{ table: 'captures', id: meta.id, fields: meta.fields }} body={body} />}
       {/* Named after its page: offered, in place, to be named after its topic. */}
       <PageThoughts id={meta.id} />
       {meta.kind === 'link' && <div data-chrome className="page-narrow mx-auto mt-1 w-full px-[4.5rem]"><TopicName id={meta.id} /></div>}

@@ -4735,14 +4735,18 @@ export function registerHaligtree(): void {
   // Review (due now, if they were due later), and the blurt is kept on the day's page.
   handle('blurt:sooner', (ids: string[]) => {
     let moved = 0
-    const read = db.prepare("select due_at from nuggets where id = ? and coalesce(prompt, '') != '' and state is not null and suspended = 0")
+    // A gem left out is a note (kept things, 19 Dec): what comes up sooner is each card asking it, made from it; a card
+    // named itself, itself.
+    const read = db.prepare(`select id, due_at from nuggets where (id = ? or (tier = 'card' and capture_id = ?))
+      and coalesce(prompt, '') != '' and state is not null and suspended = 0`)
     const sooner = db.prepare('update nuggets set due_at = ? where id = ?')
     const at = now()
     atomically(() => { for (const id of ids ?? []) {
-      const row = read.get(id) as { due_at: string | null } | undefined
-      if (!row || (row.due_at && row.due_at <= at)) continue
-      sooner.run(at, id)
-      moved++
+      for (const row of read.all(id, id) as { id: string; due_at: string | null }[]) {
+        if (row.due_at && row.due_at <= at) continue
+        sooner.run(at, row.id)
+        moved++
+      }
     } })
     return write(moved)
   })

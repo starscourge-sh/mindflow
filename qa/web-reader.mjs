@@ -179,7 +179,7 @@ try {
   const body = JSON.stringify(gem?.body ?? '')
   check('the gem holds the quote', /quiet sentence worth keeping/.test(body), body.slice(0, 200))
   // The article is the gem's source and its byline who said it; it is a quote.
-  check('its source is "Article title, Site", by its author', gem?.medium === 'The Garden Essay, Probe Times' && gem?.attribution === 'Ada Probe' && gem?.kind === 'quote', JSON.stringify({ medium: gem?.medium, attribution: gem?.attribution, kind: gem?.kind }))
+  check('its source is "Article title, Site", by its author', gem?.medium === 'The Garden Essay, Probe Times' && gem?.attribution === 'Ada Probe' && gem?.kind === 'passage', JSON.stringify({ medium: gem?.medium, attribution: gem?.attribution, kind: gem?.kind }))
   check('it links back to the article and mark', body.includes(`haligtree://article?href=${encodeURIComponent(`${SITE}/article`)}&mark=${marks[0]?.id}`), body.slice(0, 400))
   check('the highlight is drawn', (await drawnIn()).join() === '1', JSON.stringify(await drawnIn()))
   check('Keep left the words as they were drawn (nothing rebuilt them)', await h.evaluate(() => window.__firstWords === document.querySelector('.web-reader-body p')?.firstChild), '')
@@ -324,9 +324,8 @@ try {
   await kept.waitFor({ timeout: 8000 }).catch(() => {})
   const linkId = await kept.getAttribute('data-id').catch(() => null)
   await kept.click({ button: 'right' }); await wait(400)
-  await h.getByRole('menuitem', { name: /^Keep as a permanent note/ }).first().hover(); await wait(500)
-  const toTop = h.getByRole('menuitem', { name: /^Writing/ })
-  await ((await toTop.count()) ? toTop.first() : h.getByRole('menuitem', { name: /^Keep as a permanent note/ }).first()).click()
+  // “Keep in Writing” (once “Write it out”): out of the Inbox, into Writing, in no folder.
+  await h.getByRole('menuitem', { name: /^Keep in Writing/ }).first().click()
   await wait(1200)
   await c.go('articles')
   const toRead = h.locator('[data-page="articles"] [data-filter-chips] button', { hasText: /^To read/ }).first()

@@ -2108,6 +2108,9 @@ export function Home(): React.JSX.Element {
     // sent from another window) is read before it opens, while the lists, and the lists this was made with when it was
     // sent from another window, have not heard of it yet; it opened in the Inbox's list then, not in Writing.
     if (type === 'capture' && (known.get(id)?.capture ?? peekRead<{ status?: string }>('capture', id))?.status === 'filed') return { id: 'articles', focus: id }
+    // A gem kept in no Writing list opens on Gems, where its page draws the question its card asks over its words: as a
+    // note it fell through to the Inbox's list (its standing is 'inbox'), a list that is not its home.
+    if (type === 'capture' && (gems.some((one) => one.id === id) || !!(known.get(id)?.capture ?? peekRead<{ rememberedAt?: string | null }>('capture', id))?.rememberedAt)) return { id: 'nuggets', focus: id }
     const task = type === 'task' ? peekRead<Task>('task', id) : undefined
     const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
     return list ? { id: list, focus: id } : stepOf(type, id)

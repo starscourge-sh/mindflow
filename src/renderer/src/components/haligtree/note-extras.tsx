@@ -744,7 +744,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // own, said whole (the owner, 19 Dec: "a term and a note are only different in kind").
   const MAKE = /^(A (gem|task|goal…|clue to a question…)|A gem of each quoted passage|Make it a task|Make \d+ tasks|Make one task|Remember this|Stop remembering|Start a note in Writing)$/
   const KIND = /^Make it a (note|quote|term|question|link)$/
-  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
+  const WHERE = /^(Done with it|Keep in Words|Keep in Writing|Back to the Inbox|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
   const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)

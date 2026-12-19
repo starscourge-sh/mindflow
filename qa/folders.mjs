@@ -902,36 +902,27 @@ try {
   await h.keyboard.press('Meta+z')
   check('⌘Z takes it back out', await until(async () => !(await c.v('folders')).find((one) => one.id === reading.id)?.parent))
 
-  // The owner, 6 Dec ("does this sequence of events make sense to you"): on Writing's Pages, the last page put in the
-  // Bin, and the page under "Writing" turned into its Gems, the Pages tab gone. A person with a folder of two pages and
-  // a gem, on its Pages, bins both pages: Pages stays the tab on show, empty, and no gem row takes its place.
+  // The owner, 6 Dec ("does this sequence of events make sense to you"): a folder of two pages and a gem, its pages put
+  // in the Bin one by one. A folder is one list since kept things (19 Dec: a gem is a note, kept in a folder like any):
+  // the gem stays on show in it, the folder's title stays, and back later, the gem is still what shows.
   const aGem = (await c.v('gems'))[0]?.id
   if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], thesis.id)
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
-  for (const one of await ids()) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
-  const tabNow = await h.evaluate(() => document.querySelector('[data-folder-kinds] [role="tab"][aria-selected="true"]')?.textContent?.trim() ?? 'none')
-  check('its last page binned, Notes is still the tab on show', /^Notes/.test(tabNow), tabNow)
-  check('and no gem row has taken its place', !(await ids()).includes(aGem), JSON.stringify(await ids()))
+  for (const one of (await ids()).filter((id) => id !== aGem)) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
+  check('its pages binned, the folder still lists its gem', !aGem || (await ids()).includes(aGem), JSON.stringify(await ids()))
   check('the title is still the folder\'s', ((await h.locator('[data-folder-title]').textContent()) ?? '').trim() === 'Thesis')
   await shot('folder-pages-emptied')
-  // And once left, the empty tab is gone: the owner, the same day, found an empty "Notes" tab, kept from an earlier
-  // visit, open on Writing with "Nothing here yet". Back in the folder later, its gem is what shows.
   await c.go('home')
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
-  const tabsLater = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => one.textContent?.trim()))
-  check('come back later, the emptied Notes tab is gone and its gem shows', !tabsLater.some((one) => /^Notes/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ tabsLater, rows: await ids() }))
+  check('come back later, its gem is what shows', !aGem || (await ids()).includes(aGem), JSON.stringify(await ids()))
 
   // The owner, 6 Dec ("clicking into a folder with notes seems to be hit or miss when it comes to showing the notes
-  // inside"): from Writing's Pages, a folder never opened before, holding only gems, opened from the sidebar. While its
-  // list loaded every kind counted 0, so the empty Pages was taken as the tab on show and kept. Its gems show, no Pages.
+  // inside"): from Writing, a folder never opened before, holding only a gem, opened from the sidebar: its gem shows.
   const fresh = await c.v('folders:make', 'Wisdom')
   if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], fresh)
   await c.go('articles'); await wait(800)
-  await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(400)
   await h.locator(`[data-side-folder="${fresh}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
-  const freshTabs = await h.evaluate(() => [...document.querySelectorAll('[data-folder-kinds] [role="tab"]')].map((one) => `${one.textContent?.trim()}${one.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
-  check('a folder of gems, opened from Writing\'s Notes, shows its gems, never an empty Notes', !freshTabs.some((one) => /^Notes/.test(one ?? '')) && (await ids()).includes(aGem), JSON.stringify({ freshTabs, rows: await ids() }))
+  check('a folder holding only a gem, opened from Writing, shows its gem', !aGem || (await ids()).includes(aGem), JSON.stringify(await ids()))
 
   // An everyday user searches a folder's list in a narrow pane (the owner, 12 Dec: "Search in haligtree" ran past the
   // pane's edge and hid the ⋯): the field opens into the room the icons leave, the ⋯ stays in sight, Esc closes it.
@@ -989,7 +980,9 @@ try {
   const side = h.locator('aside [data-side-list]')
   const sideOrder = await side.evaluate((root) => [...root.querySelectorAll('[data-folder-open], button[data-row][data-id]')]
     .filter((el) => !el.closest('[data-folder-page-in]')).map((el) => (el.hasAttribute('data-folder-open') ? 'folder' : 'page'))).catch(() => [])
-  const folderCount = (await c.v('folders')).filter((one) => !one.parent && !one.archived && !one.archived).length
+  // The book's Passages folder is out of sight until Writing's menu shows it (lib/folders.ts `useFolders`): not counted.
+  const passagesFolder = (await c.v('settings'))?.passagesFolder ?? null
+  const folderCount = (await c.v('folders')).filter((one) => !one.parent && !one.archived && one.id !== passagesFolder).length
   check('the List leads with Writing\'s folders, every one before any page', folderCount > 0 && sideOrder.slice(0, folderCount).every((one) => one === 'folder') && sideOrder.filter((one) => one === 'folder').length === folderCount, `${folderCount} folders; ${sideOrder.slice(0, folderCount + 2).join(' ')}`)
   check('no row names a folder: a page in one lives inside it', (await side.locator('[data-row-folder]').count()) === 0, String(await side.locator('[data-row-folder]').count()))
   check('no bar over it: no tabs, no search, no ⋯ (the ribbon is the way about)', (await side.locator('[data-list-tabs], [data-side-list-line], [data-list-search]').count()) === 0)
@@ -1051,8 +1044,9 @@ try {
     while (box && box.tagName !== 'ASIDE' && !/auto|scroll|hidden/.test(getComputedStyle(box).overflowY)) box = box.parentElement
     if (!box) return null
     const top = box.getBoundingClientRect().top - box.scrollTop; const right = box.getBoundingClientRect().right
-    const rows = [...box.querySelectorAll('button[data-row], [data-folder-open]')].filter((one) => one.getBoundingClientRect().height)
-    const last = Math.max(...rows.map((one) => one.getBoundingClientRect().bottom - top))
+    // The list's own foot: a long List draws only the rows near the view (NoteList's VirtualList), so its last drawn row
+    // is not its last row; the list itself holds the room for every row.
+    const last = list.getBoundingClientRect().bottom - top
     const out = [...box.querySelectorAll('*')].filter((one) => one.getBoundingClientRect().right > right + 1).slice(0, 4).map((one) => `${one.tagName.toLowerCase()}.${String(one.className).slice(0, 50)}`)
     return { wide: box.scrollWidth - box.clientWidth, past: Math.round(box.scrollHeight - Math.max(last, box.clientHeight)), out }
   })
@@ -1396,15 +1390,12 @@ try {
   // Frames of the other surfaces this changed: Gems' bar (no "New folder"), Settings > Backups.
   await c.go('nuggets')
   await shot('gems')
-  // (Here, once the example book has laid “Isolation turns hurt into cruelty.” down in “Wisdom”.)
-  // A gem kept in a Writing folder from before the two kept theirs apart stays on Gems among the loose ones, naming
-  // that folder at the row's right: the example book's “Isolation turns hurt into cruelty.”, in Writing's “Wisdom” as it is
-  // laid down (welcome-stories.ts), never filed there behind the app's back (the owner's rule, 12 Dec).
-  if (OWNER && !(await until(async () => (await h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).count()) > 0))) notInBook('the example gem kept in Writing\'s “Wisdom”')
+  // A gem kept in a Writing folder stays on Gems among the rest, naming that folder at the row's right: the gem filed in
+  // “Wisdom” above, as a person files one (Gems' newest, at the top; the example book lays none down in a folder).
+  if (!aGem) notInBook('a gem to file in “Wisdom”')
   else {
-    const old = h.locator('[data-page="nuggets"] button[data-row]', { hasText: 'Isolation turns hurt into cruelty' }).first()
-    const oldGem = await old.getAttribute('data-id').catch(() => null)
-    check('a gem in a Writing folder from before stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
+    const oldGem = aGem
+    check('a gem in a Writing folder stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
     // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
     // nothing else on the row moves.
     const label = () => h.evaluate((id) => {
@@ -1459,8 +1450,8 @@ try {
     check('⌘K "Go to Gems: Terms" opens Gems showing terms only', !!terms && (!OWNER || terms.length > 0), JSON.stringify((await shown()).slice(0, 6).map((id) => kinds.get(id))))
     check('and the sidebar holds no Words page', (await h.locator('aside [data-side-row][aria-label="Words"]').count()) === 0)
     await shot('gems-terms')
-    // Taken off as a person does, from the filters' own clear, so Gems shows every kind again.
-    await h.locator('[data-page="nuggets"] [data-clear-filters]').first().click().catch(() => {}); await wait(600)
+    // Taken off as a person does: a click on the one chip on, Term (the filters' × clear stands only with two or more on).
+    await h.locator('[data-page="nuggets"] [data-filter-chips] button[aria-pressed="true"]', { hasText: /^\s*Term/ }).first().click().catch(() => {}); await wait(600)
     check('clearing the filter shows every kind again', await until(async () => (await shown()).some((id) => kinds.get(id) !== 'word')))
   }
   await c.go('settings')

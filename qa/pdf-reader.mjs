@@ -497,8 +497,8 @@ try {
   check('Keep made a gem holding the quote', /quiet sentence worth keeping/.test(body), body.slice(0, 200))
   const gemWhy = (await v('glosses', marks[0]?.gemId)).map((one) => one.body)
   check('the reason is kept as the gem\'s thought', gemWhy.includes('the line for chapter two'), JSON.stringify(gemWhy))
-  // The book is the gem's source and the page its place, never a person called "The Probe Book, p. 3"; it is a quote.
-  check('the gem names the book as its source and the page as its place', gem?.medium === 'The Probe Book' && gem?.passage === 'p. 3' && !gem?.attribution && gem?.kind === 'quote', JSON.stringify({ medium: gem?.medium, passage: gem?.passage, attribution: gem?.attribution, kind: gem?.kind }))
+  // The book is the gem's source and the page its place, never a person called "The Probe Book, p. 3"; it is a passage, the words kept from the book.
+  check('the gem names the book as its source and the page as its place', gem?.medium === 'The Probe Book' && gem?.passage === 'p. 3' && !gem?.attribution && gem?.kind === 'passage', JSON.stringify({ medium: gem?.medium, passage: gem?.passage, attribution: gem?.attribution, kind: gem?.kind }))
   check('the gem links back to the page and mark', body.includes(`#page=3&mark=${marks[0]?.id}`), body.slice(0, 300))
   // Zoomed in, the mark is drawn again over the same words.
   await tool('Larger'); await wait(1200)
@@ -584,7 +584,7 @@ try {
   all = await v('pdf:highlights', pdfSrc)
   const madeGem = all.find((one) => one.id === green?.id)?.gemId
   const greenGem = madeGem ? await v('item', madeGem) : null
-  check('"Keep as a gem" on a highlight makes its gem, the book and page as on Keep', greenGem?.medium === 'The Probe Book' && greenGem?.passage === 'p. 3' && greenGem?.kind === 'quote' && JSON.stringify(greenGem?.body).includes(`mark=${green?.id}`), JSON.stringify({ medium: greenGem?.medium, passage: greenGem?.passage }))
+  check('"Keep as a gem" on a highlight makes its gem, the book and page as on Keep', greenGem?.medium === 'The Probe Book' && greenGem?.passage === 'p. 3' && greenGem?.kind === 'passage' && JSON.stringify(greenGem?.body).includes(`mark=${green?.id}`), JSON.stringify({ medium: greenGem?.medium, passage: greenGem?.passage }))
   // Right-click on picked words: the bar's own actions.
   await pickHeading(10, 13); await wait(400)
   const pickedAt = await h.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
