@@ -404,8 +404,10 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // A card with a history: reviewed three times over three weeks, due again today.
   // A gem in my own words, in the Space group, with its card made from it: reviewed three times over three weeks,
   // due again today. The card answers with the note's words.
-  const schwarzschild = await capture({ title: 'What is a Schwarzschild radius?' }, at(-22, '21:00'))
-  await write(schwarzschild, 'How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics')
+  // Named as a person names a note: a title given as a note is made is not its name (captures.ts `named`), so it went by
+  // its first line, and the links to it and its tab disagreed.
+  const schwarzschild = await capture({}, at(-22, '21:00'))
+  await savePage(schwarzschild, { title: 'What is a Schwarzschild radius?', body: doc('How small a mass must be squeezed to become a black hole. For Earth, about 9 mm: a marble. #astrophysics') })
   await call('promote', schwarzschild)
   const schwarzschildCard = await call<string>('gem:from', '', { captureId: schwarzschild, card: {} })
   await call('item:save', schwarzschildCard, { title: 'What is a Schwarzschild radius?', prompt: 'What is a Schwarzschild radius?' })
@@ -418,8 +420,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   gems++
 
   // Missed four times: Review offered to rewrite it, split it or pause it, and it waits on the Struggling shelf.
-  const lagrange = await capture({ title: 'Lagrange points' }, at(-40, '21:00'))
-  await write(lagrange, 'Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics')
+  const lagrange = await capture({}, at(-40, '21:00'))
+  await savePage(lagrange, { title: 'Lagrange points', body: doc('Five points where a small body can sit still between two large ones, held there by both pulls and its orbit. The Webb telescope sits at L2, a million miles beyond the Earth. #astrophysics') })
   await call('promote', lagrange)
   const lagrangeCard = await call<string>('gem:from', '', { captureId: lagrange, card: {} })
   await call('item:save', lagrangeCard, { title: 'Lagrange points', prompt: 'What are the Lagrange points, how many are there, and which one does Webb use?' })
@@ -1634,10 +1636,13 @@ Still circling: ${madLink}. Thinking makes it so, as ${bookLink('Meditations')} 
 
   // A question from Middle-earth, still open, its clues from the book.
   const frodo = await call<string>('question:new', 'Did Frodo fail at Mount Doom?')
+  // A clue is a note the question links to (kept things, 19 Dec), so the one that came this week is a note of its own.
+  const tolkienLetter = await capture({}, at(-1, '22:05'))
+  await write(tolkienLetter, 'Tolkien wrote in a letter that by then no one could have given the Ring up of their own will. He failed a test nobody could pass.')
   const frodoClues = [
     [await call<string>('clue', frodo, 'At the edge of the fire he says it plainly: "I will not do this deed. The Ring is mine!"'), at(-4, '22:30')],
     [await call<string>('clue', frodo, 'The Ring is only destroyed because Gollum is there, and Gollum is only there because Bilbo and then Frodo spared him.'), at(-3, '21:50')],
-    [await call<string>('clue', frodo, 'Tolkien wrote in a letter that by then no one could have given the Ring up of their own will. He failed a test nobody could pass.'), at(-1, '22:05')]
+    [await call<string>('clue', frodo, '', tolkienLetter), at(-1, '22:05')]
   ] as const
   gems++
 
@@ -3001,6 +3006,7 @@ My notes for it: ${link(creatureReads, "The creature's three books")}.
     [vasari('Filippo Brunelleschi'), 'Biography', '', 'Giorgio Vasari', 'Vasari’s life of Brunelleschi, who built the dome of Florence’s cathedral and worked out how perspective is drawn.'],
     [vasari('Michelagnolo Buonarroti'), 'Biography', '', 'Giorgio Vasari', 'Vasari’s life of Michelangelo. He knew him, and writes him as the summit every other life was climbing to.'],
     [richter(19), 'Notebooks', '1883', 'Leonardo da Vinci', 'Richter’s 1883 edition of Leonardo’s notes, sorted by subject. This part is on perspective, the guide and the gateway of drawing.'],
+    [richter(4), 'Notebooks', '1883', 'Leonardo da Vinci', 'Richter’s 1883 edition of Leonardo’s notes, sorted by subject. This part opens them: begun at Florence in 1508, a collection without order, to be sorted later.'],
     // The welcome stories' books (welcome-stories.ts), and Gandalf's, which the essay on him is from.
     ['A Scandal in Bohemia', 'Short story', '1891', 'Arthur Conan Doyle', 'The first Sherlock Holmes story in the Strand Magazine: a king, a photograph, and Irene Adler, the woman who beats him.'],
     ['Frankenstein', 'Novel', '1818', 'Mary Shelley', 'Mary Shelley’s novel, first printed without her name: Victor makes a man and runs from him.'],
