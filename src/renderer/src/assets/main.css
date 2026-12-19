@@ -4002,8 +4002,11 @@ html:not([data-light]) {
 /* The month's own days, in the Calendar's month and the Journal's (month-plan.tsx, milestones.tsx `DayGrid`), lie on the
    same paper as the all-day lane; the days of another month are plain and set back (the user, 27 Nov: "the days of the
    current month are the ones that should have the grainyness"). */
+/* The lane's head is named (calendar-view.tsx), never found as ":is(span, div):has(+ [data-cal-allday-lane])": that made
+   every span and div in the window ask a :has(), so a change anywhere in a note restyled every box it sits in (31 to 39
+   times each over a let-go, 19 Dec trace). */
 [data-cal-allday],
-:is(span, div):has(+ [data-cal-allday-lane]),
+[data-cal-allday-head],
 [data-day-in] {
   /* Grain only, no squared lines (the owner, 27 Nov: "remove the grids of the grainy background"), a step quieter. */
   background-image: var(--cal-grain);

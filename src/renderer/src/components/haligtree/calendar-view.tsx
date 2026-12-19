@@ -1656,7 +1656,8 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
           )
         })}
         {/* The all-day lane: whole-day events across the days they cover, then each day's untimed tasks. */}
-        <span className="flex flex-col items-end gap-0.5 border-t border-border/60 pt-1.5 pr-2">
+        {/* data-cal-allday-head: the lane's own head, on the lane's paper (main.css). */}
+        <span data-cal-allday-head className="flex flex-col items-end gap-0.5 border-t border-border/60 pt-1.5 pr-2">
           <span className="text-meta font-medium whitespace-nowrap text-muted-foreground">All-day</span>
           <Tip label={folded ? 'Show the whole lane' : 'Fold the lane to one line'}>
             <button type="button" data-cal-allday-fold aria-expanded={!folded} aria-label={folded ? 'Show the whole all-day lane' : 'Fold the all-day lane'} onClick={fold}
