@@ -2936,6 +2936,11 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
     // note opening (19 Dec trace, 103 ms).
     const watch = new ResizeObserver(() => clearOfFoot(el, true))
     watch.observe(el)
+    // And as the box it stands under changes size: a list narrowed to stand beside a note keeps its place's numbers (centred
+    // over the same box) and the ↓ its own size, so neither told it, and the foot kept a hole where it had stood over the
+    // whole pane while the ↓ itself, now at the narrow list's middle, stood in the blur (folders, 19 Dec).
+    const box = boxOf()
+    if (box) watch.observe(box)
     return () => (watch.disconnect(), clearOfFoot(el, false))
   }, [below, place])
   return (
