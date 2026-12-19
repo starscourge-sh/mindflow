@@ -72,7 +72,9 @@ editor-stress QA_ONLY=pictures
 # clicking on the margin"): the sandbox's richest notes, every line hovered, the margin clicked, lines dragged and undone
 editor-stress QA_ONLY=crowd
 # Power user on keys
-gestures
+# gestures runs as its two parts, each its own launch under 300 s: every list's gestures, then the keys, glides and menus
+gestures QA_ONLY=lists
+gestures QA_ONLY=keys
 line-vim
 review-keys
 cmdk-every-hint

@@ -46,11 +46,12 @@ part() {
   echo "($name: $(( $(date +%s) - started ))s, $(echo "$res" | grep -E 'passed,|no result' | grep -vc '0 failed, exit 0') red)"
   all="$all"$'\n'"$res"
 }
+# A line of either list may carry settings after the probe's name ("gestures QA_ONLY=lists"): "+owner" goes on the name.
 # GATE_OWNER=instead: the owner list's journeys run only as the owner has the app, not twice (no longer than today).
 skip='^$'; [ "${GATE_OWNER:-1}" = instead ] && skip="^($(grep -vE '^(#|$)' "$root/qa/standing-owner.txt" | sed 's/+book$//' | paste -sd '|' -))(\+book)?$"
 export skip
 standing() { grep -vE '^(#|$)' "$root/qa/standing.txt" | grep -vE "$skip" | xargs -P "${GATE_LANES:-3}" -I{} bash -c 'one {}'; }
-owner() { grep -vE '^(#|$)' "$root/qa/standing-owner.txt" | sed 's/+book$//; s/$/+owner/' | xargs -P "${GATE_LANES:-3}" -I{} bash -c 'one {}'; }
+owner() { grep -vE '^(#|$)' "$root/qa/standing-owner.txt" | sed -E 's/\+book$//; s/^([^ ]+)/\1+owner/' | xargs -P "${GATE_LANES:-3}" -I{} bash -c 'one {}'; }
 part "standing set" standing
 [ "${GATE_OWNER:-1}" != 0 ] && part "owner setup" owner
 dev=${GATE_DEV:-see-through}

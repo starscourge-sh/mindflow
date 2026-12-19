@@ -16,4 +16,4 @@ write-day-keys
 # ⌘K over about a thousand notes, not sixty-five: what froze on a big book
 search-kinds
 # ⌘A, ⌫ and the menu on every list when the lists are a thousand rows long
-gestures
+gestures QA_ONLY=lists

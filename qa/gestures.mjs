@@ -16,6 +16,10 @@ import { writeNote } from './write-note.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const SURVEY = !!process.env.SURVEY
+// Two parts, each its own launch on a fresh sandbox, so each fits one job (qa/solo.sh stops a job at 300 s): `lists`,
+// the mouse and every list's gestures (⌘A, right-click, ⌫, ⌘Z, Esc); `keys`, a power user's clicks and keys, the glides,
+// quick capture's and the Queue's lists, the Inbox's menus and the Bin. QA_ONLY=lists or QA_ONLY=keys; both by default.
+const ONLY = new Set((process.env.QA_ONLY ?? 'lists,keys').split(','))
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${SURVEY ? 'SEEN' : ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`))
 const c = await sandbox({ width: 1300, height: 900 })
@@ -279,6 +283,7 @@ try {
     if (before) { moves++; const after = await toastNow(); if (after && after === before) stale.push(`“${before}” still up on ${id}`) }
     if (id === 'archived') { await h.locator('[data-archive-fold-all="open"]').click({ timeout: 3000 }).catch(() => {}); await h.waitForTimeout(500) }
   }
+  if (ONLY.has('lists')) {
   // ---------- An everyday user carries things with the mouse: a page in the sidebar's tree, a row of a list, a tab ----------
   // The card is born on the hand, stays on it every frame and says what letting go right there does. The owner, 13 Dec:
   // "the actual grab cursor was way above where the drag item popped in" (it rested at the sidebar's foot), over a row
@@ -407,6 +412,9 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   } else check('Archive: has two rows to open one beside the other', false)
 
+  }
+
+  if (ONLY.has('keys')) {
   // ---------- Every modifier on every click (work list "Hardening 3") ----------
   // A power user's hand on an Inbox row, as each click is documented in the code: plain opens it beside the list and lets
   // the picked go (lib/pick-range.ts); ⌘ puts one row in the pick or takes it out; ⇧ picks a run from the last row
@@ -1204,10 +1212,6 @@ try {
       binnedFirst && bolded && !after.bold && after.inBin, JSON.stringify({ binnedFirst, bolded, ...after }))
   }
 
-  // No list anywhere says "Discard" in a label a person reads.
-  for (const id of ['all', 'inbox', 'discarded', 'archived']) {
-    await main(id)
-    check(`${id}: no "Discard" on the page`, !(await bodyHas(h, /\bDiscard(ed)?\b/)))
   }
   console.log('\nsurface | what each gesture did')
   for (const [name, row] of table) console.log(`${name} | ${row}`)

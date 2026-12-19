@@ -264,8 +264,12 @@ let throwaway
   // welcomed behind the app's back it stayed up until a reload, which only the old look switch gave (13 Dec: no reload).
   const skipIntro = c.h.locator('[data-skip-intro]')
   if (await skipIntro.isVisible().catch(() => false)) { await skipIntro.click(); await c.h.waitForTimeout(1200) }
-  await c.h.getByRole('button', { name: /^Skip the welcome/ }).click(); await c.h.waitForTimeout(1200)
-  await c.h.getByRole('button', { name: /^Open my book/ }).click()
+  // Left already in the first part, on this same book, so it may not come again: left only if it is up.
+  const welcome = c.h.getByRole('button', { name: /^Skip the welcome/ })
+  if (await welcome.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
+    await welcome.click(); await c.h.waitForTimeout(1200)
+    await c.h.getByRole('button', { name: /^Open my book/ }).click()
+  }
   await c.h.waitForSelector('.mf-welcome', { state: 'detached', timeout: 15000 })
   const tourSkip = c.h.getByRole('button', { name: /^Skip/ }).first()
   if (await tourSkip.isVisible().catch(() => false)) { await tourSkip.click(); await c.h.waitForTimeout(800) }
