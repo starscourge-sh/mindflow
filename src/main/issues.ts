@@ -63,7 +63,8 @@ export function registerIssues(): void {
     const end = start.add(1, 'month')
     // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's notes tell no month.
     const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
-    const rows = db.prepare(`select ${LABEL} as title, body, fields, status, private, attribution, captured_at as at from captures where captured_at >= ? and captured_at < ?`)
+    // A passage is a line lifted from somewhere, kept as a gem: never something caught.
+    const rows = db.prepare(`select ${LABEL} as title, body, fields, status, private, attribution, captured_at as at from captures where kind != 'passage' and captured_at >= ? and captured_at < ?`)
       .all(since, until) as { title: string; body: string | null; fields: string | null; status: string; private: number; attribution: string | null; at: string }[]
     const shown = rows.filter((row) => !row.private)
     const count = <T extends string | number>(values: T[]): Map<T, number> => values.reduce((all, value) => all.set(value, (all.get(value) ?? 0) + 1), new Map<T, number>())
@@ -77,7 +78,9 @@ export function registerIssues(): void {
     const sources = [...count(shown.map((row) => row.attribution ?? '').filter(Boolean))].sort((a, b) => b[1] - a[1]).slice(0, 3)
     const made = (tier: string): { title: string }[] =>
       db.prepare(`select gem_name(title, body) as title from nuggets where tier = ? and private = 0 and created_at >= ? and created_at < ? order by created_at`).all(tier, since, until) as { title: string }[]
-    const kept = (db.prepare("select count(*) n from nuggets where tier = 'nugget' and created_at >= ? and created_at < ?").get(since, until) as { n: number }).n
+    // Gems are notes marked to remember, questions notes of their own kind (kept-things.ts).
+    const kept = (db.prepare("select count(*) n from captures where remembered_at >= ? and remembered_at < ? and status != 'discarded'").get(since, until) as { n: number }).n
+    const questions = db.prepare(`select ${LABEL} as title from captures where kind = 'question' and status != 'discarded' and private = 0 and captured_at >= ? and captured_at < ? order by captured_at`).all(since, until) as { title: string }[]
     const reviewed = db.prepare(`select gem_name(n.title, n.body) as title, count(*) n from review_log r join nuggets n on n.id = r.item_id
       where r.reviewed_at >= ? and r.reviewed_at < ? and n.private = 0 group by r.item_id order by n desc limit 1`).get(since, until) as { title: string; n: number } | undefined
     const before = (db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ?').get(sinceFresh(db, start.subtract(1, 'month').toISOString()), since) as { n: number }).n
@@ -92,7 +95,7 @@ export function registerIssues(): void {
       kept,
       tags: [...tagCounts].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })),
       sources: sources.map(([name, n]) => ({ name, n })),
-      questions: made('question').map((row) => row.title),
+      questions: questions.map((row) => row.title),
       articles: made('article').map((row) => row.title),
       promoted: rows.filter((row) => row.status === 'promoted').length,
       letGo: rows.filter((row) => row.status === 'discarded').length,

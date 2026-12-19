@@ -391,20 +391,24 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // feed no digest; its notes, words, hours and reviews count for nothing (the owner, 18 Dec: "ive just started afresh...?").
   const from = sinceFresh(db, asked)
   const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
-  const notes = db.prepare(`select id, title, body, kind, private, status, captured_at as at, fields from captures
+  const notes = db.prepare(`select id, title, body, case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, status, captured_at as at, fields from captures
     where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string; fields: string | null }[]
-  const gems = db.prepare(`select id, capture_id as note, tier, title, body, kind, private, attribution, medium, created_at as at, fields,
-      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
-    where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`).all(since, until) as { id: string; fields: string | null; note: string | null; tier: string; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
-  const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join nuggets n on n.id = g.item_id
-    where g.author = 'user' and n.binned_at is null and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
+  // Gems: notes marked to remember in the span (kept-things.ts), a passage by the kind it had before it was lifted and
+  // opened at the note it came from. A gem is a note too: it is written once below, never as a note and again as a gem.
+  const gems = db.prepare(`select id, coalesce(origin_id, id) as note, title, body, case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, attribution, medium, remembered_at as at, fields,
+      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = captures.origin_id)) as url from captures
+    where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null and superseded_by is null`).all(since, until) as { id: string; fields: string | null; note: string | null; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
+  const inNotes = new Set(notes.map((one) => one.id))
+  const gemsOnly = gems.filter((one) => !inNotes.has(one.id))
+  const glosses = db.prepare(`select g.item_id as item, g.body, g.created_at as at, n.title, n.body as passage, n.attribution, n.medium, n.private from glosses g join captures n on n.id = g.item_id
+    where g.author = 'user' and n.remembered_at is not null and n.status != 'discarded' and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
 
   // Every written thing once, with its own words: a quote's words are someone else's and count nowhere here.
   type Written = { title: string; text: string; at: string; open: boolean; own: boolean }
   const written: Written[] = [
     ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' })),
-    ...gems.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
+    ...gemsOnly.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
     ...glosses.map((one) => ({ title: '', text: mine(one.body), at: one.at, open: !one.private, own: true })),
     ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: mine(plain(parse(one.body))), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
   ].filter((one) => one.text.trim() || one.title)
@@ -420,7 +424,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     if (day >= from && day <= to && line) dayLines[day] ??= line.slice(0, 200)
   }
   const hours = Array<number>(24).fill(0)
-  for (const one of [...notes, ...gems]) hours[new Date(one.at).getHours()] += 1
+  for (const one of [...notes, ...gemsOnly]) hours[new Date(one.at).getHours()] += 1
   const order = hours.map((n, hour) => ({ hour, n })).sort((a, b) => b.n - a.n)
   const total = hours.reduce((sum, n) => sum + n, 0)
 
@@ -428,7 +432,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // Times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it.
   const backOf = backCounter(db)
   const thoughtOf = new Map(glosses.filter((one) => !one.private).map((one) => [one.item, one.body.trim()]))
-  const said = gems.filter((one) => !one.private && one.tier === 'nugget' && (one.kind === 'quote' || one.attribution))
+  const said = gems.filter((one) => !one.private && (one.kind === 'quote' || one.attribution))
     .map((one) => {
       const body = plain(parse(one.body))
       const text = tagsIn(`${one.title ?? ''} ${body}`).includes(LEARN_TAG) ? '' : withoutTags(mine(body) || one.title || '').replace(/\s+/g, ' ').trim()
@@ -466,7 +470,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const tagCounts = new Map<string, number>()
   // The notes each tag is on, for a picture of its own (the digest's tag stamp prints one of them).
   const tagNotes = new Map<string, string[]>()
-  for (const one of [...notes, ...gems].filter((item) => !item.private)) for (const tag of tagsBeside(tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`), one.fields)) {
+  for (const one of [...notes, ...gemsOnly].filter((item) => !item.private)) for (const tag of tagsBeside(tagsIn(`${one.title ?? ''} ${plain(parse(one.body))}`), one.fields)) {
     tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
     ;(tagNotes.get(tag) ?? tagNotes.set(tag, []).get(tag)!).push(one.id)
   }
@@ -475,7 +479,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
 
   // Books set to Finished in it: a book's status changed while the span ran (its last edit inside it).
   const finished = (db.prepare(`select title, attribution as by from captures where status != 'discarded' and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(edited_at, captured_at) >= ? and coalesce(edited_at, captured_at) <= ?
-    union all select title, attribution from nuggets where tier != 'deck' and binned_at is null and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
+    union all select title, attribution from nuggets where tier = 'goal' and binned_at is null and archived_at is null and private = 0 and json_valid(fields) and json_extract(fields, '$.status') = 'Finished' and coalesce(updated_at, created_at) >= ? and coalesce(updated_at, created_at) <= ?`).all(since, until, since, until) as { title: string | null; by: string | null }[])
     .map((one) => ({ title: withoutTags(one.title ?? '').trim(), by: one.by?.trim() || null })).filter((one) => one.title)
 
   // Close the day's answers and the habits ticked, read only if their tables are there (journal.ts makes them at start).
@@ -498,7 +502,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   for (const one of ticks) (byHabit.get(one.habit) ?? byHabit.set(one.habit, []).get(one.habit)!).push(one.day)
   // How what was kept links together, from the notes' own links; never a private note's.
   const nameOf = (one: { title: string | null; body: string | null }): string => withoutTags((one.title ?? '').trim()).slice(0, 80) || firstLine(plain(parse(one.body))).slice(0, 80)
-  const shared = [...notes, ...gems].filter((one) => !one.private)
+  const shared = [...notes, ...gemsOnly].filter((one) => !one.private)
   const links = linksOf(shared.map((one) => ({ id: one.id, name: nameOf(one), body: parse(one.body) })), themes)
 
   // The same idea written again and again (book-repeats.ts, asked of the reading thread): the span's own notes that say
@@ -523,8 +527,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   let back: WrapBook['back'] = null
   for (const [id, one] of [...came].sort((a, b) => b[1].shown + b[1].opened - (a[1].shown + a[1].opened))) {
     if (one.shown + one.opened < 3) break
-    const row = (db.prepare("select gem_name(title, body) as title, created_at as made, private from nuggets where id = ? and binned_at is null and archived_at is null and superseded_by is null and tier not in ('card', 'deck')").get(id)
-      ?? db.prepare("select label('', body) as title, captured_at as made, private from captures where id = ? and status != 'discarded' and archived_at is null").get(id)) as { title: string | null; made: string; private: number } | undefined
+    const row = (db.prepare("select label('', body) as title, coalesce(remembered_at, captured_at) as made, private from captures where id = ? and status != 'discarded' and archived_at is null and superseded_by is null").get(id)
+      ?? db.prepare("select gem_name(title, body) as title, created_at as made, private from nuggets where id = ? and binned_at is null and archived_at is null and tier = 'goal'").get(id)) as { title: string | null; made: string; private: number } | undefined
     const title = withoutTags((row?.title ?? '').trim()).slice(0, 90)
     if (!row || row.private || !title) continue
     back = { id, title, shown: one.shown, opened: one.opened, kept: row.made }
@@ -549,7 +553,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     links, again, back, known,
     nights: { well: nightly('well'), learned: nightly('learned') },
     habits: [...byHabit].map(([name, list]) => ({ name, days: list })).sort((a, b) => b.days.length - a.days.length || a.name.localeCompare(b.name)).slice(0, 6),
-    kept: gems.filter((one) => one.tier === 'nugget').length,
+    kept: gems.length,
     margins: glosses.length,
     quotes: said.length,
     hands: new Set(said.map((one) => one.who?.toLowerCase()).filter(Boolean)).size,

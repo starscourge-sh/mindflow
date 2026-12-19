@@ -549,8 +549,9 @@ function allMedia(): Media[] {
   // 293, 286 of them pictures from notes in the Bin (the owner, 18 Dec: "ive just started afresh...?"). A note in the Bin
   // still holds its pictures, and brings them back with it; until it is deleted for good they are not "unlinked".
   const rows = [
+    // Gems and questions are notes (kept-things.ts); of the rest of nuggets only goals and shared decks hold pictures of their own.
     ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, private, captured_at as at, (archived_at is not null or status = 'discarded') as archived from captures where ${HOLDS}`).all(),
-    ...db.prepare(`select tier as type, id, gem_name(title, body) as title, body, private, created_at as at, (archived_at is not null or binned_at is not null) as archived from nuggets where superseded_by is null and tier not in ('card', 'deck') and ${HOLDS}`).all(),
+    ...db.prepare(`select tier as type, id, gem_name(title, body) as title, body, private, created_at as at, (archived_at is not null or binned_at is not null) as archived from nuggets where tier = 'goal' and ${HOLDS}`).all(),
     // A shared deck's pictures sit on its questions: read from the question and the answer together, and marked as the deck's.
     ...db.prepare(`select 'nugget' as type, id, gem_name(title, body) as title, json_quote(coalesce(prompt, '') || char(10) || coalesce(json_extract(body, '$'), '')) as body, private, created_at as at, 1 as deck from nuggets where binned_at is null and tier = 'deck' and (prompt like '%://assets/%' or ${HOLDS})`).all(),
     ...db.prepare(`select 'day' as type, day as id, day as title, body, 0 as private, day as at from day_pages where ${HOLDS}`).all()

@@ -44,9 +44,11 @@ export function registerReadTime(): void {
     // What each became: its highlights, the gems made from them or linking it, and of those the ones Review asks.
     const turned = rows.map((one) => {
       const marks = (db.prepare('select count(*) n from pdf_highlights where src = ?').get(one.href) as { n: number }).n
-      const gems = db.prepare(`select id, prompt from nuggets where tier != 'card' and (id in (select gem_id from pdf_highlights where src = ? and gem_id is not null) or body like ?)`)
-        .all(one.href, `%${JSON.stringify(one.href).slice(1, -1)}%`) as { id: string; prompt: string | null }[]
-      return { href: one.href, title: one.title, highlights: marks, gems: gems.length, cards: gems.filter((gem) => gem.prompt).length }
+      // A gem is a note marked to remember (kept-things.ts); one Review asks has a card on it.
+      const gems = db.prepare(`select id, exists (select 1 from nuggets n where n.tier = 'card' and n.capture_id = captures.id) as asked from captures
+        where remembered_at is not null and status != 'discarded' and (id in (select gem_id from pdf_highlights where src = ? and gem_id is not null) or page_url = ? or body like ?)`)
+        .all(one.href, one.href, `%${JSON.stringify(one.href).slice(1, -1)}%`) as { id: string; asked: number }[]
+      return { href: one.href, title: one.title, highlights: marks, gems: gems.length, cards: gems.filter((gem) => gem.asked).length }
     })
     return { since, rows: rows.map((one) => ({ ...one, finished: finished(one), minutes: Math.round(one.activeMs / 60_000), needs: Math.ceil(one.words / READING_PACE) })), turned }
   })

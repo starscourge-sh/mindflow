@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain, powerMonitor } from 'electron'
 import { randomUUID } from 'crypto'
-import { changed, database } from './captures'
+import { changed, database, rememberedNote } from './captures'
 import { gate } from './haligtree'
 import { dayKey, dayjs } from './dates'
 import { ask } from './reader'
@@ -209,25 +209,25 @@ export function registerInsights(aiOn: () => boolean): void {
     type Node = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: { type: string; attrs: Record<string, unknown> }[]; content?: Node[] }
     const linkOf = (one: InsightSource): Node => one.type === 'highlight'
       ? { type: 'text', text: one.title, marks: [{ type: 'link', attrs: { href: one.href } }] }
-      : { type: 'noteLink', attrs: { id: one.type === 'capture' ? one.id : one.type === 'day' ? `day:${one.id}` : `nugget:${one.id}`, label: one.title } }
+      : { type: 'noteLink', attrs: { id: one.type === 'day' ? `day:${one.id}` : one.id, label: one.title } }
     const from: Node[] = sources.flatMap((one, at) => [...(at ? [{ type: 'text', text: ', ' }] : [{ type: 'text', text: 'From ' }]), linkOf(one)])
     // Both lines, as the card said them: what it is about, quoted, then the other side (or why the two belong).
     const [lead, rest] = row.level === 'stretch' ? ['Your note says: ', 'It leaves open: '] : ['Both come back to ', '']
     const line = (text: string): Node => ({ type: 'paragraph', content: [{ type: 'text', text }] })
     const doc: Node = { type: 'doc', content: [...(row.quote ? [line(`${lead}“${row.quote}”`)] : []), line(`${rest}${row.words}`), { type: 'paragraph', attrs: { saidFrom: true }, content: from }] }
-    const gem = randomUUID()
-    const at = new Date().toISOString()
-    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(gem, cut(row.words, 160), JSON.stringify(doc), at, at)
+    // A gem: a note marked to remember (kept-things.ts).
+    const { id: gem } = rememberedNote({ title: cut(row.words, 160), body: doc })
     db.prepare("update feed_insights set state = 'kept', gem_id = ? where id = ?").run(gem, row.id)
-    changed({ kind: 'item', id: gem })
+    changed({ kind: 'capture', id: gem })
     return gem
   })
   ipcMain.handle('haligtree:feed:insight:unkeep', (_event, id: string): boolean => {
     const row = db.prepare('select gem_id from feed_insights where id = ?').get(String(id)) as { gem_id: string | null } | undefined
     if (!row?.gem_id) return false
-    db.prepare('delete from nuggets where id = ?').run(row.gem_id)
+    // Its Markdown copy goes with the backup's next sweep of copies whose note is gone (backup.ts).
+    db.prepare('delete from captures where id = ?').run(row.gem_id)
     db.prepare('update feed_insights set state = null, gem_id = null where id = ?').run(String(id))
-    changed({ kind: 'item', id: row.gem_id })
+    changed({ kind: 'capture', id: row.gem_id })
     return true
   })
   // Dismiss: the card goes, and its level comes a little less often for this person. Its weight before is handed

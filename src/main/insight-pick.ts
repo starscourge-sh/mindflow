@@ -42,6 +42,7 @@ export const REST_DAYS = 14
 export const BUDGET = 1200
 
 export type Passage = {
+  /** 'nugget' and 'question' only on an insight kept from before gems and questions were notes (its id is the note's now). */
   type: 'capture' | 'nugget' | 'question' | 'day' | 'highlight'
   id: string
   title: string

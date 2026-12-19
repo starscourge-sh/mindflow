@@ -104,16 +104,17 @@ function stuckNotes(): boolean {
 function steps(marks: Marks): Record<string, boolean> {
   return {
     catch: any("select 1 from captures where coalesce(source, '') = '' limit 1"),
-    keep: any("select 1 from nuggets where tier = 'nugget' limit 1"),
+    // A gem is a note marked to remember, a question a note of its own kind (kept-things.ts).
+    keep: any("select 1 from captures where remembered_at is not null limit 1"),
     review: any('select 1 from review_log limit 1'),
     task: any('select 1 from tasks limit 1'),
     // A focus session on a task, not a kettle timer from the box.
     focus: any("select 1 from sessions where task_id != '' and abandoned_at is null limit 1"),
-    hold: any("select 1 from nuggets where tier in ('question', 'goal') limit 1"),
+    hold: any("select 1 from captures where kind = 'question' limit 1") || any("select 1 from nuggets where tier = 'goal' limit 1"),
     stick: stuckNotes(),
     search: !!marks.search,
     // From the welcome's questions and the checklist's longer list.
-    card: any("select 1 from nuggets where tier = 'nugget' and coalesce(prompt, '') != '' limit 1"),
+    card: any("select 1 from nuggets where tier = 'card' limit 1"),
     space: !!read<Setup>('setup', NO_SETUP).space || !!marks.space,
     import: any('select 1 from captures where imported_at is not null limit 1') || any("select 1 from nuggets where source != '' limit 1"),
     goal: any("select 1 from nuggets where tier = 'goal' limit 1"),

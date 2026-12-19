@@ -2,7 +2,8 @@ import { dialog, ipcMain, webContents, type WebContents } from 'electron'
 import { createHash } from 'crypto'
 import { readdir, realpath, stat } from 'fs/promises'
 import { basename, extname, isAbsolute, join } from 'path'
-import { database } from './captures'
+import { LABEL, database } from './captures'
+import { QUESTION_NOTE } from './kept-things'
 import { plain } from './card-words'
 import { readKept, textOf, type Kept } from './kept-words'
 import { dayjs, dayKey, num, startOfDay } from './dates'
@@ -155,7 +156,8 @@ const count = (sql: string, ...args: (string | number)[]): number => (database()
 const fired = (id: string): boolean => !!database().prepare('select 1 from celebrations where id = ?').get(id)
 const today = (): string => new Date(startOfDay()).toISOString()
 /** Typed into Haligtree, not brought in by an import. */
-const TYPED = "coalesce(source, '') = ''"
+// A passage is a line lifted from somewhere, not something out of your head: never a capture kept here.
+const TYPED = "coalesce(source, '') = '' and kind != 'passage'"
 
 // Each milestone is the highest one reached, not an exact count, so one held
 // back (by the ten minutes, by a window that cannot show it, by a bigger one
@@ -166,7 +168,7 @@ const STREAK: Record<number, number> = { 7: 30, 30: 65, 100: 90 }
 const reached = (steps: Record<number, number>, n: number): number => Math.max(0, ...Object.keys(steps).map(Number).filter((step) => step <= n))
 // Counted from “Start fresh…” on (counts.ts `sinceFresh`): the old book's captures and days are no milestone of the new one.
 const keptCount = (): number => count(`select count(*) as n from captures where ${TYPED} and captured_at >= ?`, sinceFresh(database(), ''))
-const answeredCount = (): number => count("select count(*) as n from nuggets where tier = 'question' and closed_how = 'answered'")
+const answeredCount = (): number => count(`select count(*) as n from captures where ${QUESTION_NOTE} and closed_how = 'answered'`)
 /** The first answer, then each tenth reached. */
 const answeredStep = (n: number): number => (n < 10 ? Math.min(n, 1) : n - (n % 10))
 
@@ -256,7 +258,7 @@ function longAgo(itemId: unknown): Moment | null {
 function answered(id: unknown): Moment | null {
   const n = answeredStep(answeredCount())
   if (!n || fired(`answered:${n}`)) return null
-  const row = typeof id === 'string' ? (database().prepare('select title, private from nuggets where id = ?').get(id) as { title: string; private: number } | undefined) : undefined
+  const row = typeof id === 'string' ? (database().prepare(`select ${LABEL} as title, private from captures where id = ?`).get(id) as { title: string; private: number } | undefined) : undefined
   return {
     id: `answered:${n}`, kind: 'answered', rank: n === 1 ? 45 : 50,
     headline: n === 1 ? 'Your first question answered' : `${num(n)} questions answered`,

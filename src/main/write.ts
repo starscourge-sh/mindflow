@@ -98,9 +98,9 @@ export function registerWrite(): void {
     // explain why im still seeing this"). A week wholly before it has nothing to read.
     const from = sinceFresh(db, start.toISOString())
     const rows = db.prepare(
-      `select label(title, body, named) as title, words(id, body) as text from captures where status != 'discarded' and archived_at is null and private = 0 and captured_at >= ? and captured_at < ?
-       union all select gem_name(title, body), words(id, body) from nuggets where tier in ('nugget', 'question') and private = 0 and binned_at is null and archived_at is null and created_at >= ? and created_at < ?`
-    ).all(from, to, from, to) as { title: string; text: string }[]
+      // Gems and questions are notes too (kept-things.ts): each read once, as the note it is.
+      `select label(title, body, named) as title, words(id, body) as text from captures where status != 'discarded' and archived_at is null and superseded_by is null and private = 0 and captured_at >= ? and captured_at < ?`
+    ).all(from, to) as { title: string; text: string }[]
     if (!rows.length) return { error: 'Nothing was written this week to sum up' }
     const notes = rows.map((row) => `- ${row.title}: ${(row.text ?? '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
     // Written once a week and kept, apart from the person's own page (never one of its fields, so it is never taken for

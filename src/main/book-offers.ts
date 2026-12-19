@@ -120,15 +120,13 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
     return (key) => near(own, kept.get(key)?.meaning)
   }
 
-  // A note made into a gem lives on as that: left out, or the gem was told it
-  // "already wrote" its own first draft, and "Open it" opened the gem itself.
+  // Every note once, by its id: a gem is a note marked to remember and a question a note of its own kind (kept-things.ts).
+  // A note that left the Inbox as something else ('promoted') lives on as that, so it is left out: else it was told it
+  // "already wrote" its own first draft, and "Open it" opened the note itself.
   function rows(): Row[] {
     return db.prepare(
       `select id as key, label(title, body, named) as title, words(id, body) as text, coalesce(edited_at, captured_at) as stamp, group_id as "group", case when status = 'filed' then 'writing' end as list, kind, fields
-         from captures where status not in ('discarded', 'promoted') and private = 0 and archived_at is null
-       union all
-       select tier || ':' || id, gem_name(title, body), words(id, body), coalesce(updated_at, created_at), group_id, tier, kind, fields
-         from nuggets where tier in ('nugget', 'question') and private = 0 and binned_at is null and archived_at is null`
+         from captures where status not in ('discarded', 'promoted') and private = 0 and archived_at is null and superseded_by is null`
     ).all() as Row[]
   }
 
@@ -175,9 +173,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
 
   /** The work a note is about, when it is one (tagged #book or #film, or a book's own note): its title, without its tags. */
   function workOfNote(key: string, text: string): { work: string; author: string } | null {
-    const row = (key.includes(':')
-      ? db.prepare("select gem_name(title, body) as title, kind, attribution from nuggets where id = ?").get(key.slice(key.indexOf(':') + 1))
-      : db.prepare(`select ${LABEL} as title, kind, attribution from captures where id = ?`).get(key)) as { title: string | null; kind: string | null; attribution: string | null } | undefined
+    const row = db.prepare(`select ${LABEL} as title, kind, attribution from captures where id = ?`).get(key) as { title: string | null; kind: string | null; attribution: string | null } | undefined
     const about = aboutAWork(tagsIn(text), row?.kind)
     const work = withoutTags(row?.title || text.split('\n')[0] || '').replace(/\s+/g, ' ').trim()
     return about && work ? { work, author: row?.attribution ?? '' } : null

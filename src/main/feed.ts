@@ -2,7 +2,7 @@ import { dialog, ipcMain, net } from 'electron'
 import { writeFile } from 'fs/promises'
 import { randomUUID } from 'crypto'
 
-import { LABEL, changed, database } from './captures'
+import { LABEL, changed, database, rememberedNote } from './captures'
 import { cut } from './clip'
 import { cardForQuiz, cardWords, comeBackDials, dueCards, feedTakesPages, feedTakesPrivate, gate, plain } from './haligtree'
 import { BACK_KINDS, SOMEDAY_DAYS, backAll, backOf, type BackKind } from './come-back'
@@ -18,7 +18,7 @@ import { checkBackOf, holdNext, localDay, type CheckBack } from './insight-check
 /**
  * The Feed: about twenty of your own things a day, picked once and kept for
  * the day, so a reload shows the same posts and tomorrow brings a new set.
- * Notes, gems, quotes, questions you hold with their newest clue, old Journal
+ * Notes, gems, quotes, questions you hold, old Journal
  * days and lines you highlighted in a PDF or a web page, picked as the
  * insights are (insight-pick.ts): new and old by shares, each resting 14 days
  * once shown. Never private unless "Private too" is on, never a #bit, nothing at all in Safe mode.
@@ -49,7 +49,7 @@ export type FeedPost = {
   private?: boolean
   /** Its tags, a few, each a way to its tag page. */
   tags: string[]
-  /** The notes its words link to ("Connected to: …" on an imported quote): each label shown as a link. `to` is a note's id, or "nugget:id" for a gem. */
+  /** The notes its words link to ("Connected to: …" on an imported quote): each label shown as a link. `to` is a note's id (a gem's and a question's too), or "nugget:id" for a goal or card. */
   links?: { to: string; label: string }[]
   /** The first link preview in it: drawn small, as the site's mark beside its name, never as the post's big picture. */
   linkCard?: { href: string; title: string; site: string; image: string; icon: string }
@@ -96,7 +96,7 @@ const cutAt = (text: string, size: number): string => (text.length > size ? `${t
 /** A like's step, the same size as a fade's the other way, and how far likes can take it. */
 const MORE = 1.5
 const MOST = 4
-/** The id a note link names it by: a capture by its own id, a day as `day:`, the rest as `nugget:id`. */
+/** The id a note link names it by: a note (a gem and a question too) by its own id, a day as `day:`, a goal or card as `nugget:id`. */
 const linkId = (type: string, id: string): string => (type === 'capture' ? id : type === 'day' ? `day:${id}` : `nugget:${id}`)
 
 export function registerFeed(): void {
@@ -110,7 +110,7 @@ export function registerFeed(): void {
   try { db.exec('alter table feed_days add column mode text') } catch { /* there already */ }
   // A note you changed your mind on: the new one, said again in your words, and when. One a note, the latest kept.
   db.exec('create table if not exists feed_changed (id text primary key, new_id text not null, at text not null)')
-  const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null and archived_at is null)')
+  const changedOf = db.prepare("select new_id as id, at from feed_changed where id = ? and new_id in (select id from captures where status != 'discarded' and archived_at is null)")
   ipcMain.handle('haligtree:feed:changed', (_event, id: string): { id: string; at: string } | null => (changedOf.get(String(id)) as { id: string; at: string } | undefined) ?? null)
   // The dials too: turned, the day is picked again with them.
   const modeNow = (): string => [feedTakesPages() && 'pages', feedTakesPrivate() && 'private', JSON.stringify(comeBackDials())].filter(Boolean).join('+')
@@ -124,8 +124,8 @@ export function registerFeed(): void {
     const args = only ? [only] : []
     const where = "private = 0 and archived_at is null and json_valid(fields) and json_extract(fields, '$.state') = 'Decided'"
     return [
-      ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args),
-      // A shared deck's cards are never decisions: their fields (an Anki note's, often long) are left unread.
+      ...db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, fields, captured_at as made from captures where ${where} and status != 'discarded' and status != 'promoted' and superseded_by is null ${one}`).all(...args),
+      // Goals keep their fields in nuggets. A shared deck's cards are never decisions: their fields (an Anki note's, often long) are left unread.
       ...db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, fields, created_at as made from nuggets where tier != 'deck' and ${where} and binned_at is null and superseded_by is null ${one}`).all(...args)
     ] as Decision[]
   }
@@ -181,7 +181,7 @@ export function registerFeed(): void {
     const one = id ? 'and id = ?' : ''
     const args = id ? [id] : []
     return [
-      ...(table !== 'nuggets' ? db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, kind, fields, captured_at as made from captures where ${where} and status != 'discarded' and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) ${one}`).all(...args) : []),
+      ...(table !== 'nuggets' ? db.prepare(`select 'captures' as \`table\`, id, ${LABEL} as title, kind, fields, captured_at as made from captures where ${where} and status != 'discarded' and status != 'promoted' and superseded_by is null ${one}`).all(...args) : []),
       ...(table !== 'captures' ? db.prepare(`select 'nuggets' as \`table\`, id, gem_name(title, body) as title, kind, fields, created_at as made from nuggets where tier != 'deck' and ${where} and binned_at is null and superseded_by is null ${one}`).all(...args) : [])
     ] as Decided[]
   }
@@ -442,7 +442,7 @@ export function registerFeed(): void {
     const span = db.prepare('select count(*) as n, min(created_at) as first from glosses where item_id = ?').get(row.id) as { n: number; first: string | null }
     return {
       type: row.type, id: row.id, kind: row.kind, title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made, seen: null,
-      gloss: row.type === 'question' ? null : gloss, clue: row.type === 'question' ? (gloss?.body ?? null) : null, react: 'like', replies: span.n, firstReply: span.first,
+      gloss: row.kind === 'question' ? null : gloss, clue: null, react: 'like', replies: span.n, firstReply: span.first,
       seenTimes: 0, faded: 0, liked: Math.max(likes, row.type === 'day' ? 0 : likedSteps(row.weight)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: null, links: linksOf(row.body ?? ''),
       ...(row.href ? { from: { name: row.title, page: Number(/[#&]page=(\d+)/.exec(row.href)?.[1]) || null, href: row.href } } : {})
     }
@@ -530,7 +530,7 @@ export function registerFeed(): void {
     const was = (db.prepare(`select surfacing_weight as w from ${table} where id = ?`).get(id) as { w: number } | undefined)?.w ?? 1
     db.prepare(`update ${table} set surfacing_weight = 1 where id = ? and surfacing_weight < 1`).run(id)
     // Today's "Less of this" goes with it, so the post no longer says it.
-    for (const key of [`${type}:${id}`, ...(type === 'nugget' ? [`question:${id}`] : [])]) db.prepare("delete from feed_reacts where day = ? and key = ? and reaction = 'less'").run(dayKey(), key)
+    db.prepare("delete from feed_reacts where day = ? and key = ? and reaction = 'less'").run(dayKey(), `${type}:${id}`)
     changed({ kind: table === 'captures' ? 'capture' : 'item', id })
     return was
   })
@@ -578,24 +578,24 @@ export function registerFeed(): void {
     const said = String(text ?? '').trim()
     const old = lookUp(key)
     if (!said || !old) return null
-    const id = randomUUID()
-    const at = new Date().toISOString()
     const doc: Node = { type: 'doc', content: [
       ...said.split('\n').filter((line) => line.trim()).map((line): Node => ({ type: 'paragraph', content: [{ type: 'text', text: line }] })),
       { type: 'paragraph', content: [linkNode(old.href ?? linkId(old.type, old.id), cut(old.title.replace(/\s+/g, ' ').trim() || 'Untitled', 80), !!old.href)] }
     ] }
-    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(id, cut(said.split('\n')[0], 160), JSON.stringify(doc), at, at)
+    // A gem: a note marked to remember, in your words (kept-things.ts).
+    const { id } = rememberedNote({ title: cut(said.split('\n')[0], 160), body: doc })
     db.prepare('insert into feed_restacks (id, of_key, made_day) values (?, ?, ?)').run(id, key, dayKey())
-    changed({ kind: 'item', id })
+    changed({ kind: 'capture', id })
     return id
   })
   ipcMain.handle('haligtree:feed:unrestack', (_event, id: string): boolean => {
     if (!db.prepare('select 1 from feed_restacks where id = ?').get(id)) return false
     db.prepare('delete from glosses where item_id = ?').run(id)
-    db.prepare('delete from nuggets where id = ?').run(id)
+    // Its Markdown copy goes with the backup's next sweep of copies whose note is gone (backup.ts).
+    db.prepare('delete from captures where id = ?').run(id)
     db.prepare('delete from feed_restacks where id = ?').run(id)
     db.prepare('delete from feed_changed where new_id = ?').run(id)
-    changed({ kind: 'item', id })
+    changed({ kind: 'capture', id })
     return true
   })
 

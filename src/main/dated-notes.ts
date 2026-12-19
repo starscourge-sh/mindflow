@@ -14,9 +14,10 @@ type DatedNote = { type: string; id: string; title: string; kind: string; dated:
 export function registerDated(): void {
   const db = database()
   const all = (): DatedNote[] => {
+    // Gems and questions are notes (kept-things.ts); goals are the one kept thing still apart.
     const rows = [
       ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, json_extract(fields, '$.dated') as dated from captures where status != 'discarded' and json_valid(fields) and json_extract(fields, '$.dated') is not null`).all(),
-      ...db.prepare(`select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, json_extract(fields, '$.dated') as dated from nuggets where tier != 'deck' and binned_at is null and json_valid(fields) and json_extract(fields, '$.dated') is not null`).all()
+      ...db.prepare(`select tier as type, id, coalesce(nullif(nullif(trim(title), 'Untitled'), ''), label('', body)) as title, kind, json_extract(fields, '$.dated') as dated from nuggets where tier = 'goal' and binned_at is null and json_valid(fields) and json_extract(fields, '$.dated') is not null`).all()
     ] as Omit<DatedNote, 'from' | 'to' | 'day'>[]
     return rows.flatMap((row) => {
       const read = readDated(String(row.dated))

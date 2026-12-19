@@ -7,11 +7,13 @@ import { dayKey, dayjs, plural } from './dates.ts'
  * one way everywhere. Each definition is said once:
  * - a capture: caught in the span and not put away (archived: by you, by Start fresh or as an old capture);
  * - the Inbox: a capture still open and not put away, now (a span does not change what waits today);
- * - a gem: a kept gem (`nuggets.tier = 'nugget'`) made in the span, not in the Bin or put away; a term (a word kept
- *   with its meaning) is counted apart, as `terms`, never as a gem;
- * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away; it is a capture
- *   too, so `pages` is a part of `captures`, never added to it;
- * - a question: made in the span, not in the Bin or put away;
+ * - a gem: a note marked to remember (`captures.remembered_at`, kept-things.ts) in the span, not in the Bin or put away;
+ *   it is a note too, so it is never added to the notes; a term (a word kept with its meaning) is counted apart, as
+ *   `terms`, never as a gem;
+ * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away, never a passage
+ *   (a line kept out of a note, PDF or page: Passages, not Writing); it is a capture too, so `pages` is a part of
+ *   `captures`, never added to it;
+ * - a question: a question note (`kind = 'question'`) made in the span, not in the Bin or put away;
  * - a card reviewed: one review in the span; review days: days with at least one;
  * - a task done: done in the span and not dropped since;
  * - focus: sessions begun in the span, ended and not abandoned, their minutes less their pauses, plus the minutes past
@@ -70,7 +72,8 @@ export const bookOf = (medium: string | null): string | null => medium?.split(/,
 
 /** Where the quotes kept in a span came from: the person most quoted, the site whose pages gave most, and the lines from works. */
 export type KeptFrom = { who: { name: string; n: number } | null; site: { name: string; n: number } | null; books: number }
-type KeptGem = { private: number; tier: string; kind: string; attribution: string | null; medium: string | null; url: string | null }
+/** `kind`: a passage's kind before it was lifted (its `kind_was`), else the note's own. */
+type KeptGem = { private: number; kind: string; attribution: string | null; medium: string | null; url: string | null }
 /**
  * Where a span's kept gems came from, only from what was really kept (item 55, the owner 8 Dec: "You kept 4 quotes from
  * Sol Hyde this month", "YouTube gave you more lines than books did"): a quote counts for its person only when it names
@@ -78,7 +81,7 @@ type KeptGem = { private: number; tier: string; kind: string; attribution: strin
  */
 export function keptFrom(gems: KeptGem[]): KeptFrom {
   const open = gems.filter((one) => !one.private)
-  const quotes = open.filter((one) => one.tier === 'nugget' && one.kind === 'quote')
+  const quotes = open.filter((one) => one.kind === 'quote')
   const tally = (names: (string | null)[]): { name: string; n: number } | null => {
     const counts = new Map<string, number>()
     for (const name of names) if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
@@ -143,13 +146,12 @@ export const overCounted = (s = ''): string => `(case when ${s}over_state = 'cou
 
 /**
  * How many notes a book holds, the one count its reader card's stamps read (Settings, and the shelf's card of another
- * book): every note, in the Inbox or kept in Writing, plus every gem and question. A note that left the Inbox as a gem
- * or a question is counted once, as what it became. Captures alone said "A hundred notes, 1 of 100" in a book of
+ * book): every note, in the Inbox or kept in Writing, its gems, passages and questions among them, each counted once:
+ * a gem is a note marked to remember, never a second thing (kept things, 19 Dec). Captures alone said "A hundred notes, 1 of 100" in a book of
  * a thought and three Writing pages (13 Dec long run). Archived ones are out of the count on both sides: captures kept
  * counting them, so after “Start fresh…” archived 172 things the stamp still said "140 of 1,000" (13 Dec sheets).
  */
-export const NOTES_IN_BOOK = `select (select count(*) from captures where status not in ('discarded', 'promoted') and archived_at is null)
-  + (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question')) as n`
+export const NOTES_IN_BOOK = "select count(*) as n from captures where status not in ('discarded', 'promoted') and archived_at is null"
 
 export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
   // Nothing from before “Start fresh…” counts; `from` is still given back as asked, so the span keeps its own name.
@@ -162,14 +164,14 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
   const hours = Array.from({ length: 24 }, () => 0)
   for (const row of all<{ hour: number; n: number }>(`select cast(strftime('%H', captured_at, 'localtime') as integer) hour, count(*) n from captures where ${inSpan} group by hour`, from, to)) hours[row.hour] = row.n
   // Where each went, by what it became: a note kept behind the Writing note made from it (an old page, its
-  // `origin_id` this one), or inside a question, counted there.
+  // `origin_id` this one) is counted there.
   const went = Object.fromEntries(all<{ status: string; n: number }>(`select case when status != 'promoted' then status
       when kind = 'word' then 'term'
       when exists (select 1 from captures a where a.origin_id = captures.id and a.status = 'filed') then 'writing'
-      when exists (select 1 from nuggets q where q.capture_id = captures.id and q.tier = 'question') then 'question'
       else status end as status, count(*) n from captures where ${inSpan} group by 1`, from, to).map((row) => [row.status, row.n]))
-  const kept = (tier: string, extra = ''): number =>
-    one(`select count(*) n from nuggets where tier = ? ${extra} and created_at >= ? and created_at <= ? and binned_at is null and archived_at is null`, tier, from, to)
+  // Gems by when they were marked, questions by when they were asked; neither in the Bin or put away.
+  const marked = (extra: string): number =>
+    one(`select count(*) n from captures where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null ${extra}`, from, to)
   const review = db.prepare(`select count(*) n, coalesce(sum(grade > 1), 0) recalled, count(distinct date(reviewed_at, 'localtime')) days
     from review_log where reviewed_at >= ? and reviewed_at <= ?`).get(from, to) as { n: number; recalled: number; days: number }
   const focus = db.prepare(`select count(*) n, coalesce(sum(${sessionMs()}), 0) / 60000.0 minutes
@@ -203,17 +205,17 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
     captures: kinds.reduce((sum, row) => sum + row.n, 0),
     kinds, hours, went,
     inbox: one("select count(*) n from captures where status = 'open' and archived_at is null"),
-    gems: kept('nugget', "and kind != 'word'"),
+    gems: marked("and kind != 'word'"),
     terms: one(`select count(*) n from captures where kind = 'word' and ${inSpan}`, from, to),
-    pages: one(`select count(*) n from captures where status = 'filed' and ${inSpan}`, from, to),
-    questions: kept('question'),
+    pages: one(`select count(*) n from captures where status = 'filed' and kind != 'passage' and ${inSpan}`, from, to),
+    questions: one(`select count(*) n from captures where kind = 'question' and status != 'discarded' and ${inSpan}`, from, to),
     reviews: review.n, recalled: review.recalled, reviewDays: review.days,
     tasksDone: one("select count(*) n from task_done where done_at >= ? and done_at <= ? and task_id not in (select id from tasks where status = 'dropped')", from, to),
     focusMinutes: Math.round(focus.minutes), sessions: focus.n,
     people: met('attribution'),
     sources: met('medium'),
-    keptFrom: keptFrom(all<KeptGem>(`select tier, kind, private, attribution, medium,
-      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as url from nuggets
-      where tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null and created_at >= ? and created_at <= ?`, from, to))
+    keptFrom: keptFrom(all<KeptGem>(`select case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, attribution, medium,
+      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = captures.origin_id)) as url from captures
+      where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null and superseded_by is null`, from, to))
   }
 }

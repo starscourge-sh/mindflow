@@ -8,7 +8,7 @@ import { tagsKept } from './property-tags'
 import { dayKey, dayjs } from './dates'
 import { findPair, type PairNote } from './feed-pair'
 import { backKindOf, backSpin, backTakes, type BackDial, type BackKind } from './come-back'
-import { bookInsights, highlightHref, type Kept } from './book-insights'
+import { VISITED, bookInsights, highlightHref, type Kept } from './book-insights'
 import { bookNamer } from './find-files'
 import { REST_DAYS, pickPassages } from './insight-pick'
 import type { FeedPost, FeedSide, Reaction } from './feed'
@@ -28,7 +28,7 @@ import type { FeedPost, FeedSide, Reaction } from './feed'
 
 /** Whether the Feed takes your Pages too, and your private notes and gems too (Settings, or the switches on the Feed itself). */
 export type Takes = { pages: boolean; private?: boolean; /** What comes back and how often, kind by kind (Settings' "What comes back"). */ dials?: Record<BackKind, BackDial> }
-export type Row = { type: FeedPost['type']; id: string; kind: string; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number; /** What it was lifted from (book-insights.ts). */ origin?: string | null; /** A note kept in Writing (book-insights.ts). */ page?: boolean | number }
+export type Row = { type: FeedPost['type']; id: string; kind: string; /** Marked to remember. */ gem?: boolean | number; title: string; body: string | null; who: string | null; made: string; visited: string | null; weight: number; archive?: number | boolean; href?: string; fields?: string | null; private?: boolean | number; /** What it was lifted from (book-insights.ts). */ origin?: string | null; /** A note kept in Writing (book-insights.ts). */ page?: boolean | number }
 /** One look at the Feed: the day, the day's kept set if it has one, and else the poll and quiz keys main picked for it. */
 export type FeedAsk = { today: string; takes: Takes; kept: string | undefined; asks: string[] }
 /** The Feed as read: the day's set (`picked` when it was picked just now, from `pooled` notes), each post in order
@@ -48,7 +48,7 @@ export const fadedSteps = (weight: number | null | undefined): number => (weight
 export const likedSteps = (weight: number | null | undefined): number => (weight && weight > 1.01 ? Math.max(1, Math.round(Math.log(weight) / Math.log(1.5))) : 0)
 export type Table = 'nuggets' | 'captures' | 'pdf_highlights'
 export const tableOf = (type: string): Table | null => (type === 'capture' ? 'captures' : type === 'day' ? null : type === 'highlight' ? 'pdf_highlights' : 'nuggets')
-/** The note ids a day's key stands for: a pair's two, else the id after its last colon ("poll:captures:id", "lone:nugget:id"). */
+/** The note ids a day's key stands for: a pair's two, else the id after its last colon ("poll:captures:id", "lone:capture:id"). */
 export const keyIds = (key: string): string[] => {
   if (!key.startsWith('pair:')) return [key.slice(key.lastIndexOf(':') + 1)]
   try {
@@ -95,8 +95,8 @@ export function bookFeed(db: DatabaseSync) {
     const type = key.slice(0, key.indexOf(':'))
     const id = key.slice(key.indexOf(':') + 1)
     if (type === 'day') return db.prepare("select 'day' as type, day as id, 'day' as kind, day as title, body, null as who, day as made, null as visited, 1 as weight, null as fields from day_pages where day = ?").get(id) as Row | undefined
-    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields from captures where id = ? and private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
-    if (type === 'nugget' || type === 'question') return db.prepare(`select ? as type, id, kind, gem_name(title, body) as title, body, attribution as who, created_at as made, last_visited_at as visited, surfacing_weight as weight, fields from nuggets where id = ? and private = 0 and binned_at is null and archived_at is null and superseded_by is null`).get(type, id) as Row | undefined
+    // Every note, gems and questions among them, is a capture (kept-things.ts); a gem corrected is read as its correction.
+    if (type === 'capture') return db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, attribution as who, captured_at as made, ${VISITED} as visited, surfacing_weight as weight, (imported_at is not null) as archive, fields, remembered_at is not null as gem from captures where id = ? and private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id)`).get(id) as Row | undefined
     if (type === 'highlight') {
       const one = db.prepare('select * from pdf_highlights where id = ?').get(id) as { id: string; src: string; page: number; quote: string; note: string | null; created_at: string; surfacing_weight?: number | null } | undefined
       if (!one) return undefined
@@ -205,15 +205,16 @@ export function bookFeed(db: DatabaseSync) {
   /**
    * One note from these kept three months or more and linked to nothing, by
    * the Map's own reading of links (every note not private, either way), the
-   * longest unseen first. Gems, notes and pages only; none when none is left.
+   * longest unseen first. Gems, notes and pages only (never a question); none when none is left.
    */
   const unlinkedOne = (rows: Row[], lastSeen: (row: Row) => string | null): Row | undefined => {
     const old = dayjs().subtract(UNLINKED_AFTER, 'month').toISOString()
-    const candidates = rows.filter((row) => (row.type === 'nugget' || row.type === 'capture') && row.made <= old)
+    const candidates = rows.filter((row) => row.type === 'capture' && row.kind !== 'question' && row.made <= old)
     if (!candidates.length) return undefined
     const linked = linkedAmong([
       ...db.prepare("select id, body from captures where status != 'discarded' and private = 0").all(),
-      ...db.prepare("select id, body from nuggets where private = 0 and tier not in ('card', 'deck')").all()
+      // Goals link and are linked too.
+      ...db.prepare("select id, body from nuggets where private = 0 and tier = 'goal'").all()
     ] as { id: string; body: string | null }[])
     return candidates.filter((row) => !linked.has(row.id)).sort((a, b) => (lastSeen(a) ?? '').localeCompare(lastSeen(b) ?? '') || a.made.localeCompare(b.made))[0]
   }
@@ -224,8 +225,8 @@ export function bookFeed(db: DatabaseSync) {
     const notes: PairNote[] = rows.filter((row) => row.type !== 'day' && !row.page).map((row) => ({ key: `${row.type}:${row.id}`, id: row.id, title: row.title, text: textOf(row.body), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG), who: row.who, made: row.made, imported: !!row.archive, origin: row.origin ?? null }))
     // How rare a word is: across every note of the book you could be shown, kept or not.
     const book = [
-      ...db.prepare("select title, body from nuggets where private = 0 and binned_at is null and tier not in ('card', 'deck')").all(),
-      ...db.prepare(`select ${LABEL} as title, body from captures where private = 0 and status != 'discarded' and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null)`).all()
+      ...db.prepare("select title, body from nuggets where private = 0 and binned_at is null and tier = 'goal'").all(),
+      ...db.prepare(`select ${LABEL} as title, body from captures where private = 0 and status != 'discarded' and status != 'promoted'`).all()
     ].map((one) => `${(one as { title: string }).title} ${textOf((one as { body: string | null }).body)}`)
     const found = findPair(notes, filing, book, seed)
     return found ? `pair:${JSON.stringify({ a: found.a.key, b: found.b.key, why: found.why })}` : null
@@ -255,7 +256,7 @@ export function bookFeed(db: DatabaseSync) {
       const askedIds = new Set(asks.map((key) => key.slice(key.lastIndexOf(':') + 1)))
       // Gems you restacked before today come first, once: "You restacked".
       const stacked = (db.prepare('select id from feed_restacks where made_day < ? and (shown_day is null or shown_day = ?) order by made_day').all(today, today) as { id: string }[])
-        .map((one) => byKey.get(`nugget:${one.id}`)).filter((one): one is Kept => !!one && !askedIds.has(one.id))
+        .map((one) => byKey.get(`capture:${one.id}`)).filter((one): one is Kept => !!one && !askedIds.has(one.id))
       // Shown in the Feed or used in an insight in the last fortnight, today's insights too: it rests (insight-pick.ts).
       // A note you liked rests a shorter while (LIKED_REST_DAYS): what you loved comes round again sooner.
       const recent = shownSince(db, dayKey(dayjs(today).subtract(LIKED_REST_DAYS - 1, 'day')), today)
@@ -304,13 +305,13 @@ export function bookFeed(db: DatabaseSync) {
       if (lone) list.push(`lone:${lone.type}:${lone.id}`)
       keys = JSON.stringify(list)
     }
-    const changedOf = db.prepare('select new_id as id, at from feed_changed where id = ? and new_id in (select id from nuggets where binned_at is null and archived_at is null)')
+    const changedOf = db.prepare("select new_id as id, at from feed_changed where id = ? and new_id in (select id from captures where status != 'discarded' and archived_at is null)")
     const glossOf = db.prepare('select body, created_at as at from glosses where item_id = ? order by created_at desc limit 1')
     const glossSpan = db.prepare('select count(*) as n, min(created_at) as first from glosses where item_id = ?')
     const reacts = new Map((db.prepare('select key, reaction from feed_reacts where day = ?').all(today) as { key: string; reaction: Reaction }[]).map((one) => [one.key, one.reaction]))
     const restackOf = db.prepare('select of_key from feed_restacks where id = ?')
     const quoted = (row: Row): FeedPost['restack'] => {
-      if (row.type !== 'nugget') return null
+      if (row.type !== 'capture') return null
       const of = (restackOf.get(row.id) as { of_key: string } | undefined)?.of_key
       const old = of ? (byKey.get(of) ?? lookUp(of)) : undefined
       return old ? { type: old.type, id: old.id, title: old.title, text: words(old), who: old.who?.trim() || null, kind: old.kind } : null
@@ -324,7 +325,8 @@ export function bookFeed(db: DatabaseSync) {
       const span = glossSpan.get(row.id) as { n: number; first: string | null }
       return {
         type: row.type, id: row.id, kind: row.kind, title: row.title, text: words(row), who: row.who?.trim() || null, made: row.made,
-        seen: lastSeen(row), gloss: row.type === 'question' ? null : gloss, clue: row.type === 'question' ? (gloss?.body ?? null) : null,
+        // A question's clues are links in its words (kept-things.ts), shown with them: no thought or clue of its own beside.
+        seen: lastSeen(row), gloss: row.kind === 'question' ? null : gloss, clue: null,
         react: reacts.get(key) ?? null, replies: span.n, firstReply: span.first, seenTimes: times.get(row.id) ?? 0, faded: fadedSteps(weightOf(row)), liked: likedSteps(row.type === 'day' ? row.weight : weightOf(row)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: quoted(row),
         links: linksOf(row.body ?? ''),
         linkCard: linkCardOf(row.body),
@@ -383,8 +385,7 @@ export function bookFeed(db: DatabaseSync) {
     }
     // Every note of yours that may be shown, not only those the Feed picks from.
     const notes = [
-      ...db.prepare("select case when tier = 'question' then 'question' else 'nugget' end as type, id, gem_name(title, body) as title, body, attribution as who, created_at as made, last_visited_at as visited, fields from nuggets where private = 0 and archived_at is null and superseded_by is null and binned_at is null and tier in ('nugget', 'question')").all(),
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, surfaced_at as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null)`).all()
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title, body, attribution as who, captured_at as made, ${VISITED} as visited, fields from captures where private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) and status != 'promoted'`).all()
     ] as Row[]
     for (const row of notes) {
       if (/(^|\s)#bit\b/i.test(`${row.title} ${row.body ?? ''}`) || tagsKept(row.fields).includes('bit')) continue
@@ -404,8 +405,8 @@ export function bookFeed(db: DatabaseSync) {
     const since = dayjs().subtract(7, 'day').toISOString()
     const counts = new Map<string, number>()
     const recent = [
-      ...db.prepare("select title, body, fields from nuggets where private = 0 and archived_at is null and superseded_by is null and binned_at is null and tier not in ('card', 'deck') and created_at >= ?").all(since),
-      ...db.prepare(`select ${LABEL} as title, body, fields from captures where private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null)`).all(since)
+      ...db.prepare("select title, body, fields from nuggets where private = 0 and archived_at is null and binned_at is null and tier = 'goal' and created_at >= ?").all(since),
+      ...db.prepare(`select ${LABEL} as title, body, fields from captures where private = 0 and status != 'discarded' and archived_at is null and superseded_by is null and captured_at >= ? and status != 'promoted'`).all(since)
     ] as { title: string; body: string | null; fields: string | null }[]
     for (const row of recent) for (const tag of tagsOfRow(row)) counts.set(tag, (counts.get(tag) ?? 0) + 1)
     const week = [...counts].filter(([tag]) => tag !== 'bit' && tag !== LEARN_TAG && !filing.has(tag.toLowerCase())).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([tag, n]) => ({ tag, n }))

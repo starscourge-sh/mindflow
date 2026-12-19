@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
-import { LABEL, changed, database } from './captures'
+import { LABEL, changed, database, rememberedNote } from './captures'
 import { dayKey } from './dates'
 import { gate, plain } from './haligtree'
 import { tagged } from './kinds'
@@ -331,16 +331,17 @@ export function registerPractices(): void {
     if (!words) return null
     const row = db.prepare('select p.id, p.load_kind, p.load from sessions s join practices p on p.id = s.practice_id where s.id = ?').get(session) as { id: string; load_kind: string | null; load: string | null } | undefined
     if (!row) return null
-    const id = randomUUID()
     const body = row.load_kind === 'tag' && row.load && !tagged(words, row.load) ? `${words} #${row.load}` : words
-    db.prepare("insert into nuggets (id, kind, title, body, created_at, updated_at) values (?, 'note', ?, ?, ?, ?)").run(id, cut(words.split('\n')[0], 120), JSON.stringify(body), now(), now())
+    // A gem: a note marked to remember (kept-things.ts).
+    const { id } = rememberedNote({ title: cut(words.split('\n')[0], 120), body })
     db.prepare('update sessions set recap = ? where id = ?').run(words, session)
     db.prepare('update practices set last_note = ? where id = ?').run(words, row.id)
     changed()
     return id
   })
   handle('practices:unstuck', (gem: string, session: string) => {
-    db.prepare('delete from nuggets where id = ?').run(gem)
+    // Its Markdown copy goes with the backup's next sweep of copies whose note is gone (backup.ts).
+    db.prepare('delete from captures where id = ? and remembered_at is not null').run(gem)
     db.prepare("update sessions set recap = null where id = ?").run(session)
     changed()
     return true
@@ -357,11 +358,15 @@ export function registerPractices(): void {
       out.tag = tag
       // Tagged in its words or kept in its Properties: the same tag either way.
       const on = (r: { title: string | null; body: string | null; prompt?: string | null; fields?: string | null }): boolean => tagged(`${r.title ?? ''} ${r.prompt ?? ''} ${r.body ?? ''}`, tag) || tagged(plain(safe(r.body)), tag) || tagsKept(r.fields).includes(tag)
-      const gems = db.prepare("select id, tier, title, body, prompt, due_at, updated_at, created_at, fields from nuggets where binned_at is null and archived_at is null and private = 0 and (body like ? escape '\\' or fields like ? escape '\\') order by coalesce(updated_at, created_at) desc").all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`, `%${tag.replace(/[\\%_]/g, '\\$&')}%`) as
-        { id: string; tier: string; title: string | null; body: string | null; prompt: string | null; due_at: string | null; fields: string | null }[]
-      const mine = gems.filter(on)
-      out.gems = mine.filter((one) => one.tier === 'nugget' && !one.prompt).slice(0, 5).map((one) => ({ id: one.id, title: one.title || cut(plain(safe(one.body)), 80) }))
-      out.cards = mine.filter((one) => !!one.prompt && (!one.due_at || Date.parse(one.due_at) <= Date.now())).slice(0, 5).map((one) => ({ id: one.id, title: one.title || '', prompt: one.prompt! }))
+      const like = [`%#${tag.replace(/[\\%_]/g, '\\$&')}%`, `%${tag.replace(/[\\%_]/g, '\\$&')}%`]
+      // Gems are notes marked to remember (kept-things.ts); one asked as a card comes as its card, below.
+      const gems = db.prepare(`select id, ${LABEL} as title, body, fields from captures where remembered_at is not null and status != 'discarded' and archived_at is null and superseded_by is null and private = 0
+        and not exists (select 1 from nuggets n where n.tier = 'card' and n.capture_id = captures.id) and (body like ? escape '\\' or fields like ? escape '\\') order by coalesce(edited_at, captured_at) desc`).all(...like) as
+        { id: string; title: string | null; body: string | null; fields: string | null }[]
+      const cards = db.prepare("select id, title, body, prompt, due_at, fields from nuggets where tier = 'card' and coalesce(prompt, '') != '' and binned_at is null and archived_at is null and private = 0 and (body like ? escape '\\' or fields like ? escape '\\' or title like ? escape '\\') order by coalesce(updated_at, created_at) desc").all(...like, like[0]) as
+        { id: string; title: string | null; body: string | null; prompt: string; due_at: string | null; fields: string | null }[]
+      out.gems = gems.filter(on).slice(0, 5).map((one) => ({ id: one.id, title: one.title || cut(plain(safe(one.body)), 80) }))
+      out.cards = cards.filter(on).filter((one) => !one.due_at || Date.parse(one.due_at) <= Date.now()).slice(0, 5).map((one) => ({ id: one.id, title: one.title || '', prompt: one.prompt }))
       // The draft: the note in Writing with the tag changed last.
       const notes = db.prepare(`select id, ${LABEL} as title, body from captures where status = 'filed' and archived_at is null and private = 0 and body like ? escape '\\' order by coalesce(edited_at, captured_at) desc`).all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`) as { id: string; title: string | null; body: string | null }[]
       const draft = notes.find(on)
@@ -371,8 +376,8 @@ export function registerPractices(): void {
       const field = row.load.startsWith('attribution:') ? 'attribution' : 'medium'
       const name = row.load.replace(/^(attribution|medium):/, '')
       const items = [
-        ...db.prepare(`select 'capture' as type, id, ${LABEL} as label, fields, captured_at as at from captures where status != 'discarded' and lower(trim(${field})) = lower(?)`).all(name),
-        ...db.prepare(`select tier as type, id, gem_name(title, body) as label, fields, created_at as at from nuggets where binned_at is null and lower(trim(${field})) = lower(?)`).all(name)
+        ...db.prepare(`select 'capture' as type, id, ${LABEL} as label, fields, captured_at as at from captures where status != 'discarded' and superseded_by is null and lower(trim(${field})) = lower(?)`).all(name),
+        ...db.prepare(`select tier as type, id, gem_name(title, body) as label, fields, created_at as at from nuggets where tier = 'goal' and binned_at is null and lower(trim(${field})) = lower(?)`).all(name)
       ] as { type: string; id: string; label: string; fields: string | null; at: string }[]
       const spotOf = (fields: string | null): string | null => {
         try {

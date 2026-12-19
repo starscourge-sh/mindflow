@@ -6,6 +6,8 @@ import type { SavedWords } from './kept-words'
 import { dayjs } from './dates'
 import { linkOf, resolveWaiting } from './renames'
 import { fileLink } from './pdf-highlights'
+import { mentionsIn } from './links-in'
+import { QUESTION_NOTE } from './kept-things'
 
 /**
  * Looking back over stretches of time, and the small things that make a note
@@ -144,11 +146,11 @@ export function registerPeriods(): void {
     const start = end.subtract(Math.max(1, Math.min(365, Math.round(days) || 7)), 'day')
     const range = [start.toISOString(), end.toISOString()]
     return db.prepare(`select * from (
-        select 'capture' as type, id, ${LABEL} as title, kind, status, private, captured_at as at from captures
-          where archived_at is null and status != 'discarded' and captured_at > ? and captured_at <= ?
+        select 'capture' as type, id, ${LABEL} as title, kind, case when kind = 'question' then case when closed_at is null then 'open' else 'closed' end else status end, private, captured_at as at from captures
+          where archived_at is null and status != 'discarded' and superseded_by is null and captured_at > ? and captured_at <= ?
         union all
         select tier, id, gem_name(title, body), kind, case when closed_at is null then 'open' else 'closed' end, private, created_at from nuggets
-          where archived_at is null and superseded_by is null and tier not in ('card', 'deck') and created_at > ? and created_at <= ?
+          where archived_at is null and tier = 'goal' and created_at > ? and created_at <= ?
         union all
         select 'task', id, title, 'todo', status, private, created_at from tasks where status != 'dropped' and created_at > ? and created_at <= ?
       ) order by at desc limit 400`).all(...range, ...range, ...range)
@@ -220,16 +222,18 @@ export function registerPeriods(): void {
       .map((row) => ({ month: row.period.slice(6), ...parse<Record<string, string>>(row.fields, {}) })))
 
   // --- questions kept in view
+  // A question is a note (kept-things.ts); its clues are the notes its words link to.
   handle('questions:pinned', () =>
-    db.prepare(`select n.id, n.title, n.question_pinned_at as pinnedAt, (select count(*) from glosses g where g.item_id = n.id) as clues from nuggets n
-      where n.tier = 'question' and n.question_pinned_at is not null and n.closed_at is null and n.archived_at is null order by n.question_pinned_at`).all())
+    (db.prepare(`select id, ${LABEL} as title, question_pinned_at as pinnedAt, body from captures
+      where ${QUESTION_NOTE} and question_pinned_at is not null and closed_at is null and archived_at is null order by question_pinned_at`).all() as { id: string; title: string; pinnedAt: string; body: string | null }[])
+      .map(({ body, ...one }) => ({ ...one, clues: mentionsIn(body).size })))
   // False when twelve are in view already.
   handle('question:pin', (id: string, on: boolean) => {
     if (on) {
-      const { n } = db.prepare("select count(*) n from nuggets where tier = 'question' and question_pinned_at is not null and closed_at is null and archived_at is null").get() as { n: number }
+      const { n } = db.prepare(`select count(*) n from captures where ${QUESTION_NOTE} and question_pinned_at is not null and closed_at is null and archived_at is null`).get() as { n: number }
       if (n >= QUESTION_PINS) return false
     }
-    db.prepare(`update nuggets set question_pinned_at = ${on ? 'coalesce(question_pinned_at, ?)' : 'null'} where id = ?`).run(...(on ? [now(), id] : [id]))
+    db.prepare(`update captures set question_pinned_at = ${on ? 'coalesce(question_pinned_at, ?)' : 'null'} where id = ? and kind = 'question'`).run(...(on ? [now(), id] : [id]))
     changed()
     return true
   })
