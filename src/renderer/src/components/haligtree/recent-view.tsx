@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { copyLinkItem } from './row-menu'
 import { BookOpen, FileText } from 'lucide-react'
 
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
@@ -89,7 +90,8 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
   const byId = useMemo(() => new Map(list.map((one) => [one.id, one])), [list])
   const groups = useMemo(() => byDay(list, (one) => () => {
     const open = (): void => onOpen(one.type, one.id)
-    return fullMenu(one.type, one.id, open) ?? openItems(one.type, one.id)
+    // Its other ways in and its link: the ways in alone fold into one “Open in…”, a menu of one line (the owner, 21 Nov).
+    return fullMenu(one.type, one.id, open) ?? [...openItems(one.type, one.id), 'separator', copyLinkItem(`${one.type}:${one.id}`, one.title)]
   }), [list]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string): void => {
     const one = byId.get(id)

@@ -5,7 +5,7 @@ import { EASE, shift } from '@/lib/motion'
 import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { unloaded, useLive, haligtree, type Pin as Pinned } from '@/lib/haligtree'
 import { makeTask } from '@/lib/tasks'
-import { RowMenu } from './haligtree/row-menu'
+import { RowMenu, type RowItem } from './haligtree/row-menu'
 import { Tip, pin as unpin } from '@/components/haligtree/ui'
 import { Button } from '@/components/ui/button'
 import { daysSince } from '../../../main/dates'
@@ -40,6 +40,24 @@ export function Pins({ onOpen, compact = false }: { onOpen: (type: string, id: s
           // A pin stays only while it matters. After three days it asks, with
           // the three answers right there, or it turns into wallpaper.
           const stale = daysSince(pin.pinnedAt) > 3
+          // Its right-click: what it can do here besides what the row already shows (a click opens it, its ✕ takes it out).
+          // Only where that is two lines or more: a menu of one line is never opened (the owner, 21 Nov; 19 Dec, no plain
+          // “Open”), and its ✕ is on the row.
+          const lines: RowItem[] = [
+            // Folded to a chip, its "Still relevant?" question is asked here instead.
+            compact && stale && { label: 'Keep in Favorites', hint: 'Still relevant', run: () => void haligtree.pin(table, pin.id, true) },
+            pin.type === 'capture' && { label: 'Make it a task', run: () => void makeTask({ capture: pin.id }, undefined, { onUndo: () => void haligtree.pin(table, pin.id, true) }).then((made) => made && haligtree.pin(table, pin.id, false)) },
+            'separator',
+            ...orderItems({ setting: 'pinOrder', usual: usual.map((one) => `${one.type}:${one.id}`), id: `${pin.type}:${pin.id}`, among: every.map((one) => `${one.type}:${one.id}`), what: 'Favorites', name: pin.title || 'New note' }, custom),
+            'separator',
+            { label: 'Remove from Favorites', run: () => unpin(table, pin.id, false) }
+          ]
+          const button = (
+            <button type="button" data-private={pin.private ? '' : undefined} className="-my-1 min-w-0 flex-1 py-1 text-left hover:underline" onClick={() => onOpen(pin.type, pin.id)}>
+              {/* Cut inside the blurred words, so the "…" is blurred with them. */}
+              <span className="private-text block truncate">{pin.title || 'New note'}</span>
+            </button>
+          )
           return (
             <motion.div
               key={pin.id}
@@ -52,20 +70,7 @@ export function Pins({ onOpen, compact = false }: { onOpen: (type: string, id: s
             >
               {!compact && <Pin className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
               <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} />
-              <RowMenu items={[
-                // Folded to a chip, its "Still relevant?" question is asked here instead.
-                compact && stale && { label: 'Keep in Favorites', hint: 'Still relevant', run: () => void haligtree.pin(table, pin.id, true) },
-                pin.type === 'capture' && { label: 'Make it a task', run: () => void makeTask({ capture: pin.id }, undefined, { onUndo: () => void haligtree.pin(table, pin.id, true) }).then((made) => made && haligtree.pin(table, pin.id, false)) },
-                'separator',
-                ...orderItems({ setting: 'pinOrder', usual: usual.map((one) => `${one.type}:${one.id}`), id: `${pin.type}:${pin.id}`, among: every.map((one) => `${one.type}:${one.id}`), what: 'Favorites', name: pin.title || 'New note' }, custom),
-                'separator',
-                { label: 'Remove from Favorites', run: () => unpin(table, pin.id, false) }
-              ]}>
-                <button type="button" data-private={pin.private ? '' : undefined} className="-my-1 min-w-0 flex-1 py-1 text-left hover:underline" onClick={() => onOpen(pin.type, pin.id)}>
-                  {/* Cut inside the blurred words, so the "…" is blurred with them. */}
-                  <span className="private-text block truncate">{pin.title || 'New note'}</span>
-                </button>
-              </RowMenu>
+              {lines.filter((one) => one && one !== 'separator').length > 1 ? <RowMenu items={lines}>{button}</RowMenu> : button}
               {stale && !compact && (
                 <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                   Still relevant?

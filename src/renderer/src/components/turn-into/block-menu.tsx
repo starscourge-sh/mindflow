@@ -848,14 +848,7 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {href && matches("Open in the browser") ? (
-            <DropdownMenuItem asChild>
-              <button type="button" onClick={() => window.open(href)}>
-                <MenuGlyph label="Open in the browser" />
-                <span className="tiptap-slash-menu-title">Open in the browser</span>
-              </button>
-            </DropdownMenuItem>
-          ) : null}
+          {/* No “Open in the browser”: a click on the card opens the browser (bookmark-node-view.ts; the owner, 14 Dec, 19 Dec). */}
           {href && isWebPage(href) && matches("Open in the reader") ? (
             <DropdownMenuItem asChild>
               <button type="button" onClick={() => openArticle(href)}>

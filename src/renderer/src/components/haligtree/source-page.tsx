@@ -22,7 +22,7 @@ import { Example } from './example'
 import { Display, useView } from './display'
 import { Count, Empty, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
 import { useFullMenu } from './side-menu'
-import { MenuIsland, RowMenu, type RowItem } from './row-menu'
+import { MenuIsland, RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
 import { withoutTags } from '../../../../main/tag-words'
 import { useReading } from '@/lib/reads-in'
@@ -922,10 +922,10 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = onShelf.find((each) => each.book.src === id); if (one) (chime('open'), openBook(one)) }} />, books.length)}
             {/* The tasks whose names point at them ("meeting with Shaun", main/task-people.ts), open ones first. */}
             {box('tasks', said.tasks, <TaskKind.icon aria-hidden className="size-4 shrink-0" style={{ color: TaskKind.tint }} />,
-              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: openItems('task', one.id) }))]]}
+              <NoteList groups={[['', tasks.map((one) => ({ id: one.id, type: 'task', title: itemName('task', one.title).text, tags: itemName('task', one.title).tags, icon: TaskKind.icon, tint: TaskKind.tint, sub: one.status === 'done' ? 'Done' : one.dueAt ? dayFull(one.dueAt) : undefined, menu: [...openItems('task', one.id), 'separator', copyLinkItem(`task:${one.id}`, one.title)] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => (chime('open'), onOpen('task', id))} />, tasks.length)}
             {box('cited', said.cited, <BookMarked aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: openItems(one.type, one.id) }))]]}
+              <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: [...openItems(one.type, one.id), 'separator', copyLinkItem(one.type === 'capture' ? one.id : `${one.type}:${one.id}`, one.title)] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}
             {box('yours', said.yours, <NoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: NoteKind.tint }} />,
               <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
@@ -938,7 +938,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
             {first && box('first-met', said.met, <CalendarDays aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               // The day, and the note you met them in: a press opens it.
               <div data-first-met>
-                <NoteList groups={[['', [{ id: first.id, type: first.type, title: dayFull(first.at), tags: [], icon: CalendarDays, sub: `${ago(first.at)}, in ${quoted(bare(first.label) || 'New note', 60)}`, menu: openItems(first.type, first.id) }]]]}
+                <NoteList groups={[['', [{ id: first.id, type: first.type, title: dayFull(first.at), tags: [], icon: CalendarDays, sub: `${ago(first.at)}, in ${quoted(bare(first.label) || 'New note', 60)}`, menu: [...openItems(first.type, first.id), 'separator', copyLinkItem(first.type === 'capture' ? first.id : `${first.type}:${first.id}`, bare(first.label) || 'New note')] }]]]}
                   density="list" table="nuggets" cursor={-1} onPick={() => open(first)} />
               </div>, 1, true)}
             {books.length > 0 && <div className="mt-2"><KeptFrom key={name} name={name} books={books} /></div>}

@@ -1174,12 +1174,12 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
               {linkHit && <ContextMenuSeparator />}
             </>
           )}
-          {/* A link: here, to the side, or the browser, as a link in a note offers them (turn-into/clicked.tsx). */}
+          {/* A link: here or to the side, as a link in a note offers them (turn-into/clicked.tsx). No “Open in the browser”:
+              a click on it does that (the owner, 14 Dec, 19 Dec). */}
           {linkHit && !hit && !picked && (
             <>
               {isReadable(linkHit) && <ContextMenuItem onSelect={() => openArticle(linkHit, undefined, undefined, pane)}>Open in the reader</ContextMenuItem>}
               {isReadable(linkHit) && canSplit() && <ContextMenuItem onSelect={() => openArticle(linkHit, undefined, 'aside', pane)}>Open in the reader to the side</ContextMenuItem>}
-              <ContextMenuItem onSelect={() => window.open(linkHit, '_blank', 'noopener')}>Open in the browser</ContextMenuItem>
               <ContextMenuItem onSelect={() => copyLink(linkHit)}>Copy link</ContextMenuItem>
             </>
           )}

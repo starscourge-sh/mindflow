@@ -75,7 +75,7 @@ import { WritingList, WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
 import { askFolder, folders, useCaptureFolderOf, useFolderOf, useFolders, type FolderKind } from '@/lib/folders'
 import { writingHolds } from '@/lib/writing-count'
-import { Check, FolderOpen } from 'lucide-react'
+import { Check, FolderOpen, X } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
 import { FolderPicker } from './components/haligtree/folder-picker'
 import { PutBookPicker } from './components/pdf/put-book'
@@ -3442,6 +3442,7 @@ export function Home(): React.JSX.Element {
             const groupsOff = settings?.sidebarGroupsOff ?? []
             const pinsHere = !groupsOff.includes(pinsGroup.id) && homeHere(pinsGroup.id) === 'sidebar'
             const powersPin = settings?.powersPinned !== false
+            const unpinPowers = (): void => sayNow(haligtree.setSettings({ powersPinned: false }), `Removed ${quoted(`What ${APP_NAME} can do`, 80)} from Favorites`, () => void haligtree.setSettings({ powersPinned: true }))
             const recentHere = !groupsOff.includes(recentGroup.id) && homeHere(recentGroup.id) === 'sidebar'
             const [pinsFold, recentFold] = [pinsOpen, recentOpen]
             // Not drawn, even unseen, until settings say which rows show: a row
@@ -3500,24 +3501,31 @@ export function Home(): React.JSX.Element {
                     line, indented as a folder's do: level with the heading, they read as a list of their own under it (the owner,
                     18 Dec: "does not really look like its inside, does it?"). */}
                 {pinsPanel(<Unfold open={pinsOpen || narrow || (pinsListed && !favoritesDrawn)}><Branches bare={narrow || !!tab} className={`flex flex-col gap-px ${narrow || tab ? '' : 'ml-5'}`}>{[
-                  // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned).
+                  // "What Haligtree can do", in Favorites for a newcomer until they take it out (Settings' powersPinned): its ✕ on
+                  // pointing, as a favorite split has, or ⌫. No right-click menu: its one line would be that ✕ again, and a
+                  // plain “Open” says what a click does (the owner, 19 Dec; never a menu of one line, 21 Nov).
                   ...(powersPin ? [(
-                    <RowMenu key="powers-pin" items={[
-                      { label: 'Remove from Favorites', hint: 'It stays in the sidebar\'s foot', run: () => sayNow(haligtree.setSettings({ powersPinned: false }), `Removed ${quoted(`What ${APP_NAME} can do`, 80)} from Favorites`, () => void haligtree.setSettings({ powersPinned: true })) }
-                    ]}>
-                      <span className="flex min-w-0">
+                    <span key="powers-pin" className="group/powers relative flex min-w-0">
                         <Tip label={narrow ? `What ${APP_NAME} can do` : ''}>
                           <button type="button" data-side-row data-powers-pin aria-current={light === 'place:powers' ? 'page' : undefined} onClick={() => (chime('page'), setView({ id: 'powers' }))}
+                            onKeyDown={(event) => (event.key === 'Backspace' || event.key === 'Delete') && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && (event.preventDefault(), event.stopPropagation(), unpinPowers())}
                             data-pin-listed={pinsListed || undefined}
-                            className={`flex min-w-0 ${pinsListed ? 'items-start gap-2.5 py-2 hover:bg-accent/60' : 'items-center gap-2.5 py-1.5'} ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2'}`}>
+                            className={`flex min-w-0 ${pinsListed ? 'items-start gap-2.5 py-2 hover:bg-accent/60' : 'items-center gap-2.5 py-1.5'} ${light === 'place:powers' ? 'text-foreground' : 'text-(--mf-muted-strong)'} ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2 group-hover/powers:pr-7 group-focus-within/powers:pr-7'}`}>
                             {pinsListed ? <span data-row-mark="" className={ROW_TILE} style={tileTint()}><PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full /></span> : <PlaceIcon place={PLACES.find((one) => one.id === 'powers')!} full />}
                             {!narrow && (pinsListed
                               ? <span className="min-w-0 flex-1 text-left"><Weighted on={light === 'place:powers'} className="grid text-foreground">What {APP_NAME} can do</Weighted><span className="block truncate text-meta text-muted-foreground">A tour of the app</span></span>
                               : <Weighted on={light === 'place:powers'} className="min-w-0 flex-1 truncate text-left">What {APP_NAME} can do</Weighted>)}
                           </button>
                         </Tip>
-                      </span>
-                    </RowMenu>
+                        {!narrow && (
+                          <Tip label="Remove from Favorites (it stays in the sidebar's foot)">
+                            <button type="button" data-powers-x aria-label={`Remove What ${APP_NAME} can do from Favorites`} onClick={unpinPowers}
+                              className="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[5px] text-muted-foreground opacity-0 transition-[opacity,scale] duration-[120ms] group-hover/powers:opacity-100 group-focus-within/powers:opacity-100 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97]">
+                              <X aria-hidden className="size-3.5" />
+                            </button>
+                          </Tip>
+                        )}
+                    </span>
                   )] : []),
                   ...layouts.map((one) => (
                     <PinnedSplit key={one.id} narrow={narrow} names={one.views.map(paneName)} onOpen={(index) => openLayout(one.views, one.sizes, index)}

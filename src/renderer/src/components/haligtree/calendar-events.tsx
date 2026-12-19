@@ -307,9 +307,10 @@ const SWATCHES = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray']
  * calendar it is on, Cut, Copy and Duplicate, then Delete.
  */
 function eventMenu(one: Shown, { onOpen, calendars = [] }: { onOpen?: (type: string, id: string) => void; calendars?: { id: string; name: string; color: string }[] }): RowItem[] {
-  // Why there is nothing to do here, said quietly: a line that only chimed offered what it then refused. No plain “Open”,
-  // here or below: a click or ↵ on the event opens it (the owner, 19 Dec).
-  if (one.readOnly) return [{ heading: one.calendarId.startsWith('mac:') ? 'Mac calendar, read only' : 'A focus session, read only' }]
+  // Read only (a Mac calendar's, a focus session): nothing to change here, and a click or ↵ opens it, so no menu at all
+  // (RowMenu opens none for no lines): a plain “Open” said what the click does, and a heading over nothing is a menu of
+  // one line (the owner, 19 Dec; 21 Nov). Its popover says it is read only.
+  if (one.readOnly) return []
   return [
     { swatches: SWATCHES.map((color) => ({ color: inkOf(color), label: color, on: one.ink === color, run: () => void changeOne(one, { ink: one.ink === color ? null : color }, one.ink === color ? 'Back to its calendar’s colour' : `Coloured ${color}`) })) },
     'separator',

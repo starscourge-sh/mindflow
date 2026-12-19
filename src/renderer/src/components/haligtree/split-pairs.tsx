@@ -5,7 +5,6 @@ import { Pin, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import type { Step } from '@/lib/nav'
 import { MCard, MLines, Peek } from './peek'
-import { RowMenu, type RowItem } from './row-menu'
 import { toast } from './ui'
 import { cut } from '../../../../main/clip'
 
@@ -73,13 +72,15 @@ function SplitMark({ names }: { names: PaneName[] }): React.JSX.Element {
   )
 }
 
-/** The row: each pane's icon and name side by side, a thin line between, and one ✕ at its end that unpins it. A click
- * opens it; its menu unpins it (no plain “Open this split”: the click does that, the owner, 19 Dec). */
+/** The row: each pane's icon and name side by side, a thin line between, and one ✕ at its end that unpins it; ⌫ on it
+ * does the same (the narrow rail's only way, having no room for the ✕). A click opens it. No right-click menu: its one
+ * line would have been that ✕ again, and a plain “Open this split” says what a click does (the owner, 19 Dec; never a
+ * menu of one line, 21 Nov). */
 export function PinnedSplit({ names, narrow, onOpen, onUnpin }: { names: PaneName[]; narrow: boolean; onOpen: (index: number) => void; onUnpin: () => void }): React.JSX.Element {
   const both = names.map((one) => shownName(one.title)).join(' | ')
   // The unpin ✕ pointed at: the names beside it dim (a row's own state; a :has() rule restyled the whole page on every change).
   const [unpinHot, setUnpinHot] = useState(false)
-  const items: RowItem[] = [{ label: 'Remove this split from Favorites', run: onUnpin }]
+  const unpinKey = (event: React.KeyboardEvent): void => void ((event.key === 'Backspace' || event.key === 'Delete') && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && (event.preventDefault(), event.stopPropagation(), onUnpin()))
   const art = (): React.ReactNode => (
     <div data-pair-card className="flex h-full gap-1.5">
       {names.map((one, index) => (
@@ -94,29 +95,26 @@ export function PinnedSplit({ names, narrow, onOpen, onUnpin }: { names: PaneNam
       ))}
     </div>
   )
-  const text = narrow ? `**${both}.** A favorite split. Click to open it. Right-click for more.` : '**A favorite split.** Click a name to open it with that side in front. Right-click for more.'
+  const text = narrow ? `**${both}.** A favorite split. Click to open it; ⌫ takes it out of Favorites.` : '**A favorite split.** Click a name to open it with that side in front; its ✕ takes it out of Favorites.'
   if (narrow) {
     return (
-      <RowMenu items={items}>
         <div className="flex flex-col">
           <Peek art={art} text={text}>
-            <button type="button" data-side-row data-pair-row="pinned" aria-label={both} onClick={() => onOpen(0)} className="-mx-1 flex items-center justify-center rounded-md py-1">
+            <button type="button" data-side-row data-pair-row="pinned" aria-label={both} onClick={() => onOpen(0)} onKeyDown={unpinKey} className="-mx-1 flex items-center justify-center rounded-md py-1">
               <SplitMark names={names} />
             </button>
           </Peek>
         </div>
-      </RowMenu>
     )
   }
   return (
-    <RowMenu items={items}>
       <div className="flex min-w-0 flex-col">
         <Peek art={art} text={text}>
           <div data-pair-row="pinned" data-pinned="" data-x-hover={unpinHot || undefined} aria-label={both} className="group/pair flex h-8 min-w-0 items-center rounded-md px-0.5 ring-1 ring-inset ring-foreground/8">
             {names.map((one, index) => (
               <span key={index} className="relative flex min-w-0 flex-1 items-center">
                 {index > 0 && <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-foreground/15" />}
-                <button type="button" data-side-row data-pair-pane={index} data-private={one.private ? '' : undefined} onClick={() => onOpen(index)}
+                <button type="button" data-side-row data-pair-pane={index} data-private={one.private ? '' : undefined} onClick={() => onOpen(index)} onKeyDown={unpinKey}
                   className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pr-1 pl-1.5 text-left text-control text-foreground/85 transition-colors duration-[120ms] group-data-[x-hover]/pair:text-muted-foreground hover:text-foreground">
                   {index === 0 ? <Pin className="size-3.5 shrink-0 text-muted-foreground" /> : <one.icon className="size-3.5 shrink-0" style={{ color: one.tint }} />}
                   <span data-pair-title className={`private-text min-w-0 flex-1 truncate ${index === names.length - 1 ? 'group-hover/pair:[mask-image:linear-gradient(to_left,transparent_16px,#000_30px)]' : ''}`}>{one.title}</span>
@@ -133,6 +131,5 @@ export function PinnedSplit({ names, narrow, onOpen, onUnpin }: { names: PaneNam
           </div>
         </Peek>
       </div>
-    </RowMenu>
   )
 }

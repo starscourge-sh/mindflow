@@ -19,7 +19,8 @@ import { BoardCard, CARD_REST, LaneBox, landTicker } from './board-view'
 import { Overlay, SETTLE } from './sortable'
 import { Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
 import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
-import { RowMenu, type RowItem } from './row-menu'
+import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
+import { openItems } from '@/lib/open-ways'
 import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { openNote, sectionMenu, useFolderNotes, useSectionNaming } from '@/lib/sections'
@@ -370,12 +371,17 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                         if (note) return (
                           <NoteCard key={one} note={note} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
                             onOpen={() => (setCursor({ lane: at, card: n }), openNote(note.type, note.id, onOpen))}
+                            // Its other ways in, then the board's own line and its link: with no plain “Open” (a click opens it,
+                            // the owner, 19 Dec) “Take off the board” stood alone, a menu of one line (21 Nov).
                             menu={() => [
+                              ...openItems(note.type, note.id),
+                              'separator',
                               { label: 'Take off the board', hint: 'It stays in its folder', run: () => {
                                 chime('off')
                                 const gone = projects.putNote(id, note.id, note.type, null).then((was) => (void projects.noteBack(id, note.id, null), was))
                                 sayNow(gone, `Took “${note.title || 'New note'}” off the board`, () => void gone.then((was) => projects.noteBack(id, note.id, was)))
-                              } }
+                              } },
+                              copyLinkItem(note.type === 'capture' ? note.id : `${note.type}:${note.id}`, note.title || 'New note')
                             ]} />
                         )
                         const task = byId.get(one)
