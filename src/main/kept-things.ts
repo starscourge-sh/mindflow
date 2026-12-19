@@ -141,6 +141,18 @@ export function passagesFolder(db: DatabaseSync, at = new Date().toISOString()):
 /** What a card put away with its note says it is (`archived_was`), so only those come back with it. */
 export const WITH_NOTE = '{"with":"note"}'
 /**
+ * Kept things at the start of the app (kept-things-start.ts): the book moved once, then the triggers that keep a
+ * note's cards with it laid down. Run once every table and column is there: the triggers name the cards' columns
+ * (`nuggets.tier`, `line_of`, `archived_was`), which other steps of the start add, so made any earlier a brand-new
+ * book could not open ("no such column: tier").
+ */
+export function keptThingsStart(db: DatabaseSync, options: Parameters<typeof keptThings>[1]): KeptThingsResult {
+  const told = keptThings(db, options)
+  keptTriggers(db)
+  return told
+}
+
+/**
  * A note's own cards (a remembered term's, "Make a card", a gem that was asked) go away and come back with it: binned
  * or archived, its cards leave Review; back, they are back. One place, every writer (the Bin, Start fresh, an Undo).
  */

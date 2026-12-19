@@ -34,7 +34,7 @@ import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
-import { KEPT_COLUMNS, keptTriggers, passagesFolder, termCard } from './kept-things'
+import { KEPT_COLUMNS, passagesFolder, termCard } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -496,7 +496,8 @@ export function registerCaptures(): void {
   }
   db.exec('create index if not exists captures_by_group on captures(group_id, group_order)')
   db.exec('create index if not exists captures_remembered on captures(remembered_at) where remembered_at is not null')
-  keptTriggers(db)
+  // The triggers that keep a note's cards with it are laid down at the end of the start (kept-things-start.ts): they
+  // name the cards' columns, which later steps add.
   // A note's words written in as bytes rather than text (a script's write, 28 Nov) read back as bytes, and every page
   // that reads them (Wrapped's recap) failed on them: kept as the text they are.
   db.exec("update captures set body = cast(body as text) where typeof(body) = 'blob'")

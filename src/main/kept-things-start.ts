@@ -4,17 +4,17 @@ import { backupDir, writeMarkdown } from './backup'
 import { markdown } from './haligtree'
 import { readKept } from './kept-words'
 import { versionTriggers } from './version-rule'
-import { keptThings } from './kept-things'
+import { keptThingsStart } from './kept-things'
 import { plural } from './dates'
 
 /**
  * Kept things, at start (kept-things.ts): run after one kind of note (one-note-start.ts), once every table and column is
- * there and before any window asks for a note. Each note the move made, or whose words it changed, gets its Markdown
+ * there and before any window asks for a note; then the triggers that keep a note's cards with it. Each note the move made, or whose words it changed, gets its Markdown
  * copy. A move that could not be made is logged; the book stays as it was and the next start tries again.
  */
 export function keptThingsAtStart(): void {
   const db = database()
-  const told = keptThings(db, { backupDir: join(backupDir(), 'database'), versionTriggers })
+  const told = keptThingsStart(db, { backupDir: join(backupDir(), 'database'), versionTriggers })
   if (!told.moved) {
     if (told.why !== 'already moved' && told.why !== 'no book') console.error('Kept things: not moved.', told.why)
     return

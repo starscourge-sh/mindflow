@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { keptThings, keptTriggers, KEPT_THINGS_VERSION, KEPT_COLUMNS, plainOf } from '../src/main/kept-things.ts'
+import { keptThings, keptThingsStart, keptTriggers, KEPT_THINGS_VERSION, KEPT_COLUMNS, plainOf } from '../src/main/kept-things.ts'
 import { versionTriggers } from '../src/main/version-rule.ts'
 import { mentionsIn } from '../src/main/links-in.ts'
 
@@ -251,6 +251,27 @@ test('a book whose gems hold something a note has no place for is left exactly a
   assert.match(told.moved ? '' : told.why, /spoken_by \(1\)/)
   assert.equal(whole(), was)
   db.close()
+})
+
+// A first-time user opens the app on a new, empty book (the 19 Dec start that died with "no such column: tier"): the
+// start's last step lays down the triggers that keep a note's cards with it, once the cards' columns are there, and
+// the book opens. Laid where the notes' table is made, they named columns a new book did not have yet.
+test('a brand-new book opens, and a note’s cards then go to the Bin with it', () => {
+  // Every table and column there, nothing in it yet: the start's last step.
+  const db = book()
+  for (const { name } of db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all() as { name: string }[]) db.exec(`delete from ${name}`)
+  db.exec('pragma user_version = 0')
+  try {
+    keptThingsStart(db, { backupDir: null, versionTriggers })
+    const triggers = (db.prepare("select name from sqlite_master where type = 'trigger'").all() as { name: string }[]).map((one) => one.name)
+    for (const name of ['note_cards_away', 'note_cards_back', 'note_card_answer']) assert.ok(triggers.includes(name), `${name} is laid down`)
+    db.exec(`insert into captures (id, number, kind, status, body, captured_at) values ('first', 1, 'note', 'filed', '${doc('My first note')}', '${OLD}');
+      insert into nuggets (id, tier, kind, title, body, prompt, created_at, capture_id) values ('first-card', 'card', 'note', 'x', '"y"', 'q?', '${OLD}', 'first')`)
+    db.exec("update captures set status = 'discarded' where id = 'first'")
+    assert.ok(one<{ archived_at: string | null }>(db, "select archived_at from nuggets where id = 'first-card'").archived_at, 'its card leaves Review with it')
+  } finally {
+    db.close()
+  }
 })
 
 // A student who once showed a Spanish deck's card in Gems, and asks their own notes as cards: after the update the deck
