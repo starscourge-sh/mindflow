@@ -1805,7 +1805,7 @@ function DailyCopies(): React.JSX.Element {
             <div key={book.folder} className="flex flex-wrap items-center gap-1.5" data-deleted-book={book.folder}>
               <span className="min-w-0 flex-1 text-sm">{book.name} · {saidBytes(book.bytes)}</span>
               <Button variant="ghost" size="sm" data-deleted-bring={book.folder} onClick={() => void haligtree.bringDeleted(book.folder).then((got) => typeof got === 'string' ? (chime('done'), toast(`${book.name} is back on the shelf`)) : got ? refuse(`${book.name} wasn't brought back: ${got.failed}`, 'error') : refuse('That book stays in Deleted books. It is not written over this one.'))}>Bring back</Button>
-              <HoldAway label="Hold to delete" onDone={() => void haligtree.dropDeleted(book.folder).then((ok) => ok && (load(), toast(`${book.name} is gone for good`)))} />
+              <HoldButton variant="destructive" hint={`${book.name}, deleted for good`} done="Deleting…" onHold={() => void haligtree.dropDeleted(book.folder).then((ok) => ok && (load(), toast(`${book.name} is gone for good`)))}>Hold to delete</HoldButton>
             </div>
           ))}
         </div>
@@ -1818,29 +1818,6 @@ function saidBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-/** A control that acts only after it is held, so a tap cannot throw a book away. */
-function HoldAway({ label, onDone }: { label: string; onDone: () => void }): React.JSX.Element {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [held, setHeld] = useState(false)
-  const stop = (): void => {
-    setHeld(false)
-    if (timer.current) clearTimeout(timer.current)
-  }
-  return (
-    <button
-      type="button"
-      data-hold-delete
-      className="cursor-pointer rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-      onPointerDown={() => {
-        setHeld(true)
-        timer.current = setTimeout(() => { setHeld(false); onDone() }, 700)
-      }}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-    >{held ? 'Keep holding…' : label}</button>
-  )
 }
 
 /** What a checked copy held: "137 notes, 20 pages, 12 gems, 40 cards". */
