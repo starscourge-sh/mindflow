@@ -830,10 +830,11 @@ try {
   const I = page('inbox')
   // A power user opens a word from the Inbox and reads its page's “…” (the owner, 19 Dec: “Turn it into” was a junk
   // drawer beside “Change kind…”, the group names lied, and “what if i want to convert to a question”; then "i want
-  // uniformity": a kind is a property, never a place it goes). Its groups say what is in them, in order: what it becomes,
-  // then its kind on its own (“Make it a question” among them, said whole, never “A quote” under “Make it”). The key
-  // beside “Remember this” is the key that does it in the list, pressed there next: the word is marked to remember and
-  // stays in the Inbox until it is kept. Then ↵ on its row keeps it in Writing, and ⌘Z puts it back.
+  // uniformity": a kind is a property, never a place it goes). Its groups say what is in them, in order: what it becomes
+  // and its kind in one island (“A question” among them), and “A clue to a question…” (the owner's yes, 19 Dec: a note
+  // that should have been a clue, connected afterwards). The key beside “Remember this” is the key that does it in the
+  // list, pressed there next: the word is marked to remember and stays in the Inbox until it is kept. Then the key beside
+  // “Keep as a permanent note”, W, on its row keeps it in Writing (↵ opens a row), and ⌘Z puts it back.
   {
     // One on show in the list (grouped by kind, each kind shows a few), as a person would pick it.
     const onShow = (await readAt(h, I, '[data-row][data-id]')).rows
@@ -848,11 +849,11 @@ try {
     }))
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const decided = more.groups.filter((one) => /^(Make it|Where it goes|Mark it)$/.test(one))
-    // Still in the Inbox, not settled: no “Mark it”, no clue under another question, nothing meant for a kept note (the
-    // owner, 19 Dec: "inbox items should not get the options meant for permanent notes").
-    check('Inbox: a word\'s page “…” leads with “Make it” and “Where it goes”, then “Open and look”, with no “Mark it”, “Turn it into” or “Change kind…”, and offers “A question” but no “A clue to a question…”, Favorites, lock or Export',
+    // Still in the Inbox, not settled: no “Mark it”, nothing meant for a kept note (the owner, 19 Dec: "inbox items should
+    // not get the options meant for permanent notes"), and a clue to a question it can become.
+    check('Inbox: a word\'s page “…” leads with “Make it” and “Where it goes”, then “Open and look”, with no “Mark it”, “Turn it into” or “Change kind…”, and offers “A question” and “A clue to a question…” but no Favorites, lock or Export',
       !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Where it goes']) && more.groups.indexOf('Where it goes') < more.groups.indexOf('Open and look')
-        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|A clue to a question|Add to Favorites|Lock this note|Export|Date it|Open in)/.test(one)) && more.lines.includes('A question'), JSON.stringify({ word: word?.label, ...more }))
+        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|Add to Favorites|Lock this note|Export|Date it|Open in)/.test(one)) && more.lines.includes('A question') && more.lines.includes('A clue to a question…'), JSON.stringify({ word: word?.label, ...more }))
     // The key it shows, pressed on the word's row in the list: the same gem (a word without a meaning is asked for one).
     await h.evaluate(() => document.activeElement?.blur?.())
     await h.keyboard.press(more.rememberKey.toLowerCase() || 'p'); await h.waitForTimeout(900)
@@ -864,18 +865,18 @@ try {
     const stillListed = (await readAt(h, I, '[data-row][data-id]')).rows.includes(word?.id)
     check('Inbox: the key beside “Remember this” is P, and P on its row marks it to remember, leaving it in the Inbox until it is kept',
       more.rememberKey === 'P' && !!marked?.rememberedAt && marked?.status === 'open' && stillListed, JSON.stringify({ key: more.rememberKey, rememberedAt: marked?.rememberedAt, status: marked?.status, stillListed }))
-    // ↵ on the same row keeps it: out of the Inbox, into Writing, in no folder.
+    // W on the same row, the key its “Keep as a permanent note” shows: out of the Inbox, into Writing, in no folder.
     await h.locator(`${I} [data-row][data-id="${word?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(500)
     await h.evaluate(() => document.activeElement?.blur?.())
-    await h.keyboard.press('Enter'); await h.waitForTimeout(1000)
+    await h.keyboard.press('w'); await h.waitForTimeout(1000)
     const kept = await h.evaluate((id) => window.api.captures.get(id), word?.id)
-    check('Inbox: ↵ on its row keeps it in Writing, still remembered', kept?.status === 'filed' && !!kept?.rememberedAt, JSON.stringify({ status: kept?.status, rememberedAt: kept?.rememberedAt }))
+    check('Inbox: W on its row keeps it in Writing, still remembered', kept?.status === 'filed' && !!kept?.rememberedAt, JSON.stringify({ status: kept?.status, rememberedAt: kept?.rememberedAt }))
     // Back as it was, for the steps after: ⌘Z twice, the keeping and the mark.
     await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
     await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
   }
   // An everyday user catches a page from the web in quick capture (a heading, words with a link) and a photo under it,
-  // then in the Inbox makes the note a question with “Make it a question” in its “…” (the owner, 19 Dec: "maintain
+  // then in the Inbox makes the note a question with “A question” under its “…”'s “Make it” (the owner, 19 Dec: "maintain
   // question content", then "i want uniformity"): only its kind changes. It stays in the Inbox, its words whole, and its
   // page as a question draws its heading, the picture and the link. ⌘Z makes it the note it was.
   {
@@ -896,9 +897,9 @@ try {
     check('Inbox: a page caught in quick capture with a photo is one note holding its heading, picture and link', !!note && whole(kept), kept.slice(0, 200))
     await h.locator(`${I} [data-row][data-id="${note?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(900)
     await h.locator(`[data-open="${note?.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {})
-    await h.locator('[role=menu] [data-menu-line="Make it a question"]').first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1200)
+    await h.locator('[role=menu] [data-menu-line="A question"]').first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1200)
     const made = await h.evaluate((id) => window.api.captures.get(id), note?.id)
-    check('Inbox: “Make it a question” changes only its kind: still in the Inbox, its words whole', made?.kind === 'question' && made?.status === 'open' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
+    check('Inbox: “A question” changes only its kind: still in the Inbox, its words whole', made?.kind === 'question' && made?.status === 'open' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
     await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).first().click({ timeout: 4000 }).catch(() => {})
     await h.locator('[data-question-head]').first().waitFor({ timeout: 8000 }).catch(() => {})
     await h.waitForFunction((id) => [...document.querySelectorAll(`[data-open="${id}"] .ProseMirror img`)].some((one) => one.complete && one.naturalWidth > 0), note?.id, { timeout: 8000 }).catch(() => {})

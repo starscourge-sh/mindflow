@@ -936,10 +936,14 @@ try {
 
   }
   if (ONLY.includes('second')) {
-  // Run alone, a gem is filed in “Wisdom” as the first part leaves one there, for Gems' rows to name.
+  // Run alone, it starts where the first part ends: a gem filed in “Wisdom”, for Gems' rows to name, and that folder's
+  // page open from the sidebar, its list's search beside it.
   if (!ONLY.includes('first')) {
     aGem = (await c.v('gems'))[0]?.id ?? null
-    if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], await c.v('folders:make', 'Wisdom'))
+    const wisdom = await c.v('folders:make', 'Wisdom')
+    if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], wisdom)
+    await c.go('articles'); await wait(800)
+    await h.locator(`[data-side-folder="${wisdom}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   }
 
   // An everyday user searches a folder's list in a narrow pane (the owner, 12 Dec: "Search in haligtree" ran past the

@@ -110,6 +110,9 @@ if [ -n "$dev" ]; then
   extra+=(ELECTRON_RENDERER_URL="http://localhost:$port" QA_DEV=1)
 fi
 [ -n "$owner" ] && extra+=(OWNER_SETUP=1 OWNER_LOOK="$look" HALIGTREE_QA_FOCUS=1)
+# A probe run in parts (QA_ONLY=…) keeps a log and frames per part: named by the probe alone, the next part's run
+# wrote over the last one's, and a red part's log was gone before it was read (week-walk, 19 Dec).
+for arg in "$@"; do case "$arg" in QA_ONLY=*) part=${arg#QA_ONLY=}; name="$name.${part//,/+}";; esac; done
 log=$L/logs/$name.log
 # Frames on every run (the owner, 13 Dec: quick fixes were called done "with no regard for cohesion of if the page will
 # make sense or look right before and after"): a frame of the main window as it opens, every 2 seconds, and as it closes
