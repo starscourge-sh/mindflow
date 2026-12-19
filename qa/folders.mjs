@@ -1691,14 +1691,23 @@ try {
     // Back up as a person goes back up a long list: its "Back to top", then the page's own bar is on show again.
     const toTop = h.locator('[data-page="nuggets"] button[aria-label="Back to top"]').first()
     if (await toTop.isVisible().catch(() => false)) await toTop.click()
-    await until(() => h.locator('[data-page="nuggets"] [data-display]').first().isVisible())
+    // Display, as a person reaches it: its button on the bar, or, when the bar is too narrow for it (folded into the
+    // bar's ⋯, FitActions in ui.tsx), the ⋯'s “Display…” row.
+    const display = h.locator('[data-page="nuggets"] [data-display]').first()
+    const fitMore = h.locator('[data-page="nuggets"] [data-fit-more]').first()
+    await until(async () => (await display.isVisible()) || (await fitMore.isVisible()))
+    const openDisplay = async () => {
+      if (await display.isVisible()) return display.click()
+      await fitMore.click(); await wait(400)
+      await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
+    }
     check('and draws no folder of its own', (await h.locator('[data-page="nuggets"] [data-folder-open]').count()) === 0)
     const lines = (await c.v('groups', 'nugget')).find((one) => one.name === 'Lines from books')
     if (OWNER && !lines) notInBook('the example book\'s “Lines from books” group of gems')
     else {
       check('the sandbox lays "Lines from books" down as a group of six gems', lines?.members?.length === 6, JSON.stringify(lines ? { id: lines.id, members: lines.members?.length } : null))
       // Display › Grouping › "Your groups", as a person picks it.
-      await h.locator('[data-page="nuggets"] [data-display]').first().click(); await wait(500)
+      await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
       await h.locator('[role^="menuitem"]', { hasText: 'Your groups' }).first().click(); await wait(400)
       await h.keyboard.press('Escape'); await wait(300)
@@ -1709,7 +1718,7 @@ try {
       check('holding its gems', lines?.members?.length > 0 && lines.members.every((id) => inside.includes(id)), JSON.stringify({ members: lines?.members?.length, inside: inside.length }))
       await shot('gems-your-groups')
       // Back to Kind for the rest of the walk, the way it was picked.
-      await h.locator('[data-page="nuggets"] [data-display]').first().click(); await wait(500)
+      await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
       await h.locator('[role^="menuitem"]', { hasText: /^Kind/ }).first().click(); await wait(400)
       await h.keyboard.press('Escape'); await wait(300)
