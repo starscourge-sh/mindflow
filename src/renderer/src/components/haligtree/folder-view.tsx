@@ -15,7 +15,7 @@ import { Example } from './example'
 import { EXAMPLE, exampleIdeas, exampleInbox } from '@/lib/examples'
 import { FinderDrop } from './carry'
 import { quoted } from '../../../../main/clip'
-import { FolderCue, ItemsView } from './items-view'
+import { FolderCue } from './items-view'
 import { fromCapture, keptEntry, type Kept } from './inside-folders'
 import { useCaptures } from '../capture-list'
 import { NoteList, type Entry } from './note-list'
@@ -26,7 +26,7 @@ import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { cn } from '@/lib/cn'
 import { useFullMenu } from './side-menu'
 import { chime } from '@/lib/sound'
-import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
+import { haligtree, unloaded, useLive, type KeptNote } from '@/lib/haligtree'
 import { folders, gatherItem, writeFrom, pathOf, passagesItem, useCaptureFolderOf, useFolders, usePassages, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere, pageOf } from './side-folder-section'
 import { calendarInk, events, useCalendars } from '@/lib/events'
@@ -76,12 +76,13 @@ async function toWriting(files: File[]): Promise<void> {
 /** Writing's top level: what is in no folder (folders.ts `folderItems`), never a folder of its own. */
 const TOP = 'unfiled'
 
-/** A folder's kinds, writing first (order-implies-purpose): each drawn by the list that kind has everywhere else. Tasks stay in Tasks. */
-type KindTab = 'gems' | 'questions' | 'notes' | 'recent'
+/**
+ * A folder's kinds: its notes (a gem and a question are notes, kept things, 19 Dec), and at Writing's top, Edited.
+ * Tasks stay in Tasks.
+ */
+type KindTab = 'notes' | 'recent'
 const KIND_TABS: { id: KindTab; label: string; types: FolderKind[] }[] = [
-  { id: 'notes', label: 'Notes', types: ['capture'] },
-  { id: 'gems', label: 'Gems', types: ['nugget'] },
-  { id: 'questions', label: 'Questions', types: ['question'] }
+  { id: 'notes', label: 'Notes', types: ['capture'] }
 ]
 /** The tab of a folder's page that holds a kind of thing (a note is under Notes): for opening one there. */
 export const tabOfKind = (type: string): KindTab | undefined => KIND_TABS.find((kind) => kind.types.includes(type as FolderKind))?.id
@@ -247,16 +248,14 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, beside }: { id:
         this menu: "wherent there a feature to give a folder a notion style banner?"). */}
     <Act group="folder" icon={ImagePlus} label={folder.cover ? 'Change the cover…' : 'Add a cover…'} tip="A picture across the top of this folder, as a Notion page has" onSelect={() => void pickCover(folder)} />
   </>
-  // Keyed by folder and kind: each its own list, its cursor and its open note, as switching Writing to Gems is.
   const said = <>{head}{rows}</>
   // Edited is every page and gem by date, wherever kept: no folder's head ("Writing", "New folder") over it, which
   // belongs to Pages' folders (the owner, 16 Dec).
   if (on === 'recent') return <RecentList key="recent" lead={kinds} onOpen={onOpen} />
   // Its notes: the Inbox's own list, rows and menus, holding what this folder keeps; at Writing's top, every note kept
   // (filed) in no folder. A note in the Inbox is in no folder, and never here until it is kept.
-  if (on === 'notes') return <CapturesView key={`${id}:notes`} title={name} keep={top ? (one) => one.status === 'filed' && !ofCaptures[one.id] : (one) => ofCaptures[one.id] === id && one.status !== 'discarded'}
+  return <CapturesView key={`${id}:notes`} title={name} keep={top ? (one) => one.status === 'filed' && !ofCaptures[one.id] : (one) => ofCaptures[one.id] === id && one.status !== 'discarded'}
     focus={note} lead={kinds} said={said} onOpen={onOpen} nested={!top} menu={menu} beside={!!beside} writingGroups={{ folder: top ? null : id }} folders={box.folders} newNote={() => void haligtree.newPage(top ? null : id).then((made) => (chime('promote'), onOpen('capture', made, top ? undefined : id)))} />
-  return <ItemsView key={`${id}:${on}`} tier={on === 'gems' ? 'nugget' : 'question'} inFolder={box} focus={note} lead={kinds} said={head} under={rows} onOpen={onOpen} menu={menu} />
 }
 
 /** Recent's parts, newest first: what is said over each. */
@@ -318,7 +317,7 @@ const exampleEdited = (): { list: Kept[]; home: (one: Kept) => Folder | undefine
  */
 function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: string, id: string, folder?: string) => void }): React.JSX.Element {
   const notes = useCaptures()
-  const gems = useLive(() => haligtree.items('nugget'), [] as Item[], [], ['item'], 'recent:nugget')
+  const gems = useLive(() => haligtree.gems(), [] as KeptNote[], [], ['item'], 'recent:gems')
   const all = useFolders()
   // Every note lives in captures, a gem too (kept things, 19 Dec): one map says where each is kept.
   const folderOf = useCaptureFolderOf()
@@ -334,14 +333,14 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
     if (loading) return []
     const filed = notes.filter((one) => one.status === 'filed').map(fromCapture)
     const ids = new Set(filed.map((one) => one.id))
-    return [...filed, ...gems.filter((one) => !ids.has(one.id))].filter((one) => !one.archivedAt && (!folderOf[one.id] || byId.has(folderOf[one.id])))
+    return [...filed, ...(gems as Kept[]).filter((one) => !ids.has(one.id))].filter((one) => !one.archivedAt && (!folderOf[one.id] || byId.has(folderOf[one.id])))
       .sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)
   }, [notes, gems, loading, folderOf, byId])
   const groups = useMemo(() => editedGroups(recent, (one) => byId.get(folderOf[one.id] ?? ''),
-    (one) => () => menuNow.current(one.tier, one.id, () => onOpen(one.tier, one.id, folderOf[one.id])) ?? []), [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps
+    (one) => () => menuNow.current('capture', one.id, () => onOpen('capture', one.id, folderOf[one.id])) ?? []), [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string): void => {
     const one = recent.find((item) => item.id === id)
-    if (one) onOpen(one.tier, one.id, folderOf[one.id])
+    if (one) onOpen('capture', one.id, folderOf[one.id])
   }
   // Nothing written yet: the tab as it will look, a week of made-up pages and gems, as Pages shows its own (items-view.tsx).
   const example = !loading && !recent.length

@@ -162,10 +162,10 @@ export function registerDefine(): void {
     if (!names.length) return null
     const marks = names.map(() => '?').join(', ')
     const lookup = db.prepare(`select id, title, captured_at as since from captures where kind = 'word' and status != 'discarded' and lower(trim(title)) in (${marks}) order by captured_at limit 1`).get(...names) as { id: string; title: string; since: string } | undefined
-    if (lookup) return { type: 'capture', ...lookup }
+    if (lookup) return { type: 'capture', gem: false, ...lookup }
     // A gem is a note marked to remember (kept-things.ts).
     const gem = db.prepare(`select id, title, remembered_at as since from captures where remembered_at is not null and status != 'discarded' and lower(trim(title)) in (${marks}) order by remembered_at limit 1`).get(...names) as { id: string; title: string; since: string } | undefined
-    return gem ? { type: 'capture', ...gem } : null
+    return gem ? { type: 'capture', gem: true, ...gem } : null
   })
 
   // The whole entry in the Dictionary app, from the meaning's right-click menu.

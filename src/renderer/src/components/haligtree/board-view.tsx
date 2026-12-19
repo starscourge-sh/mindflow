@@ -590,7 +590,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
     void window.api.haligtree<string[]>('cards:list', [{ term, meaning, both: false }]).then(
       (ids) => {
         chime('added')
-        toast('Study card made: it comes up in Review', () => void window.api.haligtree('cards:list:undo', ids).then(() => chime('undo')), 'success', undefined, { type: 'nugget', id: ids[0], title: term })
+        toast('Study card made: it comes up in Review', () => void window.api.haligtree('cards:list:undo', ids).then(() => chime('undo')), 'success', undefined, { type: 'card', id: ids[0], title: term })
       },
       (error: unknown) => refuse(`The study card couldn't be made: ${whyFailed(error)}.`, 'error')
     )

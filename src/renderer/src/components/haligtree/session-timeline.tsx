@@ -71,7 +71,7 @@ export function SessionTimeline({ entries: every, className }: { entries: LogEnt
                       className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><Inbox /></button>
                   </Tip>
                   <Tip label="Keep as a gem">
-                    <button type="button" aria-label="Keep as a gem" onClick={(event) => void keep('nugget', entry.text, {}, event.currentTarget)}
+                    <button type="button" aria-label="Keep as a gem" onClick={(event) => void keep('gem', entry.text, {}, event.currentTarget)}
                       className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><Gem /></button>
                   </Tip>
                 </span>

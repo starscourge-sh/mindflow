@@ -14,7 +14,7 @@ import { EASE, shift } from '@/lib/motion'
 import { HaligtreeEditor } from '../haligtree'
 import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
-import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
+import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type KeptFull, type KeptNote, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
 import { archive, lockMany, privateMany, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
@@ -107,7 +107,7 @@ const notIt = (): string[] => { try { return JSON.parse(localStorage.getItem(NOT
  * offered as a first clue with "Use this" or "Not it", never filled in on its
  * own. Offline, one quiet line, and it asks again once the machine is back.
  */
-function Suggested({ item, asked, clues }: { item: ItemFull; asked: string; clues: number }): React.JSX.Element | null {
+function Suggested({ item, asked, clues }: { item: KeptFull; asked: string; clues: number }): React.JSX.Element | null {
   const about = askedAbout(asked)
   const [gone, setGone] = useState(() => notIt().includes(item.id))
   const wanted = !gone && !item.closedAt && !clues && about.length > 1 && about.length <= 80
@@ -167,7 +167,8 @@ export async function startQuestion(open: (type: string, id: string) => void): P
   if (!title) return
   const id = await haligtree.newQuestion(title)
   chime('hold')
-  toast('Kept as a question: add clues as they come', () => void haligtree.dropQuestion(id), 'success', undefined, { type: 'question', id, title })
+  toast('Kept as a question: add clues as they come', () => void haligtree.dropQuestion(id), 'success', undefined, { type: 'capture', id, title })
+  // Opened on the Questions page ('question' names the page there, as 'study' names Review's), where its clues are drawn.
   open('question', id)
 }
 
@@ -178,7 +179,7 @@ export async function startQuestion(open: (type: string, id: string) => void): P
  * name matches the question it is part of, or the one sharing most words.
  * Written "+name", no space: "+ " makes a bulleted list as you type.
  */
-export function clueTarget(line: string | null | undefined, held: Item[]): { name: string; rest: string; question: Item | null } | null {
+export function clueTarget<T extends { title: string }>(line: string | null | undefined, held: T[]): { name: string; rest: string; question: T | null } | null {
   const said = /^\+(?!\s)(.+)$/.exec(line?.trim() ?? '')
   if (!said) return null
   const at = said[1].indexOf(':')
@@ -187,7 +188,7 @@ export function clueTarget(line: string | null | undefined, held: Item[]): { nam
   const lower = name.toLowerCase()
   const words = lower.split(/\W+/).filter((word) => word.length > 2)
   // Whole words, or the start of one ("relat" for "related"): "here" is not in "elsewhere".
-  const score = (one: Item): number => {
+  const score = (one: T): number => {
     const said = one.title.toLowerCase().split(/\W+/)
     return words.filter((word) => said.some((part) => part.startsWith(word))).length
   }
@@ -232,7 +233,7 @@ export async function addToQuestion(captureIds: string | string[], onUndo?: () =
 export function QuestionAsker(): React.JSX.Element | null {
   const [asked, setAsked] = useState<{ answer: (picked: Picked | null) => void } | null>(null)
   const [typed, setTyped] = useState('')
-  const open = useLive(() => (asked ? haligtree.items('question') : Promise.resolve([] as Item[])), [] as Item[], [!!asked], ['item'])
+  const open = useLive(() => (asked ? haligtree.questions() : Promise.resolve([] as KeptNote[])), [] as KeptNote[], [!!asked], ['item'])
   useEffect(() => {
     const onAsk = (event: Event): void => {
       chime('open')
@@ -293,7 +294,7 @@ const clueTint = (n: number): string | undefined =>
  * When an open question may come back to you, true to question:back: never while private or switched off in Settings,
  * and not within a fortnight of the last time it did.
  */
-export const comesBack = (item: Item, on = true): string | null => {
+export const comesBack = (item: KeptNote, on = true): string | null => {
   if (item.private) return 'private, so it never comes back'
   // Off for the whole book: said once, under the tabs (QuestionsSaid), never on every row.
   if (!on) return null
@@ -305,9 +306,9 @@ export const comesBack = (item: Item, on = true): string | null => {
  * A question as any list draws it: the question in its own words, its answer (or that it has none yet) on a line of
  * its own under it, then how long it has been held, its clues and when it may come back.
  */
-export const questionEntry = (item: Item, inView = false, menu?: MenuItem[], backOn = true, oneLine = false): Entry => ({
+export const questionEntry = (item: KeptNote, inView = false, menu?: MenuItem[], backOn = true, oneLine = false): Entry => ({
   id: item.id,
-  type: 'question',
+  type: 'capture',
   // The question in its own words, its tags left out (a card said "#work" in its question).
   title: splitTags(item.title).text || item.title,
   tags: [],
@@ -349,7 +350,7 @@ const ANSWER_ASK = 'What did you conclude? One line, kept on the question above 
 const ANSWER_EG = 'e.g. Sleep, more than any method'
 
 /** A question's three endings, each with its sound, its notice and its Undo: its page's buttons and its menus share them. */
-const questionEndings = (item: Item): { gotIt: () => void; letGo: () => void; holdAgain: () => void } => {
+const questionEndings = (item: KeptNote): { gotIt: () => void; letGo: () => void; holdAgain: () => void } => {
   const gotIt = (): void => void ask(ANSWER_ASK, ANSWER_EG, { action: 'Answered', skip: 'Without a line' }).then((line) => {
     if (line === null) return
     void haligtree.closeQuestion(item.id, 'answered', false, null, line).then((done) => {
@@ -377,7 +378,7 @@ const questionEndings = (item: Item): { gotIt: () => void; letGo: () => void; ho
  * How a question ends, or opens again: “Answered” (asks what you concluded, in a line), “Stop asking”, or for one
  * already ended “Open it again”. Its note's dots and its row's right-click menu both offer them, under “Deal with it”.
  */
-export const questionEnds = (item: Item): MenuItem[] => {
+export const questionEnds = (item: KeptNote): MenuItem[] => {
   const { gotIt, letGo, holdAgain } = questionEndings(item)
   return item.closedAt
     ? [{ label: 'Open it again', run: holdAgain }]
@@ -391,13 +392,13 @@ export const questionEnds = (item: Item): MenuItem[] => {
  * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
  * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
  */
-export const questionRowMenu = (picked: Item | Item[], shown: boolean, { keep = [], pick, after = () => undefined }: { /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
+export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, { open, keep = [], pick, after = () => undefined }: { open: () => void; /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
   const n = all.length
   const ids = all.map((each) => each.id)
-  const every = (test: (each: Item) => boolean): boolean => all.every(test)
+  const every = (test: (each: KeptNote) => boolean): boolean => all.every(test)
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   return [
     // No plain “Open”: a click or ↵ on its row opens it (the owner, 19 Dec: "the most basic open (via enter) is too
@@ -430,16 +431,16 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { keep = 
     { island: ISLANDS.share, rows: [
       one && copyLinkItem(`question:${item.id}`, item.title),
       one && { label: 'Copy the question', run: () => copy(item.title) },
-      moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), ids.map((id) => ({ type: 'question', id })))
+      moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), ids.map((id) => ({ type: 'capture', id })))
     ] },
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
-    binItem(ids.map((id) => ({ type: 'question', id })), one ? undefined : after)
+    binItem(ids.map((id) => ({ type: 'capture', id })), one ? undefined : after)
   ]
 }
 
 /** What a question offers besides opening it and how it ends, for its note's dots, which group the lines by name. */
-export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
+export const questionMenu = (item: KeptNote, shown: boolean): MenuItem[] => [
   ...openItems('question', item.id, true),
   ...queueItems(item.id),
   'separator',
@@ -456,7 +457,7 @@ const linkedIn = (body: unknown): string[] =>
   [...mentionsIn(typeof body === 'string' ? body : JSON.stringify(body ?? null)).keys()].map((link) => link.split(':').at(-1)!).filter((id, at, all) => all.indexOf(id) === at)
 
 /** A question's own words as it asks them: its name when you gave it one, else its first line, as every note's. */
-const askedBy = (item: ItemFull): string => (item.named ? item.title : plain(item.body).trim().split('\n')[0]?.trim()) || item.title || 'Untitled'
+const askedBy = (item: KeptFull): string => (item.named ? item.title : plain(item.body).trim().split('\n')[0]?.trim()) || item.title || 'Untitled'
 
 /**
  * A question: a note of the kind Question (kept things, 19 Dec: "i want uniformity"). Its first line asks it, unless you
@@ -464,8 +465,8 @@ const askedBy = (item: ItemFull): string => (item.named ? item.title : plain(ite
  * to notes and passages. Every note and passage it links to is drawn in full under "Clues", as it is, never a copy.
  * Down the right, how long it has been held and the two ways it can end.
  */
-export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element {
-  useOpenNote({ table: 'captures', type: 'question', id: item.id, kind: item.kind, archived: !!item.archivedAt })
+export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element {
+  useOpenNote({ table: 'captures', type: 'capture', id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Locked (“Lock this note”, kept with it): its words read only.
   const locked = useNoteLocked('captures', item.id)
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
@@ -552,7 +553,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
         <NoteHeader className="-mt-3 mb-1" left={top} back={back} type="question" table="captures" id={item.id} copyKey={noteLinkText(`question:${item.id}`, asked)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
           onRestored={() => reread(item.id)}
           size={past ? undefined : <NoteSize editor={editor} body={item.body} />}
-          edited={item.updatedAt} captured={item.createdAt} made="Asked" menu={[...ends, 'separator', ...questionMenu({ ...item, title: asked }, inView), 'separator', binItem([{ type: 'question', id: item.id }])]} />
+          edited={item.updatedAt} captured={item.createdAt} made="Asked" menu={[...ends, 'separator', ...questionMenu({ ...item, title: asked }, inView), 'separator', binItem([{ type: 'capture', id: item.id }])]} />
         {/* Named by you, its name is the page's title, in the words' own column (main.css); unnamed, its first line is. */}
         {named && (
           <div className="note-column mb-2 shrink-0">
@@ -666,7 +667,7 @@ export async function reword(id: string, body: string, what: 'clue' | 'log'): Pr
  * The clues: dated, newest first, one row each and never an edit, so the way
  * your thinking moved stays readable. A line at the top takes the next one.
  */
-function Clues({ item, linked, onOpen }: { item: ItemFull; linked: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
+function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
   const clues = [...item.glosses].reverse()
   // Several clues at once: ⇧- or ⌘-click, x, ⌘A, ⌫ removes them with one Undo, Esc lets go.
   const list = useRef<HTMLOListElement>(null)
@@ -851,7 +852,7 @@ const WEEK_MS = 7 * 86_400_000
  * asked this week.
  */
 export function StillWondering({ onOpen, className = '' }: { onOpen: (type: string, id: string) => void; className?: string }): React.JSX.Element | null {
-  const questions = useLive(() => haligtree.items('question'), null as Item[] | null, [], ['item'])
+  const questions = useLive(() => haligtree.questions(), null as KeptNote[] | null, [], ['item'])
   useReading(!questions)
   const [gone, setGone] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -865,7 +866,7 @@ export function StillWondering({ onOpen, className = '' }: { onOpen: (type: stri
     record = null
   }
   const open = questions.filter((one) => !one.closedAt && !one.archivedAt && !one.private && Date.now() - new Date(one.createdAt).getTime() >= WEEK_MS)
-  const oldest = open.reduce<Item | null>((first, one) => (!first || one.createdAt < first.createdAt ? one : first), null)
+  const oldest = open.reduce<KeptNote | null>((first, one) => (!first || one.createdAt < first.createdAt ? one : first), null)
   // Today's, still: the same one all day. A week on from the last: the oldest now.
   const shownToday = record?.day === today() ? open.find((one) => one.id === record!.id) : undefined
   const due = !record || Date.now() - new Date(`${record.day}T00:00`).getTime() >= WEEK_MS

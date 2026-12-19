@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { CAPTURES, call, haligtree, landing, liveAll, liveNow, useLive, type Item, type Landing, type Settings } from '@/lib/haligtree'
+import { CAPTURES, KEPT_NOTES, call, haligtree, landing, liveAll, liveNow, useLive, type KeptNote, type Landing, type Settings } from '@/lib/haligtree'
 import { leaveFading } from '@/lib/room'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
@@ -12,7 +12,8 @@ import { ask, refuse, toast } from '@/components/haligtree/ui'
  * so each says the same notice, plays the same sound and is undone the same way.
  */
 
-export type FolderKind = 'nugget' | 'question' | 'capture' | 'task'
+/** What a folder holds: notes (gems and questions are notes) and tasks. */
+export type FolderKind = 'capture' | 'task'
 export type Thing = { type: FolderKind; id: string }
 export type Was = Thing & { folder: string | null; status?: string }
 /**
@@ -158,7 +159,7 @@ export const pathSaid = (all: Folder[], id: string | null): string => pathOf(all
 
 /** What these things are, said: "the page", "3 notes", "5 things" when they are of several kinds. */
 const said = (things: Thing[]): string => {
-  const kinds = { nugget: ['the gem', 'gems'], question: ['the question', 'questions'], capture: ['the note', 'notes'], task: ['the task', 'tasks'] } as const
+  const kinds = { capture: ['the note', 'notes'], task: ['the task', 'tasks'] } as const
   if (things.length === 1) return kinds[things[0].type][0]
   return `${num(things.length)} ${things.every((one) => one.type === things[0].type) ? kinds[things[0].type][1] : 'things'}`
 }
@@ -272,7 +273,8 @@ function rowOf(one: Thing, title?: string): FolderItem | null {
   // A note, from the captures' list (capture-list.tsx `useCaptures`), as main's folder list names it.
   const note = one.type === 'capture' ? liveAll<CaptureRow[]>(CAPTURES).flat().find((row) => row?.id === one.id) : undefined
   if (note) return { type: 'capture', id: one.id, title: note.label, at: note.editedAt ?? note.capturedAt, made: note.capturedAt, kind: note.kind, archived: note.archivedAt ? 1 : 0, private: note.private }
-  const item = liveAll<Item[]>('items').flat().find((row) => row?.id === one.id)
+  // A gem or a question, from Gems' or Questions' list (items-view.tsx), when Writing's has not been read.
+  const item = liveAll<KeptNote[]>(KEPT_NOTES).flat().find((row) => row?.id === one.id)
   if (item) return { type: one.type, id: one.id, title: item.title, at: item.updatedAt ?? item.createdAt, made: item.createdAt, kind: item.kind, attribution: item.attribution, medium: item.medium, archived: item.archivedAt ? 1 : 0, private: item.private }
   return title === undefined ? null : { type: one.type, id: one.id, title, at: new Date().toISOString(), archived: 0 }
 }
@@ -312,7 +314,7 @@ export async function gatherTag(tag: string, folder?: { id: string; name: string
   if (folder) return keepIn(things, folder)
   askFolder(things, at, folderNameOf(tag))
 }
-const FOLDER_KINDS: FolderKind[] = ['nugget', 'question', 'capture', 'task']
+const FOLDER_KINDS: FolderKind[] = ['capture', 'task']
 
 /** A folder's "Gather a tag into …" (its menu, its page's): which tag is asked, tags offered as you type, then `gatherTag`. */
 export const gatherItem = (folder: { id: string; name: string }): { label: string; hint: string; run: () => void } => ({

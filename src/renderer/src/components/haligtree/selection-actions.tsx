@@ -101,7 +101,7 @@ function KeepAs({ editor, origin }: { editor: Editor; origin: Origin }): React.J
       tip="Keep these words as a capture, a gem, a quote or a term">
       {(close) => <>
         {line('Capture', 'To the Inbox, to work on later', Inbox, () => (close(), keepPicked('capture', editor, origin)), 'capture')}
-        {line('Gem', 'An idea to keep, back in the Feed and Home', Gem, () => (close(), keepPicked('nugget', editor, origin)), 'gem')}
+        {line('Gem', 'An idea to keep, back in the Feed and Home', Gem, () => (close(), keepPicked('gem', editor, origin)), 'gem')}
         {line('Quote', 'The words exact, with who said them', Quote, () => (close(), void keepQuote(editor, origin, picked())), 'quote')}
         {line('Term', 'A word to learn, with its meaning', Bookmark, () => (close(), void keepTerm(editor, origin, picked())), 'term')}
         {/* Several lines picked: each its own capture, its kind and tags read from its words (lib/line-captures.ts). */}

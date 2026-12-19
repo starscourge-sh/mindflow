@@ -294,7 +294,7 @@ function EditCard({ card, tint, onDone }: { card: BrowsedCard; tint: string; /**
     const was = { prompt: card.prompt, body, medium: card.made === 'deck' ? undefined : card.source || null }
     void haligtree.saveItem(card.id, { prompt: asked, ...(next ? { body: next } : {}), ...(card.made === 'deck' ? {} : { medium: source.trim() || null }) }).then(() => {
       chime('noted')
-      toast('Card kept', guarded([{ type: 'nugget', id: card.id }], () => void haligtree.saveItem(card.id, { prompt: was.prompt, body: was.body, ...(was.medium !== undefined ? { medium: was.medium } : {}) }).then(() => chime('undo'))))
+      toast('Card kept', guarded([{ type: 'card', id: card.id }], () => void haligtree.saveItem(card.id, { prompt: was.prompt, body: was.body, ...(was.medium !== undefined ? { medium: was.medium } : {}) }).then(() => chime('undo'))))
     })
     if (close) onDone(other)
   }
@@ -512,10 +512,10 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const { groups: drawn, islands } = island(groups, query)
   const shown = useMemo(() => drawn.flatMap(([, one]) => one), [drawn])
   // In the order the cards are drawn, group by group, so a run picked with ⇧-click or ⇧J is the cards between on screen.
-  const pickables = useMemo(() => groups.flatMap(([, one]) => one).map((card) => ({ type: 'nugget', id: card.id, title: card.prompt })), [groups])
+  const pickables = useMemo(() => groups.flatMap(([, one]) => one).map((card) => ({ type: 'card', id: card.id, title: card.prompt })), [groups])
   const several = usePickMixed(pickables, { here })
   // Read only while some are picked; each card asked in one step (pick-mixed.tsx keeps them by key).
-  const picked = several.count ? ordered.filter((card) => several.picked({ type: 'nugget', id: card.id })) : []
+  const picked = several.count ? ordered.filter((card) => several.picked({ type: 'card', id: card.id })) : []
   const pause = (ids: string[], on: boolean): void => void call('cards:pause', ids, on).then(() => {
     chime(on ? 'shelve' : 'unshelve')
     toast(`${on ? 'Paused' : 'Back in Review'}: ${plural(ids.length, 'card')}`, () => void call('cards:pause', ids, !on).then(() => chime('undo')))
@@ -537,7 +537,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     for (const card of moving) for (const old of card.tags.filter((one) => one !== word)) keepFirst(await call<{ id: string; body: string | null }[]>('cards:retag', [card.id], old, false))
     chime('noted')
     several.clear()
-    toast(`${moving.length === 1 ? 'Moved' : `${num(moving.length)} cards moved`} to the deck ${deckTitle(word)}`, guarded([...before.keys()].map((id) => ({ type: 'nugget', id })), () => void call('cards:retag:undo', [...before].map(([id, body]) => ({ id, body }))).then(() => chime('undo'))))
+    toast(`${moving.length === 1 ? 'Moved' : `${num(moving.length)} cards moved`} to the deck ${deckTitle(word)}`, guarded([...before.keys()].map((id) => ({ type: 'card', id })), () => void call('cards:retag:undo', [...before].map(([id, body]) => ({ id, body }))).then(() => chime('undo'))))
   })()
   // The menu shut from inside it, as Esc shuts it: once a new deck is named there.
   const shutMenu = (): void => void (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -587,7 +587,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       if (!box) return
       const items = [...box.querySelectorAll<HTMLElement>('[data-pick]')]
       const at = items.findIndex((one) => one.contains(document.activeElement))
-      const card = at >= 0 ? now.current.shown.find((one) => `nugget:${one.id}` === items[at].dataset.pick) : undefined
+      const card = at >= 0 ? now.current.shown.find((one) => `card:${one.id}` === items[at].dataset.pick) : undefined
       // Flip through: ← and → bring the next card to the middle, Space turns it over.
       if (now.current.flowing) {
         const centre = now.current.shown[now.current.flowAt]
@@ -597,7 +597,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
           return setFlowAt(Math.max(0, Math.min(now.current.shown.length - 1, now.current.flowAt + (event.key === 'ArrowRight' ? 1 : -1))))
         }
         if (event.key === ' ' && centre) return (event.preventDefault(), chime('tap'), turn(centre.id))
-        if (event.key === 'Enter' && centre) return (event.preventDefault(), chime('open'), onOpen('nugget', centre.id))
+        if (event.key === 'Enter' && centre) return (event.preventDefault(), chime('open'), onOpen('card', centre.id))
       }
       const grid = now.current.density === 'grid'
       const go = (to: number): void => {
@@ -637,7 +637,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       else if (grid && key === 'ArrowLeft') go(at - 1)
       else if (key === ' ' && grid && (event.shiftKey || !card)) now.current.turnAll()
       else if (key === ' ' && grid && card) (chime('tap'), turn(card.id))
-      else if (key === 'Enter' && card) (chime('open'), onOpen('nugget', card.id))
+      else if (key === 'Enter' && card) (chime('open'), onOpen('card', card.id))
       else if ((key === 'e' || key === 'E') && card) setEditing(card.id)
       else return
       event.preventDefault()
@@ -656,15 +656,15 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // written twice, and the copies disagree"). With several, Pause, Reset and Move act on all of them and say how many;
   // editing, opening, turning it over, a fix and copying are for one; then picking in the list, the Bin last.
   const menu = (card: BrowsedCard): RowItem[] => {
-    const these = several.picked({ type: 'nugget', id: card.id }) && several.count > 1 ? picked : [card]
+    const these = several.picked({ type: 'card', id: card.id }) && several.count > 1 ? picked : [card]
     const one = these.length === 1
     const n = num(these.length)
     const ids = these.map((each) => each.id)
     const paused = these.every((each) => each.paused)
     return [
       one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
-      one && { label: 'Open', keys: '↩', run: () => onOpen('nugget', card.id) },
-      one && canSplit() && { label: 'Open to the side', run: () => openAside('nugget', card.id) },
+      one && { label: 'Open', keys: '↩', run: () => onOpen('card', card.id) },
+      one && canSplit() && { label: 'Open to the side', run: () => openAside('card', card.id) },
       one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) },
       'separator',
       one && { label: 'Ask another way', run: () => fix(card, 'another') },
@@ -673,9 +673,9 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
       these.some((each) => each.reviews > 0) && { label: one ? 'Reset progress' : `Reset progress of ${n}`, run: () => reset(ids) },
       moveItem(these),
       one && { label: 'Copy', run: () => copy(card) },
-      ...(one ? several.rowItems({ type: 'nugget', id: card.id }) : ['separator' as const, ...pickLines(these.length, { picked: true, all: false, toggle: () => several.toggle({ type: 'nugget', id: card.id }), selectAll: several.selectAll, clear: several.clear })]),
+      ...(one ? several.rowItems({ type: 'card', id: card.id }) : ['separator' as const, ...pickLines(these.length, { picked: true, all: false, toggle: () => several.toggle({ type: 'card', id: card.id }), selectAll: several.selectAll, clear: several.clear })]),
       'separator',
-      binItem(ids.map((id) => ({ type: 'nugget', id })), one ? undefined : several.clear)
+      binItem(ids.map((id) => ({ type: 'card', id })), one ? undefined : several.clear)
     ]
   }
   const question = (card: BrowsedCard, className = ''): React.JSX.Element => (
@@ -710,12 +710,12 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
         : fixing.card && <AnotherWay card={fixing.card} onClose={() => (chime('fold'), setFixing(null))} />}
     </div>
   )
-  const pick = (card: BrowsedCard) => ({ type: 'nugget', id: card.id })
+  const pick = (card: BrowsedCard) => ({ type: 'card', id: card.id })
 
   const row = (card: BrowsedCard): React.JSX.Element => {
     const on = several.picked(pick(card))
     const common = {
-      'data-pick': `nugget:${card.id}`, role: 'button', tabIndex: 0, 'aria-selected': on,
+      'data-pick': `card:${card.id}`, role: 'button', tabIndex: 0, 'aria-selected': on,
       onClick: (event: React.MouseEvent) => several.click(event, pick(card)) || (chime('tap'), setEditing(editing === card.id ? null : card.id))
     }
     // The Bin's table (table-look.tsx), one line a card: its stage first, quiet, as the Bin says a kind; the question
@@ -746,7 +746,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const cell = (card: BrowsedCard): React.JSX.Element => (
     <div key={card.id} data-card-row={card.id} className="contents">
       {editing === card.id
-        ? <div className={density === 'grid' ? 'col-span-full' : ''}><EditCard card={card} tint={tintOf(card)} onDone={(next) => { if (next) return void (swallowRelease(), chime('tap'), setEditing(next)); setEditing(null); requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-pick="nugget:${card.id}"]`)?.focus()) }} /></div>
+        ? <div className={density === 'grid' ? 'col-span-full' : ''}><EditCard card={card} tint={tintOf(card)} onDone={(next) => { if (next) return void (swallowRelease(), chime('tap'), setEditing(next)); setEditing(null); requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-pick="card:${card.id}"]`)?.focus()) }} /></div>
         : <RowMenu items={() => menu(card)}>{density === 'grid' ? <div className="relative min-w-0">{poster(card)}</div> : row(card)}</RowMenu>}
       {fixer(card)}
     </div>

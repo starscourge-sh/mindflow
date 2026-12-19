@@ -169,12 +169,12 @@ export function NoteQuestions(): React.JSX.Element | null {
   }
   /** Taken back (the notice's Undo or ⌘Z): the cards go, their drafts open to keep again. */
   const unmake = (made: { n: number; id: string }[]): void =>
-    made.forEach(({ n, id }) => void haligtree.unlift('nugget', id).then((gone) => gone && set(n, { state: 'open', id: undefined })))
+    made.forEach(({ n, id }) => void haligtree.unlift('card', id).then((gone) => gone && set(n, { state: 'open', id: undefined })))
   const keep = async (n: number): Promise<void> => {
     const id = await make(n)
     if (!id) return
     chime('saved')
-    toast('Card made, in Review: it says which note and line it came from', () => unmake([{ n, id }]), 'success', undefined, { type: 'nugget', id, title: asked.get(pane)?.drafts?.[n]?.question })
+    toast('Card made, in Review: it says which note and line it came from', () => unmake([{ n, id }]), 'success', undefined, { type: 'card', id, title: asked.get(pane)?.drafts?.[n]?.question })
   }
   /** "Keep the N left": one notice and one Undo for them all. */
   const keepAll = async (): Promise<void> => {

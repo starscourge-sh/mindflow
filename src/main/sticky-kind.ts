@@ -6,10 +6,9 @@ const CAPTURE_KINDS: Record<string, string> = {
   note: 'Note', todo: 'Task', task: 'Task', quote: 'Quote', word: 'Term', link: 'Link', passage: 'Passage', question: 'Question'
 }
 
-/** The word for a sticky of this type (and, for a note or a gem, its kind). */
+/** The word for a sticky of this type (and, for a note, its kind: a gem is a note). */
 export function stickyKindWord(type: string, kind?: string | null): string {
   if (type === 'capture') return CAPTURE_KINDS[kind ?? 'note'] ?? 'Note'
-  if (type === 'nugget') return kind === 'quote' ? 'Quote' : 'Gem'
   if (type === 'goal' || type === 'goals') return 'Goal'
   if (type === 'today') return 'Today'
   return 'Note'

@@ -39,7 +39,7 @@ export function NewCard({ deck: aimed, onClose }: { deck?: string; onClose: () =
       setQuestion('')
       setAnswer('')
       ask.current?.focus()
-      toast(`${ids.length > 1 ? 'Two cards made, one each way,' : 'Card made'}${tag ? ` in the deck ${deckTitle(tag)}` : ''}`, () => void window.api.haligtree('cards:list:undo', ids).then(() => (chime('undo'), setMade((n) => Math.max(0, n - ids.length)))), 'success', undefined, { type: 'nugget', id: ids[0], title: card.term })
+      toast(`${ids.length > 1 ? 'Two cards made, one each way,' : 'Card made'}${tag ? ` in the deck ${deckTitle(tag)}` : ''}`, () => void window.api.haligtree('cards:list:undo', ids).then(() => (chime('undo'), setMade((n) => Math.max(0, n - ids.length)))), 'success', undefined, { type: 'card', id: ids[0], title: card.term })
     })
   }
   const keys = (event: React.KeyboardEvent | KeyboardEvent): void => {

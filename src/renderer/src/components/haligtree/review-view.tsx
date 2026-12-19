@@ -501,18 +501,18 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // The card's own menu, as every card has one: right-click, or the quiet ⋯ by its star.
   const drop = (id: string): void => setQueue((cards) => cards && cards.filter((one) => one.id !== id))
   const cardMenu: RowItem[] = card ? [
-    { label: 'Open', run: () => (chime('open'), window.api.openInHome('nugget', card.id)) },
+    { label: 'Open', run: () => (chime('open'), window.api.openInHome('card', card.id)) },
     copyLinkItem(`nugget:${card.id}`, card.prompt || card.title || 'Card'),
     { label: 'Ask another way', hint: 'A new card keeping its context, source and tags', keys: 'A', run: () => (chime('open'), setAsking(card.id)) },
     ...(canHint ? [{ label: hintsTaken ? 'A stronger hint' : 'Give me a hint', hint: 'A nudge from the answer, never the answer: it comes back a step sooner', keys: 'H', run: giveHint }] : []),
     { label: 'Pause', hint: 'Out of Review until you bring it back', keys: '@', run: () => setAside(card, true, () => drop(card.id)) },
     // A study card kept as a gem as well, or a gem tested here made study only: it stays in Review either way.
     ...(() => {
-      const move = tierItem(card, () => setQueue((cards) => cards && cards.map((one) => (one.id === card.id ? { ...one, tier: one.tier === 'card' ? 'nugget' : 'card' } : one))))
+      const move = tierItem(card, () => setQueue((cards) => cards && cards.map((one) => (one.id === card.id ? { ...one, gem: one.gem ? 0 : 1 } : one))))
       return move ? [move] : []
     })(),
     'separator',
-    binItem([{ type: 'nugget', id: card.id }], () => drop(card.id))
+    binItem([{ type: 'card', id: card.id }], () => drop(card.id))
   ] : []
   // The typed answer, set against the real one once it is shown: how close, and the grade that suggests.
   // The first of the card's tags with a rule for typed answers (a tag under it counts too), the way its language is found.
@@ -650,7 +650,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
       // ⌫ bins the card in front, as its menu's "Move to the Bin" says and as in every list; back with Undo or ⌘Z.
       if ((event.key === 'Backspace' || event.key === 'Delete') && card) {
         event.preventDefault()
-        return binItem([{ type: 'nugget', id: card.id }], () => drop(card.id)).run()
+        return binItem([{ type: 'card', id: card.id }], () => drop(card.id)).run()
       }
       // ; once the answer shows: a thought on it, without leaving the card.
       if (event.key === ';' && card && shown) {
@@ -844,7 +844,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
                       card.prompt = split.prompt
                       setRewrites((n) => n + 1)
                       sayNow(haligtree.saveItem(card.id, { prompt: split.prompt }), `${clozeNumbers(prompt).length} cards, one for each number`, () => {
-                        for (const one of split.made) void haligtree.unlift('nugget', one)
+                        for (const one of split.made) void haligtree.unlift('card', one)
                         card.prompt = was
                         setRewrites((n) => n + 1)
                         void haligtree.saveItem(card.id, { prompt: was })
@@ -941,7 +941,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
             )}
             {/* The answer, its source or context wrong: the card's own page, beside the review so the place is kept. */}
             {canSplit() && (
-              <Button variant="ghost" size="sm" data-edit-card className="-mt-2 self-start text-muted-foreground" onClick={() => (chime('open'), openAside('nugget', card.id))}>
+              <Button variant="ghost" size="sm" data-edit-card className="-mt-2 self-start text-muted-foreground" onClick={() => (chime('open'), openAside('card', card.id))}>
                 Edit this card beside
               </Button>
             )}
@@ -1593,7 +1593,7 @@ function CardSize({ id, answer }: { id: string; answer: string }): React.JSX.Ele
   return (
     <p data-card-size className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-[var(--tt-color-text-orange)]">
       {said}
-      {canSplit() && <Button variant="ghost" size="sm" data-card-size-edit className="-ml-2" onClick={() => (chime('open'), openAside('nugget', id))}>Split it beside</Button>}
+      {canSplit() && <Button variant="ghost" size="sm" data-card-size-edit className="-ml-2" onClick={() => (chime('open'), openAside('card', id))}>Split it beside</Button>}
     </p>
   )
 }

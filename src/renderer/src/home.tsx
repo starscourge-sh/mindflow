@@ -73,14 +73,14 @@ import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
 import { WritingList, WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
-import { askFolder, folders, passagesItem, useCaptureFolderOf, useFolders, usePassages, type FolderKind } from '@/lib/folders'
+import { askFolder, folders, passagesItem, useCaptureFolderOf, useFolders, usePassages } from '@/lib/folders'
 import { writingHolds } from '@/lib/writing-count'
 import { Check, FolderOpen, X } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
 import { FolderPicker } from './components/haligtree/folder-picker'
 import { PutBookPicker } from './components/pdf/put-book'
 import { hoverNote } from './components/haligtree/note-preview'
-import { groups, isFolder, useGroups } from '@/lib/groups'
+import { GEM_LIST, groups, isFolder, useGroups } from '@/lib/groups'
 import { SourcePageView, SourcesView } from './components/haligtree/source-page'
 import { prefetchTag, tagLines } from './components/haligtree/tag-read'
 import { SubtaskPicker } from './components/haligtree/subtask-picker'
@@ -97,7 +97,7 @@ import { TooltipProvider } from './components/ui/tooltip'
 import { MenuPeek } from './components/haligtree/menu-peeks'
 import { useStickiesOut } from './lib/stickies-out'
 import { useReadsIn } from './lib/reads-in'
-import { call, unloaded, unread, useAppearance, useLive, haligtree, type Item, type Pin, type Settings, type Task } from './lib/haligtree'
+import { KEPT_NOTES, call, keptType, unloaded, unread, useAppearance, useLive, haligtree, type AnyKept, type Item, type KeptNote, type KeptWhole, type Pin, type Settings, type Task } from './lib/haligtree'
 import { newBoard } from './lib/boards'
 import { Button } from '@/components/ui/button'
 import { allRecorded, recordAll } from './lib/recordings'
@@ -390,6 +390,9 @@ const stepOf = (type: string, id: string): View =>
   // A Writing or Gems folder: "writing:<group>" or "nugget:<group>", its list opened inside it.
   // One tag's cards studied in Review.
   type === 'study' ? { id: 'review', focus: id }
+  // A card or a deck: its own page (items-view.tsx ItemDetail: its question, history and strength), drawn where Gems'
+  // page draws one opened; the list beside it stays Gems'. There is no page of cards to open it in.
+  : type === 'card' || type === 'deck' ? { id: 'nuggets', focus: id }
   : type === 'folder' ? { id: 'folders', folder: id.slice(id.indexOf(':') + 1) }
   // A project: its own page, under Tasks.
   : type === 'project' ? { id: 'project', folder: id }
@@ -637,7 +640,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         // Gems, or Questions: the same list, of its own kind.
         // Gems is a view of every note marked to remember, wherever it is kept, grouped by kind or in your own groups,
         // never foldered (the owner, 19 Dec: "the gems page is more of a view"). Terms: opened on its Term filter.
-        <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'question'} focus={view.focus} terms={view.id === 'nuggets' && view.tab === TERMS}
+        <ItemsView of={view.id === 'nuggets' ? 'gems' : 'questions'} focus={view.focus} terms={view.id === 'nuggets' && view.tab === TERMS}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
           // note stays open and Back is as it was. Asked for (a press on a folder), it is a step of its own.
           folder={view.id !== 'questions' ? view.folder : undefined} onFolder={(id, reveal) => reveal
@@ -1655,11 +1658,11 @@ export function Home(): React.JSX.Element {
   const palette = useMemo(() => (searching ? calendarPalette((day) => setView({ id: 'calendar', focus: day })) : null), [searching]) // eslint-disable-line react-hooks/exhaustive-deps
   // Named as Writing's and Gems' own lists name them (items-view.tsx): one read shared, and a drop finds what it carries
   // by name to draw it where it lands at once (lib/folders.ts `landsFor`).
-  const gems = useLive(() => haligtree.items('nugget'), [] as Item[], ['nugget'], ['item'], 'items')
+  const gems = useLive(() => haligtree.gems(), [] as KeptNote[], ['gems'], ['item'], KEPT_NOTES)
   // Writing: every note kept there (filed), in a folder or loose; and where each kept note lives.
   const keptNotes = useMemo(() => captures.filter((one) => one.status === 'filed' && !one.archivedAt), [captures])
   const captureHomes = useCaptureFolderOf()
-  const questions = useLive(() => haligtree.items('question'), [] as Item[], [], ['item'])
+  const questions = useLive(() => haligtree.questions(), [] as KeptNote[], ['questions'], ['item'], KEPT_NOTES)
   // A folder in the sidebar counts what its list shows: notes not archived, and in Writing the open questions too.
   // A folder counts what its page lists: pages (or gems) on show, never a question, which lives in Questions.
   const shownIn = (_list: string, notes: { id: string; archivedAt: string | null }[]): Set<string> => new Set(notes.filter((one) => !one.archivedAt).map((one) => one.id))
@@ -1672,7 +1675,7 @@ export function Home(): React.JSX.Element {
   // a gem in it (groups.ts).
   const inFolderRef = useRef<{ id: string; tier: string } | null>(null)
   inFolderRef.current = view.id === 'folders' && view.folder && view.folder !== 'all' && view.folder !== 'unfiled' ? { id: view.folder, tier: 'folder' }
-    : view.id === 'nuggets' && view.folder ? { id: view.folder, tier: 'nugget' } : null
+    : view.id === 'nuggets' && view.folder ? { id: view.folder, tier: 'group' } : null
   const makeNew = (): void => {
     const folder = inFolderRef.current
     if (folder?.tier === 'folder') return addPage(folder.id)
@@ -1709,7 +1712,7 @@ export function Home(): React.JSX.Element {
 
   // The note in front, opened: ⌘K lists it under Recent (lib/open-today.ts).
   useEffect(() => {
-    const type = view.id === 'nuggets' ? 'nugget' : view.id === 'questions' ? 'question' : view.id === 'goals' || view.id === 'taskgoals' ? 'goal' : ['inbox', 'all', 'articles', 'folders'].includes(view.id) ? 'capture' : null
+    const type = view.id === 'goals' || view.id === 'taskgoals' ? 'goal' : ['inbox', 'all', 'articles', 'folders', 'nuggets', 'questions'].includes(view.id) ? 'capture' : null
     // Everything holds tasks too: a task open there is not a note opened.
     if (type && view.focus && !(view.id === 'all' && tasks.some((one) => one.id === view.focus))) touchOpen(type, view.focus)
   }, [view.id, view.focus]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2095,7 +2098,7 @@ export function Home(): React.JSX.Element {
     // A note kept in Writing, opened from anywhere else (⌘K, a link), opens in Writing where it lives: its folder's
     // page, or the top. A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
-    const kept = type === 'nugget' || type === 'capture' ? keptCaptures[id] : undefined
+    const kept = type === 'capture' ? keptCaptures[id] : undefined
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
     // Its standing read from the note itself as well as the lists: a note made a moment ago (Writing's "New note", a page
     // sent from another window) is read before it opens, while the lists, and the lists this was made with when it was
@@ -2127,8 +2130,9 @@ export function Home(): React.JSX.Element {
     // turns no second time), and waits the moment it takes to read its words
     // (lib/early-read.ts), so its page opens on them at once: no wait at all
     // for one read before and unchanged, never the page first and the note after.
-    if (type === 'capture' || type === 'nugget' || type === 'question') pageTurn(false, id)
-    const reading = holdsNotes(stepOf(type, id).id) ? whenRead(type, id) : null
+    if (type === 'capture' || type === 'question') pageTurn(false, id)
+    // A question opens on Questions' page, read whole as that page reads it.
+    const reading = holdsNotes(stepOf(type, id).id) ? whenRead(type === 'question' ? 'kept' : type, id) : null
     if (reading) return void reading.then(go)
     go()
   }
@@ -2283,7 +2287,7 @@ export function Home(): React.JSX.Element {
   /** The note a step has open: where it lives, its name and kind; null for a page with none. */
   // Every note and task by its id, made once a list changes rather than searched on every render: Back and Forward redraw this page.
   const known = useMemo(() => {
-    const all = new Map<string, { capture?: (typeof captures)[number]; item?: (typeof gems)[number]; task?: (typeof tasks)[number] }>()
+    const all = new Map<string, { capture?: (typeof captures)[number]; item?: AnyKept; task?: (typeof tasks)[number] }>()
     for (const task of tasks) all.set(task.id, { task })
     for (const list of [goals, questions, gems]) for (const item of list) all.set(item.id, { item })
     for (const capture of captures) all.set(capture.id, { capture })
@@ -2296,8 +2300,8 @@ export function Home(): React.JSX.Element {
     // A capture made a moment ago (by a link), or a page brought in from the vault, is not in the list yet: its copy
     // read before it opened names it from the first frame, so the tab never says "Inbox" or "Writing" over it while
     // the list catches up.
-    // A gem kept as a study card only (in Review only) is in no list here: read as the page read it, by its own tier.
-    const item = found.item ?? (!found.capture && !task ? (['nugget', 'question'] as const).map((tier) => peekRead<NonNullable<typeof found.item>>(tier, view.focus!)).find(Boolean) : undefined)
+    // A card or a goal opened on a page, or a gem or question its page read before the lists: read as the page read it.
+    const item = found.item ?? (!found.capture && !task ? peekRead<KeptWhole>('kept', view.focus) ?? peekRead<KeptWhole>('goal', view.focus) : undefined)
     const capture = found.capture ?? (!item && !task ? peekRead<CaptureMeta>('capture', view.focus) : undefined)
     // A list of captures (the Inbox) shows only a capture, and the Inbox a task: never
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
@@ -2309,7 +2313,7 @@ export function Home(): React.JSX.Element {
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
       // An empty page is "New note" in its tab, its list and the sidebar alike (DESIGN.md, The Note Name Rule; R1, 13 Dec).
-      return { type: item.tier, id: item.id, name: { title: item.title || 'New note', icon: signOf(item.tier, kind?.id, item.id), tint: kind?.tint, private: !!item.private, kind: kind?.label ?? 'Note' } }
+      return { type: keptType(item), id: item.id, name: { title: item.title || 'New note', icon: signOf(keptType(item), kind?.id, item.id), tint: kind?.tint, private: !!item.private, kind: kind?.label ?? 'Note' } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }
@@ -2319,7 +2323,7 @@ export function Home(): React.JSX.Element {
   const paneName = (view: View): PaneName => noteIn(view)?.name ?? (labelOf(view) ? { title: labelOf(view) || APP_NAME, ...pageLook(view) } : { title: 'Home', ...pageLook({ id: 'home' }) })
   // A step named for what was on show there, for swipe back's list: the note open in it, else the place and its folder ("Writing › YouTube").
   const writingFolders = useGroups('writing')
-  const gemFolders = useGroups('nugget')
+  const gemFolders = useGroups(GEM_LIST)
   const swipeName = (view: View): PaneName => {
     const name = paneName(view)
     const folder = view.folder && !noteIn(view) ? [...writingFolders, ...gemFolders].find((one) => one.id === view.folder)?.name : undefined
@@ -2329,8 +2333,8 @@ export function Home(): React.JSX.Element {
   }
   // --- the sidebar follows the open tab of the pane in front: one light, wherever that thing lives
   const noteNow = noteIn(view)
-  // Which list the note in front is of: a note kept in Writing is Writing's, a gem Gems'.
-  const noteList = noteNow?.type === 'capture' && known.get(noteNow.id)?.capture?.status === 'filed' ? 'writing' : noteNow?.type === 'nugget' ? 'nugget' : null
+  // Which list the note in front is of: one open on Gems' page is Gems', a note kept in Writing Writing's.
+  const noteList = noteNow?.type === 'capture' && view.id === 'nuggets' ? GEM_LIST : noteNow?.type === 'capture' && known.get(noteNow.id)?.capture?.status === 'filed' ? 'writing' : null
   /** The folder a note lives in, whichever way it was opened: a group inside a folder counts as that folder. */
   const homeFolder = (() => {
     if (!noteNow || !noteList) return null
@@ -2888,7 +2892,7 @@ export function Home(): React.JSX.Element {
                 void navigator.clipboard.writeText(`${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ''}`).then(() => (chime('copy'), toast(`Link to page ${page} copied: paste it in any note`)), () => refuse('Could not copy the link'))
               } }
             })()] : []),
-            ...(noteNow && ['capture', 'nugget', 'question'].includes(noteNow.type) ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: noteNow.type as FolderKind, id: noteNow.id }]) }] : []),
+            ...(noteNow?.type === 'capture' ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: 'capture', id: noteNow.id }]) }] : []),
             { label: 'New folder', hint: 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null) },
             // Projects: the open task moved to one, a new one, every one. Tasks live in projects, never in folders.
             ...(noteNow?.type === 'task' ? [{ label: 'Move to project…', hint: 'The open task, into a project you pick or make', keys: '⇧⌘M', cue: null, run: () => askProject([noteNow.id]) }] : []),
@@ -3201,7 +3205,7 @@ export function Home(): React.JSX.Element {
                             as a tree, then only the pages in no folder, by date. A page in a folder lives in it, never in the list
                             with its folder named (the owner, 16 Dec: "where are the folders?"). */}
                         {/* On Gems, Gems' own list: every gem, by kind or in your groups, never in folders (kept things, 19 Dec). */}
-                        <ItemsView key={list} tier="nugget" sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: [] }}
+                        <ItemsView key={list} of="gems" sidebar={{ onOpen: (type, id) => open(type, id), lit: noteNow?.id, room: [] }}
                           menu={<Act group="go" icon={ListTree} label="View as a tree" tip="Gems' groups as a file tree" onSelect={() => setWritingView('tree')} />} />
                       </PaneContext.Provider>
                     ) : tree}

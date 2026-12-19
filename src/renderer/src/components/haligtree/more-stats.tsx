@@ -90,7 +90,7 @@ export function ForgottenSection(): React.JSX.Element | null {
         <ul data-missed className="flex flex-col">
           {stats.missed.map((one) => (
             <li key={one.id}>
-              <button type="button" onClick={() => (chime('open'), window.api.openInHome('nugget', one.id))} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
+              <button type="button" onClick={() => (chime('open'), window.api.openInHome('card', one.id))} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
                 <span className="max-w-full truncate text-foreground">{one.name}</span>
                 <span className="text-meta text-muted-foreground">forgotten {num(one.lapses)} times after you had learnt it</span>
               </button>

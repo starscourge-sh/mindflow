@@ -1774,7 +1774,7 @@ function DailyCopies(): React.JSX.Element {
     void haligtree.snapshotBring(open, row.table, row.id).then((made) => {
       if (!made) return refuse('That note could not be brought back')
       chime('done')
-      toast('Brought back into this book', () => void haligtree.snapshotUnbring(row.table, made.id))
+      toast('Brought back into this book', () => void haligtree.snapshotUnbring(made.table, made.id))
     })
   }
   return (

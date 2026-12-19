@@ -37,7 +37,7 @@ import { listDirection } from "@/lib/menu-keys"
 import { fitToWidth } from "@/lib/table"
 import { SpellingRows, type Misspelling } from "./spelling"
 import { BLOCK_TYPES, LIST_ITEMS, nameBlock } from "@/extensions/block-ids"
-import { haligtree } from "@/lib/haligtree"
+import { haligtree, isNote } from "@/lib/haligtree"
 import { scrollerOf } from "@/lib/note-place"
 import { lineUnderMenu } from "@/extensions/meeting"
 import { isWebPage, openArticle } from "@/components/pdf/web-reader"
@@ -495,7 +495,7 @@ export function BlockMenu({
     const [, type, id] = lineOf
     const note = type === "capture"
       ? await window.api.captures.get(id).then((one) => one && { link: id, title: one.label || one.title || "New note" })
-      : await haligtree.item(id).then((one) => one && { link: `${one.tier}:${id}`, title: one.title || "New note" })
+      : await haligtree.item(id).then((one) => one && { link: isNote(one) ? id : `${one.tier}:${id}`, title: one.title || "New note" })
     if (!block || !note) return said("Could not copy it", false)
     const text = `${embed ? "!" : ""}[[@${note.link}#^${block}|${note.title.replace(/[[\]|\n]+/g, " ").trim().slice(0, 80)}]]`
     await navigator.clipboard.writeText(text).then(

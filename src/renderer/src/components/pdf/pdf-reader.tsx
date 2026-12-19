@@ -663,9 +663,9 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     setCardsHere(count)
     // One sound, and Undo takes the card back, as every other card notice does (note-questions.tsx): a cue played
     // beside `said` made two, with no Undo. Made in a walk through the marked passages, it is said once at the walk's end.
-    const undo = (): void => void haligtree.unlift("nugget", id).then((gone) => gone && setCardsHere((now) => Math.max(0, now - 1)))
+    const undo = (): void => void haligtree.unlift("card", id).then((gone) => gone && setCardsHere((now) => Math.max(0, now - 1)))
     if (quiet) chime("saved")
-    else said(count > 15 ? `Card made: ${num(count)} from this source. Most people keep 10 to 15 from an hour; the best ones are enough` : `Card made: ${num(count)} from this source`, true, { type: "nugget", id, title: named }, { cue: "saved", undo })
+    else said(count > 15 ? `Card made: ${num(count)} from this source. Most people keep 10 to 15 from an hour; the best ones are enough` : `Card made: ${num(count)} from this source`, true, { type: "card", id, title: named }, { cue: "saved", undo })
     return id
   }
   /** A line kept as a gem with the book and page under it, linked back, as a snip is kept (keepSnip). */

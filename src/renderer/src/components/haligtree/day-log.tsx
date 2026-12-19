@@ -7,7 +7,7 @@ import { notes, type Day, type DayEntry } from '@/lib/notes'
 import { itemName } from '@/lib/tasks'
 import { Tags } from './ui'
 import { TIME_COLUMN, clock } from '@/lib/clock'
-import { Brain, CheckCircle2, Gem, Inbox, ListTodo } from '@/components/ui/icons'
+import { Brain, CheckCircle2, Inbox, ListTodo } from '@/components/ui/icons'
 import { CalendarClock } from 'lucide-react'
 import { num } from '../../../../main/dates'
 import { DOT_IN_MARGIN, SessionDot, TaskSpent, useTaskTime } from './task-time'
@@ -83,7 +83,7 @@ export function DayLog({ day, given, only, onOpen, lengths, title = 'The day, ho
         <ol className="flex flex-col">
           {rows.map((row) => {
             const kind = row.type === 'capture' ? CAPTURE_TYPES.find((type) => type.id === row.kind) : undefined
-            const Icon = row.what === 'captured' && kind ? kind.icon : row.type === 'nugget' && row.what === 'studied' ? Gem : SAID[row.what].icon
+            const Icon = row.what === 'captured' && kind ? kind.icon : SAID[row.what].icon
             const name = itemName(row.type, row.title)
             const timed = row.at && !(row.what === 'dated' && row.allDay)
             return (

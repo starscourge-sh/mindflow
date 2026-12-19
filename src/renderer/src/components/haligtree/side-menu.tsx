@@ -1,7 +1,7 @@
 import { chime } from '@/lib/sound'
-import { CAPTURES, landing, liveAll, useLive, haligtree, type Item, type Landing, type Pin, type Task } from '@/lib/haligtree'
+import { CAPTURES, landing, liveAll, useLive, haligtree, type Landing, type Pin, type Task } from '@/lib/haligtree'
 import { type CaptureMeta } from '../capture-list'
-import { kindOfKept, noteMenu, placeLines, useKept } from './inside-folders'
+import { listOfKept, noteMenu, placeLines, useKept } from './inside-folders'
 import { taskMenu, type TaskNow } from './tasks-view'
 import { copyLinkItem, type RowItem } from './row-menu'
 import { pin, quietly, renameHere } from './ui'
@@ -29,13 +29,14 @@ export function useFullMenu(): (type: string, id: string, open: () => void, show
     const book = type === 'pdf' ? library.find((one) => one.src === id.split('|')[0]) : undefined
     // "Book details" goes to the Books page; `shown` lets a caller that floats over the page (search) put itself away.
     if (book) return bookMenu(book, shown ? { details: () => (chime('open'), shown(), showBook(book.src)) } : undefined)
-    const note = ['capture', 'nugget', 'question'].includes(type) ? byId.get(id) : undefined
-    return note ? noteMenu([note], { open, shown: inView.has(id), keep: placeLines([{ type: kindOfKept(note), id }], homes, folders) }) : null
+    // A gem and a question are notes ('question' names the Questions page a question opens on).
+    const note = type === 'capture' || type === 'question' ? byId.get(id) : undefined
+    return note ? noteMenu([note], { open, shown: inView.has(id), keep: placeLines([{ type: 'capture', id, list: listOfKept(note) }], homes, folders) }) : null
   }
 }
 
-/** Pinned or a note's table, for pinning one from here. */
-const tableOf = (type: string): 'captures' | 'nuggets' => (type === 'capture' ? 'captures' : 'nuggets')
+/** Pinned or a note's table, for pinning one from here: a note (a gem and a question too) in captures, a card or goal in nuggets. */
+const tableOf = (type: string): 'captures' | 'nuggets' => (type === 'capture' || type === 'question' ? 'captures' : 'nuggets')
 
 /**
  * What a right click on a note offers, the same under Pinned and in every list
@@ -61,10 +62,9 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
     'separator',
     waiting && kind === 'todo' && { label: 'Mark it done', run: () => void exit(id, 'resolved') },
     waiting && kind !== 'todo' && { label: 'Make it a task', run: () => void makeTask({ capture: id }) },
-    // A gem (or a question) is named by its first line (items-view.tsx onChange), and its page's own menu (gemMenu) has
-    // no "Rename…": renamed here, its tab said the new name while its page still began with the old line (R2, 13 Dec).
-    // Its name changes where it is written. Writing has a title of its own, and keeps it.
-    !capture && type !== 'nugget' && {
+    // A note (a gem and a question too) is renamed on its page, where its name is written: renamed here, its tab said
+    // the new name while its page still began with the old line (R2, 13 Dec). A card or a goal is renamed here.
+    !capture && type !== 'question' && {
       label: 'Rename…',
       // Renamed where its name is, in the row right-clicked.
       run: () => void renameHere(title, 'New name').then((name) => {
@@ -105,9 +105,7 @@ export async function pinFromSide(type: string, id: string): Promise<boolean> {
   // A note from the captures' list (capture-list.tsx `useCaptures`), which shows its pin too.
   const at = new Date().toISOString()
   const note = type === 'capture' ? liveAll<CaptureMeta[]>(CAPTURES).flat().find((one) => one?.id === id) : undefined
-  const known = type === 'capture' ? undefined : liveAll<Item[]>('items').flat().find((one) => one?.id === id)
-  const pin: Pin | null = note ? { id, type: 'capture', kind: note.kind, title: note.label, pinnedAt: at, private: note.private }
-    : known ? { id, type: known.tier as Pin['type'], kind: known.kind, title: known.title, pinnedAt: at, private: known.private } : null
+  const pin: Pin | null = note ? { id, type: 'capture', kind: note.kind, title: note.label, pinnedAt: at, private: note.private } : null
   const lands: Landing[] = pin ? [[haligtree.pins, (list: Pin[]) => (list.some((one) => one.id === id) ? list : [pin, ...list])]] : []
   if (note && !note.pinnedAt) lands.push([CAPTURES, (list: CaptureMeta[]) => list.map((one) => (one.id === id && !one.pinnedAt ? { ...one, pinnedAt: at } : one))])
   await landing(lands, () => haligtree.pin(tableOf(type), id, true))

@@ -22,7 +22,7 @@ import { reviewsADay } from './review-cost'
 import { StrategyMode, createEmptyCard, default_w, forgetting_curve, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs'
 
 import { rollOver } from './held'
-import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, noteTable, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
+import { LABEL, LIST, atomically, bookStamp, changed, database, keepTaskNotes, keptNote, movedOn, owedNoMore, quietly, rememberedNote, saveNote, whenAnyChanged, type Change } from './captures'
 import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
@@ -2017,9 +2017,8 @@ export function registerHaligtree(): void {
   // spelt right. One session serves every window, so it is set once.
   spelling()
   handle('spelling:languages', () => ({ all: session.defaultSession.availableSpellCheckerLanguages, on: spellingLanguages() }))
-  // The table a window names is only a guess for a note: a gem or a question is a note now (kept things), found where it lives.
-  handle('private', (given: 'captures' | 'nuggets' | 'tasks', id: string, on: boolean) => {
-    const table = given === 'tasks' ? 'tasks' : noteTable(id) ?? given
+  // A note (a gem and a question too) in captures, a card or goal in nuggets, a task in tasks: as the window says.
+  handle('private', (table: 'captures' | 'nuggets' | 'tasks', id: string, on: boolean) => {
     const result = db.prepare(`update ${table === 'nuggets' ? 'nuggets' : table === 'tasks' ? 'tasks' : 'captures'} set private = ? where id = ?`).run(on ? 1 : 0, id)
     // A task (privateFrom): its lists read again; it has no backup copy and no one row to tell.
     if (table === 'tasks') return write(result)
@@ -2079,7 +2078,7 @@ export function registerHaligtree(): void {
     return file && which ? snapshotText(file, which, String(id ?? '')) : null
   })
   /** One note from a copy, written into the open book as its own note. The open book is left as it was apart from that one note. */
-  handle('snapshots:bring', (day: unknown, table: unknown, id: unknown): { id: string } | null => {
+  handle('snapshots:bring', (day: unknown, table: unknown, id: unknown): { id: string; table: 'captures' | 'nuggets' } | null => {
     const file = copyFileOf(day)
     const which = table === 'nuggets' ? 'nuggets' : table === 'captures' ? 'captures' : null
     if (!file || !which) return null
@@ -2091,7 +2090,7 @@ export function registerHaligtree(): void {
       const back = rememberedNote({ title: String(row.title ?? ''), kind: row.tier === 'question' ? 'question' : String(row.kind ?? 'note'), body: readKept(row.body as string | null),
         attribution: (row.attribution as string | null) ?? null, medium: (row.medium as string | null) ?? null, private: !!row.private, remember: row.tier !== 'question' })
       changed()
-      return { id: back.id }
+      return { id: back.id, table: 'captures' }
     }
     const live = (db.prepare(`pragma table_info(${which})`).all() as { name: string }[]).map((col) => col.name)
     const cols = live.filter((name) => name !== 'id' && name !== 'number' && name in row)
@@ -2111,10 +2110,11 @@ export function registerHaligtree(): void {
       return null
     }
     changed()
-    return { id: newId }
+    return { id: newId, table: which }
   })
+  // Undo of a bring: `table` is the one the bring said it went into (an old gem comes back as a note).
   handle('snapshots:unbring', (table: unknown, id: unknown) => {
-    const which = table === 'nuggets' || table === 'captures' ? noteTable(String(id ?? '')) : null
+    const which = table === 'nuggets' || table === 'captures' ? table : null
     if (!which) return false
     database().prepare(`delete from ${which} where id = ?`).run(String(id ?? ''))
     changed()
@@ -2554,7 +2554,7 @@ export function registerHaligtree(): void {
     // A third of the time, a note-to-self on rotation: the one that has gone
     // longest unseen, unconditionally. Otherwise a weighted random encounter.
     const pushed = Math.random() < 1 / 3
-      ? (db.prepare(`select id, id as captureId, kind, 'nugget' as tier, title, body from captures where ${GEM_NOTE} and mode = 'pushed' and kind != 'question' and archived_at is null and coalesce(surfaced_at, '') < ? and private = 0
+      ? (db.prepare(`select id, id as captureId, kind, title, body from captures where ${GEM_NOTE} and mode = 'pushed' and kind != 'question' and archived_at is null and coalesce(surfaced_at, '') < ? and private = 0
           order by coalesce(surfaced_at, '') limit 1`).get(ago(3)) as Record<string, string> | undefined)
       : undefined
     // Half the time, or always while there are few gems, an old capture
@@ -2582,7 +2582,7 @@ export function registerHaligtree(): void {
     const keptKind = keptKinds[Math.floor(Math.random() * keptKinds.length)]
     const hint = pushed ?? old ?? (keptKind === undefined ? undefined : db
       .prepare(
-        `select id, id as captureId, kind, 'nugget' as tier, title, body ${kept} and kind is ?
+        `select id, id as captureId, kind, title, body ${kept} and kind is ?
          order by (julianday('now') - julianday(coalesce(surfaced_at, '2000-01-01'))) * surfacing_weight * (abs(random()) % 1000) desc
          limit 1`
       )
@@ -2594,7 +2594,8 @@ export function registerHaligtree(): void {
     if (!old) quietly(() => db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), hint.id))
     // A capture's id goes in the same column: either way, what was shown.
     const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(hint.id, now()))
-    return { ...body(hint), event: Number(lastInsertRowid) }
+    // Both are notes, so the card is told which it is: a gem (pushed, or drawn from the gems), or a note still in the Inbox.
+    return { ...body(hint), gem: !old, event: Number(lastInsertRowid) }
   })
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
@@ -2633,43 +2634,48 @@ export function registerHaligtree(): void {
     (select count(*) from review_log where item_id = nuggets.id and grade = 1 and first = 0) as lapses, attribution, medium, context, mode, superseded_by as supersededBy, archived_at as archivedAt, revisions, why,
     closed_at as closedAt, closed_how as closedHow, case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = nuggets.id) as clues,
     goal_at as goalAt, goal_from as goalFrom, goal_beacon as beacon, goal_color as goalColor, case when tier = 'goal' then ${goalTouched('nuggets.id')} else (select max(created_at) from glosses where item_id = nuggets.id) end as lastLog, line_of as lineOf, starred_at as starredAt, fields, unsorted,
+    coalesce((select remembered_at is not null from captures where captures.id = nuggets.capture_id), 0) as gem,
     coalesce(nullif(page_url, ''), (select page_url from captures where captures.id = nuggets.capture_id)) as pageUrl, case when nullif(page_url, '') is not null then page_name else (select window_title from captures where captures.id = nuggets.capture_id and page_url is not null) end as pageName`
-  /** A gem or a question, a note, in the shape of a row of `nuggets` (ITEM): its card's prompt and due day where it is asked. */
+  /** A kept note's card, where it is asked: its prompt, due day and the rest (a card made from the note, not a line in it). */
   const CARD_OF = (column: string): string => `(select ${column} from nuggets k where k.tier = 'card' and k.capture_id = captures.id and k.line_of is null order by k.created_at limit 1)`
-  const GEM_ITEM = `id, case when kind = 'question' then 'question' else 'nugget' end as tier, kind, ${LABEL} as title, null as line, ${CARD_OF('prompt')} as prompt,
+  /**
+   * A gem or a question as Gems and Questions list it: a note (kept things, 19 Dec), opened and sent as one (`type`
+   * 'capture'), a gem by its mark (`rememberedAt`), a question by its kind. With its card's prompt and due day where it
+   * is asked, and a term's state and meaning (book-words.ts).
+   */
+  const KEPT_ROW = `id, 'capture' as type, kind, ${LABEL} as title, ${CARD_OF('prompt')} as prompt,
     private, pinned_at as pinnedAt, ${CARD_OF('due_at')} as dueAt, coalesce(${CARD_OF('suspended')}, 0) as suspended, ${CARD_OF('state')} is not null as reviewed,
     coalesce(remembered_at, captured_at) as createdAt, coalesce(edited_at, captured_at) as updatedAt, origin_id as captureId, remind_at as remindAt,
     coalesce((select count(*) from review_log where item_id = ${CARD_OF('id')} and grade = 1 and first = 0), 0) as lapses, attribution, medium, context, mode,
     superseded_by as supersededBy, archived_at as archivedAt, revisions, why, closed_at as closedAt, closed_how as closedHow,
     case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = captures.id) as clues,
-    null as goalAt, null as goalFrom, null as beacon, null as goalColor, (select max(created_at) from glosses where item_id = captures.id) as lastLog, null as lineOf,
-    starred_at as starredAt, fields, status = 'open' as unsorted, page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt, named, status,
+    (select max(created_at) from glosses where item_id = captures.id) as lastLog, starred_at as starredAt, fields, status = 'open' as unsorted,
+    page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt, named, status,
     ${LOOKUP} as lookup, ${MEANING} as meaning`
-  // A question's row says its answer (`answer`, kept on it as it was answered) and when it may come back to you: a
-  // fortnight after it last did (question:back), or any day if it never has.
-  // One kind's list, kept until anything at all is written (a page asks for goals, questions and pages three or four
-  // times as it draws; each ask read the whole table past every note's words: 60 to 116 ms of main on a big book).
-  const itemsKept = new Map<string, { changes: number; rows: unknown }>()
-  handle('items', (tier: string) => {
+  // One list, kept until anything at all is written (a page asks for goals, questions and gems three or four times as
+  // it draws; each ask read the whole table past every note's words: 60 to 116 ms of main on a big book).
+  const listsKept = new Map<string, { changes: number; rows: unknown }>()
+  const keptList = (name: string, read: () => unknown): unknown => {
     const changes = (db.prepare('select total_changes() as n').get() as { n: number }).n
-    const kept = itemsKept.get(tier)
+    const kept = listsKept.get(name)
     if (kept?.changes === changes) return kept.rows
-    const rows = listItems(tier)
-    itemsKept.set(tier, { changes, rows })
+    const rows = read()
+    listsKept.set(name, { changes, rows })
     return rows
-  })
-  // Gems and questions are notes (kept things, 19 Dec): a gem a note marked to remember, a question a note of the kind
-  // 'question'. Listed as the rows Gems and Questions have always read (GEM_ITEM), until those pages read notes.
-  const listItems = (tier: string): unknown => {
-    if (tier === 'nugget') return db.prepare(`select ${GEM_ITEM} from captures where ${GEM_NOTE} order by remembered_at desc`).all()
-    if (tier === 'question') {
-      const rows = db.prepare(`select ${GEM_ITEM}, body from captures where ${QUESTION_NOTE} order by captured_at desc`).all() as { id: string; body: string | null; clues: number }[]
-      const back = new Map((db.prepare("select nugget_id as id, max(shown_at) as at from hint_events where nugget_id in (select id from captures where kind = 'question') group by nugget_id").all() as { id: string; at: string }[]).map((one) => [one.id, one.at]))
-      // Its clues are the notes its words link to, and any it kept before its clues were its words.
-      return rows.map(({ body, ...row }) => ({ ...row, clues: mentionsIn(body).size + (row.clues ?? 0), backAt: back.get(row.id) ?? null }))
-    }
-    return db.prepare(`select ${ITEM} from nuggets where tier = ? and binned_at is null order by created_at desc`).all(tier)
   }
+  // Goals, cards and decks: rows of their own (nuggets).
+  handle('items', (tier: string) =>
+    keptList(`items:${tier}`, () => (['goal', 'card', 'deck'].includes(tier) ? db.prepare(`select ${ITEM} from nuggets where tier = ? and binned_at is null order by created_at desc`).all(tier) : [])))
+  // Gems: the notes marked to remember, newest mark first.
+  handle('gems', () => keptList('gems', () => db.prepare(`select ${KEPT_ROW} from captures where ${GEM_NOTE} order by remembered_at desc`).all()))
+  // Questions: the notes of the kind 'question'. A question's row says its answer (`answer`, kept on it as it was
+  // answered) and when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.
+  handle('questions', () => keptList('questions', () => {
+    const rows = db.prepare(`select ${KEPT_ROW}, body from captures where ${QUESTION_NOTE} order by captured_at desc`).all() as { id: string; body: string | null; clues: number }[]
+    const back = new Map((db.prepare("select nugget_id as id, max(shown_at) as at from hint_events where nugget_id in (select id from captures where kind = 'question') group by nugget_id").all() as { id: string; at: string }[]).map((one) => [one.id, one.at]))
+    // Its clues are the notes its words link to, and any it kept before its clues were its words.
+    return rows.map(({ body, ...row }) => ({ ...row, clues: mentionsIn(body).size + (row.clues ?? 0), backAt: back.get(row.id) ?? null }))
+  }))
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
   // The week as Wrapped reads it, Monday to now (dates.ts weekStart), so its card and its wrap count the same days.
@@ -3017,8 +3023,8 @@ export function registerHaligtree(): void {
     if (suspended !== undefined) db.prepare("update nuggets set suspended = ? where tier = 'card' and capture_id = ? and line_of is null").run(suspended ? 1 : 0, id)
   }
   handle('item', (id: string) => {
-    // A gem or a question is a note (kept things, 19 Dec): read as the row it always was, with its words and thoughts.
-    const note = db.prepare(`select ${GEM_ITEM}, title as own, body, origins, case when status = 'discarded' then exited_at end as binnedAt from captures where id = ? and (${GEM_NOTE.replace(" and status != 'discarded'", '')} or kind = 'question')`).get(id) as Record<string, unknown> | undefined
+    // A gem or a question is a note (kept things, 19 Dec): read as one (type 'capture'), with its words and thoughts.
+    const note = db.prepare(`select ${KEPT_ROW}, title as own, body, origins, case when status = 'discarded' then exited_at end as binnedAt from captures where id = ? and (${GEM_NOTE.replace(" and status != 'discarded'", '')} or kind = 'question')`).get(id) as Record<string, unknown> | undefined
     // Its own title, not the name lists give it: an untitled one's title box stays empty rather than showing its
     // first line as if it were set.
     // Whether it is in the Bin too: a sticky of it says so and comes down (sticky-note.tsx).
@@ -3170,11 +3176,11 @@ export function registerHaligtree(): void {
     return write(id)
   })
   // A gem or a study card, one click either way and nothing lost: 'card' is in Review only (out of Gems, the Feed,
-  // Home and hints); 'nugget' is a gem again. On a note (kept things), 'card' takes its mark off and asks it as a card
-  // made from it, 'nugget' marks it again; a card made while reading (no note) is a gem by being kept as a passage.
+  // Home and hints); 'gem' is a gem again. On a note (kept things), 'card' takes its mark off and asks it as a card
+  // made from it, 'gem' marks it again; a card made while reading (no note) is a gem by being kept as a passage.
   // Says what it was, for Undo. A card a note's own "question :: answer" line keeps is left alone: the note owns it.
   handle('item:tier', (id: string, tier: unknown) => {
-    if (tier !== 'card' && tier !== 'nugget') return write(null)
+    if (tier !== 'card' && tier !== 'gem') return write(null)
     // Given a card or a note: a card's own note is the one marked (a gem is a note marked to remember, kept things).
     const card = db.prepare("select id, title, body, private, line_of as line, capture_id as note from nuggets where id = ? and tier = 'card'").get(id) as
       { id: string; title: string | null; body: string | null; private: number; line: string | null; note: string | null } | undefined
@@ -3191,8 +3197,8 @@ export function registerHaligtree(): void {
       return write('card', { kind: 'capture', id: made.id })
     }
     if (!note) return write(null)
-    const was = note.marked ? 'nugget' : 'card'
-    if (tier === 'nugget') db.prepare("update captures set remembered_at = coalesce(remembered_at, ?), mode = coalesce(mode, 'encounter') where id = ?").run(now(), note.id)
+    const was = note.marked ? 'gem' : 'card'
+    if (tier === 'gem') db.prepare("update captures set remembered_at = coalesce(remembered_at, ?), mode = coalesce(mode, 'encounter') where id = ?").run(now(), note.id)
     else if (card && note.origins === JSON.stringify([card.id]) && !note.edited) {
       // Its Undo: the note made from the card a moment ago, never written in since, goes, and the card is as it was.
       db.prepare('update nuggets set capture_id = null, origins = null where id = ?').run(card.id)
@@ -3207,7 +3213,7 @@ export function registerHaligtree(): void {
   })
   // Taken back straight after: words lifted out of a note as a capture or a passage (Undo on its toast). Called only
   // with what that lift just made; a passage must still be only a passage to go.
-  handle('lifted:undo', (type: 'capture' | 'nugget', id: string) => {
+  handle('lifted:undo', (type: 'capture' | 'card', id: string) => {
     const passage = db.prepare("select origin_id from captures where id = ? and kind = 'passage'").get(id) as { origin_id: string | null } | undefined
     if (type === 'capture' && !passage) db.prepare('delete from captures where id = ?').run(id)
     // A passage goes as a note deleted for good does, the mark it put on a PDF with it (before-bin.ts).
@@ -3271,8 +3277,6 @@ export function registerHaligtree(): void {
    */
   handle('notes:join', (keep: Side, other: Side, given?: Partial<Record<'keep' | 'other', { doc: Doc; from: string }>>) => {
     const tables = ['captures', 'nuggets']
-    // A gem or a question is a note now (kept things): a window that still names it as a gem finds it where it lives.
-    for (const side of [keep, other]) if (side?.id) side.table = noteTable(side.id) ?? side.table
     if (!tables.includes(keep?.table) || !tables.includes(other?.table) || (keep.table === other.table && keep.id === other.id)) return { why: 'same' }
     const rowOf = (side: Side): Record<string, unknown> | undefined => db.prepare(`select * from ${side.table} where id = ?`).get(side.id) as Record<string, unknown> | undefined
     const a = rowOf(keep)
@@ -3357,8 +3361,8 @@ export function registerHaligtree(): void {
     changed(changeOf(other))
     for (const one of linking) changed(changeOf({ table: one.table, id: one.id }))
     // Its words put in whole: an editor showing it opens it again from here. Unchanged, only what the list shows.
-    // Where to show it: the divider's name when one was put in, and how the note kept opens (its tier, or a capture).
-    const opens = keep.table === 'captures' ? 'capture' : (['question', 'goal'].includes(String(a.tier)) ? String(a.tier) : 'nugget')
+    // Where to show it: the divider's name when one was put in, and how the note kept opens (a note as one, else its tier).
+    const opens = keep.table === 'captures' ? 'capture' : String(a.tier)
     return write({ token: joinsMade, added, links, mark: grew && added ? mark : null, opens }, changeOf(keep, grew))
   })
   /** A block's words, all of them, to tell whether a note already holds it. */
@@ -4953,7 +4957,7 @@ export function registerHaligtree(): void {
     const today = dayKey()
     const lastYear = `${year - 1}${today.slice(4)}`
     // Never a private one, nor an importer's placeholder still to be written (`unfinished`), and in quiet hours nothing you have not dealt with.
-    const from = `select id, id as captureId, kind, ${LABEL} as title, body, captured_at as at, attribution, surfacing_weight as weight from captures
+    const from = `select id, id as captureId, kind, ${LABEL} as title, body, captured_at as at, attribution, surfacing_weight as weight, remembered_at is not null as gem from captures
       where status != 'discarded' and archived_at is null and private = 0 and not unfinished(body) and not exists (select 1 from nuggets where capture_id = captures.id and private = 1) ${held ? "and status != 'open'" : ''} and id not in (select nugget_id from hint_events where shown_at >= ?)`
     // Weighted by your thumbs: down makes a memory come up less, up more.
     const pick = <T,>(rows: T[]): T | undefined => {
@@ -4988,7 +4992,7 @@ export function registerHaligtree(): void {
       if (!found) continue
       delete found.weight
       const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(String(found.id), now()))
-      return { ...body(found), event: Number(lastInsertRowid) }
+      return { ...body(found), gem: !!found.gem, event: Number(lastInsertRowid) }
     }
     return null
   })
@@ -5817,8 +5821,8 @@ export function registerHaligtree(): void {
       .all()
   })
   // A reminder is a pin with a date: when it comes round, it pins itself.
-  handle('remind', (given: 'captures' | 'nuggets', id: string, at: string | null) =>
-    write(db.prepare(`update ${(noteTable(id) ?? given) === 'nuggets' ? 'nuggets' : 'captures'} set remind_at = ? where id = ?`).run(at, id))
+  handle('remind', (table: 'captures' | 'nuggets', id: string, at: string | null) =>
+    write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set remind_at = ? where id = ?`).run(at, id))
   )
   // Every reminder now due, brought about: on the minute, as a person comes back to a window, and as the Inbox opens, so
   // one that came due while the app sat in the background is there when they look, not up to a minute after.
@@ -5836,8 +5840,7 @@ export function registerHaligtree(): void {
   app.on('browser-window-focus', () => void remindersDue())
   handle('reminders:due', remindersDue)
   // No cap: the sidebar lists every pin, and quick capture keeps to the top three.
-  handle('pin', (given: 'captures' | 'nuggets', id: string, on: boolean) => {
-    const table = noteTable(id) ?? given
+  handle('pin', (table: 'captures' | 'nuggets', id: string, on: boolean) => {
     // Which note it was (as 'private' above): one row read again, not the whole book.
     write(db.prepare(`update ${table === 'nuggets' ? 'nuggets' : 'captures'} set pinned_at = ? where id = ?`).run(on ? now() : null, id), { kind: table === 'nuggets' ? 'item' : 'capture', id })
     return true

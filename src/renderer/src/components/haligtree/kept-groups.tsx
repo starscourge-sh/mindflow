@@ -1144,11 +1144,11 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
       <ContextMenuItem onSelect={later(onRename)}>Rename…</ContextMenuItem>
       <ContextMenuItem onSelect={later(onIcon)}>Change icon…</ContextMenuItem>
       {/* A group is not a place: what it holds is kept in a folder of Folders, the group staying as it is (folders.ts). */}
-      <ContextMenuItem data-group-kind onSelect={() => askFolder(members.map((id) => ({ type: 'nugget' as const, id })))}>
+      {noun !== 'goal' && <ContextMenuItem data-group-kind onSelect={() => askFolder(members.map((id) => ({ type: 'capture' as const, id })))}>
         <Hinted label={`Keep its ${noun}s in folder…`} hint="The group stays as it is" />
-      </ContextMenuItem>
+      </ContextMenuItem>}
       <ContextMenuSeparator />
-      <ContextMenuItem onSelect={() => void archive('nuggets', members, true)}>Archive {word}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => void archive(noun === 'goal' ? 'nuggets' : 'captures', members, true)}>Archive {word}</ContextMenuItem>
       {/* Deleting a folder or group takes what is in it to the Bin, as Finder
           and Notion do; keeping the notes is the other choice. Drawn as the
           sidebar's folder menu draws them: a hint under each, the delete last, in red. */}

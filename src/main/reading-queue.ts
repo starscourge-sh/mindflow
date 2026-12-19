@@ -14,7 +14,8 @@ import { SANDBOX } from './sandbox'
 export type QueueRow = {
   /** The queue's own id for this entry. */
   id: string
-  type: 'capture' | 'nugget' | 'question' | 'goal'
+  /** A note (gems and questions are notes); else a card, deck or goal, by its tier. */
+  type: 'capture' | 'card' | 'deck' | 'goal'
   itemId: string
   title: string
   kind: string
@@ -25,6 +26,8 @@ export type QueueRow = {
   url: string | null
   /** Only a link, with nothing of yours written under it: it opens in the browser. */
   bare: boolean
+  /** A note marked to remember: drawn with the gem. */
+  gem?: boolean
 }
 
 type Node = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Node[]; marks?: { type?: string; attrs?: Record<string, unknown> }[] }
@@ -74,7 +77,7 @@ export function registerReadingQueue(): void {
   // A queue that is not a list of notes changes no list of notes: only the queue's own views read again.
   const told = (): void => changed()
 
-  /** What a note is, found by its id alone: a capture, or a gem of some tier. */
+  /** What a thing is, found by its id alone: a note, or a card, deck or goal by its tier. */
   const typeOf = (id: string): QueueRow['type'] | null => {
     if (db.prepare('select 1 from captures where id = ?').get(id)) return 'capture'
     const row = db.prepare('select tier from nuggets where id = ?').get(id) as { tier: string } | undefined
@@ -84,17 +87,17 @@ export function registerReadingQueue(): void {
   const read = (): { queue: QueueRow[]; read: QueueRow[] } => {
     const rows = db.prepare(`select q.id, q.item_type as type, q.item_id as itemId, q.added_at as addedAt, q.done_at as doneAt,
         case when c.id is not null then label(c.title, c.body, c.named) else gem_name(n.title, n.body) end as title,
-        coalesce(c.kind, n.kind) as kind, coalesce(c.private, n.private, 0) as private, coalesce(c.body, n.body) as body
+        coalesce(c.kind, n.kind) as kind, coalesce(c.private, n.private, 0) as private, coalesce(c.body, n.body) as body, c.remembered_at is not null as gem
       from reading_queue q
       left join captures c on q.item_type = 'capture' and c.id = q.item_id
       left join nuggets n on q.item_type != 'capture' and n.id = q.item_id
       where (c.id is not null or n.id is not null)
         -- Up next leaves out what went to the Bin or was archived since; it comes back with it. Read keeps its history.
         and (q.done_at is not null or ((c.id is null or (c.status != 'discarded' and c.archived_at is null)) and (n.id is null or (n.binned_at is null and n.archived_at is null))))
-      order by case when q.done_at is null then 0 else 1 end, case when q.done_at is null then q.position end, q.done_at desc`).all() as (Omit<QueueRow, 'url' | 'bare' | 'private'> & { private: number; body: string | null })[]
+      order by case when q.done_at is null then 0 else 1 end, case when q.done_at is null then q.position end, q.done_at desc`).all() as (Omit<QueueRow, 'url' | 'bare' | 'private' | 'gem'> & { private: number; body: string | null; gem: number })[]
     const shaped = rows.map(({ body, ...row }): QueueRow => {
       const link = row.type === 'capture' ? linkOf(row.kind, body) : { url: null, words: 1 }
-      return { ...row, title: row.title || 'Untitled', private: !!row.private, url: link.url, bare: row.kind === 'link' && !!link.url && link.words < 40 }
+      return { ...row, title: row.title || 'Untitled', private: !!row.private, gem: !!row.gem, url: link.url, bare: row.kind === 'link' && !!link.url && link.words < 40 }
     })
     return { queue: shaped.filter((row) => !row.doneAt), read: shaped.filter((row) => !!row.doneAt).slice(0, 200) }
   }

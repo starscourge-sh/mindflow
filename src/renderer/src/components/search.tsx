@@ -214,7 +214,7 @@ const islandOf = (one: Capture): string =>
     // of Shakespeare's works behind "Show 1 more" (18 Dec).
     : ({ work: 'Sources', task: 'Tasks', goal: 'Goals', event: 'Events', day: 'Journal', pdf: 'PDFs', highlight: 'Highlights', web: 'Web pages', media: 'Files' } as Record<string, string>)[one.type] ?? 'Notes'
 /** Which "Kind" chip a result answers to: a gem (a note marked to remember) or a goal to Gems, a note to Captures. */
-const chipOf = (one: Capture): string => (one.type === 'capture' ? (one.remembered ? 'nugget' : 'capture') : one.type === 'goal' ? 'nugget' : one.type)
+const chipOf = (one: Capture): string => (one.type === 'capture' ? (one.remembered ? 'gem' : 'capture') : one.type === 'goal' ? 'gem' : one.type)
 const byKind = (list: Capture[]): [string, Capture[]][] => {
   const by = new Map<string, Capture[]>()
   for (const one of list) {
@@ -893,7 +893,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           {choosing ? <span className="px-2 py-0.5 text-xs text-muted-foreground">⌫ or Esc goes back to every action</span> : picking ? <span className="px-2 py-0.5 text-xs text-muted-foreground">Each one is worn as you pass it</span> : <>
           <Chips options={[{ id: 'name', label: 'Titles only' }]} on={() => titleOnly} pick={() => setTitleOnly(!titleOnly)} />
           <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />
-          <Chips options={[{ id: 'capture', label: 'Captures' }, { id: 'nugget', label: 'Gems' }, { id: 'task', label: 'Tasks' }, { id: 'event', label: 'Events' }]} on={(id) => types.includes(id)} pick={(id) => setTypes(flip(types, id))} />
+          <Chips options={[{ id: 'capture', label: 'Captures' }, { id: 'gem', label: 'Gems' }, { id: 'task', label: 'Tasks' }, { id: 'event', label: 'Events' }]} on={(id) => types.includes(id)} pick={(id) => setTypes(flip(types, id))} />
           <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />
           <Chips options={[{ id: 'kind', label: kinds.length ? `Kind · ${num(kinds.length)}` : 'Kind…', tip: kindsOpen ? undefined : 'Quotes, terms, links and the other kinds of capture' }]} on={() => kindsOpen || kinds.length > 0} pick={() => setKindsOpen(!kindsOpen)} />
           {kindsOpen && <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />}

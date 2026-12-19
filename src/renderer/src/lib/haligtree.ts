@@ -43,10 +43,9 @@ export type PinnedQuestion = { id: string; title: string; pinnedAt: string; clue
 /** One thing in the Bin as its preview shows it (bin:peek). */
 export type BinPeek = { type: string; id: string; title: string; kind: string; body: unknown; private: boolean; madeAt: string; binnedAt: string | null; attribution: string | null; tags: string[]; facts?: string[] }
 
-export type Item = {
+/** What a card, a goal and a kept note share, as lists and pages draw them. */
+export type ItemBase = {
   id: string
-  /** A card is a "question :: answer" line written in a note (lineOf says which), or a study card made while reading: in Review only. */
-  tier: 'nugget' | 'question' | 'goal' | 'card' | 'deck'
   kind: string
   /** A term: 'asked' until its meaning is written under it, 'answered' after (book-words.ts LOOKUP); null otherwise. */
   lookup?: 'asked' | 'answered' | null
@@ -94,6 +93,18 @@ export type Item = {
   answer?: string | null
   /** A question: when it last came back to you (question:back), if it has. */
   backAt?: string | null
+  /** When its newest gloss was written. */
+  lastLog: string | null
+  /** Starred in Review (S): when, or null. */
+  starredAt?: string | null
+  /** The page it was lifted from, its exact address (its own, else its capture's); and that page's own name. */
+  pageUrl?: string | null
+  pageName?: string | null
+}
+/** A row of its own (nuggets): a goal, or a card or deck asked in Review. Opened and sent as its tier, in the table 'nuggets'. */
+export type Item = ItemBase & {
+  /** A card is a "question :: answer" line written in a note (lineOf says which), or a study card made while reading: in Review only. */
+  tier: 'goal' | 'card' | 'deck'
   /** A goal: the day it is for and the day it was set, "2026-12-14"; null on anything else. */
   goalAt: string | null
   goalFrom: string | null
@@ -101,24 +112,48 @@ export type Item = {
   beacon: 'always' | 'sometimes' | 'off' | null
   /** A goal's colour, a tag colour's name ("blue"); given one when it is set. */
   goalColor?: string | null
-  /** When its newest gloss was written. */
-  lastLog: string | null
   /** A card written in a note: that note, as `capture:…`, `nugget:…` or `day:2026-10-10`. */
   lineOf?: string | null
-  /** Starred in Review (S): when, or null. */
-  starredAt?: string | null
-  /** The page it was lifted from, its exact address (its own, else its capture's); and that page's own name. */
-  pageUrl?: string | null
-  pageName?: string | null
-  /** A gem or question, a note (kept things): 1 when its title is its own name, not its first line. */
-  named?: number
-  /** A gem or question, a note: where it is kept ('open' in the Inbox, 'filed' in Writing). */
-  status?: string
+  /** A card made from a note marked to remember (a gem tested here): 1; else 0. */
+  gem?: number
 }
+/**
+ * A gem or a question as Gems and Questions list it: a note (kept things, 19 Dec), opened and sent as one (type
+ * 'capture', table 'captures'). A gem by its mark (`rememberedAt`), a question by its kind.
+ */
+export type KeptNote = ItemBase & {
+  type: 'capture'
+  /** Marked to remember: when; null for a question never marked. */
+  rememberedAt: string | null
+  /** Held in quick capture's list of questions: since when. */
+  questionPinnedAt?: string | null
+  /** 1 when its title is its own name, not its first line. */
+  named: number
+  /** Where it is kept: 'open' in the Inbox, 'filed' in Writing. */
+  status: string
+}
+/** A card, a goal or a kept note: what a list of kept things or a page of one draws. */
+export type AnyKept = Item | KeptNote
+/** A kept note, told from a card or a goal. */
+export const isNote = (one: AnyKept): one is KeptNote => (one as KeptNote).type === 'capture'
+/** A question: a note of that kind. */
+export const isQuestion = (one: AnyKept): boolean => isNote(one) && one.kind === 'question'
+/** How it is opened and sent: a note as 'capture', a card, deck or goal as its tier. */
+export const keptType = (one: AnyKept): 'capture' | Item['tier'] => (isNote(one) ? 'capture' : one.tier)
+/** The table it lives in. */
+export const keptTable = (one: AnyKept): 'captures' | 'nuggets' => (isNote(one) ? 'captures' : 'nuggets')
 /** On a question, a gloss is a clue; one kept from a capture says which (`V-12`). */
 /** `doc`: a clue that is a whole note, kept as the note was (headings, pictures, links), drawn as it; null for words alone. */
 export type Gloss = { id: string; body: string; doc?: unknown; author: 'user' | 'ai'; createdAt: string; sourceId?: string | null; sourceKey?: string | null }
-export type ItemFull = Item & { body: unknown; origins: string[]; glosses: Gloss[] }
+type Whole = { body: unknown; origins: string[]; glosses: Gloss[]; /** In the Bin since: a sticky of it says so and comes down. */ binnedAt?: string | null }
+export type ItemFull = Item & Whole
+export type KeptFull = KeptNote & Whole
+/** A card, a goal or a kept note read whole, as its page draws it. */
+export type KeptWhole = ItemFull | KeptFull
+/** Read whole where only a goal, card or deck is wanted: a note is none of those. */
+export const rowOnly = (one: KeptWhole | null): ItemFull | null => (one && !isNote(one) ? one : null)
+/** The name the lists of kept notes (Gems' and Questions') are held by, for a move to land in them at once. */
+export const KEPT_NOTES = 'kept-notes'
 export type Due = Item & { body: unknown; intervals: Record<number, string>; gloss: string | null; exam: string | null; /** Never studied: one of today's new cards (in today's queue only). */ first?: boolean }
 /** How ready a tag with an exam date is. */
 export type Exam = { tag: string; at: string; days: number; total: number; solid: number; learning: number; struggling: number; unseen: number; behind: number; perDay: number }
@@ -363,7 +398,7 @@ export const haligtree = {
   linkTitle: (link: string) => call<{ type: string; id: string; title: string; kind: string; private?: number } | null>('link:title', link),
   unmakeCapture: (id: string, origin: string) => call('capture:unmake', id, origin),
   /** Words just lifted out of a note as a capture or an idea, taken back: its toast's Undo. */
-  unlift: (type: 'capture' | 'nugget', id: string) => call<boolean>('lifted:undo', type, id),
+  unlift: (type: 'capture' | 'card', id: string) => call<boolean>('lifted:undo', type, id),
   // The sidebar's side kept where the first frame can read it (home.tsx), as the theme is (theme.ts): settings come
   // back from main only after that frame, and a sidebar drawn left first then glided to the right on every start.
   settings: () => call<Settings>('settings').then((now) => { lastSettings = now; try { localStorage.setItem('sidebar-side', now.sidebarSide) } catch { /* only a head start */ } return now }),
@@ -384,7 +419,7 @@ export const haligtree = {
   snapshots: () => call<{ day: string; notes: number; pages: number; said: string }[]>('snapshots:list'),
   snapshotRows: (day: string) => call<{ id: string; table: 'captures' | 'nuggets'; title: string }[]>('snapshots:rows', day),
   snapshotRead: (day: string, table: 'captures' | 'nuggets', id: string) => call<{ title: string; text: string } | null>('snapshots:read', day, table, id),
-  snapshotBring: (day: string, table: 'captures' | 'nuggets', id: string) => call<{ id: string } | null>('snapshots:bring', day, table, id),
+  snapshotBring: (day: string, table: 'captures' | 'nuggets', id: string) => call<{ id: string; table: 'captures' | 'nuggets' } | null>('snapshots:bring', day, table, id),
   snapshotUnbring: (table: 'captures' | 'nuggets', id: string) => call<boolean>('snapshots:unbring', table, id),
   /** The copy as a new book beside this one. Null in the sandbox, and when there is no such copy. */
   snapshotRestore: (day: string) => call<string | { failed: string } | null>('snapshots:restore', day),
@@ -437,10 +472,15 @@ export const haligtree = {
   lineage: (id: string) => call<Record<'from' | 'became', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
   /** A new note of your own in Writing (filed, not in the Inbox), in `folder` when given: its id, to open with its title ready. */
   newPage: (folder?: string | null) => call<string>('article:new', folder ?? null),
-  findItems: (query: string) => call<{ id: string; tier: 'nugget' | 'question'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
+  findItems: (query: string) => call<{ id: string; tier: 'goal'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
   /** `whole`: one task however many lines; otherwise a list makes a task a line, and a page of mixed lines comes back to be sorted. */
   toTask: (id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean) => call<Made | null | 'not-open' | { mixed: string }>('toTask', id, plain, whole),
-  items: (tier: 'nugget' | 'question' | 'goal') => call<Item[]>('items', tier),
+  /** Goals, or cards and decks: rows of their own. */
+  items: (tier: Item['tier']) => call<Item[]>('items', tier),
+  /** Every note marked to remember, newest mark first. */
+  gems: () => call<KeptNote[]>('gems'),
+  /** Every note of the kind 'question', open and answered. */
+  questions: () => call<KeptNote[]>('questions'),
   /** A question, from nothing or from a capture whose words become its first clue; `dropQuestion` takes it back. */
   newQuestion: (title: string, captureId?: string) => call<string>('question:new', title, captureId),
   dropQuestion: (id: string) => call<boolean>('question:drop', id),
@@ -480,7 +520,7 @@ export const haligtree = {
   setGoalColor: (id: string, color: string) => call<boolean>('goal:color:set', id, color),
   /** A question still open, come back as a hint; null most of the time. */
   questionBack: () => call<{ id: string; title: string; createdAt: string; clues: number; event: number } | null>('question:back'),
-  item: (id: string) => call<ItemFull | null>('item', id),
+  item: (id: string) => call<KeptWhole | null>('item', id),
   saveItem: (id: string, patch: Partial<{ body: unknown; base: unknown; /** An editor's save: the words as they are kept, and the words they were made from (lib/same-words.ts). */ words: Uint8Array; wordsBase: Uint8Array; title: string; prompt: string | null; kind: string; suspended: boolean; attribution: string | null; medium: string | null; context: string | null; mode: string; why: string | null; answer: string | null }>) =>
     call('item:save', id, patch),
   /** "Behind the answer" saved: the merged words into `context` first, and only once they are kept is the old `why` cleared, so nothing is lost. */
@@ -562,7 +602,7 @@ export const haligtree = {
   history: (id: string) => call<{ reviews: { at: string; grade: number; ms?: number | null }[]; dueAt: string | null }>('review:history', id),
   source: (id: string) => call<{ type: string; id: string; title: string; body: unknown } | null>('review:source', id),
   nudge: () => call<{ kind: 'exam' | 'tidy' | 'goal'; view: string; id?: string; label: string; text: string } | null>('nudge'),
-  memory: () => call<{ id: string; captureId: string; kind: string; title: string; body: unknown; event: number; memory: string } | null>('memory'),
+  memory: () => call<{ id: string; captureId: string; kind: string; title: string; body: unknown; /** A note marked to remember. */ gem: boolean; event: number; memory: string } | null>('memory'),
   /** Old captures still open; -1 when the book has never had one old enough to rot. */
   rotLeft: () => call<number>('rot:left'),
   rotWaiting: () => call<number>('rot:waiting'),

@@ -44,10 +44,7 @@ import { menuOpen } from '@/lib/menu-keys'
  */
 type Binned = { type: string; id: string; title: string; kind: string; at: string; line?: string | null }
 
-/** A binned thing's type as @ links name its kind, for its icon: a gem is an idea there. */
-const LINK_KIND: Record<string, string> = { nugget: 'idea' }
-
-const KIND_SAID: Record<string, string> = { media: 'File', capture: 'Capture', task: 'Task', nugget: 'Gem', question: 'Question', goal: 'Goal', card: 'Card', event: 'Event', calendar: 'Calendar', practice: 'Practice' }
+const KIND_SAID: Record<string, string> = { media: 'File', capture: 'Capture', task: 'Task', question: 'Question', goal: 'Goal', card: 'Card', event: 'Event', calendar: 'Calendar', practice: 'Practice' }
 
 export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string) => void; /** Ids just binned (a toast's click), picked and shown once they are here. */ focus?: string }): React.JSX.Element {
   const binned = useLive(haligtree.bin, [] as Binned[])
@@ -281,7 +278,7 @@ const kindSaid = (one: Pick<Binned, 'type' | 'kind'>): string =>
 /** Its kind's icon and colour, as its chip and an @ link to it draw them: the row shows the same, never a bare grey word. */
 const kindLook = (one: Pick<Binned, 'type' | 'kind'>): { icon?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string } => {
   const type = CAPTURE_TYPES.find((type) => type.label === kindSaid(one))
-  const look = type ? null : linkKinds()[LINK_KIND[one.type] ?? one.type]
+  const look = type ? null : linkKinds()[one.type]
   return { icon: type?.icon ?? look?.icon, tint: type?.tint ?? (look ? `var(--tt-color-text-${look.color})` : undefined) }
 }
 
@@ -431,7 +428,7 @@ const unbinMany = (list: Binned[]): Promise<unknown> => {
 const EXAMPLES = (): Binned[] => [
   ...exampleDiscarded().map((one) => ({ type: 'capture', id: one.id, title: one.label ?? '', kind: one.kind, at: one.closedAt ?? one.capturedAt })),
   { type: 'task', id: 'example:bin-task', title: 'Learn to juggle three oranges', kind: 'todo', at: new Date(Date.now() - 3 * 86400000).toISOString() },
-  { type: 'nugget', id: 'example:bin-gem', title: 'Every list is a wish', kind: 'note', at: new Date(Date.now() - 6 * 86400000).toISOString() }
+  { type: 'capture', id: 'example:bin-gem', title: 'Every list is a wish', kind: 'note', at: new Date(Date.now() - 6 * 86400000).toISOString() }
 ]
 
 /**
@@ -512,7 +509,7 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
               With no name of its own, its first line, in muted ink. Pointed at, the card an @ link
               shows (note-preview.tsx), except on the one already open beside the list. */}
           <span data-table-name className={TABLE_NAME}>
-            <span {...(onClick && key !== looked && one.type !== 'media' ? hoverNote(one.type, one.id, { kind: one.type === 'capture' ? one.kind : one.type === 'nugget' ? 'idea' : one.type, binned: true }) : {})}
+            <span {...(onClick && key !== looked && one.type !== 'media' ? hoverNote(one.type, one.id, { kind: one.type === 'capture' ? one.kind : one.type, binned: true }) : {})}
               data-untitled={nameOf(one).line || undefined}
               className={`private-text text-body ${nameOf(one).line ? 'text-muted-foreground' : 'text-foreground'}`}>{nameOf(one).text}</span>
           </span>

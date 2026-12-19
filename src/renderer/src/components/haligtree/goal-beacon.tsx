@@ -9,7 +9,7 @@ import { EASE, shift, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
 import { useStickyDo } from '@/lib/sticky-do'
-import { useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
+import { rowOnly, useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
 import { useMilestones, type Milestone } from '@/lib/milestones'
 import { Journey, NeedBody, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
 import { dayKey, num } from '../../../../main/dates'
@@ -98,7 +98,7 @@ const Controls = ({ onOpen }: { onOpen: () => void }): React.JSX.Element => (
  * under the bar what only this card adds: the next day marked for it and its grid of days, a mark on each day logged.
  */
 export function GoalCard({ id, today, preview }: { id: string; today: string; /** A goal not saved yet, shown as its card will look (the welcome): nothing on it acts, and it is not a window to drag. */ preview?: Goal }): React.JSX.Element | null {
-  const live = useLive(() => (preview ? Promise.resolve(undefined) : haligtree.item(id)), undefined as Goal | undefined, [id, !!preview])
+  const live = useLive(() => (preview ? Promise.resolve(undefined) : haligtree.item(id).then((one) => rowOnly(one) ?? undefined)), undefined as Goal | undefined, [id, !!preview])
   const goal = preview ?? live
   const left = goal?.goalAt ? daysLeft(goal.goalAt, today) : 1
   // Only the days marked for this goal: never one marked for another goal, or for nothing in particular.
@@ -227,7 +227,7 @@ export function GoalsSticky(): React.JSX.Element {
 /** The goals' one card itself: in its own window, or open in the notch (notch.tsx). */
 export function GoalsCard(): React.JSX.Element {
   const today = useToday()
-  const goals = useLive(async () => Promise.all(openOnes(await haligtree.items('goal')).map((one) => haligtree.item(one.id))).then((all) => all.filter((one): one is Goal => !!one?.goalAt)),
+  const goals = useLive(async () => Promise.all(openOnes(await haligtree.items('goal')).map((one) => haligtree.item(one.id).then(rowOnly))).then((all) => all.filter((one): one is Goal => !!one?.goalAt)),
     [] as Goal[], [], undefined, 'goals-sticky')
   const marks = useMilestones(null, null)
   // Its ring: the goals past the third, counted; put up by hand, all of them, and how many days to the nearest one's day.

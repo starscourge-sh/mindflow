@@ -5,7 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
 import type { BlockColor } from '@/extensions/block-color'
-import type { Item } from '@/lib/haligtree'
+import { isNote, type AnyKept } from '@/lib/haligtree'
 import { isTranscriptLine, readTask, readySaid, PRIORITY_NAMES, bucketOf, datesIn, type Span } from '../../../main/task-words'
 import { isProse, kindOf } from '../../../main/import'
 import { dayKey, dayMonth, plural } from '../../../main/dates'
@@ -59,7 +59,7 @@ export type BoxContext = {
   off: boolean
   kind: CaptureType
   chosen: boolean
-  held: Item[]
+  held: AnyKept[]
   actionTags: string[]
   /** The focus timer on (Settings): off, "5m tea" and "4x25" are only words. */
   timers?: boolean
@@ -79,7 +79,7 @@ export type BoxPlan = {
   tokens: BoxToken[]
   /** The kind it is sent as. */
   kind: CaptureType
-  clue: { name: string; rest: string; question: Item } | null
+  clue: { name: string; rest: string; question: AnyKept } | null
   /** "+name" that matches nothing: offered as a new question. */
   miss: { name: string } | null
   timer: { ms: number; goal: string } | null
@@ -368,7 +368,7 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
     const [from, to] = [pos(0), pos(colon >= 0 ? colon + 1 : first.text.length)]
     if (!isKept(['clue', 'clue-miss'], from, to)) {
       if (plus.question) {
-        const goal = plus.question.tier === 'goal'
+        const goal = !isNote(plus.question)
         return {
           ...EMPTY,
           kind: ctx.kind,

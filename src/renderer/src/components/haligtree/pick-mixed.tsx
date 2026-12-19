@@ -18,14 +18,14 @@ import type { MenuItem, RowItem } from './row-menu'
 export type Pickable = { type: string; id: string; title: string; status?: string; private?: boolean | number }
 const keyOf = (one: Pick<Pickable, 'type' | 'id'>): string => `${one.type}:${one.id}`
 /** What can go to the Bin from a mixed page: every kind the Bin holds. */
-const BINNABLE = ['capture', 'task', 'nugget', 'question', 'goal']
-/** What can become a task: a capture (still in the inbox, or it is skipped and said), a gem, a piece of writing. */
-const taskable = (one: Pickable): boolean => one.type === 'capture' || one.type === 'nugget'
+const BINNABLE = ['capture', 'task', 'goal', 'card']
+/** What can become a task: a note (in the Inbox, kept in Writing, or a gem: notes all, kept things). */
+const taskable = (one: Pickable): boolean => one.type === 'capture'
 /** What a folder keeps; a task among them stays in Tasks, and the move's notice says so (lib/folders.ts keepIn). */
-const FILED = ['capture', 'nugget', 'question']
+const FILED = ['capture']
 /** A kind's word, one and many, for saying which of the picked an offer leaves out. */
 const KIND_WORDS: Record<string, [string, string]> = {
-  capture: ['note', 'notes'], nugget: ['gem', 'gems'], task: ['task', 'tasks'], question: ['question', 'questions'], goal: ['goal', 'goals']
+  capture: ['note', 'notes'], task: ['task', 'tasks'], goal: ['goal', 'goals'], card: ['card', 'cards']
 }
 /**
  * What an offer among the picked does not reach, said under it: "Make 47 tasks" for 56 picked read as a sum that did not

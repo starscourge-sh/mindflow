@@ -20,7 +20,8 @@ export const PHRASE = /^\p{L}[\p{L}'-]*(?:\s+\p{L}[\p{L}'-]*){1,3}$/u
 export const TERM = /^\p{L}[\p{L}'-]{1,40}(?:\s+\p{L}[\p{L}'-]{0,40}){0,2}$/u
 
 /** The word already in your library: its Lookup (since when), else a gem by that name. */
-type Known = { type: "capture" | "nugget"; id: string; title: string; since: string } | null
+/** Both are notes: `gem` says a note marked to remember from a Lookup. */
+type Known = { type: "capture"; gem: boolean; id: string; title: string; since: string } | null
 
 /** "12 Oct", with the year when it is not this one. */
 const dayOf = (at: string): string => {
@@ -109,7 +110,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     void call<Known>("word:known", [words, ...(pageTitle ? [pageTitle] : [])]).then((one) => live && setKnown(one))
     return () => void (live = false)
   }, [words, pageTitle])
-  const lookup = known?.type === "capture" ? known : null
+  const lookup = known && !known.gem ? known : null
 
   /** Seen again somewhere new: where, and the sentence round it, added to the same Lookup (the commonplace book's moment). */
   const addPlace = async (id: string): Promise<void> => {
@@ -208,7 +209,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
           aria-label={canSplit() ? "Open it. ⌥-click opens it to the side" : "Open it"}
           onClick={(event) => (event.altKey && canSplit() ? openAside(known.type, known.id) : openReader(known.type, known.id), onClose())}
         >
-          {known.type === "capture" ? `In your Lookups since ${dayOf(known.since)}` : "Kept as a gem"}
+          {!known.gem ? `In your Lookups since ${dayOf(known.since)}` : "Kept as a gem"}
         </button>
       )}
       {(one || phrase) &&

@@ -4,9 +4,9 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'r
 import { RoundRowsContext, idsIn, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
 import { useFullMenu } from './side-menu'
 import { folderProjectItem, projects } from '@/lib/projects'
-import { CalendarDays, Check, ChevronRight, CircleCheck, HelpCircle, MoreHorizontal, Plus } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleCheck, MoreHorizontal, Plus } from 'lucide-react'
 import type { Places } from './carry'
-import { Cabinet, Gem } from '@/components/ui/icons'
+import { Cabinet } from '@/components/ui/icons'
 import { openItems } from '@/lib/open-ways'
 import { Branches } from './branches'
 import { glideInto } from '@/lib/fold-glide'
@@ -689,12 +689,12 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
           {(() => {
           const held = new Map(round.things(one.id).map((each) => [each.id, each]))
           const heldIds = [...held.keys()]
-          const openOf = (each: Kept) => (): void => (chime('page'), onOpenItem(each.tier, each.id, listOf ?? one.id))
+          const openOf = (each: Kept) => (): void => (chime('page'), onOpenItem('capture', each.id, listOf ?? one.id))
           const row = (id: string): React.JSX.Element => {
             const each = held.get(id)!
             const open = openOf(each)
             return <EntryRow key={each.id} entry={round.entry(each, open)} open={lit === each.id} picked={round.picked(each)} run={runAt(heldIds, heldIds.indexOf(id), (other) => !!other && round.picked(held.get(other)!))} onPress={(event) => round.click(event, each)} onPick={open}
-              attrs={{ 'data-folder-thing': each.id, 'data-drag-open': `${each.tier}:${each.id}`, 'data-drag-kind': each.tier, 'data-drag-folder': one.id }} />
+              attrs={{ 'data-folder-thing': each.id, 'data-drag-open': `capture:${each.id}`, 'data-drag-kind': 'capture', 'data-drag-folder': one.id }} />
           }
           // A group in the folder: the very panel the list draws, its pages inside it.
           const entriesOf = (ids: string[]): Entry[] => ids.map((id) => round.entry(held.get(id)!, openOf(held.get(id)!)))
@@ -796,7 +796,7 @@ async function addPageIn(folder: Folder, open: (type: string, id: string, folder
 }
 
 /** Each thing's own sign, as its rows show it elsewhere: a note's by its kind and a page's (`signOf`), the rest here. */
-const KIND_ICON: Partial<Record<FolderKind, React.ComponentType<{ className?: string }>>> = { nugget: Gem, question: HelpCircle, task: CircleCheck }
+const KIND_ICON: Partial<Record<FolderKind, React.ComponentType<{ className?: string }>>> = { task: CircleCheck }
 const signFor = (one: { type: FolderKind; id: string; kind?: string }): React.ComponentType<{ className?: string }> => KIND_ICON[one.type] ?? signOf(one.type, one.kind, one.id)
 /**
  * What an unfolded folder holds, under its folders on the same trunk: its pages, notes, gems and tasks, each with its

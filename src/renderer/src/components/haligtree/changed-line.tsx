@@ -26,5 +26,5 @@ export function ChangedLink({ to, onOpen, className }: { to: { id: string; at: s
 export function ChangedLine({ id, className }: { id: string; className?: string }): React.JSX.Element | null {
   const to = useLive(() => call<{ id: string; at: string } | null>('feed:changed', id), null, [id], ['capture', 'item'])
   if (!to) return null
-  return <ChangedLink to={to} className={className} onOpen={(next) => window.api.openInHome('nugget', next)} />
+  return <ChangedLink to={to} className={className} onOpen={(next) => window.api.openInHome('capture', next)} />
 }

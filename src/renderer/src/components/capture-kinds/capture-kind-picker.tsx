@@ -17,7 +17,7 @@ import { useShortcut } from "@/lib/use-shortcut"
 
 import type { BlockColor } from "@/extensions/block-color"
 import { Island, POP_ISLANDS, Tip } from '@/components/haligtree/ui'
-import { Bookmark, Check, FileText, Gem, Link, ListTodo, Orbit, Quote } from '@/components/ui/icons'
+import { Bookmark, Check, FileText, Link, ListTodo, Orbit, Quote } from '@/components/ui/icons'
 
 /**
  * One of the nine the themes already tune for contrast, rather than a Tailwind
@@ -63,7 +63,7 @@ export type CaptureType = (typeof CAPTURE_TYPES)[number]["id"]
  * first: `OWN[type] ?? signOf(type, kind)`.
  */
 export const signOf = (type: string, kind?: string | null, id?: string): LucideIcon =>
-  type === "capture" ? (id && (kind ?? "note") === "note" ? pageSign(id) : kindOf(kind ?? "note").icon) : type === "nugget" ? (!kind || kind === "note" ? Gem : kindOf(kind).icon) : id ? pageSign(id) : CAPTURE_TYPES[0].icon
+  type === "capture" ? (id && (kind ?? "note") === "note" ? pageSign(id) : kindOf(kind ?? "note").icon) : id ? pageSign(id) : CAPTURE_TYPES[0].icon
 /**
  * A page's (or a plain note's) sign, given its id: the page sign, or the board sign its menu rows wear while it shows
  * as a board (lib/boards.ts), turning the moment its switch does. One per id, so a row keeps the same drawing.

@@ -71,7 +71,7 @@ const exampleOpened = (): Opened[] => [
   { id: `${EXAMPLE}opened-2`, type: 'pdf', kind: null, title: 'Frankenstein; or, The Modern Prometheus', private: 0, at: opening(0, '08:15') },
   { id: `${EXAMPLE}opened-3`, type: 'article', kind: null, title: 'Why Hamlet waits', private: 0, at: opening(1, '21:05') },
   { id: `${EXAMPLE}opened-4`, type: 'capture', kind: 'quote', title: 'To be, or not to be, that is the question', private: 0, at: opening(1, '20:30') },
-  { id: `${EXAMPLE}opened-5`, type: 'nugget', kind: 'note', title: 'Neo takes the red pill: the truth, and no way back to the comfortable lie. #film', private: 0, at: opening(3, '13:10') },
+  { id: `${EXAMPLE}opened-5`, type: 'capture', kind: 'note', title: 'Neo takes the red pill: the truth, and no way back to the comfortable lie. #film', private: 0, at: opening(3, '13:10') },
   { id: `${EXAMPLE}opened-6`, type: 'question', kind: null, title: 'Did Vasari make up half his Lives of the Artists?', private: 0, at: opening(3, '12:45') }
 ]
 

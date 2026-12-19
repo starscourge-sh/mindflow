@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { Editor } from '@tiptap/core'
 import { Copy, FolderInput, Hash, Link2, Sparkles, UserRound, UserRoundPlus, UsersRound, VenetianMask, X } from 'lucide-react'
 
-import { call, haligtree } from '@/lib/haligtree'
+import { call, haligtree, isNote } from '@/lib/haligtree'
 import { follow } from '@/lib/capture-links'
 import { canSplit } from '@/lib/split'
 import { lightWords, type Words } from '@/extensions/offer-slot'
@@ -322,7 +322,8 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
     const ask = async (): Promise<void> => {
       const turn = ++asked.current
       const item = key ? null : await haligtree.item(id).catch(() => null)
-      const own = key ?? `${item?.tier ?? 'nugget'}:${id}`
+      // A note (a gem too) is named by its own id, as every offer names it; a card or goal by its tier.
+      const own = key ?? (item && !isNote(item) ? `${item.tier}:${id}` : id)
       // A gem's or a page's own title names it, whatever its first line holds: "Git Deep Dive", whose first line is 164
       // characters of an episode's format notes, was offered the name "Fast History Story" (the user, 14 Nov).
       // A capture given a name of its own (a collect's "Copied · 26 Nov", main/collect.ts) is named too, whatever its first block.
@@ -379,7 +380,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       const long = item?.title?.trim() ?? ''
       if (naming && canName.current && titled && isLong(long) && !gone.has(`${own}|name`)) {
         named.current ??= await (mine.name ??= nameFor(`${long}\n${text}`))
-        if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: (item?.tier ?? 'nugget') === 'nugget' } })
+        if (named.current && named.current.length < long.length && live && turn === asked.current) all.unshift({ kind: 'name', name: named.current, shorter: { id, meaning: long, first: !item || isNote(item) } })
       }
       if (naming && canName.current && !titled && unnamed(editor) && !gone.has(`${own}|name`)) {
         named.current ??= await (mine.name ??= nameFor(text))

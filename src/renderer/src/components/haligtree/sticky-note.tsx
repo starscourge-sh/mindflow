@@ -23,7 +23,7 @@ import { captionOf } from '@/components/image/image-look'
 import { Rolling, Tags, Tip, toast } from './ui'
 import { itemName } from '@/lib/tasks'
 import { chime, paper } from '@/lib/sound'
-import { call, useAppearance, useLive, haligtree } from '@/lib/haligtree'
+import { call, keptType, useAppearance, useLive, haligtree } from '@/lib/haligtree'
 import { doneById, shownDone, taskAt } from '../../../../main/linked-lines'
 import { useSameWords } from '@/lib/same-words'
 import { StickyCelebration, type Moment } from './celebrate'
@@ -460,7 +460,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
   const note = useLive(
     () => (type === 'capture'
       ? window.api.captures.get(id).then((found) => found && { title: found.title || '', body: found.body, private: !!found.private, tier: 'capture', kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: found.status === 'discarded', done: !!found.archivedAt })
-      : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: found.tier as string, kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt, done: false })),
+      : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, tier: keptType(found) as string, kind: found.kind, who: found.kind === 'quote' ? found.attribution : null, where: found.medium, year: fieldOf(found.fields, 'year'), binned: !!(found as { binnedAt?: string | null }).binnedAt, done: false })),
     undefined as { title: string; body: unknown; private: boolean; tier: string; kind?: string | null; who: string | null; where?: string | null; year?: string | null; binned: boolean; done?: boolean } | null | undefined,
     [type, id]
   )

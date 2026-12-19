@@ -40,7 +40,7 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
     const tagged = cards.map(({ term, meaning }) => ({ term, meaning: marks.length ? `${meaning}\n\n${marks.map((one) => `#${one}`).join(' ')}` : meaning, both }))
     void window.api.haligtree<string[]>('cards:list', tagged).then((ids) => {
       chime('noted')
-      toast(`${ids.length === 1 ? 'Card made' : `${num(ids.length)} cards made`}${marks.length ? ` in ${deck.trim() ? `the deck ${deckTitle(marks[0])}` : `#${marks[0]}`}` : ''}`, () => void window.api.haligtree('cards:list:undo', ids).then(() => chime('undo')), 'success', onShow && ids.length > 1 ? { label: 'Show them', key: 'S', run: () => onShow(ids) } : undefined, ids.length === 1 ? { type: 'nugget', id: ids[0], title: tagged[0].term } : undefined)
+      toast(`${ids.length === 1 ? 'Card made' : `${num(ids.length)} cards made`}${marks.length ? ` in ${deck.trim() ? `the deck ${deckTitle(marks[0])}` : `#${marks[0]}`}` : ''}`, () => void window.api.haligtree('cards:list:undo', ids).then(() => chime('undo')), 'success', onShow && ids.length > 1 ? { label: 'Show them', key: 'S', run: () => onShow(ids) } : undefined, ids.length === 1 ? { type: 'card', id: ids[0], title: tagged[0].term } : undefined)
       setText('')
       onClose()
     })

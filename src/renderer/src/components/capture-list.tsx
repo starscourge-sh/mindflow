@@ -176,7 +176,7 @@ export async function highlightsToGems(ids: string[]): Promise<void> {
     }
   }
   chime('promote')
-  toast(`${plural(made.length, 'passage')} kept as gems, each linked to where it came from`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'nugget', id))).then(() => chime('undo')))
+  toast(`${plural(made.length, 'passage')} kept as gems, each linked to where it came from`, () => void Promise.all(made.map((id) => window.api.haligtree('lifted:undo', 'capture', id))).then(() => chime('undo')))
 }
 
 /**
@@ -543,7 +543,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
     // you graying out the thumbnails"). Its line still says where it went.
     dim: capture.status === 'discarded',
     // A word's voice is the same on every Lookup: a dot that tells nothing, left off.
-    voice: capture.kind === 'task' || capture.kind === 'todo' || capture.kind === 'word' ? undefined : voiceOf({ type: 'capture', kind: capture.kind, attribution: capture.attribution, medium: capture.medium, label: capture.label, location: fieldOf(capture.fields, 'location') }),
+    voice: capture.kind === 'task' || capture.kind === 'todo' || capture.kind === 'word' ? undefined : voiceOf({ gem: !!capture.rememberedAt, kind: capture.kind, attribution: capture.attribution, medium: capture.medium, label: capture.label, location: fieldOf(capture.fields, 'location') }),
     private: !!capture.private,
     // A Lookup, as a dictionary sets it: the word, then its meaning (lib/headword.ts; the title itself is never changed).
     head: capture.kind === 'word' ? { ...headword(text, capture.meaning), asked: capture.lookup === 'asked', where: capture.medium || undefined } : undefined,

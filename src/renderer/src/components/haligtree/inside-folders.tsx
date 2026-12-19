@@ -1,8 +1,8 @@
 import { createContext, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { chime } from '@/lib/sound'
-import { haligtree, useLive, type Item } from '@/lib/haligtree'
+import { haligtree, useLive, type KeptNote } from '@/lib/haligtree'
 import { keepIn, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
-import { groups } from '@/lib/groups'
+import { GEM_LIST, groups } from '@/lib/groups'
 import { type Selecting } from '@/lib/one-or-many'
 import { num } from '../../../../main/dates'
 import { captureEntry, captureMenu, useCaptures, type CaptureMeta } from '../capture-list'
@@ -21,21 +21,26 @@ import { refuse, toast, typing } from './ui'
  * "why are you failing to literally copy?"). Nothing about a note in a folder is worked out twice now.
  */
 
-/** A gem or question, or a note (`capture`) told in the same facts, so one sort, one filter and one search serve all. */
-export type Kept = Omit<Item, 'tier'> & { tier: Item['tier'] | 'capture'; capture?: CaptureMeta }
-const asItem = (one: Kept): Item => one as Item
-export const kindOfKept = (one: Kept): FolderKind => (one.tier === 'capture' || one.tier === 'question' ? one.tier : 'nugget')
+/**
+ * Every row here is a note (kept things, 19 Dec): a gem or a question as Gems and Questions list it, or a note of
+ * Writing's or the Inbox's as its own list has it (`capture`), told in the same facts, so one sort, one filter and one
+ * search serve all.
+ */
+export type Kept = KeptNote & { capture?: CaptureMeta }
+/** The list a row is drawn by: Writing's (or the Inbox's) own, Questions', or Gems'. */
+export type KeptList = 'writing' | 'question' | 'gem'
+export const listOfKept = (one: Kept): KeptList => (one.capture ? 'writing' : one.kind === 'question' ? 'question' : 'gem')
 /** A note as the kept lists read it: one sort, one filter, one search for every kind. */
 export const fromCapture = (one: CaptureMeta): Kept => ({
-  id: one.id, tier: 'capture', capture: one, kind: one.kind, title: one.label, createdAt: one.capturedAt, updatedAt: one.editedAt,
-  private: one.private, pinnedAt: one.pinnedAt, archivedAt: one.archivedAt, attribution: one.attribution, medium: one.medium, fields: one.fields
+  id: one.id, type: 'capture', capture: one, kind: one.kind, title: one.label, createdAt: one.capturedAt, updatedAt: one.editedAt,
+  private: one.private, pinnedAt: one.pinnedAt, archivedAt: one.archivedAt, attribution: one.attribution, medium: one.medium, fields: one.fields,
+  rememberedAt: one.rememberedAt ?? null, status: one.status
 } as unknown as Kept)
 
 /** Every gem, question and note, by id, and where each is kept. `on` false reads nothing. */
 export function useKept(on = true): { byId: Map<string, Kept>; homes: Record<string, string>; folders: Folder[]; inView: Set<string> } {
-  const read = (tier: 'nugget' | 'question') => (): Promise<Item[]> => (on ? haligtree.items(tier) : Promise.resolve([]))
-  const gems = useLive(read('nugget'), [] as Item[], [on], ['item'], 'kept:nugget')
-  const questions = useLive(read('question'), [] as Item[], [on], ['item'], 'kept:question')
+  const gems = useLive(() => (on ? haligtree.gems() : Promise.resolve([])), [] as KeptNote[], [on], ['item'], 'kept:gems')
+  const questions = useLive(() => (on ? haligtree.questions() : Promise.resolve([])), [] as KeptNote[], [on], ['item'], 'kept:questions')
   const captures = useCaptures(true, on)
   // Every note lives in captures, a gem and a question too (kept things, 19 Dec): one map says where each is kept.
   const homes = useCaptureFolderOf()
@@ -45,12 +50,16 @@ export function useKept(on = true): { byId: Map<string, Kept>; homes: Record<str
   return { byId, homes, folders, inView: new Set(pinned.map((one) => one.id)) }
 }
 
-/** A note's lines about where it is kept, and its copies: the same wherever its menu opens, for one or several. */
-export function placeLines(these: { type: FolderKind; id: string }[], homes: Record<string, string>, folders: Folder[], done: () => void = () => undefined): RowItem[] {
+/**
+ * A note's lines about where it is kept, and its copies: the same wherever its menu opens, for one or several. `list`:
+ * the list each is drawn by, where it stays when taken out of its folder and where its copy goes (Writing's when not said).
+ */
+export function placeLines(these: { type: FolderKind; id: string; list?: KeptList }[], homes: Record<string, string>, folders: Folder[], done: () => void = () => undefined): RowItem[] {
   const n = these.length
   const kept = [...new Set(these.map((one) => homes[one.id]).filter(Boolean))]
-  const types = [...new Set(these.map((one) => one.type))]
-  const stays = { capture: 'Stays in Writing, at its top', nugget: 'Stays in Gems', question: 'Stays in Questions', task: 'Stays in Tasks' }
+  const said = (one: (typeof these)[number]): string => (one.type === 'task' ? 'task' : one.list ?? 'writing')
+  const types = [...new Set(these.map(said))]
+  const stays: Record<string, string> = { writing: 'Stays in Writing, at its top', gem: 'Stays in Gems', question: 'Stays in Questions', task: 'Stays in Tasks' }
   // Gems and notes have a copy made of them, and their links read, here (main/groups.ts, both tables); tasks do not.
   const written = these.every((one) => one.type !== 'task')
   const ids = these.map((one) => one.id)
@@ -64,8 +73,8 @@ export function placeLines(these: { type: FolderKind; id: string }[], homes: Rec
     written && {
       label: n > 1 ? `Duplicate ${num(n)} notes` : 'Duplicate',
       // Each beside its own, in its own list's order: a gem among Gems, a question among Questions.
-      run: () => void Promise.all(([['nugget', 'nugget'], ['question', 'question'], ['capture', 'writing']] as const).map(([type, list]) => {
-        const mine = these.filter((one) => one.type === type).map((one) => one.id)
+      run: () => void Promise.all(([['gem', GEM_LIST], ['question', 'question'], ['writing', 'writing']] as const).map(([shown, list]) => {
+        const mine = these.filter((one) => said(one) === shown).map((one) => one.id)
         return mine.length ? groups.clone(list, mine) : []
       })).then((lists) => lists.flat()).then((made) => (chime('copy'), done(), toast(n > 1 ? `Duplicated ${num(n)} notes` : 'Duplicated', () => void groups.unclone(made))))
     },
@@ -85,15 +94,15 @@ export function noteMenu(these: Kept[], { open, onOpen, keep = [], pick, after =
 }): RowItem[] {
   const captures = these.flatMap((one) => one.capture ?? [])
   if (captures.length === these.length) return captureMenu(captures, { onPick: open, after, pick, keep })
-  if (captures.length) return manyMenu(these.map((one) => ({ type: one.tier, id: one.id, title: one.title, private: !!one.private, status: one.capture?.status })), { pick, after })
-  return these.every((one) => one.tier === 'question') ? questionRowMenu(these.map(asItem), shown, { onOpen, keep, pick, after }) : gemMenu(these.map(asItem), { keep, pick, after, page })
+  if (captures.length) return manyMenu(these.map((one) => ({ type: 'capture', id: one.id, title: one.title, private: !!one.private, status: one.capture?.status ?? one.status })), { pick, after })
+  return these.every((one) => one.kind === 'question') ? questionRowMenu(these, shown, { open, onOpen, keep, pick, after }) : gemMenu(these, open, { keep, pick, after, page })
 }
 
 /** A note of any kind as its own list draws it, its menu made the first time it is asked for. */
 export function keptEntry(one: Kept, menu: () => RowItem[], shown = false, at?: string): Entry {
-  if (one.tier !== 'capture' && one.tier !== 'question') return itemEntry(asItem(one), menu, at)
+  if (!one.capture && one.kind !== 'question') return itemEntry(one, menu, at)
   let made: RowItem[] | undefined
-  return Object.defineProperty({ ...(one.capture ? captureEntry(one.capture) : questionEntry(asItem(one), shown)) }, 'menu', { get: () => (made ??= menu()), enumerable: true, configurable: true }) as Entry
+  return Object.defineProperty({ ...(one.capture ? captureEntry(one.capture) : questionEntry(one, shown)) }, 'menu', { get: () => (made ??= menu()), enumerable: true, configurable: true }) as Entry
 }
 
 /** The list the folders' rows stand in: what hangs in an unfolded folder is in its order, its search, its picks and its menus. */
@@ -120,7 +129,7 @@ export type RoundRows = {
   grouped?: (ids: string[]) => Grouped[]
   folds?: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'>
   /** Writing's groups round the loose rows given (`top`): those rows in their groups, and the groups' panels. */
-  top?: { rows: Item[] | null; folds: ReturnType<typeof useFolding>['folds'] }
+  top?: { rows: Kept[] | null; folds: ReturnType<typeof useFolding<Kept>>["folds"] }
 }
 export const RoundRowsContext = createContext<RoundRows | null>(null)
 
@@ -137,19 +146,19 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded' && (!query || matches(one.title, query, one.fields)))
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
   const shown = on ? walk(things) : []
-  const several = usePickMixed(shown.map((one) => ({ type: one.tier, id: one.id, title: one.title, private: one.private, status: one.capture?.status })),
+  const several = usePickMixed(shown.map((one) => ({ type: 'capture', id: one.id, title: one.title, private: one.private, status: one.capture?.status ?? one.status })),
     { here: () => on && !!document.activeElement?.closest(within) })
   // Writing's groups (⌘G), as its page draws them: the notes of an unfolded folder in their panels, and ⌘G or ⇧⌘G on
   // those picked here makes or takes apart one in place. With no list round it (the sidebar), only the list's did.
-  const notes = useMemo(() => (writing ? [...byId.values()].filter((one) => one.tier === 'capture') : []) as unknown as Item[], [writing, byId])
+  const notes = useMemo(() => (writing ? [...byId.values()].filter((one) => !!one.capture) : []), [writing, byId])
   const ownWriting = useOwnOrder('writing')
-  const picked = shown.filter((one) => several.picked({ type: one.tier, id: one.id })).map((one) => one.id)
-  const folding = useFolding('writing', notes, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, top as unknown as Item[] | null, false, () => several.clear(), picked, () => undefined)
+  const picked = shown.filter((one) => several.picked({ type: 'capture', id: one.id })).map((one) => one.id)
+  const folding = useFolding('writing', notes, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, top, false, () => several.clear(), picked, () => undefined)
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined)
   keys.current = (event) => {
     const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(within) && (document.activeElement as HTMLElement).closest<HTMLElement>('[data-folder-thing], button[data-row][data-id]')
     if (!writing || !on || !row || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG') return
-    const these = (picked.length ? picked : [row.dataset.folderThing ?? row.dataset.id!]).filter((id) => byId.get(id)?.tier === 'capture')
+    const these = (picked.length ? picked : [row.dataset.folderThing ?? row.dataset.id!]).filter((id) => !!byId.get(id)?.capture)
     if (!these.length) return
     event.preventDefault()
     event.stopPropagation()
@@ -164,14 +173,14 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   }, [writing])
   return {
     things, drawn, query,
-    picked: (one) => several.picked({ type: one.tier, id: one.id }),
-    click: (event, one) => several.click(event, { type: one.tier, id: one.id }),
+    picked: (one) => several.picked({ type: 'capture', id: one.id }),
+    click: (event, one) => several.click(event, { type: 'capture', id: one.id }),
     extend: (from, to) => {
       const [a, b] = [from ? byId.get(from) : undefined, byId.get(to)]
-      if (b) several.extend(a && { type: a.tier, id: a.id }, { type: b.tier, id: b.id })
+      if (b) several.extend(a && { type: 'capture', id: a.id }, { type: 'capture', id: b.id })
     },
-    entry: (one, open) => keptEntry(one, () => several.menu({ type: one.tier, id: one.id }) ?? noteMenu([one], { open, shown: inView.has(one.id), keep: placeLines([{ type: kindOfKept(one), id: one.id }], homes, folders),
-      pick: { picked: several.picked({ type: one.tier, id: one.id }), all: false, toggle: () => several.toggle({ type: one.tier, id: one.id }), selectAll: several.selectAll, clear: several.clear } }), inView.has(one.id)),
+    entry: (one, open) => keptEntry(one, () => several.menu({ type: 'capture', id: one.id }) ?? noteMenu([one], { open, shown: inView.has(one.id), keep: placeLines([{ type: 'capture', id: one.id, list: listOfKept(one) }], homes, folders),
+      pick: { picked: several.picked({ type: 'capture', id: one.id }), all: false, toggle: () => several.toggle({ type: 'capture', id: one.id }), selectAll: several.selectAll, clear: several.clear } }), inView.has(one.id)),
     ...(writing && { grouped: folding.grouped, folds: folding.marks, top: { rows: folding.rows, folds: folding.folds } })
   }
 }

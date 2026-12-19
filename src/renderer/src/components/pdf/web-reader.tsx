@@ -420,9 +420,9 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const count = cardsHere + 1
     setCardsHere(count)
     // One sound, and Undo takes the card back, as the PDF's does (pdf-reader.tsx cardOf).
-    const undo = (): void => void call<boolean>('lifted:undo', 'nugget', id).then((gone) => gone && setCardsHere((now) => Math.max(0, now - 1)))
+    const undo = (): void => void call<boolean>('lifted:undo', 'card', id).then((gone) => gone && setCardsHere((now) => Math.max(0, now - 1)))
     if (quiet) chime('saved')
-    else said(count > 15 ? `Card made: ${num(count)} from this source. Most people keep 10 to 15 from an hour; the best ones are enough` : `Card made: ${num(count)} from this source`, true, { type: "nugget", id, title: named }, { cue: 'saved', undo })
+    else said(count > 15 ? `Card made: ${num(count)} from this source. Most people keep 10 to 15 from an hour; the best ones are enough` : `Card made: ${num(count)} from this source`, true, { type: "card", id, title: named }, { cue: 'saved', undo })
     return id
   }
   // C: the question asked where the words were; Return makes the card.

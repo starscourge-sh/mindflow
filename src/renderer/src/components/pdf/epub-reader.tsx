@@ -890,7 +890,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     const id = await call<string>("gem:from", `${answer}\n\n[${whereOf(pageAt).replace(/[[\]]/g, "\\$&")}](${epubLink(src, name, pageAt, cfi, "")})`, { attribution: author || null, medium: title, passage: `p. ${pageAt}`, kind: "quote", card: { gem } })
     const named = prompt.includes(BLANK) ? answer : prompt
     await call("item:save", id, { prompt, title: named })
-    said("Card made", true, { type: "nugget", id, title: named }, { cue: "saved", undo: () => void call("lifted:undo", "nugget", id) })
+    said("Card made", true, { type: "card", id, title: named }, { cue: "saved", undo: () => void call("lifted:undo", "card", id) })
     return id
   }
   const [carding, setCarding] = useState<(Pick & { gem?: boolean; page: number }) | null>(null)

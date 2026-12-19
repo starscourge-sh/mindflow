@@ -199,7 +199,7 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   )
   // Only a page, or nothing: the line asking for who (for a quote or a gem), and the page, one click, where it has one.
   if (part === 'links') return page ? <SourceLinks page={page} /> : null
-  const item = cite && { type: cite.table === 'captures' ? 'capture' : 'nugget', id: cite.id }
+  const item = cite && { type: cite.table === 'captures' ? 'capture' : 'card', id: cite.id }
   const ask = (quote || gem) ? (
     <p data-chrome data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'page-narrow mx-auto mt-2 w-full px-[4.5rem] text-body text-foreground'}>
       {/* One nudge said one way, for a quote and a gem alike: the gem's ran its reason first, the quote's its ask. */}

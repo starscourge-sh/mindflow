@@ -68,7 +68,8 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
   const open = (): void => {
     if (!hint) return
     chime('open')
-    onOpen(hint.id === hint.captureId ? 'capture' : ((hint as { tier?: string }).tier ?? 'nugget'), hint.id)
+    // Every hint is a note: a gem, or an old capture still in the Inbox.
+    onOpen('capture', hint.id)
     setHint(null)
   }
   // One plain paragraph can be fixed in place; anything richer opens whole,
@@ -90,13 +91,13 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
     if (!words || words === shown(hint.title, hint.body)) return
     const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: words }] }] }
     const was = hint
-    const save = (next: { title: string; body: unknown }): Promise<unknown> => hint.id === hint.captureId
+    const save = (next: { title: string; body: unknown }): Promise<unknown> => !hint.gem
       ? window.api.captures.save(hint.id, { body: next.body as never })
       : haligtree.saveItem(hint.id, { body: next.body as never, title: next.title })
     setHint({ ...hint, title: words, body })
     chime('noted')
     // The new words are on the card in front of you: no toast, but ⌘Z puts the old ones back.
-    void save({ title: words, body }).then(() => quietly(guarded([{ type: hint.id === hint.captureId ? 'capture' : 'nugget', id: hint.id }], () => void save(was).then(() => setHint((now) => (now?.id === was.id ? was : now))))))
+    void save({ title: words, body }).then(() => quietly(guarded([{ type: 'capture', id: hint.id }], () => void save(was).then(() => setHint((now) => (now?.id === was.id ? was : now))))))
   }
 
   // Most opens show nothing: the rate is a setting, a tenth by default. The box's next card (or none) is picked and
@@ -214,16 +215,16 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                 { icon: ArrowUpRight, tip: 'Open it', run: open },
                 { icon: Pencil, tip: 'Fix its words', run: fix },
                 // Said for what the hint is: a capture is kept, a gem gets a question.
-                { icon: ThumbsUp, tip: hint.id === hint.captureId ? 'Worth keeping: see it again, as a gem' : 'Worth knowing: test me on it in review', keys: '⌃⇧↑', run: () => react('up') },
+                { icon: ThumbsUp, tip: !hint.gem ? 'Worth keeping: see it again, as a gem' : 'Worth knowing: test me on it in review', keys: '⌃⇧↑', run: () => react('up') },
                 { icon: ThumbsDown, tip: 'Not this one: show it less often', keys: '⌃⇧↓', run: () => react('down') },
                 { icon: X, tip: 'Not now', run: () => (chime('fold'), setHint(null)) },
                 // Out of the way, but never destroyed: a capture goes to the
                 // Bin and a gem stops surfacing; both come back.
                 // A bin only for the capture that goes to the Bin: a gem
                 // that stops surfacing is still kept, so it gets a closed eye.
-                { icon: hint.id === hint.captureId ? Trash2 : EyeOff, tip: hint.id === hint.captureId ? 'Move to the Bin' : 'Stop showing it', run: () => {
+                { icon: !hint.gem ? Trash2 : EyeOff, tip: !hint.gem ? 'Move to the Bin' : 'Stop showing it', run: () => {
                   const id = hint.id
-                  const capture = id === hint.captureId
+                  const capture = !hint.gem
                   // A capture going to the Bin crumples and flies to the Bin, as it does from every list; by a key it simply goes.
                   const land = capture ? binFlightFrom(document.querySelector<HTMLElement>('[data-hint-card]')) : undefined
                   capture ? binSound() : chime('away')
@@ -295,14 +296,14 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
             <div className="relative mb-1 flex min-h-6 items-center gap-1 text-control">
               <span data-hint-mark className={`mr-auto inline-flex min-w-0 items-center gap-1.5 font-medium ${hint.memory ? 'text-[var(--tt-brand-color-400)]' : 'text-foreground'}`}>
                 {!hint.memory && <RotateCcw aria-hidden className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
-                <span className="truncate">{hint.memory ?? (hint.id === hint.captureId ? 'Still in your Inbox' : 'Came back')}</span>
+                <span className="truncate">{hint.memory ?? (!hint.gem ? 'Still in your Inbox' : 'Came back')}</span>
               </span>
               {/* More of these, or fewer. Open, fix, not now and the Bin are in its right-click menu. Shown on pointing, over
                   the line's end on the card's own paper: kept in the row while hidden, they cut its words to "Came …"
                   for buttons nobody could see (13 Dec, the box's text on one step). */}
               <span data-hint-votes className="absolute inset-y-0 right-0 flex items-center gap-1 bg-background pl-2 opacity-0 transition-opacity duration-150 group-hover/hint:opacity-100 focus-within:opacity-100">
               {offered.filter(({ icon }) => icon === ThumbsUp || icon === ThumbsDown).map(({ icon, tip, keys, run }) => {
-                const word = icon === ThumbsUp ? (hint.id === hint.captureId ? 'Keep it' : 'Keep it coming') : 'Less like this'
+                const word = icon === ThumbsUp ? (!hint.gem ? 'Keep it' : 'Keep it coming') : 'Less like this'
                 return (
                   <Tooltip key={tip}>
                     <TooltipTrigger asChild>
@@ -365,7 +366,7 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
           {asking ? (
             <Input
               autoFocus
-              placeholder={hint.id === hint.captureId ? 'Keep it? Say why in a line and press Enter' : 'Worth testing? Write the question and press Enter'}
+              placeholder={!hint.gem ? 'Keep it? Say why in a line and press Enter' : 'Worth testing? Write the question and press Enter'}
               onBlur={() => setHint(null)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
@@ -374,8 +375,8 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
                 }
                 if (event.key !== 'Enter' || !event.currentTarget.value.trim()) return
                 const line = event.currentTarget.value.trim()
-                void (hint.id === hint.captureId
-                  ? haligtree.promote(hint.id, line).then((result) => (result === 'needs-source' ? refuse('A quote needs to say who said it first') : result === 'not-open' ? refuse('That capture was already dealt with, so it is not saved again') : toast('Saved as a gem, with your line beside it', undefined, 'success', result ? { label: 'Open', key: 'O', run: () => window.api.openInHome('nugget', result) } : undefined)))
+                void (!hint.gem
+                  ? haligtree.promote(hint.id, line).then((result) => (result === 'needs-source' ? refuse('A quote needs to say who said it first') : result === 'not-open' ? refuse('That capture was already dealt with, so it is not saved again') : toast('Saved as a gem, with your line beside it', undefined, 'success', result ? { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', result) } : undefined)))
                   : haligtree.saveItem(hint.id, { prompt: line }).then(() => toast('Now tested: it will come up in review'))
                 ).then(() => setHint(null))
               }}

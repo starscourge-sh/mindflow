@@ -267,24 +267,22 @@ const SPRING_MS = 700
 /** Whether a sidebar place takes what is carried: Pinned takes a note (never a task or a list's row), the Queue anything but a task. */
 /** What carried things can go to the Bin, as the Bin's one way takes them (lib/to-bin.ts): a row of any list, or a note,
  * gem, page or task carried by what it opens; never a tab, a book or a place. */
-const BINNABLE = ['task', 'capture', 'nugget', 'question', 'goal', 'deck', 'card']
+const BINNABLE = ['task', 'capture', 'goal', 'deck', 'card']
+/** A question carried by what it opens (`question:` names Questions' page) is the note it is. */
+const asNote = (type: string): string => (type === 'question' ? 'capture' : type)
 const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
   if (carried.tab) return null
   if (carried.row) {
-    const type = carried.kind === 'task' || node?.closest('[data-task-row]') ? 'task' : node?.dataset.type
+    const type = carried.kind === 'task' || node?.closest('[data-task-row]') ? 'task' : asNote(node?.dataset.type ?? '')
     return type && BINNABLE.includes(type) ? { type, id: carried.row.id } : null
   }
   const at = carried.open?.indexOf(':') ?? -1
-  const type = at > 0 ? carried.open!.slice(0, at) : ''
+  const type = asNote(at > 0 ? carried.open!.slice(0, at) : '')
   return BINNABLE.includes(type) ? { type, id: carried.open!.slice(at + 1) } : null
 }
 
-/**
- * What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question,
- * from any list or by what it opens. Never a note still in the Inbox (the owner, 19 Dec: "cannot be an inbox and a
- * favourite"): Favorites does not light for it, and letting go there keeps nothing.
- */
-const PINNABLE = ['capture', 'nugget', 'question']
+/** What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question, from any list or by what it opens. */
+const PINNABLE = ['capture']
 const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
   const ref = binRefOf({ ...carried, tab: undefined }, node)
   if (!ref || !PINNABLE.includes(ref.type)) return null
@@ -1600,10 +1598,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         event.preventDefault()
         const opened = !what.row && what.open ? [what.open.slice(0, what.open.indexOf(':')), what.open.slice(what.open.indexOf(':') + 1)] : null
         const type = opened ? opened[0] : down.source.node?.dataset.type
-        const thing = { type: (['nugget', 'question', 'capture', 'task'].includes(type ?? '') ? type : down.source.node?.closest('[data-task-row]') ? 'task' : 'nugget') as FolderKind, id: opened ? opened[1] : what.row!.id }
+        // A note (a gem and a question too) or a task: what a folder keeps.
+        const thing = { type: (type === 'task' || down.source.node?.closest('[data-task-row]') ? 'task' : 'capture') as FolderKind, id: opened ? opened[1] : what.row!.id }
         const folder = queued.dataset.keepDrop === 'none' ? null : { id: queued.dataset.keepDrop, name: queued.dataset.folderName ?? 'the folder' }
         // Every picked row with it, from any list (the Inbox's captures too), one notice and one Undo.
-        const many = pickedWith(what).map((row) => ({ type: (row.dataset.type ?? thing.type) as FolderKind, id: row.dataset.id! }))
+        const many = pickedWith(what).map((row) => ({ type: (row.dataset.type === 'task' ? 'task' : 'capture') as FolderKind, id: row.dataset.id! }))
         if (window.dispatchEvent(new CustomEvent('haligtree:keep-drop', { cancelable: true, detail: { folder, thing } }))) void keepIn(many.length ? many : [thing], folder, { titles: { [thing.id]: what.title } })
       } else if (!side && queued?.dataset.folderNo !== undefined && what.row) {
         dropListDrag()

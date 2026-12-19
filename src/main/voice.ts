@@ -20,13 +20,13 @@ export function pageRef(text: string | null | undefined): PageRef | null {
   return bare ? { page: bare[1].replace(/\s+/g, ''), direct: true } : null
 }
 
-export function voiceOf(item: { type?: string; kind: string; attribution?: string | null; medium?: string | null; label?: string; location?: string | null }): Voice {
+export function voiceOf(item: { /** A note marked to remember (a gem). */ gem?: boolean; kind: string; attribution?: string | null; medium?: string | null; label?: string; location?: string | null }): Voice {
   const sourced = !!(item.attribution?.trim() || item.medium?.trim())
   const ref = pageRef(item.location) ?? pageRef(item.label)
   if (sourced && ref) return ref.direct ? 'theirs' : 'understood'
   if (item.kind === 'quote' || item.kind === 'excerpt') return 'theirs'
   // A gem with a source is your reading of them; with none, it is a note of your own.
-  if (item.type === 'nugget' && sourced) return 'understood'
+  if (item.gem && sourced) return 'understood'
   return 'mine'
 }
 

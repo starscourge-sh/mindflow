@@ -55,9 +55,9 @@ export async function openLineCard(source: string | null, question: string, how:
   const id = source ? await window.api.haligtree<string | null>("cards:of-line", source, question).catch(() => null) : null
   if (!id) return say(source ? "This line's card is made when the note saves: try again in a moment" : "Only a saved note's lines are cards")
   chime("open")
-  if (how === "tab") openNewTab("nugget", id)
-  else if (how === "aside") openAside("nugget", id)
-  else window.api.openInHome("nugget", id)
+  if (how === "tab") openNewTab("card", id)
+  else if (how === "aside") openAside("card", id)
+  else window.api.openInHome("card", id)
 }
 
 /** A video time written in a line: [13:03] or [1:02:45]. */

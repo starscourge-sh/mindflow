@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { haligtree, type Item } from './haligtree'
+import { haligtree, isNote, isQuestion, type AnyKept } from './haligtree'
 import { notes } from './notes'
 import { onboarding } from './onboarding'
 import { SANDBOX } from './sandbox'
@@ -133,9 +133,9 @@ export const POWERS: Power[] = [
 
   // Reading and questions
   { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it.',
-    show: { view: 'questions', at: ROW, text: 'Every open question, with its clues.' }, used: (s) => s.items.some((item) => item.tier === 'question') },
+    show: { view: 'questions', at: ROW, text: 'Every open question, with its clues.' }, used: (s) => s.items.some(isQuestion) },
   { id: 'clue', group: 'Reading and questions', name: 'Add a clue to a question', tryIt: 'In quick capture, type + and the start of a question’s name.', line: 'In quick capture, start with + and a question’s or a goal’s name, and what you write joins it.', keys: ['⌘.'],
-    show: { view: 'questions', at: ROW, text: 'Each question here gathers clues. In quick capture, type + and the start of its name.' }, used: (s) => s.items.some((item) => item.tier === 'question' && item.clues > 0) },
+    show: { view: 'questions', at: ROW, text: 'Each question here gathers clues. In quick capture, type + and the start of its name.' }, used: (s) => s.items.some((item) => isQuestion(item) && item.clues > 0) },
   { id: 'queue', group: 'Reading and questions', name: 'A reading queue', tryIt: 'Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”.', line: 'Line up what you mean to read, then read it one after another with “Up next” under the page.', keys: ['G B'],
     show: { view: 'queue', at: '[data-queue-row]', text: 'Drag to reorder, then “Start reading”. ] skips on, ⇧→ marks one read and goes to the next.' } },
   { id: 'books', group: 'Reading and questions', name: 'Your books', tryIt: 'Open Books and right-click a cover.', line: 'Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them.', keys: ['G ;'],
@@ -175,7 +175,7 @@ export const POWERS: Power[] = [
   { id: 'anotherway', group: 'Remembering', name: 'Ask another way', tryIt: 'Press A on a card in Review.', line: 'A on a card opens a new one under it with the same context, source and tags, so you write only the new question.', keys: ['A'],
     show: { view: 'review', at: '[data-review-card]', text: 'Press A on the card in front: the new card keeps its context, source and tags.' } },
   { id: 'star', group: 'Remembering', name: 'Star a card', tryIt: 'Press S on a card in Review.', line: 'Press S to star a card, and “Starred” under “Extra rounds” gives your starred cards a round of their own.', keys: ['S'],
-    show: { view: 'review', at: '[data-practise]', text: '“Starred” is the last round under “Extra rounds”. S stars the card in front.' }, used: (s) => s.items.some((item) => !!item.starredAt && item.tier !== 'goal') },
+    show: { view: 'review', at: '[data-practise]', text: '“Starred” is the last round under “Extra rounds”. S stars the card in front.' }, used: (s) => s.items.some((item) => !!item.starredAt && (isNote(item) || item.tier !== 'goal')) },
   { id: 'practice', group: 'Remembering', name: 'Extra rounds by focus', line: '“Extra rounds” at the top of Review opens short extra rounds: weak spots, ones still being learnt, old ones or new ones.',
     show: { view: 'review', at: '[data-practise]', text: 'Choose “Extra rounds”, then a round of up to ten. Only a grade moves a card’s next date.' } },
   { id: 'slipping', group: 'Remembering', name: 'Cards that keep slipping', line: 'Miss a card a fourth time and Review offers to rewrite it, split it in two or pause it.', keys: ['1', '2', '3'],
@@ -193,7 +193,7 @@ export const POWERS: Power[] = [
   { id: 'suspend', group: 'Remembering', name: 'Keep showing me, or pause it', tryIt: 'Open a gem, click “Details”, open “Comes back” and choose “Not at all”, or “Often” for a gem with no question.', line: 'Pause a gem until you want it back, or have one with no question come back often.',
     show: { view: 'nuggets', at: ROW, text: 'Open a gem, click “Details”, open “Comes back” and choose “Not at all”, or “Often” if it has no question.' }, used: (s) => s.items.some((item) => !!item.suspended) },
   { id: 'strength', group: 'Remembering', name: 'A card’s own history', tryIt: 'Open a gem you have reviewed, click “Details”, and open “Comes back”.', line: 'Every gem you review keeps its dated grades, and a line of how long it would hold after each one.',
-    show: { view: 'nuggets', focus: async () => (await haligtree.items('nugget')).find((item) => item.prompt && item.reviewed > 0 && !item.suspended)?.id, at: '[data-strength]', text: 'Its dated grades and strength line, under “Comes back” in “Details”.' } },
+    show: { view: 'nuggets', focus: async () => (await haligtree.gems()).find((item) => item.prompt && item.reviewed > 0 && !item.suspended)?.id, at: '[data-strength]', text: 'Its dated grades and strength line, under “Comes back” in “Details”.' } },
   { id: 'howitdecides', group: 'Remembering', name: 'How it decides', tryIt: 'Turn a card over in Review and open “How it decides”.', line: 'Under the grades, a fold says in plain words why this card comes back when it does.',
     show: { view: 'review', text: 'Turn a card over, then open “How it decides” under the grades.' } },
   { id: 'fit', group: 'Remembering', name: 'Review fitted to your memory', tryIt: 'In Settings, Review, choose “Fit now” once you have a thousand reviews.', line: `After a thousand reviews, ${APP_NAME} works out how long a new card lasts for you.`,
@@ -215,7 +215,7 @@ export const POWERS: Power[] = [
   { id: 'projectboard', group: 'Tasks and time', name: 'A project as a board', tryIt: 'Open a project and choose “Board” at its top.', line: 'See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it.',
     show: { view: 'projects', text: 'Open a project and choose “Board” at its top.' } },
   { id: 'goals', group: 'Tasks and time', name: 'Goals with a road there', tryIt: 'Right-click a task and choose “Turn into a goal…”.', line: 'Goals opens on the goal that needs you now, its days left large and “Log progress” under it.', keys: ['G E'],
-    show: { view: 'goals', at: ROW, text: 'Each goal, with how far along it is.' }, used: (s) => s.items.some((item) => item.tier === 'goal') },
+    show: { view: 'goals', at: ROW, text: 'Each goal, with how far along it is.' }, used: (s) => s.items.some((item) => !isNote(item) && item.tier === 'goal') },
   { id: 'routines', group: 'Tasks and time', name: 'Routines', tryIt: 'Type a task that ends with every Monday.', line: 'Say every day, every Monday or every 3 days, and the task comes back by itself.', keys: ['G O'],
     show: { view: 'routines', at: ROW, text: 'Every task that repeats.' }, used: (s) => s.tasks.some((task) => !!task.recurrence) },
   { id: 'practiseit', group: 'Tasks and time', name: 'Practise a routine', tryIt: 'Open a repeating task and turn on “Practise it”.', line: 'Turn on “Practise it” on a repeating task, and at its time it offers five minutes with your material, then asks “What stuck?”.',
@@ -305,7 +305,7 @@ export const POWERS: Power[] = [
 /** What your own notes say you have done: each cheap to read, and only what is certain. */
 type Signs = {
   steps: Record<string, boolean>
-  items: Item[]
+  items: AnyKept[]
   tasks: { notify: string | null; recurrence: string | null; estimate?: number | null }[]
   tags: string[]
   actionTag: boolean
@@ -320,7 +320,7 @@ type Signs = {
 async function read(): Promise<Signs> {
   const [state, items, tasks, tags, captures, year] = await Promise.all([
     onboarding.state(),
-    Promise.all((['nugget', 'question', 'goal'] as const).map((tier) => haligtree.items(tier))).then((all) => all.flat()),
+    Promise.all([haligtree.gems(), haligtree.questions(), haligtree.items('goal')]).then((all): AnyKept[] => all.flat()),
     haligtree.tasks(),
     haligtree.tags(),
     window.api.captures.list(),

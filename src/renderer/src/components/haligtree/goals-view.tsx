@@ -17,7 +17,7 @@ import { menuIcon } from '@/components/ui/menu-icon'
 import { EASE, still } from '@/lib/motion'
 import { chime, stamp } from '@/lib/sound'
 import { Apart } from '@/lib/apart'
-import { unloaded, useLastAsked, useLive, haligtree, type Gloss, type GoalTrail, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
+import { rowOnly, unloaded, useLastAsked, useLive, haligtree, type Gloss, type GoalTrail, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleGoals } from '@/lib/examples'
 import { Example } from './example'
 import { useKept, useOpened } from '@/lib/nav'
@@ -765,7 +765,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     const ready = readNow<ItemFull>('goal', id)
     if (ready) return (asked(), setComing(null), setOpen(ready), setShow(tabOf(ready)))
     if (id !== open?.id) setComing(id)
-    asked(readFresh('goal', id, haligtree.item), (found) => {
+    asked(readFresh('goal', id, (one) => haligtree.item(one).then(rowOnly)), (found) => {
       setComing(null)
       setOpen(found)
       if (found) setShow(tabOf(found))
@@ -786,7 +786,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   useEffect(() => {
     // A reload for the one you left, landing after you switch, is dropped.
     let gone = false
-    const off = window.api.captures.onChange(() => open && void haligtree.item(open.id).then((found) => void (gone || setOpen(found))))
+    const off = window.api.captures.onChange(() => open && void haligtree.item(open.id).then((found) => void (gone || setOpen(rowOnly(found)))))
     return () => void ((gone = true), off())
   }, [open?.id])
   const [cursor, setCursor] = useListKeys(rows.length, { onOpen: (index) => pick(rows[index].id), opened: rows.findIndex((one) => one.id === (coming ?? open?.id)), onExtend: (from, to) => several.picking.extend(rows[from]?.id, rows[to].id) })
@@ -1926,7 +1926,7 @@ export function GoalBar({ left, way, className = '' }: { left: number; way: numb
  * on Home says them. Its words alone said nothing of where it stands (the review, 17 Dec).
  */
 export function GoalFacts({ id, item: read, className = '' }: { id: string; /** Read already (a link's card): drawn whole in its first frame, never growing under the pointer. */ item?: ItemFull; className?: string }): React.JSX.Element | null {
-  const item = useLive(() => haligtree.item(id), read ?? null, [id])
+  const item = useLive(() => haligtree.item(id).then(rowOnly), read ?? null, [id])
   const today = useToday()
   if (!item || item.id !== id || item.tier !== 'goal') return null
   const left = item.goalAt ? daysLeft(item.goalAt, today) : 0

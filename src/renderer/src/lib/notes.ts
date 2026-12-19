@@ -481,12 +481,9 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...ways,
       // Its row in the list beside it (lib/show-in-list.ts), as the note's ⋯ menu and ⌥⌘L have it.
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
-      // A capture's and a gem's kind, by name, as their menus' “Make it” has them: a page or a question has no kind to change.
-      ...(note.type === 'capture' || note.type === 'nugget' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
-      // A clue to a question already held, as its menus' “Make it” has it: from the Inbox it leaves; kept in Writing it stays.
-      ...(note.type === 'capture' && (note.status === 'open' || note.status === 'filed') ? [{ label: 'A clue to a question…', hint: note.status === 'filed' ? 'Linked from a question you hold; it stays where it is' : 'Kept in a question you hold, out of the Inbox', cue: null, run: () => void addToQuestion(note.id, undefined, { kept: note.status === 'filed' }) }] : []),
-      // Archive is for kept notes that have served their turn, never an Inbox note's way out (the owner, 19 Dec).
-      kept && { label: 'Archive this note', hint: 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], true) },
+      // A note's kind (a gem's too), by name, as its menu's “Make it” has it.
+      ...(note.type === 'capture' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
+      { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
       kept && windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),

@@ -26,11 +26,8 @@ export const LIST = 'folders'
 /** How deep folders go: a folder and five levels inside it. */
 export const FOLDER_DEPTH = 6
 
-/**
- * What a thing is, as the windows open it. A gem ('nugget') and a question are notes since kept things (19 Dec): the
- * windows still name them so until phase 2 (haligtree.ts gives them in the old shape), and their ids are notes' ids.
- */
-export type Kind = 'nugget' | 'question' | 'capture' | 'task'
+/** What a folder holds, as the windows open it: a note (a gem and a question are notes, kept things, 19 Dec) or a task. */
+export type Kind = 'capture' | 'task'
 export type Thing = { type: Kind; id: string }
 /** Where a thing was, for Undo to put it back. */
 export type Was = Thing & { folder: string | null; status?: string; /** A note's group, left as it moved to another place. */ group?: string | null; order?: number | null }

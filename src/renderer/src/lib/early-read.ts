@@ -26,8 +26,10 @@ export function readCapture(id: string): ReturnType<typeof window.api.captures.g
 const READERS: Record<string, (id: string) => Promise<unknown>> = {
   capture: readCapture,
   task: (id) => haligtree.task(id),
-  nugget: (id) => haligtree.item(id),
-  question: (id) => haligtree.item(id),
+  // A gem or a question read whole as Gems' and Questions' page draws it (items-view.tsx); a card, deck or goal as its own.
+  kept: (id) => haligtree.item(id),
+  card: (id) => haligtree.item(id),
+  deck: (id) => haligtree.item(id),
   goal: (id) => haligtree.item(id)
 }
 

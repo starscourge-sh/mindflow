@@ -10,7 +10,7 @@ import { join } from 'path'
 import copyThread from './copy-worker?modulePath'
 import type { Checked } from './copy-worker'
 
-import { atomically, changed, database, noteTable } from './captures'
+import { atomically, changed, database } from './captures'
 import { deleteNoteForGood, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { passagesFolder } from './kept-things'
 import { dayKey } from './dates'
@@ -129,21 +129,20 @@ async function parcelInto(refs: unknown, id: BookId): Promise<{ count: number; f
   const db = database()
   const items: Item[] = []
   // Each thing with what belongs to it: a note's passages (`origin_id`, each still a gem, its mark on its own row) and
-  // the cards made of the note or of them (`capture_id`), each with its clues and its review history. The table is the
-  // one the id is in, whatever a window named: a gem is a note since kept things (19 Dec).
-  const add = (thing: string, carried: boolean): void => {
+  // the cards made of the note or of them (`capture_id`), each with its clues and its review history. A note (a gem
+  // and a question too) is in captures, a card in nuggets, as the window that sent it says.
+  const add = (thing: string, table: 'captures' | 'nuggets', carried: boolean): void => {
     if (items.some((one) => one.row.id === thing)) return
-    const table = noteTable(thing)
-    if (!table) return
-    const row = db.prepare(`select * from ${table} where id = ?`).get(thing) as Row
+    const row = db.prepare(`select * from ${table} where id = ?`).get(thing) as Row | undefined
+    if (!row) return
     const glosses = db.prepare('select * from glosses where item_id = ? order by created_at').all(thing) as Row[]
     const reviews = db.prepare('select * from review_log where item_id = ? order by reviewed_at').all(thing) as Row[]
     items.push({ table, row, glosses, reviews, ...(carried ? { carried } : {}) })
     if (table !== 'captures') return
-    for (const card of db.prepare("select id from nuggets where capture_id = ? and tier = 'card' and binned_at is null").all(thing) as { id: string }[]) add(card.id, true)
-    for (const passage of db.prepare("select id from captures where origin_id = ? and kind = 'passage' and status != 'discarded'").all(thing) as { id: string }[]) add(passage.id, true)
+    for (const card of db.prepare("select id from nuggets where capture_id = ? and tier = 'card' and binned_at is null").all(thing) as { id: string }[]) add(card.id, 'nuggets', true)
+    for (const passage of db.prepare("select id from captures where origin_id = ? and kind = 'passage' and status != 'discarded'").all(thing) as { id: string }[]) add(passage.id, 'captures', true)
   }
-  for (const ref of refs as { id?: unknown }[]) add(String(ref?.id), false)
+  for (const ref of refs as { table?: unknown; id?: unknown }[]) add(String(ref?.id), ref?.table === 'nuggets' ? 'nuggets' : 'captures', false)
   if (!items.length) return null
   // Pictures and files are named by their contents: one already there is the same file.
   const store = join(app.getPath('userData'), 'assets')

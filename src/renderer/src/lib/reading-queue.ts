@@ -1,6 +1,6 @@
 import type { ComponentType, CSSProperties } from 'react'
 import { chime } from './sound'
-import { CAPTURES, call, landing, liveAll, useLive, type Item } from './haligtree'
+import { CAPTURES, KEPT_NOTES, call, landing, liveAll, useLive, type KeptNote } from './haligtree'
 import { toast, refuse } from '@/components/haligtree/ui'
 import type { MenuItem } from '@/components/haligtree/row-menu'
 import { num } from '../../../main/dates'
@@ -54,13 +54,12 @@ export async function enqueue(ids: string[], next = false): Promise<void> {
 function queueLands(ids: string[], next: boolean): [typeof readingQueue.list, (queue: Queue) => Queue][] {
   const at = new Date().toISOString()
   const notes = liveAll<{ id: string; label: string; kind: string; private: number }[]>(CAPTURES).flat()
-  const items = liveAll<Item[]>('items').flat()
+  // Gems and questions are notes too, read from Gems' and Questions' lists when Writing's is not loaded.
+  const kept = liveAll<KeptNote[]>(KEPT_NOTES).flat()
   const rows: QueueRow[] = []
   for (const id of new Set(ids)) {
-    const note = notes.find((one) => one?.id === id)
-    const item = note ? undefined : items.find((one) => one?.id === id)
-    if (note) rows.push({ id: `landing:${id}`, type: 'capture', itemId: id, title: note.label || 'Untitled', kind: note.kind, private: !!note.private, addedAt: at, doneAt: null, url: null, bare: false })
-    else if (item && ['nugget', 'question'].includes(item.tier)) rows.push({ id: `landing:${id}`, type: item.tier as QueueRow['type'], itemId: id, title: item.title || 'Untitled', kind: item.kind, private: !!item.private, addedAt: at, doneAt: null, url: null, bare: false })
+    const note = notes.find((one) => one?.id === id) ?? kept.find((one) => one?.id === id)
+    if (note) rows.push({ id: `landing:${id}`, type: 'capture', itemId: id, title: ('label' in note ? note.label : note.title) || 'Untitled', kind: note.kind, private: !!note.private, gem: 'rememberedAt' in note && !!note.rememberedAt, addedAt: at, doneAt: null, url: null, bare: false })
   }
   if (!rows.length) return []
   const moved = new Set(rows.map((one) => one.itemId))
@@ -145,19 +144,18 @@ export function openLink(row: QueueRow, then?: () => void): void {
   setTimeout(() => (window.removeEventListener('blur', away), left || window.removeEventListener('focus', back)), 10 * 60_000)
 }
 
-const TIER: Record<string, string> = { nugget: 'Gem', question: 'Question' }
-/** What it is, in a word: its kind for a capture, its tier for a kept thing. */
+const TIER: Record<string, string> = { card: 'Card', deck: 'Deck', goal: 'Goal' }
 /**
- * Its drawing: a capture's kind, or its tier's own (a gem's gem, a page's page, a question's orbit), as the sidebar,
- * Recent and the history draw them. A gem used to borrow its kind's note drawing, so a gem and a note in the queue looked alike.
+ * Its drawing: a note's kind's, a gem's gem and a question's orbit, as the sidebar, Recent and the history draw them.
+ * A gem used to borrow its kind's note drawing, so a gem and a note in the queue looked alike.
  */
-const TIER_MARK: Record<string, { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string }> = {
-  nugget: { icon: Gem, tint: 'var(--tt-color-text-pink)' },
-  question: { icon: Orbit, tint: 'var(--tt-color-text-gray)' }
-}
+const GEM_MARK = { icon: Gem, tint: 'var(--tt-color-text-pink)' }
+const QUESTION_MARK = { icon: Orbit, tint: 'var(--tt-color-text-gray)' }
 export const kindOf = (row: QueueRow): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string } | undefined =>
-  row.type === 'capture' ? CAPTURE_TYPES.find((one) => one.id === row.kind) : TIER_MARK[row.type]
-export const saidOf = (row: QueueRow): string => (row.bare && row.url ? hostOf(row.url) : row.type === 'capture' ? CAPTURE_TYPES.find((one) => one.id === row.kind)?.label ?? 'Note' : TIER[row.type] ?? 'Note')
+  row.type !== 'capture' ? undefined : row.kind === 'question' ? QUESTION_MARK : row.gem ? GEM_MARK : CAPTURE_TYPES.find((one) => one.id === row.kind)
+/** What it is, in a word: its kind for a note ("Gem" when marked to remember), its tier for a card or goal. */
+export const saidOf = (row: QueueRow): string => (row.bare && row.url ? hostOf(row.url) : row.type !== 'capture' ? TIER[row.type] ?? 'Note'
+  : row.kind === 'question' ? 'Question' : row.gem ? 'Gem' : CAPTURE_TYPES.find((one) => one.id === row.kind)?.label ?? 'Note')
 const hostOf = (url: string): string => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')

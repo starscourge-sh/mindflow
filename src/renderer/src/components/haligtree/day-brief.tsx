@@ -5,7 +5,7 @@ import { useReading } from '@/lib/reads-in'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
-import { unloaded, useLive, haligtree, type Item, type Settings } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type KeptNote, type Settings } from '@/lib/haligtree'
 import { toast } from './ui'
 import { useBookBegan } from '@/lib/books'
 import { Rule } from './marks'
@@ -54,7 +54,7 @@ export function DayBrief({ day, onOpen, between }: {
   const coversRead = useCoversRead()
   const settings = useLive(haligtree.settings, null as Settings | null)
   const waiting = useLive(haligtree.passWaiting, { tidy: 0, decide: 0 })
-  const questions = useLive(() => haligtree.items('question'), [] as Item[], [], ['item'])
+  const questions = useLive(() => haligtree.questions(), [] as KeptNote[], [], ['item'])
   // Decisions on their look-again day, experiments past their run-until.
   const back = useLive(returning, [] as Returning[], [], ['capture', 'item'])
   const backs = back.filter((one) => !one.private).slice(0, 2)

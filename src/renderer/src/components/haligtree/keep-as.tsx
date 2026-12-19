@@ -15,7 +15,8 @@ import { isProse } from '../../../../main/import'
  * be reworded later on the thing's own page.
  */
 
-export type Kind = 'capture' | 'nugget'
+/** What the words are kept as: a note in the Inbox, or a gem (a passage marked to remember). */
+export type Kind = 'capture' | 'gem'
 export type Origin = { captureId?: string; attribution?: string | null; from?: string; onLifted?: (id: string) => void; said?: string
   /** Quick capture's note not yet kept: lines made tasks leave it, rather than staying as checklist lines and being kept twice. */
   takeOut?: boolean }
@@ -49,7 +50,7 @@ const lifted = new Set<string>()
 export const once = (kind: Kind | 'task', text: string): boolean => {
   const key = `${kind}\n${text}`
   if (!lifted.has(key)) return !!lifted.add(key)
-  refuse({ capture: 'Already in your Inbox', nugget: 'Already a gem', task: 'Already a task' }[kind], 'info')
+  refuse({ capture: 'Already in your Inbox', gem: 'Already a gem', task: 'Already a task' }[kind], 'info')
   return false
 }
 const forget = (kind: Kind, text: string): void => void lifted.delete(`${kind}\n${text}`)
@@ -64,7 +65,8 @@ export async function keep(kind: Kind, text: string, origin: Origin, from?: HTML
   const words = text.trim()
   if (!words) return (refuse('Nothing to keep yet: write a few words first'), false)
   if (!once(kind, words)) return false
-  const land = liftFrom(from ?? null, kind)
+  // A gem lands on Gems in the sidebar (its place is named 'nugget', fly-home.ts).
+  const land = liftFrom(from ?? null, kind === 'gem' ? 'nugget' : kind)
   try {
     if (kind === 'capture') {
       // What the line is, from its own shape, as quick capture reads it: a checkbox line a task, a bare link a link,
@@ -106,7 +108,7 @@ export async function keep(kind: Kind, text: string, origin: Origin, from?: HTML
     chime('promote')
     land?.()
     // The words stay in the note, marked as kept, their mark opening the gem.
-    const unmark = markKept(at, 'nugget', id)
+    const unmark = markKept(at, 'capture', id)
     // One line, so the notice stays clear of the note.
     // A passage: a note of its own in Passages, marked to remember, opened as the note it is (kept things).
     toast(unmark ? 'Kept as a passage; the line is marked in your note' : 'Kept as a passage',
@@ -159,6 +161,6 @@ function onKey(event: KeyboardEvent): void {
   }
   event.preventDefault()
   event.stopImmediatePropagation()
-  keepPicked(combo === '⌃⌘I' ? 'nugget' : 'capture', editor, origin)
+  keepPicked(combo === '⌃⌘I' ? 'gem' : 'capture', editor, origin)
 }
 addEventListener('keydown', onKey, true)

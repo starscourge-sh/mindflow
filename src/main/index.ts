@@ -2382,8 +2382,7 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       : params.selectionText ? [{ label: 'Copy', keys: '⌘C', run: edit('copy') }] : []
     // Its own: open it (its ↗) and take it down (its X, at once from here: choosing the line is the asking).
     // It says what it is first (a note, a task, a gem, a goal), so its lines are read as that kind's.
-    // A gem's card ('nugget', as a window from before kept things names it) is a note's: its kind is read from notes.
-    const kind = type === 'capture' || type === 'nugget' ? (database().prepare('select kind from captures where id = ?').get(id) as { kind?: string } | undefined)?.kind : undefined
+    const kind = type === 'capture' ? (database().prepare('select kind from captures where id = ?').get(id) as { kind?: string } | undefined)?.kind : undefined
     const own: PopupLine[] = [
       { heading: stickyKindWord(type, kind) },
       // Its ring's menu is its card's, and the way to keep the card open.
@@ -2461,13 +2460,14 @@ let stickiesRestored = false
 /** The stickies left on the desktop last time, back where they were. */
 async function restoreStickies(): Promise<void> {
   try {
-    const read = JSON.parse(await readFile(stickyFile(), 'utf8')) as Stuck[]
+    // A gem's card left up from before kept things (19 Dec) was named 'nugget': it is a note's, read as one.
+    const read = (JSON.parse(await readFile(stickyFile(), 'utf8')) as Stuck[]).map((one) => (one.type === 'nugget' ? { ...one, type: 'capture' } : one))
     // The goal stack, from before each goal had a card of its own: its place is the first card's.
     stackWas = read.find((one) => one.type === 'goal' && one.id === 'stack')?.bounds
     // A note's sticky whose note is gone (deleted or in the Bin while the app was down, or a hard quit before its card
     // came off the list) is left over, an empty card: it stays down.
-    // A gem's card ('nugget') is a note's since kept things (19 Dec), as an old page's ('article') is.
-    const gone = (one: Stuck): boolean => one.type === 'capture' || one.type === 'nugget' || one.type === 'article'
+    // An old page's card ('article') is a note's, as a gem's is.
+    const gone = (one: Stuck): boolean => one.type === 'capture' || one.type === 'article'
       ? !database().prepare("select 1 from captures where id = ? and status != 'discarded'").get(one.id) : false
     const saved = read.filter((one) => !(one.type === 'goal' && one.id === 'stack') && !gone(one))
     // Kept as each was: one left open stays open, pinned; with every sticky tucked at the edge before pills, each is a pill.

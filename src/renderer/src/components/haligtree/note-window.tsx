@@ -35,7 +35,7 @@ import { EXITS, exit } from '@/lib/capture-links'
 import { menuOpen } from '@/lib/menu-keys'
 import { noteLinkText, follow, headingIn } from '@/lib/capture-links'
 import { readAgain, useSameWords } from '@/lib/same-words'
-import { useAppearance, useLive, haligtree, shownName, type ItemFull, type TaskFull } from '@/lib/haligtree'
+import { isNote, keptType, useAppearance, useLive, haligtree, shownName, type KeptWhole, type TaskFull } from '@/lib/haligtree'
 import { Apart, openInHaligtree, useCarriedHere } from '@/lib/apart'
 import { AppWindowMacIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -206,7 +206,7 @@ function useGone(type: string, id: string): 'bin' | 'deleted' | null {
         const task = await haligtree.task(id)
         return setGone(!task ? 'deleted' : task.status === 'dropped' ? 'bin' : null)
       }
-      const item = (await haligtree.item(id)) as (ItemFull & { binnedAt?: string | null }) | null
+      const item = await haligtree.item(id)
       setGone(!item ? 'deleted' : item.binnedAt ? 'bin' : null)
     }
     void check()
@@ -332,12 +332,12 @@ function TaskWindow({ id }: { id: string }): React.JSX.Element | null {
 }
 
 /** A goal is drawn by the page Goals opens it in, its countdown and road; anything else here by its own (ItemDetail). */
-const itemPage = (item: ItemFull, onOpen: (type: string, id: string) => void, place: { top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element =>
-  item.tier === 'goal' ? <GoalDetail key={item.id} item={item} top={place.top} /> : <ItemDetail key={item.id} item={item} onOpen={onOpen} {...place} />
+const itemPage = (item: KeptWhole, onOpen: (type: string, id: string) => void, place: { top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element =>
+  !isNote(item) && item.tier === 'goal' ? <GoalDetail key={item.id} item={item} top={place.top} /> : <ItemDetail key={item.id} item={item} onOpen={onOpen} {...place} />
 
 /** A gem, page, question, goal or card by itself: its window's page, or (`pane`) beside a list that does not hold it (CaptureWindow). */
 export function ItemWindow({ id, pane }: { id: string; pane?: InPane }): React.JSX.Element | null {
-  const [item, setItem] = useState<ItemFull | null>(null)
+  const [item, setItem] = useState<KeptWhole | null>(null)
   // Read again on any change, so a gloss or a question added shows here too.
   useEffect(() => {
     const load = (): void => void haligtree.item(id).then(setItem)
@@ -346,7 +346,7 @@ export function ItemWindow({ id, pane }: { id: string; pane?: InPane }): React.J
   }, [id])
   useEffect(() => void (!pane && (document.title = (!item?.private && item?.title && shownName(item.title)) || 'Note')), [item?.title, item?.private]) // eslint-disable-line react-hooks/exhaustive-deps
   if (pane) return item?.id === id ? (
-    <Apart type={item.tier} id={id} title={item.title} hidden={!!item.private} onBack={() => haligtree.item(id).then((fresh) => fresh && setItem(fresh))}>
+    <Apart type={keptType(item)} id={id} title={item.title} hidden={!!item.private} onBack={() => haligtree.item(id).then((fresh) => fresh && setItem(fresh))}>
       {itemPage(item, pane.onOpen, { top: pane.top })}
     </Apart>
   ) : <NoteWaiting />

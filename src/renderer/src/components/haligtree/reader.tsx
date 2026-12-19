@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { readNow } from '@/lib/early-read'
-import { useLive, haligtree, type ItemFull, type TaskFull } from '@/lib/haligtree'
+import { isNote, useLive, haligtree, type KeptWhole, type TaskFull } from '@/lib/haligtree'
 import { TaskDetail } from './tasks-view'
 import { ItemDetail } from './items-view'
 import { GoalDetail } from './goals-view'
@@ -19,11 +19,11 @@ export function Reader({ type, id, onOpen, onClose }: {
   // Read already (the pointer rested on its row, or it was open lately): drawn on those words at once,
   // not empty first and again once a read comes back. A copy, as the read below marks what it starts on.
   const [early] = useState(() => {
-    const got = readNow<TaskFull | ItemFull>(type, id)
+    const got = readNow<TaskFull | KeptWhole>(type, id)
     return got ? { ...got } : null
   })
   const task = useLive(() => (type === 'task' ? haligtree.task(id) : Promise.resolve(null)), (type === 'task' ? early : null) as TaskFull | null, [type, id])
-  const item = useLive(() => (type === 'task' ? Promise.resolve(null) : haligtree.item(id)), (type === 'task' ? null : early) as ItemFull | null, [type, id])
+  const item = useLive(() => (type === 'task' ? Promise.resolve(null) : haligtree.item(id)), (type === 'task' ? null : early) as KeptWhole | null, [type, id])
   // Moved to the Bin (from the panel beside it, the main window, anywhere): it closes, back to your note,
   // rather than staying open as if it were still there.
   const binned = type === 'task' ? task?.id === id && task.status === 'dropped' : item?.id === id && !!(item as { binnedAt?: string | null }).binnedAt
@@ -33,5 +33,5 @@ export function Reader({ type, id, onOpen, onClose }: {
   // with its edits going to the wrong place.
   if (type === 'task') return task?.id === id ? <TaskDetail key={id} task={task} onClose={onClose} onOpen={onOpen} /> : null
   if (item?.id !== id) return null
-  return item.tier === 'goal' ? <GoalDetail key={id} item={item} /> : <ItemDetail key={id} item={item} onOpen={onOpen} />
+  return !isNote(item) && item.tier === 'goal' ? <GoalDetail key={id} item={item} /> : <ItemDetail key={id} item={item} onOpen={onOpen} />
 }

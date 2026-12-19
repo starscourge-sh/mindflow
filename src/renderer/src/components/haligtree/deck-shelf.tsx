@@ -226,7 +226,7 @@ function Gallery({ deck, onOpen }: { deck: string; onOpen: (type: string, id: st
     <ul data-deck-pictures className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
       {(pictures ?? []).map((one, at) => (
         <li key={one.id}>
-          <button type="button" className="group grid w-full cursor-pointer gap-1 text-left" onClick={() => (chime('tap'), onOpen('nugget', one.id))}>
+          <button type="button" className="group grid w-full cursor-pointer gap-1 text-left" onClick={() => (chime('tap'), onOpen('card', one.id))}>
             <Decoded src={small(one.src, 640)} ahead={at < FIRST_PICTURES} className="aspect-square w-full rounded-md object-cover transition-opacity group-hover:opacity-90" />
             {one.who && <span className="truncate text-meta text-muted-foreground">{one.who}</span>}
           </button>
@@ -350,7 +350,7 @@ async function removeShared(shelf: Shelf, at: HTMLElement | null): Promise<void>
   const ids = await call<string[]>('decks:cards', shelf.name)
   const sure = await askSure(`Delete the deck ${shelf.name}?`, `This removes the imported deck: its ${cardsSaid(ids.length)} go to the Bin, with their progress. Undo, or the Bin, brings them back. Your own decks and cards stay as they are.`, 'Delete deck', { danger: true, at })
   if (!sure) return
-  await moveToBin(ids.map((id) => ({ type: 'nugget', id })))
+  await moveToBin(ids.map((id) => ({ type: 'card', id })))
 }
 
 /**

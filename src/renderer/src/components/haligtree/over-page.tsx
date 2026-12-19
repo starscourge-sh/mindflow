@@ -6,7 +6,7 @@ import { EASING, still } from '@/lib/motion'
 import { OVER, fitsOver, openOver, overTake, type OverAsk } from '@/lib/over-page'
 import { armOver, openAside, openNewTab, takeOver } from '@/lib/split'
 import { follow } from '@/lib/capture-links'
-import { haligtree, useLive, type ItemFull } from '@/lib/haligtree'
+import { haligtree, rowOnly, useLive, type ItemFull } from '@/lib/haligtree'
 import { TASK_PAGES } from './places'
 import { Pressed, Tip, typing } from './ui'
 import { CaptureWindow, ItemWindow } from './note-window'
@@ -33,7 +33,7 @@ const askOf = (stop: Stop): [string, string] =>
 
 /** What a row on a page holds, where the row does not say: a task on the task pages, a goal on Goals. */
 const pageKind = (page: string | null | undefined): string | null =>
-  !page ? null : page === 'goals' || page === 'taskgoals' ? 'goal' : TASK_PAGES.includes(page) ? 'task' : page === 'questions' ? 'question' : page === 'nuggets' ? 'nugget' : page === 'articles' || page === 'folders' || page === 'inbox' || page === 'all' ? 'capture' : null
+  !page ? null : page === 'goals' || page === 'taskgoals' ? 'goal' : TASK_PAGES.includes(page) ? 'task' : page === 'questions' || page === 'nuggets' || page === 'articles' || page === 'folders' || page === 'inbox' || page === 'all' ? 'capture' : null
 
 /** The row or card a press is on, and the thing it holds, when that thing opens over the page. */
 function rowThing(target: EventTarget | null): { type: string; id: string; row: Element; link?: true } | null {
@@ -59,7 +59,7 @@ function rowThing(target: EventTarget | null): { type: string; id: string; row: 
 
 /** A goal, by the page Goals opens it in. */
 function GoalIn({ id }: { id: string }): React.JSX.Element {
-  const item = useLive(() => haligtree.item(id), null as ItemFull | null, [id])
+  const item = useLive(() => haligtree.item(id).then(rowOnly), null as ItemFull | null, [id])
   return item?.id === id ? <GoalDetail key={id} item={item} /> : <NoteWaiting />
 }
 

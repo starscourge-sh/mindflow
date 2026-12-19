@@ -577,8 +577,9 @@ export function registerCaptures(): void {
   // read): its start, or, with words searched for that first stand further in, the part they stand in, so a match is
   // shown in the preview and not only said in the list (`words`, lower case).
   ipcMain.handle('captures:peek', (_event, type: unknown, id: unknown, words: unknown) => {
-    // A note's table read from its id, whatever type the window says: a gem or a question named so by a window is a note.
-    const row = db.prepare(type === 'day' ? 'select body from day_pages where day = ?' : `select body from ${noteTable(String(id)) ?? 'captures'} where id = ?`).get(String(id)) as { body: string | null } | undefined
+    // A note (a gem and a question too) in captures; a card, deck or goal in nuggets; a day's page by its day.
+    const table = type === 'day' ? 'day_pages' : type === 'card' || type === 'deck' || type === 'goal' ? 'nuggets' : 'captures'
+    const row = db.prepare(`select body from ${table} where ${table === 'day_pages' ? 'day' : 'id'} = ?`).get(String(id)) as { body: string | null } | undefined
     let body: unknown
     try {
       body = JSON.parse(row?.body ?? 'null')
@@ -991,13 +992,6 @@ export function importedNote(note: { title: string; markdown: string; source: st
   db.prepare('update captures set named = 1, private = max(private, ?), edited_at = ? where id = ?').run(note.private ? 1 : 0, note.edited ?? at, id)
   void writeMarkdown(number, note.markdown)
   return id
-}
-
-/** Which table a note lives in: every note (gems and questions too) in `captures`, cards and goals in `nuggets`. Null for neither. */
-export function noteTable(id: string): 'captures' | 'nuggets' | null {
-  if (db.prepare('select 1 from captures where id = ?').get(id)) return 'captures'
-  if (db.prepare('select 1 from nuggets where id = ?').get(id)) return 'nuggets'
-  return null
 }
 
 /** A window was shown. */

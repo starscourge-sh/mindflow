@@ -8,8 +8,8 @@ import { refuse, toast } from '@/components/haligtree/ui'
 import { glideWay, still } from './motion'
 import { refuseIfLocked } from './notes'
 
-/** A note as an offer or a link names it, its id for a capture or "tier:id" for a gem, a page or the rest: one side of a join. */
-export const sideOf = (key: string): NoteSide => (key.includes(':') ? { table: 'nuggets', id: key.slice(key.indexOf(':') + 1) } : { table: 'captures', id: key })
+/** A note as an offer or a link names it: its own id (a gem and a question too), or "nugget:id" for a card or goal. One side of a join. */
+export const sideOf = (key: string): NoteSide => (key.startsWith('nugget:') ? { table: 'nuggets', id: key.slice('nugget:'.length) } : { table: 'captures', id: key.slice(key.indexOf(':') + 1) })
 
 /** Why nothing was joined, as checked in the main process. */
 const NOT = { same: 'It is the same note, so nothing was joined', gone: 'That note is gone now, so nothing was joined', bin: 'That note is in the Bin, so nothing was joined' }

@@ -95,9 +95,9 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
     // Review asks only about what has a question: with none due yet, the newest
     // idea opens, to be given one.
     if (await haligtree.dueCount()) return onView('review', ':today')
-    const idea = (await haligtree.items('nugget')).find((one) => !one.archivedAt)
+    const idea = (await haligtree.gems()).find((one) => !one.archivedAt)
     if (!idea) return (onView('inbox'), toast('Keep one first: pick one and press P', undefined, 'info'))
-    onOpen('nugget', idea.id)
+    onOpen('capture', idea.id)
     toast('Write the question it answers, under “Review”. Then Review asks you.', undefined, 'info')
   }
   const hide = (): void => {

@@ -34,7 +34,7 @@ const wordsOf = (title: string | undefined, body: unknown): string => {
 const memory: BreakSource = async () => {
   const one = await haligtree.memory().catch(() => null)
   const text = one ? wordsOf(one.title, one.body) : ''
-  return one && text ? { label: one.memory, text, open: { type: one.id === one.captureId ? 'capture' : 'nugget', id: one.id }, event: one.event } : null
+  return one && text ? { label: one.memory, text, open: { type: 'capture', id: one.id }, event: one.event } : null
 }
 
 /** A gem to recall: one kept thing, the way the box's hints pick it. */
@@ -42,8 +42,8 @@ const gem: BreakSource = async () => {
   const one = await window.api.hints.next().catch(() => null)
   if (!one) return null
   const text = wordsOf(one.title as string | undefined, one.body)
-  const capture = one.id === (one as { captureId?: string }).captureId
-  return text ? { label: capture ? 'From a while back' : 'A gem', text, open: { type: capture ? 'capture' : ((one as { tier?: string }).tier ?? 'nugget'), id: one.id }, event: one.event } : null
+  // A gem, or a note still in the Inbox: either way a note, opened as one.
+  return text ? { label: one.gem ? 'A gem' : 'From a while back', text, open: { type: 'capture', id: one.id }, event: one.event } : null
 }
 
 const sources: BreakSource[] = [memory, gem]

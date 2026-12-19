@@ -5,7 +5,7 @@ import { typedAsGaps } from '@/lib/blanks'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onScrollAway } from '@/lib/scroll-away'
 
-import { haligtree, when, type ItemFull } from '@/lib/haligtree'
+import { haligtree, isNote, when, type ItemFull } from '@/lib/haligtree'
 import { backIn } from '@/lib/back-in'
 import { Gem, Superscript as FootnoteIcon, UserRound, VenetianMask } from 'lucide-react'
 import { CARD } from '@/lib/float'
@@ -243,8 +243,8 @@ export function NotePreview(): React.JSX.Element | null {
           : type === 'capture'
           ? keptAs(id).then((to) => to.type === 'capture'
             ? window.api.captures.get(id).then((found) => found && { title: found.label || found.title || '', body: found.body, private: !!found.private })
-            : haligtree.item(to.id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: found.tier === 'nugget' ? gemmed(found) : undefined, became: to }))
-          : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: found.tier === 'nugget' ? gemmed(found) : undefined, goal: found.tier === 'goal' ? found : undefined })
+            : haligtree.item(to.id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: isNote(found) && found.rememberedAt ? gemmed(found) : undefined, became: to }))
+          : haligtree.item(id).then((found) => found && { title: found.title, body: found.body, private: !!found.private, gem: isNote(found) && found.rememberedAt ? gemmed(found) : undefined, goal: !isNote(found) && found.tier === 'goal' ? found : undefined })
         void load.then((found) => {
           if (over !== link) return
           // Nothing to show for it: the last link's card must not stay on as if it were this one's.
@@ -274,7 +274,7 @@ export function NotePreview(): React.JSX.Element | null {
             el: block && line ? link : undefined,
             lost: !!block && !line,
             text: found.thought ? cut(found.body as string, 900) : cut(text, 420),
-            kind: found.became ? (found.became.type === 'nugget' ? 'idea' : found.became.type) : kind,
+            kind: found.became ? found.became.type : kind,
             aside: !binned && !['task', 'person', 'tag', 'pdf', 'web', 'thought', 'footnote'].includes(type),
             type: found.became?.type ?? type,
             id: found.became?.id ?? id,

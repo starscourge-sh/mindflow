@@ -33,7 +33,7 @@ export function AnotherWay({ card, onClose }: { card: Due; onClose: () => void }
       setQuestion('')
       setAnswer('')
       ask.current?.focus()
-      toast('Card made: it comes up in Review as a new one', () => void haligtree.unlift('nugget', fresh).then(() => setMade((n) => Math.max(0, n - 1))), 'success', undefined, { type: 'nugget', id: fresh, title: question })
+      toast('Card made: it comes up in Review as a new one', () => void haligtree.unlift('card', fresh).then(() => setMade((n) => Math.max(0, n - 1))), 'success', undefined, { type: 'card', id: fresh, title: question })
     })
   }
   const keys = (event: KeyboardEvent, next?: () => void): void => {

@@ -1,5 +1,5 @@
 import type { CaptureMeta } from '@/components/capture-list'
-import type { Item, Task } from './haligtree'
+import type { Item, ItemBase, KeptNote, Task } from './haligtree'
 import type { NoteMap } from './notes'
 import type { QueueRow } from './reading-queue'
 
@@ -106,29 +106,39 @@ export const exampleTasks = (): Task[] => [
 
 // --- ideas, writing, questions, goals
 
-const item = (n: number, part: Partial<Item> & { tier: Item['tier']; title: string }): Item => ({
-  id: `${EXAMPLE}${part.tier}-${n}`, kind: 'note', prompt: null, private: 0, pinnedAt: null, dueAt: null, suspended: 0,
+const base = (n: number): ItemBase => ({
+  id: '', kind: 'note', title: '', prompt: null, private: 0, pinnedAt: null, dueAt: null, suspended: 0,
   reviewed: 0, createdAt: minutesAgo(n * 2000), updatedAt: null, captureId: null, remindAt: null, lapses: 0,
   attribution: null, context: null, mode: 'encounter', supersededBy: null, revisions: 0, archivedAt: null, why: null,
-  closedAt: null, closedHow: null, clues: 0, goalAt: null, goalFrom: null, beacon: null, lastLog: null, ...part
+  closedAt: null, closedHow: null, clues: 0, lastLog: null
 })
+const item = (n: number, part: Partial<Item> & { tier: Item['tier']; title: string }): Item => ({
+  ...base(n), id: `${EXAMPLE}${part.tier}-${n}`, goalAt: null, goalFrom: null, beacon: null, ...part
+})
+/** A made-up gem or question: a note, as Gems and Questions list them. */
+const note = (n: number, part: Partial<KeptNote> & { title: string }, question = false): KeptNote => ({
+  ...base(n), id: `${EXAMPLE}${question ? 'question' : 'gem'}-${n}`, type: 'capture', kind: question ? 'question' : 'note',
+  rememberedAt: question ? null : minutesAgo(n * 2000), named: 1, status: 'filed', ...part
+})
+const gem = (n: number, part: Partial<KeptNote> & { title: string }): KeptNote => note(n, part)
+const question = (n: number, part: Partial<KeptNote> & { title: string }): KeptNote => note(n, part, true)
 
 /** Gems: kept in your own words, each with how it comes back. */
-export const exampleIdeas = (): Item[] => [
-  item(1, { tier: 'nugget', title: 'Neo takes the red pill: the truth, and no way back to the comfortable lie. #film', prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?', dueAt: at(2) }),
-  item(2, { tier: 'nugget', title: 'Victor never names his creature. Leaving something nameless is a way of refusing to own it.', mode: 'pushed' }),
-  item(3, { tier: 'nugget', kind: 'word', title: 'Soliloquy: a speech made alone, so we hear what a character really thinks.', prompt: 'What is a soliloquy?', dueAt: at(0) }),
-  item(4, { tier: 'nugget', title: 'In Dune, fear is the thing to master first: naming it out loud makes it smaller. #dune' }),
-  item(5, { tier: 'nugget', kind: 'quote', title: 'While thou livest, while it is in thy power, be good.', attribution: 'Marcus Aurelius, Meditations', mode: 'pushed' })
+export const exampleIdeas = (): KeptNote[] => [
+  gem(1, { title: 'Neo takes the red pill: the truth, and no way back to the comfortable lie. #film', prompt: 'Red pill or blue pill: which one does Neo take, and what does it cost him?', dueAt: at(2) }),
+  gem(2, { title: 'Victor never names his creature. Leaving something nameless is a way of refusing to own it.', mode: 'pushed' }),
+  gem(3, { kind: 'word', title: 'Soliloquy: a speech made alone, so we hear what a character really thinks.', prompt: 'What is a soliloquy?', dueAt: at(0) }),
+  gem(4, { title: 'In Dune, fear is the thing to master first: naming it out loud makes it smaller. #dune' }),
+  gem(5, { kind: 'quote', title: 'While thou livest, while it is in thy power, be good.', attribution: 'Marcus Aurelius, Meditations', mode: 'pushed' })
 ]
 
 /** Questions: held for as long as it takes, gathering clues. */
-export const exampleQuestions = (): Item[] => [
-  item(1, { tier: 'question', title: 'Why do I finish books I am not enjoying?', clues: 3, createdAt: at(-40) }),
-  item(2, { tier: 'question', title: 'Is Hamlet mad, or only pretending?', clues: 5, createdAt: at(-200) }),
-  item(5, { tier: 'question', title: 'Did the Library of Alexandria burn, or slowly fade away?', clues: 2, createdAt: at(-12) }),
-  item(3, { tier: 'question', title: 'What would Elizabeth Bennet make of dating apps?', clues: 0, createdAt: at(-3) }),
-  item(4, { tier: 'question', title: 'Why does Gatsby keep watching the green light?', clues: 6, createdAt: at(-90), closedAt: at(-5), closedHow: 'answered', answer: 'It is the past he wants back, not Daisy: the light was brightest before he reached it.' })
+export const exampleQuestions = (): KeptNote[] => [
+  question(1, { title: 'Why do I finish books I am not enjoying?', clues: 3, createdAt: at(-40) }),
+  question(2, { title: 'Is Hamlet mad, or only pretending?', clues: 5, createdAt: at(-200) }),
+  question(5, { title: 'Did the Library of Alexandria burn, or slowly fade away?', clues: 2, createdAt: at(-12) }),
+  question(3, { title: 'What would Elizabeth Bennet make of dating apps?', clues: 0, createdAt: at(-3) }),
+  question(4, { title: 'Why does Gatsby keep watching the green light?', clues: 6, createdAt: at(-90), closedAt: at(-5), closedHow: 'answered', answer: 'It is the past he wants back, not Daisy: the light was brightest before he reached it.' })
 ]
 
 /** Goals: a day you are aiming for, counted down. */

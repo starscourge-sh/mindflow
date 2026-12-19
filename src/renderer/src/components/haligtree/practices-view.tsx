@@ -95,7 +95,7 @@ function Desk({ practice, running, runningId, onOpen }: { practice: PracticeRow;
           <div data-desk-cards className="px-4 py-2">
             <p className="font-semibold text-foreground">{loaded.cards.length === 1 ? 'A recall card is due' : `${num(loaded.cards.length)} recall cards are due`}</p>
             {loaded.cards.map((card) => (
-              <button key={card.id} type="button" onClick={() => onOpen('nugget', card.id)} className="block w-full truncate py-0.5 text-left text-body text-foreground hover:underline">{card.prompt}</button>
+              <button key={card.id} type="button" onClick={() => onOpen('card', card.id)} className="block w-full truncate py-0.5 text-left text-body text-foreground hover:underline">{card.prompt}</button>
             ))}
           </div>
         )}

@@ -19,7 +19,7 @@ import { canSplit, openAside, openNewTab, takeClick } from '@/lib/split'
 import { headingsIn } from '@/components/toc/headings'
 import { linesIn } from '../../../main/blocks'
 import type { JSONContent } from '@tiptap/core'
-import { haligtree, shownName } from '@/lib/haligtree'
+import { haligtree, keptType, shownName } from '@/lib/haligtree'
 import { UNATTRIBUTED, sources } from '@/lib/sources'
 import { TagIcon } from '@/components/haligtree/tag-icon'
 import type { SaveResult } from '../../../main/captures'
@@ -70,7 +70,7 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
 
 /** What a kind of thing is called on screen: the code's gem is a gem; a note kept in Writing is a note like any other. */
 export const typeSaid = (type: string): string =>
-  ({ capture: 'Capture', nugget: 'Gem', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', pdf: 'PDF', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
+  ({ capture: 'Capture', question: 'Question', goal: 'Goal', task: 'Task', card: 'Card', event: 'Event', day: 'Journal', pdf: 'PDF', highlight: 'Highlight', web: 'Web page', media: 'File' } as Record<string, string>)[type] ?? type
 
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
@@ -507,15 +507,15 @@ export async function findCaptures(query: string, { exact = false }: { exact?: b
   // forgive one, by name, among every note and page; only then, so a right spelling never lists near ones.
   // Never for an exact name: every note's name read and forgiven, per link, made a note of unresolved links slow to open.
   if (!exact && words.length >= 3 && !captures.length && !items.length) {
-    const [notes, ...lists] = await Promise.all([window.api.captures.list().catch(() => []), ...(['nugget', 'question'] as const).map((tier) => haligtree.items(tier).catch(() => []))])
+    // Gems and questions are notes, among these (kept things, 19 Dec).
+    const notes = await window.api.captures.list().catch(() => [])
     captures.push(...notes.filter((one) => one.status !== 'discarded' && one.label && forgives(words, one.label)).slice(0, 6))
-    items.push(...lists.flat().filter((one) => !one.archivedAt && forgives(words, one.title)).slice(0, 6).map((one) => ({ id: one.id, tier: one.tier as 'nugget' | 'question', title: one.title, updatedAt: one.updatedAt ?? undefined })))
   }
   const rows = [
     // A quiet word to choose by: when it was last written in.
     ...captures.map((capture) => row(capture.kind in linkKinds() ? capture.kind : 'note', { id: capture.id, ...byName(capture.label, capture.aliases, words), key: captureKey(capture.number), hint: edited(capture.editedAt ?? capture.capturedAt) })),
     // A gem's or question's link carries its tier, so a click knows where to go.
-    ...items.map((item) => goalMarked(item, row(item.tier === 'nugget' ? 'idea' : item.tier, { id: `${item.tier}:${item.id}`, ...byName(item.title, item.aliases, words), hint: edited(item.updatedAt) }))),
+    ...items.map((item) => goalMarked(item, row(item.tier, { id: `${item.tier}:${item.id}`, ...byName(item.title, item.aliases, words), hint: edited(item.updatedAt) }))),
     // Open ones first, as the list already has them.
     ...tasks.filter((task) => task.title.toLowerCase().includes(words)).slice(0, 4)
       .map((task) => row('task', { id: `task:${task.id}`, label: shownName(task.title ?? '') || 'New note', key: `T-${task.number}` })),
@@ -551,7 +551,7 @@ export async function findHeadings(link: string): Promise<string[]> {
 }
 
 /**
- * Follow an @ link: a note's id alone, or `nugget:` and a gem's id.
+ * Follow an @ link: a note's id alone (a gem's and a question's too), or `nugget:` and a card's or goal's id.
  * A link to a heading lands on it, in the note already open if it is.
  */
 /** `beside`: open it in a pane beside the one named (the pane the click came from), or in a new tab if ⌘-clicked. */
@@ -575,6 +575,12 @@ export const follow = (link: string, open: (type: string, id: string) => void, h
     go(to.type, to.id)
     if (heading) headingIn(to.type, to.id, heading)
   })
+  // `nugget:` is the word a link names a card or a goal by: opened as what it is.
+  if (type === 'nugget') return void haligtree.item(id).then((item) => {
+    const as = item ? keptType(item) : 'card'
+    go(as, id)
+    if (heading) headingIn(as, id, heading)
+  })
   go(type, id)
   if (heading) headingIn(type, id, heading)
 }
@@ -591,11 +597,11 @@ export const keptAs = async (id: string): Promise<{ type: string; id: string }> 
   // the tab named the gem).
   if (!capture) {
     const item = await haligtree.item(id).catch(() => null)
-    return item ? { type: item.tier, id } : { type: 'capture', id }
+    return item ? { type: keptType(item), id } : { type: 'capture', id }
   }
   if (capture.status !== 'promoted') return { type: 'capture', id }
   const { became } = await haligtree.lineage(id)
-  const made = became.find((one) => ['nugget', 'goal', 'question'].includes(one.type))
+  const made = became.find((one) => ['goal', 'card'].includes(one.type))
   return made ? { type: made.type, id: made.id } : { type: 'capture', id }
 }
 

@@ -68,7 +68,7 @@ import { keepTyped } from './lib/keep-typed'
 import { notePromoted } from './lib/promote'
 import { lockRow, lockedNotice, noteActions, setNoteLock, useOpenNote } from './lib/notes'
 import { useNoteLocked } from './components/haligtree/page-looks'
-import { askTaskLinks, haligtree, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
+import { askTaskLinks, haligtree, isNote, type AnyKept, type Item, type PinnedQuestion, type Settings } from './lib/haligtree'
 import { markFromBox } from './lib/milestones'
 import { makeListTasks, makeTask, makeTasks, onTodayIn, oneTask, picked, taskName } from './lib/tasks'
 import { boxKind, boxList } from './lib/line-tasks'
@@ -1008,7 +1008,7 @@ export default function App(): React.JSX.Element {
   // "+name" on the first line: a clue for a question you are holding, or a
   // log for a goal, not a capture. The open questions and goals, to find
   // which one the name means.
-  const held = useLive(() => Promise.all([haligtree.items('question'), haligtree.items('goal')]).then((lists) => lists.flat().filter((one) => !one.closedAt && !one.archivedAt)), [] as Item[], [], ['item'])
+  const held = useLive(() => Promise.all([haligtree.questions(), haligtree.items('goal')]).then((lists) => lists.flat().filter((one) => !one.closedAt && !one.archivedAt)), [] as AnyKept[], [], ['item'])
   // The Mac's own model reads a line the wording's rules cannot (a task with no date, someone's words), once the
   // words rest; only where the Mac has Apple Intelligence, and never over a kind picked by hand (main/write.ts `ai:kind`).
   const reads = useHas('ai')
@@ -1067,7 +1067,7 @@ export default function App(): React.JSX.Element {
   // No light round the window while a link's card or a word's meaning is
   // fetched: each says its own wait in place (the card's "Fetching preview…",
   // the meaning's faint lines under the word), so nothing comes in from the edge.
-  const plusGoal = plan?.clue?.question.tier === 'goal'
+  const plusGoal = !!plan?.clue && !isNote(plan.clue.question)
   // Who and where read from a quote's "- who, where": tinted like the words they came
   // from, and saying so, until you type in them. A name you wrote yourself is never tied.
   const signedBy = plan?.signature ? plan.tokens.find((one) => one.kind === 'signature')?.text : undefined
@@ -1930,7 +1930,7 @@ export default function App(): React.JSX.Element {
       const clue = [clueFor.rest, textOf(doc).split('\n').slice(1).join('\n').trim()].filter(Boolean).join('\n')
       // The lines under the name as they were written, headings, pictures and links kept, after the words past its colon.
       const kept = { type: 'doc', content: [...(clueFor.rest ? [{ type: 'paragraph', content: [{ type: 'text', text: clueFor.rest }] }] : []), ...((doc as JSONContent | null)?.content ?? []).slice(1)] }
-      const goal = question.tier === 'goal'
+      const goal = !isNote(question)
       if (!clue) return refuse(goal ? 'Write the log after a colon, or on the lines under the goal’s name' : 'Write the clue after a colon, or on the lines under the question’s name')
       chime(goal ? 'mark' : 'clue')
       beam('success')
@@ -3336,7 +3336,7 @@ const panelReads = {
   // light subtask counted only as part of its task, none under a task done or dropped, none waiting on someone (the
   // owner, 3 Dec: 134 here beside All's 45; item 113: 16 beside the sidebar's 15).
   open: () => haligtree.tasks().then((tasks) => tasks.filter(onTodayIn(tasks)).length),
-  kept: () => Promise.all([haligtree.items('nugget'), haligtree.items('question')]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
+  kept: () => Promise.all([haligtree.gems(), haligtree.questions()]).then((all) => all.flat().filter((one) => !one.archivedAt && !one.closedAt).length)
 }
 const warmPanel = (): void => [panelReads.due, panelReads.open, panelReads.kept, haligtree.pins].forEach((read) => warmLive<unknown>(read))
 

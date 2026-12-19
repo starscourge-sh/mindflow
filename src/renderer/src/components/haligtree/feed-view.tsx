@@ -487,7 +487,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
         // Esc stops Hal AI checking what an explanation means, as in Review.
         else if (event.key === 'Escape' && node.querySelector('[data-job-stop]')) press('[data-job-stop]')
         else if (['1', '2', '3', '4'].includes(event.key)) press(`[data-feed-grade="${event.key}"]`)
-        else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open('nugget', post.id))
+        else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open('card', post.id))
         return
       }
       // An insight: ⌫ dismisses it, K keeps it as a gem (as its buttons do), Enter opens the note it came from.
@@ -583,7 +583,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
                   : post.checkback ? <CheckBackPost key={`checkback:${post.id}`} post={post} mark={mark} onOpen={open} />
                   : post.someday ? <SomedayPost key={`someday:${post.id}`} post={post} mark={mark} onOpen={open} />
                   : post.poll ? <PollPost key={`poll:${post.id}`} post={post} mark={mark} onOpen={() => open(post.poll!.open.type, post.poll!.open.id)} />
-                  : post.quiz ? <QuizPost key={`quiz:${post.id}`} post={post} mark={mark} onOpen={() => open('nugget', post.id)} />
+                  : post.quiz ? <QuizPost key={`quiz:${post.id}`} post={post} mark={mark} onOpen={() => open('card', post.id)} />
                   : <Post key={`${post.type}:${post.id}`} post={post} mark={mark} onOpen={() => open(post.type, post.id)} onOpenOther={open} onThread={() => openThread(post)} explain={explain && at === plain} />
               })}
             </ol>
@@ -1036,7 +1036,7 @@ function InsightPost({ card, onOpen, mark }: { card: Insight; onOpen: (type: str
     const gem = await call<string | null>('feed:insight:keep', card.id)
     if (!gem) return toast('That could not be kept as a gem', undefined, 'error')
     chime('saved')
-    toast(`Kept as a gem, linked to ${card.sources.length === 1 ? 'its note' : 'its notes'}`, () => void call('feed:insight:unkeep', card.id).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => onOpen('nugget', gem) })
+    toast(`Kept as a gem, linked to ${card.sources.length === 1 ? 'its note' : 'its notes'}`, () => void call('feed:insight:unkeep', card.id).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => onOpen('capture', gem) })
   }
   const dismiss = async (): Promise<void> => {
     const was = await call<number | null>('feed:insight:dismiss', card.id)

@@ -133,7 +133,7 @@ export function openApart(type: string, id: string): void {
 }
 
 /** The kinds a small window can hold: quick capture's page writes a capture, and reads and changes these (its Reader). */
-const SMALL_KINDS = ['capture', 'nugget', 'question', 'goal', 'task']
+const SMALL_KINDS = ['capture', 'question', 'card', 'deck', 'goal', 'task']
 export const smallHolds = (type: string): boolean => SMALL_KINDS.includes(type)
 
 /**

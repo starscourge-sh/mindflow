@@ -49,7 +49,7 @@ export function BlankPanel({ id, prompt, text, body, notes, onPrompt }: { id: st
       onPrompt(questions[0])
       chime('separate')
       toast(`Asked apart: ${num(blanks.length)} cards, one blank each`, () => {
-        for (const one of made) if (one) void haligtree.unlift('nugget', one)
+        for (const one of made) if (one) void haligtree.unlift('card', one)
         onPrompt(before)
         setSplit(false)
       })

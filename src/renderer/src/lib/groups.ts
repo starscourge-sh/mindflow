@@ -7,6 +7,9 @@ import type { Layout } from '@/lib/group-layout'
  * with its notes in order, and the few things done to one.
  */
 
+/** The name Gems' own groups are kept under, the list's stored name ('nugget', from before gems were notes); Questions' is 'question', Writing's 'writing'. */
+export const GEM_LIST = 'nugget'
+
 export type NoteGroup = { id: string; name: string; icon: string | null; color: string | null; folded: number; members: string[]; /** The group a subgroup sits in. */ parent: string | null; /** 1: a folder, a place that opens; 0: a group, a panel of notes in the list it is in. */ folder: number }
 type Separated = { group: Record<string, string | number | null>; ids: string[]; subs?: string[]; position?: number | null }
 

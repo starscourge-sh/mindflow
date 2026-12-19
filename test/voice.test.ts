@@ -16,8 +16,8 @@ test('a bare page is a direct quote, a page in brackets a paraphrase', () => {
 test('quotes are their words, a sourced gem what you understood, the rest yours', () => {
   assert.equal(voiceOf({ kind: 'quote', attribution: 'A. Writer' }), 'theirs')
   assert.equal(voiceOf({ kind: 'quote' }), 'theirs')
-  assert.equal(voiceOf({ type: 'nugget', kind: 'note', attribution: 'A. Writer' }), 'understood')
-  assert.equal(voiceOf({ type: 'nugget', kind: 'note' }), 'mine')
+  assert.equal(voiceOf({ gem: true, kind: 'note', attribution: 'A. Writer' }), 'understood')
+  assert.equal(voiceOf({ gem: true, kind: 'note' }), 'mine')
   assert.equal(voiceOf({ kind: 'decision' }), 'mine')
   assert.equal(voiceOf({ kind: 'note', medium: 'A book', label: 'Time is short (p131)' }), 'understood')
   assert.equal(voiceOf({ kind: 'note', medium: 'A book', label: 'Time is short p131' }), 'theirs')
