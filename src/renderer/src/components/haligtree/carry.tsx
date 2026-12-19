@@ -614,6 +614,11 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       // (the drop draws it in this same commit): its translate was counted from its old place, so easing that away on
       // the new layout started it a whole row off, a jump on the first frame after letting go. Read where it is drawn, not
       // the pointer: while the split had the carry it stood in its own place.
+      // Standing in its own place already (the split had the carry: let go on the sidebar, a folder, the Bin), it has
+      // nothing to ease away, and nothing is read: a read here, in the commit that draws the drop, made the window work out
+      // its style and layout a second time in the let-go, after the drop had read the rows it moves (room.ts
+      // `leaveFading`), 77 ms in the 19 Dec trace.
+      if (!el.style.translate) return void (el.style.transition = '')
       const seen = el.getBoundingClientRect().top
       el.style.transition = 'none'
       el.style.translate = ''
