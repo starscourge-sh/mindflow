@@ -1765,28 +1765,32 @@ const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="s
 const CONTROLS = 'button,a[href],input:not([type="hidden"]),textarea,select,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[contenteditable="true"]'
 
 /**
- * The controls a person sees in a box of the window, by what is on top at points across it, never counting what is in
- * `skip` (the floating thing itself). A writing area or a card taller than a row is not one control aimed at but the
- * page itself, so it is left out: a note's text is not stepped round.
+ * The controls a person sees in a box of the window, never counting what is in `skip` (the floating thing itself). A
+ * writing area or a card taller than a row is not one control aimed at but the page itself, so it is left out: a note's
+ * text is not stepped round.
  * The one rule for what floats at the page's foot (the notice lane, the Collecting pill): it never covers a control a
  * person is about to use. "One of today's three" sat on a task's "Add a subtask" line, and the Collecting pill on the
  * Journal's Day / Week / Month / Year switch (13 Dec frames).
+ * Found by the controls' own boxes, each then asked once whether it is on top where it meets the box (a panel or the
+ * floating thing itself may cover it). It used to ask what was on top at a point every 12px down and nine across the
+ * box: some 200 hit tests each time a notice came up, 75 ms of a let-go's frame on its own (keep-walk profile, 19 Dec).
  */
 export function controlsIn(box: { left: number; right: number; top: number; bottom: number }, skip: (Element | null | undefined)[]): DOMRect[] {
-  const found = new Set<Element>()
-  const across = 8
   const inSkip = (one: Element): boolean => skip.some((part) => part?.contains(one))
-  for (let y = box.top + 4; y <= box.bottom - 4; y += 12) {
-    for (let n = 0; n <= across; n++) {
-      const x = box.left + 4 + ((box.right - box.left - 8) * n) / across
-      // The topmost thing seen there; under the floating thing itself, what it covers.
-      let top = document.elementFromPoint(x, y)
-      if (top && inSkip(top)) top = document.elementsFromPoint(x, y).find((one) => !inSkip(one)) ?? null
-      const control = top?.closest(CONTROLS)
-      if (control && !inSkip(control)) found.add(control)
-    }
+  const found: DOMRect[] = []
+  for (const one of document.querySelectorAll(CONTROLS)) {
+    if (inSkip(one)) continue
+    const at = one.getBoundingClientRect()
+    if (!at.width || !at.height || at.height > 96 || at.right <= box.left || at.left >= box.right || at.bottom <= box.top || at.top >= box.bottom) continue
+    // The middle of the part of it inside the box: the topmost thing seen there, and under the floating thing itself,
+    // what it covers. A control inside another control is that inner one's.
+    const x = (Math.max(at.left, box.left) + Math.min(at.right, box.right)) / 2
+    const y = (Math.max(at.top, box.top) + Math.min(at.bottom, box.bottom)) / 2
+    let top = document.elementFromPoint(x, y)
+    if (top && inSkip(top)) top = document.elementsFromPoint(x, y).find((other) => !inSkip(other)) ?? null
+    if (top?.closest(CONTROLS) === one) found.push(at)
   }
-  return [...found].map((one) => one.getBoundingClientRect()).filter((at) => at.width && at.height && at.height <= 96)
+  return found
 }
 
 /**
