@@ -132,12 +132,12 @@ export async function letGoSeen(h, home, place) {
 
 /**
  * A first-timer clears a page out by hand: its row in the sidebar's tree taken down to the Bin at the sidebar's foot in
- * small moves, rested on it, taken off it again (a mind changed), brought back and let go; then “Undo” on the notice.
- * The Bin makes itself a place the moment the page is picked up (a well with its name, 44px tall or more), says what
- * letting go does only with the hand on it, with nothing filled behind its icon, and everything that moves glides (the
- * owner, 16 Dec: "does not look nor feel premium AT ALL"; "it first disappears, then i see the toast ... and then i see
- * it pop in where i dropped it"). With QA_SHOTS set, a strip of pictures of the sidebar's foot, 50 ms apart from the
- * pick-up to 600 ms after the drop, is left in its `bin-drop` folder to be read by eye for jumps.
+ * small moves, into the Bin's orbit, out again (a mind changed), back in and let go; then “Undo” on the notice. The Bin
+ * stands centred in the foot with its orbit while the page is carried and the foot's own row fades under it; in the ring
+ * the page is a ball of paper under the hand; let go, it is gone from its list at once and said with Undo, and the Bin
+ * goes back into the foot (the owner, 19 Dec: "great, this is it, implement"). With QA_SHOTS set, a strip of pictures of
+ * the sidebar's foot, 50 ms apart from the pick-up to 600 ms after the drop, is left in its `bin-drop` folder to be read
+ * by eye for jumps.
  */
 export async function binDrop(h, check, from) {
   const wait = (ms) => h.waitForTimeout(ms)
@@ -154,49 +154,30 @@ export async function binDrop(h, check, from) {
     return at < 0 ? null : { at, before: rows[at - 1]?.dataset.dragOpen ?? null, top: Math.round(one.getBoundingClientRect().top), seen: getComputedStyle(one).visibility !== 'hidden' && one.getBoundingClientRect().height > 0 }
   }, from)
   const was = await place()
-  // The Bin as drawn now: its well (face, words on show, ink, anything filled behind its icon), the small icon under
-  // it, the icons beside it, and the carried card.
+  // The Bin as drawn now: the centred Bin and its orbit, the foot's own icons under it, the card in the hand and the ball.
   const look = () => h.evaluate(() => {
-    const filled = (el) => { const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []; return c.length >= 3 && (c[3] ?? 1) > 0.03 }
-    const face = document.querySelector('[data-bin-well] [data-bin-face]')
-    const b = face?.getBoundingClientRect()
     const shown = (el) => { let o = 1; for (let at = el; at && at !== document.body; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return o }
-    // Every filled box from the icon's drawing out to the well: each must be the rounded well itself, never a small square.
-    const behind = []
-    for (let at = document.querySelector('[data-bin-well] [data-bin-mouth]'); at && at !== document.body; at = at.parentElement) {
-      if (!filled(at)) continue
-      const r = at.getBoundingClientRect()
-      behind.push({ w: Math.round(r.width), h: Math.round(r.height), radius: parseFloat(getComputedStyle(at).borderTopLeftRadius) || 0, bg: getComputedStyle(at).backgroundColor })
-    }
-    const small = document.querySelector('[data-bin-drop]')
-    // The card in the hand, whoever draws it: the split's (over a place) or the list's own lifted picture (in its own tree).
+    const orbit = document.querySelector('[data-bin-orbit]')?.getBoundingClientRect()
+    const mark = document.querySelector('[data-bin-mark]')
     const card = [...document.querySelectorAll('[data-carried-card], [data-drag-card]')].filter((one) => one.getBoundingClientRect().width > 0 && shown(one) > 0.5).at(-1)
     const c = card?.getBoundingClientRect()
-    // The paper the row balls up into near the Bin (split-drop.tsx, paper-crumple-flight.ts heldSheet), as drawn while it shows.
     const stage = document.querySelector('[data-paper-stage]')
-    const ball = stage?.style.visibility === 'visible' && stage.dataset.box ? stage.dataset.box.split(',').map(Number) : null
-    const mouth = document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect()
+    const drawn = document.querySelector('[data-paper-ball]')
     return {
-      ball: ball ? { fold: Number(stage.dataset.fold ?? 0), x: Math.round((ball[0] + ball[2]) / 2), y: Math.round((ball[1] + ball[3]) / 2), w: ball[2] - ball[0], h: ball[3] - ball[1], inside: ball[0] >= 0 && ball[1] >= 0 && ball[2] <= innerWidth && ball[3] <= innerHeight } : null,
-      mouth: mouth ? { x: Math.round(mouth.left + mouth.width / 2), y: Math.round(mouth.top + mouth.height / 2) } : null,
-      words: [...document.querySelectorAll('[data-split-card] [data-drag-label]')].filter((one) => shown(one) > 0.5).map((one) => one.textContent).join(''),
-      well: b ? { w: Math.round(b.width), h: Math.round(b.height), left: Math.round(b.left), top: Math.round(b.top), shown: Math.round(shown(face) * 100) / 100 } : null,
-      says: [...document.querySelectorAll('[data-bin-well] [data-bin-word]')].filter((one) => shown(one) > 0.5).map((one) => one.textContent).join(' + '),
-      ink: face ? getComputedStyle(face).color : '', paper: face ? getComputedStyle(face).backgroundColor : '', behind,
-      small: small ? { filled: filled(small), bg: getComputedStyle(small).backgroundColor, scale: getComputedStyle(small).scale, shown: Math.round(shown(small) * 100) / 100 } : null,
+      orbit: orbit && orbit.width ? { x: Math.round(orbit.left + orbit.width / 2), y: Math.round(orbit.top + orbit.height / 2), r: Math.round(orbit.width / 2) } : null,
+      mark: mark ? Math.round(shown(mark) * 100) / 100 : 0,
+      ball: (stage?.style.visibility === 'visible' && Number(stage.dataset.fold ?? 0) >= 0.99) || (!!drawn && shown(drawn) >= 0.95),
       beside: [...document.querySelectorAll('[data-side-foot]')].map((one) => Math.round(shown(one) * 100) / 100),
-      // `size`: how big it is drawn against its own laid-out width (1: itself; a docked tile is smaller).
-      card: c ? { split: !!card.closest('[data-split-card]'), w: Math.round(c.width), size: Math.round((c.width / (card.offsetWidth || c.width)) * 100) / 100, x: Math.round(c.left + c.width / 2), y: Math.round(c.top + c.height / 2), bottom: Math.round(c.bottom), words: card.querySelector('[data-drag-label]')?.textContent ?? '', title: card.textContent.trim().slice(0, 40) } : null
+      card: c ? { split: !!card.closest('[data-split-card]'), x: Math.round(c.left + c.width / 2), y: Math.round(c.top + c.height / 2) } : null
     }
   })
-  // Read on every frame the page draws, from the press to after the drop: the well's box, the card's middle, the pointer.
+  // Read on every frame the page draws, from the press to after the drop: the card's middle and the pointer.
   await h.evaluate(() => {
     const seen = (window.__binSeen = { frames: [], x: 0, y: 0, on: true })
     const move = (event) => ((seen.x = event.clientX), (seen.y = event.clientY))
     window.addEventListener('pointermove', move, true)
     let n = 0
     const read = () => {
-      const face = document.querySelector('[data-bin-well] [data-bin-face]')?.getBoundingClientRect()
       // The card most in sight (the split's or the list's own), and whose it is: a step is read only within one card.
       let card = null, most = 0.3
       for (const one of document.querySelectorAll('[data-carried-card], [data-drag-card]')) {
@@ -205,7 +186,7 @@ export async function binDrop(h, check, from) {
         if (fade >= most) (card = one), (most = fade)
       }
       const c = card?.getBoundingClientRect()
-      seen.frames.push({ t: performance.now(), x: seen.x, y: seen.y, well: face ? [face.left, face.top, face.right, face.bottom] : null, card: c ? [c.left + c.width / 2, c.top + c.height / 2] : null, split: !!card?.closest('[data-split-card]') })
+      seen.frames.push({ t: performance.now(), x: seen.x, y: seen.y, card: c ? [c.left + c.width / 2, c.top + c.height / 2] : null, split: !!card?.closest('[data-split-card]') })
       if (seen.on && ++n < 900) requestAnimationFrame(read)
       else window.removeEventListener('pointermove', move, true)
     }
@@ -215,9 +196,9 @@ export async function binDrop(h, check, from) {
   // Capped (160 pictures, 8 seconds) and ended by `strip.on`, so it can never outlive the walk.
   const dir = process.env.QA_SHOTS && `${process.env.QA_SHOTS}/bin-drop`
   const view = h.viewportSize() ?? (await h.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })))
-  const clip = { x: Math.max(0, Math.round(bin.x - 230)), y: Math.max(0, Math.round(bin.y - 150)), width: 0, height: 0 }
-  clip.width = Math.min(440, view.width - clip.x)
-  clip.height = Math.min(200, view.height - clip.y)
+  const clip = { x: Math.max(0, Math.round(bin.x - 230)), y: Math.max(0, Math.round(bin.y - 200)), width: 0, height: 0 }
+  clip.width = Math.min(460, view.width - clip.x)
+  clip.height = Math.min(260, view.height - clip.y)
   const strip = { on: !!dir, began: 0, dropped: 0, n: 0 }
   const filming = async () => {
     while (strip.on && strip.n < 160 && !(strip.dropped && Date.now() - strip.dropped > 650)) {
@@ -239,73 +220,51 @@ export async function binDrop(h, check, from) {
   strip.began = Date.now()
   const film = filming()
   await h.mouse.down()
-  // Picked up and rested where it is, well away from the Bin: the Bin is already a place.
+  // Picked up and rested where it is: the Bin is already up, centred in the foot, the foot's own icons faded under it.
   await to(grab.x + 6, grab.y + 14); await wait(350)
   const up = await look()
-  check('First-timer: the moment a page is picked up, the Bin at the sidebar\'s foot is a place: a well 44px tall or more and wider than its words (120px or more) that says “Bin”, the icons it stands over faded out under it',
-    !!up.well && up.well.h >= 44 && up.well.w >= 120 && up.well.shown > 0.9 && up.says === 'Bin' && up.beside.length > 0 && up.beside.every((one) => one < 0.1), JSON.stringify({ well: up.well, says: up.says, ink: up.ink, beside: up.beside }))
-  // Onto it: over the well's middle, a little right of its icon.
-  const well = up.well ?? { left: bin.x, top: bin.y - 10, w: 80, h: 44 }
-  const on = { x: well.left + Math.min(60, well.w * 0.6), y: well.top + well.h / 2 }
-  await to(on.x, on.y - 90); await to(on.x, on.y); await wait(450)
-  const armed = await look()
-  const rounded = armed.behind.every((one) => one.h >= 44 && one.w >= 44 && one.radius >= 10)
-  check('First-timer: with the hand on the well it says “Move to the Bin” in the Bin\'s red, and nothing filled lies behind its icon: only the rounded well itself, the same paper and the same size as before, the small icon under it neither filled nor swollen',
-    armed.says === 'Move to the Bin' && armed.ink !== up.ink && armed.paper === up.paper && Math.abs((armed.well?.w ?? 0) - (up.well?.w ?? 0)) <= 12 && armed.behind.length >= 1 && rounded && !!armed.small && !armed.small.filled && (armed.small.scale === 'none' || armed.small.scale === '1'),
-    JSON.stringify({ says: armed.says, ink: `${up.ink} > ${armed.ink}`, paper: `${up.paper} > ${armed.paper}`, wide: `${up.well?.w} > ${armed.well?.w}`, behind: armed.behind, small: armed.small }))
-  // On the well the row is balled up into paper resting over the Bin's mouth (the owner, 19 Dec: "when you are
-  // sufficiently close to the bin, what you are dragging transforms into the crumbled paper"): the whole ball in the
-  // window, smaller than the row was, its middle within a ball's reach of the mouth, the row's own copy out of sight
-  // under it. With Motion off, or the paper's stage busy, it is the row as a small tile resting on the well's lip, still
-  // reading. Either way it says nothing itself: the well says it.
-  const ballDocked = !!armed.ball && !!armed.mouth && armed.ball.fold >= 0.9 && armed.ball.inside && armed.ball.w >= 12 && armed.ball.w < (up.card?.w ?? 0) * 0.6 && Math.hypot(armed.ball.x - armed.mouth.x, armed.ball.y - armed.mouth.y) <= Math.max(24, armed.ball.w) && !armed.card
-  const tileDocked = !armed.ball && !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 60 && armed.card.title.length > 0 && Math.abs(armed.card.bottom - well.top) <= 24
-  check('First-timer: on the well what is in hand rests over its mouth: balled up into paper over the Bin\'s mouth (or, with no paper, a small tile that still reads on the well\'s lip), whole in the window, and says nothing itself: the well says it',
-    (ballDocked || tileDocked) && armed.words === '',
-    JSON.stringify({ inHand: up.card, ball: armed.ball, mouth: armed.mouth, docked: armed.card, words: armed.words, well }))
-  // A mind changed: off it, upward. Everything goes back as it was, the card on the hand at its own size.
-  await to(on.x, on.y - 110); await wait(400)
+  check('First-timer: the moment a page is picked up, the Bin stands centred in the sidebar\'s foot with its orbit, the foot\'s own icons faded out under it',
+    !!up.orbit && up.mark > 0.9 && up.beside.length > 0 && up.beside.every((one) => one < 0.1), JSON.stringify(up))
+  const o = up.orbit ?? { x: bin.x, y: bin.y, r: 130 }
+  // Into the ring, a little up and to the right of the Bin: a ball under the hand.
+  const inRing = { x: o.x + o.r * 0.4, y: o.y - o.r * 0.5 }
+  await to(inRing.x, inRing.y - o.r); await to(inRing.x, inRing.y); await wait(300)
+  const balled = await look()
+  check('First-timer: in the ring the page is a ball of paper under the hand, and nothing else is carried', balled.ball && !balled.card, JSON.stringify(balled))
+  // A mind changed: out of the ring, upward. It is the page again, on the hand.
+  await to(inRing.x, o.y - o.r - 40); await wait(350)
   const off = await look()
-  check('First-timer: taken off the well again, it says “Bin” in its quiet ink and the card is itself again (its own size), on the hand',
-    off.says === 'Bin' && off.ink === up.ink && !!off.card && off.card.size >= 0.97 && Math.abs(off.card.y - (on.y - 110)) <= 30, JSON.stringify({ says: off.says, ink: off.ink, card: off.card, hand: { x: on.x, y: on.y - 110 } }))
-  // Back onto it, rested, and let go.
-  await to(on.x, on.y); await wait(350)
+  check('First-timer: taken out of the ring again, the page is itself again on the hand, and no ball is left', !off.ball && !!off.card && Math.abs(off.card.y - (o.y - o.r - 40)) <= 30, JSON.stringify(off))
+  // Back in, rested, and let go.
+  await to(inRing.x, inRing.y); await wait(300)
   strip.dropped = Date.now()
   await h.mouse.up()
   const gone = await place()
   const notice = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.innerText.replace(/\s+/g, ' ')).join(' | '))
-  // The notice comes once the Bin's lid has shut on it, a third of a second on: read until it is up, two seconds at the most.
+  // The notice comes once the ball has landed in the Bin, a fifth of a second on: read until it is up, two seconds at the most.
   let said = await notice()
   for (let i = 0; i < 25 && !/Undo/.test(said); i++) { await wait(80); said = await notice() }
-  check('First-timer: let go on the Bin, the page\'s row is out of sight at once (it never stands in its list after it went in), and the notice that follows offers “Undo”',
+  check('First-timer: let go in the ring, the page\'s row is out of sight at once (it never stands in its list after it went in), and the notice that follows offers “Undo”',
     (!gone || !gone.seen) && /Bin/.test(said) && /Undo/.test(said), JSON.stringify({ row: gone, notice: said }))
   await wait(900)
   strip.on = false
   await film
   const frames = await h.evaluate(() => ((window.__binSeen.on = false), window.__binSeen.frames))
-  // Between any two pictures 50 ms apart: the well's edges and the card (past what the hand itself moved) go a glide's
-  // step at the most. A jump is the whole way in one: the well grows some 60px out of its icon, the card docks from 50px or more.
-  let wellStep = 0, cardStep = 0, wellAt = '', cardAt = ''
+  // Between any two pictures 50 ms apart the card moves no more than the hand did, give or take a glide's step: a jump is
+  // the whole way in one.
+  let cardStep = 0, cardAt = ''
   for (let i = 0, j = 0; i < frames.length; i++) {
     while (j < frames.length - 1 && frames[j].t - frames[i].t < 50) j++
     const a = frames[i], b = frames[j]
-    if (b.t - a.t < 50 || b.t - a.t > 120) continue
     // A pair of pictures can stand up to 120 ms apart under load: the step is said per 50 ms, so a slow pair is not read as a jump.
+    if (b.t - a.t < 50 || b.t - a.t > 120) continue
     const per = 50 / (b.t - a.t)
-    if (a.well && b.well) { const step = Math.max(...a.well.map((edge, k) => Math.abs(b.well[k] - edge))) * per; if (step > wellStep) (wellStep = step), (wellAt = `${Math.round(a.t - frames[0].t)}ms`) }
-    // The card's own move past what the hand moved in that time: docked and still while the hand moves on is no jump.
     if (a.card && b.card && a.split === b.split) { const step = (Math.hypot(b.card[0] - a.card[0], b.card[1] - a.card[1]) - Math.hypot(b.x - a.x, b.y - a.y)) * per; if (step > cardStep) (cardStep = step), (cardAt = `${Math.round(a.t - frames[0].t)}ms`) }
   }
-  const welled = frames.filter((one) => one.well).length
-  // How far the well's edges travel in all, growing out of the icon and back (two fifths of its width, so it follows the
-  // sidebar's): a glide's fastest 50 ms covers about half of that, a jump all of it. The limit is three fifths of the way.
-  const wells = frames.filter((one) => one.well).map((one) => one.well)
-  const wellWay = wells.length ? Math.max(...[0, 1, 2, 3].map((k) => Math.max(...wells.map((box) => box[k])) - Math.min(...wells.map((box) => box[k])))) : 0
-  const wellMost = wellWay * 0.6
-  check('First-timer: from the pick-up to after the drop nothing jumps: between any two pictures 50 ms apart the well\'s box moves three fifths of its whole way at the most and the card 45px more than the hand itself moved',
-    welled >= 30 && wellWay > 0 && wellStep <= wellMost && cardStep <= 45, `${frames.length} frames read, the well up in ${welled}; the well's worst step ${Math.round(wellStep)}px of ${Math.round(wellWay)}px in all (${Math.round(wellMost)}px allowed) at ${wellAt}, the card's ${Math.round(cardStep)}px at ${cardAt}${dir ? `; the strip: ${strip.n} pictures in ${dir}` : ''}`)
+  check('First-timer: from the pick-up to after the drop nothing jumps: between any two pictures 50 ms apart the card moves 45px more than the hand itself moved at the most',
+    frames.length >= 30 && cardStep <= 45, `${frames.length} frames read; the card's worst step ${Math.round(cardStep)}px at ${cardAt}${dir ? `; the strip: ${strip.n} pictures in ${dir}` : ''}`)
   const after = await look()
-  check('First-timer: once it has gone in, the well is put away and the Bin is its plain icon again beside the others', !after.well && after.beside.length > 0 && after.beside.every((one) => one > 0.9) && !after.card, JSON.stringify({ well: after.well, beside: after.beside, card: after.card }))
+  check('First-timer: once it has gone in, the centred Bin and its orbit are put away and the foot\'s own icons are back', !after.orbit && after.mark === 0 && after.beside.length > 0 && after.beside.every((one) => one > 0.9) && !after.card, JSON.stringify(after))
   // “Undo” on the notice: the page is back where it was, between the same neighbours.
   await h.locator('[data-toast] button', { hasText: /^Undo/ }).first().click({ timeout: 5000 }).catch(() => {})
   let back = null
@@ -396,13 +355,14 @@ export async function carryWalk(h, go, check) {
       check(`Everyday user: held over a page inside an open folder, the folder and its rows light as one and the card says “Move into “${held.name}””`,
         hot.length === 1 && hot[0] === `folder “${held.name}” with its rows` && say === `Move into “${held.name}”` && heldClear(r2) && r2.end <= 4, `lit: ${hot.join(', ') || 'nothing'}; ${said({ ...r2, words: say })}`)
       await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
-      // Taken down beside the Bin, then off quickly up the sidebar: the Bin's pull fades as the hand leaves and the card
-      // moves with the hand all the way, never trailing it. Each fading step of the pull set off a glide, and the card fell
-      // up to 92px behind a quick hand (the owner's book, 14 Dec), then caught up.
+      // Taken down to just short of the Bin's orbit, where its haze is reddest, then off quickly up the sidebar: nothing
+      // pulls at the card, which moves with the hand all the way, never trailing it. A pull toward the Bin once set off a
+      // glide at each step, and the card fell up to 92px behind a quick hand (the owner's book, 14 Dec).
       if (bin) {
-        const near = bin.y - 70 - (from.y + 14)
+        const ring = await h.evaluate(() => ((document.querySelector('aside')?.getBoundingClientRect().width ?? 224) + 40) / 2)
+        const near = bin.y - ring - 16 - (from.y + 14)
         const r3 = await dragSeen(h, carried2, [[0, 8], [0, near], [0, near - 360]], { up: false, settle: 300 })
-        check('Everyday user: a page carried down beside the Bin and quickly away from it keeps up with the hand: off its pace by at most 14px in a frame and 30px in all (the pull alone, never a lag)',
+        check('Everyday user: a page carried down to the edge of the Bin\'s orbit and quickly away from it keeps up with the hand: off its pace by at most 14px in a frame and 30px in all',
           r3.left && r3.frames >= 10 && r3.jump <= 14 && r3.stray <= 30, `${said(r3)}; round the worst frame: ${r3.worst}`)
         await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
         await binDrop(h, check, carried2)

@@ -590,22 +590,21 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
   const grab = isDragging ? carry?.grab ?? null : null
   const itself = grab !== null
   const self = useRef<HTMLDivElement>(null)
-  /** Gone see-through already, this carry: placed again as the room moves, it never goes solid and fades a second time. */
-  const faint = useRef(false)
   // Placed from the row's own box as it now stands (its slide to the room included), again as the pointer moves, as the
-  // list scrolls under it and as that slide changes, so the row stays where the hand took it.
+  // list scrolls under it and as that slide changes, so the row stays where the hand took it. Whole in the hand, never
+  // see-through (the owner, 19 Dec: "i hate that the item loses opacity"). While the split has the carry (taken out of
+  // the list toward the sidebar or the Bin, split-drop.tsx), the split draws the row in the hand, and here it is back in
+  // its own place, a quiet empty slot (main.css `data-carried-from`).
   useLayoutEffect(() => {
     const el = self.current
     if (grab === null || !el) return
     const put = (): void => {
       const home = el.parentElement?.getBoundingClientRect()
-      if (home) el.style.translate = `0 ${Math.round(pointerY - grab - home.top)}px`
+      if ('splitDrag' in document.documentElement.dataset) el.style.translate = ''
+      else if (home) el.style.translate = `0 ${Math.round(pointerY - grab - home.top)}px`
     }
     el.style.transition = 'none'
     put()
-    // Going see-through as it is taken (SEE), on the landing's own clock: its transitions are off while in the hand.
-    if (!faint.current && !still()) el.animate([{ opacity: 1 }, { opacity: SEE }], { duration: LAND_MS, easing: OUT })
-    faint.current = true
     window.addEventListener('pointermove', put, true)
     window.addEventListener('scroll', put, true)
     return () => {
@@ -613,19 +612,18 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       window.removeEventListener('scroll', put, true)
       // Let go or put back, it glides from where the hand left it into its place. Measured once the new order is drawn
       // (the drop draws it in this same commit): its translate was counted from its old place, so easing that away on
-      // the new layout started it a whole row off, a jump on the first frame after letting go.
-      const seen = pointerY - grab
+      // the new layout started it a whole row off, a jump on the first frame after letting go. Read where it is drawn, not
+      // the pointer: while the split had the carry it stood in its own place.
+      const seen = el.getBoundingClientRect().top
       el.style.transition = 'none'
       el.style.translate = ''
       queueMicrotask(() => {
         el.style.transition = ''
         // Still in the hand (the effect is only placing it again): nothing to land.
         if (el.isConnected && el.parentElement?.hasAttribute('data-held')) return
-        faint.current = false
         if (!el.isConnected || still()) return
         const dy = seen - el.getBoundingClientRect().top
-        // Solid again as it settles, never at once.
-        el.animate([{ translate: `0 ${Math.abs(dy) > 0.5 ? dy : 0}px`, opacity: SEE }, { translate: '0 0', opacity: 1 }], { duration: LAND_MS, easing: OUT })
+        el.animate([{ translate: `0 ${Math.abs(dy) > 0.5 ? dy : 0}px` }, { translate: '0 0' }], { duration: LAND_MS, easing: OUT })
       })
     }
   }, [grab, y])
@@ -684,10 +682,10 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       </AnimatePresence>
       <div
         ref={self}
-        // In the hand as itself: lifted off the page in the float material, see-through (SEE) over the rows and the line it passes.
+        // In the hand as itself: lifted off the page in the float material, whole over the rows and the line it passes.
         data-carried-self={itself || undefined}
         className={cn('transition-[scale,translate,opacity] duration-200 motion-reduce:transition-none', itself && 'relative z-10 rounded-md bg-popover shadow-(--mf-shadow-lift) ring-1 ring-foreground/10')}
-        style={{ transitionTimingFunction: OUT, scale: lifted ? 1.02 : 1, paddingLeft: indent || undefined, ...inner, ...(fade === undefined ? (itself ? { opacity: SEE } : {}) : { opacity: fade }) }}
+        style={{ transitionTimingFunction: OUT, scale: lifted ? 1.02 : 1, paddingLeft: indent || undefined, ...inner, ...(fade === undefined ? {} : { opacity: fade }) }}
       >
         {children}
       </div>
@@ -1170,7 +1168,7 @@ const CARD_MAX = 'max-w-[min(22rem,calc(100vw-18rem))]'
 /** The carried card's own look, for what is drawn behind it too. */
 export const CARD = 'rounded-lg bg-popover px-3 py-2 text-control text-foreground shadow-(--mf-shadow-lift) ring-1 ring-foreground/10'
 /**
- * How solid whatever is in the hand is drawn (a card, a picture, a row carried as itself): see-through enough that the
+ * How solid a card or a picture in the hand is drawn (a row carried as itself is whole): see-through enough that the
  * drop line and the words under it still read through it. Drawn solid, a picture carried over a paragraph hid the words
  * and most of the line saying where it would land (the owner, 18 Dec: "make things a little more see through. so i can
  * see the drop signal"). What letting go would do, on its own tag beside it, stays solid.
@@ -1223,7 +1221,7 @@ function RowFace({ row }: { row: HTMLElement }): React.JSX.Element {
     at.replaceChildren(copy)
     return () => at.replaceChildren()
   }, [row])
-  return <div ref={holder} aria-hidden data-row-face="" className="overflow-hidden rounded-lg bg-popover shadow-(--mf-shadow-lift) ring-1 ring-foreground/10" style={{ width: `min(${width}px, calc(100vw - 2rem))` }} />
+  return <div ref={holder} aria-hidden data-row-face="" className="overflow-hidden rounded-lg bg-popover shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ width: `min(${width}px, calc(100vw - 2rem))` }} />
 }
 
 export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null }): React.JSX.Element {
@@ -1231,9 +1229,11 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
   return (
     <motion.div {...attrs} data-carried-card="" data-carried-row={row ? '' : undefined} aria-label={row ? title : undefined} className={cn('relative w-max cursor-grabbing', !row && CARD_MAX, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
-      {/* The card itself see-through (SEE), its tag under it solid. */}
+      {/* The card itself see-through (SEE), its tag under it solid. A row carried as itself is whole, lifted off the page
+          a little turned and a touch larger, held where it was taken (the owner, 19 Dec: "i hate that the item loses
+          opacity"). */}
       {row ? (
-        <div data-card-face="" style={{ opacity: SEE }}><RowFace row={row} /></div>
+        <div data-card-face="" style={{ rotate: '1.2deg', scale: 1.02, transformOrigin: `${GRIP_IN}px 50%` }}><RowFace row={row} /></div>
       ) : (
         <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
           {icon}

@@ -500,9 +500,10 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
       if (frame) (cancelAnimationFrame(frame), (frame = 0));
       amount.value = amount.target = clamp(fold, 0, 1) * clamp(PAPER.crumpleAmount, 0, 1);
       amount.velocity = 0;
-      [x, y, size] = [px, py, wide];
-      place();
-      draw();
+      size = wide;
+      // Folded first, so where its drawn points lie is known: the ball's own middle goes on `px`,`py`, never the flat
+      // sheet's, which a crumple leaves off to one side (the owner, 19 Dec: the ball stays exactly under the pointer).
+      deform(s, shape, clamp(amount.value, 0, 1));
       // Where the paper is drawn in the window, as a box round it (the sheet's points, as the scene draws 1 unit a pixel),
       // so what is in the hand can be measured where it is seen.
       const points = shape.renderPositions;
@@ -513,6 +514,10 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
         bottom = Math.min(bottom, points[i + 1]);
         top = Math.max(top, points[i + 1]);
       }
+      [x, y] = [px - ((left + right) / 2) * size, py + ((top + bottom) / 2) * size];
+      place();
+      placeFloor(s, shape, size);
+      s.renderer.render(s.scene, s.camera);
       s.canvas.dataset.box = [x + left * size, y - top * size, x + right * size, y - bottom * size].map(Math.round).join(',');
     },
     fly: (to: Flight) => {

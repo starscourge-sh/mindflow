@@ -199,22 +199,22 @@ try {
     }
   })
 
-  // ---------- 2b. A row carried to the Bin by hand, and balled up on the way ----------
-  // The owner, 19 Dec, carrying a word from the Inbox's Words to the sidebar's Bin ("critique", then "fix the drag to bin
-  // issues", then "when you are sufficiently close to the bin, what you are dragging transforms into the crumbled
-  // paper"): two loose pills in the hand, the word cut in half by the Bin's edge, the sidebar a dark slab saying "Write it
-  // out", its foot swapping, the list jumping, the notice cut off. An everyday user, by real pointer moves: picks a row
-  // up, crosses the sidebar, nears the Bin, backs off, comes back and lets go, then takes it back with ⌘Z.
+  // ---------- 2b. A row carried to the Bin by hand, balled up in its orbit ----------
+  // The owner, 19 Dec, on a recording of this very carry ("i hate: that the item loses opacity, crumbles slowly instead of
+  // instantly once its within distance, its pulled to the bottom left ... no haptics when you get close enough, the region
+  // around the pill has no ring or reddish atmosphere indicating that is the orbit"), then the design they approved
+  // ("great, this is it, implement"). An everyday user, by real pointer moves: picks a row up, crosses the sidebar, nears
+  // the Bin, crosses its ring, moves about inside it, backs out, comes back and lets go, then takes it back with “Undo”.
   await chapter('A row carried to the Bin', async () => {
     await keys('g', 'i')
     const pick = await h.evaluate(() => {
-      const row = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((one) => { const at = one.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 120 })
+      const row = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((one) => { const at = one.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 320 })
       const bin = document.querySelector('aside [data-bin-drop]')?.getBoundingClientRect()
       const side = document.querySelector('aside')?.getBoundingClientRect()
       if (!row || !bin || !side) return null
       const at = row.getBoundingClientRect()
       const pins = [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((one) => one.getClientRects().length).length
-      return { id: row.dataset.id, x: at.left + 40, y: at.top + at.height / 2, text: row.textContent.replace(/\s+/g, ' ').trim(), bin: { x: bin.left + bin.width / 2, y: bin.top + bin.height / 2 }, sideX: side.left + side.width / 2, pins }
+      return { id: row.dataset.id, x: at.left + 40, y: at.top + at.height / 2, text: row.textContent.replace(/\s+/g, ' ').trim(), sideX: side.left + side.width / 2, sideW: side.width, pins }
     })
     if (!pick) return check('the Inbox has a row and the sidebar a Bin to carry it to', false, await said())
     // Long tasks over 50 ms, counted from here (the paper is laid once, then only folded and drawn).
@@ -226,30 +226,37 @@ try {
       window.__frames = []
       try { new PerformanceObserver((list) => window.__frames.push(...list.getEntries().filter((one) => one.duration > 50).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))).observe({ type: 'long-animation-frame' }) } catch {} })
     const mark = (name) => h.evaluate((name) => (window.__at[name] = Math.round(performance.now() - window.__at.from)), name)
+    // What a person sees: the row in the hand and how solid it is drawn, its slot in the list, the ball (the row's own
+    // paper, or the drawn one with no paper), the orbit's haze and the Bin's icon as drawn.
     const seen = () => h.evaluate(({ id }) => {
+      const shown = (el) => { let o = 1; for (let at = el; at && at !== document.documentElement; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return o }
       const card = document.querySelectorAll('[data-split-card]')
       const one = card[0]
-      const box = one?.getBoundingClientRect()
       const face = one?.querySelector('[data-card-face]')
       const tags = [...document.querySelectorAll('[data-split-card] [data-drag-label]')].filter((tag) => tag.getClientRects().length).map((tag) => tag.textContent)
       const stage = document.querySelector('[data-paper-stage]')
-      const well = document.querySelector('[data-bin-well]')
-      const layer = one?.closest('[data-split-drop]')
+      const sheet = stage?.style.visibility === 'visible' ? Number(stage.dataset.fold ?? 0) : 0
+      const box = sheet >= 0.99 && stage.dataset.box ? stage.dataset.box.split(',').map(Number) : null
+      const drawn = document.querySelector('[data-paper-ball]')
+      const dot = drawn && shown(drawn) >= 0.95 ? drawn.getBoundingClientRect() : null
+      const orbit = document.querySelector('[data-bin-orbit]')
+      const o = orbit?.getBoundingClientRect()
+      const mark = document.querySelector('[data-bin-mark]')
+      const icon = mark?.querySelector('svg')
       const row = document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`)
-      const z = (el) => Number(el ? getComputedStyle(el).zIndex : 0) || 0
       return {
         cards: card.length,
         text: face?.textContent.replace(/\s+/g, ' ').trim() ?? '',
         tags,
-        box: box && { left: Math.round(box.left), top: Math.round(box.top), right: Math.round(box.right), bottom: Math.round(box.bottom) },
-        // Over the Bin's well, never under it: the carry's layer (and the paper's stage) stands above the well's.
-        above: !well || Math.max(z(layer), stage?.style.visibility === 'visible' ? z(stage) : 0) > z(well),
-        fold: stage?.style.visibility === 'visible' ? Number(stage.dataset.fold ?? 0) : 0,
-        // The paper as drawn, while it shows (the card is out of sight then): what a person sees in the hand.
-        ball: stage?.style.visibility === 'visible' && stage.dataset.box ? (([left, top, right, bottom]) => ({ left, top, right, bottom }))(stage.dataset.box.split(',').map(Number)) : null,
-        seen: one ? Number(getComputedStyle(one.parentElement ?? one).opacity) : 0,
-        stage: !!stage,
-        row: row ? Number(getComputedStyle(row).opacity) : null,
+        // How solid the row in hand is drawn, every layer over it counted.
+        inHand: face ? Math.round(shown(face) * 100) / 100 : 0,
+        slot: !!row?.hasAttribute('data-carried-from'),
+        fold: sheet,
+        ball: box ? { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, kind: 'paper' } : dot ? { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2, kind: 'drawn' } : null,
+        haze: orbit ? Math.round(shown(orbit.querySelector('[data-orbit-haze]')) * 100) / 100 : 0,
+        orbit: o && o.width ? { x: o.left + o.width / 2, y: o.top + o.height / 2, r: o.width / 2 } : null,
+        // The Bin as drawn: its ink, its turn, anything behind it, its size. Never changed by the hand.
+        bin: icon ? [getComputedStyle(icon).color, getComputedStyle(icon.parentElement).transform, getComputedStyle(mark).backgroundColor, getComputedStyle(mark).boxShadow, Math.round(mark.getBoundingClientRect().width), Math.round(shown(mark) * 100) / 100].join(' | ') : null,
         pins: [...document.querySelectorAll('aside [data-side-drop="pinned"], aside .mf-pin-head')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) > 0.5).length,
         // Drawn with a dashed edge anywhere in the sidebar: none, carrying or not (the owner, 19 Dec: a dashed box round Favorites).
         dashed: [...document.querySelectorAll('aside *')].filter((el) => { const css = getComputedStyle(el); return css.outlineStyle === 'dashed' || css.borderTopStyle === 'dashed' }).filter((el) => !el.closest('[data-folder-empty]')).length,
@@ -270,7 +277,8 @@ try {
     await mark('sidebar')
     const over = await seen()
     check('over the sidebar, what is in the hand is the row itself, once: its own words, and no chip under it unless over a place that takes it', over.cards === 1 && over.text === pick.text && (over.tags.length === 0 || over.hot > 0), JSON.stringify({ cards: over.cards, text: over.text, row: pick.text, tags: over.tags, hot: over.hot }))
-    check('the row carried stays in its list faded, so you see where it came from', over.row !== null && over.row > 0.2 && over.row < 0.6, `opacity ${over.row}`)
+    check('the row in the hand is whole, never see-through, and its place in the list is a quiet empty slot', over.inHand >= 0.98 && over.slot, JSON.stringify({ inHand: over.inHand, slot: over.slot }))
+    check('carrying, the Bin stands centred in the sidebar\'s foot with its faint red haze round it, as wide as the sidebar and past each side', !!over.orbit && over.haze > 0.15 && over.haze < 0.5 && Math.abs(over.orbit.x - pick.sideX) <= 2 && Math.abs(over.orbit.r * 2 - (pick.sideW + 40)) <= 2 && !!over.bin, JSON.stringify({ orbit: over.orbit, haze: over.haze, side: { x: pick.sideX, w: pick.sideW }, bin: over.bin }))
     check('the sidebar stays itself while carrying: Favorites still shows, no panel lit as one slab, and the places that take it are marked', (pick.pins === 0 || over.pins > 0) && over.slab === 0 && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, dashed: over.dashed }))
     // Over Favorites, it lights as it did before the Bin's paper came in: its own fill, no dashed box round it or round anything else.
     const fav = await h.evaluate(() => { const el = [...document.querySelectorAll('aside [data-side-drop="pinned"]')].find((one) => one.getClientRects().length); const box = el?.getBoundingClientRect(); return box && box.height > 8 ? { x: box.left + box.width / 2, y: box.top + Math.min(18, box.height / 2) } : null })
@@ -281,44 +289,70 @@ try {
       check('carried over Favorites, Favorites lights in its own way and nothing in the sidebar has a dashed edge', onFav.favHot && onFav.dashed === 0, JSON.stringify({ hot: onFav.favHot, dashed: onFav.dashed }))
       await go(pick.sideX, pick.y, 6, [fav.x, fav.y])
     }
-    // Toward the Bin from well above it, in steps: the paper folds more at each step, then opens again backing away.
-    const top = pick.bin.y - 160
-    await go(pick.bin.x, top, 6, [pick.sideX, pick.y])
+    const o = over.orbit ?? { x: pick.sideX, y: pick.y + 300, r: (pick.sideW + 40) / 2 }
+    // Toward the Bin from above, stopping just short of its ring: still the row itself, whole, and the haze redder.
+    const short = [o.x, o.y - o.r - 24]
+    await go(...short, 10, [pick.sideX, pick.y])
     await mark('toward')
-    const folds = []
-    for (let i = 1; i <= 14; i++) {
-      await h.mouse.move(pick.bin.x, top + ((pick.bin.y - top) * i) / 14); await wait(70)
-      const now = await seen()
-      folds.push(now.fold)
-      if (process.env.QA_SHOTS && now.fold >= 0.4 && now.fold <= 0.65 && !folds.half) { folds.half = true; await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-paper-half.png` }) }
+    await wait(250)
+    const near = await seen()
+    check('just short of the ring the row is still itself and whole (no ball yet), and the haze is redder than far off', near.inHand >= 0.98 && !near.ball && near.fold === 0 && near.haze > over.haze, JSON.stringify({ inHand: near.inHand, ball: near.ball, fold: near.fold, haze: `${over.haze} > ${near.haze}` }))
+    // Across the ring in one move: the ball is there within 150 ms of the pointer crossing, under the hand.
+    await h.evaluate((o) => { window.__cross = null; const on = (event) => { if (window.__cross === null && Math.hypot(event.clientX - o.x, event.clientY - o.y) <= o.r) (window.__cross = performance.now()), removeEventListener('pointermove', on, true) }; addEventListener('pointermove', on, true) }, o)
+    await mark('cross')
+    await h.mouse.move(o.x, o.y - o.r + 30)
+    const balled = await h.evaluate(() => new Promise((done) => {
+      const look = () => {
+        const crossed = window.__cross
+        const stage = document.querySelector('[data-paper-stage]')
+        const paper = stage?.style.visibility === 'visible' && Number(stage.dataset.fold ?? 0) >= 0.99
+        const drawn = document.querySelector('[data-paper-ball]')
+        let o = drawn ? 1 : 0
+        for (let at = drawn; at && at !== document.documentElement; at = at.parentElement) o *= Number(getComputedStyle(at).opacity)
+        if (crossed !== null && (paper || o >= 0.95)) return done({ ms: Math.round(performance.now() - crossed), kind: paper ? 'paper' : 'drawn' })
+        if (crossed !== null && performance.now() - crossed > 800) return done({ ms: null })
+        if (crossed === null && performance.now() - window.__at.from > window.__at.cross + 2000) return done({ ms: null, why: 'never crossed' })
+        requestAnimationFrame(look)
+      }
+      look()
+    }))
+    check('across the ring the row balls up at once: the ball is whole within 150 ms of the pointer crossing', balled.ms !== null && balled.ms <= 150, JSON.stringify(balled))
+    // Anywhere in the ring the ball stays under the hand, within 2px: once far out from the Bin, once right over it.
+    const bin0 = near.bin
+    const spots = [[o.x + o.r * 0.55, o.y - o.r * 0.55], [o.x + 6, o.y - 8]]
+    let from = [o.x, o.y - o.r + 30]
+    for (const [at, [px, py]] of spots.entries()) {
+      await go(px, py, 8, from)
+      from = [px, py]
+      await wait(250)
+      const inRing = await seen()
+      const off = inRing.ball ? Math.round(Math.hypot(inRing.ball.x - px, inRing.ball.y - py) * 10) / 10 : null
+      check(`in the ring the ball stays under the pointer, within 2px (${at ? 'right over the Bin' : 'far out from the Bin'}), and the haze is whole`, off !== null && off <= 2 && inRing.haze >= 0.9, JSON.stringify({ ball: inRing.ball, pointer: { x: Math.round(px), y: Math.round(py) }, off, haze: inRing.haze }))
+      check(`the Bin's icon never answers the hand: drawn the same with the hand ${at ? 'right over it' : 'far out in its ring'} as before the ring`, inRing.bin === bin0, JSON.stringify({ before: bin0, now: inRing.bin }))
     }
-    await wait(350)
-    const on = await seen()
-    if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-paper-ball.png` })
-    const rising = folds.every((one, at) => at === 0 || one >= folds[at - 1] - 0.001)
-    check('near the Bin the row folds into paper, more at each step in, balled up on the Bin', on.stage && folds.some((one) => one > 0) && rising && on.fold >= 0.9, JSON.stringify({ stage: on.stage, folds: folds.map((one) => Math.round(one * 100) / 100), on: on.fold }))
-    // What is in sight, the paper while it shows (the card under it out of sight then), and the card itself too, which
-    // comes back as the hand draws away: each whole in the window.
-    const whole = (one) => !!one && one.left >= 0 && one.top >= 0 && one.right <= on.w && one.bottom <= on.h
-    check('on the Bin what is in the hand is whole: inside the window and drawn over the Bin, never cut by it', whole(on.box) && (!on.ball || (whole(on.ball) && on.seen < 0.05)) && on.above, JSON.stringify(on))
+    if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-orbit-ball.png` })
+    // A mind changed: out of the ring, upward. The row is itself again, whole, on the hand.
     await mark('away')
-    const back = []
-    for (let i = 1; i <= 8; i++) { await h.mouse.move(pick.bin.x, pick.bin.y - (200 * i) / 8); await wait(70); back.push((await seen()).fold) }
-    check('backing away from the Bin the paper opens flat again, step by step', back.every((one, at) => at === 0 || one <= back[at - 1] + 0.001) && back[back.length - 1] === 0, JSON.stringify(back.map((one) => Math.round(one * 100) / 100)))
+    await go(o.x, o.y - o.r - 60, 10, from)
+    await wait(300)
+    const out = await seen()
+    check('backing out of the ring the row opens out again, whole on the hand, and no ball is left', !out.ball && out.fold === 0 && out.inHand >= 0.98 && out.cards === 1, JSON.stringify({ ball: out.ball, fold: out.fold, inHand: out.inHand }))
     const long = await h.evaluate(() => ({ tasks: window.__long ?? [], frames: window.__frames ?? [], steps: window.__at, paper: performance.getEntriesByType('measure').filter((one) => /^(paper|carry):/.test(one.name) && one.startTime >= window.__at.from).map((one) => `${one.name.trim()} ${Math.round(one.duration)}ms at ${Math.round(one.startTime - window.__at.from)}`) }))
     check('no long task over 50 ms while carrying toward the Bin and back', long.tasks.every((one) => one.ms <= 50), JSON.stringify(long))
-    await go(pick.bin.x, pick.bin.y, 10, [pick.bin.x, pick.bin.y - 200])
-    await wait(300)
+    // Back in, far from the Bin itself, and let go there: anywhere in the ring is the Bin.
+    await go(spots[0][0], spots[0][1], 10, [o.x, o.y - o.r - 60])
+    await wait(250)
     await h.mouse.up()
     await wait(1600)
     const after = await h.evaluate((id) => {
       const toast = [...document.querySelectorAll('[data-toast]')].pop()
       const at = toast?.getBoundingClientRect()
-      return { gone: !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), toast: toast?.textContent ?? '', inside: !!at && at.left >= 0 && at.right <= innerWidth && at.top >= 0 && at.bottom <= innerHeight, cards: document.querySelectorAll('[data-split-card]').length }
+      return { gone: !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), toast: toast?.textContent ?? '', inside: !!at && at.left >= 0 && at.right <= innerWidth && at.top >= 0 && at.bottom <= innerHeight, cards: document.querySelectorAll('[data-split-card]').length, haze: !!document.querySelector('[data-bin-orbit]'), bin: !!document.querySelector('[data-bin-mark]'), slots: document.querySelectorAll('[data-carried-from]').length }
     }, pick.id)
-    check('let go on the Bin, the row leaves its list and the notice says so, whole inside the window', after.gone && /Bin/.test(after.toast) && after.inside && after.cards === 0, JSON.stringify(after))
-    await h.keyboard.press('Meta+z'); await wait(1500)
-    check('⌘Z brings the row back to its list', await h.evaluate((id) => !!document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), pick.id))
+    check('let go in the ring, the row leaves its list and the notice says so with “Undo”, whole inside the window', after.gone && /Bin/.test(after.toast) && /Undo/.test(after.toast) && after.inside && after.cards === 0, JSON.stringify(after))
+    check('at rest again the haze and the centred Bin are gone, and no slot is left in the list', !after.haze && !after.bin && after.slots === 0, JSON.stringify(after))
+    await h.locator('[data-toast] button', { hasText: /^Undo/ }).first().click({ timeout: 3000 }).catch(() => {})
+    check('“Undo” brings the row back to its list', await waitFor(() => h.evaluate((id) => !!document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`), pick.id), 4000))
     // A mind changed: the same row carried out over the sidebar and back into its own list, and let go there. Only the list's
     // own drag had it at the end, and the row stayed faded in its list, read as greyed out with its menu open on it, and
     // Favorites kept its drop mark at rest (the owner, 19 Dec, 12:51).
