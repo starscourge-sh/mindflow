@@ -40,7 +40,9 @@ try {
     await c.page.waitForSelector(BOX_ED, { state: 'visible', timeout: 8000 })
     await c.page.click(BOX_ED)
     await c.page.keyboard.type('petrichor', { delay: 20 })
-    await c.page.keyboard.press('Enter')
+    // In the welcome a lone ↵ on a one-line note sends it (App.tsx `lone`): the meaning goes on the line under it with ⇧↵,
+    // a line break, as kept-things.ts `termOut` reads it.
+    await c.page.keyboard.press('Shift+Enter')
     await c.page.keyboard.type('The smell of rain on dry earth.', { delay: 10 })
     await c.page.waitForTimeout(400)
     await c.page.keyboard.press('Meta+Enter')

@@ -170,7 +170,7 @@ try {
   const gem = marks[0]?.gemId ? await v('item', marks[0].gemId) : null
   const gemBody = JSON.stringify(gem?.body ?? '')
   check('a highlight kept as a gem cites the article, its section and the day read', marks.length === 1 && /Roman Empire: Pax Romana, Wikipedia, read [^\]]*2026/.test(gemBody) && gemBody.includes(`haligtree://article?href=${encodeURIComponent(ROMAN)}`), gemBody.slice(0, 400))
-  check("…its source the article, as the reader's other gems have it", gem?.medium === 'Roman Empire, Wikipedia' && gem?.kind === 'quote', JSON.stringify({ medium: gem?.medium, kind: gem?.kind }))
+  check("…its source the article, as the reader's other gems have it", gem?.medium === 'Roman Empire, Wikipedia' && gem?.kind === 'passage', JSON.stringify({ medium: gem?.medium, kind: gem?.kind }))
   if (gem) {
     await c.send('capture', gem.id); await wait(1200)
     await c.both(`${shots}/w4-gem-citation`)

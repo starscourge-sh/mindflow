@@ -48,7 +48,8 @@ try {
   check(under('Notes') + under('Writing') + under('Gems') === notes + kept, 'every note, page and gem in the book is a file', { files: under('Notes') + under('Writing') + under('Gems'), book: notes + kept })
   // Every note kept in Writing (at its top or in a folder) is one of Writing's files, as the sidebar shows it: one kind
   // of note, never sent to Notes/ for having begun in the Inbox (a question is a Writing page too).
-  const writing = count(book, "select count(*) as n from captures where status = 'filed'") + count(book, "select count(*) as n from nuggets where binned_at is null and superseded_by is null and tier = 'question'")
+  // A gem (a note marked to remember) is one of Gems' files instead, written once; a question is a note, a page like any.
+  const writing = count(book, "select count(*) as n from captures where status = 'filed' and remembered_at is null")
   check(under('Writing') === writing, 'every note kept in Writing is under Writing/', { files: under('Writing'), book: writing })
   const callouts = md.filter((name) => name.startsWith('Decks/')).reduce((sum, name) => sum + (readFileSync(join(out, name), 'utf8').match(/^> \[!card\]- /gm) ?? []).length, 0)
   check(callouts === cards, 'every review card is in a deck file, question showing and answer folded', { callouts, cards })

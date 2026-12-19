@@ -364,8 +364,9 @@ try {
   // The menu hangs from its button and offers no quote for a term; the bar's own “Look up” is there for the two-word
   // name (one button for it, not a second in the menu); a whole sentence is offered “Pull the quote”.
   {
-    const id = await h.evaluate((body) => window.api.captures.create({ kind: 'word', title: 'Ebbinghaus bug', body }),
-      doc(para('Ebbinghaus bug'), para('Seeing a pattern in noise is how a busy mind keeps itself company.')))
+    // A term is its name alone: lines caught under it become its "Meaning or answer" (kept things, 19 Dec), so the
+    // sentence is picked on a note of its own below.
+    const id = await h.evaluate((body) => window.api.captures.create({ kind: 'word', title: 'Ebbinghaus bug', body }), doc(para('Ebbinghaus bug')))
     await c.send('capture', id); await wait(900)
     // A word with no meaning is offered one in its “Meaning or answer” once the dictionary answers, and the words under
     // it glide down to make room: a person picks words on the page they see settled, not mid-glide (the sentence's line
@@ -417,6 +418,8 @@ try {
     check('a word\'s two-word name picked whole: the bar has “Look up”; Writing help hangs from its button, with no “Look up” or “Pull the quote” of its own',
       !!term.rows && term.lookUp && term.hangs && term.across && term.rows.includes('ask') && !term.rows.includes('look') && !term.rows.includes('quote'), term)
     await h.keyboard.press('Escape'); await wait(300)
+    const said = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc(para('Seeing a pattern in noise is how a busy mind keeps itself company.')))
+    await c.send('capture', said); await wait(900)
     const sentence = await pickAndOpen(/^Seeing a pattern/)
     check('a whole sentence picked: Writing help offers “Pull the quote”, and the bar no “Look up”',
       !!sentence.rows && sentence.hangs && sentence.rows.includes('quote') && !sentence.lookUp, sentence)

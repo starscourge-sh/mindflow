@@ -40,7 +40,7 @@ focus-overrun
 meeting-record
 line-tasks
 tasks-tabs-walk
-week-walk
+week-walk SOLO_MAX=600
 # every digest read page by page on a Sunday evening; parts so each stays well inside a job's time: light and wide,
 # then dark on a narrower window (side arrows gone) and dark on a small one (the slider the whole window)
 digests QA_ONLY=week

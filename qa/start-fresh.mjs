@@ -50,13 +50,15 @@ try {
   await v('ribbon:lay', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 3 })
   const before = {
     folders: n("select count(*) from note_groups where list = 'folders' and archived_at is null"),
-    gems: n("select count(*) from nuggets where binned_at is null and superseded_by is null and archived_at is null and tier in ('nugget', 'question')"),
-    // Writing's notes (once pages): kept, out of the Inbox.
-    pages: n("select count(*) from captures where status = 'filed' and archived_at is null"),
+    // A gem is a note marked to remember, wherever it is (kept things, 19 Dec).
+    gems: n("select count(*) from captures where status != 'discarded' and archived_at is null and remembered_at is not null"),
+    // Writing's notes, a question among them: kept at its top or in a folder, not marked to remember.
+    pages: n("select count(*) from captures where status != 'discarded' and archived_at is null and remembered_at is null and (status = 'filed' or folder_id is not null)"),
     // A light subtask is no task of its own (it is counted nowhere): only under its task, and it goes with it.
     tasks: n(`select count(*) from tasks where status = 'open' and not ${LIGHT}`),
     highlights: n('select count(*) from pdf_highlights'),
-    inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null"),
+    // A gem waiting in the Inbox (P keeps it there) is put away with the gems.
+    inbox: n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null and remembered_at is null"),
     // The Journal, the Calendar's own events, routines offered and named people, as the old book had them.
     journal: n('select (select count(*) from day_pages) + (select count(*) from journal) + (select count(*) from period_pages)'),
     events: n('select count(*) from events where binned_at is null'),
@@ -104,7 +106,7 @@ try {
   await wait(600)
   const tabsAfter = await h.locator('[data-tab]').count()
   // Quick capture's card, picked while it was hidden, is asked again as it shows: a gem Start fresh archived is not in sight.
-  const archivedGem = sql("select id from nuggets where archived_at is not null and tier = 'nugget' limit 1")?.id
+  const archivedGem = sql("select id from captures where archived_at is not null and remembered_at is not null limit 1")?.id
   await check('a card picked before for a gem now archived is dropped, not shown', !!archivedGem && (await v('hints:alive', archivedGem)) === false, archivedGem)
   await check('the other tabs close, Settings stays in front', tabsBefore >= 3 && tabsAfter === 1 && (await h.locator('[data-tab-on]').textContent()).includes('Settings'), JSON.stringify({ tabsBefore, tabsAfter }))
   const backups = join(process.env.QA_DATA, 'sandbox', 'backups')
@@ -116,9 +118,10 @@ try {
   await check('no page or gem left loose in Writing', (await v('folders:items', 'unfiled')).length === 0)
   {
     // Every page, gem and question not in the Bin ends put away, earlier wordings too; none deleted (all of them still there).
-    const live = n("select (select count(*) from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question')) + (select count(*) from captures where status = 'filed' and archived_at is null)")
-    const total = n("select (select count(*) from nuggets where binned_at is null and superseded_by is null and tier in ('nugget', 'question')) + (select count(*) from captures where status = 'filed')")
-    const left = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare("select tier, superseded_by is not null as earlier, substr(coalesce(nullif(title, ''), body, ''), 1, 40) as words from nuggets where binned_at is null and archived_at is null and tier in ('nugget', 'question') limit 8").all() } finally { db.close() } })()
+    const KEPT = "status != 'discarded' and (status = 'filed' or folder_id is not null or remembered_at is not null)"
+    const live = n(`select count(*) from captures where ${KEPT} and archived_at is null`)
+    const total = n(`select count(*) from captures where ${KEPT} and (archived_at is null or archived_at = (select json_extract(value, '$.at') from settings where key = 'startFresh'))`)
+    const left = (() => { const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare(`select kind, remembered_at is not null as gem, substr(coalesce(nullif(title, ''), body, ''), 1, 40) as words from captures where ${KEPT} and archived_at is null limit 8`).all() } finally { db.close() } })()
     await check('every gem, question and page put away, none deleted', live === 0 && total === before.gems + before.pages, `still in sight ${live}, there ${total} of ${before.gems + before.pages} before; left: ${JSON.stringify(left)}`)
   }
   {
@@ -132,7 +135,7 @@ try {
   // a notice a first-timer reads as something they did (18 Dec). Asked as the Inbox asks it.
   const moved = await h.evaluate(() => window.api.captures.tagsMoved()).catch((error) => ({ error: String(error) }))
   await check('the Inbox has no "Tags moved" notice: no example note held a #tag in its name', moved === null, JSON.stringify(moved))
-  await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null") === before.inbox)
+  await check('the Inbox kept as it was', n("select count(*) from captures where status = 'open' and folder_id is null and archived_at is null and remembered_at is null") === before.inbox)
   // Nor a deck made from a tag with its cards all put away: “Painters leonardo” stayed on the shelf with 0 cards.
   const made = await v('decks:made')
   await check('Review has no decks and nothing due', (await v('decks:list')).length === 0 && made.length === 0 && (await v('review:queue')).length === 0, `decks from tags: ${made.join(', ')}`)

@@ -1395,6 +1395,11 @@ try {
   if (!aGem) notInBook('a gem to file in “Wisdom”')
   else {
     const oldGem = aGem
+    // Gems stands grouped by kind, a long list drawn only near the screen: the person scrolls down to the gem they filed.
+    const pane = await h.locator('[data-page="nuggets"]').first().boundingBox()
+    if (pane) await h.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2)
+    for (let i = 0; i < 40 && !(await h.locator(`[data-page="nuggets"] button[data-row][data-id="${oldGem}"]`).count()); i++) { await h.mouse.wheel(0, 300); await wait(150) }
+    await h.locator(`[data-page="nuggets"] button[data-row][data-id="${oldGem}"]`).first().scrollIntoViewIfNeeded().catch(() => {}); await wait(400)
     check('a gem in a Writing folder stays on Gems, its folder named on its row', await until(async () => (await h.locator(`[data-page="nuggets"] [data-id="${oldGem}"] [data-row-folder]`).count()) === 1), String(oldGem))
     // The label sits at the row's right edge, centred on the row, one line; Display › "Show folder" off hides it, and
     // nothing else on the row moves.
@@ -1646,8 +1651,17 @@ try {
   {
     await c.size(1180, 800); await wait(400)
     await c.go('nuggets'); await wait(1200)
-    const heads = async () => (await h.locator('[data-page="nuggets"]').first().innerText().catch(() => '')).split('\n').map((one) => one.trim())
-    check('Gems groups its gems by kind to start, Quotes and Terms each under its own head', await until(async () => { const all = await heads(); return all.some((one) => /^Quotes\b/.test(one)) && all.some((one) => /^Terms\b/.test(one)) }), (await heads()).slice(0, 12).join(' | '))
+    // A long list is drawn only near the screen: read as a person reads it, scrolled from its top towards its end.
+    const pane = await h.locator('[data-page="nuggets"]').first().boundingBox()
+    if (pane) await h.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2)
+    const seen = new Set()
+    for (let i = 0; i < 40; i++) {
+      for (const one of (await h.locator('[data-page="nuggets"]').first().innerText().catch(() => '')).split('\n')) seen.add(one.trim())
+      if ([...seen].some((one) => /^Terms \d/.test(one))) break
+      await h.mouse.wheel(0, 400); await wait(150)
+    }
+    check('Gems groups its gems by kind to start, Quotes and Terms each under its own head', [...seen].some((one) => /^Quotes \d/.test(one)) && [...seen].some((one) => /^Terms \d/.test(one)), [...seen].filter((one) => /^(Notes|Quotes|Terms|Passages|Links) \d/.test(one)).join(' | '))
+    await h.mouse.wheel(0, -20000); await wait(400)
     check('and draws no folder of its own', (await h.locator('[data-page="nuggets"] [data-folder-open]').count()) === 0)
     const lines = (await c.v('groups', 'nugget')).find((one) => one.name === 'Lines from books')
     if (OWNER && !lines) notInBook('the example book\'s “Lines from books” group of gems')
