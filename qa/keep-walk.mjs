@@ -244,6 +244,35 @@ try {
     }
     await fileOne(1)
     await fileOne(2)
+    // Over a note hanging open under a folder, the drop is into that folder (the owner, 19 Dec: "why cant i drop in
+    // here"): the folder and its rows light as one, the tag names it, and letting go files the row there.
+    const kidAt = () => h.evaluate(() => {
+      const groups = [...document.querySelectorAll('aside [data-folder-group]')].filter((el) => el.getClientRects().length)
+      for (const group of groups) {
+        const kid = [...group.querySelectorAll('[data-folder-thing], [data-side-thing], [data-drag-open]')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 12 && at.top > 60 && at.bottom < innerHeight - 280 && el.closest('[data-folder-group]') === group })
+        if (kid) { const at = kid.getBoundingClientRect(); return { id: group.dataset.folderGroup, name: group.dataset.folderName, x: at.left + at.width / 2, y: at.top + at.height / 2 } }
+      }
+      return null
+    })
+    let kid = await kidAt()
+    if (!kid) {
+      // None open: open one by its own fold, as a person would.
+      await h.locator('aside [data-folder-group] button[aria-label^="Show what"], aside [data-folder-group] button[aria-expanded="false"]').first().click({ timeout: 3000 }).catch(() => {})
+      await wait(600)
+      kid = await kidAt()
+    }
+    if (!kid) return check('the sidebar has a folder open with a note under it', false, await said())
+    const row = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 200 }); const at = one?.getBoundingClientRect(); return at ? { id: one.dataset.id, x: at.left + 40, y: at.top + at.height / 2 } : null })
+    if (!row) return check('the Inbox has a third row to carry', false, await said())
+    await h.mouse.move(row.x, row.y); await h.mouse.down()
+    for (let i = 1; i <= 16; i++) { await h.mouse.move(row.x + ((kid.x - row.x) * i) / 16, row.y + ((kid.y - row.y) * i) / 16); await wait(40) }
+    await wait(300)
+    const lit = await h.evaluate((id) => ({ hot: !!document.querySelector(`aside [data-folder-group="${CSS.escape(id)}"][data-queue-hot]`), tag: [...document.querySelectorAll('[data-split-card] [data-drag-label]')].map((one) => one.textContent).join(' ') }), kid.id)
+    check('over a note under an open folder, the folder lights with its rows and the tag says “Move into” it', lit.hot && lit.tag.includes('Move into') && lit.tag.includes(kid.name ?? ''), JSON.stringify({ ...lit, folder: kid.name }))
+    await h.mouse.up()
+    const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
+    check('let go there, the row is filed into that folder with a notice', filed, await said())
+    await wait(900)
   })
 
   // ---------- 2b. A row carried to the Bin by hand, balled up in its orbit ----------

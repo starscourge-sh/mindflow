@@ -86,6 +86,9 @@ export const folderDrop = (id: string): string => `folder:${id}`
  * or the path over the page) goes to the top, on a folder in the path goes in there. Never into itself or a folder
  * inside it: refused in words with the nope sound. Each move said with Undo.
  */
+/** A folder with what hangs open under it, as one place a carried thing goes into: lit as one while it is under the hand. */
+const FOLDER_PLACE = 'flex flex-col rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[drop-hot]:ring-1 data-[drop-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]'
+
 export function useFolderMoves(of?: { /** Another tree moved the same way: projects (side-projects.tsx). */ all: { id: string; name: string; parent: string | null }[]; /** Its list's name as it is read (`useKept`), where a move lands at once. */ list: string; api: { place: (id: string, target: string, after: boolean) => Promise<Awaited<ReturnType<typeof folders.place>> | string>; arrange: typeof folders.arrange; nest: typeof folders.nest }; word: string; top: string }):
   { epoch: number; place: (id: string, target: string, after: boolean) => void; nest: (id: string, target: string | null) => void; nests: NestCheck; places: Places; nestSays: (title: string) => string } {
   const folderAll = useFolders()
@@ -232,7 +235,7 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
             folder round the pointer is the one meant; its own row still answers for itself. A folder carried is the same
             (`data-row-drop`, useFolderMoves' places): with no place of their own, an open folder's rows were Writing's
             top round them, and a folder inside another, carried anywhere, lit the whole tree. */}
-        <div data-folder-group={one.id} data-keep-drop={one.id} data-row-drop={folderDrop(one.id)} data-folder-name={one.name} className="flex flex-col gap-px rounded-md transition-[background-color,box-shadow] duration-80 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[queue-hot]:ring-1 data-[queue-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)] data-[drop-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_10%,transparent)] data-[drop-hot]:ring-1 data-[drop-hot]:ring-[color-mix(in_oklab,var(--tt-color-text-blue)_45%,transparent)]">{row(one, depth)}</div>
+        <div data-folder-group={one.id} data-keep-drop={one.id} data-row-drop={folderDrop(one.id)} data-folder-name={one.name} className={cn('gap-px', FOLDER_PLACE)}>{row(one, depth)}</div>
       </SortableRow>
     ))}</SortableList>
   )
@@ -694,7 +697,13 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
   // another's edge before or after it, rested on its middle inside it, onto the path's "Writing" or a folder in it.
   const level = (list: Folder[], top: boolean): React.JSX.Element => (
     <SortableList key={moves.epoch} items={list} keyOf={(one) => one.id} onMove={moves.place} onNest={(id, target) => moves.nest(id, target)} nests={moves.nests} nestSays={moves.nestSays} places={moves.places}>{(items) => items.map((one) => (
-      <SortableRow key={one.id} id={one.id} glide={`page-folder-${one.id}`}><div className="flex flex-col">{rows(one, top)}</div></SortableRow>
+      <SortableRow key={one.id} id={one.id} glide={`page-folder-${one.id}`}>
+        {/* The folder and what hangs open under it are one place for a carried row, as in the sidebar's tree (WritingFolders
+            `level`): held over a note in an open folder, it goes into that folder, lit with its rows as one, and the nearest
+            folder round the pointer is the one meant. Only the folder's own row took it, and over its notes nothing lit
+            (the owner, 19 Dec: "why cant i drop in here"). */}
+        <div data-folder-group={one.id} data-keep-drop={one.id} data-row-drop={folderDrop(one.id)} data-folder-name={one.name} className={FOLDER_PLACE}>{rows(one, top)}</div>
+      </SortableRow>
     ))}</SortableList>
   )
   const here = under(parent, round)
