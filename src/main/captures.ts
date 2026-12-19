@@ -35,7 +35,7 @@ import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
-import { KEPT_COLUMNS, passagesFolder, termCard } from './kept-things'
+import { KEPT_COLUMNS, passagesFolder, termCard, termOut } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -682,8 +682,7 @@ export function registerCaptures(): void {
       // the note's own source: that is inherited only when nothing was given.
       db.prepare(`update captures set origin_id = ?, attribution = coalesce(attribution,
         (select attribution from captures where id = ?), (select attribution from nuggets where id = ?)) where id = ?`).run(patch.origin, patch.origin, patch.origin, id)
-    // A link's copy is its words as kept, its address being a property.
-    if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.kind !== 'link' && patch.markdown !== undefined ? patch.markdown : markdown(patch.body))
+    if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.markdown ?? markdown(patch.body))
     if (patch.body !== undefined) syncLineCards(`capture:${id}`, patch.body, (db.prepare('select private from captures where id = ?').get(id) as { private: number }).private)
     // Made already named: links waiting for that name point at it now.
     if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) resolveWaiting(id)
@@ -938,6 +937,12 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
   const link = patch.kind === 'link' ? linkOut(patch.body) : null
   // Named by the page, or else its address, until its card names it (link-card.ts): its words are empty for the person's own.
   if (link?.link) (patch.body = link.body as never, patch.title = patch.title?.trim() || link.link.title || link.link.url)
+  // A term caught as its word with its meaning on the lines under it (quick capture, the welcome's example, a paste, an
+  // import): the term is its words, the lines its "Meaning or answer" (kept-things.ts `termOut`).
+  const term = patch.kind === 'word' ? termOut(patch.body) : null
+  if (term?.meaning) patch.body = term.body as never
+  // Its copy is written from its words as kept, its facts being its properties (backup.ts writes them at its top).
+  if (link?.link || term?.meaning) patch.markdown = undefined
   const id = randomUUID()
   // Open in the Inbox only with no folder: a note in a folder is kept.
   const status = place.status === 'filed' || place.folder ? 'filed' : 'open'
@@ -955,6 +960,7 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
   // with the words it was told to keep plain and the place it named (`taskBy: 'caller'`).
   if (patch.kind === 'todo' && status === 'open' && place.taskBy !== 'caller') captureToTask(id, undefined, true)
   if (link?.link) db.prepare('update captures set fields = ? where id = ?').run(withLinkFacts(null, link.link), id)
+  if (term?.meaning) db.prepare('update captures set fields = ? where id = ?').run(JSON.stringify({ definition: term.meaning }), id)
   return { id, number }
 }
 

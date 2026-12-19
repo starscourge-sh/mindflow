@@ -32,6 +32,31 @@ try {
   check('thesis three lead with writing and reading, not plans', thesisGaps[0]?.includes('Your writing') && /reading/i.test(thesisGaps[1] ?? '') && !/plan/i.test(thesisGaps[1] ?? ''), thesisGaps.join(' | '))
   check('still on Why after settling the thesis', (await chapter()) === 'Why', await chapter())
   const seen = ['Why']
+  // On Catch, quick capture as the welcome asks: the box up, the example typed, ⌘↵, then back to the welcome.
+  const BOX_ED = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+  let caughtTerm = null
+  const catchTerm = async () => {
+    await c.boxUp()
+    await c.page.waitForSelector(BOX_ED, { state: 'visible', timeout: 8000 })
+    await c.page.click(BOX_ED)
+    await c.page.keyboard.type('petrichor', { delay: 20 })
+    await c.page.keyboard.press('Enter')
+    await c.page.keyboard.type('The smell of rain on dry earth.', { delay: 10 })
+    await c.page.waitForTimeout(400)
+    await c.page.keyboard.press('Meta+Enter')
+    await h.waitForTimeout(1200)
+    await c.boxAway()
+    await c.mainUp()
+    return h.evaluate(async () => {
+      const one = (await window.api.captures.list()).find((row) => /petrichor/i.test(row.label ?? ''))
+      const got = one && (await window.api.captures.get(one.id))
+      if (!got) return null
+      const fields = typeof got.fields === 'string' ? JSON.parse(got.fields || '{}') : (got.fields ?? {})
+      const body = typeof got.body === 'string' ? got.body : JSON.stringify(got.body ?? '')
+      const words = (() => { try { const doc = JSON.parse(body); return typeof doc === 'string' ? doc : JSON.stringify(doc).match(/"text":"([^"]*)"/g)?.map((t) => t.slice(8, -1)).join('|') ?? '' } catch { return body } })()
+      return { kind: got.kind, words: words.trim(), meaning: fields.definition ?? null }
+    })
+  }
   for (let i = 0; i < 50 && seen[seen.length - 1] !== 'Ready'; i++) {
     const was = await chapter()
     const skip = await h.$('footer button:has-text("Skip trying it")')
@@ -40,7 +65,13 @@ try {
     await h.waitForTimeout(700)
     const now = await chapter()
     if (now !== was) seen.push(now)
+    if (now === 'Catch' && !caughtTerm) caughtTerm = await catchTerm()
   }
+  // The welcome's example term, caught as a first-timer types it: the word, then its meaning on the line under it. Kept
+  // as the term, its meaning in "Meaning or answer" (Properties), never as more of its words (19 Dec: a kind's facts are
+  // its properties; the words are the person's own).
+  check('Catch: "petrichor" with its meaning on the line under it is kept as a term whose words are just "petrichor", its meaning in Properties',
+    caughtTerm?.kind === 'word' && caughtTerm.words === 'petrichor' && caughtTerm.meaning === 'The smell of rain on dry earth.', JSON.stringify(caughtTerm))
   check('↵ reaches every step in order, Why to Ready (book-first)', seen.join(' > ') === STEPS.join(' > '), seen.join(' > '))
   await h.keyboard.press('Shift+Enter'); await h.waitForTimeout(700)
   check('⇧↵ goes back a step (Ready to Your notes)', (await chapter()) === 'Your notes', await chapter())

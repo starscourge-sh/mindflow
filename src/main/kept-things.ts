@@ -101,6 +101,38 @@ export const plainOf = (body: string | null | undefined): string => {
 }
 const firstLine = (body: string | null | undefined): string => plainOf(body).split('\n').map((one) => one.replace(/\s+/g, ' ').trim().toLowerCase()).find(Boolean)?.slice(0, 60) ?? ''
 
+const TAGS_ONLY = /^(#[^\s#]+\s*)+$/
+/**
+ * A term caught as its word with its meaning on the lines under it ("petrichor", then "The smell of rain on dry
+ * earth."): the term stays its words, and the lines under it are its meaning, for its "Meaning or answer" property (the
+ * owner, 19 Dec: a kind's facts are its properties). Anything under it that is not a line of words (a picture) stays in
+ * its words, as does a line of #tags only. `value`: the body as read (a document, or plain words). No lines under it: no meaning, the body as it was.
+ */
+export function termOut(value: unknown): { body: unknown; meaning: string } {
+  const none = { body: value, meaning: '' }
+  if (typeof value === 'string') {
+    const [first = '', ...rest] = value.split('\n').map((one) => one.trim()).filter(Boolean)
+    const meaning = rest.filter((one) => !TAGS_ONLY.test(one)).join('\n')
+    const tags = rest.filter((one) => TAGS_ONLY.test(one))
+    return meaning ? { body: [first, ...tags].join('\n\n'), meaning } : none
+  }
+  const doc = value as Doc | null
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.content)) return none
+  const words = (block: Doc): string => plainOf(JSON.stringify(block)).trim()
+  const at = doc.content.findIndex((block) => words(block))
+  if (at < 0) return none
+  // A line under it in the same paragraph (⇧↵) is a line under it too.
+  const first = doc.content[at]
+  const inline = first.content ?? []
+  const cut = first.type === 'paragraph' ? inline.findIndex((one) => one.type === 'hardBreak') : -1
+  const rest = cut < 0 ? '' : inline.slice(cut + 1).map((one) => (one.type === 'hardBreak' ? '\n' : one.type === 'noteLink' ? String(one.attrs?.label ?? '') : String(one.text ?? ''))).join('').split('\n').map((one) => one.trim()).filter(Boolean).join('\n')
+  const term = cut < 0 ? first : { ...first, content: inline.slice(0, cut) }
+  const under = doc.content.slice(at + 1)
+  const isMeaning = (block: Doc): boolean => block.type === 'paragraph' && !TAGS_ONLY.test(words(block))
+  const meaning = [rest, ...under.filter(isMeaning).map(words)].filter(Boolean).join('\n\n')
+  return meaning ? { body: { ...doc, content: [...doc.content.slice(0, at), term, ...under.filter((block) => !isMeaning(block))] }, meaning } : none
+}
+
 /** A body as a document's blocks: a document's own, or a string's lines as paragraphs. */
 const blocksOf = (body: string | null | undefined): Doc[] => {
   const value = parse(body)
@@ -494,12 +526,10 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       if (!row) continue
       const fields = (parse(row.fields) ?? {}) as Record<string, unknown>
       if (String(fields.definition ?? '').trim()) continue
-      const blocks = blocksOf(row.body)
-      const meaning = blocks.slice(1).map((block) => plainOf(JSON.stringify(block)).trim()).filter(Boolean).join('\n\n')
+      // As a term caught with its meaning under it is kept (captures.ts `insert`): one reading of it.
+      const { body, meaning } = termOut(parse(row.body))
       if (!meaning) continue
-      const value = parse(row.body)
-      const body = JSON.stringify(value && typeof value === 'object' ? { ...(value as Doc), content: blocks.slice(0, 1) } : { type: 'doc', content: blocks.slice(0, 1) })
-      db.prepare('update captures set body = ?, fields = ? where id = ?').run(body, JSON.stringify({ ...fields, definition: meaning }), row.id)
+      db.prepare('update captures set body = ?, fields = ? where id = ?').run(JSON.stringify(body), JSON.stringify({ ...fields, definition: meaning }), row.id)
       meanings++
     }
 

@@ -41,9 +41,10 @@ export const starters = (): Starter[] => [
   // A thought first, never a chore: Haligtree is a book of things worth keeping before it is a task list.
   // A line from the story's book, in its own words.
   { kind: 'quote', ...story().quote },
-  // The sandbox keeps the same word in the same words (sandbox-seed.ts).
+  // A term, its meaning on the line under it: kept as any term caught so is (captures.ts `insert`), as "petrichor" with
+  // the line in its "Meaning or answer".
   { kind: 'word', text: 'petrichor\nThe smell of rain on dry earth.' },
-  // Its name and picture are fetched when it is kept (cardUp); the welcome shows them from LINK_PAGE.
+  // Its address is its "Address" property once kept; its card is asked for when first drawn (link-card.ts); the welcome shows it from LINK_PAGE.
   { kind: 'link', text: 'https://en.wikipedia.org/wiki/Dune_(novel)' },
   // The story's task, on the story's day (Remember shows it on that day's sticky).
   { kind: 'todo', text: `${story().task} on ${STORY_DAY} 8pm` }
