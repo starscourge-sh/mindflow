@@ -1041,16 +1041,28 @@ try {
     let n = 0
     const tick = () => { seen.push({ top: Math.round(cue.getBoundingClientRect().top), hidden: cue.hidden, faint: Number(getComputedStyle(cue).opacity) < 0.9 }); if (++n < 40) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
+    // What the pointer was over at each move, and the move after which the cue went hidden: the log says why, where a
+    // frame count alone said only that it blinked.
+    const name = (el) => (el ? `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className ?? '').split(' ').slice(0, 2).join('.')}` : 'none')
+    const last = { y: null, over: null }
+    const moved = (event) => { last.y = Math.round(event.clientY); last.over = name(event.target) }
+    const left = (event) => { if (event.target === cue.parentElement) last.over = `left to ${name(event.relatedTarget)}` }
+    document.addEventListener('mousemove', moved, true)
+    cue.parentElement?.addEventListener('mouseleave', left)
+    const why = (window.__cueWhy = [])
+    const watch = new MutationObserver(() => { if (cue.hidden) why.push({ ...last }) })
+    watch.observe(cue, { attributes: true, attributeFilter: ['hidden'] })
+    setTimeout(() => { watch.disconnect(); document.removeEventListener('mousemove', moved, true); cue.parentElement?.removeEventListener('mouseleave', left) }, 3000)
   })
   // In a dozen steps, as a hand moves, so the pointer crosses the gap between the two lines too: the words stayed
   // there only while level with a line, and went out in every gap (the owner, 17 Dec: "the heck is happening here?").
   await h.mouse.move(after.left - 140, after.top + after.height / 2, { steps: 12 }); await wait(1000)
-  const cueSeen = await h.evaluate(() => window.__cueSeen)
+  const [cueSeen, cueWhy] = await h.evaluate(() => [window.__cueSeen, window.__cueWhy])
   const cueEnd = (await marginRead()).cue
   const onTheWay = cueSeen.filter((one) => one.top > before.top + 4 && one.top < after.top - 4).length
   check('margin: the pointer moved down to the next line, the cue glides there, never hidden or faded on the way',
     !!cueEnd && Math.abs(cueEnd.top - after.top) <= 6 && cueSeen.length >= 20 && onTheWay >= 1 && cueSeen.every((one) => !one.hidden && !one.faint),
-    JSON.stringify({ from: before.top, to: after.top, end: cueEnd?.top ?? null, onTheWay, hidden: cueSeen.filter((one) => one.hidden).length, faint: cueSeen.filter((one) => one.faint).length, tops: [...new Set(cueSeen.map((one) => one.top))].slice(0, 12) }))
+    JSON.stringify({ from: before.top, to: after.top, end: cueEnd?.top ?? null, onTheWay, hidden: cueSeen.filter((one) => one.hidden).length, faint: cueSeen.filter((one) => one.faint).length, tops: [...new Set(cueSeen.map((one) => one.top))].slice(0, 12), why: cueWhy }))
   // Beside the third line of a long block the words stand by that line, level with the pointer, not at the block's
   // top: there they stood 40 to 60px over the pointer and hopped block to block, running away (the owner, 18 Dec).
   const long = await lineOf('A long thought that runs on. '.repeat(14).trim())

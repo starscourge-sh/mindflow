@@ -1168,27 +1168,45 @@ export const MarginNotes = Extension.create({
         startMarginNote(editor, found.pos)
         return true
       },
-      // To the start or the end of a noted line's first row, as on any line. The note stands at the very start of the
-      // line's words, a piece that cannot be written in, and the browser's own moves stepped past it and out: ⌘← at the
-      // start of a noted line put the caret on the line above (editor walk, 18 Dec), and End there left it where it was,
-      // so ↵ meant for the line's end pushed the whole line and its note down (editor walk, 19 Dec). Other rows, and
-      // lines with no note, are the browser's own.
-      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Mod-ArrowRight", "End"].flatMap((key) => [key, `Shift-${key}`]).map((key) => [key, ({ editor }: { editor: Editor }) => {
+      // From a noted line's first row: to its start or end, or up or down a row, as on any line. The note stands at
+      // the very start of the line's words, a piece that cannot be written in, and the browser's own moves stepped past
+      // it and out: ⌘← at the start of a noted line put the caret on the line above (editor walk, 18 Dec), End there left
+      // it where it was, so ↵ meant for the line's end pushed the line and its note down, and ↑ there went two lines up,
+      // past the line above (editor walk, 19 Dec). So the page makes these moves itself, read where the page draws its
+      // rows. Other rows, and lines with no note, are the browser's own.
+      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Mod-ArrowRight", "End", "ArrowUp", "ArrowDown"].flatMap((key) => [key, `Shift-${key}`]).map((key) => [key, ({ editor }: { editor: Editor }) => {
         const { state, view } = editor
         const { $head } = state.selection
         let tied = false
         $head.parent.forEach((one) => void (one.marks.some((mark) => mark.type.name === WORD_MARK) && (tied = true)))
         const noted = tied || $head.parent.attrs.margin || ($head.depth > 1 && $head.node(-1).attrs.margin)
         if (!$head.parent.isTextblock || !noted || !view.endOfTextblock("up")) return false
+        const row = view.coordsAtPos($head.pos)
+        const box = (view.nodeDOM($head.before()) as HTMLElement | null)?.getBoundingClientRect()
+        /** The place level with `top` at `left`, if it is inside [from, to]; else `or`. */
+        const at = (left: number, top: number, from: number, to: number, or: number): number => {
+          const found = view.posAtCoords({ left, top })
+          return found && found.pos >= from && found.pos <= to ? found.pos : or
+        }
+        const oneRow = view.endOfTextblock("down")
         let to = $head.start()
-        if (key.endsWith("End") || key.endsWith("ArrowRight")) {
-          to = $head.end()
-          // Wrapped: the first row's end, read where the page draws it, as the browser's own move does.
-          if (!view.endOfTextblock("down")) {
-            const row = view.coordsAtPos($head.pos)
-            const box = (view.nodeDOM($head.before()) as HTMLElement | null)?.getBoundingClientRect()
-            const found = box ? view.posAtCoords({ left: box.right - 1, top: (row.top + row.bottom) / 2 }) : null
-            if (found && found.pos >= $head.start() && found.pos <= $head.end()) to = found.pos
+        if (key.endsWith("End") || key.endsWith("Mod-ArrowRight")) {
+          // Wrapped: the first row's end.
+          to = oneRow || !box ? $head.end() : at(box.right - 1, (row.top + row.bottom) / 2, $head.start(), $head.end(), $head.end())
+        } else if (key.endsWith("ArrowUp")) {
+          // The last row of the line above, as near the caret's own left as it reaches.
+          const above = Selection.findFrom(state.doc.resolve($head.before()), -1, true)
+          if (!above) return false
+          const last = view.coordsAtPos(above.head)
+          to = at(row.left, (last.top + last.bottom) / 2, above.$head.start(), above.$head.end(), above.head)
+        } else if (key.endsWith("ArrowDown")) {
+          // The line's own second row, else the first row of the line below.
+          if (!oneRow) to = at(row.left, row.bottom + (row.bottom - row.top) / 2, $head.start(), $head.end(), $head.end())
+          else {
+            const below = Selection.findFrom(state.doc.resolve($head.after()), 1, true)
+            if (!below) return false
+            const first = view.coordsAtPos(below.$head.start())
+            to = at(row.left, (first.top + first.bottom) / 2, below.$head.start(), below.$head.end(), below.$head.start())
           }
         }
         const keep = key.startsWith("Shift") ? state.selection.anchor : to
