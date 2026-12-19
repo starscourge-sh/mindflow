@@ -26,6 +26,7 @@
 import { still } from './motion'
 import { scrollerOf } from './note-place'
 import { ROWS_MOVING } from './row-folds'
+import { holdOut } from '@/lib/held-out'
 
 /** The rows' slide in carry.tsx (SLIDE): its length and curve. Kept the same by test/room-clock.test.ts. */
 export const ROOM_MS = 220
@@ -379,7 +380,7 @@ function drawnAnew(batch: Batch): void {
     for (const child of box.children) {
       if (!(child instanceof HTMLElement)) continue
       if (batch.after.has(child)) off ||= !!batch.moved.get(child)
-      else if (off && !batch.fresh.has(child)) batch.fresh.set(child, child.animate({ visibility: ['hidden', 'hidden'] }, { duration: WATCHED, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }))
+      else if (off && !batch.fresh.has(child)) batch.fresh.set(child, holdOut(child, { duration: WATCHED, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }))
     }
   }
 }
@@ -391,7 +392,7 @@ function shut(batch: Batch): void {
   for (const [el, by] of batch.moved) el.isConnected ? runs.push(ride('translate', el, 0, -by, batch.wait)) : lost('translate', el)
   for (const [box, by] of batch.padded) box.isConnected ? runs.push(ride('pad', box, 0, -by, batch.wait)) : lost('pad', box)
   // What the list drew anew shows as the glide ends.
-  for (const [el, hidden] of batch.fresh) (el.animate({ visibility: ['hidden', 'hidden'] }, { duration: ROOM_MS + batch.wait, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }), hidden.cancel())
+  for (const [el, hidden] of batch.fresh) (holdOut(el, { duration: ROOM_MS + batch.wait, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' }), hidden.cancel())
   end(batch, Promise.allSettled(runs))
 }
 

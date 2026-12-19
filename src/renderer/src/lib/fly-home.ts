@@ -15,6 +15,7 @@ import { byKeys, still } from './motion'
 import { keepRoom } from './room'
 import { EASING } from '@/lib/motion'
 import { warmLater } from './warm'
+import { holdOut } from '@/lib/held-out'
 
 /** The app's curves (STANDARDS): out for what arrives or leaves, in-out for what travels on screen. */
 const OUT = 'cubic-bezier(0.42, 0, 0.58, 1)'
@@ -278,7 +279,7 @@ export type Gone = { rows: HTMLElement[]; landed: () => void; back: () => void; 
 export function goneAtOnce(ids: string[], own: HTMLElement | null, shut: Promise<void>): Gone {
   // Each one's row where it shows, and the very row that was in hand when it has no name to be found by (the sidebar's tree).
   const held = [...new Set([...ids.slice(0, 60).map(rowOf), own].filter((one): one is HTMLElement => !!one?.isConnected))]
-  const hidden = held.map((row) => row.animate({ visibility: ['hidden', 'hidden'] }, { duration: GONE_MS, easing: 'linear' }))
+  const hidden = held.map((row) => holdOut(row, { duration: GONE_MS, easing: 'linear' }))
   return {
     rows: held,
     shut,
@@ -316,7 +317,7 @@ export function binFlightFrom(from: HTMLElement | null, to: () => Landing | null
   cover.append(shot.picture)
   document.body.append(cover)
   // Held out of sight until the paper has landed (`land`'s end) or the move is dropped, however long the crumple runs.
-  const hidden = from.animate({ visibility: ['hidden', 'hidden'] }, { duration: 60000, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
+  const hidden = holdOut(from, { duration: 60000, easing: 'cubic-bezier(0.42, 0, 0.58, 1)' })
   // Gone at once once the paper is drawn; faded where it was when the paper is busy with another row.
   const lay = (fade = false): void =>
     void (fade ? cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => cover.remove(), () => cover.remove()) : cover.remove())

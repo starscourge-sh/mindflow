@@ -5594,3 +5594,8 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   [data-finder-drop] :is([data-page-scroll], .reading-all > *, .reading-body > *) { transition: none; }
 }
+
+/* A thing held out of sight for a moment (lib/held-out.ts): a row on its way to the Bin, under its paper, or drawn anew
+   while a list's rooms close. Hidden by this mark from the hold's start to its end; the hold itself animates nothing
+   the page restyles. */
+[data-held-out] { visibility: hidden !important; }
