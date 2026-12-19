@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { Editor } from '@tiptap/react'
-import { useStill } from '@/lib/motion'
 import { Typed } from './ui'
 
 /**
@@ -35,13 +34,12 @@ const next = (): number => {
 
 /**
  * The tip, laid where the empty line's own hint is drawn (its first paragraph, in its type), while the box is empty.
- * The next one each time the box is shown (window.api.onShown). With the Mac's Reduce motion or Motion off it is
- * simply there, whole; otherwise it types in through the app's one typed line (`Typed`).
+ * The next one each time the box is shown (window.api.onShown), typed in by the app's one typed line (`Typed`), which
+ * already says how it behaves with Motion off or Reduce motion.
  */
 export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element | null {
   const [at, setAt] = useState(() => Math.max(0, shownLast()))
   useEffect(() => window.api.onShown(() => setAt(next())), [])
-  const still = useStill()
   const [empty, setEmpty] = useState(true)
   const [place, setPlace] = useState<{ top: number; left: number; width: number; font: string; lineHeight: string } | null>(null)
   useLayoutEffect(() => {
@@ -65,7 +63,7 @@ export function BoxTip({ editor }: { editor: Editor | null }): React.JSX.Element
   const tip = BOX_TIPS[at % BOX_TIPS.length]
   return (
     <span data-box-tip className="pointer-events-none absolute text-(--placeholder-color)" style={{ top: place.top, left: place.left, width: place.width, font: place.font, lineHeight: place.lineHeight }}>
-      {still ? tip : <Typed text={tip} />}
+      <Typed text={tip} />
     </span>
   )
 }
