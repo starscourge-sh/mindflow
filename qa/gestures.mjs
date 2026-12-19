@@ -587,7 +587,7 @@ try {
   // steps 42 px in a 33 ms read (⌘Z's clean run, 19 Dec, with no long task at all). Three notes in the Inbox, then two
   // tasks on Today (a task's place folds the same way, its tree lines with it).
   const ROOM_MS = 220, STEEPEST = 1.72
-  const glideWalk = async (name, pageId, ROW, n) => {
+  const glideWalk = async (name, pageId, ROW, n, more = null) => {
     await main(pageId)
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     const IN = page(pageId)
@@ -608,6 +608,8 @@ try {
       return { ids: [], top: 0, bottom: 0, low: innerHeight - 160, x: innerWidth / 2 }
     }, [IN, ROW, n + 2])
     let found = await find()
+    // Too few rows together on the page, as the book stands today: a person adds the rows they mean to try it on first.
+    for (let i = 0; more && i < n + 2 && !found.ids.length; i++) (await more(i), (found = await find()))
     for (let turn = 0; turn < 8 && found.ids.length && (found.bottom > found.low || found.top < 120); turn++) {
       await h.mouse.move(found.x, Math.round(found.low / 2))
       await h.mouse.wheel(0, Math.round(found.bottom > found.low ? found.bottom - found.low + 40 : found.top - 160))
@@ -705,7 +707,13 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   await glideWalk('Inbox notes', 'inbox', '[data-row][data-type="capture"]', 3)
-  await glideWalk('Today\'s tasks', 'today', '[data-task-row]', 2)
+  // Today's own list runs to four rows together only while the example book's “Rewatch Django Unchained on Saturday
+  // 8pm” is still ahead: laid down on a Saturday before 8pm it is today's, any other time it is a week off and Today
+  // holds three (the main line's run, Saturday 23:06). So the power user types in the tasks they then clear with ⌫.
+  await glideWalk('Today\'s tasks', 'today', '[data-task-row]', 2, async (i) => {
+    await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type(['Water the ferns', 'Post the letter to Lyra', 'Wind the clock', 'Oil the bike chain'][i]); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  })
   // Back on the Inbox after all that, an everyday user wheels down a list that runs past the window's foot: the page
   // scrolls. The owner, 19 Dec, "why cant i scroll here anymore": the list stood in a box that draws no box of its own
   // (display: contents), the page read its end as the line above the list, called it a fit and held it still.
@@ -1093,7 +1101,13 @@ try {
       await h.waitForTimeout(1000)
       const undone = await now()
       check('…and its Undo puts it back in Writing, in Favorites and locked', undone?.status === was?.status && !!undone?.pinnedAt && locked(undone), JSON.stringify([undone?.status, !!undone?.pinnedAt, locked(undone)]))
-      // As it was, for the rest of the walk, by its menu.
+      // As it was, for the rest of the walk, by its menu in Writing's list. The note opened over the whole page, so the
+      // list is gone until Writing is asked for again: the row was never there to right-click, each try waited out its
+      // time, and the hand stayed where Undo was pressed, so every notice after it came up under the resting pointer and
+      // stayed up, as a notice does while it is pointed at (the main line's run, 19 Dec: “Moved 133 to the Bin” still up
+      // seven seconds on). A person's hand leaves the notice once its Undo is pressed.
+      await h.mouse.move(400, 300)
+      await main('articles')
       if (!was?.pinnedAt) await choose(/^Remove from Favorites$/)
       if (!locked(was)) await choose(/^Unlock this note$/)
     }
@@ -1130,7 +1144,7 @@ try {
   await h.keyboard.press('Backspace')
   await h.waitForFunction(() => /The last ones are in the Bin/.test(document.body.innerText), null, { timeout: 6000 }).catch(() => {})
   await h.waitForTimeout(7000)
-  const quietNow = await h.evaluate(() => ({ said: /The last ones are in the Bin/.test(document.body.innerText), toast: !!document.querySelector('[role=status][aria-live]')?.textContent?.trim(), moment: document.querySelector('[data-celebration]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }))
+  const quietNow = await h.evaluate(() => ({ said: /The last ones are in the Bin/.test(document.body.innerText), toast: !!document.querySelector('[role=status][aria-live]')?.textContent?.trim(), pointedAt: !!document.querySelector('[data-toast]:hover'), moment: document.querySelector('[data-celebration]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }))
   await h.evaluate(() => document.activeElement?.blur?.())
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(1500)
   const backAll = (await readAt(h, I)).rows.length

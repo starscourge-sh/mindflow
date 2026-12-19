@@ -3472,7 +3472,7 @@ export function Home(): React.JSX.Element {
                 </div>
               )
               // In the List, a place to land before each row and after the last, the one under the hand open (side-favorites.tsx).
-              const pinPlace = (at: number): React.ReactNode => pinsListed && <PinPlace here={pinRoom?.at === at} held={!!pinRoom?.held.length} landed={!!pinRoom?.held.some((id) => pins.some((pin) => pin.id === id))} />
+              const pinPlace = (at: number): React.ReactNode => pinsListed && <PinPlace here={pinRoom?.at === at && !pinRoom.done} held={!!pinRoom?.held.length} landed={!!pinRoom?.done || !!pinRoom?.held.some((id) => pins.some((pin) => pin.id === id))} />
               const pinsPanel = (body: React.JSX.Element): React.ReactNode => !pinsListed ? body : (
                 <FavoritesPanel open={pinsOpen || !favoritesDrawn} empty={!favoritesDrawn && !pinRoom?.held.length} count={pins.length + layouts.length + (powersPin ? 1 : 0)} onFold={() => (chime(pinsOpen ? 'tuck' : 'untuck'), setPinsOpen(!pinsOpen))}
                   menu={(head) => <RowMenu items={() => headMenu(pinsGroup)}>{head}</RowMenu>}>{body}</FavoritesPanel>

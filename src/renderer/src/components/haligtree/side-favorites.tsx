@@ -13,7 +13,7 @@ import { num } from '../../../../main/dates'
  */
 
 /** Where a carried row would land among the favorites; `held` once let go there, until its own row stands in the room. */
-export type PinRoom = { at: number; held: string[] }
+export type PinRoom = { at: number; held: string[]; /** Its row is in: shut with no glide, and so it stays until the next carry. */ done?: boolean }
 
 /** The room under the hand, read against the rows as they lie with no room open, so it never moves what it is read from. */
 export function usePinRoom(pins: { id: string }[]): { room: PinRoom | null; hold: (ids: string[]) => void } {
@@ -35,9 +35,12 @@ export function usePinRoom(pins: { id: string }[]): { room: PinRoom | null; hold
     window.addEventListener('haligtree:side-over', onOver)
     return () => window.removeEventListener('haligtree:side-over', onOver)
   }, [])
-  // Its row is in, so the room is done with: kept, it opened again, empty, when that row was later taken out of Favorites.
+  // Its row is in, so the room is done with: marked so, never let go. Kept open for the row, it opened again, empty, when
+  // that row was later taken out of Favorites; let go (null), it glided shut under the row just drawn in its place, and
+  // the panel stood a row taller for a frame and shrank back (folders, 19 Dec: 210, 267, then down to 212), as this
+  // runs before the frame is drawn. Done, it stays shut with no glide until the next carry asks for a room.
   useEffect(() => {
-    if (room?.held.some((id) => pins.some((pin) => pin.id === id))) setRoom(null)
+    if (room && !room.done && room.held.some((id) => pins.some((pin) => pin.id === id))) setRoom({ at: room.at, held: [], done: true })
   }, [room, pins])
   return { room, hold: (ids) => setRoom((was) => ({ at: was?.at ?? 0, held: ids })) }
 }
