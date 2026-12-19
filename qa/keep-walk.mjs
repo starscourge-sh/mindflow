@@ -911,11 +911,14 @@ try {
     check('⌘K “New question” asks for the question', await asked.waitFor({ timeout: 4000 }).then(() => true, () => false), await said())
     await h.keyboard.type('Why do cats push cups off tables?', { delay: 15 })
     await h.keyboard.press('Enter'); await wait(1500)
-    const head = h.locator('[data-question-head]').first()
-    check('the new question opens on its own page', await head.waitFor({ timeout: 6000 }).then(() => true, () => false), await said())
-    const id = await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)
+    // Known by its words, never by the first open page in the window: Writing's page, put away behind Questions, keeps
+    // its note open too, and the walk read the question opened there before (Did Frodo fail…) as the new one.
+    const id = (await v('questions')).find((one) => String(one.title ?? '').trim() === 'Why do cats push cups off tables?')?.id ?? null
+    const on = `[data-page="questions"] [data-open="${id}"]`
+    const head = h.locator(`${on} [data-question-head]`).first()
+    check('the new question opens on its own page', !!id && await head.waitFor({ timeout: 6000 }).then(() => true, () => false), await said())
     // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
-    await h.locator('[data-question-add]').first().click(); await wait(600)
+    await h.locator(`${on} [data-question-add]`).first().click(); await wait(600)
     await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
     await h.keyboard.press('Enter'); await wait(1000)
     // Kept as a line of the question's own words, under the question (kept things, 19 Dec), and on its page.
@@ -923,16 +926,16 @@ try {
     const onPage = await h.locator(`[data-open="${id}"] .ProseMirror`).first().innerText().catch(() => '')
     check('the clue is kept on the question, a line of its words', /someone is watching/.test(words) && /someone is watching/.test(onPage), words.slice(0, 300))
     // “Answered”, then Esc: asked, and left open.
-    await h.locator('[data-question-answered]').first().click(); await wait(600)
+    await h.locator(`${on} [data-question-answered]`).first().click(); await wait(600)
     const line = h.locator('[data-ask] [data-ask-field]').first()
     const askedLine = await line.waitFor({ timeout: 3000 }).then(() => true, () => false)
     const askedWords = askedLine ? (await h.locator('[data-ask]').first().innerText().catch(() => '')).replace(/\s+/g, ' ') : ''
     check('“Answered” asks what you concluded, in a line', askedLine && /conclude/i.test(askedWords), askedWords || await said())
     await h.keyboard.press('Escape'); await wait(600)
     const still = id ? await v('item', id) : null
-    check('Esc leaves the question open', !!still && !still.closedAt && (await h.locator('[data-question-answered]').count()) > 0, JSON.stringify({ closedAt: still?.closedAt }))
+    check('Esc leaves the question open', !!still && !still.closedAt && (await h.locator(`${on} [data-question-answered]`).count()) > 0, JSON.stringify({ closedAt: still?.closedAt }))
     // Answered for real: the line typed, Enter.
-    await h.locator('[data-question-answered]').first().click(); await wait(600)
+    await h.locator(`${on} [data-question-answered]`).first().click(); await wait(600)
     await line.waitFor({ timeout: 3000 }).catch(() => {})
     await h.keyboard.type('They like to watch things fall, and us come running.', { delay: 15 })
     await h.keyboard.press('Enter'); await wait(1500)
@@ -944,7 +947,7 @@ try {
       return { answer: top('[data-question-answer-box]'), clues: top('[data-question-clues]') }
     })
     check('the answer stands above its clues', order.answer !== null && (order.clues === null || order.answer < order.clues), JSON.stringify(order))
-    check('the page stays on the question', (await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)) === id, await said())
+    check('the page stays on the question', (await page()) === 'questions' && await head.isVisible().catch(() => false), await said())
     const pagesAfter = (await c.writing()).filter((one) => one.kind !== 'question').length
     check('no new page appears in Writing', pagesAfter === pagesBefore, `${pagesBefore} pages before, ${pagesAfter} after`)
     // On Questions, under “Answered”, its row says the answer.

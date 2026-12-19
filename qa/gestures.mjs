@@ -552,9 +552,13 @@ try {
     if (ids.length >= 4) {
       await rowAt(h, IN, ids[0]).click({ position: { x: 140, y: 12 } }); await h.waitForTimeout(800)
       await h.locator('.note-pane[data-open] .tiptap.ProseMirror').first().click({ position: { x: 30, y: 12 } }); await h.waitForTimeout(250)
-      await h.keyboard.press('End'); await h.keyboard.type(' tide'); await h.waitForTimeout(300)
+      // ⌘→ to the line's end, as on a Mac: End there scrolls the page and leaves the caret where it was, as in every
+      // Mac app, and the word went in at the line's start ("tideWhich AI flies the ship…").
+      await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.type(' tide'); await h.waitForTimeout(300)
       const typing = await where()
+      const line = await h.evaluate(() => [...document.querySelectorAll('.note-pane[data-open] .tiptap.ProseMirror')].find((one) => one.getBoundingClientRect().width > 0)?.firstElementChild?.textContent ?? '')
       check('⌃⌥J: the first Inbox note is open and the caret is in its words', typing.open === ids[0] && typing.inWords, JSON.stringify(typing))
+      check('⌃⌥J: the word typed went on the end of the line clicked', / tide$/.test(line), line)
       await h.keyboard.press('Control+Alt+KeyJ'); await h.waitForTimeout(900)
       const next = await where()
       const at = Number((next.step.match(/(\d+)\s*\//) ?? [])[1])
