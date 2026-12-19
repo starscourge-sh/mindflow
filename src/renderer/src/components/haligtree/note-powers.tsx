@@ -1,6 +1,6 @@
 import type { HaligtreeEditorProps } from './haligtree-editor'
 import { TAGS } from '../haligtree'
-import { PropertyStrip, keepPropertyLine } from './property-strip'
+import { MeaningOffer, PropertyStrip, keepPropertyLine } from './property-strip'
 import { MarginCard } from './source-page'
 import { CodeActions, selectionActions } from './selection-actions'
 import type { Origin } from './keep-as'
@@ -65,7 +65,7 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
     offers: reading || locked ? undefined : (editor) => <NoteOffers table={table} id={id} editor={editor} onOpen={onOpen} />,
     // Locked, the page is words only; the block comes with the keys.
     // Its source's card goes with it, locked or not.
-    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} /><div data-name-offer-slot className="empty:hidden" /></>,
+    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} />{table === 'captures' && kind === 'word' && !locked && <MeaningOffer id={id} kind={kind} text={text} body={body} />}<div data-name-offer-slot className="empty:hidden" /></>,
     stripFirst: titled,
     onPropertyLine: keepPropertyLine(table, id),
     findNotes: findCaptures,

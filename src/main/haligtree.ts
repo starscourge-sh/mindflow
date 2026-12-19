@@ -2295,17 +2295,8 @@ export function registerHaligtree(): void {
     // A term's meaning is its body under its first line (or after a dash or colon on it). Without one, asked for here;
     // a meaning given (`line`) is written under the term.
     if (capture.kind === 'word') {
-      const [first = '', ...rest] = plain(readKept(capture.body)).trim().split('\n')
-      const meaning = [/^(.+?)\s+[-—–:]\s+(.+)$/.exec(first)?.[2] ?? /^(.+?):\s*(.+)$/.exec(first)?.[2] ?? '', ...rest].join(' ').trim()
-      if (!meaning && !line?.trim()) return 'needs-meaning'
-      if (!meaning) {
-        const parsed = readKept(capture.body)
-        const more = line!.trim()
-        const body = typeof parsed === 'string' || !parsed
-          ? { type: 'doc', content: [...[String(parsed ?? '').trim()].filter(Boolean).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })), { type: 'paragraph', content: [{ type: 'text', text: more }] }] }
-          : { ...(parsed as Doc), content: [...((parsed as Doc).content ?? []), { type: 'paragraph', content: [{ type: 'text', text: more }] }] }
-        db.prepare('update captures set body = ?, edited_at = ? where id = ?').run(JSON.stringify(body), now(), id)
-      }
+      if (!meaningOf(capture.body) && !line?.trim()) return 'needs-meaning'
+      if (!meaningOf(capture.body)) meaningInto(id, line!.trim())
     }
     db.prepare("update captures set remembered_at = ?, mode = coalesce(mode, 'encounter') where id = ?").run(now(), id)
     // A term is asked: its card, asking the term and answering with its meaning, kept in step with its words.
@@ -2315,6 +2306,35 @@ export function registerHaligtree(): void {
     return write(id, { kind: 'capture', id })
   }
   handle('promote', promote)
+  // A term's meaning, read and written where it lives: its words under its first line, or after a dash or colon on it
+  // (kept things, 19 Dec: "a 'term' is a note where the header/first line is the term and the content is the meaning").
+  const meaningOf = (body: string | null): string => {
+    const [first = '', ...rest] = plain(readKept(body)).trim().split('\n')
+    return [/^(.+?)\s+[-—–:]\s+(.+)$/.exec(first)?.[2] ?? /^(.+?):\s*(.+)$/.exec(first)?.[2] ?? '', ...rest].join(' ').trim()
+  }
+  /** The meaning written under the term, once, as a note's words are saved; gives back its words as they were, or null. */
+  const meaningInto = (id: string, meaning: string): { was: string | null } | null => {
+    const row = db.prepare("select body from captures where id = ? and kind = 'word'").get(id) as { body: string | null } | undefined
+    const said = meaning.replace(/\s+\n/g, '\n').trim()
+    if (!row || !said || meaningOf(row.body)) return null
+    const parsed = readKept(row.body)
+    const lines = said.split(/\n{2,}/).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text: text.trim() }] }))
+    // Under its first line: any empty lines after the term make way for it.
+    const blocks = typeof parsed === 'string' || !parsed
+      ? [String(parsed ?? '').trim()].filter(Boolean).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }))
+      : ((parsed as Doc).content ?? []).filter((block, at) => at === 0 || block.type !== 'paragraph' || plain(block).trim())
+    saveNote(null, id, { body: { ...(typeof parsed === 'object' && parsed ? parsed as Doc : { type: 'doc' }), content: [...blocks, ...lines] } })
+    return { was: row.body }
+  }
+  // Taken from the dictionary's offer, or asked for and given: written under the term. Gives back what Undo puts back.
+  handle('term:meaning', (id: string, meaning: string) => {
+    const done = meaningInto(id, String(meaning ?? ''))
+    return done ? write(done, { kind: 'capture', id }) : null
+  })
+  handle('term:meaning:undo', (id: string, was: string | null) => {
+    saveNote(null, id, { body: readKept(was) ?? null })
+    return write(true, { kind: 'capture', id })
+  })
   // Remembering taken back: the mark comes off (with the thought it was given and a term's card), as if never marked.
   // A source asked for only to remember it (`forgetWho`) goes too: it had none before.
   handle('promote:undo', (captureId: string, gemId: string, forgetWho = false) => {
@@ -2624,7 +2644,7 @@ export function registerHaligtree(): void {
     superseded_by as supersededBy, archived_at as archivedAt, revisions, why, closed_at as closedAt, closed_how as closedHow,
     case when closed_how = 'answered' then nullif(trim(answer), '') end as answer, passage, (select count(*) from glosses where item_id = captures.id) as clues,
     null as goalAt, null as goalFrom, null as beacon, null as goalColor, (select max(created_at) from glosses where item_id = captures.id) as lastLog, null as lineOf,
-    starred_at as starredAt, fields, status = 'open' as unsorted, page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt,
+    starred_at as starredAt, fields, status = 'open' as unsorted, page_url as pageUrl, window_title as pageName, remembered_at as rememberedAt, question_pinned_at as questionPinnedAt, named, status,
     ${LOOKUP} as lookup`
   // A question's row says its answer (`answer`, kept on it as it was answered) and when it may come back to you: a
   // fortnight after it last did (question:back), or any day if it never has.
@@ -2644,10 +2664,10 @@ export function registerHaligtree(): void {
   const listItems = (tier: string): unknown => {
     if (tier === 'nugget') return db.prepare(`select ${GEM_ITEM} from captures where ${GEM_NOTE} order by remembered_at desc`).all()
     if (tier === 'question') {
-      const rows = db.prepare(`select ${GEM_ITEM}, body from captures where ${QUESTION_NOTE} order by captured_at desc`).all() as { id: string; body: string | null }[]
+      const rows = db.prepare(`select ${GEM_ITEM}, body from captures where ${QUESTION_NOTE} order by captured_at desc`).all() as { id: string; body: string | null; clues: number }[]
       const back = new Map((db.prepare("select nugget_id as id, max(shown_at) as at from hint_events where nugget_id in (select id from captures where kind = 'question') group by nugget_id").all() as { id: string; at: string }[]).map((one) => [one.id, one.at]))
-      // Its clues are the notes its words link to.
-      return rows.map(({ body, ...row }) => ({ ...row, clues: mentionsIn(body).size, backAt: back.get(row.id) ?? null }))
+      // Its clues are the notes its words link to, and any it kept before its clues were its words.
+      return rows.map(({ body, ...row }) => ({ ...row, clues: mentionsIn(body).size + (row.clues ?? 0), backAt: back.get(row.id) ?? null }))
     }
     return db.prepare(`select ${ITEM} from nuggets where tier = ? and binned_at is null order by created_at desc`).all(tier)
   }
@@ -3418,14 +3438,16 @@ export function registerHaligtree(): void {
       const note = db.prepare('select kind, status, named, title from captures where id = ?').get(captureId) as { kind: string; status: string; named: number; title: string | null } | undefined
       if (!note || note.status === 'discarded' || note.kind === 'question') return null
       madeQuestion.set(captureId, { status: note.status, named: note.named, title: note.title })
-      db.prepare("update captures set kind = 'question', kind_was = ?, status = case when status = 'open' then 'filed' else status end, edited_at = ? where id = ?").run(note.kind, now(), captureId)
+      // Only its kind changes (a kind is a property): it stays where it is, in the Inbox until it is kept.
+      db.prepare("update captures set kind = 'question', kind_was = ?, edited_at = ? where id = ?").run(note.kind, now(), captureId)
       // Named by what it asks, unless you named it already.
       if (title?.trim() && !note.named) db.prepare('update captures set title = ?, named = 1 where id = ?').run(cut(title.trim(), 300), captureId)
       return write(captureId, { kind: 'capture', id: captureId })
     }
     const asked = cut((title || 'Untitled').trim(), 300)
     const { id } = keptNote({ title: asked, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: asked }] }] } })
-    db.prepare("update captures set kind = 'question' where id = ?").run(id)
+    // Named by its first line, as a note is: the question is the first line of its words, changed where it is written.
+    db.prepare("update captures set kind = 'question', named = 0 where id = ?").run(id)
     resolveWaiting(id)
     return write(id)
   })
@@ -3490,9 +3512,24 @@ export function registerHaligtree(): void {
   const putQuestionWords = (id: string, doc: Doc): void => {
     db.prepare('update captures set body = ?, edited_at = ? where id = ?').run(JSON.stringify(doc), now(), id)
   }
+  // A goal's log (goals stay rows of their own, kept things): a dated row of its own, as it always was, the note it came
+  // from taken out of the Inbox into it. Its key is the row's id.
+  const logToGoal = (id: string, text: string, sourceId?: string, doc?: unknown): string | null => {
+    if (!db.prepare("select 1 from nuggets where id = ? and tier = 'goal'").get(id)) return null
+    const from = sourceId ? db.prepare('select body from captures where id = ?').get(sourceId) as { body: string | null } | undefined : undefined
+    if (sourceId && !from) return null
+    const words = from ? plain(readKept(from.body)).trim() : String(text ?? '').trim()
+    const kept = from ? from.body ?? null : doc && typeof doc === 'object' && (doc as Doc).content?.length ? JSON.stringify(doc) : null
+    if (!words && !kept) return null
+    const log = randomUUID()
+    db.prepare('insert into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(log, id, words, kept, now(), sourceId ?? null)
+    db.prepare('update nuggets set updated_at = ? where id = ?').run(now(), id)
+    if (sourceId) db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(sourceId)
+    return write(log)
+  }
   handle('clue', (id: string, text: string, sourceId?: string, doc?: unknown) => {
     const words = questionWords(id)
-    if (!words) return null
+    if (!words) return logToGoal(id, text, sourceId, doc)
     const source = sourceId ? db.prepare(`select id, ${LABEL} as label, number from captures where id = ?`).get(sourceId) as { id: string; label: string; number: number } | undefined : undefined
     if (sourceId && !source) return null
     const blocks: Block[] = source
@@ -3501,14 +3538,23 @@ export function registerHaligtree(): void {
         : String(text ?? '').trim() ? String(text).trim().split(/\n{2,}/).map((one) => ({ type: 'paragraph', content: [{ type: 'text', text: one.trim() }] })) : []
     if (!blocks.length) return null
     putQuestionWords(id, { ...words, content: [...(words.content ?? []), ...blocks] })
-    // A note given as a clue is kept in Writing, linked from the question.
-    if (source) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(source.id)
-    return write(JSON.stringify({ q: id, blocks: JSON.stringify(blocks) }), { kind: 'capture', id })
+    // A note given as a clue is kept in Writing, linked from the question; its key says so, for the Undo to put it back.
+    const filed = source ? db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(source.id).changes > 0 : false
+    return write(JSON.stringify({ q: id, blocks: JSON.stringify(blocks), ...(filed ? { filed: source!.id } : {}) }), { kind: 'capture', id })
   })
-  // A clue taken back by its key: the lines it added go from the question's words, the last of them that match.
+  // A clue taken back by its key: the lines it added go from the question's words, the last of them that match. A key
+  // that is a row's id is a goal's log, or a clue a question kept before its clues were its words: that row goes.
+  type LogRow = { id: string; item_id: string; body: string; doc: string | null; created_at: string; source_id: string | null }
+  const logRow = (clue: string): LogRow | undefined => db.prepare('select id, item_id, body, doc, created_at, source_id from glosses where id = ?').get(clue) as LogRow | undefined
+  const cutLog = (row: LogRow): void => {
+    if (row.source_id) db.prepare("update captures set status = 'open' where id = ? and status = 'promoted'").run(row.source_id)
+    db.prepare('delete from glosses where id = ?').run(row.id)
+  }
   const cutClue = (clue: string): boolean => {
-    let said: { q?: string; blocks?: string }
-    try { said = JSON.parse(clue) as { q?: string; blocks?: string } } catch { return false }
+    const row = logRow(clue)
+    if (row) return (cutLog(row), true)
+    let said: { q?: string; blocks?: string; filed?: string }
+    try { said = JSON.parse(clue) as { q?: string; blocks?: string; filed?: string } } catch { return false }
     const words = said.q ? questionWords(said.q) : null
     const blocks = JSON.parse(said.blocks ?? '[]') as Block[]
     if (!words || !blocks.length) return false
@@ -3517,19 +3563,31 @@ export function registerHaligtree(): void {
     for (let at = content.length - blocks.length; at >= 0; at--)
       if (want.every((one, step) => JSON.stringify(content[at + step]) === one)) {
         putQuestionWords(said.q!, { ...words, content: [...content.slice(0, at), ...content.slice(at + blocks.length)] })
+        // The note it linked, back in the Inbox it came from.
+        if (said.filed) db.prepare("update captures set status = 'open' where id = ? and status = 'filed'").run(said.filed)
         return true
       }
     return false
   }
   handle('clue:drop', (clue: string) => write(cutClue(clue)))
-  // A clue deleted, kept whole for its undo: gives back what puts it back.
-  handle('clue:cut', (clue: string) => write(cutClue(clue) ? { id: clue } : null))
-  handle('clue:put', (row: { id: string }) => {
-    let said: { q?: string; blocks?: string }
-    try { said = JSON.parse(row?.id ?? '') as { q?: string; blocks?: string } } catch { return write(false) }
+  // A clue deleted, kept whole for its undo: gives back what puts it back (a log's whole row, its own id and day).
+  handle('clue:cut', (clue: string) => {
+    const row = logRow(clue)
+    if (row) return (cutLog(row), write(row))
+    return write(cutClue(clue) ? { id: clue } : null)
+  })
+  handle('clue:put', (row: { id: string; item_id?: string; body?: string; doc?: string | null; created_at?: string; source_id?: string | null }) => {
+    if (row?.item_id) {
+      db.prepare('insert or ignore into glosses (id, item_id, body, doc, created_at, source_id) values (?, ?, ?, ?, ?, ?)').run(row.id, row.item_id, row.body ?? '', row.doc ?? null, row.created_at ?? now(), row.source_id ?? null)
+      if (row.source_id) db.prepare("update captures set status = 'promoted' where id = ? and status = 'open'").run(row.source_id)
+      return write(true)
+    }
+    let said: { q?: string; blocks?: string; filed?: string }
+    try { said = JSON.parse(row?.id ?? '') as { q?: string; blocks?: string; filed?: string } } catch { return write(false) }
     const words = said.q ? questionWords(said.q) : null
     if (!words) return write(false)
     putQuestionWords(said.q!, { ...words, content: [...(words.content ?? []), ...(JSON.parse(said.blocks ?? '[]') as Block[])] })
+    if (said.filed) db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(said.filed)
     return write(true)
   })
   // Answered, with what you concluded in one line (`answer`, kept on the question; empty, none), or let go. No page is
@@ -3553,7 +3611,8 @@ export function registerHaligtree(): void {
       order by random() limit 1`).get(ago(14)) as { id: string; title: string; createdAt: string; body: string | null } | undefined
     if (!row || nudgedToday('question')) return null
     const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(row.id, now()))
-    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: mentionsIn(row.body).size, event: Number(lastInsertRowid) }
+    const kept = (db.prepare('select count(*) as n from glosses where item_id = ?').get(row.id) as { n: number }).n
+    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: mentionsIn(row.body).size + kept, event: Number(lastInsertRowid) }
   })
 
   // --- goals: a day you are working toward, and the road to it. A goal

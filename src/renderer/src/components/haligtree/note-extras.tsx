@@ -740,8 +740,11 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // them; where it goes and when; marks on it that move it nowhere; then opening and looking, the note's own lines, its
   // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
-  const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a (task|note|quote|term)|Start a note in Writing)$/
-  const WHERE = /^(Keep in Words|Keep as a permanent note|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Mark as sorted)/
+  // What it becomes (tasks, a goal, a clue, remembering it); its kind is no place it goes, so kinds are an island of their
+  // own, said whole (the owner, 19 Dec: "a term and a note are only different in kind").
+  const MAKE = /^(A (gem|task|goal…|clue to a question…)|A gem of each quoted passage|Make it a task|Make \d+ tasks|Make one task|Remember this|Stop remembering|Start a note in Writing)$/
+  const KIND = /^Make it a (note|quote|term|question|link)$/
+  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
   const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
@@ -752,18 +755,18 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const finds = kept(named((label) => /^Show in (list|Files)$/.test(label)))
   const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
   const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
-  // An Inbox note's queue and other book are where it goes, as its row's menu has them; a kept note reads its queue under Read.
-  const queue = inbox ? [] : kept(named((label) => label === 'Reading queue'))
-  const ends = kept(named((label) => ENDS.test(label)))
-  const makes = kept(named((label) => MAKE.test(label)))
-  const wheres = away ? named((label) => label === 'Bring back') : named((label) => WHERE.test(label) || (inbox && (label === 'Reading queue' || /^Move .*book/.test(label))))
-  const marks = kept(named((label) => MARK.test(label)))
-  const changes = kept(named((label) => CHANGE.test(label)))
-  const exported = kept(named((label) => label === 'Export'))
-  const books = inbox ? [] : kept(named((label) => /^Move .*book/.test(label)))
+  const queue = named((label) => label === 'Reading queue')
+  const ends = named((label) => ENDS.test(label))
+  const makes = named((label) => MAKE.test(label))
+  const kinds = named((label) => KIND.test(label))
+  const wheres = named((label) => WHERE.test(label))
+  const marks = named((label) => MARK.test(label))
+  const changes = named((label) => CHANGE.test(label))
+  const exported = named((label) => label === 'Export')
+  const books = named((label) => /^Move .*book/.test(label))
   const binned = given.filter((item) => 'run' in item && item.danger)
-  const placed = new Set([...finds, ...ends, ...makes, ...wheres, ...marks, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
-  const rest = kept(given.filter((item) => !placed.has(item.label)))
+  const placed = new Set([...finds, ...ends, ...makes, ...kinds, ...wheres, ...marks, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
+  const rest = given.filter((item) => !placed.has(item.label))
   const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
@@ -922,6 +925,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 island(ends.some((one) => one.label === 'Open it again') ? 'Where it went' : 'Deal with it', true, ends.map((one) => entry(one))),
                 // Under “Make it”, each says only what it becomes (“Make it a task” reads “A task”), as the row's menu has it.
                 island(ISLANDS.make, true, makes.map((one) => entry(madeLine(one)))),
+                island(ISLANDS.kind, true, kinds.map((one) => entry(one))),
                 // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
                 island(away || wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
                 island(ISLANDS.mark, true, [

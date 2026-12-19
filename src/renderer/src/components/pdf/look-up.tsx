@@ -4,7 +4,7 @@ import { BookOpen, Gem } from "lucide-react"
 import { openArticle } from "./pdf-reader"
 import { call, haligtree } from "@/lib/haligtree"
 import { toast } from "@/components/haligtree/ui"
-import { notes } from "@/lib/notes"
+import { notes, writeMeaning } from "@/lib/notes"
 import { said } from "@/lib/host"
 import { FLOAT } from "@/lib/float"
 import { cn } from "@/lib/cn"
@@ -61,8 +61,9 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   useEffect(() => {
     let live = true
     const origin = from.origin
-    if (origin) void Promise.all([window.api.captures.get(origin), notes.fields("captures", origin)]).then(([note, fields]) => {
-      if (live && note?.kind === "word" && !String(fields?.definition ?? "").trim()) setTerm({ id: origin, title: note.title || words })
+    // A term still asked: no meaning under it in its words yet (kept things, 19 Dec).
+    if (origin) void window.api.captures.get(origin).then((note) => {
+      if (live && note?.kind === "word" && note.lookup === "asked") setTerm({ id: origin, title: note.title || words })
     }, () => undefined)
     return () => void (live = false)
   }, [from.origin, words])
@@ -138,21 +139,22 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     const text = (value: string, link?: string): Record<string, unknown> => ({ type: "text", text: value, ...(link ? { marks: [{ type: "link", attrs: { href: link } }] } : {}) })
     // The words hold only what was read: the name and the sentence it was found in (owner 28 Nov, "we need to
     // gracefully handle these cases"). Where it came from is its source and page (properties, the margin's card and
-    // "More from this source"); the meaning is its "Meaning or answer", said once. Wikipedia's words, when they are
+    // "More from this source"); the meaning is the words under the term, said once. Wikipedia's words, when they are
     // not the meaning, and its licence, go as the app's quiet caption, set apart from the person's words.
     const credit = page ? [text("From "), text(page.near ? `Wikipedia, closest: ${page.title}` : "Wikipedia", page.url), text(", CC BY-SA")] : []
     const body = {
       type: "doc",
       content: [
         { type: "paragraph", content: [text(word)] },
+        // Its meaning under it, in its words, as every term's is (kept things, 19 Dec).
+        ...(meaningText ? [{ type: "paragraph", content: [text(meaningText)] }] : []),
         ...(from.sentence ? [{ type: "blockquote", content: [{ type: "paragraph", content: [text(from.sentence)] }] }] : []),
-        ...(page ? [{ type: "paragraph", attrs: { saidFrom: true }, content: found ? [text(`${page.extract} `), ...credit] : [text("Its meaning: "), ...credit] }] : []),
+        ...(page ? [{ type: "paragraph", attrs: { saidFrom: true }, content: found ? [text(`${page.extract} `), ...credit] : credit }] : []),
       ],
     }
     // From a PDF the book is its source and the page its place, never one source per page.
     const id = await window.api.captures.create({ kind: "word", title: word, body, medium: from.source || from.where || undefined, ...(from.origin ? { origin: from.origin } : {}) })
     if (from.page) await notes.setField("captures", id, "location", String(from.page))
-    if (meaningText) await notes.setField("captures", id, "definition", meaningText)
     if (found?.example) await notes.setField("captures", id, "example", found.example)
     setKept({ id, asking: true })
     said(`Kept in Lookups: ${quoted(word, 80)}`, true, { type: "capture", id, title: word }, { cue: "saved" })
@@ -164,9 +166,9 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   const useAsMeaning = (): void => {
     if (!term) return
     const id = term.id
-    void notes.setField("captures", id, "definition", meaningText).then(() => {
+    void writeMeaning(id, meaningText, `${quoted(term.title, 60)} has its meaning`).then((done) => {
+      if (!done) return
       setUsed(true)
-      toast(`${quoted(term.title, 60)} has its meaning`, () => void notes.setField("captures", id, "definition", null))
       onClose()
     })
   }

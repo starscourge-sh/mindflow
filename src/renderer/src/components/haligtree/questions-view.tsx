@@ -1,6 +1,4 @@
-import { FloatingSwitch } from './tab-chips'
 import { PlainField } from './presets'
-import { TabChips } from './tab-chips'
 import { notePowers } from './note-powers'
 import { QuestionClues } from './offers-about'
 import { PropertyStrip } from './property-strip'
@@ -53,6 +51,8 @@ import { firstSentences, pageFor, pauseLine, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
 import { clipMiddle, quoted } from '../../../../main/clip'
+import { mentionsIn } from '../../../../main/links-in'
+import { plain } from '../../../../main/card-words'
 import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark as PinOff, ArchiveRestore as RotateCcw } from '@/components/ui/icons'
 
 /**
@@ -68,15 +68,11 @@ import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark
 export { heldFor }
 const cluesSaid = (n: number): string => (n ? `${plural(n, 'clue')}` : 'no clues yet')
 
-/** Questions: open and gathering clues, or answered. The words that were its third tab are Gems' Terms (kept things, 19 Dec). */
-export type Asked = 'open' | 'answered'
-export const ASKED: { id: Asked; label: string }[] = [{ id: 'open', label: 'Open' }, { id: 'answered', label: 'Answered' }]
-
 /**
  * Under Questions' tabs, only when it is true: that open questions no longer come back, with the way to turn them on.
  * The tabs name each list themselves; a line restating what each holds read as text slapped on (21 Nov).
  */
-export function QuestionsSaid({ on }: { on: Asked }): React.JSX.Element | null {
+export function QuestionsSaid(): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   // The page waits for it, so the line below never drops in after the page shows.
   useReading(!settings)
@@ -91,18 +87,13 @@ export function QuestionsSaid({ on }: { on: Asked }): React.JSX.Element | null {
   // On every list of the page, so switching lists moves nothing under it.
   if (!why) return null
   return (
-    <p data-questions-back-off={why} data-question-list={on} className="mb-1 flex flex-wrap items-center gap-x-2 text-body text-foreground/90">
+    <p data-questions-back-off={why} className="mb-1 flex flex-wrap items-center gap-x-2 text-body text-foreground/90">
       <span><strong className="font-semibold">They don’t come back to you now:</strong> {why === 'hints' ? 'hints are off in Settings.' : 'questions are off in “What comes back” in Settings.'}</span>
       <Button variant="outline" size="sm" data-questions-back-on onClick={turnOn}>{why === 'hints' ? 'Turn hints on' : 'Turn it on'}</Button>
     </p>
   )
 }
 
-/** The filters of Questions, at the line's left, in the same place on each. */
-export function QuestionTabs({ on, pick }: { on: Asked; pick: (one: Asked) => void }): React.JSX.Element {
-  // No box of its own: its tabs float at the pane's foot, so where it is placed takes no room.
-  return <div data-question-filter={on} className="contents"><FloatingSwitch><TabChips name="questions" float tabs={ASKED.map((one) => ({ value: one.id, label: one.label }))} value={on} onChange={pick} /></FloatingSwitch></div>
-}
 
 /** What a question asks about, for the dictionary and Wikipedia: "What is hubris?" asks about "hubris". */
 export const askedAbout = (title: string): string =>
@@ -116,10 +107,10 @@ const notIt = (): string[] => { try { return JSON.parse(localStorage.getItem(NOT
  * offered as a first clue with "Use this" or "Not it", never filled in on its
  * own. Offline, one quiet line, and it asks again once the machine is back.
  */
-function Suggested({ item }: { item: ItemFull }): React.JSX.Element | null {
-  const about = askedAbout(item.title)
+function Suggested({ item, asked, clues }: { item: ItemFull; asked: string; clues: number }): React.JSX.Element | null {
+  const about = askedAbout(asked)
   const [gone, setGone] = useState(() => notIt().includes(item.id))
-  const wanted = !gone && !item.closedAt && !item.glosses.length && about.length > 1 && about.length <= 80
+  const wanted = !gone && !item.closedAt && !clues && about.length > 1 && about.length <= 80
   const wiki = useWiki(wanted ? about : null)
   const one = /^\p{L}[\p{L}'-]{1,40}$/u.test(about)
   const [meaning, setMeaning] = useState<{ word: string; said: Answer | 'asking' } | null>(null)
@@ -150,7 +141,7 @@ function Suggested({ item }: { item: ItemFull }): React.JSX.Element | null {
   const text = [found && `${about}: ${found.definition}`, page && firstSentences(page.extract)].filter(Boolean).join('\n\n')
   const use = (): void => {
     const clue = page ? `${text}\n\nFrom Wikipedia, CC BY-SA: ${page.url}` : text
-    void haligtree.addClue(item.id, clue).then((id) => (chime('clue'), toast('Kept as its first clue', id ? () => void haligtree.dropClue(id) : undefined)))
+    void haligtree.addClue(item.id, clue).then((id) => (chime('clue'), toast('Kept as its first clue, under the question', id ? () => void haligtree.dropClue(id) : undefined)))
   }
   const no = (): void => {
     try { localStorage.setItem(NOT_IT, JSON.stringify([...notIt(), item.id].slice(-500))) } catch { /* Offered again next time, which does no harm. */ }
@@ -211,11 +202,8 @@ const pickQuestion = (): Promise<Picked | null> =>
   new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:pick-question', { detail: { answer } })))
 
 /**
- * Notes' words become dated clues in a question, each clue pointing at the note it came from (its `source_id`). One
- * still in the Inbox takes this exit (it leaves the Inbox, kept in the question); one kept in Writing stays where it is,
- * only linked (the owner, 19 Dec: a note "that should have been a clue", connected afterwards "in inbox ...? or maybe
- * even in writing?"). The one action behind “A clue to a question…” on every menu and ⌘K. Undone, the clues go and a
- * note that left the Inbox is back in it. `kept`: the notes are kept in Writing, so nothing flies away.
+ * A note made a clue to a question: the question's words link to it, never a copy (kept things, 19 Dec), and a note
+ * from the Inbox is kept in Writing. Undone, the link goes and the note is back where it was.
  */
 export async function addToQuestion(captureIds: string | string[], onUndo?: () => void, { kept = false }: { kept?: boolean } = {}): Promise<void> {
   const ids = [captureIds].flat()
@@ -224,15 +212,18 @@ export async function addToQuestion(captureIds: string | string[], onUndo?: () =
   if (!picked) return
   const go = <T,>(id: string, work: () => Promise<T>): Promise<T> => (kept || ids.length > 1 ? work() : flying(id, 'question', work))
   if (!picked.id) {
-    const id = await go(ids[0], () => haligtree.newQuestion(picked.title, ids[0]))
-    // A capture that already took another exit keeps it.
-    if (!id) return refuse('That capture was already dealt with. Put it back in the Inbox first')
-    const rest = (await Promise.all(ids.slice(1).map((one) => haligtree.addClue(id, '', one)))).filter((one): one is string => !!one)
+    // A new question, asking in the words typed, its first clue this note.
+    const id = await haligtree.newQuestion(picked.title)
+    const clue = id ? await flying(captureId, 'question', () => haligtree.addClue(id, '', captureId)) : null
+    if (!id || !clue) {
+      if (id) void haligtree.dropQuestion(id)
+      return refuse('That note is no longer kept, so it cannot be a clue')
+    }
     chime('hold')
-    return toast(rest.length ? `Added to a new question, as its first ${num(rest.length + 1)} clues` : 'Added to a new question, as its first clue', () => void haligtree.dropQuestion(id).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
+    return toast('A new question, with this note its first clue', () => void haligtree.dropClue(clue).then(() => haligtree.dropQuestion(id)).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
   }
-  const clues = (await Promise.all(ids.map((one) => go(one, () => haligtree.addClue(picked.id, '', one))))).filter((one): one is string => !!one)
-  if (!clues.length) return
+  const clue = await flying(captureId, 'question', () => haligtree.addClue(picked.id, '', captureId))
+  if (!clue) return refuse('That note or question is no longer kept')
   chime('clue')
   toast(clues.length === 1 ? `A clue in ${quoted(picked.title, 40)}` : `${num(clues.length)} clues in ${quoted(picked.title, 40)}`, () => void Promise.all(clues.map((clue) => haligtree.dropClue(clue))).then(() => onUndo?.()))
 }
@@ -417,16 +408,17 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { keep = 
     { island: ISLANDS.make, rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
     { island: ISLANDS.where, rows: [
       ...whereLines(n, {
-        folder: () => askFolder(ids.map((id) => ({ type: 'question' as const, id }))),
-        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('nuggets', ids, !every((each) => !!each.archivedAt))) }
+        // A question is a note (kept things, 19 Dec): kept in a folder as every note is.
+        folder: () => askFolder(ids.map((id) => ({ type: 'capture' as const, id }))),
+        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
       }),
       ...splitAtRule(keep)[0]
     ] },
     { island: ISLANDS.mark, rows: [
       one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
       ...markLines(n, {
-        private: { on: every((each) => !!each.private), run: then(() => privateMany('nuggets', ids, !every((each) => !!each.private))) },
-        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('nuggets', ids, !every((each) => lockedIn(each.fields)))) }
+        private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
+        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
       })
     ] },
     // Where else it opens, as Tasks' menu names it.
@@ -438,7 +430,7 @@ export const questionRowMenu = (picked: Item | Item[], shown: boolean, { keep = 
     { island: ISLANDS.share, rows: [
       one && copyLinkItem(`question:${item.id}`, item.title),
       one && { label: 'Copy the question', run: () => copy(item.title) },
-      moveToBookItem(ids.map((id) => ({ table: 'nuggets' as const, id })), ids.map((id) => ({ type: 'question', id })))
+      moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), ids.map((id) => ({ type: 'question', id })))
     ] },
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
@@ -452,138 +444,167 @@ export const questionMenu = (item: Item, shown: boolean): MenuItem[] => [
   ...queueItems(item.id),
   'separator',
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),
-  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-  // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
-  item.archivedAt ? bringBackLine('nuggets', item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('nuggets', [item.id], true) },
+  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', item.id, !item.private) },
+  { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', [item.id], !item.archivedAt) },
   'separator',
   copyLinkItem(`question:${item.id}`, item.title),
   { label: 'Copy the question', run: () => copy(item.title) }
 ]
 
+/** The notes a question's words link to, in the order they are written, each once: its clues (kept things, 19 Dec). */
+const linkedIn = (body: unknown): string[] =>
+  [...mentionsIn(typeof body === 'string' ? body : JSON.stringify(body ?? null)).keys()].map((link) => link.split(':').at(-1)!).filter((id, at, all) => all.indexOf(id) === at)
+
+/** A question's own words as it asks them: its name when you gave it one, else its first line, as every note's. */
+const askedBy = (item: ItemFull): string => (item.named ? item.title : plain(item.body).trim().split('\n')[0]?.trim()) || item.title || 'Untitled'
+
 /**
- * An open question: the question in your words, the page under it to write in
- * however it asks to be written, and its clues, newest first. Down the right,
- * how long it has been held and the two ways it can end.
+ * A question: a note of the kind Question (kept things, 19 Dec: "i want uniformity"). Its first line asks it, unless you
+ * named it; under that, what it holds so far and how it ends; then its words, where clues are written as lines and links
+ * to notes and passages. Every note and passage it links to is drawn in full under "Clues", as it is, never a copy.
+ * Down the right, how long it has been held and the two ways it can end.
  */
 export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; onOpen?: (type: string, id: string) => void; top?: React.ReactNode; back?: React.ReactNode }): React.JSX.Element {
-  useOpenNote({ table: 'nuggets', type: 'question', id: item.id, kind: item.kind, archived: !!item.archivedAt })
+  useOpenNote({ table: 'captures', type: 'question', id: item.id, kind: item.kind, archived: !!item.archivedAt })
   // Locked (“Lock this note”, kept with it): its words read only.
-  const locked = useNoteLocked('nuggets', item.id)
+  const locked = useNoteLocked('captures', item.id)
   const [past, setPast] = useState<{ body: unknown; key: string } | null>(null)
-  // The open editor, for its size in the bar.
+  // The open editor, for its size in the bar and the notes its words link to.
   const [editor, setEditor] = useState<Editor | null>(null)
   const [restored, setRestored] = useState<{ body: unknown; rev: number } | null>(null)
-  // Saved as every editor of writing is (lib/same-words.ts): only over the words it was opened on, so the same question
-  // open in the other window is never written over. Its words put in whole by the book (two notes joined, and that
-  // taken back): read again with a new key, as after a version is restored.
-  const words = useSameWords('nuggets', item.id, restored ? restored.body : item.body, (id, typed, wordsBase) => haligtree.saveItem(id, { words: typed, wordsBase }),
-    (id) => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 }))))
+  const reread = (id: string): void => void readAgain(haligtree.item(id), (fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))
+  // Saved as every note's words are (lib/same-words.ts): only over the words it was opened on, so the same question
+  // open in the other window is never written over.
+  const words = useSameWords('captures', item.id, restored ? restored.body : item.body, (id, typed, wordsBase, markdown) => window.api.captures.save(id, { words: typed, wordsBase, markdown }), reread)
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
+  const asked = askedBy(item)
+  const named = !!item.named
+  // The notes its words link to, as they are written: read from the open words, so a link typed shows its note at once.
+  const [linked, setLinked] = useState<string[]>(() => linkedIn(item.body))
+  useEffect(() => {
+    setLinked(linkedIn(restored ? restored.body : item.body))
+    if (!editor || editor.isDestroyed) return
+    const read = (): void => setLinked((was) => {
+      const now = linkedIn(editor.getJSON()).filter((id) => id !== item.id)
+      return now.join() === was.join() ? was : now
+    })
+    read()
+    editor.on('update', read)
+    return () => void editor.off('update', read)
+  }, [editor, item.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
-  const { gotIt, letGo, holdAgain } = questionEndings(item)
-  const clues = [...item.glosses].reverse()
+  const { gotIt, letGo, holdAgain } = questionEndings({ ...item, title: asked })
+  // Clues kept before a question's clues were its words still show, under the notes it links to.
+  const earlier = item.glosses
+  const clueCount = linked.length + earlier.length
   // The composer under the page takes it.
   const addClue = (): void => openGloss(item.id)
-  const lastClue = clues[0]?.createdAt
+  const lastClue = earlier.at(-1)?.createdAt
   // Its kind said first, as a page's row says what it is: then what it holds so far.
-  const meta = ['Question', cluesSaid(clues.length), settled ?? heldFor(item.createdAt), ...(lastClue ? [`last clue ${ago(lastClue)}`] : [])].join(' · ')
-  const ends = questionEnds(item)
+  const meta = ['Question', cluesSaid(clueCount), settled ?? heldFor(item.createdAt), ...(lastClue ? [`last clue ${ago(lastClue)}`] : [])].join(' · ')
+  const ends = questionEnds({ ...item, title: asked })
+  const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: asked, body: item.body, titled: named, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.id, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })
+  // What it holds so far and how it ends, right under the question, as a page's row sits under its title.
+  const head = (
+    <div data-question-head className="mb-2 shrink-0">
+      {/* What it holds so far, quietly; then what to do with it, in the app's usual button size. */}
+      <p data-question-meta className="mt-0.5 text-meta text-muted-foreground tabular-nums">{meta}</p>
+      <div data-question-actions className="mt-3 flex flex-wrap items-center gap-1.5">
+        <Tip label="Add a clue, in the field at the foot of the page">
+          <Button data-question-add variant="outline" size="sm" aria-label="Add a clue" onClick={addClue}><Plus className="size-3.5" />{clueCount ? null : 'Add a clue'}</Button>
+        </Tip>
+        {/* The way it ends, always in sight: what you concluded, in a line. Settled, the same place opens it again. */}
+        {item.closedAt
+          ? <Tip label="Take the question back up"><Button data-question-reopen variant="outline" size="sm" onClick={holdAgain}><RotateCcw className="size-3.5" /> Open it again</Button></Tip>
+          : <Tip label="Say what you concluded, in a line, kept here above its clues"><Button data-question-answered variant="outline" size="sm" onClick={gotIt}><Check className="size-3.5" /> Answered</Button></Tip>}
+      </div>
+      {/* What you concluded, on the question itself, above its clues: your own words, set apart in a writing box
+          with its name, changed in place (the owner, 17 Dec). Answered while the page is open, it opens out under the
+          buttons and the page below glides down; opened already answered, it is simply there. */}
+      <AnimatePresence initial={false}>
+        {item.closedHow === 'answered' && (
+          <motion.div key="answer" className="overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
+            <div data-write-box data-question-answer-box className={`mt-3 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+              <span className={WRITE_LABEL}>Answer</span>
+              <PlainField key={item.id} line value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
+                onSave={(typed) => {
+                  const line = typed.replace(/\s+/g, ' ').trim()
+                  if (line !== (item.answer ?? '')) void haligtree.saveItem(item.id, { answer: line || null }).then(() => chime('noted'))
+                }} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <Suggested item={item} asked={asked} clues={clueCount} />
+      {!item.closedAt && <QuestionClues id={item.id} title={asked} onOpen={(type, id) => onOpen?.(type, id)} />}
+      {/* What a question is for, said once, while there is nothing on it yet. Settled with none, its line says "no clues". */}
+      {!clueCount && !item.closedAt && (
+        <p data-question-how className="mt-4 text-body text-muted-foreground text-pretty">
+          Write each clue under it as it comes, or link the note or passage it is. “Answered” keeps what you concluded, in a line.
+        </p>
+      )}
+    </div>
+  )
   return (
     <div data-open={item.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-6">
-        <NoteHeader className="-mt-3 mb-1" left={top} back={back} type={item.tier} table="nuggets" id={item.id} copyKey={noteLinkText(`question:${item.id}`, item.title)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
-          onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
+        <NoteHeader className="-mt-3 mb-1" left={top} back={back} type="question" table="captures" id={item.id} copyKey={noteLinkText(`question:${item.id}`, asked)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
+          onRestored={() => reread(item.id)}
           size={past ? undefined : <NoteSize editor={editor} body={item.body} />}
-          edited={item.updatedAt} captured={item.createdAt} made="Asked" stage={stageOf({ archivedAt: item.archivedAt })} menu={[...ends, 'separator', ...questionMenu(item, inView), 'separator', binItem([{ type: 'question', id: item.id }])]} />
-        {/* The question itself, as a page's title: in the words' own column (main.css), so it starts where they start. */}
-        <div data-question-head className="note-column mb-2 shrink-0">
-          <PlainField
-            line
-            data-page-title
-            label="The question"
-            className="block w-full font-heading text-title font-semibold tracking-[-0.018em] text-balance"
-            // Its name without its #tags, which show in Properties; renamed, they stay on what is stored.
-            value={item.title === 'Untitled' ? '' : shownName(item.title)}
-            autoFocus={!item.title || item.title === 'Untitled'}
-            placeholder="What do you keep circling?"
-            onSave={(typed) => {
-              const title = typed && withTagsOf(typed, item.title)
-              if (title && title !== item.title) void haligtree.saveItem(item.id, { title }).then(() => chime('noted'))
-            }}
-          />
-          {/* What it holds so far, quietly; then what to do with it, in the app's usual button size. */}
-          <p data-question-meta className="mt-0.5 text-meta text-muted-foreground tabular-nums">{meta}</p>
-          <div data-question-actions className="mt-3 flex flex-wrap items-center gap-1.5">
-            <Tip label="Add a clue, in the field at the foot of the page">
-              <Button data-question-add variant="outline" size="sm" aria-label="Add a clue" onClick={addClue}><Plus className="size-3.5" />{clues.length ? null : 'Add a clue'}</Button>
-            </Tip>
-            {/* The way it ends, always in sight: what you concluded, in a line. Settled, the same place opens it again. */}
-            {item.closedAt
-              ? <Tip label="Take the question back up"><Button data-question-reopen variant="outline" size="sm" onClick={holdAgain}><RotateCcw className="size-3.5" /> Open it again</Button></Tip>
-              : <Tip label="Say what you concluded, in a line, kept here above its clues"><Button data-question-answered variant="outline" size="sm" onClick={gotIt}><Check className="size-3.5" /> Answered</Button></Tip>}
+          edited={item.updatedAt} captured={item.createdAt} made="Asked" menu={[...ends, 'separator', ...questionMenu({ ...item, title: asked }, inView), 'separator', binItem([{ type: 'question', id: item.id }])]} />
+        {/* Named by you, its name is the page's title, in the words' own column (main.css); unnamed, its first line is. */}
+        {named && (
+          <div className="note-column mb-2 shrink-0">
+            <PlainField
+              line
+              data-page-title
+              label="The question"
+              className="block w-full font-heading text-title font-semibold tracking-[-0.018em] text-balance"
+              // Its name without its #tags, which show in Properties; renamed, they stay on what is stored.
+              value={shownName(item.title)}
+              placeholder="What do you keep circling?"
+              onSave={(typed) => {
+                const title = typed && withTagsOf(typed, item.title)
+                if (title && title !== item.title) void haligtree.saveItem(item.id, { title }).then(() => chime('noted'))
+              }}
+            />
           </div>
-          {/* What you concluded, on the question itself, above its clues: your own words, set apart in a writing box
-              with its name, changed in place (the owner, 17 Dec). Answered with no line, the box waits for one. */}
-          {/* Answered while the page is open, it opens out under the buttons and the page below glides down; opened
-              already answered, it is simply there. */}
-          <AnimatePresence initial={false}>
-            {item.closedHow === 'answered' && (
-              <motion.div key="answer" className="overflow-hidden" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
-                <div data-write-box data-question-answer-box className={`mt-3 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-                  <span className={WRITE_LABEL}>Answer</span>
-                  <PlainField key={item.id} line value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
-                    onSave={(typed) => {
-                      const line = typed.replace(/\s+/g, ' ').trim()
-                      if (line !== (item.answer ?? '')) void haligtree.saveItem(item.id, { answer: line || null }).then(() => chime('noted'))
-                    }} />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <Suggested item={item} />
-          {!item.closedAt && <QuestionClues id={item.id} title={item.title} onOpen={(type, id) => onOpen?.(type, id)} />}
-          {/* What a question is for, said once, while there is nothing on it yet. */}
-          {/* Settled with none, its line over the title already says "no clues": nothing more. */}
-          {!clues.length && !item.closedAt && (
-            <p data-question-how className="mt-4 text-body text-muted-foreground text-pretty">
-              Add each clue as it comes, below or in quick capture with + and its name. “Answered” keeps what you concluded, in a line.
-            </p>
-          )}
-        </div>
+        )}
         {past ? (
           <HaligtreeEditor key={`past-${past.key}`} defaultContent={(past.body as JSONContent | string | null) ?? ''} kind="preview" />
         ) : (
           <HaligtreeEditor
             key={restored?.rev ?? 0}
             kind="note"
-            {...notePowers({ table: 'nuggets', id: item.id, locked, kind: item.kind, fields: item.fields, text: item.title, body: item.body, titled: true, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.captureId ?? undefined, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })}
+            {...powers}
+            belowTitle={<>{head}{powers.belowTitle}</>}
             caretOnOpen
-            // The bar names the question, as its tab does, not the first line written around it.
-            onTitleOut={(line) => showTopTitle(line && item.title)}
-            placeholder="Write around it, however it asks to be written…"
+            // The bar names the question, as its tab does.
+            onTitleOut={(line) => showTopTitle(line && asked)}
+            placeholder={named ? 'Write around it, however it asks to be written…' : 'What do you keep circling?'}
             defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
             onOpenNote={(link, heading) => onOpen && follow(link, onOpen, heading)}
             autofocus={false}
-            after={<><Clues item={item} /><NoteFoot id={item.id} editor={editor} onOpen={onOpen} /></>}
+            after={<><Clues item={item} linked={linked} onOpen={onOpen} /><NoteFoot id={item.id} editor={editor} onOpen={onOpen} /></>}
             onReady={(instance) => (words.ready(instance), setEditor(instance))}
             onGone={(gone) => setEditor((now) => (now === gone ? null : now))}
             onChange={(body, instance) => words.save(body, instance)}
           />
         )}
-        {/* A clue the moment it comes, pinned under the page; the ones so far a click away. */}
+        {/* A clue the moment it comes, pinned under the page: written as a line of its words. */}
         <ThoughtDock id={item.id} clue />
       </div>
 
       <Props fold>
         {/* The question's properties head its details, as Linear's issues have them. */}
-        <PropertyStrip panel table="nuggets" id={item.id} kind={item.kind} fields={item.fields} text={item.title} created={item.createdAt} updated={item.updatedAt} />
+        <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={asked} created={item.createdAt} updated={item.updatedAt} />
         <Island compact title="Open question">
           <Prop icon={Orbit} active>{settled ?? <Rolling by="word" text={heldFor(item.createdAt).replace(/^o/, 'O')} />}</Prop>
           {!item.closedAt && (
             <Tip label={QUICK_TIP}>
               <div>
-                <Prop icon={inView ? Pin : PinOff} active={inView} onClick={() => void pinQuestion(item.id, item.title, !inView)}>
+                <Prop icon={inView ? Pin : PinOff} active={inView} onClick={() => void pinQuestion(item.id, asked, !inView)}>
                   {inView ? 'Showing in quick capture' : 'Show in quick capture'}
                 </Prop>
               </div>
@@ -602,19 +623,19 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           )}
         </Island>
         <Island compact name="Surfacing" title={<Term>Surfacing</Term>}>
-          <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('nuggets', item.id, !item.private)}>
+          <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('captures', item.id, !item.private)}>
             {item.private ? 'Private: never comes back unasked' : 'Can come back to you'}
           </Prop>
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('nuggets', item.id, item.title).run : () => void archive('nuggets', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
-            {item.archivedAt ? 'Bring back' : 'Archive'}
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('captures', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
+            {item.archivedAt ? 'Unarchive' : 'Archive'}
           </Prop>
         </Island>
-        <Aliases table="nuggets" id={item.id} />
+        <Aliases table="captures" id={item.id} />
         <Lineage id={item.id} onOpen={onOpen} />
-        <LocalGraph id={item.id} title={item.title} onOpen={onOpen} />
+        <LocalGraph id={item.id} title={asked} onOpen={onOpen} />
         <Island compact title="Details">
           <WritingSpent id={item.id} />
-          <Prop icon={Download} onClick={() => void saveAttachments([{ table: 'nuggets', id: item.id }])}>Save its pictures and files…</Prop>
+          <Prop icon={Download} onClick={() => void saveAttachments([{ table: 'captures', id: item.id }])}>Save its pictures and files…</Prop>
         </Island>
       </Props>
     </div>
@@ -645,18 +666,19 @@ export async function reword(id: string, body: string, what: 'clue' | 'log'): Pr
  * The clues: dated, newest first, one row each and never an edit, so the way
  * your thinking moved stays readable. A line at the top takes the next one.
  */
-function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
+function Clues({ item, linked, onOpen }: { item: ItemFull; linked: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
   const clues = [...item.glosses].reverse()
   // Several clues at once: ⇧- or ⌘-click, x, ⌘A, ⌫ removes them with one Undo, Esc lets go.
   const list = useRef<HTMLOListElement>(null)
   const lines = usePickLines(clues.map((clue) => clue.id), list, { one: 'clue', many: 'clues' })
-  // With none yet, the page says once under its title what a clue is: no empty list here.
-  if (!clues.length) return null
+  // With none yet, the page says once under its question what a clue is: no empty list here.
+  if (!clues.length && !linked.length) return null
   return (
     <section data-chrome data-question-clues className="note-column mt-6 shrink-0 border-t pt-4! text-body">
       <h3 className="mb-2 flex items-baseline gap-1.5 text-meta text-muted-foreground">
-        <Term>Clues</Term> {clues.length > 0 && <Rolling text={clues.length} className="tabular-nums" />}
+        <Term>Clues</Term> <Rolling text={linked.length + clues.length} className="tabular-nums" />
       </h3>
+      <LinkedClues ids={linked} onOpen={onOpen} />
       {clues.length ? (
         <ol ref={list} className="flex flex-col">
           <AnimatePresence initial={false}>
@@ -709,6 +731,41 @@ function Clues({ item }: { item: ItemFull }): React.JSX.Element | null {
         </ol>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * The notes and passages a question's words link to, each drawn in full as it is now (the owner, 19 Dec: "its clues
+ * are links to the notes and passages themselves, listed in full on its page, never copies"), read only, its name a
+ * way to open it. Changed there, it reads changed here. One gone to the Bin or deleted says so, so its link is not
+ * taken for a clue still kept.
+ */
+function LinkedClues({ ids, onOpen }: { ids: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
+  const notes = useLive(() => Promise.all(ids.map((id) => window.api.captures.get(id).catch(() => null))).then((found) => ({ of: ids.join(), found })),
+    { of: '', found: [] as (Awaited<ReturnType<typeof window.api.captures.get>>)[] }, [ids.join()], ['capture'])
+  if (!ids.length) return null
+  const found = notes.of === ids.join() ? notes.found : []
+  return (
+    <ol data-question-linked className="mb-3 flex flex-col gap-3">
+      {ids.map((id, at) => {
+        const note = found[at]
+        const gone = notes.of === ids.join() && (!note || note.status === 'discarded')
+        return (
+          <li key={id} data-clue-link={id} className="rounded-lg border border-foreground/10 px-3 py-2">
+            <button type="button" disabled={gone} onClick={() => (chime('open'), onOpen?.('capture', id))}
+              className="mb-1 flex w-full min-w-0 cursor-pointer items-baseline gap-1.5 text-left text-meta text-muted-foreground hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground">
+              <span className="private-text min-w-0 truncate font-medium text-foreground">{note ? shownName(note.label || 'Untitled') : gone ? 'A note no longer kept' : ' '}</span>
+              {note && !gone && <span className="shrink-0">{note.kind === 'note' ? 'note' : note.kind}</span>}
+            </button>
+            {note && !gone && (
+              <div data-clue-note className="private-text">
+                <HaligtreeEditor key={`${id}-${note.editedAt ?? note.capturedAt}`} defaultContent={(note.body as JSONContent | string | null) ?? ''} kind="preview" />
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 

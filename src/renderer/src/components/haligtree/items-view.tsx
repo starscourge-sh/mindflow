@@ -1,4 +1,4 @@
-import { QuestionTabs, QuestionsSaid, type Asked } from './questions-view'
+import { QuestionsSaid } from './questions-view'
 import { askFolder, keepIn, pathOf, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
 import { newFolderHere } from './side-folder-section'
 import { BlankPanel, cardPerNumber } from './blank-panel'
@@ -314,7 +314,7 @@ const triedNaming = (id: string): void => {
   try { localStorage.setItem(AUTO_TRIED, JSON.stringify([...autoTried].slice(-2000))) } catch { /* kept for this run only */ }
 }
 
-export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, ask = 'open', onAsk, inFolder, lead: givenLead, said, under, menu, sidebar, terms = false }: {
+export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, inFolder, lead: givenLead, said, under, menu, sidebar, terms = false }: {
   /** Gems opened on its Term filter (⌘K's "Go to Gems: Terms", and the Words page that was): the filter set as it opens. */
   terms?: boolean
   /**
@@ -342,9 +342,6 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
   /** `reveal`: gone into to show the note open there, not asked for: the place you are at, never a step of its own. */
   onFolder?: (id: string | null, reveal?: boolean) => void
   onOpen?: (type: string, id: string) => void
-  /** In Questions: which ones, open or answered (Words is its own page, WordsView in questions-view.tsx). */
-  ask?: Asked
-  onAsk?: (one: Asked) => void
 }): React.JSX.Element {
   const own = useLive(() => haligtree.items(tier), [] as Item[], [tier], ['item'], 'items')
   useArrivals(tier, own)
@@ -361,8 +358,8 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
   // Whether open questions come back at all, so each row's "can come back" line is true (question:back).
   const backSettings = useLive(haligtree.settings, null as Settings | null)
   const backOn = backOf(backSettings?.comeBack, 'questions').on && backSettings?.hintRate !== 0
-  const all = useMemo(() => (unloaded(own) ? unread([] as Item[]) : questionsOnly && onAsk ? own.filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)) : own),
-    [own, questionsOnly, ask, onAsk])
+  // Questions are one list, open and answered together, grouped by Display (open first, useItemDisplay).
+  const all = useMemo(() => (unloaded(own) ? unread([] as Item[]) : own), [own])
   // A folder opened from the sidebar: the list as ever, with only what the folder holds (its subfolders' too).
   // Only what is shown narrows: the layout is still read from every note, so a move inside keeps the rest in place.
   const shelf = useGroups(tier)
@@ -957,10 +954,9 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           )
         }
       >
-        {!givenLead && questionsOnly && onAsk && <QuestionTabs on={ask ?? 'open'} pick={(one) => (onAsk(one), setCursor(-1))} />}
         <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">
           {said}
-          {questionsOnly && onAsk && <QuestionsSaid on={ask} />}
+          {questionsOnly && <QuestionsSaid />}
           {opened && !folder && (
             // Finder's path bar: each part a way up to it (and a place to drop notes into), the last one where you are.
             <nav data-path-bar="" data-folder-open={opened.id} aria-label="Folder path" className="mb-2 flex min-w-0 items-center gap-0.5 text-body">
@@ -1032,7 +1028,7 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
           // No questions yet, or all in the Archive after "Start fresh": the page as it will look, as every other list shows
           // itself, saying where yours went (the owner, 18 Dec, a plain "in the Archive" card: "regarding ghost examples").
           <Example tryIt={`press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
-            <NoteList groups={[['', exampleQuestions().filter((one) => (ask === 'answered' ? !!one.closedAt : !one.closedAt)).map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
+            <NoteList groups={[['', exampleQuestions().map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
           </Example>
         ) : all.length && query.trim() ? (
           (sidebar || inFolder?.folders) && [...inside.entries()].some(([id, list]) => (inFolder?.id === 'unfiled' || (id !== inFolder?.id && pathOf(kept.folders, id).some((one) => one.id === inFolder?.id))) && list.some((one) => matches(one.title, query, one.fields))) ? null : <NoMatch typed={query} what="No title here" />
@@ -1918,7 +1914,10 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   // start (the owner, 19 Dec: "by default we can group by kind"), kept under a name of its own: the choice kept for the
   // foldered Gems it replaced was a different page's.
   const gems = name === 'nugget'
-  const [kept, keep] = useView(gems ? 'gems' : name, { sort: 'newest', group: gems ? 'kind' : 'date' })
+  // Questions are one view of every question, grouped open then answered to start, as Gems is by kind (kept things,
+  // 19 Dec), kept under a name of its own: the old choice was for a page split into Open and Answered tabs.
+  const asking = name === 'question'
+  const [kept, keep] = useView(gems ? 'gems' : asking ? 'questions' : name, { sort: 'newest', group: gems ? 'kind' : asking ? STATE : 'date' })
   // Inside a folder, no date headings: its pages read the same opened as unfolded under it, folders first then its pages
   // (the owner, 26 Nov: one folder's pages under "Previous 7 days" in one place and bare in another broke continuity).
   // Dates head the top of Writing and Gems, where loose recency matters. The kind's one view is shared with the top, so
@@ -2017,13 +2016,16 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
     // A list ordered by when it was last touched is headed by that day, or its headings would not run in order.
     date: (one) => period(dateOf(one)),
     letter: (one) => letterOf(word(one)),
-    ...(sourced ? { source: sectionOf } : {})
+    ...(sourced ? { source: sectionOf } : {}),
+    [STATE]: (one) => (one.closedAt ? 'Answered' : 'Open')
   })
   // Sources by their newest gem (the sort's own order inside each); "One gem each", then "No source", last.
   const newest = (list: Item[]): string => list.reduce((most, one) => (one.createdAt > most ? one.createdAt : most), '')
   const rank = (key: string): number => (key === ONE_EACH ? 1 : key === NO_SOURCE ? 2 : 0)
   const bySource = view.group === 'source' && sourced
-  const groups: [string, Item[]][] = !bySource ? arranged
+  // Open first, then answered, whatever the sort inside each.
+  const settled: [string, Item[]][] = view.group === STATE ? [...arranged].sort(([a], [b]) => (a === 'Open' ? 0 : 1) - (b === 'Open' ? 0 : 1)) : arranged
+  const groups: [string, Item[]][] = !bySource ? settled
     : arranged.length === 1 && arranged[0][0] === NO_SOURCE ? [['', arranged[0][1]]]
       : [...arranged].sort(([a, one], [b, two]) => rank(a) - rank(b) || newest(two).localeCompare(newest(one)))
   const heads = !bySource ? null : (key: string, count: number, first: boolean): React.ReactNode => {
@@ -2068,7 +2070,7 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   const sorts: Choice[] = [{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(all.some((one) => one.dueAt) ? [{ id: 'due', label: 'Next review' }] : []), ...(rated ? [{ id: 'rating', label: 'Highest rated' }] : []), ...byProp.choices, { id: 'manual', label: 'Custom order', hint: withGroups ? 'Folders on top, in your order; then the loose pages, where you put them' : undefined }]
   // Gems' "Your groups": each gem loose, or in a group you made (old gem folders became these, kept things 19 Dec);
   // under any other grouping the groups stand aside and every gem is in its section.
-  const groupings: Choice[] = [...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(gems ? [{ id: YOUR_GROUPS, label: 'Your groups', hint: 'Loose, or in groups you made' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]
+  const groupings: Choice[] = [...(asking ? [{ id: STATE, label: 'Open or answered' }] : []), ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(gems ? [{ id: YOUR_GROUPS, label: 'Your groups', hint: 'Loose, or in groups you made' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]
   const display = (
     <Display
       view={view}
@@ -2091,6 +2093,8 @@ export function useItemDisplay(name: string, every: Item[], withGroups = false, 
   return { groups, sortAs, display, sorts, chips, density, view, setView, move, moveBy, ownOrder, order: own.order, mine, heads, sourceSaid, dateOf, groupings }
 }
 
+/** Questions' grouping, open then answered (useItemDisplay's `groupings`). */
+const STATE = 'state'
 /** Gems' grouping by the groups you made (useItemDisplay's `groupings`). */
 export const YOUR_GROUPS = 'groups'
 /** Gems opened on its Term filter: ⌘K's "Go to Gems: Terms", and the Words page that was. */

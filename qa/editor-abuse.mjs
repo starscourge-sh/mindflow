@@ -367,20 +367,14 @@ try {
     const id = await h.evaluate((body) => window.api.captures.create({ kind: 'word', title: 'Ebbinghaus bug', body }),
       doc(para('Ebbinghaus bug'), para('Seeing a pattern in noise is how a busy mind keeps itself company.')))
     await c.send('capture', id); await wait(900)
-    // A word with no meaning is offered one in its “Meaning or answer” once the dictionary answers, and the words under
-    // it glide down to make room: a person picks words on the page they see settled, not mid-glide (the sentence's line
-    // went some 15 px down as the offer came, 19 Dec gate frames, and a drag aimed at its old place showed no bar).
-    await h.locator('[data-open] [data-meaning-from]').first().waitFor({ timeout: 4000 }).catch(() => {})
+    // A word with no meaning is offered one under it, where its meaning will go, once the dictionary answers, and the
+    // words under it glide down to make room: a person picks words on the page they see settled, not mid-glide (the
+    // sentence's line went some 15 px down as the offer came, 19 Dec gate frames, and a drag aimed at its old place
+    // showed no bar). This one has words under it already, so nothing is offered over them.
+    await h.locator('[data-open] [data-meaning-from]').first().waitFor({ timeout: 2500 }).catch(() => {})
     await wait(400)
-    // Its lines stand inside its own field: in the one-line field of a long value they stood centred on it, over the
-    // Tags row above and the note's words below.
-    const offerBox = await h.evaluate(() => {
-      const words = document.querySelector('[data-open] [data-meaning-offer]')
-      if (!words) return null
-      const a = words.getBoundingClientRect(), b = words.closest('button').getBoundingClientRect()
-      return { inside: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, offer: [Math.round(a.top), Math.round(a.bottom)], field: [Math.round(b.top), Math.round(b.bottom)] }
-    })
-    if (offerBox) check('a meaning offered to a word stands inside its own field, over no row above it or words under it', offerBox.inside, JSON.stringify(offerBox))
+    const offered = await h.evaluate(() => !!document.querySelector('[data-open] [data-meaning-offer]'))
+    check('a term with words under it already is offered no meaning over them', !offered, String(offered))
     const pickAndOpen = async (start) => {
       const line = h.locator('[data-open] .ProseMirror p', { hasText: start }).first()
       for (let n = 0, was = null; n < 10; n++) {

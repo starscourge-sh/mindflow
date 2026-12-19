@@ -9,14 +9,13 @@ import { ask } from './reader'
 import { versionTriggers } from './version-rule'
 import { celebrateAfter, watches } from './celebrate'
 import { assetsDir, known, smallCopy } from './pictures'
-import { gate, plain, tellGoals } from './haligtree'
+import { gate, tellGoals } from './haligtree'
 import { syncLineCards } from './line-cards'
 import { wroteDay } from './day-sky'
 import { centredOn, glide, stillNow } from './glide'
 
 /** How far a note's own window rises into place as it opens. */
 const RISE = 14
-import { defineAgain, garbled } from './define'
 import { cut } from './clip'
 import { NOTE_KEY } from './name'
 import { fileLink } from './pdf-highlights'
@@ -255,9 +254,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   // Read on the reading thread (book-tags.ts): a long note's every word is read for them, at each open and each save.
   handle('notes:tags', (name: string, id: string) => ask('note:tags', [table(name), id]))
   handle('notes:fields', (name: string, id: string) => {
-    // Its words are not read with its fields: asked after every save of an open note, that read a long note whole
-    // (4 ms of main's thread for 4 MB) for the one case below, a Word with no name of its own.
-    const row = db.prepare(`select fields${table(name) === 'captures' ? ', kind, title' : ''} from ${table(name)} where id = ?`).get(id) as { fields: string | null; kind?: string; title?: string | null } | undefined
+    // Its words are not read with its fields: asked after every save of an open note, that would read a long note whole.
+    const row = db.prepare(`select fields from ${table(name)} where id = ?`).get(id) as { fields: string | null } | undefined
     const fields = (parse(row?.fields ?? null) as Record<string, unknown> | null) ?? {}
     // A "tags" property made before it was read as tags: its words become the note's tags, once, as it is opened.
     const folded = row ? foldTagFields(fields) : null
@@ -265,18 +263,6 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(folded).length ? JSON.stringify(folded) : null, id)
       changed()
       return folded
-    }
-    // A Word saved with its forms for a meaning ("(runs) (, running)…", an older reading of the Mac's Dictionary):
-    // read again once, as it is next shown, and the new meaning kept in its place.
-    if (row?.kind === 'word' && typeof fields.definition === 'string' && garbled(fields.definition) && !fields._meaningRead) {
-      const words = (): string => plain(parse((db.prepare('select body from captures where id = ?').get(id) as { body: string | null } | undefined)?.body ?? null))
-      const word = (row.title?.trim() || words().trim()).split(/\s+/)[0] ?? ''
-      void defineAgain(word).then((found) => {
-        const now = (parse((db.prepare(`select fields from captures where id = ?`).get(id) as { fields: string | null } | undefined)?.fields ?? null) as Record<string, unknown> | null) ?? {}
-        const next = { ...now, _meaningRead: 1, ...(found ? { definition: found.definition, ...(found.example && !now.example ? { example: found.example } : {}) } : {}) }
-        db.prepare(`update captures set fields = ? where id = ?`).run(JSON.stringify(next), id)
-        changed()
-      })
     }
     return fields
   })

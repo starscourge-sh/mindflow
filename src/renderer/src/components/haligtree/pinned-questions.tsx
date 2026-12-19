@@ -31,7 +31,7 @@ export async function pinQuestion(id: string, title: string, on: boolean, quiet 
 export async function clueInto(question: PinnedQuestion, from: { captureId?: string; text?: string; doc?: unknown }, onUndo?: () => void): Promise<boolean> {
   const clue = await haligtree.addClue(question.id, from.text ?? '', from.captureId, from.doc)
   if (!clue) {
-    refuse('That capture was already dealt with. Put it back in the Inbox first')
+    refuse('That note or question is no longer kept')
     return false
   }
   chime('clue')

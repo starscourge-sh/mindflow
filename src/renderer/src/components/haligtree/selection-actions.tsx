@@ -20,7 +20,7 @@ import { BarMore } from './bar-choice'
 import { BarMenu } from './sub-menu'
 import { saidBy } from '../../../../main/import'
 import { call } from '@/lib/haligtree'
-import { notes } from '@/lib/notes'
+import { writeMeaning } from '@/lib/notes'
 import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
 import { toast } from './ui'
@@ -139,7 +139,8 @@ async function keepTerm(editor: Editor, origin: Origin, { text, from, to }: { te
   const unmark = markKept({ editor, from, to }, 'capture', id)
   const answer = await call<{ found?: { definition: string; example?: string } } | null>('define', word).catch(() => null)
   const meaning = answer && 'found' in answer ? answer.found : null
-  if (meaning) await notes.setField('captures', id, 'definition', meaning.definition)
+  // Under the word, in its words, as every term's meaning is.
+  if (meaning) await writeMeaning(id, meaning.definition, null)
   toast(meaning ? `Kept “${word}” in Lookups, with its meaning` : `Kept “${word}” in Lookups; write its meaning on its page`, () => (unmark?.(), void haligtree.unlift('capture', id)),
     'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
 }

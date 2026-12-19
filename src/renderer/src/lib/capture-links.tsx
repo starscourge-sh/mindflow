@@ -20,7 +20,6 @@ import { headingsIn } from '@/components/toc/headings'
 import { linesIn } from '../../../main/blocks'
 import type { JSONContent } from '@tiptap/core'
 import { haligtree, shownName } from '@/lib/haligtree'
-import { notes } from '@/lib/notes'
 import { UNATTRIBUTED, sources } from '@/lib/sources'
 import { TagIcon } from '@/components/haligtree/tag-icon'
 import type { SaveResult } from '../../../main/captures'
@@ -75,20 +74,14 @@ export const typeSaid = (type: string): string =>
 
 /** The ways out of a capture, each one key where a card has the focus. */
 export const EXITS = [
-  // Their colours mean the same everywhere: kept, done, let go.
-  { key: 'p', status: 'promoted', label: 'Make it a gem', done: 'Saved as a gem', tint: 'purple', what: 'Kept as a gem: it can come back to you, and be tested' },
-  // Not a status of its own either: the capture is kept behind a page in Writing with its words.
-  // A fleeting note made a permanent one, as a Zettelkasten keeper says it (the owner, 19 Dec: "'keep as permanent
-  // note', and 'keep in folder'?", of a "Write it out" that "feels nebulous").
-  { key: 'w', status: 'writing', label: 'Keep as a permanent note', done: 'Kept as a permanent note, in Writing', tint: 'brown', what: 'Kept as a permanent note: it moves to Writing, out of the Inbox. Links to it still open it' },
-  // A term's way out of the Inbox, into Words, its glossary. No key: R ("Done with it") is gone from the Inbox, which
-  // either keeps a note or lets it go to the Bin (the owner, 19 Dec: "if something does not make it past inbox ... its
-  // being discarded"). Notes done with before then stay as they are.
-  { key: '', status: 'resolved', label: 'Keep in Words', done: 'Kept in Words', tint: 'green', what: 'Kept in Words, your glossary: out of the Inbox' },
-  { key: 'd', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' },
-  // Not a status of its own: the capture is kept, inside a new question. H for
-  // hold: Q is already the promote toast's "Add a question" for review.
-  { key: 'h', status: 'question', label: 'Make it a question', done: 'Now a question', tint: 'gray', what: 'You keep circling this and cannot say what it is yet: it becomes a new question, and its words the first clue' }
+  // Their colours mean the same everywhere: kept, done, let go. `keycap`: the key as a menu shows it.
+  // Remembering and keeping are two actions (kept things, 19 Dec): P marks the note, which stays where it is, in the
+  // Inbox until it is kept; it is the same mark on any note anywhere ("Remember this", "Stop remembering").
+  { key: 'p', keycap: 'P', status: 'promoted', label: 'Remember this', done: 'Marked to remember: it stays here until you keep it', tint: 'purple', what: 'Marked to remember: it can come back to you, and stays where it is until you keep it' },
+  // ↵ keeps it: out of the Inbox into Writing, in no folder (⇧⌘M keeps it in one).
+  { key: 'Enter', keycap: '↵', status: 'writing', label: 'Keep in Writing', done: 'Kept in Writing', tint: 'brown', what: 'Kept: out of the Inbox, into Writing, in no folder. Links to it still open it' },
+  { key: 'r', keycap: 'R', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
+  { key: 'd', keycap: '⌫', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' }
 ] as const
 
 /**
@@ -100,16 +93,11 @@ export const EXITS = [
 export async function exit(id: string, status: string, onUndo?: () => void): Promise<boolean> {
   const one = EXITS.find((e) => e.status === status)
   if (status === 'writing') return toWriting([id], null, onUndo)
-  // Held as a question: one made from it, taken back by the undo.
-  if (status === 'question') {
-    const question = await flying(id, 'question', () => haligtree.newQuestion('', id))
-    if (!question) return (refuse(NOT_OPEN), false)
-    chime('hold')
-    toast('Now a question: it is in Questions, under Writing', () => void haligtree.dropQuestion(question).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) })
-    return true
-  }
-  const result = status === 'promoted' ? await flying(id, 'nugget', () => takeExit(id, status)) : status === 'discarded' ? await flying(id, 'away', () => takeExit(id, status)) : await folded([id], status, () => takeExit(id, status), (done) => (done === 'not-open' || (done as SaveResult | null)?.refused ? [id] : []))
+  // Remembered, it stays where it is: nothing flies or folds away, the place it is remembered in nods.
+  const result = status === 'promoted' ? await remembering(() => takeExit(id, status)) : status === 'discarded' ? await flying(id, 'away', () => takeExit(id, status)) : await folded([id], status, () => takeExit(id, status), (done) => (done === 'not-open' || (done as SaveResult | null)?.refused ? [id] : []))
   if (result === 'cancelled' || !one) return false
+  // P on a note already remembered takes the mark off, as “Stop remembering” does: one key, either way.
+  if (status === 'promoted' && result === 'not-open' && (await window.api.captures.get(id))?.rememberedAt) return forget(id, onUndo)
   // Only a capture still in the inbox takes an exit: one already promoted,
   // resolved or let go keeps the one it took.
   if (result === 'not-open' || (result as SaveResult | null)?.refused) return (refuse(NOT_OPEN), false)
@@ -208,31 +196,12 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
     toast(`Kept ${num(moved.length)} in Words${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
     return true
   }
-  if (status === 'question') {
-    const lands = lifts(ids, 'question')
-    const made: string[] = []
-    await folded(ids, 'promoted', async () => {
-      const left: string[] = []
-      for (const id of ids) {
-        const question = await haligtree.newQuestion('', id)
-        if (question) made.push(question)
-        else left.push(id)
-      }
-      return left
-    }, (left) => left)
-    if (!made.length) return none()
-    for (const land of lands) land()
-    chime('hold')
-    toast(`Now ${num(made.length)} questions: they are in Questions, under Writing${stayed(ids.length - made.length)}`, () => void (expectBack(ids), Promise.all(made.map((one) => haligtree.dropQuestion(one)))).then(() => onUndo?.()), 'success')
-    return true
-  }
   if (status !== 'promoted') return false
   // A gem each. One that must be asked something first (who said a quote, what a word means) is left where it is and
   // counted: a run of questions, one after another, is not what one key on fifty asked for.
-  const lands = lifts(ids, 'nugget')
   const made: { id: string; gem: string }[] = []
   let asks = 0
-  await folded(ids, 'promoted', async () => {
+  await remembering(async () => {
     for (const id of ids) {
       let result: unknown = await haligtree.promote(id)
       // A line of your own beside it is never forced: kept without, as "Keep it without" does for one.
@@ -240,14 +209,13 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
       if (result === 'needs-source' || result === 'needs-meaning') asks += 1
       else if (typeof result === 'string' && result !== 'not-open' && result !== 'needs-words') made.push({ id, gem: result })
     }
-  }, () => ids.filter((id) => !made.some((one) => one.id === id)))
+  })
   const gone = ids.length - made.length - asks
   if (!made.length && !asks) return none()
   const needs = asks ? `${plural(asks, 'needs', 'need')} a source or a meaning first: open ${asks === 1 ? 'it' : 'each'} and press P` : ''
-  if (!made.length) return (refuse(`None saved. ${needs}`), false)
-  for (const land of lands) land()
+  if (!made.length) return (refuse(`None marked. ${needs}`), false)
   chime('promote')
-  toast(`Saved ${num(made.length)} as gems${needs ? `. ${needs}` : ''}${stayed(gone)}`, () => void (expectBack(ids), Promise.all(made.map((one) => unpromote(one.id, one.gem)))).then(() => onUndo?.()), 'success')
+  toast(`Marked ${num(made.length)} to remember: they stay here until you keep them${needs ? `. ${needs}` : ''}${stayed(gone)}`, () => void (expectBack(ids), Promise.all(made.map((one) => unpromote(one.id, one.gem)))).then(() => onUndo?.()), 'success')
   return true
 }
 
@@ -293,7 +261,34 @@ export async function flying<T>(id: string, home: Home | 'away', work: () => Pro
   return result
 }
 
-/** Take one. Promote makes a gem as well; the other two only mark the capture. */
+/**
+ * Marking to remember moves nothing (kept things, 19 Dec): the note stays in its list, so no row folds away or flies;
+ * once it is marked, the place it is remembered in (Gems in the sidebar) nods.
+ */
+async function remembering<T>(work: () => Promise<T>): Promise<T> {
+  const result = await work()
+  if (typeof result === 'string' && !['cancelled', 'not-open', 'needs-source', 'needs-words', 'needs-meaning'].includes(result)) landing('nugget')?.nod()
+  return result
+}
+
+/**
+ * Remembering taken off a note, wherever it is (“Stop remembering”, or P on one already marked): it is a note as it
+ * was before, its card with no history gone with the mark. Undo marks it again.
+ */
+export async function forget(id: string, onUndo?: () => void): Promise<boolean> {
+  const done = await unpromote(id, id)
+  if (!done) return (refuse('That note is not marked to remember, so nothing changed'), false)
+  chime('off')
+  toast('No longer remembered: it stays where it is', () => void haligtree.promote(id, '', true).then(() => (chime('undo'), onUndo?.())))
+  return true
+}
+
+/** “Remember this” or “Stop remembering”, by whether the note is marked: the one line every note's menu shows. */
+export const rememberLine = (id: string, marked: boolean): { id: string; label: string; hint: string; keys: string; tint: string; run: () => void } => marked
+  ? { id: 'forget', label: 'Stop remembering', hint: 'It stays where it is, as a note', keys: 'P', tint: 'purple', run: () => void forget(id) }
+  : { id: 'promoted', label: 'Remember this', hint: 'It can come back to you; it stays where it is', keys: 'P', tint: 'purple', run: () => void exit(id, 'promoted') }
+
+/** Take one. Remembering marks the note and moves it nowhere; the others say where it is now. */
 export async function takeExit(id: string, status: string): Promise<unknown> {
   if (status !== 'promoted') return window.api.captures.save(id, { status })
   askedWho.delete(id)
@@ -323,8 +318,7 @@ export async function takeExit(id: string, status: string): Promise<unknown> {
   if (result === 'needs-meaning') {
     const meaning = await ask(`What does ${quoted((await window.api.captures.get(id))?.label ?? 'it', 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
     if (!meaning) return 'cancelled'
-    // Kept as its "Meaning or answer" too, as a meaning looked up is: Lookups then counts it answered.
-    await notes.setField('captures', id, 'definition', meaning)
+    // Written under the term, in its words, as its meaning is everywhere (kept things, 19 Dec): Words then counts it answered.
     return haligtree.promote(id, meaning)
   }
   if (result !== 'needs-words') return result

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chime } from '@/lib/sound'
 
 import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
-import { EXITS, exit, exitMany, statusSaid, toWriting } from '@/lib/capture-links'
+import { EXITS, exit, exitMany, forget, rememberLine, statusSaid, toWriting } from '@/lib/capture-links'
 import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
 import { backSaid, makeTask, makeTasks, oneTask, snoozeItems } from '@/lib/tasks'
 import { Tip, ask, refuse, toast, quietly } from './haligtree/ui'
@@ -15,9 +15,9 @@ import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
-import { archive, kindLines, notes, notes as noteFields, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
-import { LOOK_FIELD, lockedIn } from '@/lib/page-look-keys'
-import { ISLANDS, folderLine, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting, type Toggle } from '@/lib/one-or-many'
+import { archive, kindLines, notes, pinMany, lockMany, privateMany, publishSite, saveAttachments, writeMeaning } from '@/lib/notes'
+import { lockedIn } from '@/lib/page-look-keys'
+import { ISLANDS, folderLine, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
 import { quoted } from '../../../main/clip'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
 import { openItems } from '@/lib/open-ways'
@@ -213,24 +213,26 @@ const backToInbox = async (id: string): Promise<void> => {
  * task made of it (it stays where it is), the way back, and the Bin. Otherwise out of the Inbox: the way back, and the
  * Bin. `folders`: Writing's folders, offered beside “Keep as a permanent note” where a menu can open them.
  */
-export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label'>>, { onBack, folders = [] }: {
+export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'rememberedAt'>, { onBack, folders = [], merge }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void
   folders?: NoteGroup[]
 } = {}): Way[] => {
   const back = onBack && ((): void => onBack(capture.id))
   const way = (status: string, hint?: string): Way => {
     const one = EXITS.find((each) => each.status === status)!
-    return { id: status, label: one.label, hint, keys: one.key.toUpperCase() || undefined, tint: one.tint, run: () => void exit(capture.id, status, back) }
+    return { id: status, label: one.label, hint, keys: one.keycap, tint: one.tint, run: () => void exit(capture.id, status, back) }
   }
+  // Remembering is a mark on the note wherever it is, the same line in the Inbox and out of it (kept things, 19 Dec).
+  const remember: Way = rememberLine(capture.id, !!capture.rememberedAt)
   const task: Way = { id: 'task', label: 'Make it a task', tint: 'orange', run: () => void makeTask({ capture: capture.id }, undefined, { onUndo: back }) }
   const bin: Way = { id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }
   // Archived, it is put away: it is brought back first, where it came from, or binned. Nothing is made of it and it is
   // sent nowhere else from here (the owner, 19 Dec: "why am i getting such options on an archived item?").
   if (capture.archivedAt && capture.status !== 'discarded') return [bringBackLine('captures', capture.id, capture.label), bin]
   if (capture.status !== 'open') return [
-    // Kept in Writing, a note is still yours to make things of: a gem or a task, and it stays where it is (one kind of
+    // Kept in Writing, a note is still yours to remember or make a task of, and it stays where it is (one kind of
     // note, 18 Dec: seven notes in a Writing folder said "Nothing to make").
-    ...(capture.status === 'filed' ? [way('promoted', 'It stays where it is; the gem can come back to you'), task] : []),
+    ...(capture.status === 'filed' ? [remember, task] : []),
     // A promoted capture stays out: what it became is where it lives now.
     ...(capture.status !== 'promoted' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void backToInbox(capture.id) }] : []),
     // Dealt with, it can still go to the Bin, and comes back from there as it was.
@@ -246,9 +248,9 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     for (let up = places.find((other) => other.id === one.parent); up && path.length < 4; up = places.find((other) => other.id === up!.parent)) path.unshift(up.name)
     return path.join(' / ')
   }
-  const writing = way('writing', 'It moves to Writing')
+  const writing = way('writing', 'Out of the Inbox, into Writing')
   return [
-    way('promoted', 'It can come back to you, and be tested'),
+    remember,
     places.length ? {
       ...writing,
       items: [
@@ -258,40 +260,34 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
       ]
     } : writing,
     task,
-    // A question of its own, its words the first clue, for every kind (the owner, 19 Dec: "what if i want to convert to a
-    // question"). A word's lookup no longer keeps being asked ("Keep asking" is gone): made a question, it is asked as any.
-    // An Inbox note is not settled yet, so it is offered only what it is and where it goes (the owner, 19 Dec: "inbox
-    // items should not get the options meant for permanent notes"): no merge from a menu (its details still offer the same
-    // thought caught twice, `MergeInto`). A clue to a question already held is offered with what it becomes (`captureMenu`).
-    way('question', 'Its words become the first clue'),
-    // A term is kept in Words, its glossary; a note is kept in Writing or let go to the Bin, never "done with" in between
-    // (the owner, 19 Dec: "if something does not make it past inbox ... its being discarded").
-    ...(capture.kind === 'word' ? [way('resolved', 'Into Words, your glossary')] : []),
+    // Made a question, only its kind changes (“Make it a question”, with the other kinds): here, a link to it from a
+    // question you already have.
+    { id: 'clue', label: 'Add as a clue to a question…', run: () => void addToQuestion(capture.id) },
+    way('resolved', 'Done with it, and out of the Inbox'),
+    ...(merge ? [{ id: 'merge', label: 'Merge into another note…', run: merge }] : []),
     { ...way('discarded'), danger: true }
   ]
 }
 
 /** What a way out is called for several picked at once ("Move 3 to Writing"), by the exit's own name for one. */
 const MANY: Record<string, (n: string) => string> = {
-  promoted: (n) => `Make ${n} gems`,
-  writing: (n) => `Keep ${n} as permanent notes`,
-  question: (n) => `Make ${n} questions`,
-  resolved: (n) => `Keep ${n} in Words`
+  promoted: (n) => `Remember ${n}`,
+  writing: (n) => `Keep ${n} in Writing`,
+  resolved: (n) => `Done with ${n}`
 }
 
 /**
  * The ways out for several captures picked at once, each with the key that takes it on the selection: the same lines
  * in the selection's right-click menu and in ⌘K, taken through `exitMany` as the keys take them.
  */
-/** `gems`: those a gem may be made of, the Inbox's and Writing's alike (a note kept in Writing stays where it is).
- * `words`: all picked are terms, so “Keep in Words” is offered too. */
-export const selectionWays = (ids: string[], after?: () => void, gems: string[] = ids, words = false): Way[] =>
-  (['promoted', 'writing', 'question', ...(words ? ['resolved'] as const : [])] as const).flatMap((status) => {
+/** `gems`: those that may be remembered, the Inbox's and Writing's alike (a note kept in Writing stays where it is). */
+export const selectionWays = (ids: string[], after?: () => void, gems: string[] = ids): Way[] =>
+  (['promoted', 'writing', 'resolved'] as const).flatMap((status) => {
     const these = status === 'promoted' ? gems : ids
     if (!these.length) return []
     const one = EXITS.find((each) => each.status === status)!
     // One capture among what is picked (the rest tasks): the exit by its own name.
-    return [{ id: status, label: these.length === 1 ? one.label : MANY[status](num(these.length)), keys: one.key.toUpperCase() || undefined, tint: one.tint, run: () => void exitMany(these, status).then((went) => went && after?.()) }]
+    return [{ id: status, label: these.length === 1 ? one.label : MANY[status](num(these.length)), keys: one.keycap, tint: one.tint, run: () => void exitMany(these, status).then((went) => went && after?.()) }]
   })
 
 /**
@@ -324,11 +320,13 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // Several picked: done to all of them at once, then the picks let go.
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   const every = (test: (each: CaptureMeta) => boolean): boolean => all.every(test)
-  // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (P, W, H).
+  // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (P, ↵, R, ⌫).
   // Several take theirs through `exitMany` (`selectionWays`), the same names with the count, on those still in the Inbox.
-  // A gem is made of a note in the Inbox or kept in Writing alike, never of one in the Bin or already made one.
-  const gemmable = all.filter((each) => each.status === 'open' || each.status === 'filed')
-  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after, gemmable.map((each) => each.id), inbox.length > 0 && inbox.every((each) => each.kind === 'word'))
+  // Any note not in the Bin is remembered the same way, in the Inbox or kept in Writing; those already marked are not
+  // marked again, and when all are, the line takes the mark off them.
+  const gemmable = all.filter((each) => (each.status === 'open' || each.status === 'filed') && !each.rememberedAt)
+  const marked = all.filter((each) => each.status !== 'discarded' && !!each.rememberedAt)
+  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after, gemmable.map((each) => each.id))
   const by = (id: string): Way[] => ways.filter((way) => way.id === id)
   const filing = live.filter((each) => each.kind !== 'word')
   // Among several, the ones a folder does not take are said under its line, so its count adds up to the picked (R1, 13
@@ -345,14 +343,15 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   const tasks: RowItem[] = ((one && by('task').length ? by('task').map(({ hint: _, ...way }) => way) : taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.label, private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after()), () => void oneTask(ids, capture.label).then((made) => made && after()))) as { label: string; run: () => void }[]).map(madeLine)
   // The meanings still missing, asked one at a time.
   const asked = all.filter((each) => each.kind === 'word' && each.lookup === 'asked')
-  // What it becomes, by the one name it has everywhere ("Make it a gem", "Make 3 gems"), said under "Make it" as "A
-  // gem", "3 gems"; each with the key that does the same on its row in the list: P a gem, H a question (the owner, 19
-  // Dec: a word's P row read as studying a card).
-  const made = (id: 'promoted' | 'question'): RowItem[] => by(id).map(({ hint: _, ...way }) => madeLine(way))
-  // What it is, changed by name in the same island (the owner, 19 Dec: a submenu of what it becomes and a kind picker were two
-  // places for one choice): a plain note, a quote or a term, whichever it is not, named as the Kind picker names them. A
-  // link is picked in its details' Kind.
-  const kinds = one && live.length > 0 ? kindLines('captures', capture.id, capture.kind).map(({ hint: _, ...line }) => madeLine(line)) : []
+  // Remembering is a mark, said whole ("Remember this", "Stop remembering"), with P on its row as everywhere. Several all
+  // marked already: the mark taken off them all, with one Undo.
+  const remember: RowItem[] = one ? [...by('promoted'), ...by('forget')].map(({ hint: _, ...way }) => way)
+    : gemmable.length ? by('promoted').map(({ hint: _, ...way }) => way)
+      : marked.length ? [{ label: `Stop remembering ${num(marked.length)}`, keys: 'P', run: then(() => Promise.all(marked.map((each) => forget(each.id)))) }] : []
+  // What it is, changed by name in an island of its own (the owner, 19 Dec: "a term and a note are only different in
+  // kind"): a kind is a property, never a place it goes, so “Make it a quote” is said whole and never read as "A quote"
+  // under "Make it". A link is picked in its details' Kind.
+  const kinds = one && live.length > 0 ? kindLines('captures', capture.id, capture.kind).map(({ hint: _, ...line }) => line) : []
   // Grouped by what the person is doing, each island named for what is in it (the owner, 19 Dec: "the group names lie"):
   // what it becomes; where it goes and when (its way out of the Inbox, a folder, hiding it till later, Archive); marks on
   // it that move it nowhere; then where to open it; then taking it elsewhere; the Bin last. Each line has one home.
@@ -365,18 +364,14 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // can still be taken off: offered only on, never as an offer to mark it.
   const unsettled = all.every((each) => each.status === 'open')
   const make: RowItem[] = live.length ? [
-    ...made('promoted'),
+    ...remember,
     ...tasks,
     // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
-    one && inbox.length > 0 && { label: 'A goal…', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
-    // A question of its own (its words the first clue).
-    ...made('question'),
-    // Or a clue to a question already held, for a note saved that should have been one (the owner, 19 Dec): from the
-    // Inbox it leaves for the question; kept in Writing it stays where it is, linked from its clue.
-    every((each) => each.status === 'open' || each.status === 'filed') && { label: one ? 'A clue to a question…' : `${num(n)} clues to a question…`, run: then(() => addToQuestion(ids, undefined, { kept: !unsettled })) },
-    ...kinds,
-    // Only where a picked note has a quoted passage, and kept: offered on every note, it said no on most of them.
-    !unsettled && !terms && all.some((each) => !!each.quoted) && { label: 'A gem of each quoted passage', run: then(() => highlightsToGems(ids)) }
+    one && inbox.length > 0 && { label: 'A goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
+    // A link to it from a question you already have: one of that question's clues.
+    ...by('clue').map((way) => ({ ...way, label: 'A clue to a question…', hint: 'Linked from a question you already have' })),
+    // Only where a picked note has a quoted passage: offered on every note, it said no on most of them.
+    !terms && all.some((each) => !!each.quoted) && { label: 'A gem of each quoted passage', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
   ] : []
   // Where it is kept goes with where it goes; its copies (Duplicate, its web links) in a group of their own, unnamed.
   const [placed, copies] = splitAtRule(keep)
@@ -389,9 +384,10 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     ...(inbox.length ? [
       // A Term's home is Words, its glossary: out of the Inbox it is kept there, never filed in a folder or Writing,
       // where it is found only by remembering the folder (the owner, 28 Nov, item 201).
-      ...(terms ? by('resolved').map(({ hint: _, ...way }) => way) : []),
-      ...(terms ? [] : by('writing').map(({ hint: _, ...way }) => way)),
-      !one && terms && asked.length > 0 && { label: asked.length === 1 ? 'Fill in its meaning' : `Fill in ${num(asked.length)} meanings`, run: () => void fillMeanings(asked) }
+      ...by('resolved').map(({ hint: _, ...way }) => (terms ? { ...way, label: one ? 'Keep in Words' : `Keep ${num(inbox.length)} in Words` } : way)),
+      // ↵ keeps any note, a term too (kept things, 19 Dec: "i want uniformity"): Words lists every term wherever it is kept.
+      ...by('writing').map(({ hint: _, ...way }) => way),
+      !one && terms && asked.length > 0 && { label: asked.length === 1 ? 'Fill in its meaning' : `Fill in ${num(asked.length)} meanings`, hint: 'Asked one at a time', run: () => void fillMeanings(asked) }
     ] : by('back')),
     // Filing is a place too (Folders' one picker, lib/folders.ts), the queue is where it is read, and hiding it is a when.
     folder,
@@ -450,7 +446,10 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   return plain([
     ...(also?.rows ?? []),
     !one && mixed.length > 1 && { heading: mixed.join(', ') },
+    // In the Inbox ↵ keeps it, so O opens it there.
+    one && { label: 'Open', run: () => onPick?.(capture.id), keys: capture.status === 'open' ? 'O' : '↵' },
     { island: ISLANDS.make, rows: make },
+    { island: ISLANDS.kind, rows: kinds },
     // Kept in Writing or a folder, it is somewhere, not gone: "Where it went" is said of what left the Inbox some other way.
     { island: inbox.length ? ISLANDS.where : live.length && live.every((each) => each.status === 'filed') ? 'Where it is kept' : 'Where it went', rows: where },
     // Favorites and the lock counted by the kept notes they go on ("Add 3 to Favorites" of five picked, two in the Inbox).
@@ -496,7 +495,8 @@ async function fillMeanings(terms: CaptureMeta[]): Promise<void> {
   for (const term of terms) {
     const meaning = await ask(`What does ${quoted(term.label.split('\n')[0], 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
     if (!meaning) return
-    await noteFields.setField('captures', term.id, 'definition', meaning)
+    // Under the term, in its words, as every term's meaning is (kept things, 19 Dec).
+    await writeMeaning(term.id, meaning)
   }
   chime('done')
 }
@@ -546,7 +546,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
     voice: capture.kind === 'task' || capture.kind === 'todo' || capture.kind === 'word' ? undefined : voiceOf({ type: 'capture', kind: capture.kind, attribution: capture.attribution, medium: capture.medium, label: capture.label, location: fieldOf(capture.fields, 'location') }),
     private: !!capture.private,
     // A Lookup, as a dictionary sets it: the word, then its meaning (lib/headword.ts; the title itself is never changed).
-    head: capture.kind === 'word' ? { ...headword(text, fieldOf(capture.fields, 'definition')), asked: capture.lookup === 'asked', where: capture.medium || undefined } : undefined,
+    head: capture.kind === 'word' ? { ...headword(text, capture.meaning), asked: capture.lookup === 'asked', where: capture.medium || undefined } : undefined,
     menu: captureMenu(capture, { onPick })
   }
 }

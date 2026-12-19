@@ -854,22 +854,21 @@ try {
     reached.add('feed:liked')
   })
 
-  // ---------- 10. Questions › Answered, Words (Looked up folded into Words, cut list #69) ----------
-  await chapter('Questions tabs', async () => {
+  // ---------- 10. Questions: one list, grouped open then answered ----------
+  // Questions is a view of every note of the kind Question (kept things, 19 Dec: "i want uniformity"), grouped as Gems
+  // is, by Display's Grouping: open ones first, then answered ones, under their own heads. No tabs.
+  await chapter('Questions grouped', async () => {
     await keys('g', 'h')
     check('G H opens Questions', (await page()) === 'questions', await said())
     await footClear('Questions')
-    for (const [value, label] of [['answered', 'Answered'], ['words', 'Words']]) {
-      await glideCheck('questions', value, `Questions › ${label}`)
-      check(`Questions › ${label} is on`, await chipOn('questions', value), await said())
-      const ids = await rows()
-      const empty = await h.evaluate(() => (document.querySelector('[data-page]')?.textContent ?? '').match(/Nothing|No [a-z]+ yet|none yet/i)?.[0] ?? '')
-      check(`Questions › ${label} lists rows or says what to do`, ids.length > 0 || !!empty, await said())
-      const n = await count()
-      check(`Questions › ${label}: the count matches the rows`, n === null || ids.length === 0 || n >= ids.length, `${n} vs ${ids.length}`)
-      reached.add(`questions:${value}`)
-    }
-    // ⌘Z after nothing changes nothing, and Esc leaves you on the page.
+    const ids = await rows()
+    const heads = await h.evaluate(() => [...document.querySelectorAll('[data-page="questions"] [data-group-head]')].map((one) => one.getAttribute('data-group-head')))
+    const asked = await h.evaluate(() => window.api.haligtree('items', 'question'))
+    const want = [...(asked.some((one) => !one.closedAt && !one.archivedAt) ? ['Open'] : []), ...(asked.some((one) => one.closedAt && !one.archivedAt) ? ['Answered'] : [])]
+    check('Questions lists open ones, then answered ones, each under its head', ids.length > 0 && (want.length < 2 ? heads.length <= 1 : JSON.stringify(heads) === JSON.stringify(want)), JSON.stringify({ heads, want, rows: ids.length }))
+    check('Questions has no Open and Answered tabs any more', (await h.locator('[data-chips="questions"]').count()) === 0, await said())
+    reached.add('questions:grouped')
+    // Esc leaves you on the page.
     await h.keyboard.press('Escape'); await wait(400)
     check('Esc on a list stays on Questions', (await page()) === 'questions')
   })
@@ -879,7 +878,8 @@ try {
   // for one line, what you concluded, and keeps it on the question's own page above its clues; no page is made in
   // Writing. Esc first, as a first-timer who changes their mind: the question stays open.
   await chapter('A question answered', async () => {
-    const pagesBefore = (await c.writing()).length
+    // A question is a note of its own now (kept things, 19 Dec): pages other than questions are counted.
+    const pagesBefore = (await c.writing()).filter((one) => one.kind !== 'question').length
     await cmdk('New question', 'New question')
     const asked = h.locator('[data-ask] [data-ask-field]').first()
     check('⌘K “New question” asks for the question', await asked.waitFor({ timeout: 4000 }).then(() => true, () => false), await said())
@@ -892,8 +892,10 @@ try {
     await h.locator('[data-question-add]').first().click(); await wait(600)
     await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
     await h.keyboard.press('Enter'); await wait(1000)
-    const clues = id ? (await v('glosses', id)).map((one) => one.body) : []
-    check('the clue is kept on the question', clues.some((one) => /someone is watching/.test(one)), JSON.stringify(clues))
+    // Kept as a line of the question's own words, under the question (kept things, 19 Dec), and on its page.
+    const words = id ? JSON.stringify((await h.evaluate((one) => window.api.captures.get(one), id))?.body ?? null) : ''
+    const onPage = await h.locator(`[data-open="${id}"] .ProseMirror`).first().innerText().catch(() => '')
+    check('the clue is kept on the question, a line of its words', /someone is watching/.test(words) && /someone is watching/.test(onPage), words.slice(0, 300))
     // “Answered”, then Esc: asked, and left open.
     await h.locator('[data-question-answered]').first().click(); await wait(600)
     const line = h.locator('[data-ask] [data-ask-field]').first()
@@ -917,13 +919,17 @@ try {
     })
     check('the answer stands above its clues', order.answer !== null && (order.clues === null || order.answer < order.clues), JSON.stringify(order))
     check('the page stays on the question', (await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)) === id, await said())
-    const pagesAfter = (await c.writing()).length
+    const pagesAfter = (await c.writing()).filter((one) => one.kind !== 'question').length
     check('no new page appears in Writing', pagesAfter === pagesBefore, `${pagesBefore} pages before, ${pagesAfter} after`)
-    // Under Questions › Answered, its row says the answer.
-    await keys('g', 'h')
-    await tab('questions', 'answered')
-    const row = id ? (await h.locator(`[data-page] [data-id="${id}"]`).first().innerText().catch(() => '')).replace(/\s+/g, ' ') : ''
-    check('Questions › Answered: its row says the answer', /things fall/.test(row), row || await said())
+    // On Questions, under “Answered”, its row says the answer.
+    await keys('g', 'h'); await wait(800)
+    const placed = id ? await h.evaluate((one) => {
+      const row = document.querySelector(`[data-page="questions"] [data-id="${one}"]`)
+      const heads = [...document.querySelectorAll('[data-page="questions"] [data-group-head]')]
+      const under = heads.filter((head) => row && head.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.getAttribute('data-group-head') ?? ''
+      return { row: (row?.textContent ?? '').replace(/\s+/g, ' '), under }
+    }, id) : { row: '', under: '' }
+    check('Questions: under “Answered”, its row says the answer', /things fall/.test(placed.row) && placed.under === 'Answered', JSON.stringify(placed))
     reached.add('question:answered')
   })
 
@@ -1422,7 +1428,7 @@ try {
     }
     await h.locator('[data-page="inbox"] [data-filter-chips] button[aria-pressed]', { hasText: /^Note/ }).first().click().catch(() => {}); await wait(500)
     await keys('g', 'h')
-    const question = await move('questions', 'questions', 'open')
+    const question = await move('questions')
     check('a question\'s right-click moves it into a folder', question.moved, question.menu)
     // A click on a folder's row in the sidebar folds it; ⌘-click opens its page (side-folder-section.tsx).
     await h.locator(`aside [data-side-folder="${folder.id}"]`).first().click({ modifiers: ['Meta'], timeout: 8000 }).catch(() => {}); await wait(1500)

@@ -36,10 +36,12 @@ export const KEPT_IN = `case when status = 'promoted' then
 end`
 /** A term to look up: asked until its meaning is written under it (its body past its first line, kept things 19 Dec), answered after. */
 export const LOOKUP = `case when kind = 'word' then case when instr(trim(words(id, body)), char(10)) > 0 then 'answered' else 'asked' end end`
+/** A term's meaning: its words under its first line, for its row to show beside the term. Null for other kinds. */
+const MEANING = `case when kind = 'word' and instr(trim(words(id, body)), char(10)) > 0 then substr(trim(substr(trim(words(id, body)), instr(trim(words(id, body)), char(10)) + 1)), 1, 400) end`
 /** A link not yet opened, in the browser or in the reader (link-opens.ts, the address kept without its #part or last
  *  "/"): Writing's "To read" (the owner, 19 Dec). Null for other kinds. */
 const TO_READ = `case when kind = 'link' then not exists (select 1 from link_opens o where instr(body, '"' || o.href || '"') > 0 or instr(body, '"' || o.href || '/"') > 0) end`
-export const LIST = `id, number, title, ${LABEL} as label, kind, status, source, private, pinned_at as pinnedAt, remind_at as remindAt, captured_at as capturedAt, edited_at as editedAt, attribution, medium, exited_at as closedAt, device, elapsed_ms as elapsedMs, weather, window_title as windowTitle, page_url as pageUrl, picked_text as pickedText, archived_at as archivedAt, imported_at as importedAt, snoozed_until as snoozedUntil, (select folder from put_away where put_away.id = captures.id and captures.archived_at is not null) as folder, ${KEPT_IN} as keptIn, fields, ${LOOKUP} as lookup, ${TO_READ} as toRead, tag_line(body) as tagLine, instr(body, '"type":"blockquote"') > 0 as quoted, named,
+export const LIST = `id, number, title, ${LABEL} as label, kind, status, source, private, pinned_at as pinnedAt, remind_at as remindAt, captured_at as capturedAt, edited_at as editedAt, attribution, medium, exited_at as closedAt, device, elapsed_ms as elapsedMs, weather, window_title as windowTitle, page_url as pageUrl, picked_text as pickedText, archived_at as archivedAt, imported_at as importedAt, snoozed_until as snoozedUntil, (select folder from put_away where put_away.id = captures.id and captures.archived_at is not null) as folder, ${KEPT_IN} as keptIn, fields, ${LOOKUP} as lookup, ${MEANING} as meaning, ${TO_READ} as toRead, tag_line(body) as tagLine, instr(body, '"type":"blockquote"') > 0 as quoted, named,
   remembered_at as rememberedAt, mode, origin_id as originId, passage, closed_how as closedHow, answer, gem_group_id as gemGroupId`
 
 /**

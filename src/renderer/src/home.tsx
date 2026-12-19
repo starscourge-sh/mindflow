@@ -51,7 +51,7 @@ import { HomeView } from './components/haligtree/home-view'
 import { PracticeAsked } from './components/haligtree/practice-now'
 import { LAST_PLACE } from './components/haligtree/resume-cards'
 import { ItemsView, TERMS } from './components/haligtree/items-view'
-import { ASKED, startQuestion, type Asked } from './components/haligtree/questions-view'
+import { startQuestion } from './components/haligtree/questions-view'
 import { GoalsView, startGoal, wantGoalLog } from './components/haligtree/goals-view'
 import { QueueReader, QueueView } from './components/haligtree/queue-view'
 import { useQueue } from './lib/reading-queue'
@@ -264,10 +264,9 @@ const keyed = (label: string, keys: string): React.JSX.Element => <span classNam
 /** Whether the window is under 760px wide, followed as it is resized. */
 /** The place inside a page a step is on (each page's useStepped), in the words its tabs show; null for a page without places. */
 const placeName = (view: View): string | null => {
-  // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
+  // Tasks' tabs are pages of their own: each named, so a swipe back walks them one by one rather
   // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
   if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', newtasks: 'New', projects: 'Projects', taskgoals: 'Goals' } as Record<string, string>)[view.id] ?? null
-  if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
   // The Calendar's Day, Week and Month, and the days each shows: each zoom and each move a place of its own.
@@ -639,7 +638,6 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         // Gems is a view of every note marked to remember, wherever it is kept, grouped by kind or in your own groups,
         // never foldered (the owner, 19 Dec: "the gems page is more of a view"). Terms: opened on its Term filter.
         <ItemsView tier={view.id === 'nuggets' ? 'nugget' : 'question'} focus={view.focus} terms={view.id === 'nuggets' && view.tab === TERMS}
-          ask={view.id === 'questions' && view.folder === 'answered' ? view.folder : 'open'} onAsk={view.id === 'questions' ? (one: Asked) => does.setView({ id: 'questions', folder: one }, key) : undefined}
           // Gone into to show the note open there (`reveal`), the folder is the place you are already at, not a step: the
           // note stays open and Back is as it was. Asked for (a press on a folder), it is a step of its own.
           folder={view.id !== 'questions' ? view.folder : undefined} onFolder={(id, reveal) => reveal

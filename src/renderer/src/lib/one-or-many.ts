@@ -50,7 +50,7 @@ export const archiveLine = (n: number, { on, run }: Toggle): Line => ({ id: 'arc
  * its web links), apart from "Share", whose two copy lines would otherwise fold into a “Copy” of their own for one note
  * and not for several (row-menu.tsx `nest`), so one and several read alike.
  */
-export const ISLANDS = { make: 'Make it', where: 'Where it goes', mark: 'Mark it', own: 'This note', share: 'Share' } as const
+export const ISLANDS = { make: 'Make it', kind: 'Its kind', where: 'Where it goes', mark: 'Mark it', own: 'This note', share: 'Share' } as const
 
 /** "Where it goes"'s shared lines, in one order on every list: a folder, then Archive. */
 export const whereLines = (n: number, keeping: Keeping): Line[] => ([

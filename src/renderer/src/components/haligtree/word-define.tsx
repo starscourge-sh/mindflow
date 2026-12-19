@@ -40,7 +40,7 @@ type Definition = {
   state: 'looking' | 'found' | 'fix' | 'none' | 'quiet'
   found?: Defined
   fix?: string
-  /** Taken with Tab or a click: saved with the note as its definition and example. */
+  /** Taken with Tab or a click: its meaning written under the word, in its words, and its example kept as a property. */
   kept: boolean
   /** Wikipedia's line on the word: 'asking' until it answers, its page, or null with none. Its room is kept from the
    * first frame, so the line fades in without growing the box again, and the meaning never waits for it. */

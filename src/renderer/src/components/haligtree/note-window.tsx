@@ -253,7 +253,7 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
   const [propsOut, setPropsOut] = useState(false)
   const [tools, setTools] = useState<HTMLElement | null>(null)
   useEffect(() => setPropsOut(false), [boardShown])
-  // P, R, D and H take that exit here too, as the menu says, when no field has the keys.
+  // P, ↵, R and ⌫ take that exit here too, as the menu says, when no field has the keys.
   const open = meta?.status === 'open' && !pane
   useEffect(() => {
     if (!open || boardShown) return

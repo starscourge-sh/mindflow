@@ -108,6 +108,10 @@ export type Item = {
   /** The page it was lifted from, its exact address (its own, else its capture's); and that page's own name. */
   pageUrl?: string | null
   pageName?: string | null
+  /** A gem or question, a note (kept things): 1 when its title is its own name, not its first line. */
+  named?: number
+  /** A gem or question, a note: where it is kept ('open' in the Inbox, 'filed' in Writing). */
+  status?: string
 }
 /** On a question, a gloss is a clue; one kept from a capture says which (`V-12`). */
 /** `doc`: a clue that is a whole note, kept as the note was (headings, pictures, links), drawn as it; null for words alone. */

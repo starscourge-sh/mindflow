@@ -142,7 +142,7 @@ import { readTask } from '../../main/task-words'
 import { holdKeys, useLesson, useWelcomePlaceholder, useWelcoming } from './lib/welcome-box'
 import { SandboxChip } from '@/components/haligtree/sandbox'
 import { DefineGhost, defineable, fixIn, useDefinition } from '@/components/haligtree/word-define'
-import { notes } from './lib/notes'
+import { notes, writeMeaning } from './lib/notes'
 import { sources } from './lib/sources'
 import { useFitBox } from './lib/fit-box'
 import { caretTakesEscape, menuAway, menuShowing, layerOpen, menuOpen } from '@/lib/menu-keys'
@@ -1123,16 +1123,16 @@ export default function App(): React.JSX.Element {
     fresh()
   }
 
-  // A line ending in "?" kept as a question of its own (box-offers.tsx): that
-  // line its name, the rest of the note its first clue, pictures and all. A capture open in the
-  // box goes in whole as the first clue, as H does in the Inbox. Undoable.
+  // A line ending in "?" kept as a question of its own (box-offers.tsx): a note of the kind Question (kept things,
+  // 19 Dec), that line asking it and the rest of the note its words under it, pictures and all. A capture open in the
+  // box becomes the question itself, only its kind changed, as “Make it a question” does anywhere. Undoable.
   const keepAsQuestion = (line: string): void => {
     if (editing) {
       const id = editing.id
       void haligtree.newQuestion(line, id).then((question) => {
-        if (!question) return refuse('That capture was already dealt with. Put it back in the Inbox first')
+        if (!question) return refuse('That note is already a question, or in the Bin')
         chime('hold')
-        toast('Kept as a question: add clues as they come', () => void haligtree.dropQuestion(question).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question, title: line })
+        toast('Now a question: it stays where it was, and shows in Questions', () => void haligtree.dropQuestion(question).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question, title: line })
       })
       return
     }
@@ -2077,7 +2077,8 @@ export default function App(): React.JSX.Element {
         // Named after the page: its title kept as the source, so it can be renamed after its topic.
         if (plan?.card && !plan.card.loading && plan.card.title && plan.card.title !== plan.card.href) await notes.setField('captures', id, 'title', plan.card.title)
         if (meaning) {
-          await notes.setField('captures', id, 'definition', meaning.definition)
+          // Under the word, in its words: a term's meaning is its body (kept things, 19 Dec).
+          await writeMeaning(id, meaning.definition, null)
           if (meaning.example) await notes.setField('captures', id, 'example', meaning.example)
           // How it sounds and what part of speech it is, for its page set as a dictionary entry (page-looks.tsx).
           if (meaning.phonetic) await notes.setField('captures', id, 'phonetic', meaning.phonetic)

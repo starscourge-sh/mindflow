@@ -51,10 +51,10 @@ export const decideDay = (settings: Pick<Settings, 'weeklyDay'> | null): string 
 
 /** What each way out reads as in the closing count: "6 saved as gems". */
 const SUMMED: Record<string, [string, string]> = {
-  'Saved as a gem': ['saved as a gem', 'saved as gems'],
-  'Kept as a permanent note, in Writing': ['kept as a permanent note', 'kept as permanent notes'],
+  Remembered: ['marked to remember', 'marked to remember'],
+  'Done with': ['done with', 'done with'],
+  'Kept in Writing': ['kept in Writing', 'kept in Writing'],
   'Moved to the Bin': ['moved to the Bin', 'moved to the Bin'],
-  'Now a question': ['made a question', 'made questions'],
   'A task': ['made a task', 'made tasks'],
   'Left open': ['left open', 'left open'],
   'A clue': ['made a clue', 'made clues']
@@ -272,8 +272,10 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
         done('Left open')
       }))
     }
+    // Marked to remember, it stays in the Inbox until it is kept (kept things, 19 Dec): decided all the same, so on to the next.
     void exit(id, status, undo).then(() => window.api.captures.get(id)).then((now) => {
-      if (now?.status !== 'open' || status === 'question') done()
+      if (status === 'promoted' && now?.rememberedAt) done('Remembered')
+      else if (now?.status !== 'open') done()
     })
   }
 
@@ -316,6 +318,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       const binKey = event.key === 'Backspace' || event.key === 'Delete'
       const exitKey = EXITS.find((one) => one.key === (binKey ? 'd' : key))
       if (exitKey) return decide(exitKey.status)
+      // ↵ turns the page here, so W keeps it in Writing.
+      if (key === 'w') return decide('writing')
       if (key === 't') return decide('task')
       if (key === 'o') return decide('keep')
       if (key === 'e' && onOpen) return (onClose(), onOpen('capture', item.id))
@@ -516,10 +520,9 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
           ) : (
             <>
               <Ways title="Keep">
-                <Action label="Gem" keycap="P" tip={exitWhat('promoted')} tint="purple" run={() => decide('promoted')} />
-                <Action label="Permanent note" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
+                <Action label="Remember" keycap="P" tip={exitWhat('promoted')} tint="purple" run={() => decide('promoted')} />
+                <Action label="Writing" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
                 <Action label="Task" keycap="T" tip="Make it a task: it goes into your tasks, linked to this note. A list makes a task a line" tint="blue" run={() => decide('task')} />
-                <Action label="Question" keycap="H" tip={exitWhat('question')} run={() => decide('question')} />
               </Ways>
               <Ways title="Let go">
                 {/* No “Done with it” or Archive: an Inbox note is kept or let go to the Bin (the owner, 19 Dec: "if

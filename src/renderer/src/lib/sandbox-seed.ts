@@ -354,8 +354,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // --- kept things, made first so the notes can link to them --------------------------
   // A word kept: a new card, waiting in Review now.
   const petrichorCapture = await capture({ kind: 'word' }, at(-2, '07:40'))
-  await write(petrichorCapture, 'Petrichor: the smell of rain on dry earth.')
-  await field(petrichorCapture, 'definition', 'The smell of rain on dry earth, from the Greek for stone and the fluid in the veins of the gods.')
+  // A term's meaning is its words under it (kept things, 19 Dec), never a property.
+  await write(petrichorCapture, 'Petrichor: the smell of rain on dry earth.\n\nThe smell of rain on dry earth, from the Greek for stone and the fluid in the veins of the gods.')
   const petrichor = await call<string>('promote', petrichorCapture)
   gems++
 
@@ -833,7 +833,6 @@ Apophenia: seeing patterns in noise.
 
 Heard it on a podcast about conspiracy theories, then saw a face in my toast the next morning.
 `)
-  await field(apophenia, 'definition', 'Seeing meaningful patterns in random things.')
   await field(apophenia, 'example', 'Faces in clouds; a model that finds a cat in static.')
 
   // Its book and edition stand in the margin on their own (a quote's source, page-looks.tsx); under the lines, the reader's
@@ -1979,8 +1978,8 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
   // Three words, two kept as cards and one left in the Inbox to try P on.
   const word = async (text: string, definition: string, example: string, when: string, keep: boolean): Promise<string | null> => {
     const id = await capture({ kind: 'word' }, when)
-    await write(id, text)
-    await field(id, 'definition', definition)
+    // Its meaning under it, in its words, as every term's is.
+    await write(id, `${text}\n\n${definition}`)
     await field(id, 'example', example)
     if (!keep) return null
     gems++
@@ -2289,8 +2288,7 @@ image: ${await picture(dunesUrl)}
   const frodoThought = await capture({}, at(-4, '23:10'))
   await write(frodoThought, EXAMPLES.note)
   const anagnorisis = await capture({ kind: 'word' }, at(-8, '07:55'))
-  await write(anagnorisis, `Anagnorisis: the moment a character sees the truth of their situation.`)
-  await field(anagnorisis, 'definition', 'The moment in a story when a character sees the truth, from the Greek for recognition.')
+  await write(anagnorisis, `Anagnorisis: the moment a character sees the truth of their situation.\n\nThe moment in a story when a character sees the truth, from the Greek for recognition.`)
   const rosettaLink = await capture({ kind: 'link', title: 'Rosetta Stone' }, at(-27, '20:05'))
   await write(rosettaLink, `
 Rosetta Stone

@@ -44,9 +44,9 @@ const KIND_FIELDS: Record<string, Field[]> = {
     { key: 'location', label: 'Page or place', placeholder: 'e.g. p. 42, chapter 3' },
     { key: 'year', label: 'Year', placeholder: 'e.g. 1818', does: 'When it was said or written. It shows after who said it' }
   ],
-  // The meaning always shows: until it is written, the word waits in Lookups as asked.
+  // Its meaning is no property: it is the note's words under the term (kept things, 19 Dec: "a 'term' is a note where the
+  // header/first line is the term and the content is the meaning"). Until it is written, the word waits as asked.
   word: [
-    { key: 'definition', always: true, label: 'Meaning or answer', type: 'long', placeholder: 'What it means, or the answer', ghost: 'Feeling sad that a happy time has passed', does: 'What the word means, or the answer to the question. Until it is written, it waits in Lookups as asked' },
     { key: 'example', label: 'Example', type: 'long', placeholder: 'A sentence it is used in', ghost: 'A wistful look back at the summer', does: 'A sentence that uses it, so you remember how it sounds' },
     { key: 'language', label: 'Language', placeholder: 'e.g. French', does: 'The language it is from, when it is not English' }
   ],

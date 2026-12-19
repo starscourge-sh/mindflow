@@ -17,7 +17,7 @@ import { useShortcut } from "@/lib/use-shortcut"
 
 import type { BlockColor } from "@/extensions/block-color"
 import { Island, POP_ISLANDS, Tip } from '@/components/haligtree/ui'
-import { Bookmark, Check, FileText, Gem, Link, ListTodo, Quote } from '@/components/ui/icons'
+import { Bookmark, Check, FileText, Gem, Link, ListTodo, Orbit, Quote } from '@/components/ui/icons'
 
 /**
  * One of the nine the themes already tune for contrast, rather than a Tailwind
@@ -46,6 +46,9 @@ export const CAPTURE_TYPES = [
   { id: "quote", label: "Quote", job: "Someone's words", many: "Quotes", icon: Quote, tint: tint("purple"), does: "Kept with who said it" },
   { id: "word", label: "Term", job: "A word to look up", many: "Terms", icon: Bookmark, tint: tint("green"), does: "Its meaning kept with it" },
   { id: "link", label: "Link", job: "A link", many: "Links", icon: Link, tint: tint("blue"), does: "Kept as a card" },
+  // A note that asks (kept things, 19 Dec): its first line the question, its clues the notes it links to. A kind like
+  // any other, so making a note a question only changes its kind.
+  { id: "question", label: "Question", job: "A question", many: "Questions", icon: Orbit, tint: tint("gray"), does: "Gathers clues, and comes back to you" },
   // A date, then a question back to you: what a decision and an experiment both were.
 ] as const
 /** A kind by its id; an unknown one reads as a Note. */
@@ -270,6 +273,8 @@ export const ASKS: Record<CaptureType, { who?: string; where?: string }> = {
   // A plain note asks for nothing: where it came from is in the gear menu.
   note: {},
   todo: {},
+  // A question asks for nothing either: its first line asks it.
+  question: {},
   quote: { who: 'Who said it', where: 'Where from' },
   word: { where: 'Where you met it' },
   link: { who: 'Who made it', where: 'Site' },

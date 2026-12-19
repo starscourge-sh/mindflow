@@ -526,18 +526,32 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       // A menu that is open takes the keys its own lines show (row-menu.tsx), on what it was opened for: the list
       // under it stands down, or one press took the way out twice, once here and once there, and the second said no.
       if (menuOpen()) return
-      // P, W, D and H take that way out on the row under the cursor, as the menu says (R, “Done with it”, is gone).
-      // Shift alone is not an exit: Shift+R is half of G R typed in capitals.
-      const one = !event.shiftKey && EXITS.find((e) => e.key === event.key)
+      // P, ↵, R and D take that way out on the row under the cursor, as the menu says: P remembers it (it stays here), ↵
+      // keeps it in Writing, R is done with it, D (⌫) bins it. Shift alone is not an exit: Shift+R is half of G R typed in
+      // capitals. A button or field reached with Tab keeps its own ↵.
+      const held = document.activeElement
+      const control = event.key === 'Enter' && held instanceof HTMLElement && held.matches('button, a[href], input, textarea, select, [role="button"], [contenteditable="true"]') && !held.closest('[data-row], [data-cursor]')
+      const one = !event.shiftKey && !control && EXITS.find((e) => e.key === event.key)
       // With rows picked, the key is the selection's, never the cursor's row: every picked capture still in the Inbox
       // takes it, as from the selection's menu, with one notice that counts them and one Undo. D is ⌫: whatever is picked.
       if (one && chosen.length) {
         // Tasks alone are picked: the key is theirs (W, a week on), not this list's.
-        if (!inbox.length) return
+        if (!(one.status === 'promoted' ? notes : inbox).length) return
         event.preventDefault()
         return one.status === 'discarded' ? toBin(chosen) : exitPicked(one.status)
       }
-      if (one && shown[cursor]?.status === 'open' && !shown[cursor].task) return void exit(shown[cursor].id, one.status)
+      // P is a mark, the same on any note: kept in Writing too.
+      const row = shown[cursor]
+      if (one && row && !row.task && (row.status === 'open' || (one.status === 'promoted' && row.status === 'filed'))) {
+        // Taken here, so the list's own ↵ (open) never also runs on a row being kept.
+        event.preventDefault()
+        return void exit(row.id, one.status)
+      }
+      // ↵ keeps a row still in the Inbox, so O opens it there, as the notices' “Open” does; anywhere else ↵ opens.
+      if (event.key === 'o' && !event.shiftKey && shown[cursor]?.status === 'open' && !shown[cursor].task) {
+        event.preventDefault()
+        return pick(shown[cursor].id)
+      }
       // E marks the task under the cursor done, as it does in Today.
       const doing = shown[cursor]?.task ?? (cursor < 0 ? taskOf(task?.id) : undefined)
       if (event.key === 'e' && !event.shiftKey && doing) return void (doing.status === 'open' ? tick.tickOff(doing) : chime('nope'))
@@ -602,8 +616,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   )
   // Every picked capture still in the Inbox takes a way out together (a key, the selection's menu, ⌘K): one function.
   const exitPicked = (status: string): void => {
-    if (!inbox.length) return refuse('Nothing changed: none of the picked captures is still in the Inbox')
-    void exitMany(inbox, status).then((went) => went && setChosen([]))
+    // Remembered wherever they are kept (a mark, kept things); the ways out, only those still in the Inbox.
+    const these = status === 'promoted' ? notes.filter((id) => ['open', 'filed'].includes(all.find((one) => one.id === id)?.status ?? '')) : inbox
+    if (!these.length) return refuse(status === 'promoted' ? 'Nothing changed: none of the picked notes can be remembered' : 'Nothing changed: none of the picked captures is still in the Inbox')
+    void exitMany(these, status).then((went) => went && setChosen([]))
   }
   useEffect(() => {
     picked.ids = chosen
@@ -1124,7 +1140,7 @@ export function PageTitle({ meta, titled, titling, board = false, onLeave }: { m
 export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word' | 'stage'> => ({
   stage: stageOf(meta),
   source: { who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') },
-  word: meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, fieldOf(meta.fields, 'definition')), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined
+  word: meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, meta.meaning), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined
 })
 
 /**

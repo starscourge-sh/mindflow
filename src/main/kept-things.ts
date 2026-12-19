@@ -363,7 +363,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         if (source && source.status === 'promoted') db.prepare("update captures set status = 'filed', exited_at = ? where id = ?").run(source.exited_at, source.id)
         const title = String(gem.title ?? '').trim()
         insertNote.run(gem.id, title, kind, status, isQuestion ? questionBody(gem) : gem.body ?? 'null', String(gem.created_at), String(gem.source ?? ''),
-          title && title !== 'Untitled' ? 1 : 0, gem.source ? String(gem.created_at) : null, str(gem.updated_at), Number(gem.private ?? 0),
+          !isQuestion && title && title !== 'Untitled' ? 1 : 0, gem.source ? String(gem.created_at) : null, str(gem.updated_at), Number(gem.private ?? 0),
           str(gem.pinned_at), str(gem.remind_at), str(gem.attribution), str(gem.medium), binned ? str(gem.binned_at) : null, Number(gem.surfacing_weight ?? 1),
           gem.capture_id ?? null, passage ? (str(gem.kind_was) ?? gem.kind) : str(gem.kind_was), str(gem.archived_at), str(gem.archived_was), str(gem.fields),
           str(gem.aliases), str(gem.binned_was), str(gem.page_name), str(gem.page_url), folder, str(gem.last_visited_at), str(gem.origins),

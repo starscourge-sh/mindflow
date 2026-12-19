@@ -90,12 +90,16 @@ export interface CaptureMeta {
   fields?: string | null
   /** A Word is a lookup: 'asked' until its answer is written, then 'answered'; null for other kinds. */
   lookup?: 'asked' | 'answered' | null
+  /** A term's meaning: its words under its first line (kept things, 19 Dec); null for other kinds, or none yet. */
+  meaning?: string | null
   /** A link not yet opened, in the browser or the reader (link-opens.ts): 1 while it is to read; null for other kinds. */
   toRead?: number | null
   /** 1 when its words hold a quoted passage (a saved page's highlights): what “Each quoted passage a gem” needs. */
   quoted?: number
   /** 1 when its title is its name (a page's own title, "Name it"), not its first line: shown over its words in Writing. */
   named?: number
+  /** When it was marked to remember (kept things, 19 Dec: a gem is a note so marked); null while it is not. */
+  rememberedAt?: string | null
 }
 
 export interface Capture extends CaptureMeta {

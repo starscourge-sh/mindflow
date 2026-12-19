@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { haligtree } from '@/lib/haligtree'
-import { notes } from '@/lib/notes'
+import { writeMeaning } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { FLOAT } from '@/lib/float'
 import { cn } from '@/lib/cn'
@@ -44,7 +44,7 @@ export function WordNetSheet(): React.JSX.Element | null {
     return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('pointerdown', away, true))
   }, [word])
   if (!word) return null
-  // The term's words are only its name; the meaning is its "Meaning or answer", never written into the words too.
+  // The term's first line is its name, and its meaning the words under it (kept things, 19 Dec).
   const save = (sense: Sense): void => {
     const gloss = sense.gloss
     void window.api.captures.create({
@@ -52,7 +52,7 @@ export function WordNetSheet(): React.JSX.Element | null {
       title: word,
       body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: word }] }] }
     }).then(async (id) => {
-      await notes.setField('captures', id, 'definition', gloss)
+      await writeMeaning(id, gloss, null)
       chime('noted')
       toast(`Kept “${word}” in Lookups`)
       setWord(null)
