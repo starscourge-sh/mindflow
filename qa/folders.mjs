@@ -1733,23 +1733,26 @@ try {
     if (!passages) console.log('(no passage kept in this book yet, so no Passages folder: the "Show Passages" step is skipped)')
     else {
       await c.go('articles'); await wait(1000)
-      // Writing's row, where its menu is, stands in the Haligtree look; under Notes first (on since the List part)
-      // Writing has no row of its own. Picked from the book menu as a person picks it, and put back after.
-      const lookWas = (await c.v('settings')).sidebarLook ?? 'haligtree'
-      const pickLook = async (look) => {
-        await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)
-        await h.locator(`[data-look-pick="${look}"]`).click(); await wait(900)
-        if (await h.locator('[role="menu"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
+      // "Show Passages" is in the right-click of the sidebar's Writing room (home.tsx `spaceMenu`), under the look the
+      // part is in (Notes first, since its List part), and on Writing's page's own "…": right-clicked in the room's
+      // empty foot, as the List part's own menu is.
+      const roomMenu = async (line) => {
+        const room = h.locator('aside [data-side-tab-tree]').first()
+        await room.evaluate((el) => el.scrollIntoView({ block: 'end' })); await wait(300)
+        const box = await room.boundingBox()
+        await h.mouse.click(box.x + box.width / 2, box.y + box.height - 8, { button: 'right' }); await wait(300)
+        const item = h.getByRole('menuitem', { name: line }).first()
+        // Missing, the check after it says so; the walk goes on.
+        if (!(await item.count())) { console.log(`no "${line}" in the room's menu:`, await h.locator('[role="menu"]').last().innerText().catch(() => '')); await h.keyboard.press('Escape'); return }
+        await item.click(); await wait(350)
       }
-      if (lookWas === 'notes') await pickLook('haligtree')
       check('Writing hides the Passages folder to start', (await h.locator(`aside [data-side-folder="${passages}"], [data-page="articles"] [data-folder-open="${passages}"]`).count()) === 0)
-      await menu(writingRow(), 'Show Passages')
+      await roomMenu('Show Passages')
       const row = h.locator(`aside [data-side-folder="${passages}"]`)
       check('Writing\'s "Show Passages" shows it in the sidebar, muted as the app\'s own', await until(async () => (await row.count()) === 1) && (await row.first().getAttribute('data-app-kept')) === '')
       await shot('writing-passages-shown')
-      await menu(writingRow(), 'Hide Passages')
+      await roomMenu('Hide Passages')
       check('and "Hide Passages" puts it out of sight again', await until(async () => (await row.count()) === 0))
-      if (lookWas === 'notes') await pickLook('notes')
     }
   }
 
