@@ -86,8 +86,8 @@ export const folderDrop = (id: string): string => `folder:${id}`
  * or the path over the page) goes to the top, on a folder in the path goes in there. Never into itself or a folder
  * inside it: refused in words with the nope sound. Each move said with Undo.
  */
-/** A folder with what hangs open under it, as one place a carried thing goes into: lit as one while it is under the hand, by a fine line round it (main.css `.mf-side-place`). */
-const FOLDER_PLACE = 'mf-side-place flex flex-col rounded-md'
+/** A folder with what hangs open under it, as one place a carried thing goes into: lit as one while it is under the hand, by a fine line round it (main.css `.mf-drop-place`). */
+const FOLDER_PLACE = 'mf-drop-place flex flex-col rounded-md'
 
 export function useFolderMoves(of?: { /** Another tree moved the same way: projects (side-projects.tsx). */ all: { id: string; name: string; parent: string | null }[]; /** Its list's name as it is read (`useKept`), where a move lands at once. */ list: string; api: { place: (id: string, target: string, after: boolean) => Promise<Awaited<ReturnType<typeof folders.place>> | string>; arrange: typeof folders.arrange; nest: typeof folders.nest }; word: string; top: string }):
   { epoch: number; place: (id: string, target: string, after: boolean) => void; nest: (id: string, target: string | null) => void; nests: NestCheck; places: Places; nestSays: (title: string) => string } {
@@ -506,8 +506,8 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
           onClick={(event) => onPick?.(event) || (foldsOnClick && !event.metaKey && !event.ctrlKey ? onFold?.() : (chime('page'), onOpen()))}
           className={page
-            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'mf-side-place cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent')
-            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-side-place data-[queue-hot]:text-foreground`}>
+            ? cn(ROW_SHAPE, ROW_PAD, roomy, 'mf-drop-place cursor-pointer hover:bg-accent/60 data-[folder-picked]:bg-accent')
+            : `flex w-full min-w-0 items-baseline gap-2 rounded-md pr-2 pl-2 py-1 ${roomy} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-drop-place data-[queue-hot]:text-foreground`}>
           {page ? (
             // On a folder's page, Writing's folder row from before Folders (kept-groups.tsx `GroupTile`): the drawn folder
             // with its icon in a page thumbnail's box, the name on the titles' line, what it holds in words on the right.

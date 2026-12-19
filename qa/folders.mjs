@@ -131,6 +131,22 @@ try {
   check('beside the sidebar\'s tree, Writing\'s page lists its folders too, Thesis among them', await until(async () => (await thesisRow.count()) === 1))
   await h.keyboard.press('Meta+b')
   check('with the sidebar hidden, its folders are the page\'s rows', await until(async () => (await thesisRow.count()) === 1))
+  // A page carried by hand onto Thesis in Writing's own list: the folder lights by a thin line, never a filled block, as
+  // the sidebar's places do (the owner, 19 Dec, yes to the same line everywhere). Escape puts it back.
+  {
+    const page = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-page="articles"] [data-sortable-id]')].find((el) => !el.closest('[data-folder-rows]') && el.getBoundingClientRect().height > 20 && el.getBoundingClientRect().top > 80); const b = one?.getBoundingClientRect(); return b ? { x: b.left + 40, y: b.top + b.height / 2 } : null })
+    const to = await thesisRow.boundingBox().catch(() => null)
+    if (!page || !to) check('Writing\'s list has a page to carry onto Thesis', false, JSON.stringify({ page, to }))
+    else {
+      await h.mouse.move(page.x, page.y); await h.mouse.down()
+      for (let i = 1; i <= 14; i++) { await h.mouse.move(page.x + ((to.x + 60 - page.x) * i) / 14, page.y + ((to.y + to.height / 2 - page.y) * i) / 14); await wait(40) }
+      await wait(350)
+      const lit = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].map((el) => ({ fill: getComputedStyle(el).backgroundColor, line: getComputedStyle(el).boxShadow })))
+      check('a page carried onto a folder in Writing\'s list: the folder lights by a thin line and no fill', lit.length > 0 && lit.every((one) => /rgba\(.*,\s*0\)|transparent/.test(one.fill)) && lit.some((one) => /inset/.test(one.line)), JSON.stringify(lit))
+      // Back over where it was taken and let go there: put back, whatever Escape did, so Thesis is as it was for the rest.
+      await h.keyboard.press('Escape'); await h.mouse.move(page.x, page.y, { steps: 10 }); await h.mouse.up(); await wait(700)
+    }
+  }
   // A folder inside a folder wears its fold where its parent does: just left of its drawing, on show without pointing,
   // never at the right beside "···" (the owner, 16 Dec: Renaissance's chevron on the right, every other folder's on the left).
   {

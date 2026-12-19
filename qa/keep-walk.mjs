@@ -324,13 +324,18 @@ try {
       return { hot: !!group, tag: tags.map((one) => one.textContent).join(' '),
         // Lit by a line round it, never a fill (the owner, 19 Dec: "rather just represent it using a border").
         fill: css?.backgroundColor ?? null, line: css?.boxShadow ?? null,
-        // What letting go does: beside the row, level with it, in full ink at the controls' size (never small grey words).
-        size: tag ? parseFloat(getComputedStyle(tag).fontSize) : 0, ink: tag ? getComputedStyle(tag).color === full : false,
-        beside: !!t && !!f && t.left >= f.right - 2 && t.top < f.bottom && t.bottom > f.top }
+        // What letting go does: over the sidebar, inside it right under the row (its left edge on the row's, its box within
+        // the sidebar's edges), in the sidebar's full ink at the controls' size, solid on the sidebar's ground. Beside the
+        // row it stood on the page next to the sidebar, over the Inbox's heading (the owner, 19 Dec: "finish").
+        size: tag ? parseFloat(getComputedStyle(tag).fontSize) : 0,
+        ink: tag ? (() => { const want = document.createElement('span'); want.className = 'text-foreground'; document.querySelector('aside').append(want); const c = getComputedStyle(want).color; want.remove(); return getComputedStyle(tag).color === c })() : false,
+        solid: tag ? !/rgba\(.*,\s*0(\.\d+)?\)|transparent/.test(getComputedStyle(tag).backgroundColor) : false,
+        under: !!t && !!f && t.top >= f.bottom - 2 && Math.abs(t.left - f.left) <= 2,
+        words: t ? [Math.round(t.left), Math.round(t.right)] : null, side: (() => { const b = document.querySelector('aside').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)] })() }
     }, kid.id)
     check('over a note under an open folder, the folder lights with its rows and the tag says “Move into” it', lit.hot && lit.tag.includes('Move into') && lit.tag.includes(kid.name ?? ''), JSON.stringify({ ...lit, folder: kid.name }))
     check('the lit folder is drawn with a line round it and no fill: nothing turns into a block', /rgba\(.*,\s*0\)|transparent/.test(lit.fill ?? '') && /inset/.test(lit.line ?? ''), JSON.stringify({ fill: lit.fill, line: lit.line }))
-    check('what letting go does stands beside the row in the hand, in full ink at the controls\' size, not small grey words under it', lit.size >= 13 && lit.ink && lit.beside, JSON.stringify({ size: lit.size, ink: lit.ink, beside: lit.beside }))
+    check('over the sidebar, what letting go does is said inside the sidebar right under the row, within its edges, solid, in its full ink at the controls\' size', lit.size >= 13 && lit.ink && lit.solid && lit.under && !!lit.words && lit.words[0] >= lit.side[0] - 1 && lit.words[1] <= lit.side[1] + 1, JSON.stringify({ size: lit.size, ink: lit.ink, solid: lit.solid, under: lit.under, words: lit.words, side: lit.side }))
     await h.mouse.up()
     const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
     check('let go there, the row is filed into that folder with a notice', filed, await said())

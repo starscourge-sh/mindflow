@@ -438,7 +438,7 @@ function Folder({ list, group, depth, n, here, naming, onNamed, onRename, onOpen
                 // being cut; the count stays on its first line, on the same baseline as every other row's.
                 data-drop-hot={over ? '' : undefined}
                 // Pointed at, the name ends short of the "+" that shows at the right, never under it.
-                className={`flex w-full min-w-0 items-baseline gap-2 rounded-md py-1 pr-2 ${onNewPage ? 'group-hover/folder:pr-[1.875rem] [:root[data-dragging]_&]:!pr-2' : ''} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-side-place data-[drop-hot]:text-foreground data-[queue-hot]:text-foreground data-[folder-no]:cursor-not-allowed data-[folder-no]:opacity-50`}
+                className={`flex w-full min-w-0 items-baseline gap-2 rounded-md py-1 pr-2 ${onNewPage ? 'group-hover/folder:pr-[1.875rem] [:root[data-dragging]_&]:!pr-2' : ''} ${here ? 'text-foreground' : 'text-(--mf-muted-strong)'} mf-drop-place data-[drop-hot]:text-foreground data-[queue-hot]:text-foreground data-[folder-no]:cursor-not-allowed data-[folder-no]:opacity-50`}
               >
                 {/* Room for the icon, which is its own button over this one. */}
                 <span className="size-4 shrink-0" />

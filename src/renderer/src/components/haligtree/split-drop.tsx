@@ -395,6 +395,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const [hot, setHot] = useState<string | null>(null)
   // The Bin's orbit: where it stands while something the Bin takes is carried (null: nothing is).
   const [orbitAt, setOrbitAt] = useState<Orbit | null>(null)
+  // The sidebar while the row in the hand is over it: what letting go does is said inside it, under the row.
+  const [sideUnder, setSideUnder] = useState<HTMLElement | null>(null)
   // How near the Bin the hand is (0 past the haze's reach, rising to the ring's edge, 1 inside): the Bin and its haze are
   // seen only this much, so far off the foot is as it always is (the owner, 19 Dec: "bin should only appear when i am
   // about this close"). The haze's strength (none far off, EDGE_SEEN at the ring, 1 inside it), the ring's edge (shown
@@ -519,6 +521,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let wantW = 0
     // Lying flat on a place (0) or lifted on the hand (1), as `lie` is gliding to.
     let lieTo = 1
+    // The sidebar the words are said in, as last set.
+    let underAt: HTMLElement | null = null
+    const sayIn = (side: HTMLElement | null): void => void (side !== underAt && ((underAt = side), setSideUnder(side)))
     let sideBox: DOMRect | null = null
     /** The sidebar, while it shows as a column (not folded to its icons). */
     const sideNow = (): DOMRect | null => {
@@ -555,6 +560,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (quiet || room < fits) faceW.jump(want)
         else animate(faceW, want, { duration: 0.2, ease: EASE })
       }
+      sayIn(overSide && !folded ? document.querySelector<HTMLElement>('aside') : null)
       const flat = fromPage && !!place ? 0 : 1
       if (flat !== lieTo) {
         lieTo = flat
@@ -1088,7 +1094,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // A page carried from the sidebar itself (its tree, Favorites) is over the sidebar too: the edges' cards pulled its card
       // off the hand toward "Open on the left" while it moved among the sidebar's own rows.
       const inSidebar = !tab && (!!down?.sideLeft || !down?.source.node.closest('[data-pane]')) && px < (area()?.left ?? 0)
-      if (inSidebar) scrollSide(px, py)
+      // Inside the Bin's ring the hand is aiming at the Bin, never at the list's last rows: the list's foot edge lies in the
+      // ring, and a hand resting there scrolled the sidebar on under it, so after an Undo the row came back 34px off where
+      // it was (gestures, 19 Dec).
+      if (inSidebar && !inRingAt(px, py)) scrollSide(px, py)
       else letSide()
       if (inSidebar) for (const side of ['left', 'right'] as const) (lean[side].set(0), grow[side].set(1))
       for (const zone of inSidebar ? [] : shown) {
@@ -1308,6 +1317,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       faceW.jump(rowW)
       lieTo = 1
       lie.jump(1)
+      sayIn(null)
       setRowFace(taken)
       carryOn = true
       if (!pending) emptyFrom()
@@ -1715,7 +1725,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           {/* As the drawn ball, it shrinks into the ball at the point it was taken by. */}
           <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTurn, transformOrigin: `${GRIP_IN}px 50%`, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardSeen }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
-            <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} width={faceW} tilt={tilt} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+            <CarriedCard attrs={{ 'data-split-card': '' }} under={sideUnder} row={rowFace} width={faceW} tilt={tilt} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
           {/* The row balled up with no paper of its own: its middle on the hand, anywhere in the ring. */}
           <motion.div data-paper-ball="" aria-hidden className="absolute top-0 left-0 -mt-[28px] -ml-[28px] h-[56px] w-[56px]" style={{ x, y, scale: ballScale, rotate: ballTurn, opacity: ballSeen }}>

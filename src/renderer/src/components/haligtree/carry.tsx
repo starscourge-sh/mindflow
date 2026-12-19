@@ -650,7 +650,7 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       role={undefined}
       // Lit too as the one thing standing for its part, where that part has no heading over it (useTargets).
       // Carried as itself, it rides over the rows it passes.
-      className={cn('group/grip relative isolate rounded-md data-[nest-hot]:bg-accent data-[nest-hot]:ring-1 data-[nest-hot]:ring-ring data-[drop-hot]:bg-accent data-[drop-hot]:ring-1 data-[drop-hot]:ring-ring', itself && 'z-30')}
+      className={cn('mf-drop-place group/grip relative isolate rounded-md', itself && 'z-30')}
       style={glide.style}
     >
       {/* No grip: a row is carried by itself, and a grip by every row was noise (the owner, 5 Dec: "hand grip unnecessary"). */}
@@ -1225,6 +1225,11 @@ export const FADE_PX = 24
  */
 /** The inks a place sets for itself (main.css: the sidebar on the window's dark frame), carried with a copy of its row. */
 const INKS = ['--foreground', '--muted-foreground', '--mf-muted-strong', '--mf-muted', '--accent', '--muted', '--border', '--card', '--mf-line', '--tt-color-text-yellow']
+/** Those inks as `el` has them, to set on something drawn elsewhere that should read as if it stood there. */
+export const inksOf = (el: HTMLElement): Record<string, string> => {
+  const css = getComputedStyle(el)
+  return Object.fromEntries(INKS.map((name) => [name, css.getPropertyValue(name)]).filter(([, value]) => value))
+}
 const ROW_MARKS = ['id', 'data-id', 'data-row', 'data-picked', 'data-sortable-id', 'data-drag-open', 'data-side-row', 'data-side-thing', 'data-carried-from', 'data-index', 'aria-current', 'aria-selected', 'tabindex']
 /**
  * The row in hand drawn as itself: a copy of the row as it stands in its list (its icon, its title, its age and source),
@@ -1238,7 +1243,7 @@ function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the pla
   const ground = useMemo(() => groundOf(row), [row])
   // The inks of where it was taken: drawn over the page, a sidebar row on the window's dark frame kept the frame's ground
   // but took the page's dark ink, its words faint on it (the lead's frames, 19 Dec).
-  const inks = useMemo(() => { const css = getComputedStyle(row); return Object.fromEntries(INKS.map((name) => [name, css.getPropertyValue(name)]).filter(([, value]) => value)) }, [row])
+  const inks = useMemo(() => inksOf(row), [row])
   // Cut short, its far end fades into its ground over FADE_PX, as a name too long for its row does.
   const fade = useTransform(() => (fit ? Math.max(0, Math.min(1, (width - fit.get()) / FADE_PX)) : 0))
   useLayoutEffect(() => {
@@ -1260,10 +1265,13 @@ function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the pla
   )
 }
 
-export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, width, tilt }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number>; /** How far the row is lifted and turned: 1 as picked up, 0 lying flat (drawn in toward the Bin, split-drop.tsx). */ tilt?: MotionValue<number> }): React.JSX.Element {
+export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, width, tilt, under }: { /** The row over the sidebar (or another narrow place): what letting go does is said inside it, right under the row, on its ground and in its ink, never beside the row on the page next to it. */ under?: HTMLElement | null; icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number>; /** How far the row is lifted and turned: 1 as picked up, 0 lying flat (drawn in toward the Bin, split-drop.tsx). */ tilt?: MotionValue<number> }): React.JSX.Element {
   const said = useSaid(words)
   const turn = useTransform(() => 1.2 * (tilt ? tilt.get() : 1))
   const rise = useTransform(() => 1 + 0.02 * (tilt ? tilt.get() : 1))
+  // Said under the row inside the sidebar: the sidebar's own ground and ink, solid, so nothing shows through. Beside the
+  // row there, the words stood over the page next to the sidebar, on the Inbox's heading (the owner, 19 Dec: "finish").
+  const on = useMemo(() => (row && under ? { inks: inksOf(under), ground: groundOf(under) } : null), [row, under])
   return (
     <motion.div {...attrs} data-carried-card="" data-carried-row={row ? '' : undefined} aria-label={row ? title : undefined} className={cn('relative w-max cursor-grabbing', row ? 'flex items-center gap-3' : CARD_MAX, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
@@ -1283,14 +1291,15 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
           Beside the row carried as itself, level with it, as wide a row as the place it goes to, so the words never
           widen it and the window keeps both (split-drop.tsx `handX` reads them together); under a small card, clear of
           the count several carried hang there (Pile), where a board's narrow lists keep it. A refusal's sentence wraps. */}
-      <span className={cn('pointer-events-none grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-control text-foreground', !row && 'absolute top-full left-2 mt-3.5')}>
+      <span className={cn('pointer-events-none grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-control text-foreground', !row && 'absolute top-full left-2 mt-3.5', on && 'absolute top-full left-0 mt-1.5 w-full max-w-none')} style={on?.inks}>
         <AnimatePresence initial={false} mode="popLayout">
           {words && (
             <motion.span key={said} data-drag-label="" data-refused={refused ? '' : undefined}
-              className={cn('col-start-1 row-start-1 flex min-w-0 gap-2 bg-popover px-2.5 py-1.5 font-medium shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused ? 'items-start rounded-lg' : 'items-center whitespace-nowrap rounded-full')}
+              className={cn('col-start-1 row-start-1 flex min-w-0 gap-2 bg-popover px-2.5 py-1.5 font-medium shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused || on ? 'items-start rounded-lg' : 'items-center whitespace-nowrap rounded-full')}
+              style={on ? { backgroundColor: on.ground, color: 'var(--foreground)' } : undefined}
               initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
-              <span className={cn('size-2 rounded-full shrink-0', refused && 'mt-[0.4em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
-              <span className={cn(!refused && 'min-w-0 truncate')}>{words}</span>
+              <span className={cn('size-2 rounded-full shrink-0', (refused || on) && 'mt-[0.4em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
+              <span className={cn(on ? 'line-clamp-2 min-w-0' : !refused && 'min-w-0 truncate')}>{words}</span>
             </motion.span>
           )}
         </AnimatePresence>

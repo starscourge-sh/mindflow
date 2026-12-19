@@ -137,7 +137,7 @@ html:root[data-style='brutal']:not([data-light]) {
   [class*='data-[state=open]:bg-accent'][data-state='open'], [class*='aria-selected:bg-accent'][aria-selected='true'],
   [class*='aria-pressed:bg-accent'][aria-pressed='true'], [class*='aria-checked:bg-accent'][aria-checked='true'],
   [class*='data-[selected=true]:bg-accent'][data-selected='true'], [class*='data-[active]:bg-accent'][data-active],
-  [class*='data-[cursor]:bg-accent'][data-cursor], [class*='data-[drop-hot]:bg-accent'][data-drop-hot], [class*='data-[nest-hot]:bg-accent'][data-nest-hot],
+  [class*='data-[cursor]:bg-accent'][data-cursor],
   [data-highlighted], [data-fluid-hover-active], [aria-current]:not([aria-current='false']), [data-search-at], [data-theme-at], [data-choice-at],
   .is-selected, [data-keyed], [data-slot='context-menu-trigger'][data-state='open']
 ) {

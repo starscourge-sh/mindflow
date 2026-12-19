@@ -372,7 +372,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
  * way back takes a folder carried onto it (into that folder; "Writing": to the top) and a page, note or gem (kept there).
  */
 function FolderPath({ trail, side = 'writing', here, onPlace, children, more }: { /** The folders above this one; null on Writing's top level itself. */ trail: Folder[] | null; /** Whose page: the way back reads "Writing" or "Gems". */ side?: Side; here: React.ReactNode; onPlace: (id: string | null) => void; children?: React.ReactNode; /** In a narrow head, in the actions' place: one "…" holding them. */ more?: React.ReactNode }): React.JSX.Element {
-  const step = 'cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground data-[queue-hot]:bg-accent data-[queue-hot]:text-foreground'
+  const step = 'cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground mf-drop-place data-[drop-hot]:text-foreground data-[queue-hot]:text-foreground'
   return (
     // Short of room (a narrow list beside an open page), its actions go to a line of their own under the path, at the
     // right, rather than off the column's edge ("New f…", 25 Nov); the path keeps its line.

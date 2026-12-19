@@ -391,10 +391,12 @@ export async function carryWalk(h, go, check) {
         return { filled: [...document.querySelectorAll('aside :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].filter((el) => !/rgba\(.*,\s*0\)|transparent/.test(getComputedStyle(el).backgroundColor)).length,
           face: b ? [Math.round(b.left), Math.round(b.right)] : null, side: side ? [Math.round(side.left), Math.round(side.right)] : null,
           // How far apart its words and its ground are in brightness (0 to 255): faint words on the dark were 40 or so.
-          contrast: row && words ? Math.round(Math.abs(ink(words) - ground(row))) : null }
+          contrast: row && words ? Math.round(Math.abs(ink(words) - ground(row))) : null,
+          // What letting go does, said inside the sidebar under the row, never on the page beside it.
+          said: (() => { const tag = [...document.querySelectorAll('[data-carried-card] [data-drag-label]')].at(-1)?.getBoundingClientRect(); return tag ? [Math.round(tag.left), Math.round(tag.right), Math.round(tag.top - (b?.bottom ?? 0))] : null })() }
       })
-      check('Everyday user: over the open folder it lights by a line, no block of colour, and the page in the hand ends inside the sidebar with its words clear on its ground',
-        look.filled === 0 && !!look.face && !!look.side && look.face[0] >= look.side[0] - 2 && look.face[1] <= look.side[1] + 2 && (look.contrast === null || look.contrast >= 90), JSON.stringify(look))
+      check('Everyday user: over the open folder it lights by a line, no block of colour, and the page in the hand ends inside the sidebar with its words clear on its ground, “Move into” said inside the sidebar under it',
+        look.filled === 0 && !!look.face && !!look.side && look.face[0] >= look.side[0] - 2 && look.face[1] <= look.side[1] + 2 && (look.contrast === null || look.contrast >= 90) && !!look.said && look.said[0] >= look.side[0] - 1 && look.said[1] <= look.side[1] + 1 && look.said[2] >= -2, JSON.stringify(look))
       await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
       // Taken down to just short of the Bin's orbit, where its haze is reddest, then off quickly up the sidebar: nothing
       // pulls at the card, which moves with the hand all the way, never trailing it. A pull toward the Bin once set off a
@@ -504,7 +506,8 @@ export async function carryWalk(h, go, check) {
       // carried at its full size, grey, over the rows (the owner, 16 Dec: "what the fuck").
       const card = await h.evaluate(() => {
         const one = [...document.querySelectorAll('[data-carried-card]')].filter((it) => it.getBoundingClientRect().width > 0).at(-1)
-        const pic = one?.querySelector('img, svg')?.getBoundingClientRect()
+        // The folder's picture as drawn: a row carried as itself holds every look a folder can take, the unchosen ones hidden.
+        const pic = [...(one?.querySelectorAll('img, svg') ?? [])].map((it) => it.getBoundingClientRect()).find((box) => box.width > 0)
         return one ? { h: Math.round(one.getBoundingClientRect().height), pic: pic ? Math.round(Math.max(pic.width, pic.height)) : 0 } : null
       })
       check('Everyday user: a folder carried is a row-sized card, its folder drawn small (at most 34px)', !!card && card.h <= 64 && card.pic > 0 && card.pic <= 34, JSON.stringify(card))

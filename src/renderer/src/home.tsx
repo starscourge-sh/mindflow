@@ -3085,7 +3085,7 @@ export function Home(): React.JSX.Element {
         <div ref={sideList} data-side-scroll="" data-menu-room {...sideHover.handlers} data-row-drop={narrow || quiet ? undefined : 'sidebar'}
           // The fade that ends clear at the foot: the ↓ pill sits 4 to 32px off the foot, on paper the fade has already
           // emptied; over a fade that ran to the edge the row under it stayed half inked, cut in two ("Quest↓s", 3 Dec).
-          className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto mf-side-place rounded-lg px-2 pt-1 pb-3`}>
+          className={`mf-fade-end mf-fade-clear ${narrow ? 'snap-y snap-mandatory scroll-pt-1 [&_[data-side-row]]:snap-start' : ''} relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto mf-drop-place rounded-lg px-2 pt-1 pb-3`}>
         {/* Rows' previews: once one is up, the next swaps in at once, even after a short pause between rows. */}
         <TooltipProvider delayDuration={600} skipDelayDuration={900}>
         {/* In the narrow rail every row is an icon alone, lit as a circle as the icon buttons are, at every width. */}
@@ -3193,7 +3193,7 @@ export function Home(): React.JSX.Element {
               if (headless) return (
                 <RowMenu key={section.id} list items={list === 'writing' ? spaceMenu : () => [{ label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null, 'gems') }]}>
                   <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop={list === 'writing' ? '' : undefined} data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
-                    className={`mf-side-place flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'}`}>
+                    className={`mf-drop-place flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'}`}>
                     {/* Notes first's "List": Gems' own list in the sidebar's place, its rows, groups, Display and filters
                         (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. Writing's: its
                         folders, then its loose notes as list rows (side-writing.tsx `WritingList`). */}
@@ -3242,7 +3242,7 @@ export function Home(): React.JSX.Element {
                 aria-label={section.label}
                 aria-current={here ? 'page' : undefined}
                 onClick={() => open('view', section.id)}
-                className={`group relative flex items-center gap-2.5 mf-side-place ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:text-foreground data-[drop-hot]:text-foreground`}
+                className={`group relative flex items-center gap-2.5 mf-drop-place ${narrow ? NARROW_ICON : 'rounded-md px-2 py-1.5'} ${here || inFolder ? 'text-foreground' : 'text-(--mf-muted-strong)'} data-[queue-hot]:text-foreground data-[drop-hot]:text-foreground`}
               >
                 {/* While anything is being dragged, a fold row keeps its icon and count: the row moving under a still
                     pointer flipped it to its chevron and back. */}
@@ -3479,9 +3479,9 @@ export function Home(): React.JSX.Element {
                   Favorites, its heading and rows, lights as one place, as a folder and its rows do: only the well lit, it read as a
                   label (the owner, 13 Dec: "the drag to favoristes, just looks like... a label now a place"). */}
               {pinsDrawn && !narrow && !pinsListed && !favoritesDrawn && pins.length === 0 && layouts.length === 0 && (
-                <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="mf-side-place rounded-md">{pinWell}</div>
+                <div data-side-drop="pinned" data-side-section="pinned" style={sectionAt('pinned')} className="mf-drop-place rounded-md">{pinWell}</div>
               )}
-              {(favoritesDrawn || (pinsListed && pinsDrawn)) && (<div data-side-drop="pinned" data-side-section="pinned" data-pin-listed-side={pinsListed || undefined} style={sectionAt('pinned')} className={pinsListed ? 'pb-2' : "mf-side-place rounded-md"}>
+              {(favoritesDrawn || (pinsListed && pinsDrawn)) && (<div data-side-drop="pinned" data-side-section="pinned" data-pin-listed-side={pinsListed || undefined} style={sectionAt('pinned')} className={pinsListed ? 'pb-2' : "mf-drop-place rounded-md"}>
                 {/* Carried over, Favorites lights as one place with its heading as it is, as a folder does, and the card's tag
                     says “Add to Favorites” once: a well over the heading said it a second time, and grew over the row under it (the
                     owner, 17 Dec: "this looks right to you?"). */}

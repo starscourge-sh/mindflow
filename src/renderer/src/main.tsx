@@ -253,7 +253,14 @@ if (params.get('view') === 'home') countThemesWorn()
  */
 export function start(page: ReactNode): void {
   rubberBand()
-  createRoot(document.getElementById('root')!).render(
+  // A render that threw and was drawn again whole is said by what threw and in which part, never only by React's
+  // wrapper ("Minified React error #520", keep-walk 19 Dec, at a note filed into a folder): the window still reports it.
+  const onRecoverableError = (error: unknown, info: { componentStack?: string }): void => {
+    const cause = error instanceof Error && error.cause !== undefined ? error.cause : error
+    console.error(cause, info.componentStack)
+    reportError(cause instanceof Error ? Object.assign(cause, { message: `${cause.message} (drawn again whole; in ${(info.componentStack ?? '').trim().split('\n').slice(0, 4).join(' < ')})` }) : cause)
+  }
+  createRoot(document.getElementById('root')!, { onRecoverableError }).render(
     <StrictMode>
       {/* What a Motion animation moves on unless it says otherwise: the app's curve (--mf-ease), at a UI pace. */}
       <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: [0.42, 0, 0.58, 1] as const }}>

@@ -109,7 +109,7 @@ export const underPointer: Modifier = ({ transform, activatorEvent, activeNodeRe
 }
 
 /** A place a row can be dropped on (`data-row-drop`, or a part's heading, `data-row-part`), lit as a calendar's day is while a row is over it. */
-export const DROP_LIT = 'transition-colors data-[drop-hot]:bg-accent data-[drop-hot]:text-foreground data-[drop-hot]:ring-1 data-[drop-hot]:ring-ring'
+export const DROP_LIT = 'mf-drop-place data-[drop-hot]:text-foreground'
 
 /** Whether rows here can be dragged at all: a list not in your own order never drags. */
 const On = createContext(false)
@@ -251,7 +251,7 @@ function SideRowInHand({ shot, row, axis, at, words, refused, icon }: { shot: Li
   }, [row, shot.from, axis, fit])
   return (
     <Hand grab={0} from={axis === 'x' ? null : shot.from} at={at}>
-      <CarriedCard attrs={{ 'data-lifted': '' }} row={row} width={fit} tilt={FLAT} title={shot.title} words={words} refused={refused} icon={icon} />
+      <CarriedCard attrs={{ 'data-lifted': '' }} row={row} under={row.closest('aside')} width={fit} tilt={FLAT} title={shot.title} words={words} refused={refused} icon={icon} />
     </Hand>
   )
 }

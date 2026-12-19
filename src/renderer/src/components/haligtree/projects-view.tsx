@@ -316,7 +316,7 @@ function SubProjects({ id, onOpen }: { id: string; onOpen: (id: string) => void 
         ) : (
           <RowMenu key={one.id} items={() => projectMenu([one], all, { onRename: () => setNaming(one.id), onIcon: () => onOpen(one.id) })}>
             <button type="button" data-sub-project={one.id} data-project-drop={one.id} data-folder-name={one.name} onClick={() => (chime('page'), onOpen(one.id))}
-              className="group/sub flex w-full cursor-pointer items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left transition-colors duration-80 hover:bg-accent/60 data-[queue-hot]:bg-[color-mix(in_oklab,var(--tt-color-text-blue)_16%,transparent)]">
+              className="group/sub flex w-full cursor-pointer items-center gap-2.5 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)] text-left mf-drop-place hover:bg-accent/60">
               <ProjectMark project={one} className="size-4" />
               <span className="min-w-0 flex-1 truncate text-control text-foreground">{one.name}</span>
               <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{projectSaid(one)}</span>

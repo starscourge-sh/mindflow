@@ -129,6 +129,11 @@ export async function launch({ timing = false } = {}) {
   // window put away, not quit), so a plain kill can leave it stuck exiting.
   const child = app.process()
   killedAtEnd(child)
+  // The app gone on its own mid-run (a probe then only reads "Target page, context or browser has been closed"): how it
+  // ended and the last of what its main process wrote, so the run names what closed it (keep-walk, 19 Dec, at 219 s).
+  const said = []
+  for (const out of [child.stdout, child.stderr]) out?.on('data', (chunk) => { said.push(...String(chunk).split('\n').filter(Boolean)); said.splice(0, Math.max(0, said.length - 40)) })
+  child.once('exit', (code, signal) => { if (code !== 0 && signal !== 'SIGTERM' && signal !== 'SIGKILL') console.log(`APP EXITED by itself: code ${code}, signal ${signal}; the last it wrote:\n${said.join('\n')}`) })
   // A tiling window manager (AeroSpace) would tile the test windows into the
   // workspace in use: float each of this run's windows as it appears, so the
   // app can park it past the screen's edge.
