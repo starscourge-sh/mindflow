@@ -73,7 +73,7 @@ const FLOW_LAST = 'Nothing is copied out: each one stays linked to its line in t
  * button is `pressed`, `lit` lines marked in the note, the gem's question
  * typed so far, and the closing line.
  */
-export type FlowShot = { /** The caught thought, typed so far. */ caught: string; /** "New page", offered beside the capture and then pressed. */ newPage: 'off' | 'shown'; /** The page's title, typed so far. */ title: string; /** How many of the page's lines are written. */ body: number; shown: number; picked: Pick | null; pressed: boolean; lit: number; question: string; last: boolean; cursor: Aim | null; bar: boolean }
+export type FlowShot = { /** The caught thought, typed so far. */ caught: string; /** "New note", offered beside the capture and then pressed. */ newPage: 'off' | 'shown'; /** The page's title, typed so far. */ title: string; /** How many of the page's lines are written. */ body: number; shown: number; picked: Pick | null; pressed: boolean; lit: number; question: string; last: boolean; cursor: Aim | null; bar: boolean }
 /** A phrase picked out of the page: plain gem, gem with a question, then (last) a dated task. */
 export type Pick = 'task' | 'kept' | 'gem'
 /** The order they are picked and set down in, each marked when `lit` reaches its place (1, 2, 3). Gems before plans. */
@@ -266,7 +266,7 @@ export function FlowTree({ shot, quiet }: { shot: FlowShot; quiet: boolean }): R
         // Beside the words only where the paragraph ends with them; with words after them, above, as an editor's menu sits, so it covers no words of their line.
         beside: !one.parentElement?.nextElementSibling && x1 + BESIDE + BAR_W <= next.note.x1 - 12 }
     }
-    // "New page", for the pointer to press.
+    // "New note", for the pointer to press.
     const button = el.querySelector<HTMLElement>('[data-new-page]')
     if (button) {
       const spot = place(button)
@@ -334,10 +334,10 @@ export function FlowTree({ shot, quiet }: { shot: FlowShot; quiet: boolean }): R
             <motion.p className={SUB} initial={false} animate={{ opacity: shot.caught === words.caught ? 1 : 0 }} transition={fade}>{FLOW_SAID.caught}</motion.p>
           </div>
           <div className="relative flex flex-col gap-2">
-          {/* "New page", as Writing offers it: pressed, and the capture is written out at length as a page of its own. */}
+          {/* "New note", as Writing offers it: pressed, and the capture is written out at length as a page of its own. */}
           <motion.span data-new-page aria-hidden className="pointer-events-none absolute -top-11 left-0 z-10 inline-flex h-8 items-center gap-1.5 rounded-lg border border-foreground/12 bg-popover px-2.5 text-[0.875rem] font-medium text-foreground shadow-(--mf-panel-shadow)"
             initial={false} animate={{ opacity: shot.newPage === 'shown' ? 1 : 0, y: shot.newPage === 'shown' ? 0 : 4, scale: shot.newPage === 'shown' && shot.pressed && shot.cursor?.line === 'page' ? 0.95 : 1 }} transition={fade}>
-            <Plus className="size-4 text-muted-foreground" />New page
+            <Plus className="size-4 text-muted-foreground" />New note
           </motion.span>
           <Landed id="note" on={shot.shown >= 2} quiet={quiet}>
             <div className={`${CARD} px-4 pt-3 pb-4`}>
