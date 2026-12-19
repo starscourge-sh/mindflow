@@ -1828,8 +1828,8 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // with its 1 to 5 score just above the switch, so the notice had nowhere else to go).
     const onSwitch = (here: boolean): void => void document.documentElement.toggleAttribute('data-notice-on-switch', here)
     if (!on) return void (setPlaced(0), bar(false), onSwitch(false))
-    // Held still while the page scrolls under it, and placed once the page comes to rest: read every 150ms as the rows
-    // slid past, each read found a different box in its way and the notice hopped up and down on the spot (the owner,
+    // Held still while the page scrolls under it, and placed once the page comes to rest (`scrollend`): read every 150ms
+    // as the rows slid past, each read found a different box in its way and the notice hopped up and down on the spot (the owner,
     // 13 Dec: "the pill remained but started gittering in its position").
     let scrolled = 0
     const onScroll = (): void => void (scrolled = performance.now())
@@ -1983,8 +1983,29 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
     // there and then, 30 to 112ms. First looked a frame on: picking a menu's line shows the toast
     // before that menu has begun to close.
     let off = afterPaint(() => (off = afterPaint(check)))
-    const timer = setInterval(() => (off(), (off = afterPaint(check))), 150)
-    return () => (off(), clearInterval(timer), bar(false), document.removeEventListener('wheel', onScroll, { capture: true }))
+    // Placed again whenever something may have come into its way or gone: a node put in or taken out anywhere (a menu,
+    // a panel, a celebration, the page under it drawn anew, the notice's own words), a menu opening or closing, a glide
+    // or a fade coming to its end, typing, the window's size, a scroll coming to rest. Looked at on a 150 ms clock
+    // instead, it read the place of every control in the window and what stood on top of each about seven times a
+    // second for as long as a notice was up, 12 to 15 ms a time, inside a drop's landing frames (19 Dec plain profile).
+    // Its own placing changes only its style, which is not watched, so placing it never sets it off again.
+    const again = (): void => void (off(), (off = afterPaint(check)))
+    const rested = (): void => ((scrolled = 0), again())
+    const changed = new MutationObserver(again)
+    changed.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'hidden', 'open'] })
+    const events = ['animationend', 'transitionend', 'input'] as const
+    for (const one of events) document.addEventListener(one, again, { capture: true, passive: true })
+    document.addEventListener('scrollend', rested, { capture: true, passive: true })
+    window.addEventListener('resize', again)
+    return () => {
+      off()
+      changed.disconnect()
+      for (const one of events) document.removeEventListener(one, again, { capture: true })
+      document.removeEventListener('scrollend', rested, { capture: true })
+      window.removeEventListener('resize', again)
+      bar(false)
+      document.removeEventListener('wheel', onScroll, { capture: true })
+    }
   }, [on])
   const style: React.CSSProperties | undefined = !on ? spot : !placed ? { ...spot, visibility: 'hidden', transition: 'none' } : placed === 1 ? { ...spot, transition: 'none' } : spot
   return { spot, style }
