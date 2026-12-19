@@ -293,11 +293,7 @@ export function FitActions({ children, menu, keep, room, spare, always = false }
     const box = line.current
     if (!box || !seen || always) return
     const fit = (): void => {
-      // What the actions themselves take at this level, never the line's own width: the line stretches to the room it
-      // is given, so a line drawn wide and then narrowed asked for its old width back before it unfolded, and stayed
-      // folded behind ⋯ with room to spare (Gems at 1,180 px after a narrow window, folders second, 19 Dec).
-      const content = box.firstElementChild instanceof HTMLElement ? box.firstElementChild.scrollWidth : box.scrollWidth
-      if (level < most) need.current[level] = content
+      if (level < most) need.current[level] = box.scrollWidth
       if (level < most && box.scrollWidth > box.clientWidth + 1) setLevel(level + 1)
       else if (level > 0 && box.clientWidth >= need.current[level - 1]) setLevel(level - 1)
     }

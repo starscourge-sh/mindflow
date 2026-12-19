@@ -1691,16 +1691,11 @@ try {
     // Back up as a person goes back up a long list: its "Back to top", then the page's own bar is on show again.
     const toTop = h.locator('[data-page="nuggets"] button[aria-label="Back to top"]').first()
     if (await toTop.isVisible().catch(() => false)) await toTop.click()
-    // Display, as a person reaches it: its button on the bar, or, when the bar is too narrow for it (folded into the
-    // bar's ⋯, FitActions in ui.tsx), the ⋯'s “Display…” row.
-    const display = h.locator('[data-page="nuggets"] [data-display]').first()
+    // Display, as a person reaches it: a list page's one ⋯ always holds Sort, View as and Display (cf69a51b1, “one
+    // toolbar that keeps its shape”), and its “Display…” row opens the panel beside it.
     const fitMore = h.locator('[data-page="nuggets"] [data-fit-more]').first()
-    await until(async () => (await display.isVisible()) || (await fitMore.isVisible()))
-    // At 1,180 px the bar has room for it: Display stands on the bar, never folded behind ⋯ because the window was
-    // narrower earlier (a bar drawn wide, then narrowed, asked for its old width back before unfolding; 19 Dec).
-    check('Gems\' bar, with room for it, shows Display on the bar, not behind its ⋯', await display.isVisible(), JSON.stringify({ folded: await fitMore.isVisible(), bar: await h.locator('[data-page="nuggets"] [data-list-more]').first().evaluate((one) => ({ room: one.clientWidth, needs: one.firstElementChild?.scrollWidth })).catch(() => null) }))
+    await until(() => fitMore.isVisible())
     const openDisplay = async () => {
-      if (await display.isVisible()) return display.click()
       await fitMore.click(); await wait(400)
       await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
     }
