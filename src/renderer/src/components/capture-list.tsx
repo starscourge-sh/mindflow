@@ -25,7 +25,7 @@ import { isFolder, type NoteGroup } from '@/lib/groups'
 import { GroupIcon, type Folds } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
-import { bringBack, bringBackLine } from '@/lib/archive'
+import { bringBackLine } from '@/lib/archive'
 import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
 import { EyeOff, Quill, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
@@ -423,11 +423,11 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // "why am i getting such options on an archived item?"). The note's “…”, its place chip and ⌘K offer the same.
   if (all.every((each) => !!each.archivedAt && each.status !== 'discarded')) return plain([
     ...(also?.rows ?? []),
-    { island: 'Where it went', rows: one ? by('back') : [{ id: 'back', label: `Bring back ${num(n)}`, run: then(() => bringBack(ids.map((id) => ({ kind: 'thing' as const, table: 'captures' as const, id })), `${num(n)} things, each where it came from`)) }] },
+    // Its two ways out together, so “Where it went” is never a heading-less line of one.
+    { island: 'Where it went', rows: [...(one ? by('back') : [{ id: 'back', label: `Bring back ${num(n)}`, run: then(() => archive('captures', ids, false)) }]), binItem(refs, one ? undefined : after)] },
     { island: 'Elsewhere', rows: one ? openItems('capture', capture.id, true) : [] },
     { island: ISLANDS.share, rows: [one && copyLinkItem(capture.id, capture.label)] },
-    ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : []),
-    ...bin
+    ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : [])
   ])
   if (unsettled) return plain([
     ...(also?.rows ?? []),

@@ -19,12 +19,16 @@ export async function archiveFolders(ids: string[], name: string): Promise<void>
   toast(`Archived ${ids.length === 1 ? name : `${num(ids.length)} folders`}, with all ${ids.length === 1 ? 'it holds' : 'they hold'}: only in Archive now`, () => void call('archive:restore', was).then(() => chime('undo')), 'success', openArchive)
 }
 
-/** Back from the Archive, where each came from, with Undo (⌘Z takes the newest toast's Undo). */
-export async function bringBack(items: Item[], said: string): Promise<void> {
+/**
+ * Back from the Archive, where each came from, its folder with it, with Undo (⌘Z takes the newest toast's Undo). The one
+ * way anything leaves the Archive: “Bring back” on every menu, button and ⌘K, and `archive(…, false)` too. `quiet`: no
+ * sound or notice (an Undo of archiving); `onUndo`: what the place it was done from puts back as well.
+ */
+export async function bringBack(items: Item[], said: string, { quiet = false, onUndo }: { quiet?: boolean; onUndo?: () => void } = {}): Promise<void> {
   const was = await call<Was[]>('archive:back', items)
-  if (!was.length) return
+  if (!was.length || quiet) return
   chime('unshelve')
-  toast(`Brought back: ${said}`, () => void call('archive:restore', was).then(() => chime('shelve')))
+  toast(`Brought back: ${said}`, () => void call('archive:restore', was).then(() => (chime('shelve'), onUndo?.())))
 }
 
 /**

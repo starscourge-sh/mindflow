@@ -1530,8 +1530,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: ItemFull; 
             {item.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
           <RemindMe table="nuggets" id={item.id} at={item.remindAt} />
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('nuggets', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
-            {item.archivedAt ? 'Unarchive' : 'Archive'}
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('nuggets', item.id, item.title).run : () => void archive('nuggets', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+            {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>
 

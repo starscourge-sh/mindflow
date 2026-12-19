@@ -741,7 +741,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
   const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a (task|note|quote|term)|Start a note in Writing)$/
-  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Unarchive|Mark as sorted)/
+  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Mark as sorted)/
   const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
@@ -930,7 +930,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   ...marks.map((one) => entry(one)),
                   ownTable && stage === 'kept' && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
                 ])
-                ], [])}
+                // Put away, the Bin stands beside “Bring back” under “Where it went”: its two ways out, together, and never
+                // a heading-less line of one.
+                ], away ? binned.map((one) => entry(one)) : [])}
                 {/* How the page is laid out, with the ways to open and look at it: after what is done with the note. */}
                 {ownTable && !away && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
                 {grouped([
@@ -957,7 +959,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                     : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),
                   ...books.map((one) => entry(one))
                 ])
-                ], binned.map((one) => entry(one)))}
+                ], away ? [] : binned.map((one) => entry(one)))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

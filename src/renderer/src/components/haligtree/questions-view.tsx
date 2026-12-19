@@ -651,8 +651,8 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: ItemFull; on
           <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('nuggets', item.id, !item.private)}>
             {item.private ? 'Private: never comes back unasked' : 'Can come back to you'}
           </Prop>
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('nuggets', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
-            {item.archivedAt ? 'Unarchive' : 'Archive'}
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('nuggets', item.id, item.title).run : () => void archive('nuggets', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+            {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>
         <Aliases table="nuggets" id={item.id} />

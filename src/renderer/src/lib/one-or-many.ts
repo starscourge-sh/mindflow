@@ -40,7 +40,7 @@ export const folderLine = (n: number, run: () => void): Line => ({ id: 'folder',
 export const tagLine = (n: number, run: () => void): Line => ({ id: 'tag', label: say(n, 'Add a tag…', (c) => `Add a tag to ${c}…`), run })
 export const privateLine = (n: number, { on, run }: Toggle): Line => ({ id: 'private', label: on ? say(n, 'Make it not private', (c) => `Make ${c} not private`) : say(n, 'Make it private', (c) => `Make ${c} private`), run })
 export const lockLine = (n: number, { on, run }: Toggle): Line => ({ id: 'lock', label: on ? say(n, 'Unlock this note', (c) => `Unlock ${c}`) : say(n, 'Lock this note', (c) => `Lock ${c}`), hint: on ? 'You can write in it again' : 'Read only until you unlock it', run })
-export const archiveLine = (n: number, { on, run }: Toggle): Line => ({ id: 'archive', label: on ? say(n, 'Unarchive', (c) => `Unarchive ${c}`) : say(n, 'Archive', (c) => `Archive ${c}`), hint: on ? 'Back in sight' : 'Kept, out of sight', run })
+export const archiveLine = (n: number, { on, run }: Toggle): Line => ({ id: 'archive', label: on ? say(n, 'Bring back', (c) => `Bring back ${c}`) : say(n, 'Archive', (c) => `Archive ${c}`), hint: on ? 'Back where it came from' : 'Kept, out of sight', run })
 
 /**
  * The islands every note's menu shares, each named for what is in it (the owner, 19 Dec: "the group names lie": a

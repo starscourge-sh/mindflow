@@ -75,6 +75,7 @@ import BookIcon from '@/components/ui/book-icon'
 import TrashIcon from '@/components/ui/trash-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, TopicName, WritingSpent } from './note-extras'
 import { ListSearch, NoteRail, PaneButtons, matches } from './note-list'
+import { bringBackLine } from '@/lib/archive'
 import { archive, changeKind, notes, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook } from '@/lib/books'
@@ -585,7 +586,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const pickedMore = (
     <>
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
-      <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}><Archive />{archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}>{archived ? <ArchiveRestore /> : <Archive />}{archived ? 'Bring back' : 'Archive'}</DropdownMenuItem>
       {/* A tag and a gem of each quoted passage are for kept notes, as their menus have them: picked in the Inbox, a tag is typed as #tag in the words. */}
       {!settling && <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>}
       {/* Only where a picked note has a quoted passage: offered on every note, it said no on most of them. */}
@@ -1362,8 +1363,8 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
         )}
         <RemindMe table="captures" id={capture.id} at={capture.remindAt} />
         {/* Out of sight, apart from the exits: whatever became of it, it can be put away. */}
-        <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={() => void archive('captures', [capture.id], !capture.archivedAt)} tip={capture.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
-          {capture.archivedAt ? 'Unarchive' : 'Archive'}
+        <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+          {capture.archivedAt ? 'Bring back' : 'Archive'}
         </Prop>
       </Island>
 

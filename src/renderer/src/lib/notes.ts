@@ -17,7 +17,7 @@ import { canSplit, frontPane, usePane } from '@/lib/split'
 import { makeQuestions, questionsFit } from '@/components/haligtree/note-questions'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
-import { bringBackLine } from '@/lib/archive'
+import { bringBack, bringBackLine } from '@/lib/archive'
 import { useMade } from '@/lib/decoded'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
 
@@ -332,6 +332,9 @@ export const kindLines = (table: NoteTable, id: string, kind: string): { label: 
 
 /** Out of sight, not deleted; or back again. Undoable. */
 export async function archive(table: NoteTable, ids: string[], on: boolean, quiet = false, onUndo?: () => void): Promise<void> {
+  // Back out of it is “Bring back”, the Archive's own: where each came from, its folder with it, never left in a folder
+  // still archived and so seen nowhere.
+  if (!on) return bringBack(ids.map((id) => ({ kind: 'thing' as const, table, id })), ids.length === 1 ? 'this note' : `${num(ids.length)} things, each where it came from`, { quiet, onUndo })
   await call('notes:archive', table, ids, on)
   if (quiet) return
   chime(on ? 'shelve' : 'unshelve')
@@ -459,7 +462,7 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
       // A capture's and a gem's kind, by name, as their menus' “Make it” has them: a page or a question has no kind to change.
       ...(note.type === 'capture' || note.type === 'nugget' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
-      { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
+      { label: 'Archive this note', hint: 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], true) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
       kept && windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),

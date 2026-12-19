@@ -1030,9 +1030,15 @@ try {
     const opened = h.locator(`[data-open="${kept.id}"]`).first()
     await opened.locator('button[aria-label="More"]').first().click(); await wait(500)
     const dots = await lines()
+    // “Bring back” and the Bin together under their heading, shown, never a nameless line of one.
+    const went = await h.evaluate(() => {
+      const group = [...document.querySelectorAll('[role="menu"] [data-menu-group="Where it went"]')].at(-1)
+      const label = group?.querySelector('[data-menu-island-label]')
+      return { said: !!label && !!label.getClientRects().length, lines: [...(group?.querySelectorAll('[role="menuitem"]') ?? [])].map((one) => one.textContent.trim()) }
+    })
     await h.keyboard.press('Escape'); await wait(300)
     check('archive walk: the archived page\'s “…” offers “Bring back” and the Bin, and nothing meant for a kept note',
-      dots.includes('Bring back') && dots.includes('Move to the Bin') && !dots.some((one) => ['A gem', 'A task', 'Add to Favorites', 'Lock this note', 'Duplicate', 'Version history', 'Date it…', 'Hide until…'].includes(one)), dots.join(' | '))
+      went.said && went.lines.some((one) => one.startsWith('Bring back')) && went.lines.some((one) => one.startsWith('Move to the Bin')) && !dots.some((one) => ['A gem', 'A task', 'Add to Favorites', 'Lock this note', 'Duplicate', 'Version history', 'Date it…', 'Hide until…'].includes(one)), `${dots.join(' | ')}; Where it went: ${JSON.stringify(went)}`)
     await opened.locator('[data-place-chip]').first().click(); await wait(500)
     const chip = await lines()
     await h.keyboard.press('Escape'); await wait(300)

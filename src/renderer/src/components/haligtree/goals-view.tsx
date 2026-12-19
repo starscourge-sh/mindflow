@@ -38,7 +38,8 @@ import { usePickLines } from '@/lib/pick-lines'
 import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
-import { archive, privateMany, useOwnOrder } from '@/lib/notes'
+import { privateMany, useOwnOrder } from '@/lib/notes'
+import { bringBackLine } from '@/lib/archive'
 import { actsOn, privateLine } from '@/lib/one-or-many'
 import { ClueWords, reword } from './questions-view'
 import { Term } from './term'
@@ -661,7 +662,7 @@ const goalMenu = (item: Item): MenuItem[] => [
   !item.closedAt && !someday(item) && { label: ACT.home(onHome(item)), hint: onHome(item) ? 'Off the top of Home' : 'At the top of Home', run: () => setOnHome(item, !onHome(item)) },
   { label: ACT.secret(!!item.private), run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
   // Goals pause on ice, not in the archive: only one archived before keeps a way back.
-  !!item.archivedAt && { label: 'Unarchive', hint: 'Back in sight', run: () => void archive('nuggets', [item.id], false) },
+  !!item.archivedAt && bringBackLine('nuggets', item.id, item.title),
   'separator',
   copyLinkItem(`goal:${item.id}`, item.title)
 ]
@@ -1124,7 +1125,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
           </Prop>
           {/* Goals pause on ice instead; only one archived before keeps a way back. */}
           {item.archivedAt && (
-            <Prop icon={ICON('Unarchive')} active onClick={() => void archive('nuggets', [item.id], false)} tip="Bring it back">Unarchive</Prop>
+            <Prop icon={ICON('Bring back')} active onClick={bringBackLine('nuggets', item.id, item.title).run} tip="Back where it came from">Bring back</Prop>
           )}
         </Island>
       </Props>
