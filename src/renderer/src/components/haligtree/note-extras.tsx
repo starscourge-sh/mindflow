@@ -741,7 +741,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
   const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term)|A gem of each quoted passage|Make it a (task|note|quote|term)|Start a note in Writing)$/
-  const WHERE = /^(Done with it|Keep in Words|Write it out|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Mark as sorted)/
+  const WHERE = /^(Keep in Words|Keep as a permanent note|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Mark as sorted)/
   const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)

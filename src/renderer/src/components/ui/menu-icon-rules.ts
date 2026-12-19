@@ -400,7 +400,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^new board/i, SquareKanban],
   [/^new group|^group with|new note in group/i, FolderPlus],
   [/remove from group|^out of its group/i, FolderMinus],
-  [/^move (\d[\d,]* )?to writing|^write (it |[\d,]+ )?out|^write out [\d,]+$/i, FileText],
+  [/^move (\d[\d,]* )?to writing|^keep (it |[\d,]+ )?as (a )?permanent notes?$/i, FileText],
   [/^move to group|^move .*to (group|list)|^move to list/i, FolderInput],
   [/^move to (the )?top/i, ArrowUp],
   [/^move to bottom/i, ArrowDown],
@@ -467,8 +467,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^not done/i, RotateCcw],
   [/^mark as read/i, CheckCheck],
   [/^unmark/i, RotateCcw],
-  // The Inbox's "Done with it" (once "Resolve"): resolve's tick, before "done" reads it as a task's.
-  [/^done with/i, CircleCheck],
   [/task|^complete|^done|^mark (it )?done|^finish it$/i, SquareCheck],
   [/^resolve|^made it|^cross it off|answered/i, CircleCheck],
   [/^remind|^alarm/i, AlarmClock],

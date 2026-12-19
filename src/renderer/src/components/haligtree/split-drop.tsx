@@ -17,7 +17,7 @@ import { cn } from '@/lib/cn'
 import { refuse } from './ui'
 import { moveToBin } from '@/lib/to-bin'
 import { goneAtOnce } from '@/lib/fly-home'
-import { toWriting } from '@/lib/capture-links'
+import { EXITS, toWriting } from '@/lib/capture-links'
 import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import type { Held } from '@/components/paper-crumple-flight'
 import { SECTIONS } from './places'
@@ -308,7 +308,7 @@ const takes = (place: HTMLElement, carried: Carried, node: HTMLElement | undefin
 /** A note carried over Writing's row or one of its folders: letting go keeps it there. What the card says, or null. */
 const toWritingSaid = (place: HTMLElement | null, node: HTMLElement | undefined): string | null => {
   if (!place || node?.dataset.type !== 'capture') return null
-  if (place.dataset.writingDrop !== undefined) return 'Write it out'
+  if (place.dataset.writingDrop !== undefined) return EXITS.find((one) => one.status === 'writing')!.label
   return place.dataset.folderList === 'writing' ? `Move to “${place.dataset.folderName ?? 'this folder'}”` : null
 }
 

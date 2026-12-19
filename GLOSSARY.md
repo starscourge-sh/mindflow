@@ -81,10 +81,19 @@ Code: capture status `promoted`.
 Not: a capture that went into a question, which shares the stored status but says where it went: "Made into a question", or "A clue in “…”" (code: `keptIn` on the capture list).
 _Avoid_: promoted, kept as an idea
 
-**Done with it**:
-A capture you are done with, out of the Inbox but still in Everything. Making a capture into tasks also counts as done with it.
-Code: capture status `resolved`; exit key R.
-_Avoid_: resolved, closed, dealt with
+**Done with**:
+What a capture made into tasks is, out of the Inbox but still in Everything; notes marked done with before 19 Dec stay
+so. No longer a way out of the Inbox: a note there is kept (a permanent note, a gem, a question, in a folder) or goes
+to the Bin. A term kept in Words, its glossary, has the same stored status. R is unbound.
+Code: capture status `resolved`.
+_Avoid_: resolved, closed, dealt with, "Done with it" as a line in a menu
+
+**Keep as a permanent note**:
+An Inbox note kept for good, as a Zettelkasten keeper turns a fleeting note into a permanent one: it moves to Writing,
+the same note with its links. Key W. Its notice: "Kept as a permanent note, in Writing", with Undo. Several: "Keep N as
+permanent notes". The drop on Writing says the same.
+Code: exit `writing`, `toWriting` (lib/capture-links.tsx).
+_Avoid_: Write it out, Move to Writing
 
 **Made into tasks**:
 A capture that became one or more tasks; Everything hides it behind the task it became until you pick the "Made into tasks" chip.
@@ -102,7 +111,9 @@ every way back (Undo, ⌘Z, “Restore”, “Bring it back”) puts it back the
 _Avoid_: restoring to "open" by hand
 
 **Archived**:
-Kept, but out of sight: not in the Inbox or lists, never in the Bin, back any time. "Put old captures away" archives on its own after a while.
+Kept, but out of sight: not in the Inbox or lists, never in the Bin, back any time. For kept things that have served
+their turn: an Inbox note is never archived by hand (it is kept or goes to the Bin). "Put old captures away" archives on
+its own after a while.
 Code: `archived_at`, view id `archived`, `put_away`.
 Not: the Bin.
 _Avoid_: hidden, shelved, stored

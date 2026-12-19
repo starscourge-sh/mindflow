@@ -356,13 +356,13 @@ try {
     }
     await openFerns()
     // A lock is for a kept note: in the Inbox it is not settled yet and has none to offer (the owner, 19 Dec: "why am i
-    // locking an inbox item? it has to go somewhere first"). Written out from ⌘K, as a person on keys keeps it, then
+    // locking an inbox item? it has to go somewhere first"). Kept as a permanent note from ⌘K, as a person on keys keeps it, then
     // opened again where it lives now.
     await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
-    await h.keyboard.type('Write it out', { delay: 25 }); await h.waitForTimeout(900)
-    await h.locator('div[aria-label="Search"] button', { hasText: 'Write it out' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1500)
+    await h.keyboard.type('Keep as a permanent note', { delay: 25 }); await h.waitForTimeout(900)
+    await h.locator('div[aria-label="Search"] button', { hasText: 'Keep as a permanent note' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1500)
     const written = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.status
-    check('main window: “Write it out” from ⌘K keeps the note from quick capture in Writing', written === 'filed', String(written))
+    check('main window: “Keep as a permanent note” from ⌘K keeps the note from quick capture in Writing', written === 'filed', String(written))
     await openFerns()
     // The front pane's when the window is split; with one pane there is no front one (panes.tsx marks it only in a
     // split), and the note was looked for nowhere: no ⋯ was pressed and the lock read as not offered (r17).

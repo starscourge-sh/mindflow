@@ -436,7 +436,7 @@ export const haligtree = {
   newQuestion: (title: string, captureId?: string) => call<string>('question:new', title, captureId),
   dropQuestion: (id: string) => call<boolean>('question:drop', id),
   /** Inbox notes moved to Writing (kept, the same notes), into a folder of Writing's or loose: each moved (`capture` and `id` both its id), none for those already out of the Inbox. `undoWriting` takes them back. */
-  toWriting: (captureIds: string[], folder?: string | null) => call<{ capture: string; id: string; folder: string | null; from: string | null }[]>('capture:toWriting', captureIds, folder),
+  toWriting: (captureIds: string[], folder?: string | null) => call<{ capture: string; id: string; folder: string | null; from: string | null; /** Where it was: 'open' in the Inbox, 'filed' kept already. */ status?: string }[]>('capture:toWriting', captureIds, folder),
   undoWriting: (made: { capture: string; id: string; from?: string | null }[]) => call<boolean>('capture:toWriting:undo', made),
   /** A dated clue: your words, or a capture's (which then leaves the inbox). Gives back its id, for `dropClue`. */
   addClue: (id: string, text: string, sourceId?: string, doc?: unknown) => call<string | null>('clue', id, text, sourceId, doc),

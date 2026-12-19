@@ -3598,7 +3598,6 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab 
                       <Tip label="A task for each, linked to its note">
                         <Button variant="ghost" size="sm" onClick={makeEach}>{chosen.length === 1 ? 'Make it a task' : `Make ${num(chosen.length)} tasks`}</Button>
                       </Tip>
-                      <Button variant="ghost" size="sm" onClick={() => exitPicked('resolved')}>Done with it</Button>
                       {/* Short for the narrow panel: the icon and its tip say where they go. */}
                       <Tip label={`Move to the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}>
                         <Button variant="ghost" size="sm" aria-label="Move to the Bin" onClick={() => toBin(chosen)}><TrashIcon size={14} /> Bin</Button>

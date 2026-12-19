@@ -949,7 +949,7 @@ try {
     const both = await menuOn(two[1])
     // Each of one note's “Where it goes” lines, said for two (lib/one-or-many.ts, capture-list.tsx `MANY`); hiding it
     // until a day is for one note only.
-    const counted = { 'Done with it': 'Done with 2', 'Write it out': 'Write out 2', 'Keep in folder…': 'Keep 2 in folder…', Archive: 'Archive 2', 'Move to a new book…': 'Move 2 to a new book…' }
+    const counted = { 'Keep as a permanent note': 'Keep 2 as permanent notes', 'Keep in folder…': 'Keep 2 in folder…', 'Move to a new book…': 'Move 2 to a new book…' }
     const want = alone.where.filter((one) => !/^Hide until/.test(one)).map((one) => counted[one] ?? one)
     check('Inbox: two notes picked and right-clicked, the same islands and “Where it goes” lines as one note\'s, in the same order, with the count',
       two.length === 2 && alone.where.length >= 4 && JSON.stringify(both.islands) === JSON.stringify(alone.islands) && JSON.stringify(both.where.filter((one) => want.includes(one))) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
@@ -996,9 +996,9 @@ try {
     const inbox = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const BOOK = /^Move (\d+ )?to (a new book…|book|another book)/
-    const exact = ['A gem', 'A task', 'A goal…', 'A question', 'A quote', 'A term', 'Done with it', 'Write it out', 'Keep in folder…', 'Hide until…', 'Archive', 'Move to the Bin']
+    const exact = ['A gem', 'A task', 'A goal…', 'A question', 'A quote', 'A term', 'Keep as a permanent note', 'Keep in folder…', 'Hide until…', 'Move to the Bin']
     const REMOVED = /^(A clue to a question|Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select)/
-    check('Inbox: a plain note\'s right-click holds exactly “Make it” (A gem, A task, A goal…, A question, A quote, A term) and “Where it goes” (Done with it, Write it out, Keep in folder…, Hide until…, Archive, another book), the Bin last, and none of a kept note\'s lines',
+    check('Inbox: a plain note\'s right-click holds exactly “Make it” (A gem, A task, A goal…, A question, A quote, A term) and “Where it goes” (Keep as a permanent note, Keep in folder…, Hide until…, another book), the Bin last, and none of a kept note\'s lines',
       !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['Make it', 'Where it goes']) && !inbox.rows.some((one) => REMOVED.test(one)),
       JSON.stringify({ note: plainOne?.label?.slice(0, 40), ...inbox }))
     check('Inbox: every line of its menu is its name alone (no grey second line), and the menu stands in the window with its first line on show, never opened scrolled', inbox.grey === 0 && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; grey ${inbox.grey}`)
@@ -1096,9 +1096,11 @@ try {
   await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
   await h.locator(`${I} [data-row][data-picked]`).first().click({ button: 'right', position: { x: 30, y: 10 } })
   await h.waitForTimeout(400)
-  await h.getByRole('menuitem', { name: /^Done with \d/ }).first().click()
+  // Every one kept as a permanent note: no "Done with" any more, an Inbox note is kept or goes to the Bin (the owner, 19
+  // Dec: "if something does not make it past inbox ... its being discarded").
+  await h.getByRole('menuitem', { name: /^Keep [\d,]+ as permanent notes/ }).first().click()
   await h.waitForFunction(() => !!document.querySelector('[data-inbox-zero]'), null, { timeout: 8000 }).catch(() => {})
-  check('Inbox emptied by resolving every one: “Inbox zero”', await h.evaluate(() => !!document.querySelector('[data-inbox-zero]') && /Everything you caught has a place/.test(document.body.innerText)))
+  check('Inbox emptied by keeping every one as a permanent note: “Inbox zero”', await h.evaluate(() => !!document.querySelector('[data-inbox-zero]') && /Everything you caught has a place/.test(document.body.innerText)))
   // The day's “Inbox empty” moment may come up over it: put away first.
   await h.waitForTimeout(1200)
   if (await h.evaluate(() => !!document.querySelector('[data-celebration] > *'))) { await h.keyboard.press('Escape'); await h.waitForTimeout(600) }

@@ -78,8 +78,13 @@ export const EXITS = [
   // Their colours mean the same everywhere: kept, done, let go.
   { key: 'p', status: 'promoted', label: 'Make it a gem', done: 'Saved as a gem', tint: 'purple', what: 'Kept as a gem: it can come back to you, and be tested' },
   // Not a status of its own either: the capture is kept behind a page in Writing with its words.
-  { key: 'w', status: 'writing', label: 'Write it out', done: 'Moved to Writing', tint: 'brown', what: 'It has grown past a note: it moves to Writing, out of the Inbox, to be written out. Links to it still open it' },
-  { key: 'r', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
+  // A fleeting note made a permanent one, as a Zettelkasten keeper says it (the owner, 19 Dec: "'keep as permanent
+  // note', and 'keep in folder'?", of a "Write it out" that "feels nebulous").
+  { key: 'w', status: 'writing', label: 'Keep as a permanent note', done: 'Kept as a permanent note, in Writing', tint: 'brown', what: 'Kept as a permanent note: it moves to Writing, out of the Inbox. Links to it still open it' },
+  // A term's way out of the Inbox, into Words, its glossary. No key: R ("Done with it") is gone from the Inbox, which
+  // either keeps a note or lets it go to the Bin (the owner, 19 Dec: "if something does not make it past inbox ... its
+  // being discarded"). Notes done with before then stay as they are.
+  { key: '', status: 'resolved', label: 'Keep in Words', done: 'Kept in Words', tint: 'green', what: 'Kept in Words, your glossary: out of the Inbox' },
   { key: 'd', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' },
   // Not a status of its own: the capture is kept, inside a new question. H for
   // hold: Q is already the promote toast's "Add a question" for review.
@@ -169,7 +174,10 @@ export async function toWriting(ids: string[], folder?: string | null, onUndo?: 
   for (const land of lands) land()
   chime('move')
   const where = made[0].folder ? quoted(made[0].folder, 40) : 'Writing'
-  toast(made.length === 1 ? `Moved to ${where}` : `Moved ${num(made.length)} to ${where}`,
+  // From the Inbox, a fleeting note made a permanent one; already kept, it only moved (out of a folder, to Writing's top).
+  const kept = made.every((one) => one.status === 'filed')
+  toast(kept ? (made.length === 1 ? `Moved to ${where}` : `Moved ${num(made.length)} to ${where}`)
+    : made.length === 1 ? `Kept as a permanent note, in ${where}` : `Kept ${num(made.length)} as permanent notes, in ${where}`,
     () => void (expectBack(ids), haligtree.undoWriting(made)).then(() => onUndo?.()), 'success',
     made.length === 1 ? { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', made[0].capture) } : undefined)
   return true
@@ -197,7 +205,7 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
     const moved = ids.flatMap((id, at) => (results[at]?.refused ? [] : [{ id, was: (results[at]?.was ?? 'open') as 'open' }]))
     if (!moved.length) return none()
     chime('resolve')
-    toast(`Done with ${num(moved.length)}: still there with “${DEALT_TOO}”${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
+    toast(`Kept ${num(moved.length)} in Words${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
     return true
   }
   if (status === 'question') {

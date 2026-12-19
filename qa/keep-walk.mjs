@@ -968,9 +968,21 @@ try {
     check('archive walk: before, ⌘K finds the note by its words', (await viaSearch(things[0])) > 0)
     check(`archive walk: before, the sidebar's fold of “${folder.name}” holds the page`, await sideFold())
 
-    // Archived, each from its own list.
+    // Archived, each from its own list. The note first leaves the Inbox as a permanent note: an Inbox note is kept or
+    // goes to the Bin, never archived unread (the owner, 19 Dec: "do i want to be archiving from the inbox. isnt that for
+    // items that have lived their purpose under writing"), so its menu there offers no “Archive”.
     await keys('g', 'i')
-    await archiveFrom('inbox', things[0])
+    {
+      const row = h.locator(`[data-page="inbox"] [data-id="${things[0].id}"]`).first()
+      await row.click({ button: 'right' }); await wait(500)
+      const lines = (await h.locator('[role="menu"]').last().innerText().catch(() => '')).split('\n').map((one) => one.trim())
+      check('archive walk: the note\'s right-click in the Inbox offers “Keep as a permanent note” and no “Archive”', lines.some((one) => /^Keep as a permanent note/.test(one)) && !lines.some((one) => /^Archive/.test(one)), lines.join(' / ').slice(0, 240))
+      const keep = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Keep as a permanent note/ }).first()
+      if (await keep.count()) await keep.click(); else await h.keyboard.press('Escape')
+      await wait(1200)
+    }
+    await keys('g', 'a')
+    await archiveFrom('articles', things[0])
     await keys('g', 'n')
     await archiveFrom('nuggets', things[1])
     await openFolder()
@@ -990,8 +1002,8 @@ try {
     const archived = task ? [...things, task] : things
 
     // After: in none of the lists.
-    await keys('g', 'i')
-    check('archive walk: the note has left the Inbox', !(await inList('inbox', things[0])), await said())
+    await keys('g', 'a')
+    check('archive walk: the note has left Writing', !(await inList('articles', things[0])), await said())
     await keys('g', 'n')
     check('archive walk: the gem has left Gems', !(await inList('nuggets', things[1])), await said())
     await keys('g', 'a')
@@ -1205,7 +1217,7 @@ try {
       await h.mouse.up(); await wait(900)
       const notice = await h.locator('[data-toast]').last().innerText().catch(() => '')
       const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)
-      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Write it out' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
+      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Keep as a permanent note' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
     }
   })
 

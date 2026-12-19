@@ -210,7 +210,7 @@ const backToInbox = async (id: string): Promise<void> => {
  * its right-click menu draw from, so a way out has one name, one key and one way of happening wherever it is taken.
  * In the Inbox: what it can become first, then the ways to be done with it, the Bin last. Kept in Writing: a gem or a
  * task made of it (it stays where it is), the way back, and the Bin. Otherwise out of the Inbox: the way back, and the
- * Bin. `folders`: Writing's folders, offered beside “Write it out” where a menu can open them.
+ * Bin. `folders`: Writing's folders, offered beside “Keep as a permanent note” where a menu can open them.
  */
 export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label'>>, { onBack, folders = [] }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void
@@ -219,7 +219,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
   const back = onBack && ((): void => onBack(capture.id))
   const way = (status: string, hint?: string): Way => {
     const one = EXITS.find((each) => each.status === status)!
-    return { id: status, label: one.label, hint, keys: one.key.toUpperCase(), tint: one.tint, run: () => void exit(capture.id, status, back) }
+    return { id: status, label: one.label, hint, keys: one.key.toUpperCase() || undefined, tint: one.tint, run: () => void exit(capture.id, status, back) }
   }
   const task: Way = { id: 'task', label: 'Make it a task', tint: 'orange', run: () => void makeTask({ capture: capture.id }, undefined, { onUndo: back }) }
   const bin: Way = { id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }
@@ -245,7 +245,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     for (let up = places.find((other) => other.id === one.parent); up && path.length < 4; up = places.find((other) => other.id === up!.parent)) path.unshift(up.name)
     return path.join(' / ')
   }
-  const writing = way('writing', 'It moves to Writing, to write out')
+  const writing = way('writing', 'It moves to Writing')
   return [
     way('promoted', 'It can come back to you, and be tested'),
     places.length ? {
@@ -263,7 +263,9 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     // items should not get the options meant for permanent notes"): no clue under another question, no merge from a
     // menu (its details still offer the same thought caught twice, `MergeInto`).
     way('question', 'Its words become the first clue'),
-    way('resolved', 'Done with it, and out of the Inbox'),
+    // A term is kept in Words, its glossary; a note is kept in Writing or let go to the Bin, never "done with" in between
+    // (the owner, 19 Dec: "if something does not make it past inbox ... its being discarded").
+    ...(capture.kind === 'word' ? [way('resolved', 'Into Words, your glossary')] : []),
     { ...way('discarded'), danger: true }
   ]
 }
@@ -271,23 +273,24 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
 /** What a way out is called for several picked at once ("Move 3 to Writing"), by the exit's own name for one. */
 const MANY: Record<string, (n: string) => string> = {
   promoted: (n) => `Make ${n} gems`,
-  writing: (n) => `Write out ${n}`,
+  writing: (n) => `Keep ${n} as permanent notes`,
   question: (n) => `Make ${n} questions`,
-  resolved: (n) => `Done with ${n}`
+  resolved: (n) => `Keep ${n} in Words`
 }
 
 /**
  * The ways out for several captures picked at once, each with the key that takes it on the selection: the same lines
  * in the selection's right-click menu and in ⌘K, taken through `exitMany` as the keys take them.
  */
-/** `gems`: those a gem may be made of, the Inbox's and Writing's alike (a note kept in Writing stays where it is). */
-export const selectionWays = (ids: string[], after?: () => void, gems: string[] = ids): Way[] =>
-  (['promoted', 'writing', 'question', 'resolved'] as const).flatMap((status) => {
+/** `gems`: those a gem may be made of, the Inbox's and Writing's alike (a note kept in Writing stays where it is).
+ * `words`: all picked are terms, so “Keep in Words” is offered too. */
+export const selectionWays = (ids: string[], after?: () => void, gems: string[] = ids, words = false): Way[] =>
+  (['promoted', 'writing', 'question', ...(words ? ['resolved'] as const : [])] as const).flatMap((status) => {
     const these = status === 'promoted' ? gems : ids
     if (!these.length) return []
     const one = EXITS.find((each) => each.status === status)!
     // One capture among what is picked (the rest tasks): the exit by its own name.
-    return [{ id: status, label: these.length === 1 ? one.label : MANY[status](num(these.length)), keys: one.key.toUpperCase(), tint: one.tint, run: () => void exitMany(these, status).then((went) => went && after?.()) }]
+    return [{ id: status, label: these.length === 1 ? one.label : MANY[status](num(these.length)), keys: one.key.toUpperCase() || undefined, tint: one.tint, run: () => void exitMany(these, status).then((went) => went && after?.()) }]
   })
 
 /**
@@ -320,11 +323,11 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // Several picked: done to all of them at once, then the picks let go.
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   const every = (test: (each: CaptureMeta) => boolean): boolean => all.every(test)
-  // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (R, P, W, H).
+  // Its ways out, from the one list every surface draws them from (`captureWays`), each still with its key (P, W, H).
   // Several take theirs through `exitMany` (`selectionWays`), the same names with the count, on those still in the Inbox.
   // A gem is made of a note in the Inbox or kept in Writing alike, never of one in the Bin or already made one.
   const gemmable = all.filter((each) => each.status === 'open' || each.status === 'filed')
-  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after, gemmable.map((each) => each.id))
+  const ways = one ? captureWays(capture) : selectionWays(inbox.map((each) => each.id), after, gemmable.map((each) => each.id), inbox.length > 0 && inbox.every((each) => each.kind === 'word'))
   const by = (id: string): Way[] => ways.filter((way) => way.id === id)
   const filing = live.filter((each) => each.kind !== 'word')
   // Among several, the ones a folder does not take are said under its line, so its count adds up to the picked (R1, 13
@@ -382,7 +385,7 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     ...(inbox.length ? [
       // A Term's home is Words, its glossary: out of the Inbox it is kept there, never filed in a folder or Writing,
       // where it is found only by remembering the folder (the owner, 28 Nov, item 201).
-      ...by('resolved').map(({ hint: _, ...way }) => (terms ? { ...way, label: one ? 'Keep in Words' : `Keep ${num(inbox.length)} in Words` } : way)),
+      ...(terms ? by('resolved').map(({ hint: _, ...way }) => way) : []),
       ...(terms ? [] : by('writing').map(({ hint: _, ...way }) => way)),
       !one && terms && asked.length > 0 && { label: asked.length === 1 ? 'Fill in its meaning' : `Fill in ${num(asked.length)} meanings`, run: () => void fillMeanings(asked) }
     ] : by('back')),
@@ -391,7 +394,10 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     unsettled && queue,
     one && live.length > 0 && snoozeItems('capture', capture, () => onPick?.(capture.id)),
     ...placed,
-    ...whereLines(n, { archive: archived }),
+    // Archive is for kept things that have served their turn: an Inbox note is kept or let go, never put away unread
+    // (the owner, 19 Dec: "do i want to be archiving from the inbox. isnt that for items that have lived their purpose
+    // under writing").
+    ...whereLines(n, { archive: unsettled ? undefined : archived }),
     unsettled && book
   ]
   // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").

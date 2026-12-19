@@ -11,7 +11,7 @@ import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
 import { spring, still } from '@/lib/motion'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, CalendarDays, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
+import { Archive, CalendarDays, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { motion } from 'motion/react'
 
@@ -523,7 +523,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       // A menu that is open takes the keys its own lines show (row-menu.tsx), on what it was opened for: the list
       // under it stands down, or one press took the way out twice, once here and once there, and the second said no.
       if (menuOpen()) return
-      // P, W, R, D and H take that way out on the row under the cursor, as the menu says.
+      // P, W, D and H take that way out on the row under the cursor, as the menu says (R, “Done with it”, is gone).
       // Shift alone is not an exit: Shift+R is half of G R typed in capitals.
       const one = !event.shiftKey && EXITS.find((e) => e.key === event.key)
       // With rows picked, the key is the selection's, never the cursor's row: every picked capture still in the Inbox
@@ -586,7 +586,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const pickedMore = (
     <>
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
-      <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}>{archived ? <ArchiveRestore /> : <Archive />}{archived ? 'Bring back' : 'Archive'}</DropdownMenuItem>
+      {/* Archive is for kept notes that have served their turn, never an Inbox note's way out (the owner, 19 Dec). */}
+      {!settling && <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}>{archived ? <ArchiveRestore /> : <Archive />}{archived ? 'Bring back' : 'Archive'}</DropdownMenuItem>}
       {/* A tag and a gem of each quoted passage are for kept notes, as their menus have them: picked in the Inbox, a tag is typed as #tag in the words. */}
       {!settling && <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>}
       {/* Only where a picked note has a quoted passage: offered on every note, it said no on most of them. */}
@@ -769,7 +770,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         title={title}
         // What the Inbox holds, waiting only or dealt with too: a filter, so at the line's left, always in the same place, away from Go through and the views on the right.
         lead={inboxPage && !chosen.length ? (
-          <Tip label={everything ? 'Every note and task, dealt with or not. Off: only what waits' : 'What you have dealt with too (done with, made a gem, written out), and every task'}>
+          <Tip label={everything ? 'Every note and task, dealt with or not. Off: only what waits' : 'What you have dealt with too (kept as permanent notes, made gems or tasks), and every task'}>
             <label data-sorted-too className="-ml-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
               <Switch checked={everything} onCheckedChange={(on) => (setChosen([]), setSortedToo(on))} aria-label={DEALT_TOO} />
               {/* Its words only while the list has the page's width: beside a note (or one looked at, spread out) the switch alone. */}
@@ -824,8 +825,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   {notes.length === 1 ? 'Make it a task' : `Make ${num(notes.length)} tasks`}
                 </Act>
               )}
-              {/* Only with a picked note still in the Inbox: one already out has nothing to resolve. */}
-              {inbox.length > 0 && <Act icon={CheckCheck} label="Done with it" tip="Done with them, and out of the Inbox" keys="R" onSelect={() => exitPicked('resolved')}>Done with it</Act>}
+              {/* No “Done with it”: an Inbox note is kept or let go to the Bin (the owner, 19 Dec: "if something does not
+                  make it past inbox ... its being discarded"). */}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)} />
               {/* A note's actions take the notes picked; the tasks among them are left as they are. */}
               {notes.length > 0 && (
@@ -1248,7 +1249,7 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
 /**
  * Where an open capture is, and where it can go, on the capture itself: “Inbox” beside its place in the list, which
  * opens the same ways out its details list under “Where it goes” (one list, capture-list.tsx), Writing's folders
- * beside “Write it out”. One that has left the Inbox says where it went, with the way back.
+ * beside “Keep as a permanent note”. One that has left the Inbox says where it went, with the way back.
  */
 export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label'>>; onBack?: (id: string) => void }): React.JSX.Element {
   const folders = useGroups('writing')
@@ -1362,10 +1363,11 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
           </Prop>
         )}
         <RemindMe table="captures" id={capture.id} at={capture.remindAt} inbox={inInbox} />
-        {/* Out of sight, apart from the exits: whatever became of it, it can be put away. */}
-        <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+        {/* Out of sight, apart from the exits: whatever became of it, once kept, it can be put away. Not from the Inbox:
+            Archive is for kept notes that have served their turn (the owner, 19 Dec). One archived before shows its way back. */}
+        {(!inInbox || !!capture.archivedAt) && <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
           {capture.archivedAt ? 'Bring back' : 'Archive'}
-        </Prop>
+        </Prop>}
       </Island>
 
       {/* Who and where as links, each opening its page (a PDF at its page, ⌥ beside); the pencil on hover turns one into its field. */}

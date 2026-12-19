@@ -10,7 +10,7 @@ import { chime, type Cue } from '@/lib/sound'
 import { useSameWords } from '@/lib/same-words'
 import { EXITS, exit } from '@/lib/capture-links'
 import { makeTask } from '@/lib/tasks'
-import { archive, changeKind, notes, refuseIfLocked } from '@/lib/notes'
+import { changeKind, notes, refuseIfLocked } from '@/lib/notes'
 import { useLive, haligtree, type PassItem, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { AskKey, Island, POP_ISLANDS, Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
@@ -52,12 +52,10 @@ export const decideDay = (settings: Pick<Settings, 'weeklyDay'> | null): string 
 /** What each way out reads as in the closing count: "6 saved as gems". */
 const SUMMED: Record<string, [string, string]> = {
   'Saved as a gem': ['saved as a gem', 'saved as gems'],
-  'Done with': ['done with', 'done with'],
-  'Moved to Writing': ['written out', 'written out'],
+  'Kept as a permanent note, in Writing': ['kept as a permanent note', 'kept as permanent notes'],
   'Moved to the Bin': ['moved to the Bin', 'moved to the Bin'],
   'Now a question': ['made a question', 'made questions'],
   'A task': ['made a task', 'made tasks'],
-  Archived: ['archived', 'archived'],
   'Left open': ['left open', 'left open'],
   'A clue': ['made a clue', 'made clues']
 }
@@ -267,7 +265,6 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
     }
     // A note written as a list made a task a line: said as tasks.
     if (status === 'task') return void makeTask({ capture: id }, 'Now a task', { onUndo: undo }).then((made) => made && done(made.also?.length ? 'Tasks' : 'A task'))
-    if (status === 'archive') return void archive('captures', [id], true, false, undo).then(() => done('Archived'))
     if (status === 'keep') {
       return void haligtree.passState(id).then((was) => haligtree.keepOpen(id).then(() => {
         chime('settled')
@@ -320,7 +317,6 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       const exitKey = EXITS.find((one) => one.key === (binKey ? 'd' : key))
       if (exitKey) return decide(exitKey.status)
       if (key === 't') return decide('task')
-      if (key === 'a') return decide('archive')
       if (key === 'o') return decide('keep')
       if (key === 'e' && onOpen) return (onClose(), onOpen('capture', item.id))
     }
@@ -521,13 +517,13 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
             <>
               <Ways title="Keep">
                 <Action label="Gem" keycap="P" tip={exitWhat('promoted')} tint="purple" run={() => decide('promoted')} />
-                <Action label="Writing" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
+                <Action label="Permanent note" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
                 <Action label="Task" keycap="T" tip="Make it a task: it goes into your tasks, linked to this note. A list makes a task a line" tint="blue" run={() => decide('task')} />
                 <Action label="Question" keycap="H" tip={exitWhat('question')} run={() => decide('question')} />
               </Ways>
               <Ways title="Let go">
-                <Action label="Done with it" keycap="R" tip={exitWhat('resolved')} tint="green" run={() => decide('resolved')} />
-                <Action label="Archive" keycap="A" tip="Kept, out of sight: find it in Archived" tint="brown" run={() => decide('archive')} />
+                {/* No “Done with it” or Archive: an Inbox note is kept or let go to the Bin (the owner, 19 Dec: "if
+                    something does not make it past inbox ... its being discarded"; Archive is for kept notes). */}
                 <Action label="Bin" keycap="⌫" keyName="Delete" tip={exitWhat('discarded')} tint="red" run={() => decide('discarded')} />
               </Ways>
               <Ways title="Later">
