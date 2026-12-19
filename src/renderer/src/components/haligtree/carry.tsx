@@ -2,7 +2,7 @@ import { Fragment, createContext, memo, useCallback, useContext, useEffect, useL
 import { createPortal } from 'react-dom'
 import { useDndContext, type CollisionDetection } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
-import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, useTransform, type MotionValue } from 'motion/react'
+import { AnimatePresence, animate, cubicBezier, motion, motionValue, useMotionValue, type MotionValue } from 'motion/react'
 
 import { EASING, spring as springs, still } from '@/lib/motion'
 import { slotTicker } from '@/lib/proximity'
@@ -1204,22 +1204,6 @@ export function useSaid(words: string | null | undefined): number {
 }
 
 /**
- * The ground a row stands on: the first solid fill from the row out (a see-through tint over it counts as none), else the
- * window's. The row in the hand is drawn on it, and its paper's cut end fades into it (split-drop.tsx), so the two are
- * the same picture.
- */
-export const groundOf = (row: HTMLElement): string => {
-  for (let at: HTMLElement | null = row; at; at = at.parentElement) {
-    const fill = getComputedStyle(at).backgroundColor
-    const see = /rgba\([^)]*,\s*([\d.]+)\)$/.exec(fill)?.[1] ?? /\/\s*([\d.]+%?)\s*\)$/.exec(fill)?.[1]
-    const solid = see === undefined ? fill !== 'transparent' : see.endsWith('%') ? parseFloat(see) >= 98 : parseFloat(see) >= 0.98
-    if (fill && solid) return fill
-  }
-  return getComputedStyle(document.documentElement).getPropertyValue('--background').trim() || 'white'
-}
-/** How far a row cut short in the hand fades into its ground at its far end, its paper's the same. */
-export const FADE_PX = 24
-/**
  * Marks a copy of a row carries no more: a copy in the hand is never found as the row (by its id, as picked, as a place
  * or a thing to carry), nor read out.
  */
@@ -1233,40 +1217,28 @@ const ROW_MARKS = ['id', 'data-id', 'data-row', 'data-picked', 'data-sortable-id
 function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the place under the hand would draw it (split-drop.tsx), gliding; else the row's own width. */ width?: MotionValue<number> }): React.JSX.Element {
   const holder = useRef<HTMLDivElement>(null)
   const width = useMemo(() => Math.round(row.getBoundingClientRect().width), [row])
-  const ground = useMemo(() => groundOf(row), [row])
-  // Cut short, its far end fades into its ground over FADE_PX, as a name too long for its row does.
-  const fade = useTransform(() => (fit ? Math.max(0, Math.min(1, (width - fit.get()) / FADE_PX)) : 0))
   useLayoutEffect(() => {
     const at = holder.current
     if (!at) return
     const copy = row.cloneNode(true) as HTMLElement
     for (const one of [copy, ...copy.querySelectorAll<HTMLElement>('*')]) for (const name of ROW_MARKS) one.removeAttribute(name)
-    // Laid out at the row's own width, never again at another: drawn narrower it is cut from its near end, as its paper
-    // is (split-drop.tsx `askPaper`), so the paper balls up from exactly this and opens out into exactly this.
-    Object.assign(copy.style, { margin: '0', width: `${width}px`, flex: 'none', transform: 'none', translate: 'none', opacity: '1', visibility: 'visible', pointerEvents: 'none' })
+    Object.assign(copy.style, { margin: '0', width: '100%', transform: 'none', translate: 'none', opacity: '1', visibility: 'visible', pointerEvents: 'none' })
     at.replaceChildren(copy)
     return () => at.replaceChildren()
-  }, [row, width])
-  return (
-    <motion.div aria-hidden data-row-face="" className="relative overflow-hidden rounded-lg shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ width: fit ?? `min(${width}px, calc(100vw - 2rem))`, backgroundColor: ground }}>
-      <div ref={holder} className="flex" />
-      <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 right-0" style={{ width: FADE_PX, opacity: fade, backgroundImage: `linear-gradient(to right, transparent, ${ground})` }} />
-    </motion.div>
-  )
+  }, [row])
+  return <motion.div ref={holder} aria-hidden data-row-face="" className="overflow-hidden rounded-lg bg-popover shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10" style={{ width: fit ?? `min(${width}px, calc(100vw - 2rem))` }} />
 }
 
-export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, width, tilt }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number>; /** How far the row is lifted and turned: 1 as picked up, 0 lying flat (drawn in toward the Bin, split-drop.tsx). */ tilt?: MotionValue<number> }): React.JSX.Element {
+export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, width }: { icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number> }): React.JSX.Element {
   const said = useSaid(words)
-  const turn = useTransform(() => 1.2 * (tilt ? tilt.get() : 1))
-  const rise = useTransform(() => 1 + 0.02 * (tilt ? tilt.get() : 1))
   return (
-    <motion.div {...attrs} data-carried-card="" data-carried-row={row ? '' : undefined} aria-label={row ? title : undefined} className={cn('relative w-max cursor-grabbing', row ? 'flex items-center gap-3' : CARD_MAX, className)}
+    <motion.div {...attrs} data-carried-card="" data-carried-row={row ? '' : undefined} aria-label={row ? title : undefined} className={cn('relative w-max cursor-grabbing', !row && CARD_MAX, className)}
       initial={settled ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={still() ? { duration: 0 } : springs.moderate}>
       {/* The card itself see-through (SEE), its tag under it solid. A row carried as itself is whole, lifted off the page
           a little turned and a touch larger, held where it was taken (the owner, 19 Dec: "i hate that the item loses
           opacity"). */}
       {row ? (
-        <motion.div data-card-face="" style={{ rotate: turn, scale: rise, transformOrigin: `${GRIP_IN}px 50%` }}><RowFace row={row} width={width} /></motion.div>
+        <div data-card-face="" style={{ rotate: '1.2deg', scale: 1.02, transformOrigin: `${GRIP_IN}px 50%` }}><RowFace row={row} width={width} /></div>
       ) : (
         <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
           {icon}
@@ -1274,17 +1246,14 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
           {marks}
         </div>
       )}
-      {/* What letting go does, in full ink at the controls' size (never small grey words: it is what the drop will do).
-          Beside the row carried as itself, level with it, as wide a row as the place it goes to, so the words never
-          widen it and the window keeps both (split-drop.tsx `handX` reads them together); under a small card, clear of
-          the count several carried hang there (Pile), where a board's narrow lists keep it. A refusal's sentence wraps. */}
-      <span className={cn('pointer-events-none grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-control text-foreground', !row && 'absolute top-full left-2 mt-3.5')}>
+      {/* Under the card, clear of the count several carried hang there (Pile): a refusal's sentence wraps on it. */}
+      <span className="pointer-events-none absolute top-full left-2 mt-3.5 grid w-max max-w-[min(18rem,calc(100vw-2rem))] text-xs text-muted-foreground">
         <AnimatePresence initial={false} mode="popLayout">
           {words && (
             <motion.span key={said} data-drag-label="" data-refused={refused ? '' : undefined}
-              className={cn('col-start-1 row-start-1 flex min-w-0 gap-2 bg-popover px-2.5 py-1.5 font-medium shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused ? 'items-start rounded-lg' : 'items-center whitespace-nowrap rounded-full')}
+              className={cn('col-start-1 row-start-1 flex min-w-0 gap-1.5 bg-popover px-2 py-1 shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused ? 'items-start rounded-lg text-foreground' : 'items-center whitespace-nowrap rounded-full')}
               initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
-              <span className={cn('size-2 rounded-full shrink-0', refused && 'mt-[0.4em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
+              <span className={cn('size-1.5 rounded-full shrink-0', refused && 'mt-[0.45em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
               <span className={cn(!refused && 'min-w-0 truncate')}>{words}</span>
             </motion.span>
           )}
@@ -1350,7 +1319,7 @@ export function CarriedSelf({ self, x, y, at, words, refused = false }: { self: 
       </div>
       {words && (
         <CardAt x={x} y={y}>
-          <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} className={cn(CARD, 'flex max-w-[min(26rem,calc(100vw-18rem))] items-center gap-2 px-2.5 py-1.5 font-medium', !refused && 'whitespace-nowrap')}
+          <motion.span key={words} data-drag-label="" data-refused={refused ? '' : undefined} className={cn(CARD, 'flex max-w-[min(26rem,calc(100vw-18rem))] items-center gap-1.5 px-2.5 py-1 text-xs', refused ? 'text-foreground' : 'whitespace-nowrap text-muted-foreground')}
             initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={calm ? { duration: 0 } : springs.fast}>
             <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />
             <span className="min-w-0">{words}</span>

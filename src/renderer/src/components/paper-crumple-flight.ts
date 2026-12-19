@@ -105,29 +105,6 @@ export async function sheetOver(box: Box, png: Uint8Array, lay: (fade?: boolean)
   }
 }
 
-/** The near `share` of a picture, its far end faded into `ground` over `fade` CSS pixels, upside down as WebGL reads it. */
-async function cutPicture(whole: ImageBitmap, share: number, cut: { width: number; ground: string; fade: number }): Promise<ImageBitmap> {
-  const across = Math.max(1, Math.round(whole.width * share))
-  const canvas = new OffscreenCanvas(across, whole.height)
-  const pen = canvas.getContext('2d')!
-  pen.drawImage(whole, 0, 0)
-  whole.close()
-  // The fade: the ground laid over the far end, see-through at its start and solid at the very end.
-  const fade = Math.min(across, (cut.fade * across) / cut.width)
-  const ground = new OffscreenCanvas(Math.max(1, Math.ceil(fade)), whole.height)
-  const brush = ground.getContext('2d')!
-  brush.fillStyle = cut.ground
-  brush.fillRect(0, 0, ground.width, ground.height)
-  brush.globalCompositeOperation = 'destination-in'
-  const ramp = brush.createLinearGradient(0, 0, ground.width, 0)
-  ramp.addColorStop(0, 'rgba(0, 0, 0, 0)')
-  ramp.addColorStop(1, 'rgba(0, 0, 0, 1)')
-  brush.fillStyle = ramp
-  brush.fillRect(0, 0, ground.width, ground.height)
-  pen.drawImage(ground, across - ground.width, 0)
-  return createImageBitmap(canvas, { imageOrientation: 'flipY' })
-}
-
 /**
  * The row in hand, as paper (split-drop.tsx): its picture on the one stage, flat and out of sight until the hand nears
  * the Bin. `at` folds it as far as the hand is near (0 flat and hidden, the copy in the hand showing; above 0 the paper
@@ -136,20 +113,14 @@ async function cutPicture(whole: ImageBitmap, share: number, cut: { width: numbe
  * Null when the stage is busy (a row's paper still flying from a ⌫): the copy is carried as it is.
  */
 export type Held = { /** `ball`: how wide it is balled up all the way, whatever `width` it is flat. */ at: (fold: number, cx: number, cy: number, width: number, see: number, ball?: number) => void; fall: (x: number, y: number, ms: number, done: () => void) => void; clear: () => void; folded: () => number }
-/**
- * `cut`: the paper is only the row's near end, this wide, its far end fading into `ground` over `fade` (as the row in the
- * hand is drawn there, carry.tsx RowFace), so the paper is the very picture in the hand.
- */
-export async function heldSheet(box: Box, png: Uint8Array, cut?: { width: number; ground: string; fade: number }): Promise<Held | null> {
-  const wide = Math.min(box.width, cut?.width ?? box.width)
+export async function heldSheet(box: Box, png: Uint8Array): Promise<Held | null> {
   // Laid in the middle of a carry, so only when it takes a frame: not yet made ready while the app was idle, laying it
   // would build its folds and compile its shaders with the hand held still, and the row is carried as itself.
-  if (stageBusy() || !stageReady(wide, wide * nearest(box.height / wide))) return null
-  const blob = new Blob([new Uint8Array(png)], { type: 'image/png' })
-  const image = wide < box.width && cut ? await cutPicture(await createImageBitmap(blob), wide / box.width, cut) : await createImageBitmap(blob, { imageOrientation: 'flipY' })
+  if (stageBusy() || !stageReady(box.width, box.width * nearest(box.height / box.width))) return null
+  const image = await createImageBitmap(new Blob([new Uint8Array(png)], { type: 'image/png' }), { imageOrientation: 'flipY' })
   if (stageBusy()) return (image.close(), null)
-  const tall = wide * nearest(box.height / wide)
-  const sheet = stageSheet(image, wide, tall, box.left + wide / 2, box.top + box.height / 2, paperBack(), () => {})
+  const tall = box.width * nearest(box.height / box.width)
+  const sheet = stageSheet(image, box.width, tall, box.left + box.width / 2, box.top + box.height / 2, paperBack(), () => {})
   // Out of sight until it folds, and over the carry's own layer (z 80) and the Bin's well, so nothing cuts it.
   Object.assign(sheet.canvas.style, { visibility: 'hidden', zIndex: '82' })
   let [fold, gone, falling] = [0, false, false]

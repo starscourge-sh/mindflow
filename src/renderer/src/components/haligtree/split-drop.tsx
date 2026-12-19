@@ -18,7 +18,7 @@ import { refuse } from './ui'
 import { moveToBin } from '@/lib/to-bin'
 import { goneAtOnce } from '@/lib/fly-home'
 import { EXITS, toWriting } from '@/lib/capture-links'
-import { CarriedCard, FADE_PX, GRIP_IN, groundOf, swallowClick, swallowRelease, titleOf } from './carry'
+import { CarriedCard, GRIP_IN, swallowClick, swallowRelease, titleOf } from './carry'
 import type { Held } from '@/components/paper-crumple-flight'
 import { SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
@@ -255,8 +255,6 @@ const EDGE_SEEN = 0.88
 const SHADOW = 90
 const SHADOW_SEEN = 0.55
 const STAND_DOWN = { duration: 0.22, ease: EASE }
-/** After the Bin's wiggle, it and its haze settle out this slowly: seen going, never simply gone. */
-const SETTLE = { duration: 0.5, ease: [0.4, 0, 0.6, 1] as const }
 /** The Bin, as the sidebar's foot draws it (places.tsx). Asked for as it is drawn, never as this file loads: the two files reach each other. */
 const binPlace = (): (typeof SECTIONS)[number] => SECTIONS.find((one) => one.id === 'discarded')!
 
@@ -441,9 +439,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   // and its own list's over the list, gliding from one to the other (the owner, 19 Dec: "please, i have complained about
   // this before, the width of the item needs to correspond to where its about to be dropped").
   const faceW = useMotionValue(0)
-  // Lifted and a little turned as picked up, lying flat by the Bin's ring: drawn in as the hand nears, so it crosses the
-  // ring lying as its paper lies, and the paper takes over with nothing turning.
-  const tilt = useTransform(near, (n) => 1 - n)
   const cardSeen = useTransform(() => cardShow.get() * (1 - drawnBall.get()) * (1 - cardIn.get()))
   const ballSeen = useTransform(() => drawnBall.get() * (1 - ballIn.get()))
   const ballScale = useTransform(() => (0.3 + 0.7 * drawnBall.get()) * (1 - 0.45 * ballIn.get()))
@@ -515,34 +510,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let rowW = 0
     let wantW = 0
     let sideBox: DOMRect | null = null
-    /** The sidebar, while it shows as a column (not folded to its icons). */
-    const sideNow = (): DOMRect | null => {
-      const one = document.querySelector<HTMLElement>('aside')
-      return one && one.offsetWidth > 64 ? one.getBoundingClientRect() : null
-    }
-    /** How wide a row `wide` across is drawn over the sidebar's rows: the width it is in the Bin's ring, and its paper's. */
-    const sideWidth = (wide: number, side: DOMRect): number => Math.round(Math.min(wide, side.width - 16))
-    /**
-     * The row in the hand as wide as a row where the hand is, and standing where that row starts: a place in the sidebar
-     * (its own left edge and width), the sidebar's rows, or its own list (on the hand). Over the sidebar it never hangs
-     * over the list beside it, whichever side of the sidebar the hand is on (the owner, 19 Dec: "the width of the item
-     * needs to correspond to where its about to be dropped"). Balled up in the Bin's ring, and while it opens out again,
-     * it keeps the ring's width, the width its paper was taken at, so the paper opens out into exactly the row in the
-     * hand; then it glides to the place under the hand. Returns where its near end stands, or null: on the hand.
-     */
-    const fitFace = (px: number, queue: HTMLElement | null): number | null => {
-      if (!rowW) return null
+    /** The row in the hand as wide as a row where the hand is: a place in the sidebar, the sidebar, or its own list. */
+    const fitFace = (px: number, queue: HTMLElement | null): void => {
+      if (!rowW) return
       const overSide = !!sideBox && px >= sideBox.left && px <= sideBox.right
-      const folded = !!sideBox && (inRing || crumple.get() > 0)
-      const lit = overSide && !folded && queue && queue.dataset.binDrop === undefined ? queue.getBoundingClientRect() : null
-      const place = lit && lit.left >= sideBox!.left && lit.right <= sideBox!.right ? lit : null
-      const want = folded ? sideWidth(rowW, sideBox!) : overSide ? Math.round(Math.min(rowW, place?.width ?? Infinity, sideBox!.width - 16)) : rowW
-      if (Math.abs(want - wantW) >= 1) {
-        wantW = want
-        if (quiet) faceW.jump(want)
-        else animate(faceW, want, { duration: 0.2, ease: EASE })
-      }
-      return folded || overSide ? (place ? place.left : sideBox!.left + 8) : null
+      const place = overSide && queue && queue.dataset.binDrop === undefined ? queue.getBoundingClientRect().width : Infinity
+      const want = Math.round(overSide ? Math.min(rowW, place, sideBox!.width - 16) : rowW)
+      if (Math.abs(want - wantW) < 1) return
+      wantW = want
+      if (quiet) faceW.jump(want)
+      else animate(faceW, want, { duration: 0.2, ease: EASE })
     }
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
@@ -562,8 +539,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const el = document.querySelector<HTMLElement>('[data-split-card]')
       const folded = el && carryOn ? crumple.get() : 0
       if (!el || folded <= 0) return void (paper.at(0, 0, 0, 0, 1), cardShow.set(1))
-      // As wide as the row in the hand is drawn (its words beside it are not the row).
-      const w = faceW.get() || el.offsetWidth
+      const w = el.offsetWidth
       // Flat, it lies where the card is (its near end on the hand, its middle half a row along); balled up, on the hand.
       const flat = { x: card.x.get() + w / 2, y: card.y.get() }
       // Never see-through: the row in hand is whole at every step (the owner, 19 Dec: "i hate that the item loses opacity").
@@ -592,15 +568,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (box.width < 40 || box.height < 12 || box.bottom < 0 || box.top > window.innerHeight) return
       const ask = (shot = carryNo)
       pending = true
-      // Cut to the width the row is drawn in the Bin's ring (the sidebar's rows), from its near end, as the row in the hand
-      // is cut there, and on the row's own ground: the paper is then the very row in the hand, and it balls up from it and
-      // opens out into it with nothing changing at the swap. Taken whole, a row the Inbox's width was squeezed into the
-      // sidebar's: a strip a quarter of the row's height, which the row jumped to as it crossed the ring and back from as
-      // it left (the owner, 19 Dec: "going from cumbled back to item is glitchy").
-      const side = sideNow()
-      const cut = { width: side ? sideWidth(Math.min(box.width, window.innerWidth - 32), side) : box.width, ground: groundOf(row), fade: FADE_PX }
       void Promise.all([window.api.pictureOfRect({ x: box.left, y: box.top, width: box.width, height: box.height }), import('@/components/paper-crumple-flight')])
-        .then(([png, made]) => (png && shot === ask ? made.heldSheet({ left: box.left, top: box.top, width: box.width, height: box.height }, png, cut) : null))
+        .then(([png, made]) => (png && shot === ask ? made.heldSheet({ left: box.left, top: box.top, width: box.width, height: box.height }, png) : null))
         .then((held) => {
           if (!held) return
           if (shot !== ask || paper) return held.clear()
@@ -701,7 +670,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       ring.set(inside ? 1 : 0)
       excite.set(inside ? Math.max(0, Math.min(1, 1 - off / (edge - 4))) : 0)
     }
-    /** While a sidebar place has the hand, the orbit stands down to its shadow; it grows back as the hand leaves it. */
+    /** While a sidebar place has the hand inside the ring, the orbit stands down to its shadow; it grows back as the hand leaves it. */
     const standFor = (lit: HTMLElement | null): void => {
       const stand = !!orbit && !!lit && lit.dataset.binDrop === undefined && orbit.aside.contains(lit)
       if (stand === standingDown) return
@@ -730,9 +699,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Taken back from the orbit (Esc): the ball is the row again on its way home, and the orbit goes as it leaves.
       closeOrbit()
       const how = { duration: GLIDE_MS / 1000, ease: [0.22, 1, 0.36, 1] as const }
-      // Balled up in the ring, it opens out again on its way home: never a ball sent back to the list. Flat, it widens back
-      // to its own row's width on the way; balled up, it keeps the width its paper opens out into (`fitFace`).
-      const run = [animate(card.x, at.left, how), animate(card.y, at.top + at.height / 2, how), animate(crumple, 0, CRUMPLE), ...(rowW && !crumple.get() ? [animate(faceW, rowW, how)] : [])]
+      // Balled up in the ring, it opens out again on its way home: never a ball sent back to the list.
+      const run = [animate(card.x, at.left, how), animate(card.y, at.top + at.height / 2, how), animate(crumple, 0, CRUMPLE)]
       backing = { stop: () => run.forEach((one) => one.stop()) }
       void run[1].then(() => {
         if (!backing) return
@@ -744,17 +712,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const aimCard = (toX: number, toY: number, px: number, py: number, atOnce = false): void => {
       const next = { x: toX - px, y: toY - py }
       // A change of course is one that neither keeps its place by the hand nor its place on the page (a tab row's card
-      // riding under the row while the hand moves along it, the row in hand kept to the sidebar's rows while the hand
-      // moves across them): only then does it ride there. Read for each way apart, so a card kept to a column across and
-      // on the hand up and down rides only across, and never trails the hand up and down.
-      const turnX = Math.abs(next.x - rel.x) > 2 && Math.abs(toX - aim.x) > 2
-      const turnY = Math.abs(next.y - rel.y) > 2 && Math.abs(toY - aim.y) > 2
+      // riding under the row while the hand moves along it): only then does it ride there.
+      const turned = Math.hypot(next.x - rel.x, next.y - rel.y) > 2 && Math.hypot(toX - aim.x, toY - aim.y) > 2
       if (atOnce || quiet) ride = null
       // From where it is drawn now, at the speed it has: caught half way, it turns round without a stop.
-      else if (turnX || turnY) {
-        const was = ride ?? { x: 0, y: 0, vx: 0, vy: 0, at: performance.now() }
-        ride = { x: turnX ? card.x.get() - toX : was.x, y: turnY ? card.y.get() - toY : was.y, vx: was.vx, vy: was.vy, at: was.at }
-      }
+      else if (turned) ride = { x: card.x.get() - toX, y: card.y.get() - toY, vx: ride?.vx ?? 0, vy: ride?.vy ?? 0, at: ride?.at ?? performance.now() }
       rel = next
       aim = { x: toX, y: toY }
       if (frame) cancelAnimationFrame(frame)
@@ -1157,20 +1119,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         inRing = inside
         if (inside) crumpleSound(CRUMPLE.duration)
         if (quiet) crumple.jump(inside ? 1 : 0)
-        else {
-          const run = animate(crumple, inside ? 1 : 0, CRUMPLE)
-          // Opened out, the row takes the width and place of where the hand is now (`fitFace` kept the ring's until then).
-          if (!inside) void run.then(() => void (active && !inRing && crumple.get() === 0 && follow(hand.x, hand.y)))
-        }
+        else animate(crumple, inside ? 1 : 0, CRUMPLE)
       }
-      // Any place in the sidebar that has the hand stands the orbit down to its shadow round the Bin, inside the ring or
-      // short of it: the hand over Writing a little above the ring lit Writing while the Bin's haze still glowed red across
-      // the sidebar's foot, two places on offer at once (the owner, 19 Dec: "a folder should win, and if a folder looks
-      // like its about to accept it ... the bin atmosphere lessens dramatically"). The shadow is only as strong as the
-      // hand is near (`glow`), so far up it is not there at all.
-      standFor(queue && orbit ? queue : null)
-      const kept = fitFace(px, queue)
-      aimCard(kept ?? toX, toY, px, py)
+      // Only a place that has it inside the ring stands the orbit down: lit anywhere else in the sidebar, far from the Bin,
+      // it stood down too, and came up as a 45px shadow at the foot (keep-walk, 19 Dec).
+      standFor(queue && orbit && inRingAt(px, py) ? queue : null)
+      fitFace(px, queue)
+      aimCard(toX, toY, px, py)
       const take = target || queue ? null : takeAt(px, py)
       if (take !== taking) {
         letTake()
@@ -1191,14 +1146,11 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       }
     }
     /**
-     * Let go in the orbit: the ball drops into the Bin in one arc (FALL_MS) and is gone, and as it lands the Bin wiggles
-     * once on its base to say it took it (the owner, 19 Dec: "the bin icon is still not confirming the deletion. maybe make
-     * it wiggle"). The Bin and its haze stay for all of it, quietening (the ring's edge and the lively motes go as the hand
-     * lets go), and only then settle out together over SETTLE, after which the foot is as it was. They went with the
-     * carry, the haze as the ball left the hand and the Bin straight after its wiggle (the owner, 19 Dec: "the bin
-     * disappears too quickly are drop"). A press cuts it short (onDown). `shut` is told as the ball lands (or at once,
-     * with nothing to show): the Bin's sound and the notice wait for it (lib/to-bin.ts), so the thing is seen going in,
-     * then said.
+     * Let go in the orbit: the ball drops into the Bin in one arc (FALL_MS) and is gone, the haze goes with the carry,
+     * and as it lands the Bin wiggles once on its base to say it took it (the owner, 19 Dec: "the bin icon is still not
+     * confirming the deletion. maybe make it wiggle"); then the Bin goes back into the foot. A press cuts it short
+     * (onDown). `shut` is told as the ball lands (or at once, with nothing to show): the Bin's sound and the notice wait
+     * for it (lib/to-bin.ts), so the thing is seen going in, then said.
      */
     const dropIn = (shut: () => void): void => {
       const to = orbit
@@ -1219,8 +1171,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.splitDrag
       delete document.documentElement.dataset.splitPin
       delete document.documentElement.dataset.binOwns
-      // Nothing is carried any more: the ring's edge and the lively motes go (BinOrbit's own 160ms); the Bin and its haze
-      // stay to take it.
+      // Nothing is carried any more: the haze and the ring fade (BinOrbit's own 160ms); the Bin stays to take it.
+      glow.set(0)
       ring.set(0)
       excite.set(0)
       const fall = { duration: FALL_MS / 1000, ease: [0.11, 0, 0.5, 0] as const }
@@ -1233,18 +1185,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       void run[2].then(() => {
         if (!backing) return
         land()
-        // In: the Bin wiggles once, then it and its haze settle out together, and the foot is as it stands.
+        // In: the Bin wiggles once, then goes back into the foot as it stands.
         const shake = animate(wig, WIGGLE_DEG, WIGGLE)
         run.push(shake)
         void shake.then(() => {
           if (!backing) return
-          const out = [animate(near, 0, SETTLE), animate(glow, 0, SETTLE)]
-          run.push(...out)
-          void out[0].then(() => {
-            if (!backing) return
-            backing = null
-            reset()
-          })
+          backing = null
+          reset()
         })
       })
     }
@@ -1288,7 +1235,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setZones(shown)
       // The row itself in the hand, an empty slot in its list (once its picture for the paper is taken).
       taken = rowOfSource(down.source)
-      sideBox = taken ? sideNow() : null
+      const sidebar = taken ? document.querySelector('aside') : null
+      sideBox = sidebar && sidebar.offsetWidth > 64 ? sidebar.getBoundingClientRect() : null
       rowW = wantW = taken ? Math.min(taken.getBoundingClientRect().width, window.innerWidth - 32) : 0
       faceW.jump(rowW)
       setRowFace(taken)
@@ -1410,10 +1358,6 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         const back = !elsewhere && !overSide && !out && !otherPane && !overCard && (inList || inRows || onPlace || !box || (!nearEdge && px > box.left && px < box.right) || px < box.left || px > box.right)
         // Carried by nothing else (`solo`): back over the list, only the places go; the card stays in the hand, and the
         // split's cards are asked for again at the next edge.
-        // Balled up in the Bin's ring, or still opening out from it, the split keeps the row until its paper is flat: the
-        // list's own drag takes it from there, at the next move. Handed over at once, the ball turned into the list's own
-        // picture in one frame as the hand left the ring for the list beside it.
-        if (active && back && !down.source.solo && (inRing || crumple.get() > 0)) return follow(event.clientX, event.clientY)
         if (active && back && !down.source.solo) return (hide(), onHand())
         if (active && back && (shown.length || over)) {
           down.cardsAsked = false
@@ -1695,7 +1639,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           {/* As the drawn ball, it shrinks into the ball at the point it was taken by. */}
           <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTurn, transformOrigin: `${GRIP_IN}px 50%`, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardSeen }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
-            <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} width={faceW} tilt={tilt} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+            <CarriedCard attrs={{ 'data-split-card': '' }} row={rowFace} width={faceW} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
           {/* The row balled up with no paper of its own: its middle on the hand, anywhere in the ring. */}
           <motion.div data-paper-ball="" aria-hidden className="absolute top-0 left-0 -mt-[28px] -ml-[28px] h-[56px] w-[56px]" style={{ x, y, scale: ballScale, rotate: ballTurn, opacity: ballSeen }}>
