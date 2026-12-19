@@ -44,7 +44,7 @@ export function WordNetSheet(): React.JSX.Element | null {
     return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('pointerdown', away, true))
   }, [word])
   if (!word) return null
-  // The term's first line is its name, and its meaning the words under it (kept things, 19 Dec).
+  // The term's first line is its name, and its meaning its "Meaning or answer" (the owner, 19 Dec).
   const save = (sense: Sense): void => {
     const gloss = sense.gloss
     void window.api.captures.create({

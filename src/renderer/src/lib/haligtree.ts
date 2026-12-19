@@ -47,9 +47,9 @@ export type BinPeek = { type: string; id: string; title: string; kind: string; b
 export type ItemBase = {
   id: string
   kind: string
-  /** A term: 'asked' until its meaning is written under it, 'answered' after (book-words.ts LOOKUP); null otherwise. */
+  /** A term: 'asked' until its "Meaning or answer" is written, 'answered' after (book-words.ts LOOKUP); null otherwise. */
   lookup?: 'asked' | 'answered' | null
-  /** A term's meaning: its words under its first line (book-words.ts MEANING); null for other kinds. */
+  /** A term's meaning: its "Meaning or answer" property (book-words.ts MEANING); null for other kinds. */
   meaning?: string | null
   title: string
   /** Still called the “Untitled” it began with: its first line, for lists to show in muted ink instead. */

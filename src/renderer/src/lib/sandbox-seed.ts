@@ -227,6 +227,12 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   /** A note with the paragraphs that open with one of `starts` in the reader's hand. */
   const writeHand = (id: string, markdown: string, starts: string[]): Promise<unknown> => window.api.captures.save(id, { body: inHand(doc(markdown), starts), fetched: true })
   const field = (id: string, key: string, value: unknown): Promise<unknown> => call('notes:fields:set', 'captures', id, key, value)
+  /** A link's page, kept as its properties (main/link-facts.ts): its address, the page's name, and its card. Its words stay its own. */
+  const linkTo = async (id: string, page: { url: string; title: string; description: string; image?: string }): Promise<void> => {
+    await field(id, 'url', page.url)
+    await field(id, 'title', page.title)
+    await field(id, '_card', { description: page.description, ...(page.image ? { image: page.image } : {}) })
+  }
 
   // A page of a commonplace book, as the owner's references keep one (15 Dec, the Hobonichi and Traveler's Notebook pages):
   // the lines copied word for word, where they came from in the margin column (extensions/margin-notes.ts, medium and year
@@ -354,8 +360,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // --- kept things, made first so the notes can link to them --------------------------
   // A word kept: a new card, waiting in Review now.
   const petrichorCapture = await capture({ kind: 'word' }, at(-2, '07:40'))
-  // A term's meaning is its words under it (kept things, 19 Dec), never a property.
-  await write(petrichorCapture, 'Petrichor: the smell of rain on dry earth.\n\nThe smell of rain on dry earth, from the Greek for stone and the fluid in the veins of the gods.')
+  await write(petrichorCapture, 'Petrichor: the smell of rain on dry earth.')
+  await field(petrichorCapture, 'definition', 'The smell of rain on dry earth, from the Greek for stone and the fluid in the veins of the gods.')
   const petrichor = await call<string>('promote', petrichorCapture)
   gems++
 
@@ -819,17 +825,9 @@ A Royale with Cheese, four times, in dollars. Still cheaper than the cinema.
 Never interrupt your enemy when he is making a mistake.
 `)
 
+  await linkTo(blueDot, { url: 'https://en.wikipedia.org/wiki/Pale_Blue_Dot', title: 'Pale Blue Dot', image: dot,
+    description: 'Earth, photographed by Voyager 1 on 14 February 1990 from about 6 billion kilometres away: less than a pixel, in a ray of sunlight.' })
   await writeHand(blueDot, `
-Pale Blue Dot, Voyager 1, 1990
-
-\`\`\`cardlink
-url: https://en.wikipedia.org/wiki/Pale_Blue_Dot
-title: "Pale Blue Dot"
-description: "Earth, photographed by Voyager 1 on 14 February 1990 from about 6 billion kilometres away: less than a pixel, in a ray of sunlight."
-host: en.wikipedia.org
-image: ${dot}
-\`\`\`
-
 Sagan's point about this picture, in two words: be kind. Everyone who ever lived, on less than a pixel.
 `, ["Sagan's point"])
 
@@ -838,6 +836,7 @@ Apophenia: seeing patterns in noise.
 
 Heard it on a podcast about conspiracy theories, then saw a face in my toast the next morning.
 `)
+  await field(apophenia, 'definition', 'Seeing meaningful patterns in random things.')
   await field(apophenia, 'example', 'Faces in clouds; a model that finds a cat in static.')
 
   // Its book and edition stand in the margin on their own (a quote's source, page-looks.tsx); under the lines, the reader's
@@ -1989,8 +1988,8 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
   // Three words, two kept as cards and one left in the Inbox to try P on.
   const word = async (text: string, definition: string, example: string, when: string, keep: boolean): Promise<string | null> => {
     const id = await capture({ kind: 'word' }, when)
-    // Its meaning under it, in its words, as every term's is.
-    await write(id, `${text}\n\n${definition}`)
+    await write(id, text)
+    await field(id, 'definition', definition)
     await field(id, 'example', example)
     if (!keep) return null
     gems++
@@ -2004,17 +2003,9 @@ Michelangelo's answer to Pope Julius II, who kept asking when the Sistine ceilin
 
   // A museum's open-access page, kept as a link card.
   const metLink = await capture({ kind: 'link', title: 'Studies for the Libyan Sibyl, The Met' }, at(-6, '20:40'))
+  await linkTo(metLink, { url: 'https://www.metmuseum.org/art/collection/search/337497', title: 'Michelangelo, Studies for the Libyan Sibyl',
+    image: sibylStudyPic, description: 'Red chalk studies for a figure on the Sistine ceiling, about 1510 to 1511. Open Access: free to download and use.' })
   await write(metLink, `
-Studies for the Libyan Sibyl, The Met
-
-\`\`\`cardlink
-url: https://www.metmuseum.org/art/collection/search/337497
-title: "Michelangelo, Studies for the Libyan Sibyl"
-description: "Red chalk studies for a figure on the Sistine ceiling, about 1510 to 1511. Open Access: free to download and use."
-host: www.metmuseum.org
-image: ${sibylStudyPic}
-\`\`\`
-
 Hundreds of thousands of public-domain artworks are free to download from museums now: the Met, the National Gallery of Art, the Rijksmuseum. #renaissance
 `)
 
@@ -2284,33 +2275,15 @@ Later: ${link(florence, 'How Florence learned perspective')}`)
   const yoda = await capture({ kind: 'quote', attribution: bookLine.who, medium: bookLine.where }, at(-6, '21:30'))
   await write(yoda, `${starter('quote')}\n\nA quote keeps who said it and where. A year from today it can come back to you as a postcard.`)
   const duneLink = await capture({ kind: 'link', title: 'Dune (novel)' }, at(-9, '19:10'))
-  await write(duneLink, `
-Dune (novel)
-
-\`\`\`cardlink
-url: ${starter('link')}
-title: "Dune (novel)"
-description: "Frank Herbert's 1965 novel of the desert planet Arrakis."
-host: en.wikipedia.org
-image: ${await picture(dunesUrl)}
-\`\`\`
-`)
+  await linkTo(duneLink, { url: starter('link'), title: 'Dune (novel)', description: "Frank Herbert's 1965 novel of the desert planet Arrakis.", image: await picture(dunesUrl) })
   await task(starter('todo'))
   const frodoThought = await capture({}, at(-4, '23:10'))
   await write(frodoThought, EXAMPLES.note)
   const anagnorisis = await capture({ kind: 'word' }, at(-8, '07:55'))
-  await write(anagnorisis, `Anagnorisis: the moment a character sees the truth of their situation.\n\nThe moment in a story when a character sees the truth, from the Greek for recognition.`)
+  await write(anagnorisis, `Anagnorisis: the moment a character sees the truth of their situation.`)
+  await field(anagnorisis, 'definition', 'The moment in a story when a character sees the truth, from the Greek for recognition.')
   const rosettaLink = await capture({ kind: 'link', title: 'Rosetta Stone' }, at(-27, '20:05'))
-  await write(rosettaLink, `
-Rosetta Stone
-
-\`\`\`cardlink
-url: ${EXAMPLES.link}
-title: "Rosetta Stone"
-description: "One decree from 196 BC in hieroglyphs, Demotic and Greek: the key to reading hieroglyphs."
-host: en.wikipedia.org
-\`\`\`
-`)
+  await linkTo(rosettaLink, { url: EXAMPLES.link, title: 'Rosetta Stone', description: 'One decree from 196 BC in hieroglyphs, Demotic and Greek: the key to reading hieroglyphs.' })
   await task(EXAMPLES.todo)
   // The welcome's story, the one it told (welcome-stories.ts): the thought caught on a walk, the page it became, and the task and the two gems picked out of it.
   const told = flowWords()

@@ -316,7 +316,7 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
   // A note picked to be a task is made one, as "Make it a task" makes it, with its notice and Undo: a task is kept in
   // Tasks, never left in the Inbox as a note of the task kind (the owner, 19 Dec: "not even sure why i tasks in inbox").
   if (kind === 'todo' && table === 'captures') return void (await makeTask({ capture: id }))
-  const was = await call<{ kind: string; fields: string | null } | null>('notes:kind', table, id, kind)
+  const was = await call<{ kind: string; fields: string | null; body?: string | null } | null>('notes:kind', table, id, kind)
   if (!was) return refuse('That note no longer exists, so its kind was not changed')
   chime('retag')
   const undo = (): void => void call('notes:kind:undo', table, id, was)
@@ -331,15 +331,14 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
  * is picked in its details' Kind (the owner, 19 Dec: a kind picker beside a submenu of what it becomes were two places).
  */
 export const kindLines = (table: NoteTable, id: string, kind: string): { label: string; hint: string; run: () => void }[] =>
-  ([['note', 'Your own words'], ['quote', 'Someone’s words, kept exact'], ['word', 'Its first line the term, its words the meaning'],
+  ([['note', 'Your own words'], ['quote', 'Someone’s words, kept exact'], ['word', 'Its first line the term, its meaning in Properties'],
     // A question is a note too (kept things, 19 Dec): only its kind changes, and it stays where it is.
     ...(table === 'captures' ? [['question', 'Its first line asks; the notes it links to are its clues']] as const : [])] as const)
     .filter(([one]) => one !== kind).map(([one, hint]) => ({ label: `Make it a ${kindOf(one).label.toLowerCase()}`, hint, run: () => void changeKind(table, id, kind, one) }))
 
 /**
- * A term's meaning written under it, in its words (kept things, 19 Dec: "a 'term' is a note where the header/first line
- * is the term and the content is the meaning"), never a property: the dictionary's offer taken, or a meaning asked for.
- * Only where it has none yet. `said`: its notice, with Undo; left out, quietly undoable; null, written with a note just
+ * A term's meaning written in its "Meaning or answer" property, where a kind's facts live, never into its words, which
+ * are the person's own (the owner, 19 Dec): the dictionary's offer taken, or a meaning asked for. Only where it has none yet. `said`: its notice, with Undo; left out, quietly undoable; null, written with a note just
  * made, whose own Undo takes it all. False when nothing was written.
  */
 export async function writeMeaning(id: string, meaning: string, said?: string | null): Promise<boolean> {

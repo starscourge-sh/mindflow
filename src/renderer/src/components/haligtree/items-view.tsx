@@ -1978,7 +1978,7 @@ export function useItemDisplay(name: string, every: KeptNote[], withGroups = fal
   const rated = all.some((one) => propOf(one).rating)
   if (statuses.length) facets.push({ key: 'status', label: 'Status', options: statuses.map((id) => ({ id, label: id })), test: (one, status) => propOf(one).status === status })
   if (rated) facets.push({ key: 'rating', label: 'Rating', options: [5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: '★'.repeat(n) })), test: (one, n) => propOf(one).rating === Number(n) })
-  // A term's meaning written under it or not yet, as Writing's own Term filter has it (captures-view.tsx): what the
+  // A term's "Meaning or answer" written or not yet, as Writing's own Term filter has it (captures-view.tsx): what the
   // Words page showed as asked and answered (the owner, 19 Dec: Words became Gems' Terms).
   if (all.some((one) => one.lookup)) facets.push({ key: 'lookup', label: 'Meaning', options: [{ id: 'asked', label: 'No meaning yet' }, { id: 'answered', label: 'Written' }], test: (one, state) => one.lookup === state })
   const ownOrder = (a: KeptNote, b: KeptNote): number => own.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt)

@@ -25,7 +25,7 @@ test('a book exports as folders, with gems, a deck, highlights and a readme', ()
   add.run('page', 'On colour', 'See [[id:cap]] and ASSET/pic.png', 'note', 'filed', 0, '2026-11-02', null, null, null, 'seen', null, null)
   // A line lifted out of the loose note, kept to remember: a passage. And a quote marked in a folder, and another of the same name.
   add.run('gem', 'A kept line', 'The line itself.', 'passage', 'filed', 0, '2026-11-03', null, null, null, null, '2026-11-03', 'cap')
-  add.run('quote', 'Stay hungry', 'Stay hungry.', 'quote', 'filed', 0, '2026-11-05', 'Steve Jobs', null, null, 'seen', '2026-11-05', null)
+  add.run('quote', 'Stay hungry', 'Stay hungry.', 'quote', 'filed', 0, '2026-11-05', 'Steve Jobs', null, '{"location":"p. 42","_kept":{"old":1}}', 'seen', '2026-11-05', null)
   add.run('quote2', 'Stay hungry', 'Stay hungry, again.', 'quote', 'filed', 0, '2026-11-06', null, null, null, 'seen', '2026-11-06', null)
   db.prepare('insert into nuggets values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('card', 'card', '', 'A small room.', 'What is a cell?', 'card', 0, '2026-11-04', null, null, null, 'biology', null, null, null)
   db.prepare('insert into pdf_highlights values (?, ?, ?, ?, ?, ?)').run('h1', 'books/colour.pdf', 12, 'Colour is a sensation.', 'Mine.', 'gem')
@@ -36,6 +36,9 @@ test('a book exports as folders, with gems, a deck, highlights and a readme', ()
   const quote = files.get('Gems/Quotes/Films/Seen/Stay hungry.md') ?? ''
   // A gem's first lines say it is one, its kind and its folder, so bringing the export back puts it in its place, marked.
   assert.match(quote, /^---\ngem: true\nkind: "quote"\nfolder: "Films\/Seen"\n/)
+  // Its properties are its frontmatter too (a kind's facts live there: the owner, 19 Dec); the app's own keeping is not.
+  assert.match(quote, /^---\n[\s\S]*\nlocation: "p\. 42"\n[\s\S]*---\n/)
+  assert.doesNotMatch(quote, /_kept/)
   assert.ok(files.has('Gems/Quotes/Films/Seen/Stay hungry 2.md'), 'two gems of one name in one folder are two files')
   assert.ok(![...files.keys()].some((path) => path.startsWith('Writing/') && path.includes('Stay hungry')), 'a gem is written once, under Gems')
   const deck = files.get('Decks/biology.md') ?? ''

@@ -200,24 +200,17 @@ try {
   await shot('6-question')
 
   // 7. A word saved without its meaning (the owner, 19 Dec: "why is there no way to retroactively retrieve the
-  // definition?"; and later "a 'term' is a note where the header/first line is the term and the content is the
-  // meaning"): under the term, where its meaning will go, the dictionary's is offered, faint and labelled, and “Use it”
-  // writes it there as the note's own words; ⌘Z takes it out again. Its × puts another word's offer away for good:
-  // gone after opening it again. There is no "Meaning or answer" property any more.
+  // definition?"): its "Meaning or answer" offers the dictionary's, faint and labelled, written only by “Use it”; ⌘Z
+  // takes it out again. Esc on another word's offer puts it away for good: gone after opening it again.
   const wordId = async (name) => (await h.evaluate((one) => window.api.captures.find(one), name)).find((one) => one.kind === 'word' && one.label.trim().toLowerCase() === name)?.id
   const [sonder, hiraeth] = [await wordId('sonder'), await wordId('hiraeth')]
   check('7. the sandbox has Sonder and Hiraeth, saved without a meaning', !!sonder && !!hiraeth, JSON.stringify({ sonder, hiraeth }))
-  // The open term: its words under its first line, and the offer in their place.
+  // The strip on show: the one under the title steps aside while the details beside the page hold it.
   const field = () => h.evaluate(() => {
-    const pm = [...document.querySelectorAll('[data-open] .ProseMirror')].find((one) => one.offsetParent !== null)
-    const doc = pm?.editor?.state.doc
-    if (!doc) return null
-    const under = []
-    for (let at = 1; at < doc.childCount; at++) under.push(doc.child(at).textContent)
-    const offer = [...document.querySelectorAll('[data-meaning-offer]')].find((one) => one.offsetParent !== null)
-    const from = [...document.querySelectorAll('[data-meaning-source]')].find((one) => one.offsetParent !== null)
-    return { words: under.join('\n').trim(), empty: !under.join('').trim(), offer: offer?.textContent ?? null, from: from?.textContent ?? null, faint: offer ? getComputedStyle(offer).color : null, ink: getComputedStyle(document.body).color,
-      property: !!document.querySelector('[data-open] [data-property="definition"]') }
+    const one = [...document.querySelectorAll('[data-property-strip]')].find((strip) => strip.offsetParent !== null && strip.querySelector('[data-property="definition"]'))
+    const cell = one?.querySelector('[data-property="definition"]')?.parentElement
+    if (!cell) return null
+    return { words: cell.textContent ?? '', empty: cell.querySelector('[data-property="definition"]').hasAttribute('data-empty'), offer: cell.querySelector('[data-meaning-offer]')?.textContent ?? null, from: cell.querySelector('[data-meaning-source]')?.textContent ?? null, faint: (() => { const at = cell.querySelector('[data-meaning-offer]'); return at ? getComputedStyle(at).color : null })(), ink: getComputedStyle(document.body).color }
   })
   const offerFor = async (id) => {
     await send('capture', id)
@@ -229,31 +222,32 @@ try {
     return field()
   }
   const offered = await offerFor(sonder)
-  check('7. a term with nothing under it is offered the dictionary\'s meaning there, faint, saying where it came from, and no meaning property', /passer-by/.test(offered?.offer ?? '') && offered?.from === 'Free Dictionary' && offered.faint !== offered.ink && offered.empty && !offered.property, JSON.stringify(offered))
+  check('7. an empty meaning shows the dictionary\'s in its place, faint, saying where it came from', /passer-by/.test(offered?.offer ?? '') && offered?.from === 'Free Dictionary' && offered.faint !== offered.ink && offered.empty, JSON.stringify(offered))
   await shot('7-offer')
   await h.evaluate(() => [...document.querySelectorAll('[data-meaning-use]')].find((one) => one.offsetParent !== null)?.click())
   await h.waitForTimeout(900)
   const used = await field()
-  check('7. “Use it” writes it under the term, in its words: no longer offered', /passer-by/.test(used?.words ?? '') && !used.offer && !used.empty, JSON.stringify(used))
+  check('7. “Use it” writes it as the meaning: no longer offered, no longer empty', /passer-by/.test(used?.words ?? '') && !used.offer && !used.empty, JSON.stringify(used))
+  // Stored once, in its "Meaning or answer" (the owner, 19 Dec: "each type indicates all its info in the properties"; "the
+  // body then becomes the place i choose to brain dump about the thing"): its words are still the term alone, and Words
+  // reads it as answered from the property.
+  const stored = await h.evaluate((id) => Promise.all([window.api.captures.get(id), window.api.captures.list()]).then(([one, all]) => ({ fields: typeof one?.fields === 'string' ? one.fields : JSON.stringify(one?.fields ?? {}), body: JSON.stringify(one?.body ?? null), lookup: all.find((row) => row.id === id)?.lookup ?? null })), sonder)
+  check('7. the meaning is kept in its property only: its words are still the term alone, and it counts as answered', /passer-by/.test(JSON.parse(stored.fields ?? '{}').definition ?? '') && !/passer-by/.test(stored.body) && stored.lookup === 'answered', JSON.stringify(stored))
   await h.keyboard.press('Meta+z')
   await h.waitForTimeout(900)
   const undone = await field()
-  check('7. ⌘Z takes the meaning out of its words again', !!undone?.empty, JSON.stringify(undone))
-  // Kept: the Words list reads it as answered, from its words.
-  await h.evaluate(() => [...document.querySelectorAll('[data-meaning-use]')].find((one) => one.offsetParent !== null)?.click())
-  await h.waitForTimeout(900)
-  const lookup = await h.evaluate((id) => window.api.captures.list().then((all) => all.find((one) => one.id === id)?.lookup), sonder)
-  check('7. used again, the term counts as answered, read from its words', lookup === 'answered', String(lookup))
+  check('7. ⌘Z empties the meaning again', !!undone?.empty, JSON.stringify(undone))
   const second7 = await offerFor(hiraeth)
   check('7. another word shows its own offer', /homesickness/.test(second7?.offer ?? ''), JSON.stringify(second7))
-  await h.evaluate(() => [...document.querySelectorAll('[data-meaning-hide]')].find((one) => one.offsetParent !== null)?.click())
+  await h.evaluate(() => [...document.querySelectorAll('[data-property="definition"]')].find((one) => one.offsetParent !== null)?.focus())
+  await h.keyboard.press('Escape')
   await h.waitForTimeout(500)
   const hidden = await field()
-  check('7. its × puts the offer away, and nothing is written', !hidden?.offer && !!hidden?.empty, JSON.stringify(hidden))
+  check('7. Esc on the field puts the offer away, and the field says Empty', !hidden?.offer && /Empty/.test(hidden?.words ?? ''), JSON.stringify(hidden))
   await send('capture', sonder)
   await h.waitForTimeout(1200)
   const back = await offerFor(hiraeth)
-  check('7. opened again, the word put away has nothing offered and nothing under it', !back?.offer && !!back?.empty, JSON.stringify(back))
+  check('7. opened again, the word put away stays Empty, with nothing offered', !back?.offer && /Empty/.test(back?.words ?? ''), JSON.stringify(back))
   await shot('7-put-away')
   // A term of two words the dictionary cannot answer (the owner's own "Ebbinghaus bug"): its Wikipedia article's first
   // lines are offered instead, labelled Wikipedia, and “Use it” keeps them the same way.
@@ -264,7 +258,7 @@ try {
   await h.evaluate(() => [...document.querySelectorAll('[data-meaning-use]')].find((one) => one.offsetParent !== null)?.click())
   await h.waitForTimeout(900)
   const wikiUsed = await field()
-  check('7. “Use it” keeps Wikipedia\'s lines under the term, with Wikipedia named under them', /forgets on schedule/.test(wikiUsed?.words ?? '') && /Wikipedia, CC BY-SA/.test(wikiUsed?.words ?? '') && !wikiUsed?.offer, JSON.stringify(wikiUsed))
+  check('7. “Use it” keeps Wikipedia\'s lines as its meaning', /forgets on schedule/.test(wikiUsed?.words ?? '') && !wikiUsed?.offer && !wikiUsed?.empty, JSON.stringify(wikiUsed))
   await shot('7-wikipedia')
   // A term Wikipedia has no article for ("Spacing bug"): the closest its search finds is offered, labelled as the
   // closest by its title, never as the word's own; its first two sentences only, as Look Up writes them.

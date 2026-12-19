@@ -17,6 +17,8 @@ import { centredOn, glide, stillNow } from './glide'
 /** How far a note's own window rises into place as it opens. */
 const RISE = 14
 import { cut } from './clip'
+import { termCard } from './kept-things'
+import { keepLinkFacts } from './link-facts'
 import { NOTE_KEY } from './name'
 import { fileLink } from './pdf-highlights'
 import { linkedAmong, mentionsIn } from './links-in'
@@ -234,11 +236,15 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     if (keep && value === '') fields[key] = ''
     else if (value === null || value === '' || value === undefined || (Array.isArray(value) && !value.length)) delete fields[key]
     else fields[key] = value
+    // A link's address changed: its card is the old page's, asked again (link-card.ts).
+    if (key === 'url' && had.url !== fields.url) delete fields._card
     // A value given to "tags" or "tag", from any way in, is the note's tags (property-tags.ts), never a field of words.
     const kept = foldTagFields(fields) ?? fields
     db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(kept).length ? JSON.stringify(kept) : null, id)
     // A tag put on in Properties does what it does typed: #bit makes it private, any sorts an imported note.
     keptTagsDo(db, table(name), id, had, kept)
+    // A remembered term's card answers with its "Meaning or answer": in step with it as it is written (kept-things.ts).
+    if (key === 'definition' && table(name) === 'captures' && db.prepare("select 1 from captures where id = ? and kind = 'word' and remembered_at is not null").get(id)) termCard(db, id)
     changed()
     return true
   })
@@ -269,11 +275,13 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
   // A new kind loses nothing: every property stays the note's own and shows
   // (a field of the old kind is a plain property now). What was there is handed back whole for the undo.
   handle('notes:kind', (name: string, id: string, kind: string) => {
-    const row = db.prepare(`select kind, fields from ${table(name)} where id = ?`).get(id) as { kind: string; fields: string | null } | undefined
+    const row = db.prepare(`select kind, fields, body from ${table(name)} where id = ?`).get(id) as { kind: string; fields: string | null; body: string | null } | undefined
     if (!row) return null
     db.prepare(`update ${table(name)} set kind = ? where id = ?`).run(kind, id)
+    // Made a link: its address goes out of its words into its properties (link-facts.ts); Undo puts its words back too.
+    const moved = kind === 'link' && table(name) === 'captures' ? keepLinkFacts(db, id) : undefined
     changed()
-    return { kind: row.kind, fields: row.fields }
+    return { kind: row.kind, fields: row.fields, ...(moved ? { body: row.body } : {}) }
   })
   // --- properties: their types, and the tags that bring them (super tags)
   db.exec('create table if not exists properties (name text primary key, type text not null, options text)')
@@ -284,7 +292,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     if (names && Date.now() - names.at < 60_000) return names.list
     const typed = new Map((db.prepare('select name, type, options from properties').all() as { name: string; type: string; options: string | null }[]).map((row) => [row.name.toLowerCase(), row]))
     const used = db.prepare(`select distinct key from (select j.key from captures, json_each(captures.fields) j where json_valid(captures.fields)
-      union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in ('_kept', '_meaningRead', '_tags', '_scrapbook', '_form', '_margin', '_furniture', '_palette', '_entry', '_width', '_locked', 'phonetic', 'part')`).all() as { key: string }[]
+      union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in ('_kept', '_card', '_meaningRead', '_tags', '_scrapbook', '_form', '_margin', '_furniture', '_palette', '_entry', '_width', '_locked', 'phonetic', 'part')`).all() as { key: string }[]
     const found = new Map<string, { name: string; type: string | null; options: string[] }>()
     for (const { key } of used) found.set(key.toLowerCase(), { name: key, type: typed.get(key.toLowerCase())?.type ?? null, options: [] })
     for (const row of typed.values()) found.set(row.name.toLowerCase(), { name: row.name, type: row.type, options: (parse(row.options) as string[] | null) ?? [] })
@@ -325,8 +333,9 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     changed()
     return true
   })
-  handle('notes:kind:undo', (name: string, id: string, was: { kind: string; fields: string | null }) => {
+  handle('notes:kind:undo', (name: string, id: string, was: { kind: string; fields: string | null; body?: string | null }) => {
     db.prepare(`update ${table(name)} set kind = ?, fields = ? where id = ?`).run(was.kind, was.fields, id)
+    if (was.body !== undefined) db.prepare(`update ${table(name)} set body = ? where id = ?`).run(was.body, id)
     changed()
     return true
   })

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { dayKey, dayjs, plural } from './dates.ts'
+import { LINK_ADDRESS } from './link-facts.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
@@ -215,7 +216,7 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
     people: met('attribution'),
     sources: met('medium'),
     keptFrom: keptFrom(all<KeptGem>(`select case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, attribution, medium,
-      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = captures.origin_id)) as url from captures
+      coalesce(nullif(page_url, ''), ${LINK_ADDRESS}, (select page_url from captures c where c.id = captures.origin_id)) as url from captures
       where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null and superseded_by is null`, from, to))
   }
 }

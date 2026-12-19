@@ -71,38 +71,39 @@ const words = (node: Node): string => node.text ?? (node.content ?? []).map(word
 const remote = (src: unknown): boolean => typeof src === 'string' && /^https?:/.test(src)
 
 /**
- * A link capture shows as its card, and every card keeps its own picture.
+ * A link note's card, and every card's own picture.
  *
- * A capture saved as a link that is still only its address becomes a card,
- * named after the page. A card anywhere whose picture or icon still lives on
- * the site has both kept with the book, so the card survives going offline
- * and the site changing: where each copy is, is written beside the notes
- * (lib/card-pictures.ts), and the note itself is left as it was. Offline
- * now, nothing changes and the card keeps them when it is next shown.
+ * A link note keeps its address and its card in its properties (main/link-facts.ts), drawn at the top of its page
+ * (link-head.tsx): one whose page was never asked about is asked once, and what the page publishes is kept there
+ * (its title where none is written, the rest as the card's own), named after the page if it has no name of
+ * its own. A card anywhere in a note's words whose picture or icon still lives on the site has both kept with the
+ * book, so the card survives going offline and the site changing: where each copy is, is written beside the notes
+ * (lib/card-pictures.ts), and the note itself is left as it was. Offline now, nothing changes and the card keeps
+ * them when it is next shown.
  */
-export async function cardUp(capture: { id: string; kind: string; body: unknown }): Promise<void> {
+export async function cardUp(capture: { id: string; kind: string; body: unknown; fields?: string | null }): Promise<void> {
   const look = host().fetchLinkMetadata
   const { id } = capture
-  if (!look || !capture.body) return
-  // The words as they were before the page was asked: the card lands only if
-  // they still are, so a note typed while the page loads is never wiped.
-  const base = structuredClone(capture.body)
-  const body = capture.body as Node | string
-  const text = (typeof body === 'string' ? body : words(body)).trim()
-  if (capture.kind === 'link' && /^https?:\/\/\S+$/.test(text)) {
-    const card = await look(text).catch(() => null)
-    if (!card?.href) return
-    await window.api.captures.save(id, {
-      title: card.title,
-      body: { type: 'doc', content: [{ type: 'bookmark', attrs: { ...card, id: crypto.randomUUID(), loading: false } }] },
-      markdown: `[${card.title}](${card.href})`,
-      fetched: true,
-      base
-    })
-    // The page's own title kept as its source, so the note's name can become its topic.
-    if (card.title && card.title !== card.href) await window.api.haligtree('notes:fields:set', 'captures', id, 'title', card.title)
-    return
+  if (!look) return
+  if (capture.kind === 'link') {
+    const note = capture.fields === undefined ? await window.api.captures.get(id) : null
+    let facts: { url?: string; title?: string; _card?: unknown } = {}
+    try { facts = JSON.parse(String((capture.fields === undefined ? note?.fields : capture.fields) ?? '{}')) ?? {} } catch { /* none readable */ }
+    if (facts.url && !facts._card) {
+      const card = await look(facts.url).catch(() => null)
+      if (card?.href) {
+        const set = (key: string, value: unknown): Promise<unknown> => window.api.haligtree('notes:fields:set', 'captures', id, key, value)
+        const named = !!card.title && card.title !== card.href
+        if (named && !facts.title) await set('title', card.title)
+        await set('_card', Object.fromEntries(Object.entries({ description: card.description, image: card.image, icon: card.icon }).filter(([, value]) => !!value)))
+        // Named after its page while it has no name but its address.
+        const title = String((note ?? (await window.api.captures.get(id)))?.title ?? '').trim()
+        if (named && (!title || title === facts.url)) await window.api.captures.save(id, { title: card.title, fetched: true })
+      }
+    }
   }
+  if (!capture.body) return
+  const body = capture.body as Node | string
   if (typeof body === 'string') return
   const visit = async (node: Node): Promise<void> => {
     if (node.type === 'bookmark' && node.attrs && (remote(node.attrs.image) || remote(node.attrs.icon))) {

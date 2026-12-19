@@ -1,7 +1,8 @@
 import type { HaligtreeEditorProps } from './haligtree-editor'
 import { TAGS } from '../haligtree'
-import { MeaningOffer, PropertyStrip, keepPropertyLine } from './property-strip'
+import { PropertyStrip, keepPropertyLine } from './property-strip'
 import { MarginCard } from './source-page'
+import { LinkHead } from '../bookmark/link-head'
 import { CodeActions, selectionActions } from './selection-actions'
 import type { Origin } from './keep-as'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
@@ -52,6 +53,8 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
   const source = cites && (cites.who?.trim() || cites.where?.trim()) ? <MarginCard who={cites.who} where={cites.where} /> : null
   // A quote's caption and its source's card are one caption, under one hairline: never two lines of where it is from.
   const card = caption ? <div data-gem-caption className="mf-gem-caption">{caption}{source}</div> : source
+  // A link note's card, from its properties, where its address is kept: over its words, which are the person's own.
+  const head = table === 'captures' && kind === 'link' ? <LinkHead id={id} fields={fields} /> : null
   return {
     host: window.api,
     tokens: TAGS,
@@ -65,7 +68,7 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
     offers: reading || locked ? undefined : (editor) => <NoteOffers table={table} id={id} editor={editor} onOpen={onOpen} />,
     // Locked, the page is words only; the block comes with the keys.
     // Its source's card goes with it, locked or not.
-    belowTitle: reading ? card ?? undefined : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} />{table === 'captures' && kind === 'word' && !locked && <MeaningOffer id={id} kind={kind} text={text} body={body} />}<div data-name-offer-slot className="empty:hidden" /></>,
+    belowTitle: reading ? (card || head ? <>{card}{head}</> : undefined) : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} />{head}<div data-name-offer-slot className="empty:hidden" /></>,
     stripFirst: titled,
     onPropertyLine: keepPropertyLine(table, id),
     findNotes: findCaptures,

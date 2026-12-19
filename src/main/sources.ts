@@ -9,6 +9,7 @@ import { voiceOf, type Voice } from './voice'
 import { tagsIn, withoutTags } from './tag-words'
 import { plural } from './dates'
 import { namesInTask, type Known } from './task-people'
+import { LINK_ADDRESS } from './link-facts'
 
 /**
  * Sources and people as pages. A who (attribution) or a where (medium) stays
@@ -142,7 +143,7 @@ export function registerSources(): void {
   /** Every note that has a who or a where, with what lists need to show it. */
   const everything = (): (SourceItem & { private: number })[] => {
     const rows = [
-      ...db.prepare(`select 'capture' as type, id, kind, remembered_at is not null as gem, ${LABEL} as label, attribution, medium, fields, private, captured_at as at, page_url as pageUrl, window_title as pageName from captures
+      ...db.prepare(`select 'capture' as type, id, kind, remembered_at is not null as gem, ${LABEL} as label, attribution, medium, fields, private, captured_at as at, coalesce(nullif(page_url, ''), ${LINK_ADDRESS}) as pageUrl, coalesce(window_title, case when kind = 'link' and json_valid(fields) then json_extract(fields, '$.title') end) as pageName from captures
         where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and status != 'promoted' and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
       ...db.prepare(`select tier as type, id, kind, gem_name(title, body) as label, attribution, medium, fields, private, created_at as at, tier = 'deck' as deck,
         coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as pageUrl,

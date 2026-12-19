@@ -73,9 +73,13 @@ function book(): DatabaseSync {
   capture.run('c-links', 7, 'note', 'filed', JSON.stringify({ type: 'doc', content: [{ type: 'paragraph', content: [
     { type: 'noteLink', attrs: { id: 'nugget:g-inbox', label: 'Stay hungry' } }, { type: 'noteLink', attrs: { id: 'question:q1', label: 'Why?' } },
     { type: 'noteLink', attrs: { id: 'nugget:g-alone', label: 'Alone' } }, { type: 'noteLink', attrs: { id: 'card:k1', label: 'A card' } }] }] }), OLD, null, OLD, null)
-  // A term written before its meaning lived in its body: the meaning in the "Meaning or answer" property.
+  // A term with its meaning in the "Meaning or answer" property, where a kind's facts live.
   capture.run('c-term', 8, 'word', 'filed', doc('Cove'), OLD, null, OLD, null)
   db.exec(`update captures set fields = '{"definition":"A small sheltered bay.","language":"en"}' where id = 'c-term'`)
+  // A link kept before its address was a property: its card in its words, with a line of the reader's own under it.
+  capture.run('c-link', 9, 'link', 'filed', JSON.stringify({ type: 'doc', content: [
+    { type: 'bookmark', attrs: { href: 'https://example.org/tides', title: 'How tides work', description: 'The moon, mostly.', image: '', icon: '', site: 'example.org' } },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Read before the trip.' }] }] }), OLD, null, OLD, null)
   const gem = db.prepare(`insert into nuggets (id, tier, capture_id, kind, title, body, created_at, updated_at, prompt, state, due_at, passage, folder_id,
     group_id, binned_at, attribution, medium, private, mode) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   //       id          tier        capture          kind     title             body                                              made                        edited prompt                     state due   passage folder group binned attribution medium private mode
@@ -132,13 +136,22 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.equal(told.moved, true, told.moved ? '' : told.why)
     if (!told.moved) return
 
-    // A term's meaning is its body, under the term; the property keeps the rest.
-    assert.equal(plainOf(one<{ body: string }>(db, "select body from captures where id = 'c-term'").body), 'Cove\nA small sheltered bay.')
-    assert.equal(one<{ fields: string }>(db, "select fields from captures where id = 'c-term'").fields, '{"language":"en"}')
+    // A term's meaning stays its property, its words only the term; a term's gem, whose meaning was written under the
+    // term, has that line moved into the property on its note, so a term's words are the person's own (the owner, 19 Dec).
+    assert.equal(plainOf(one<{ body: string }>(db, "select body from captures where id = 'c-term'").body), 'Cove')
+    assert.equal(one<{ fields: string }>(db, "select fields from captures where id = 'c-term'").fields, '{"definition":"A small sheltered bay.","language":"en"}')
+    assert.equal(plainOf(one<{ body: string }>(db, "select body from captures where id = 'c-word'").body), 'Petrichor')
+    assert.equal(JSON.parse(one<{ fields: string }>(db, "select fields from captures where id = 'c-word'").fields).definition, 'The smell of rain on dry earth.')
 
-    // Counts: 8 notes + 4 gems made notes (3 more folded into the notes they were kept from) + the question + Passages' own note = 14;
+    // A link's address, name and card are its properties now, its words only the reader's own, and its site where it is from.
+    const link = one<{ body: string; fields: string; medium: string | null }>(db, "select body, fields, medium from captures where id = 'c-link'")
+    assert.equal(plainOf(link.body), 'Read before the trip.')
+    assert.deepEqual(JSON.parse(link.fields), { url: 'https://example.org/tides', title: 'How tides work', _card: { description: 'The moon, mostly.' } })
+    assert.equal(link.medium, 'example.org')
+
+    // Counts: 9 notes + 4 gems made notes (3 more folded into the notes they were kept from) + the question + Passages' own note = 15;
     // 10 rows of nuggets - 8 moved + 1 card for the asked term = 3; reviews and hints all kept.
-    assert.equal(n(db, 'select count(*) as n from captures'), 14)
+    assert.equal(n(db, 'select count(*) as n from captures'), 15)
     assert.deepEqual(all<{ id: string }>(db, 'select id from nuggets order by id').map((row) => row.id), ['card-1', 'goal1', 'k1'])
     assert.equal(n(db, 'select count(*) as n from review_log'), 3)
     assert.equal(n(db, 'select count(*) as n from hint_events'), 3)
@@ -178,7 +191,7 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.deepEqual([asked.tier, asked.capture_id, asked.prompt, asked.state, asked.due_at, asked.origins],
       ['card', 'c-word', 'What does “Petrichor” mean?', '{"s":1}', '2026-12-30T00:00:00.000Z', '["c-word"]'])
     assert.equal(n(db, "select count(*) as n from review_log where item_id = 'card-1'"), 2)
-    assert.equal(asked.body, '"The smell of rain on dry earth."', "a term's card answers with its meaning, the term's body under it")
+    assert.equal(asked.body, '"The smell of rain on dry earth."', "a term's card answers with its meaning, its property")
 
     // Made in Gems, and binned: notes of their own, marked; the binned one in the Bin.
     assert.deepEqual([note('g-alone').status, !!note('g-alone').remembered_at, note('g-alone').folder_id], ['filed', true, null])

@@ -127,8 +127,10 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
         return [...seen]
       },
       /** The link cards not looked up yet as they now read (captures.ts keeps which were tried). */
-      cards: (_gone: Gone) => db.prepare(`select id, kind, body from captures where (kind = 'link' or body like '%"bookmark"%')
-        and not exists (select 1 from card_tries t where t.id = captures.id and t.body = captures.body)`).all() as { id: string; kind: string; body: string }[],
+      // A link note's card is its properties (link-facts.ts): one whose page has not answered yet (no `_card`) is asked again.
+      cards: (_gone: Gone) => db.prepare(`select id, kind, body, fields from captures where ((kind = 'link' or body like '%"bookmark"%')
+        and not exists (select 1 from card_tries t where t.id = captures.id and t.body = captures.body))
+        or (kind = 'link' and status != 'discarded' and json_valid(fields) and json_extract(fields, '$.url') is not null and json_extract(fields, '$._card') is null)`).all() as { id: string; kind: string; body: string; fields: string | null }[],
       /** Every card as the card browser lists it (book-cards.ts, haligtree.ts `cards:all`). */
       'cards:all': (_gone: Gone) => everyCardInParts(db, false, breathe),
       /** Your own cards only (book-cards.ts), when there are many of them (haligtree.ts `cards:own`). */

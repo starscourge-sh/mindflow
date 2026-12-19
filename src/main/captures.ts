@@ -34,6 +34,7 @@ import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
+import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
 import { KEPT_COLUMNS, passagesFolder, termCard } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
@@ -90,7 +91,7 @@ export interface CaptureMeta {
   fields?: string | null
   /** A Word is a lookup: 'asked' until its answer is written, then 'answered'; null for other kinds. */
   lookup?: 'asked' | 'answered' | null
-  /** A term's meaning: its words under its first line (kept things, 19 Dec); null for other kinds, or none yet. */
+  /** A term's meaning: its "Meaning or answer" property; null for other kinds, or none yet. */
   meaning?: string | null
   /** A link not yet opened, in the browser or the reader (link-opens.ts): 1 while it is to read; null for other kinds. */
   toRead?: number | null
@@ -657,7 +658,8 @@ export function registerCaptures(): void {
         if (!known) db.prepare('insert or ignore into properties (name, type) values (?, ?)').run(name, read.type)
         if (read.value !== '') fields[known?.name ?? name] = read.value
       }
-      if (Object.keys(fields).length) db.prepare('update captures set fields = ? where id = ?').run(JSON.stringify(fields), id)
+      // With any it has already (a link's address, link-facts.ts).
+      if (Object.keys(fields).length) db.prepare("update captures set fields = json_patch(coalesce(fields, '{}'), ?) where id = ?").run(JSON.stringify(fields), id)
       // "tags:: bit" does what a typed #bit does (kept-tags-do.ts).
       keptTagsDo(db, 'captures', id, null, fields)
     }
@@ -673,12 +675,15 @@ export function registerCaptures(): void {
     // Where you were: the app as Send to Haligtree keeps it (said beside it in lists, not an import), and the window and page.
     if (patch.from?.app)
       db.prepare('update captures set source = ?, window_title = ?, page_url = ?, picked_text = ? where id = ?').run(patch.from.app, patch.from.page || patch.from.title || null, /^https?:\/\//i.test(patch.from.url) ? patch.from.url : null, patch.from.picked?.trim().slice(0, 4000) || null, id)
+    // A link kept over the page it names keeps that page once, as its address (link-facts.ts).
+    if (patch.kind === 'link') oneAddress(db, id)
     if (patch.origin)
       // Who said it, when the words themselves name someone (a quote kept from a note's line, "- Steve Jobs"), wins over
       // the note's own source: that is inherited only when nothing was given.
       db.prepare(`update captures set origin_id = ?, attribution = coalesce(attribution,
         (select attribution from captures where id = ?), (select attribution from nuggets where id = ?)) where id = ?`).run(patch.origin, patch.origin, patch.origin, id)
-    if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.markdown ?? markdown(patch.body))
+    // A link's copy is its words as kept, its address being a property.
+    if (patch.markdown !== undefined || patch.body !== undefined) void writeMarkdown(number, patch.kind !== 'link' && patch.markdown !== undefined ? patch.markdown : markdown(patch.body))
     if (patch.body !== undefined) syncLineCards(`capture:${id}`, patch.body, (db.prepare('select private from captures where id = ?').get(id) as { private: number }).private)
     // Made already named: links waiting for that name point at it now.
     if (patch.body !== undefined || patch.title !== undefined || patch.markdown !== undefined) resolveWaiting(id)
@@ -882,7 +887,12 @@ export function registerCaptures(): void {
     // Its "question :: answer" lines kept as review cards: after this has answered for an editor's words.
     if (landed && patch.words) lineCardsSoon('captures', key)
     else if (landed) syncLineCards(`capture:${key}`, patch.body, (db.prepare('select private from captures where id = ?').get(key) as { private: number }).private)
-    // A remembered term's card asks its first line and answers with the rest (kept-things.ts): in step with its words, its kind and the Bin.
+    // Made a link: its address out of its words into its properties (link-facts.ts), its copy written again from them.
+    if (row && patch.kind === 'link') {
+      const out = keepLinkFacts(db, key)
+      if (out) void writeMarkdown(row.number, markdown(out.body))
+    }
+    // A remembered term's card asks its first line and answers with its "Meaning or answer" (kept-things.ts): in step with its words, its kind and the Bin.
     if ((landed || patch.kind !== undefined || patch.status !== undefined) && db.prepare("select 1 from captures where id = ? and remembered_at is not null and (kind = 'word' or ?)").get(key, patch.kind !== undefined ? 1 : 0)) termCard(db, key)
     // The Markdown copy. It comes with an ordinary note's words. A long note's editor sends it after them, under
     // the number its save was answered with, and it is taken only while those are still the last words saved;
@@ -923,6 +933,11 @@ export function registerCaptures(): void {
 function insert(patch: CapturePatch & { source?: string }, capturedAt: string, place: Place = {}): { id: string; number: number } {
   // A #tag typed in the name goes to the note's last line, however it came in (tags-off-name.ts).
   if (patch.body !== undefined) patch.body = tagsOffName(patch.body, patch.plainTags?.map((tag) => tag.toLowerCase())) ?? patch.body
+  // A link's address and what its card knows are its properties, out of its words, which are left for the person's own
+  // (link-facts.ts), however it came in: quick capture, a paste, the Share menu, an import.
+  const link = patch.kind === 'link' ? linkOut(patch.body) : null
+  // Named by the page, or else its address, until its card names it (link-card.ts): its words are empty for the person's own.
+  if (link?.link) (patch.body = link.body as never, patch.title = patch.title?.trim() || link.link.title || link.link.url)
   const id = randomUUID()
   // Open in the Inbox only with no folder: a note in a folder is kept.
   const status = place.status === 'filed' || place.folder ? 'filed' : 'open'
@@ -939,6 +954,7 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
   // file or the command line is made the task it is, whole (haligtree.ts captureToTask). Quick capture makes its own,
   // with the words it was told to keep plain and the place it named (`taskBy: 'caller'`).
   if (patch.kind === 'todo' && status === 'open' && place.taskBy !== 'caller') captureToTask(id, undefined, true)
+  if (link?.link) db.prepare('update captures set fields = ? where id = ?').run(withLinkFacts(null, link.link), id)
   return { id, number }
 }
 
@@ -959,7 +975,7 @@ export function rememberedNote(note: { title?: string; kind?: string; body: unkn
   db.prepare(`update captures set named = ?, remembered_at = ?, mode = ?, attribution = ?, medium = ?, private = max(private, ?), fields = ?, kind_was = ?,
     origin_id = ?, passage = ?, page_url = ?, window_title = ? where id = ?`).run(title && title !== 'Untitled' ? 1 : 0, note.remember === false ? null : at,
     note.remember === false ? null : (note.mode ?? 'encounter'), note.attribution?.trim() || null, note.medium?.trim() || null, note.private ? 1 : 0,
-    note.fields ?? null, passage ? (note.kind ?? 'note') : null, passage?.from ?? null, passage?.key?.trim() || null, passage?.pageUrl || null,
+    note.fields ?? (db.prepare('select fields from captures where id = ?').get(made.id) as { fields: string | null }).fields, passage ? (note.kind ?? 'note') : null, passage?.from ?? null, passage?.key?.trim() || null, passage?.pageUrl || null,
     passage?.pageName || null, made.id)
   void writeMarkdown(made.number, typeof note.body === 'string' ? note.body : markdown(note.body as never))
   return made
@@ -1086,8 +1102,7 @@ export function importBookmarks(name: string, html: string): number {
     const body = quotes.length || tags.length ? { type: 'doc', content: [card, ...quotes, ...tagLine] } : url
     const { id, number } = insert({ title: title || url, kind: 'link', body, source: name }, saved ? new Date(Number(saved) * 1000).toISOString() : new Date().toISOString())
     where.run(host, id)
-    // Its exact address and the page's own name, kept as a note made over a page keeps them (item 51).
-    db.prepare('update captures set page_url = ?, window_title = ? where id = ?').run(url, title || null, id)
+    // Its exact address and the page's own name are its properties (link-facts.ts), read as its page by what reads one.
     const lines = quotes.map((one) => one.content!.map((line) => `> ${line.content![0].text}`).join('\n'))
     void writeMarkdown(number, [`[${title || url}](${url})`, ...lines, ...(tags.length ? [tags.map((tag) => `#${tag}`).join(' ')] : [])].join('\n\n'))
     added += 1
@@ -1205,16 +1220,16 @@ export function putNoteBack(id: string, body: string | null, made: boolean, afte
 
 /**
  * Words sent from another app's Services menu ("Send to Haligtree"): a quote in the
- * Inbox, saying where it came from (the page's address as a link, else the app),
- * with nothing copied. Its id; '' when there were no words.
+ * Inbox, saying where it came from (its page, else the app), kept once beside its
+ * words, never in them (the owner, 19 Dec: a kind's facts are its properties). Its
+ * id; '' when there were no words.
  */
 export function captureSent(text: string, from: { app?: string; url?: string; title?: string }): string {
   const lines = text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map((one) => one.trim()).filter(Boolean)
   if (!lines.length) return ''
   const said = lines.map((line) => ({ type: 'paragraph', content: [{ type: 'text', text: line }] }))
   const url = from.url && /^https?:\/\//.test(from.url) && URL.canParse(from.url) ? from.url : ''
-  const where = url ? [{ type: 'paragraph', content: [{ type: 'text', text: from.title?.trim() || new URL(url).hostname.replace(/^www\./, ''), marks: [{ type: 'link', attrs: { href: url } }] }] }] : []
-  const { id } = insert({ title: '', kind: 'quote', body: { type: 'doc', content: [...said, ...where] } as never }, new Date().toISOString())
+  const { id } = insert({ title: '', kind: 'quote', body: { type: 'doc', content: said } as never }, new Date().toISOString())
   // Where it came from, said beside it in lists and search: the app (not an import, so no import date).
   if (from.app) db.prepare('update captures set source = ? where id = ?').run(from.app, id)
   // The exact page and its own name, kept as a note made over a page keeps them (item 51): shown as the note's "Page" row.

@@ -25,8 +25,9 @@ export function linkOpened(href: string): void {
   if (!key) return
   const db = database()
   const first = !db.prepare('select 1 from link_opens where href = ?').get(key)
-  const named = first && !!db.prepare(`select 1 from captures where kind = 'link' and status != 'discarded'
-    and (instr(body, '"' || ?1 || '"') > 0 or instr(body, '"' || ?1 || '/"') > 0) limit 1`).get(key)
+  // A link's address is its "url" property (link-facts.ts).
+  const named = first && !!db.prepare(`select 1 from captures where kind = 'link' and status != 'discarded' and json_valid(fields)
+    and ?1 in (json_extract(fields, '$.url'), rtrim(json_extract(fields, '$.url'), '/')) limit 1`).get(key)
   const keep = (): unknown => db.prepare('insert into link_opens (href, at) values (?, ?) on conflict(href) do update set at = excluded.at').run(key, new Date().toISOString())
   if (!named) return void quietly(keep)
   keep()

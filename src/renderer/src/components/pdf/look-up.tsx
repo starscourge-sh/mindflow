@@ -62,7 +62,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   useEffect(() => {
     let live = true
     const origin = from.origin
-    // A term still asked: no meaning under it in its words yet (kept things, 19 Dec).
+    // A term still asked: no "Meaning or answer" yet.
     if (origin) void window.api.captures.get(origin).then((note) => {
       if (live && note?.kind === "word" && note.lookup === "asked") setTerm({ id: origin, title: note.title || words })
     }, () => undefined)
@@ -140,21 +140,21 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     const text = (value: string, link?: string): Record<string, unknown> => ({ type: "text", text: value, ...(link ? { marks: [{ type: "link", attrs: { href: link } }] } : {}) })
     // The words hold only what was read: the name and the sentence it was found in (owner 28 Nov, "we need to
     // gracefully handle these cases"). Where it came from is its source and page (properties, the margin's card and
-    // "More from this source"); the meaning is the words under the term, said once. Wikipedia's words, when they are
+    // "More from this source"); the meaning is its "Meaning or answer", said once. Wikipedia's words, when they are
     // not the meaning, and its licence, go as the app's quiet caption, set apart from the person's words.
     const credit = page ? [text("From "), text(page.near ? `Wikipedia, closest: ${page.title}` : "Wikipedia", page.url), text(", CC BY-SA")] : []
     const body = {
       type: "doc",
       content: [
         { type: "paragraph", content: [text(word)] },
-        // Its meaning under it, in its words, as every term's is (kept things, 19 Dec).
-        ...(meaningText ? [{ type: "paragraph", content: [text(meaningText)] }] : []),
         ...(from.sentence ? [{ type: "blockquote", content: [{ type: "paragraph", content: [text(from.sentence)] }] }] : []),
-        ...(page ? [{ type: "paragraph", attrs: { saidFrom: true }, content: found ? [text(`${page.extract} `), ...credit] : credit }] : []),
+        ...(page ? [{ type: "paragraph", attrs: { saidFrom: true }, content: found ? [text(`${page.extract} `), ...credit] : [text("Its meaning: "), ...credit] }] : []),
       ],
     }
     // From a PDF the book is its source and the page its place, never one source per page.
     const id = await window.api.captures.create({ kind: "word", title: word, body, medium: from.source || from.where || undefined, ...(from.origin ? { origin: from.origin } : {}) })
+    // Its meaning in its "Meaning or answer", where a term's meaning lives; its words stay the person's (the owner, 19 Dec).
+    if (meaningText) await notes.setField("captures", id, "definition", meaningText)
     if (from.page) await notes.setField("captures", id, "location", String(from.page))
     if (found?.example) await notes.setField("captures", id, "example", found.example)
     setKept({ id, asking: true })

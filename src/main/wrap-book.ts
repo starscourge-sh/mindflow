@@ -9,6 +9,7 @@ import { ask } from './reader'
 import { keyIds } from './book-feed'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
+import { LINK_ADDRESS } from './link-facts'
 
 /** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
 const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
@@ -396,7 +397,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // Gems: notes marked to remember in the span (kept-things.ts), a passage by the kind it had before it was lifted and
   // opened at the note it came from. A gem is a note too: it is written once below, never as a note and again as a gem.
   const gems = db.prepare(`select id, coalesce(origin_id, id) as note, title, body, case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, attribution, medium, remembered_at as at, fields,
-      coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = captures.origin_id)) as url from captures
+      coalesce(nullif(page_url, ''), ${LINK_ADDRESS}, (select page_url from captures c where c.id = captures.origin_id)) as url from captures
     where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null and superseded_by is null`).all(since, until) as { id: string; fields: string | null; note: string | null; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
   const inNotes = new Set(notes.map((one) => one.id))
   const gemsOnly = gems.filter((one) => !inNotes.has(one.id))

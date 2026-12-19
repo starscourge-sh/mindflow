@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'fs'
 import { join } from 'path'
 import { randomUUID } from 'crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { keepLinkFacts } from './link-facts.ts'
 
 /**
  * Kept things (the owner, 19 Dec 2026, docs/product/kept-things-plan.md): everything kept is a note, one `captures` row
@@ -11,7 +12,7 @@ import type { DatabaseSync } from 'node:sqlite'
  * How a note says what it is:
  * - `remembered_at`: the mark. Set, the note is a gem: in Gems, the Feed, Home and hints. `mode` says how it comes back
  *   ('encounter', shown; 'pushed', asked).
- * - `kind`: 'note', 'quote', 'word' (a term: its first line the term, its body the meaning), 'link', 'passage' (a line
+ * - `kind`: 'note', 'quote', 'word' (a term: its first line the term, its meaning its "Meaning or answer" property, its body the person's own), 'link', 'passage' (a line
  *   pulled from a note, PDF or web page), 'question' (its first line the question, its body the thinking).
  * - A passage says where it came from: `origin_id`, the note it was lifted from; `pdf_highlights.gem_id`, the PDF or
  *   EPUB place; `page_url`, the web page. It lives in the book's Passages folder (`passagesFolder`).
@@ -170,11 +171,18 @@ export function keptTriggers(db: DatabaseSync): void {
     begin update nuggets set body = new.body where tier = 'card' and capture_id = new.id and line_of is null and body is old.body; end;`)
 }
 
-/** A term's term and meaning, out of its words: its first line (before a dash or colon on it), and what follows. */
-export function termOf(body: string | null | undefined): { term: string; meaning: string } {
-  const [first = '', ...rest] = plainOf(body).trim().split('\n')
-  const split = /^(.+?)\s+[-—–:]\s+(.+)$/.exec(first) ?? /^(.+?):\s*(.+)$/.exec(first)
-  return { term: (split?.[1] ?? first).trim(), meaning: [split?.[2] ?? '', ...rest].map((one) => one.trim()).filter(Boolean).join('\n') }
+/**
+ * A term's term and meaning: its first line, and its "Meaning or answer" property (`definition`). Every kind's facts
+ * live in its properties and only there; its words are the person's own (the owner, 19 Dec: "for terms, the body then
+ * becomes the place i choose to brain dump about the thing").
+ */
+export function termOf(body: string | null | undefined, fields: string | null | undefined): { term: string; meaning: string } {
+  // Its name: its first line, before a dash or colon on it ("Sonder: the sense that…" names Sonder).
+  const first = plainOf(body).trim().split('\n')[0] ?? ''
+  const term = ((/^(.+?)\s+[-—–:]\s+(.+)$/.exec(first) ?? /^(.+?):\s*(.+)$/.exec(first))?.[1] ?? first).trim()
+  let meaning = ''
+  try { meaning = String((JSON.parse(fields ?? 'null') as { definition?: unknown } | null)?.definition ?? '').trim() } catch { /* no properties */ }
+  return { term, meaning }
 }
 
 /**
@@ -184,11 +192,11 @@ export function termOf(body: string | null | undefined): { term: string; meaning
  * Gives back the card's id, or null.
  */
 export function termCard(db: DatabaseSync, id: string, at = new Date().toISOString()): string | null {
-  const note = db.prepare('select kind, body, private, remembered_at as marked, status from captures where id = ?').get(id) as
-    { kind: string; body: string | null; private: number; marked: string | null; status: string } | undefined
+  const note = db.prepare('select kind, body, fields, private, remembered_at as marked, status from captures where id = ?').get(id) as
+    { kind: string; body: string | null; fields: string | null; private: number; marked: string | null; status: string } | undefined
   const card = db.prepare("select id, prompt, body, private, state from nuggets where tier = 'card' and capture_id = ? and line_of is null order by created_at, rowid limit 1").get(id) as
     { id: string; prompt: string | null; body: string | null; private: number; state: string | null } | undefined
-  const { term, meaning } = termOf(note?.body)
+  const { term, meaning } = termOf(note?.body, note?.fields)
   // A card asked in your own words ("Make a card", or one a gem had) is yours: never written over or taken away here.
   if (card && !/^What does “.*” mean\?$/s.test(card.prompt ?? '')) return card.id
   if (!note || note.kind !== 'word' || !note.marked || note.status === 'discarded' || !term || !meaning) {
@@ -477,25 +485,31 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       db.exec(`delete from "${table}" where "${type}" in ('nugget', 'question') and "${id}" in (select id from captures)`)
     }
 
-    // A term's meaning is its body now, under the term: moved out of the "Meaning or answer" property (`definition`).
+    // A term's meaning is its "Meaning or answer" property, and its words are the person's own (the owner, 19 Dec). A
+    // term's gem kept its meaning in its words, under the term: on the note it became, those lines are its property, and
+    // its words the term. A term that was always a note is left as it was: its property was already where its meaning is.
     let meanings = 0
-    for (const row of db.prepare("select id, body, fields from captures where kind = 'word' and json_valid(fields) and trim(coalesce(json_extract(fields, '$.definition'), '')) != ''").all() as { id: string; body: string | null; fields: string }[]) {
-      const fields = JSON.parse(row.fields) as Record<string, unknown>
-      const meaning = String(fields.definition).trim()
-      delete fields.definition
-      const said = plainOf(row.body).replace(/\s+/g, ' ').toLowerCase().includes(meaning.replace(/\s+/g, ' ').toLowerCase())
+    const termNotes = [...new Set(gems.filter((gem) => gem.tier !== 'question' && gem.kind === 'word').map((gem) => moved.get(gem.id)).filter((id): id is string => !!id))]
+    for (const row of termNotes.map((id) => db.prepare("select id, body, fields from captures where id = ? and kind = 'word'").get(id) as { id: string; body: string | null; fields: string | null } | undefined)) {
+      if (!row) continue
+      const fields = (parse(row.fields) ?? {}) as Record<string, unknown>
+      if (String(fields.definition ?? '').trim()) continue
+      const blocks = blocksOf(row.body)
+      const meaning = blocks.slice(1).map((block) => plainOf(JSON.stringify(block)).trim()).filter(Boolean).join('\n\n')
+      if (!meaning) continue
       const value = parse(row.body)
-      const body = said ? row.body : JSON.stringify(value && typeof value === 'object'
-        ? { ...(value as Doc), content: [...((value as Doc).content ?? []), paragraph(meaning)] }
-        : { type: 'doc', content: [...blocksOf(row.body), paragraph(meaning)] })
-      db.prepare('update captures set body = ?, fields = ? where id = ?').run(body, Object.keys(fields).length ? JSON.stringify(fields) : null, row.id)
+      const body = JSON.stringify(value && typeof value === 'object' ? { ...(value as Doc), content: blocks.slice(0, 1) } : { type: 'doc', content: blocks.slice(0, 1) })
+      db.prepare('update captures set body = ?, fields = ? where id = ?').run(body, JSON.stringify({ ...fields, definition: meaning }), row.id)
       meanings++
     }
 
     // A note's one "last seen" is `surfaced_at` (the Feed's and the hints'): a gem's last visit carried over is folded in.
     db.prepare("update captures set surfaced_at = last_visited_at where last_visited_at > coalesce(surfaced_at, '')").run()
 
-    // A remembered term asks its term and answers with its meaning, from its words (its card made or put in step).
+    // A link's address is its property too, and its words the person's own: its card or address taken out of them (link-facts.ts).
+    for (const row of db.prepare("select id from captures where kind = 'link'").all() as { id: string }[]) keepLinkFacts(db, row.id)
+
+    // A remembered term asks its term and answers with its "Meaning or answer" (its card made or put in step).
     const beforeTerms = count(db, 'select count(*) as n from nuggets')
     for (const row of db.prepare("select id from captures where kind = 'word' and remembered_at is not null").all() as { id: string }[]) termCard(db, row.id, at)
     const termCards = count(db, 'select count(*) as n from nuggets') - beforeTerms

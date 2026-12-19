@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { tagsIn } from './tag-words.ts'
-import { tagsKept } from './property-tags.ts'
+import { isTagsName, tagsKept } from './property-tags.ts'
 import { QUESTIONS } from './journal-words.ts'
 
 /**
@@ -69,6 +69,19 @@ const depthOf = (path: string): string => '../'.repeat(path.split('/').length - 
 const keptTags = (fields: unknown): string[] | null => {
   const tags = tagsKept(fields)
   return tags.length ? tags : null
+}
+
+/**
+ * A note's own properties, each as a line of its frontmatter: every kind's facts live in its properties (a term's
+ * meaning, a link's address, a quote's page), so a file carries them all (the owner, 19 Dec). The app's own keeping
+ * (a leading _) and the tags (their own list) are left out; the lines the frontmatter already says are never repeated.
+ */
+const propertiesOf = (fields: unknown, said: Record<string, unknown>): Record<string, unknown> => {
+  let all: unknown = fields
+  if (typeof fields === 'string') try { all = JSON.parse(fields) } catch { return {} }
+  if (!all || typeof all !== 'object' || Array.isArray(all)) return {}
+  return Object.fromEntries(Object.entries(all as Record<string, unknown>).filter(([key, value]) => !key.startsWith('_') && !isTagsName(key) && !(key in said)
+    && value !== null && value !== '' && (typeof value !== 'object' || Array.isArray(value))))
 }
 
 /** [[Name]], [[Name#here]] and [[Name|shown]], the name only. */
@@ -148,12 +161,13 @@ export function layoutBook(
       // A note marked to remember is a gem, under Gems/<its kind>/<its own folders>/, saying so in its first lines so
       // bringing it back puts it in its folder, marked; one kept in Writing is one of its pages; the rest are notes.
       const gem = !!row.gem
+      const said = gem
+        ? { gem: true, kind: row.kind, folder: folderPath(folder, folders) || null, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
+        : { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
       rows.push({
         id: String(row.id), kind: gem ? 'gem' : row.status === 'filed' ? 'page' : 'note', shelf: gem ? shelfOf(String(row.kind)) : undefined, title: title || 'Note',
         body: row.body, folder, source: row.source ? String(row.source) : null, deck: null,
-        front: gem
-          ? { gem: true, kind: row.kind, folder: folderPath(folder, folders) || null, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
-          : { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
+        front: { ...said, ...propertiesOf(row.fields, { ...said, title: true }) }
       })
     }
   }

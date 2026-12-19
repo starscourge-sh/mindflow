@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
 import { changed, database } from './captures'
+import { urlOf } from './link-facts'
 import { SANDBOX } from './sandbox'
 
 /**
@@ -32,8 +33,9 @@ export type QueueRow = {
 
 type Node = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Node[]; marks?: { type?: string; attrs?: Record<string, unknown> }[] }
 
-/** A link's address and whether anything else is written in it. */
-function linkOf(kind: string, raw: string | null): { url: string | null; words: number } {
+/** A link's address (a link note's is its "url" property, link-facts.ts) and how much else is written in it. */
+function linkOf(kind: string, raw: string | null, fields: string | null): { url: string | null; words: number } {
+  const own = kind === 'link' ? urlOf(fields) || null : null
   let body: Node | string | null = null
   try {
     body = raw ? (JSON.parse(raw) as Node | string) : null
@@ -42,7 +44,7 @@ function linkOf(kind: string, raw: string | null): { url: string | null; words: 
   }
   if (typeof body === 'string') {
     const url = /https?:\/\/\S+/.exec(body)?.[0] ?? null
-    return { url, words: body.replace(url ?? '', '').trim().length }
+    return { url: own ?? url, words: body.replace(own ? '' : url ?? '', '').trim().length }
   }
   let url: string | null = null
   const text: string[] = []
@@ -56,7 +58,7 @@ function linkOf(kind: string, raw: string | null): { url: string | null; words: 
   walk(body)
   const said = text.join(' ')
   url ??= /https?:\/\/\S+/.exec(said)?.[0] ?? null
-  return { url: kind === 'link' || url ? url : null, words: said.replace(url ?? '', '').trim().length }
+  return { url: own ?? url, words: said.replace(own ? '' : url ?? '', '').trim().length }
 }
 
 export function registerReadingQueue(): void {
@@ -87,16 +89,16 @@ export function registerReadingQueue(): void {
   const read = (): { queue: QueueRow[]; read: QueueRow[] } => {
     const rows = db.prepare(`select q.id, q.item_type as type, q.item_id as itemId, q.added_at as addedAt, q.done_at as doneAt,
         case when c.id is not null then label(c.title, c.body, c.named) else gem_name(n.title, n.body) end as title,
-        coalesce(c.kind, n.kind) as kind, coalesce(c.private, n.private, 0) as private, coalesce(c.body, n.body) as body, c.remembered_at is not null as gem
+        coalesce(c.kind, n.kind) as kind, coalesce(c.private, n.private, 0) as private, coalesce(c.body, n.body) as body, c.fields, c.remembered_at is not null as gem
       from reading_queue q
       left join captures c on q.item_type = 'capture' and c.id = q.item_id
       left join nuggets n on q.item_type != 'capture' and n.id = q.item_id
       where (c.id is not null or n.id is not null)
         -- Up next leaves out what went to the Bin or was archived since; it comes back with it. Read keeps its history.
         and (q.done_at is not null or ((c.id is null or (c.status != 'discarded' and c.archived_at is null)) and (n.id is null or (n.binned_at is null and n.archived_at is null))))
-      order by case when q.done_at is null then 0 else 1 end, case when q.done_at is null then q.position end, q.done_at desc`).all() as (Omit<QueueRow, 'url' | 'bare' | 'private' | 'gem'> & { private: number; body: string | null; gem: number })[]
-    const shaped = rows.map(({ body, ...row }): QueueRow => {
-      const link = row.type === 'capture' ? linkOf(row.kind, body) : { url: null, words: 1 }
+      order by case when q.done_at is null then 0 else 1 end, case when q.done_at is null then q.position end, q.done_at desc`).all() as (Omit<QueueRow, 'url' | 'bare' | 'private' | 'gem'> & { private: number; body: string | null; fields: string | null; gem: number })[]
+    const shaped = rows.map(({ body, fields, ...row }): QueueRow => {
+      const link = row.type === 'capture' ? linkOf(row.kind, body, fields) : { url: null, words: 1 }
       return { ...row, title: row.title || 'Untitled', private: !!row.private, gem: !!row.gem, url: link.url, bare: row.kind === 'link' && !!link.url && link.words < 40 }
     })
     return { queue: shaped.filter((row) => !row.doneAt), read: shaped.filter((row) => !!row.doneAt).slice(0, 200) }

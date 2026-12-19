@@ -44,14 +44,17 @@ const KIND_FIELDS: Record<string, Field[]> = {
     { key: 'location', label: 'Page or place', placeholder: 'e.g. p. 42, chapter 3' },
     { key: 'year', label: 'Year', placeholder: 'e.g. 1818', does: 'When it was said or written. It shows after who said it' }
   ],
-  // Its meaning is no property: it is the note's words under the term (kept things, 19 Dec: "a 'term' is a note where the
-  // header/first line is the term and the content is the meaning"). Until it is written, the word waits as asked.
+  // The meaning always shows, and lives only here: a kind's facts are its properties, its words the person's own (the
+  // owner, 19 Dec). Until it is written, the word waits as asked.
   word: [
+    { key: 'definition', always: true, label: 'Meaning or answer', type: 'long', placeholder: 'What it means, or the answer', ghost: 'Feeling sad that a happy time has passed', does: 'What the word means, or the answer to the question. Until it is written, it waits in Lookups as asked' },
     { key: 'example', label: 'Example', type: 'long', placeholder: 'A sentence it is used in', ghost: 'A wistful look back at the summer', does: 'A sentence that uses it, so you remember how it sounds' },
     { key: 'language', label: 'Language', placeholder: 'e.g. French', does: 'The language it is from, when it is not English' }
   ],
-  // Nothing always shown: the link itself is the point; title and site come with it when the page gives them.
+  // Its address always shows, and is kept only here: its card at the top of its page is drawn from it (link-head.tsx),
+  // and its words are the person's own (the owner, 19 Dec). Title and site come with it when the page gives them.
   link: [
+    { key: 'url', always: true, label: 'Address', placeholder: 'https://…', does: 'The page this link keeps. Its card at the top is drawn from it' },
     { key: 'title', label: 'Title', placeholder: "The page's own title" },
     { key: 'site', label: 'Site', placeholder: 'e.g. nytimes.com' }
   ]

@@ -139,7 +139,7 @@ async function keepTerm(editor: Editor, origin: Origin, { text, from, to }: { te
   const unmark = markKept({ editor, from, to }, 'capture', id)
   const answer = await call<{ found?: { definition: string; example?: string } } | null>('define', word).catch(() => null)
   const meaning = answer && 'found' in answer ? answer.found : null
-  // Under the word, in its words, as every term's meaning is.
+  // Its "Meaning or answer", where every term's meaning lives.
   if (meaning) await writeMeaning(id, meaning.definition, null)
   toast(meaning ? `Kept “${word}” in Lookups, with its meaning` : `Kept “${word}” in Lookups; write its meaning on its page`, () => (unmark?.(), void haligtree.unlift('capture', id)),
     'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })

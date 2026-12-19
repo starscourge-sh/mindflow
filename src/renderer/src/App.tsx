@@ -2077,7 +2077,7 @@ export default function App(): React.JSX.Element {
         // Named after the page: its title kept as the source, so it can be renamed after its topic.
         if (plan?.card && !plan.card.loading && plan.card.title && plan.card.title !== plan.card.href) await notes.setField('captures', id, 'title', plan.card.title)
         if (meaning) {
-          // Under the word, in its words: a term's meaning is its body (kept things, 19 Dec).
+          // Its "Meaning or answer": a term's meaning is a property, its words the person's own (the owner, 19 Dec).
           await writeMeaning(id, meaning.definition, null)
           if (meaning.example) await notes.setField('captures', id, 'example', meaning.example)
           // How it sounds and what part of speech it is, for its page set as a dictionary entry (page-looks.tsx).

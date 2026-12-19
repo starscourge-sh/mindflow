@@ -852,7 +852,7 @@ try {
       !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Its kind', 'Where it goes', 'Mark it']) && more.groups.indexOf('Mark it') < more.groups.indexOf('Open and look')
         && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|A question|A quote|A term|A note)$/.test(one)) && more.lines.includes('Make it a question') && more.lines.includes('A clue to a question…'), JSON.stringify({ word: word?.label, ...more }))
     // The key it shows, pressed on the word's row in the list: marked to remember (a word without a meaning is asked
-    // for one, written under it), and still in the Inbox.
+    // for one, kept as its "Meaning or answer"), and still in the Inbox.
     await h.evaluate(() => document.activeElement?.blur?.())
     await h.keyboard.press(more.rememberKey.toLowerCase() || 'p'); await h.waitForTimeout(900)
     if (await h.locator('[role=dialog] input, [role=dialog] textarea').first().isVisible().catch(() => false)) {

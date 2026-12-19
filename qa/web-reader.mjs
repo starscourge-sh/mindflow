@@ -323,6 +323,13 @@ try {
   const kept = h.locator('[data-page="inbox"] button[data-row][data-id]', { hasText: /Third Essay|\/third/ }).first()
   await kept.waitFor({ timeout: 8000 }).catch(() => {})
   const linkId = await kept.getAttribute('data-id').catch(() => null)
+  // Its address is kept once, as its “Address” property (the owner, 19 Dec: "each type indicates all its info in the
+  // properties"): its words are left empty for the reader's own, and its card is drawn from the property.
+  const stored = await h.evaluate((id) => window.api.captures.get(id), linkId)
+  let facts = {}
+  try { facts = JSON.parse(stored?.fields ?? '{}') ?? {} } catch { /* none */ }
+  check('the address typed in quick capture is the link\'s “Address” property, and its words are left empty for the reader\'s own',
+    facts.url === `${SITE}/third` && !/"text"/.test(JSON.stringify(stored?.body ?? null)), JSON.stringify({ url: facts.url, body: stored?.body }))
   await kept.click({ button: 'right' }); await wait(400)
   // “Keep in Writing” (once “Write it out”): out of the Inbox, into Writing, in no folder.
   await h.getByRole('menuitem', { name: /^Keep in Writing/ }).first().click()

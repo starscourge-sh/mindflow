@@ -11,6 +11,7 @@ import { backKindOf, backSpin, backTakes, type BackDial, type BackKind } from '.
 import { VISITED, bookInsights, highlightHref, type Kept } from './book-insights'
 import { bookNamer } from './find-files'
 import { REST_DAYS, pickPassages } from './insight-pick'
+import { urlOf } from './link-facts'
 import type { FeedPost, FeedSide, Reaction } from './feed'
 
 /**
@@ -72,8 +73,14 @@ export const shownSince = (db: DatabaseSync, from: string, before?: string): Set
   return out
 }
 
-/** A note's first link preview (bookmark.ts), read from its stored words: what a post shows of it. */
-const linkCardOf = (body: string | null): FeedPost['linkCard'] => {
+/** A note's link preview: a link note's from its properties (link-facts.ts), any other's its words' first card (bookmark.ts). */
+const linkCardOf = (row: Row): FeedPost['linkCard'] => {
+  if (row.kind === 'link' && urlOf(row.fields)) {
+    let facts: { title?: string; site?: string; _card?: { image?: string; icon?: string } } = {}
+    try { facts = JSON.parse(row.fields ?? '{}') } catch { /* only its address */ }
+    return { href: urlOf(row.fields), title: facts.title ?? '', site: facts.site ?? '', image: facts._card?.image ?? '', icon: facts._card?.icon ?? '' }
+  }
+  const body = row.body
   if (!body?.includes('"type":"bookmark"')) return undefined
   type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] }
   const find = (node: Node): Node | undefined => (node.type === 'bookmark' ? node : node.content?.reduce<Node | undefined>((found, one) => found ?? find(one), undefined))
@@ -329,7 +336,7 @@ export function bookFeed(db: DatabaseSync) {
         seen: lastSeen(row), gloss: row.kind === 'question' ? null : gloss, clue: null,
         react: reacts.get(key) ?? null, replies: span.n, firstReply: span.first, seenTimes: times.get(row.id) ?? 0, faded: fadedSteps(weightOf(row)), liked: likedSteps(row.type === 'day' ? row.weight : weightOf(row)), tags: tagsOfRow(row).filter((tag) => tag !== 'bit' && tag !== LEARN_TAG).slice(0, 3), restack: quoted(row),
         links: linksOf(row.body ?? ''),
-        linkCard: linkCardOf(row.body),
+        linkCard: linkCardOf(row),
         from: row.kind === 'quote' ? fromOf(row.body) : row.href ? { name: row.title, page: Number(/[#&]page=(\d+)/.exec(row.href)?.[1]) || null, href: row.href } : undefined,
         archive: !!row.archive,
         ...(row.private ? { private: true } : {}),

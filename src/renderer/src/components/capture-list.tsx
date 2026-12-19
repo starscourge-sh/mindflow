@@ -495,7 +495,7 @@ async function fillMeanings(terms: CaptureMeta[]): Promise<void> {
   for (const term of terms) {
     const meaning = await ask(`What does ${quoted(term.label.split('\n')[0], 60)} mean?`, 'Its meaning, in a line', { action: 'Keep the meaning' })
     if (!meaning) return
-    // Under the term, in its words, as every term's meaning is (kept things, 19 Dec).
+    // Its "Meaning or answer", where every term's meaning lives (the owner, 19 Dec).
     await writeMeaning(term.id, meaning)
   }
   chime('done')

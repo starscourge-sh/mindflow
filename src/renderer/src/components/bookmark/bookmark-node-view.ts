@@ -176,6 +176,15 @@ export function bookmarkNodeView(props: NodeViewRendererProps): NodeView {
   }
 }
 
+/**
+ * The same card outside a note's words: a link note's own, drawn at the top of its page from its properties, where its
+ * address is kept (link-head.tsx, main/link-facts.ts). Never picked or changed, so the view needs only the card.
+ */
+export function linkCardView(attrs: BookmarkAttributes): { dom: HTMLElement; destroy: () => void } {
+  const view = bookmarkNodeView({ node: { attrs, type: null }, decorations: [], editor: { isEditable: true } } as unknown as NodeViewRendererProps)
+  return { dom: view.dom as HTMLElement, destroy: () => view.destroy?.() }
+}
+
 const el = (tag: string, className: string, text?: string): HTMLElement => {
   const one = document.createElement(tag)
   if (className) one.className = className

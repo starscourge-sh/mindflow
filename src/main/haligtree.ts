@@ -63,7 +63,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, QUESTION_NOTE, termCard } from './kept-things'
+import { GEM_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
 import { LEARN_DECK, LEARN_EARLIER, LEARN_TAG } from './learn-deck'
@@ -1801,24 +1801,7 @@ export function registerHaligtree(): void {
       const address = addressInWords(String(gem.body))
       if (address) db.prepare('update nuggets set page_url = ? where id = ?').run(address, gem.id)
     }
-    // An imported bookmark is a link note whose card holds its address; the page's name is the card's title. (Notes made over a
-    // page by quick capture already hold both.) Read from the body, once.
-    for (const note of db.prepare("select id, body from captures where kind = 'link' and page_url is null and source != '' and body like '%http%'").all() as { id: string; body: string }[]) {
-      let href = ''
-      let title = ''
-      try {
-        const body = JSON.parse(String(note.body)) as unknown
-        const find = (node: unknown): void => {
-          if (href || !node || typeof node !== 'object') return
-          const one = node as { type?: string; attrs?: { href?: string; title?: string }; content?: unknown[] }
-          if (one.type === 'bookmark' && one.attrs?.href) (href = one.attrs.href, title = one.attrs.title ?? '')
-          else one.content?.forEach(find)
-        }
-        if (typeof body === 'string') href = /^https?:\/\/\S+$/.test(body.trim()) ? body.trim() : ''
-        else find(body)
-      } catch { /* Not a body we can read: no address. */ }
-      if (/^https?:\/\//i.test(href)) db.prepare('update captures set page_url = ?, window_title = ? where id = ?').run(href, title && title !== href ? title : null, note.id)
-    }
+    // A link note's address is its property (link-facts.ts), never copied here as its page.
     db.prepare("insert or replace into settings (key, value) values ('gemPageUrlOnce', 'true')").run()
   }
   // The Calendar page arrived: a sidebar already set up shows it too, once.
@@ -2267,7 +2250,7 @@ export function registerHaligtree(): void {
   // --- the capture exits
   // Remember: the note itself is marked (kept things, 19 Dec: a gem is a note marked to remember). Nothing is copied
   // and nothing moves: remembering and keeping are two actions, so a note in the Inbox stays there until it is kept.
-  // A word is asked as a card, so it needs its meaning, written under it in its body.
+  // A word is asked as a card, so it needs its meaning, its "Meaning or answer" property.
   const promote = (id: string, line?: string, bare = false): string | null => {
     const capture = db.prepare(`select kind, body, private, attribution, status, remembered_at as marked, ${LABEL} as title from captures where id = ?`).get(id) as Record<string, string | null> | undefined
     if (!capture) return null
@@ -2291,11 +2274,10 @@ export function registerHaligtree(): void {
       goalsTold()
       return write(goal)
     }
-    // A term's meaning is its body under its first line (or after a dash or colon on it). Without one, asked for here;
-    // a meaning given (`line`) is written under the term.
+    // A term's meaning is its "Meaning or answer" property. Without one, asked for here; a meaning given (`line`) is written there.
     if (capture.kind === 'word') {
-      if (!meaningOf(capture.body) && !line?.trim()) return 'needs-meaning'
-      if (!meaningOf(capture.body)) meaningInto(id, line!.trim())
+      if (!meaningOf(id) && !line?.trim()) return 'needs-meaning'
+      if (!meaningOf(id)) meaningInto(id, line!.trim())
     }
     db.prepare("update captures set remembered_at = ?, mode = coalesce(mode, 'encounter') where id = ?").run(now(), id)
     // A term is asked: its card, asking the term and answering with its meaning, kept in step with its words.
@@ -2305,33 +2287,28 @@ export function registerHaligtree(): void {
     return write(id, { kind: 'capture', id })
   }
   handle('promote', promote)
-  // A term's meaning, read and written where it lives: its words under its first line, or after a dash or colon on it
-  // (kept things, 19 Dec: "a 'term' is a note where the header/first line is the term and the content is the meaning").
-  const meaningOf = (body: string | null): string => {
-    const [first = '', ...rest] = plain(readKept(body)).trim().split('\n')
-    return [/^(.+?)\s+[-—–:]\s+(.+)$/.exec(first)?.[2] ?? /^(.+?):\s*(.+)$/.exec(first)?.[2] ?? '', ...rest].join(' ').trim()
-  }
-  /** The meaning written under the term, once, as a note's words are saved; gives back its words as they were, or null. */
+  // A term's meaning, read and written where it lives: its "Meaning or answer" property (`definition`), never its words,
+  // which are the person's own (the owner, 19 Dec: "for terms, the body then becomes the place i choose to brain dump").
+  const fieldsOf = (id: string): { fields: string | null } | undefined => db.prepare("select fields from captures where id = ? and kind = 'word'").get(id) as { fields: string | null } | undefined
+  const meaningOf = (id: string): string => termOf(null, fieldsOf(id)?.fields).meaning
+  /** The meaning written into the property, only where it has none yet; gives back the properties as they were, or null. */
   const meaningInto = (id: string, meaning: string): { was: string | null } | null => {
-    const row = db.prepare("select body from captures where id = ? and kind = 'word'").get(id) as { body: string | null } | undefined
+    const row = fieldsOf(id)
     const said = meaning.replace(/\s+\n/g, '\n').trim()
-    if (!row || !said || meaningOf(row.body)) return null
-    const parsed = readKept(row.body)
-    const lines = said.split(/\n{2,}/).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text: text.trim() }] }))
-    // Under its first line: any empty lines after the term make way for it.
-    const blocks = typeof parsed === 'string' || !parsed
-      ? [String(parsed ?? '').trim()].filter(Boolean).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }))
-      : ((parsed as Doc).content ?? []).filter((block, at) => at === 0 || block.type !== 'paragraph' || plain(block).trim())
-    saveNote(null, id, { body: { ...(typeof parsed === 'object' && parsed ? parsed as Doc : { type: 'doc' }), content: [...blocks, ...lines] } })
-    return { was: row.body }
+    if (!row || !said || termOf(null, row.fields).meaning) return null
+    const fields = { ...(JSON.parse(row.fields ?? 'null') as Record<string, unknown> | null), definition: said }
+    db.prepare('update captures set fields = ? where id = ?').run(JSON.stringify(fields), id)
+    termCard(db, id)
+    return { was: row.fields }
   }
-  // Taken from the dictionary's offer, or asked for and given: written under the term. Gives back what Undo puts back.
+  // Taken from the dictionary's offer, or asked for and given: written as its meaning. Gives back what Undo puts back.
   handle('term:meaning', (id: string, meaning: string) => {
     const done = meaningInto(id, String(meaning ?? ''))
     return done ? write(done, { kind: 'capture', id }) : null
   })
   handle('term:meaning:undo', (id: string, was: string | null) => {
-    saveNote(null, id, { body: readKept(was) ?? null })
+    db.prepare("update captures set fields = ? where id = ? and kind = 'word'").run(was, id)
+    termCard(db, id)
     return write(true, { kind: 'capture', id })
   })
   // Remembering taken back: the mark comes off (with the thought it was given and a term's card), as if never marked.
