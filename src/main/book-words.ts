@@ -29,20 +29,18 @@ export const like = (text: string): string => text.replace(/[\\%_]/g, '\\$&')
 export const LABEL = 'label(title, body, named)'
 /** The name a gem (any row of `nuggets`) is shown by: its title, or its first line when it has none or "Untitled". */
 export const GEM_NAME = 'gem_name(title, body)'
-// A capture taken out of the Inbox into a question (as its first clue) or as a clue in one is
-// "promoted" too: `keptIn` says which, with the question's name, so the row can say where it went.
-export const KEPT_IN = `case when status = 'promoted' then coalesce(
-  (select 'question:' || q.title from nuggets q where q.capture_id = captures.id and q.tier = 'question' limit 1),
-  (select 'writing:' || label(a.title, a.body, a.named) from captures a where a.origin_id = captures.id and a.status = 'filed' limit 1),
-  (select 'clue:' || n.title from glosses g join nuggets n on n.id = g.item_id where g.source_id = captures.id and n.tier = 'question' limit 1)
-) end`
-/** A word or question to look up: asked until its answer (the Word's definition) is written, answered after.
- *  A word saved as a gem is answered too: it cannot be saved without its meaning ("Term: meaning", or lines under it). */
-const LOOKUP = `case when kind = 'word' then case when status = 'promoted' or (json_valid(fields) and trim(coalesce(json_extract(fields, '$.definition'), '')) != '') then 'answered' else 'asked' end end`
+// A capture taken out of the Inbox and kept as a page made from it says so: `keptIn` names that page. (Since kept
+// things, 19 Dec, a note marked to remember stays where it is, and a question's clues are links: nothing else leaves.)
+export const KEPT_IN = `case when status = 'promoted' then
+  (select 'writing:' || label(a.title, a.body, a.named) from captures a where a.origin_id = captures.id and a.status = 'filed' limit 1)
+end`
+/** A term to look up: asked until its meaning is written under it (its body past its first line, kept things 19 Dec), answered after. */
+const LOOKUP = `case when kind = 'word' then case when instr(trim(words(id, body)), char(10)) > 0 then 'answered' else 'asked' end end`
 /** A link not yet opened, in the browser or in the reader (link-opens.ts, the address kept without its #part or last
  *  "/"): Writing's "To read" (the owner, 19 Dec). Null for other kinds. */
 const TO_READ = `case when kind = 'link' then not exists (select 1 from link_opens o where instr(body, '"' || o.href || '"') > 0 or instr(body, '"' || o.href || '/"') > 0) end`
-export const LIST = `id, number, title, ${LABEL} as label, kind, status, source, private, pinned_at as pinnedAt, remind_at as remindAt, captured_at as capturedAt, edited_at as editedAt, attribution, medium, exited_at as closedAt, device, elapsed_ms as elapsedMs, weather, window_title as windowTitle, page_url as pageUrl, picked_text as pickedText, archived_at as archivedAt, imported_at as importedAt, snoozed_until as snoozedUntil, (select folder from put_away where put_away.id = captures.id and captures.archived_at is not null) as folder, ${KEPT_IN} as keptIn, fields, ${LOOKUP} as lookup, ${TO_READ} as toRead, tag_line(body) as tagLine, instr(body, '"type":"blockquote"') > 0 as quoted, named`
+export const LIST = `id, number, title, ${LABEL} as label, kind, status, source, private, pinned_at as pinnedAt, remind_at as remindAt, captured_at as capturedAt, edited_at as editedAt, attribution, medium, exited_at as closedAt, device, elapsed_ms as elapsedMs, weather, window_title as windowTitle, page_url as pageUrl, picked_text as pickedText, archived_at as archivedAt, imported_at as importedAt, snoozed_until as snoozedUntil, (select folder from put_away where put_away.id = captures.id and captures.archived_at is not null) as folder, ${KEPT_IN} as keptIn, fields, ${LOOKUP} as lookup, ${TO_READ} as toRead, tag_line(body) as tagLine, instr(body, '"type":"blockquote"') > 0 as quoted, named,
+  remembered_at as rememberedAt, mode, origin_id as originId, passage, closed_how as closedHow, answer, gem_group_id as gemGroupId`
 
 /**
  * `label` and `words`, put on a connection. `pictureWords` gives a picture's

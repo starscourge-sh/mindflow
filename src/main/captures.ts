@@ -34,6 +34,7 @@ import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
+import { KEPT_COLUMNS, passagesFolder } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -479,7 +480,16 @@ export function registerCaptures(): void {
       // Already there.
     }
   }
+  // Kept things (19 Dec): a note holds all a gem or a question had, its mark to remember first (kept-things.ts).
+  for (const add of KEPT_COLUMNS) {
+    try {
+      db.exec(`alter table captures add column ${add}`)
+    } catch {
+      // Already there.
+    }
+  }
   db.exec('create index if not exists captures_by_group on captures(group_id, group_order)')
+  db.exec('create index if not exists captures_remembered on captures(remembered_at) where remembered_at is not null')
   // A note's words written in as bytes rather than text (a script's write, 28 Nov) read back as bytes, and every page
   // that reads them (Wrapped's recap) failed on them: kept as the text they are.
   db.exec("update captures set body = cast(body as text) where typeof(body) = 'blob'")
@@ -917,6 +927,29 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
   // with the words it was told to keep plain and the place it named (`taskBy: 'caller'`).
   if (patch.kind === 'todo' && status === 'open' && place.taskBy !== 'caller') captureToTask(id, undefined, true)
   return { id, number }
+}
+
+/**
+ * A note kept to remember (a gem, kept-things.ts): marked as it is made, kept in Writing (never the Inbox). Given
+ * `passage`, it is words lifted out of a note (`from`), a PDF or a web page (`pageUrl`): kind 'passage', in the book's
+ * Passages folder, saying what it was (`kind_was`) and where it came from. Its Markdown copy is written as any note's is.
+ * `remember: false` keeps it without the mark (a passage kept, a card's note). Gives back its id and number.
+ */
+export function rememberedNote(note: { title?: string; kind?: string; body: unknown; at?: string; attribution?: string | null; medium?: string | null;
+  private?: boolean; source?: string; fields?: string | null; folder?: string | null; remember?: boolean; mode?: 'encounter' | 'pushed';
+  passage?: { from?: string | null; key?: string | null; pageUrl?: string | null; pageName?: string | null } | null }): { id: string; number: number } {
+  const at = note.at ?? new Date().toISOString()
+  const title = (note.title ?? '').trim()
+  const passage = note.passage ?? null
+  const folder = passage ? passagesFolder(db, at) : note.folder ?? null
+  const made = insert({ title, kind: (passage ? 'passage' : note.kind ?? 'note') as never, body: note.body as never, source: note.source }, at, { status: 'filed', folder })
+  db.prepare(`update captures set named = ?, remembered_at = ?, mode = ?, attribution = ?, medium = ?, private = max(private, ?), fields = ?, kind_was = ?,
+    origin_id = ?, passage = ?, page_url = ?, window_title = ? where id = ?`).run(title && title !== 'Untitled' ? 1 : 0, note.remember === false ? null : at,
+    note.remember === false ? null : (note.mode ?? 'encounter'), note.attribution?.trim() || null, note.medium?.trim() || null, note.private ? 1 : 0,
+    note.fields ?? null, passage ? (note.kind ?? 'note') : null, passage?.from ?? null, passage?.key?.trim() || null, passage?.pageUrl || null,
+    passage?.pageName || null, made.id)
+  void writeMarkdown(made.number, typeof note.body === 'string' ? note.body : markdown(note.body as never))
+  return made
 }
 
 /** Where a new note starts: see `insert`. `taskBy: 'caller'`: a to-do whose task the caller makes itself. */

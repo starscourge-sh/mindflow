@@ -79,6 +79,7 @@ import { registerSections } from './sections'
 import { registerFolders } from './folders'
 import { oneNoteAtStart } from './one-note-start'
 import { linkOpened } from './link-opens'
+import { keptThingsAtStart } from './kept-things-start'
 import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
 import { registerArchive } from './archive'
@@ -5947,6 +5948,8 @@ app.whenReady().then(() => {
   registerMacCalendar()
   // Writing's pages become notes, once a book (one-note.ts): every table and column is there, and no window has asked for a note yet.
   oneNoteAtStart()
+  // Gems and questions become notes, a gem a note marked to remember, once a book (kept-things.ts): after one kind of note.
+  keptThingsAtStart()
   // Last, once every table is there: what other books sent this one is taken in.
   registerBooks(backupBase, () => updateTray())
   void tellRestored()

@@ -1,0 +1,31 @@
+import { join } from 'path'
+import { changed, database } from './captures'
+import { backupDir, writeMarkdown } from './backup'
+import { markdown } from './haligtree'
+import { readKept } from './kept-words'
+import { versionTriggers } from './version-rule'
+import { keptThings } from './kept-things'
+import { plural } from './dates'
+
+/**
+ * Kept things, at start (kept-things.ts): run after one kind of note (one-note-start.ts), once every table and column is
+ * there and before any window asks for a note. Each note the move made, or whose words it changed, gets its Markdown
+ * copy. A move that could not be made is logged; the book stays as it was and the next start tries again.
+ */
+export function keptThingsAtStart(): void {
+  const db = database()
+  const told = keptThings(db, { backupDir: join(backupDir(), 'database'), versionTriggers })
+  if (!told.moved) {
+    if (told.why !== 'already moved' && told.why !== 'no book') console.error('Kept things: not moved.', told.why)
+    return
+  }
+  const touched = new Set(Object.values(told.done.moved))
+  if (!touched.size) return
+  const read = db.prepare("select number, body from captures where id = ? and private = 0 and status != 'discarded'")
+  for (const id of touched) {
+    const row = read.get(id) as { number: number; body: string | null } | undefined
+    if (row) void writeMarkdown(row.number, markdown(readKept(row.body)))
+  }
+  changed()
+  console.log(`Kept things: ${plural(touched.size, 'gem and question', 'gems and questions')} are notes now (${told.done.merged} folded into their notes, ${told.done.passages} passages, ${told.done.questions} questions); the book before is ${told.done.backup}`)
+}
