@@ -1336,7 +1336,9 @@ try {
         const it = fades === 'words' ? one : box
         const fade = it ? Number(getComputedStyle(it).opacity) : 1
         const moving = (value) => value !== null && value > 0.02 && value < 0.98
-        if (seen === null && moving(fade)) seen = Math.round(now - start)
+        // Read on the clock, not the frame's own time: a frame's time is when it began, which can be before the press
+        // was heard (writing mode's "seen":-15, 19 Dec).
+        if (seen === null && moving(fade)) seen = Math.round(performance.now() - start)
         if (last && (moving(fade) || moving(was))) gaps.push(now - last)
         // Each slow frame said with when it fell and what stage the move was at: the room fading out, gone with the words
         // fading in on the page, or the room coming in.
