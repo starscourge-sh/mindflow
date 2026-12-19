@@ -21,3 +21,15 @@ Every problem found tonight, why, and where it stands. Newest last.
 | 15 | "Ebbinghaus bug" gets no meaning | The dictionary takes single words only | Wikipedia fallback being added |
 | 16 | "New note" pill sits over content at rest | The owner's 16 Dec rule: pages run under the fade | Waiting for the owner's decision |
 | 17 | Half-typed "days”." hint on Upcoming | Not found | Open |
+| 18 | The ↓ "more below" mark sits on row words in the Inbox, the Journal and Home ("p↓ease help me") | Not found yet | Open |
+| 19 | "New note" pill covers words on Writing ("Lives of the Painters… Buona") and on Home in the dark look | Same as 16 | Waiting for the owner's decision on 16 |
+| 20 | The Journal's Day / Week / Month / Year switch sits on the "On this day" entries | Not found yet | Open |
+| 21 | The Feed's floating Notes / Liked switch and arrow sit on the quote | Not found yet | Open |
+| 22 | The "Films and books" hover tip hides "Writing", and the hover buttons cut the folder name to "Films an…" | Not found yet | Open |
+| 23 | Writing's empty tip says "New page", the button says "New note" | Copy left from before the rename | Open |
+| 24 | Writing's header count is clipped next to the search chip ("‹,n notes, 4 folders") | Not found yet | Open |
+| 25 | Sources keeps "49 people and works" while a search narrows it to 1 | Not found yet | Open |
+| 26 | A blank page with only "Kept as a question" showing (keep-walk) | Not found yet | Open |
+| 27 | The sidebar counts roll to wrong numbers on Home for about 2 seconds (Gems 39, then 51) | Not found yet | Open |
+| 28 | The drag polish (9eb33e9e6) passes its checks but the frames show the carried row too wide, a filled block on a lit place, no Bin at the foot, and two drop prompts at once | Its probe steps do not read those | Taken off main (e77f3f52f); helper reworking |
+| 29 | Dropping a row on a folder takes 65-170 ms: removing the 27-element row restyles about 834 elements | Not focus (tested); selection or a style rule, being measured | Helper measuring |
