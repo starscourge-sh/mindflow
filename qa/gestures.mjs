@@ -560,7 +560,12 @@ try {
       const read = (now) => {
         const top = unit(above)?.getBoundingClientRect(), low = unit(under)?.getBoundingClientRect()
         const filled = picks.reduce((sum, id) => sum + (unit(id)?.getBoundingClientRect().height ?? 0), 0)
-        if (top && low) reads.push({ at: now, under: Math.round(low.top * 10) / 10, empty: Math.round(low.top - top.bottom - filled), row: low.height })
+        // The row under them is read from the row above's foot: at the end of its page's scroll the page cannot keep its
+        // place as the list gets shorter, so the rows above slide down onto the gap and the row under them stays where it
+        // stood (Today, 19 Dec round 3: the row under them stayed put after ⌫ and stood two rows lower after ⌘Z, both in one smooth glide; `scroll` says it). What closes is the room between the two.
+        // The row above is read as it stands too, so a slide of the whole list is judged as a glide as well.
+        const box = document.querySelector(root)?.querySelector('[data-page-scroll]')
+        if (top && low) reads.push({ at: now, under: Math.round((low.top - top.bottom) * 10) / 10, above: Math.round(top.top * 10) / 10, empty: Math.round(low.top - top.bottom - filled), row: low.height, scroll: box ? Math.round(box.scrollTop) : null })
         if (now - start < 600) requestAnimationFrame(read)
         else (seen.disconnect(), done({ reads, long, row: low?.height ?? 0 }))
       }
@@ -576,19 +581,30 @@ try {
       const far = Math.abs((tops[0] ?? end) - end)
       const pace = (far * STEEPEST) / ROOM_MS
       const jumps = moving.filter((one) => Math.abs(one.by) > pace * one.ms * 1.25 + 1).map((one) => `${Math.round(Math.abs(one.by))}px in ${Math.round(one.ms)}ms`)
+      // The row above, where the list slides as a whole: on the same curve, never a jump at the write.
+      const highs = got.reads.map((one) => one.above)
+      const slid = Math.abs(highs.at(-1) - highs[0])
+      const abovePace = (slid * STEEPEST) / ROOM_MS
+      for (let at = 1; at < highs.length; at++) {
+        const by = highs[at] - highs[at - 1], ms = got.reads[at].at - got.reads[at - 1].at
+        if (Math.abs(by) > 0.5 && Math.abs(by) > abovePace * ms * 1.25 + 1) jumps.push(`above: ${Math.round(Math.abs(by))}px in ${Math.round(ms)}ms`)
+      }
       const dropped = steps.filter((one) => one.from >= from && one.from < to && one.ms > 50).map((one) => Math.round(one.ms))
       const during = got.long.filter((one) => one.at < to && one.at + one.ms > from).map((one) => Math.round(one.ms))
       const emptiest = Math.max(0, ...got.reads.map((one) => one.empty))
       const landed = Math.abs(tops.at(-1) - end) <= 2
       check(`Glide, ${name}: ${what}, the row under them glides one way on its curve, no frame dropped or long task while it moves, never under over half a row of empty room, and ends in place`,
         got.reads.length >= 15 && moving.length >= 5 && oneWay && !jumps.length && !dropped.length && !during.length && emptiest <= got.row / 2 && landed,
-        JSON.stringify({ frames: got.reads.length, moving: moving.length, oneWay, jumps, dropped, during, emptiest, row: Math.round(got.row), end: Math.round(end), last: tops.at(-1) }))
+        JSON.stringify({ frames: got.reads.length, moving: moving.length, oneWay, jumps, dropped, during, emptiest, row: Math.round(got.row), end: Math.round(end), last: tops.at(-1), slid: Math.round(slid), scroll: [got.reads[0]?.scroll, got.reads.at(-1)?.scroll] }))
       // Said, not judged: what ran long on the page before or after the motion (the write, the lists read again).
       console.log(`  ${name}, ${what}: long tasks in its 600 ms: ${got.long.length ? got.long.map((one) => `${Math.round(one.ms)} ms at ${Math.round(one.at - (got.reads[0]?.at ?? 0))} ms`).join(', ') : 'none'}`)
     }
     const topOf = (id) => h.evaluate(([root, ROW, id]) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return (row?.closest('[data-index]') ?? row)?.getBoundingClientRect().top }, [IN, ROW, id])
-    const firstTop = await topOf(picks[0])
-    const underTop = await topOf(under)
+    // Where the row under them ends, read from the row above's foot (see `watch`): in the first one's place after ⌫, and
+    // back in its own after ⌘Z.
+    const aboveFoot = await h.evaluate(([root, ROW, id]) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return (row?.closest('[data-index]') ?? row)?.getBoundingClientRect().bottom }, [IN, ROW, above])
+    const firstTop = (await topOf(picks[0])) - aboveFoot
+    const underTop = (await topOf(under)) - aboveFoot
     const out = watch()
     await h.keyboard.press('Backspace')
     judge(`⌫ on ${n} picked`, await out, -1, firstTop)
