@@ -15,7 +15,7 @@ import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
 import { archive, kindLines, notes, notes as noteFields, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
-import { lockedIn } from '@/lib/page-look-keys'
+import { LOOK_FIELD, lockedIn } from '@/lib/page-look-keys'
 import { ISLANDS, folderLine, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting, type Toggle } from '@/lib/one-or-many'
 import { quoted } from '../../../main/clip'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
@@ -184,6 +184,27 @@ export async function highlightsToGems(ids: string[]): Promise<void> {
 export type Way = { id: string; label: string; hint?: string; keys?: string; tint?: string; danger?: boolean; run: () => void; /** The places inside it, opened beside the line in a menu. */ items?: RowItem[] }
 
 /**
+ * A note sent back to the Inbox. An Inbox note carries no mark made for kept notes (the owner, 19 Dec: "inbox items
+ * should not have attributes made for permanent notes. cannot be an inbox and a favourite"): the book takes Favorites
+ * and the lock off as it comes back (main haligtree.ts `capture_back_unmarked`), and one notice says so, with Undo.
+ */
+const backToInbox = async (id: string): Promise<void> => {
+  const was = await window.api.captures.get(id)
+  if (!was) return
+  await window.api.captures.save(id, { status: 'open' })
+  chime('undo')
+  const pinned = !!was.pinnedAt
+  const locked = lockedIn(was.fields)
+  if (!pinned && !locked) return
+  toast(`Back in the Inbox, ${[pinned && 'out of Favorites', locked && 'unlocked'].filter(Boolean).join(' and ')}`, () => void (async () => {
+    await window.api.captures.save(id, { status: was.status })
+    if (pinned) await haligtree.pin('captures', id, true)
+    if (locked) await noteFields.setField('captures', id, LOOK_FIELD.locked, true)
+    chime('undo')
+  })())
+}
+
+/**
  * Where a capture can go: the ONE list its details' island (“Where it goes”), the chip over its open page, ⌘K and
  * its right-click menu draw from, so a way out has one name, one key and one way of happening wherever it is taken.
  * In the Inbox: what it can become first, then the ways to be done with it, the Bin last. Kept in Writing: a gem or a
@@ -205,7 +226,7 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     // note, 18 Dec: seven notes in a Writing folder said "Nothing to make").
     ...(capture.status === 'filed' ? [way('promoted', 'It stays where it is; the gem can come back to you'), task] : []),
     // A promoted capture stays out: what it became is where it lives now.
-    ...(capture.status !== 'promoted' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void window.api.captures.save(capture.id, { status: 'open' }).then(() => chime('undo')) }] : []),
+    ...(capture.status !== 'promoted' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void backToInbox(capture.id) }] : []),
     // Dealt with, it can still go to the Bin, and comes back from there as it was.
     ...(capture.status !== 'discarded' ? [{ id: 'discarded', label: 'Move to the Bin', tint: 'red', danger: true, run: () => void moveToBin([{ type: 'capture', id: capture.id, status: capture.status }]) }] : [])
   ]
@@ -330,8 +351,9 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // An Inbox note is not settled yet: its menu offers only what it is and where it goes, and what is meant for notes kept
   // somewhere (Favorites, a tag, private, the lock, opening it elsewhere, a sticky, its copies, its link, Export) comes
   // once it has left the Inbox (the owner, 19 Dec: "why did you make this longer?", "inbox items should not get the
-  // options meant for permanent notes"). A mark it already carries (pinned by a drag, private from quick capture, a
-  // locked note sent back) can still be taken off: offered only on, never as an offer to mark it.
+  // options meant for permanent notes"). It never carries Favorites or the lock ("cannot be an inbox and a favourite":
+  // the book takes them off as it comes back), so it has no line to take them off either. Private from quick capture
+  // can still be taken off: offered only on, never as an offer to mark it.
   const unsettled = all.every((each) => each.status === 'open')
   const make: RowItem[] = live.length ? [
     ...made('promoted'),
@@ -374,11 +396,16 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     return `${num(count)} ${(count === 1 ? type?.label ?? 'note' : type?.many ?? 'notes').toLowerCase()}`
   })
   const refs: BinRef[] = [...live.map((each) => ({ type: 'capture', id: each.id, status: each.status })), ...(also?.refs ?? [])]
+  // Favorites and the lock are for kept notes: picked with Inbox notes, they go on the kept ones only.
+  const kept = live.filter((each) => each.status !== 'open')
+  const keptIds = kept.map((each) => each.id)
+  const pinnedAll = kept.every((each) => !!each.pinnedAt)
+  const lockedAll = kept.every((each) => lockedIn(each.fields))
   const marks = {
-    pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
+    pin: kept.length ? { on: pinnedAll, run: then(() => pinMany('captures', keptIds, !pinnedAll)) } : undefined,
     tag: then(() => tagCaptures(ids)),
     private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
-    lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
+    lock: kept.length ? { on: lockedAll, run: then(() => lockMany('captures', keptIds, !lockedAll)) } : undefined
   }
   const worn = (mark: Toggle): Toggle | undefined => (mark.on ? mark : undefined)
   const bin: RowItem[] = [refs.length > 0 && 'separator', refs.length > 0 && binItem(refs, one ? undefined : after)]
@@ -391,7 +418,7 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     !one && mixed.length > 1 && { heading: mixed.join(', ') },
     { island: ISLANDS.make, rows: make },
     { island: ISLANDS.where, rows: where },
-    { island: ISLANDS.mark, rows: markLines(n, { pin: worn(marks.pin), private: worn(marks.private), lock: worn(marks.lock) }) },
+    { island: ISLANDS.mark, rows: markLines(n, { private: worn(marks.private) }) },
     ...bin
   ])
   return plain([
@@ -400,7 +427,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     { island: ISLANDS.make, rows: make },
     // Kept in Writing or a folder, it is somewhere, not gone: "Where it went" is said of what left the Inbox some other way.
     { island: inbox.length ? ISLANDS.where : live.length && live.every((each) => each.status === 'filed') ? 'Where it is kept' : 'Where it went', rows: where },
-    { island: ISLANDS.mark, rows: markLines(n, marks) },
+    // Favorites and the lock counted by the kept notes they go on ("Add 3 to Favorites" of five picked, two in the Inbox).
+    { island: ISLANDS.mark, rows: [...markLines(kept.length, { pin: marks.pin }), ...markLines(n, { tag: marks.tag, private: marks.private }), ...markLines(kept.length, { lock: marks.lock })] },
     // Where else it opens, as Tasks' menu names it.
     { island: 'Elsewhere', rows: one ? [
       ...openItems('capture', capture.id, true),
@@ -454,6 +482,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
   return {
     id: capture.id,
     type: 'capture',
+    inbox: capture.status === 'open',
     title: text,
     tags,
     icon: kind.icon,

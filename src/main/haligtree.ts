@@ -1456,6 +1456,14 @@ export function registerHaligtree(): void {
   const stamp = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
   db.exec(`create trigger if not exists capture_exit after update of status on captures when new.status is not old.status begin
       update captures set exited_at = case when new.status = 'open' then null else ${stamp} end where id = new.id; end;
+    -- Back in the Inbox, by any way (“Back to the Inbox”, an Undo): an Inbox note carries no mark made for kept notes,
+    -- neither Favorites nor the lock (the owner, 19 Dec: "inbox items should not have attributes made for permanent
+    -- notes. cannot be an inbox and a favourite"). Private stays: it hides the note, wherever it is.
+    create trigger if not exists capture_back_unmarked after update of status on captures
+      when new.status = 'open' and old.status is not 'open' begin
+      update captures set pinned_at = null,
+        fields = case when fields like '%_locked%' and json_valid(fields) then json_remove(fields, '$._locked') else fields end
+      where id = new.id; end;
     drop trigger if exists capture_original;
     create trigger if not exists capture_used after update of status, attribution, medium on captures
       when new.first_used_at is null and julianday('now') - julianday(new.captured_at) > 1.0 / 1440 begin

@@ -918,10 +918,10 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
                 island(wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
                 island(ISLANDS.mark, true, [
-                  // In the Inbox, a mark it already carries can come off; it is never offered on (its row's menu says why).
-                  onPin && (!inbox || pinned) && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
+                  // Never in the Inbox: Favorites and the lock are for kept notes (its row's menu says why).
+                  onPin && !inbox && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
                   ...marks.map((one) => entry(one)),
-                  ownTable && (!inbox || locked) && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
+                  ownTable && !inbox && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
                 ])
                 ], [])}
                 {/* How the page is laid out, with the ways to open and look at it: after what is done with the note. */}

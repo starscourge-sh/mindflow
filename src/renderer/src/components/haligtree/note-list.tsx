@@ -88,6 +88,8 @@ export type Entry = {
   site?: string
   /** Small marks after the title: a pin, private. */
   marks?: ReactNode
+  /** A note still in the Inbox: it takes no mark made for kept notes, so Favorites never lights for it carried (split-drop.tsx). */
+  inbox?: boolean
   /** A bar under the line in a list, for what fills as it goes: a goal's road. */
   bar?: ReactNode
   /** No tile at the row's start in a list: its words and its bar say it all (a goal). */
@@ -571,6 +573,7 @@ export function NoteList({
         data-type={entry.type}
         data-cursor={at || undefined}
         data-private={entry.private ? '' : undefined}
+        data-inbox={entry.inbox ? '' : undefined}
         data-open={open ? '' : undefined}
         data-picked={picked ? '' : undefined}
         data-run={runs.get(entry.id)}
@@ -661,7 +664,7 @@ export function NoteList({
 export function EntryRow({ entry, open = false, picked = false, run, onPress, onPick, attrs }: { entry: Entry; open?: boolean; /** Picked with others, and what a press with ⌘ or ⇧ does: true when it picked rather than opened. */ picked?: boolean; /** Its place among the picked rows next to it (lib/picked-run.ts). */ run?: Run; onPress?: (event: React.MouseEvent) => boolean; onPick: (id: string) => void; attrs?: Record<`data-${string}`, string> }): React.JSX.Element {
   knowRow(entry)
   const row = (
-    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-run={run} data-private={entry.private ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
+    <button type="button" {...attrs} data-row data-id={entry.id} data-type={entry.type} data-open={open ? '' : undefined} data-picked={picked ? '' : undefined} data-run={run} data-private={entry.private ? '' : undefined} data-inbox={entry.inbox ? '' : undefined} data-voice={entry.voice} data-set-aside={entry.dim ? '' : undefined}
       onClick={(event) => {
         if (onPress?.(event)) return
         if (event.metaKey && event.altKey) return openApart(entry.type, entry.id)

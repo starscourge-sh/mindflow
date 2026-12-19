@@ -1020,6 +1020,41 @@ try {
     // Said either way: a kept note's menu is not trimmed here, only measured (the owner's call).
     console.log(`(Writing's kept note menu: ${writing.rows.length} lines, ${writing.size}, ${writing.fits ? 'fits the window' : 'does NOT fit the window'})`)
     check('Writing: a kept note\'s menu stands in the window with its first line on show', writing.fits, `${writing.size}; ${writing.rows.length} lines`)
+    // An everyday user puts a Writing note in Favorites and locks it, then sends it back to the Inbox. An Inbox note
+    // carries neither (the owner, 19 Dec: "inbox items should not have attributes made for permanent notes. cannot be an
+    // inbox and a favourite"): it comes back with no pin and no lock, one notice says so, and its Undo puts all three back.
+    {
+      const id = await kept.getAttribute('data-id')
+      const rowOf = () => h.locator(`${page('articles')} [data-row][data-id="${id}"]`).first()
+      const choose = async (label) => {
+        await rowOf().click({ button: 'right', position: { x: 30, y: 10 } }).catch(() => {})
+        const item = h.getByRole('menuitem', { name: label }).first()
+        const there = await item.click({ timeout: 3000 }).then(() => true, () => false)
+        if (!there) await h.keyboard.press('Escape')
+        await h.waitForTimeout(600)
+        return there
+      }
+      const now = async () => (await h.evaluate(() => window.api.captures.list())).find((one) => one.id === id)
+      const locked = (one) => /"_locked":\s*true/.test(one?.fields ?? '')
+      const was = await now()
+      if (!was?.pinnedAt) await choose(/^Add to Favorites$/)
+      if (!locked(was)) await choose(/^Lock this note$/)
+      const marked = await now()
+      await choose(/^Back to the Inbox$/)
+      await h.waitForTimeout(600)
+      const back = await now()
+      const notice = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' | '))
+      check('Writing: a note in Favorites and locked, sent back to the Inbox, comes back with no pin and no lock, and the notice says so',
+        !!marked?.pinnedAt && locked(marked) && back?.status === 'open' && !back.pinnedAt && !locked(back) && /out of Favorites and unlocked/.test(notice),
+        JSON.stringify({ marked: [!!marked?.pinnedAt, locked(marked)], back: [back?.status, !!back?.pinnedAt, locked(back)], notice }))
+      await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => {})
+      await h.waitForTimeout(1000)
+      const undone = await now()
+      check('…and its Undo puts it back in Writing, in Favorites and locked', undone?.status === was?.status && !!undone?.pinnedAt && locked(undone), JSON.stringify([undone?.status, !!undone?.pinnedAt, locked(undone)]))
+      // As it was, for the rest of the walk, by its menu.
+      if (!was?.pinnedAt) await choose(/^Remove from Favorites$/)
+      if (!locked(was)) await choose(/^Unlock this note$/)
+    }
     await main('inbox')
   }
   // Grouped by kind, each kind shows a few: one ⌘A still picks the whole Inbox, those behind “Show N more” too.

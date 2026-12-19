@@ -443,7 +443,9 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
       ...read,
       // Read only until unlocked, kept with the note (`setNoteLock`): the note's ⋯ menu has it too, and quick capture's.
-      (kept || locked) && lockRow(locked, (on) => void setNoteLock(note.table, note.id, on, { sound: false })),
+      // Never for an Inbox note: the lock is for kept notes (the owner, 19 Dec: "inbox items should not have attributes
+      // made for permanent notes").
+      kept && lockRow(locked, (on) => void setNoteLock(note.table, note.id, on, { sound: false })),
       { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },
       kept && { label: 'Save attachments…', hint: "This note's pictures and files, to a folder", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },

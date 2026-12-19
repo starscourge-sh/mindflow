@@ -721,8 +721,10 @@ try {
     check('in no frame after the drop is the note in neither place, before or after the notice', got.count > 0 && !got.lost, got.lost ?? `${got.count} frames`)
     await h.keyboard.press('Meta+z')
     check('⌘Z takes it out of the folder, back to the Inbox', await until(async () => (await inFolder()) === null && (await h.locator(`[data-page="inbox"] [data-id="${note}"]`).count()) > 0))
-    // Favorites drawn with a row in it first, a kept page put there from its menu in the sidebar as a person would (an Inbox
-    // note's menu has no Favorites: it is not settled yet, the owner, 19 Dec), then the Inbox note carried on.
+    // Favorites drawn with a row in it first, a kept page put there from its menu in the sidebar as a person would, then
+    // an Inbox note carried onto it by a first-timer. An Inbox note never goes in Favorites (the owner, 19 Dec: "inbox
+    // items should not have attributes made for permanent notes. cannot be an inbox and a favourite"): Favorites does
+    // not light under it, and letting go there leaves it out.
     const other = page
     const otherRow = h.locator(`aside [data-side-folders-section] [data-side-thing="${other}"]`).first()
     await otherRow.scrollIntoViewIfNeeded().catch(() => {})
@@ -731,16 +733,23 @@ try {
     check('a note kept in Favorites from its menu draws Favorites', await until(async () => (await favorites.count()) > 0 && !!(await favorites.boundingBox())?.height))
     await favorites.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const pinned = async () => (await c.v('pins')).some((one) => one.id === note)
-    await drag(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), favorites, { id: note, there: `aside [data-side-drop="pinned"] [data-drag-open="capture:${note}"]`, stay: true })
-    check('the note carried onto Favorites is kept there', await until(pinned))
-    const fav = landed(await h.evaluate(() => window.__landing ?? []), 'Favorites')
-    check('the frame after the drop shows the note in Favorites', fav.firstOk, fav.first)
-    check('and it stays there in every frame after, before or after the notice', fav.count > 0 && !fav.lost, fav.lost ?? `${fav.count} frames`)
-    // Both out of Favorites again, by their menus, for the rest of the walk: the Inbox note's offers only to take off the
-    // mark it carries, never to put one on.
-    await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), 'Remove from Favorites')
+    {
+      const a = await h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`).boundingBox()
+      const b = await favorites.boundingBox()
+      await h.mouse.move(a.x + 30, a.y + a.height / 2); await h.mouse.down()
+      let lit = false
+      for (let i = 1; i <= 14; i++) {
+        await h.mouse.move(a.x + 30 + (b.x + 40 - a.x - 30) * (i / 14), a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * (i / 14))
+        await wait(30)
+        lit ||= await favorites.evaluate((el) => el.hasAttribute('data-queue-hot'))
+      }
+      await wait(300)
+      lit ||= await favorites.evaluate((el) => el.hasAttribute('data-queue-hot'))
+      await h.mouse.up(); await wait(800)
+      check('an Inbox note carried over Favorites: Favorites never lights, and letting go there leaves it out of Favorites', !lit && !(await pinned()), `lit ${lit}`)
+    }
     await menu(otherRow, 'Remove from Favorites')
-    check('both taken out of Favorites again', await until(async () => !(await c.v('pins')).some((one) => one.id === note || one.id === other)))
+    check('the kept page taken out of Favorites again', await until(async () => !(await c.v('pins')).some((one) => one.id === note || one.id === other)))
     // The room a drop opened is gone with it: it came back, empty, once the note was taken out again (17 Dec, in this walk's pictures).
     check('…and no empty drop room is left open in Favorites', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-pin-room]')].every((one) => one.getBoundingClientRect().height < 1))))
   }

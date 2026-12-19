@@ -1347,13 +1347,13 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
 
       {capture.status !== 'discarded' && <ShowAgain kind="capture" one={capture} />}
       <Island compact name="Surfacing" title={<Term>Surfacing</Term>}>
-        {/* Private and Favorites are for kept notes: in the Inbox they show only to be taken off (its menu says why). */}
+        {/* Private and Favorites are for kept notes: in the Inbox, private shows only to be taken off, and Favorites not at all (its menu says why). */}
         {(!inInbox || !!capture.private) && (
           <Prop icon={capture.private ? EyeOff : Eye} active={!!capture.private} onClick={() => void haligtree.setPrivate('captures', capture.id, !capture.private)}>
             {capture.private ? 'Private' : 'Not private'}
           </Prop>
         )}
-        {(!inInbox || !!capture.pinnedAt) && (
+        {!inInbox && (
           <Prop icon={Pin} active={!!capture.pinnedAt} onClick={() => pin('captures', capture.id, !capture.pinnedAt)}>
             {capture.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>

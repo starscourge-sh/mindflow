@@ -23,6 +23,7 @@ import type { Held } from '@/components/paper-crumple-flight'
 import { SECTIONS } from './places'
 import { TAB_AIR, gapIn, setCarry } from './tab-row'
 import { cardBox, setLand, takenElsewhere } from './sortable'
+import { rowOf } from './row-card'
 import '@/lib/carry-cursor'
 
 /**
@@ -254,11 +255,16 @@ const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: stri
   return BINNABLE.includes(type) ? { type, id: carried.open!.slice(at + 1) } : null
 }
 
-/** What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question, from any list or by what it opens. */
+/**
+ * What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question,
+ * from any list or by what it opens. Never a note still in the Inbox (the owner, 19 Dec: "cannot be an inbox and a
+ * favourite"): Favorites does not light for it, and letting go there keeps nothing.
+ */
 const PINNABLE = ['capture', 'nugget', 'question']
 const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
   const ref = binRefOf({ ...carried, tab: undefined }, node)
-  return ref && PINNABLE.includes(ref.type) ? ref : null
+  if (!ref || !PINNABLE.includes(ref.type)) return null
+  return node?.closest('[data-row]')?.hasAttribute('data-inbox') || (ref.type === 'capture' && rowOf(ref.id)?.inbox) ? null : ref
 }
 
 /**
@@ -1312,7 +1318,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       } else if (!side && queued?.dataset.sideDrop) {
         // Into Favorites, every picked row with the one in hand.
         const ref = pinRefOf(what, down.source.node)
-        const picked = pickedWith(what).map((row) => ({ type: row.dataset.type ?? '', id: row.dataset.id! })).filter((one) => PINNABLE.includes(one.type))
+        // Picked with Inbox notes, only the kept ones go in.
+        const picked = pickedWith(what).filter((row) => !row.hasAttribute('data-inbox')).map((row) => ({ type: row.dataset.type ?? '', id: row.dataset.id! })).filter((one) => PINNABLE.includes(one.type))
         // Where a room stands open for it (the List's Favorites), the card settles into it, then onto its row there.
         const room = document.querySelector<HTMLElement>('[data-pin-room][data-here]')
         dropListDrag()

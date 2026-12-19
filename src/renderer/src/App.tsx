@@ -2277,7 +2277,10 @@ export default function App(): React.JSX.Element {
   const hasNote = !reading && (!!editing || started)
   const noteSection: Section = { label: 'This note', items: reading ? [] : [
     ...(hasNote ? [
-      { label: 'Lock', hint: 'Read only until you unlock it', on: locked, set: setLocked },
+      // A kept note's lock, or the draft's own (box-only, never kept with the note it becomes). An Inbox note opened here
+      // has none: the lock is for kept notes (the owner, 19 Dec: "inbox items should not have attributes made for
+      // permanent notes").
+      ...(editing && editingMeta?.status === 'open' ? [] : [{ label: 'Lock', hint: 'Read only until you unlock it', on: locked, set: setLocked }]),
       { label: 'Private', hint: 'Blurred in lists, never shown as a hint', on: secret, set: (on: boolean) => {
         setSecret(on)
         if (editing) void haligtree.setPrivate('captures', editing.id, on, true)
