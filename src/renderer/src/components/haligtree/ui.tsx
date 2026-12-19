@@ -2052,6 +2052,17 @@ export function Toaster({ page }: {
   // window is away (another app, hidden), and starts again with the time it
   // had left, so the Undo is still there when the hand or the eye comes back.
   const clock = useRef<{ timer?: ReturnType<typeof setTimeout>; left: number; since: number; held: Set<string> }>({ left: 0, since: 0, held: new Set() })
+  /**
+   * The notice put away before its time (its next step taken, what it made opened, the page left): gone now, its Undo
+   * kept for ⌘Z as when its time runs out. Pressing "Open" on "Now a question" dropped its Undo, so ⌘Z after it did
+   * nothing and the note stayed out of the Inbox (19 Dec).
+   */
+  const putAway = (): void => {
+    clearTimeout(clock.current.timer)
+    clock.current.timer = undefined
+    clock.current.left = 0
+    expire()
+  }
   const hold = useCallback((why: string): void => {
     const at = clock.current
     if (at.held.has(why)) return
@@ -2171,19 +2182,14 @@ export function Toaster({ page }: {
     if (page === pageWas.current) return
     pageWas.current = page
     const up = shownNow.current
-    if (up && up === shownBefore.current && up.tone !== 'error' && up.tone !== 'warning') {
-      clearTimeout(clock.current.timer)
-      clock.current.timer = undefined
-      clock.current.left = 0
-      expire()
-    }
+    if (up && up === shownBefore.current && up.tone !== 'error' && up.tone !== 'warning') putAway()
   }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void (shownBefore.current = shown))
   // The toast's next step on its own key, while it is up and you are not writing: a tool's key
   // (lib/tool-keys.ts), asked before the app's own, so a toast's C is never also a new capture.
   useToolKeys(shown?.action ? (event) => {
     if (!shown.action || event.metaKey || event.ctrlKey || event.altKey || typing() || event.key.toLowerCase() !== shown.action.key.toLowerCase()) return false
-    void setShown(null)
+    putAway()
     shown.action.run()
     return true
   } : null)
@@ -2324,15 +2330,15 @@ export function Toaster({ page }: {
         const made = shown.made
         // What it made, one click away: the words open it (⌥ to the side), a right click offers the row's ways in.
         return (
-          <RowMenu items={madeMenu(made, () => setShown(null))} onOpenChange={(open) => (open ? hold('menu') : release('menu'))}>
+          <RowMenu items={madeMenu(made, putAway)} onOpenChange={(open) => (open ? hold('menu') : release('menu'))}>
             <span
               role="link"
               tabIndex={0}
               data-toast-made={`${made.type}:${made.id}`}
               className={`${shown.text.length > 40 ? 'min-w-[min(13rem,100%)] flex-1' : 'min-w-0'} ${shown.undo || (shown.action && shown.tone !== 'error') ? 'line-clamp-3' : ''} cursor-pointer text-pretty wrap-break-word decoration-muted-foreground/50 underline-offset-2 hover:underline`}
               title={shown.undo || shown.action ? shown.text : undefined}
-              onClick={(event) => (setShown(null), openMade(made, event.altKey))}
-              onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), setShown(null), openMade(made, event.altKey))}
+              onClick={(event) => (putAway(), openMade(made, event.altKey))}
+              onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), putAway(), openMade(made, event.altKey))}
             >{shown.text}</span>
           </RowMenu>
         )
@@ -2342,7 +2348,7 @@ export function Toaster({ page }: {
           type="button"
           className="group/act shrink-0 font-medium whitespace-nowrap text-foreground"
           onClick={() => {
-            void setShown(null)
+            putAway()
             shown.action?.run()
           }}
         >

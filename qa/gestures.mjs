@@ -790,7 +790,8 @@ try {
     const shown = await h.evaluate(() => {
       const at = document.querySelector('[data-question-clues] [data-clue-note]')
       return {
-        heading: at?.querySelector('h1, h2, h3')?.textContent.trim() ?? '',
+        // The heading's own words: its fold chevron's level ("H2", shown on hover in every note) is not part of them.
+        heading: (() => { const one = at?.querySelector('h1, h2, h3')?.cloneNode(true); one?.querySelectorAll('.mf-fold').forEach((fold) => fold.remove()); return one?.textContent.trim() ?? '' })(),
         picture: Math.max(0, ...[...(at?.querySelectorAll('img') ?? [])].map((one) => one.naturalWidth)),
         link: at?.querySelector('a[href*="example.org/tides"]')?.textContent.trim() ?? '',
         title: document.querySelector('[data-question-head]')?.textContent.replace(/\s+/g, ' ').trim() ?? ''
@@ -827,7 +828,7 @@ try {
     await log.waitFor({ timeout: 8000 }).catch(() => {})
     await h.waitForFunction(() => [...document.querySelectorAll('[data-line-id] [data-clue-note] img')].some((one) => one.complete && one.naturalWidth > 0), null, { timeout: 8000 }).catch(() => {})
     const shown = await log.evaluate((at) => ({
-      heading: at.querySelector('h1, h2, h3')?.textContent.trim() ?? '',
+      heading: (() => { const one = at.querySelector('h1, h2, h3')?.cloneNode(true); one?.querySelectorAll('.mf-fold').forEach((fold) => fold.remove()); return one?.textContent.trim() ?? '' })(),
       picture: Math.max(0, ...[...at.querySelectorAll('img')].map((one) => one.naturalWidth)),
       link: at.querySelector('a[href*="example.org/crabs"]')?.textContent.trim() ?? ''
     })).catch(() => null)
