@@ -1191,13 +1191,15 @@ function land(view: EditorView, first: Standing, nodes: Block[] | null, range: [
  * the blocks made way and glided, “Normal” went from the note's foot to its middle and back (the owner's pictures, 16 Dec).
  */
 let landing = 0
+/** Told on the document once a carry's landing is over (word-count.tsx and the editor's grip look again then). */
+export const LANDED = 'haligtree:carry-landed'
 function settled(moves: Animation[] = []): void {
   const mine = ++landing
   document.documentElement.dataset.blockLanding = ''
   void Promise.allSettled(moves.map((one) => one.finished)).then(() => {
     if (mine !== landing) return
     delete document.documentElement.dataset.blockLanding
-    document.dispatchEvent(new Event('haligtree:carry-landed'))
+    document.dispatchEvent(new Event(LANDED))
   })
 }
 

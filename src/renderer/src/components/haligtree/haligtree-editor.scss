@@ -5659,6 +5659,14 @@ html[data-dragging] .tiptap-drag-handle {
   visibility: hidden !important;
 }
 
+// While a carried block lands (lib/block-carry.tsx), the grip fades: it was placed by the block's box while that still
+// glided home from the hand, so it stood over the words there. Once landed it is placed beside the block again and comes
+// back (haligtree-editor.tsx, LANDED).
+html[data-block-landing] .tiptap-drag-handle.is-shown {
+  opacity: 0;
+  pointer-events: none !important;
+}
+
 // A list's item another is rested on while carried (lib/block-carry.tsx): letting go puts that one in under it. Its own
 // line lights as a sidebar folder does when a folder is carried onto it (sortable.tsx DROP_LIT): the accent's fill and
 // a ring, a few pixels of air round the words without moving them.

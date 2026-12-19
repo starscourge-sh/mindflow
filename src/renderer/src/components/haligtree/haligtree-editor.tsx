@@ -435,7 +435,7 @@ import { GripVertical } from '@/components/ui/icons'
 import { BackToTop, edited } from '@/components/haligtree/ui'
 import { domOf, useEditorDom } from '@/lib/editor-dom'
 import { FirstScreen, longDoc } from "@/components/haligtree/first-screen"
-import { gripOn, installBlockCarry } from '@/lib/block-carry'
+import { LANDED, gripOn, installBlockCarry } from '@/lib/block-carry'
 import { markdownOf } from '@/lib/export'
 import { partsOf, type EditorKind } from '@/lib/editor-kinds'
 import { pictureLeft } from "@/lib/media-files"
@@ -2299,12 +2299,21 @@ function Surface({
   // block it is on at once, as the drag handle places itself (its own computePosition, with the same config), so
   // it stands left of the numbers the moment they come and back in its own place the moment they go, with no
   // pointer having to reach another block first.
+  // And once a carried block has landed (lib/block-carry.tsx `settled`): the plugin places the grip as the drop's change
+  // comes in, when the landed block is still drawn where the hand let it go, gliding home; placed by that box it stayed
+  // over the words there once the block had settled (editor-stress crowd, 19 Dec: a picture carried one place down left
+  // its grip over “Plutarch's” and a citation in the line above). Faded while the blocks land (haligtree-editor.scss),
+  // it is placed at once beside its block when they have, and fades back in there, never gliding across the words.
   useEffect(() => {
     if (!editor || !handles) return
     const dom = editor.view.dom
-    const again = (): void => {
+    const again = (event?: Event): void => {
       const handle = gripOf.get(editor) ?? dom.parentElement?.querySelector<HTMLElement>(".tiptap-drag-handle")
       if (!handle?.isConnected || editor.isDestroyed) return
+      if (event?.type === LANDED) {
+        handle.setAttribute("data-arriving", "")
+        requestAnimationFrame(() => requestAnimationFrame(() => handle.removeAttribute("data-arriving")))
+      }
       // The block it stands beside: the plugin's own record when it has one, else the block under the handle's
       // middle just inside the words' edge (the plugin lets its record go at any key, while the handle stays on show).
       let pos = blockTarget.current?.pos ?? -1
@@ -2320,7 +2329,8 @@ function Surface({
       })
     }
     dom.addEventListener(LINES, again)
-    return () => dom.removeEventListener(LINES, again)
+    document.addEventListener(LANDED, again)
+    return () => (dom.removeEventListener(LINES, again), document.removeEventListener(LANDED, again))
   }, [editor, handles])
 
   // A nested block's handle sits over its parent's padding, so reaching for it
