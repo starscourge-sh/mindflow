@@ -680,18 +680,25 @@ try {
     await h.locator('aside [data-side-thing]', { hasText: 'Start here' }).first().click().catch(() => {})
     const turn = h.locator('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]').first()
     await until(async () => (await turn.count()) > 0, 12000)
-    // Brought to the middle of its side, clear of the tab bar's edge, and held still for two looks before it is measured.
-    await turn.evaluate((one) => one.scrollIntoView({ block: 'center', behavior: 'instant' })).catch(() => {})
+    // Scrolled to, as a person scrolls till they see it: the note opens where it was last left (lower down, from
+    // earlier in this walk) and is put there once laid out, so a scroll made before that was undone and the press
+    // met other words. Looked at again until the point at the link's middle is the link itself, at most 10 times.
     let at = null
-    await until(async () => {
-      const was = at
+    let start = null
+    let onLink = false
+    let hit = null
+    for (let tries = 0; tries < 10 && !onLink; tries++) {
+      await turn.evaluate((one) => one.scrollIntoView({ block: 'center', behavior: 'instant' })).catch(() => {})
+      await wait(300)
       at = await turn.boundingBox().catch(() => null)
-      return !!was && !!at && was.x === at.x && was.y === at.y
-    }, 4000)
+      start = at && { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+      hit = start && await h.evaluate(({ x, y }) => {
+        const one = document.elementFromPoint(x, y)
+        return { link: !!one?.closest('a.tiptap-note-link[data-heading="The Turn"]'), is: one ? `${one.tagName.toLowerCase()}.${[...one.classList].slice(0, 3).join('.')} ${(one.textContent ?? '').trim().slice(0, 40)}` : null, y: Math.round(y) }
+      }, start)
+      onLink = !!hit?.link
+    }
     const row = await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-row]').boundingBox().catch(() => null)
-    // What is under the press is the link itself, not plain words beside it or something over it.
-    const start = at && { x: at.x + at.width / 2, y: at.y + at.height / 2 }
-    const onLink = !!start && await h.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('a.tiptap-note-link[data-heading="The Turn"]'), start)
     if (onLink && row) {
       const to = { x: row.x + row.width - 30, y: row.y + row.height / 2 }
       await h.mouse.move(start.x, start.y); await h.mouse.down()
@@ -708,7 +715,7 @@ try {
       return !!box && !!head && head.top >= box.top && head.top < box.top + box.height / 2 && head.top - editor.getBoundingClientRect().top > 200
     }), 6000)
     check('a link to a heading carried onto a row of tabs opens its note at that heading, as a click does, not at the top',
-      onLink && !!row && landed, JSON.stringify({ link: !!at, onLink, row: !!row, landed }))
+      onLink && !!row && landed, JSON.stringify({ link: !!at, onLink, hit, row: !!row, landed }))
   }
 
   // An everyday user opens a linked study card to the side, then ⌘W: the side it opened closes, never leaving the
