@@ -379,6 +379,8 @@ try {
         // Favorites under the hand: its place lit as it always was (data-queue-hot on it, its panel or heading filled), never a dashed box.
         favHot: !!document.querySelector('aside [data-side-drop="pinned"][data-queue-hot]'),
         hot: document.querySelectorAll('aside [data-queue-hot]').length,
+        // The lit place's own row (a folder's row, not all it holds open under it): the row in the hand is as wide as it.
+        hotW: (() => { const lit = document.querySelector('aside [data-queue-hot]'); const row = lit?.querySelector('[data-side-folder]') ?? lit; return row ? Math.round(row.getBoundingClientRect().width) : 0 })(),
         slab: [...document.querySelectorAll('aside [data-side-tab-tree][data-queue-hot]')].length,
         w: innerWidth, h: innerHeight
       }
@@ -400,7 +402,9 @@ try {
     check('the orbit is a circle as wide as the sidebar, centred on its foot, drawn inside the sidebar behind its rows, nothing of it outside', !!over.orbit && Math.abs(over.orbit.x - pick.sideX) <= 2 && Math.abs(over.orbit.r * 2 - over.sideW) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, side: { x: pick.sideX, w: over.sideW }, inside: over.inside, behind: over.behind }))
     // Over the sidebar the row is as wide as the sidebar's rows (the owner, 19 Dec: "the width of the item needs to
     // correspond to where its about to be dropped"), within 8px.
-    check('over the sidebar the row in the hand is as wide as a sidebar row, within 8px', over.faceW > 0 && Math.abs(over.faceW - (over.sideW - 16)) <= 8, JSON.stringify({ face: over.faceW, side: over.sideW }))
+    // Over a place that takes it, as wide as that place's row (a folder's row is narrower than the sidebar, by its depth).
+    const wantW = over.hot && over.hotW ? Math.min(over.hotW, over.sideW - 16) : over.sideW - 16
+    check('over the sidebar the row in the hand is as wide as a sidebar row (the lit place\'s, when one is lit), within 8px', over.faceW > 0 && Math.abs(over.faceW - wantW) <= 8, JSON.stringify({ face: over.faceW, want: wantW, side: over.sideW, hot: over.hot, hotW: over.hotW }))
     // Writing's panel lit under the hand says what letting go there does; no part lights as one slab with nothing said.
     check('the sidebar stays itself while carrying: Favorites still shows, no panel lit without saying what it does, no dashed edges', (pick.pins === 0 || over.pins > 0) && (over.slab === 0 || over.tags.length > 0) && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, tags: over.tags, dashed: over.dashed }))
     // Over Favorites, it lights as it did before the Bin's paper came in: its own fill, no dashed box round it or round anything else.
@@ -409,7 +413,8 @@ try {
       await go(fav.x, fav.y, 6, [pick.sideX, pick.y])
       await wait(200)
       const onFav = await seen()
-      check('carried over Favorites, Favorites lights in its own way and nothing in the sidebar has a dashed edge', onFav.favHot && onFav.dashed === 0, JSON.stringify({ hot: onFav.favHot, dashed: onFav.dashed }))
+      // An Inbox note never goes in Favorites (the owner, 19 Dec: "cannot be an inbox and a favourite"): it stays unlit.
+      check('carried over Favorites, an Inbox note leaves Favorites unlit, and nothing in the sidebar has a dashed edge', !onFav.favHot && onFav.dashed === 0, JSON.stringify({ hot: onFav.favHot, dashed: onFav.dashed }))
       await go(pick.sideX, pick.y, 6, [fav.x, fav.y])
     }
     const o = over.orbit ?? { x: pick.sideX, y: pick.y + 300, r: pick.sideW / 2 }
@@ -466,23 +471,25 @@ try {
     }
     // A place in the sidebar under the hand wins over the ring, and the orbit stands down to a shadow round the Bin
     // (the owner, 19 Dec: "a folder should win, and if a folder looks like its about to accept it ... the bin atmosphere
-    // lessens dramatically"): a folder low in the sidebar inside the ring when there is one, else Favorites.
+    // lessens dramatically"): a folder low in the sidebar inside the ring, outside the Bin's own ground.
     const low = await h.evaluate((o) => {
-      const places = [...document.querySelectorAll('aside [data-folder-group], aside [data-keep-drop]:not([data-keep-drop="none"]), aside [data-side-drop], aside [data-queue-drop], aside button[data-writing-drop]')]
-      for (const one of places) { const at = one.getBoundingClientRect(); if (!at.height || at.height > 44) continue; const [x, y] = [at.left + at.width / 2, at.top + at.height / 2]; if (Math.hypot(x - o.x, y - o.y) <= o.r - 10) return { x, y, low: true } }
+      // A folder's own row or Writing's row: an Inbox note goes in no Favorites, and a folder's open rows are not its place in the ring.
+      const places = [...document.querySelectorAll('aside [data-keep-drop]:not([data-keep-drop="none"]):not([data-folder-group]), aside button[data-writing-drop]')]
+      for (const one of places) { const at = one.getBoundingClientRect(); if (!at.height || at.height > 44) continue; const [x, y] = [at.left + at.width / 2, at.top + at.height / 2]; if (Math.hypot(x - o.x, y - o.y) <= o.r - 10 && Math.hypot(x - o.x, y - o.y) > 48) return { x, y, low: true } }
       return null
-    }, o) ?? (fav && { ...fav, low: false })
+    }, o)
     if (low) {
       await go(low.x, low.y, 8, from)
       await wait(400)
       const shadow = await seen()
-      check(`${low.low ? 'a folder low in the sidebar, inside the ring,' : 'Favorites'} takes it over the Bin: lit, the row whole in the hand, and the orbit only a small shadow round the Bin`, shadow.hot > 0 && !shadow.ball && shadow.fold === 0 && !!shadow.orbit && shadow.orbit.r <= 50, JSON.stringify({ hot: shadow.hot, ball: shadow.ball, fold: shadow.fold, orbit: shadow.orbit, low: low.low }))
+      check(`a folder's row low in the sidebar, inside the ring, takes it over the Bin: lit, the row whole in the hand, and the orbit only a small shadow round the Bin`, shadow.hot > 0 && !shadow.ball && shadow.fold === 0 && !!shadow.orbit && shadow.orbit.r <= 50, JSON.stringify({ hot: shadow.hot, ball: shadow.ball, fold: shadow.fold, orbit: shadow.orbit, low: low.low }))
       await go(...spots[0], 8, [low.x, low.y])
       await wait(400)
       const grown = await seen()
       check('leaving the place, the orbit grows back round the Bin', !!grown.orbit && grown.orbit.r * 2 >= grown.sideW - 4, JSON.stringify({ orbit: grown.orbit }))
       from = spots[0]
     }
+    else console.log('note  no folder row lies inside the Bin\'s ring in this window: the folder-over-Bin step is gestures\' (a smaller window)')
     if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-orbit-ball.png` })
     // A mind changed: out of the ring, upward. The row is itself again, whole, on the hand.
     await mark('away')

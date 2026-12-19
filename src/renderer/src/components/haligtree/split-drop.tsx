@@ -237,6 +237,12 @@ const WIGGLE_DEG = [0, -12, 10, -6, 3, 0]
 const DESIGN_ORBIT = 300
 const DESIGN_NEAR = 220
 const ICON_REACH = 12
+/**
+ * The Bin's own ground, which nothing in the sidebar takes from it: this far round its icon (past the icon's reach), and
+ * everything below the sidebar's last row. A folder row inside the ring had the whole ring, and a page let go right over
+ * the Bin went into the folder "History" (gestures, 19 Dec).
+ */
+const BIN_OWN = 28
 /** The haze at the ring's edge, as the hand reaches it; whole inside. */
 const EDGE_SEEN = 0.88
 /**
@@ -643,15 +649,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!orbit) return
       const off = offBin(px, py)
       const edge = ringOf(orbit)
-      // A sidebar place under the hand that takes the thing has it, even inside the ring: the orbit stands down to its shadow.
-      const yields = ownPlace(placeAt(px, py))
+      // A sidebar row under the hand that takes the thing has it, even inside the ring (`beatsBin`).
       const inSide = px >= orbit.box.left && px <= orbit.box.right
-      const inside = !yields && inRingAt(px, py)
+      const inside = inRingAt(px, py) && !beatsBin(placeAt(px, py), px, py)
       binWins = inside
       // While the Bin has the hand, the split's cards step back out of the way: one place on offer at a time.
       if (inside) document.documentElement.dataset.binOwns = ''
       else delete document.documentElement.dataset.binOwns
-      const nearer = inside || (yields && off <= edge) ? 1 : inSide ? Math.max(0, Math.min(1, 1 - (off - edge) / (nearOf(orbit) - edge))) : 0
+      const nearer = inRingAt(px, py) ? 1 : inSide ? Math.max(0, Math.min(1, 1 - (off - edge) / (nearOf(orbit) - edge))) : 0
       near.set(nearer)
       // The foot's own row (the book's name, the Bin's small icon and the two beside it) fades out under the Bin only once
       // the Bin is coming (main.css); far off the foot is as it always is.
@@ -660,11 +665,14 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       glow.set(inside ? 1 : EDGE_SEEN * nearer)
       ring.set(inside ? 1 : 0)
       excite.set(inside ? Math.max(0, Math.min(1, 1 - off / (edge - 4))) : 0)
-      if (yields !== standingDown) {
-        standingDown = yields
-        if (quiet) standDown.jump(yields ? 1 : 0)
-        else animate(standDown, yields ? 1 : 0, STAND_DOWN)
-      }
+    }
+    /** While a sidebar place has the hand inside the ring, the orbit stands down to its shadow; it grows back as the hand leaves it. */
+    const standFor = (lit: HTMLElement | null): void => {
+      const stand = !!orbit && !!lit && lit.dataset.binDrop === undefined && orbit.aside.contains(lit)
+      if (stand === standingDown) return
+      standingDown = stand
+      if (quiet) standDown.jump(stand ? 1 : 0)
+      else animate(standDown, stand ? 1 : 0, STAND_DOWN)
     }
     // The card gliding back to where it was taken from (let go where nothing takes it, or Esc), before it goes.
     let backing: { stop: () => void } | null = null
@@ -780,18 +788,31 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       return null
     }
     /**
-     * A place in the sidebar that names itself (a folder, Favorites, Writing's row, the Queue, a project) and takes what is
-     * in hand: it wins over the Bin's ring (the owner, 19 Dec: "a folder should win"). The open space of Writing's panel
-     * names nothing and runs down to the foot, so inside the ring the Bin has it there.
+     * Whether a sidebar place under the hand has it over the Bin's ring (the owner, 19 Dec: "a folder should win"): only
+     * a place that names itself and keeps the thing (a folder's own row, Favorites, Writing's row, the Queue, a project),
+     * and only outside the Bin's own ground. The open space of Writing's panel names nothing and runs down to the foot.
      */
-    const ownPlace = (place: HTMLElement | null): boolean =>
-      !!place && !!down && place.dataset.binDrop === undefined && place.dataset.sideTabTree === undefined && !place.dataset.tabRow && takes(place, down.source.carried, down.source.node)
+    const beatsBin = (place: HTMLElement | null, px: number, py: number): boolean => {
+      if (!place || !down || !orbit || place.dataset.binDrop !== undefined || place.dataset.sideTabTree !== undefined || place.dataset.tabRow) return false
+      // A folder's open rows are its place elsewhere, but in the ring only the folder's own row is: the rows hanging under
+      // a folder near the foot are where the Bin's ring lies.
+      if (place.dataset.folderGroup !== undefined) return false
+      // The Bin's own ground: round its icon, and below the sidebar's last row.
+      if (offBin(px, py) <= BIN_OWN) return false
+      const scroll = orbit.aside.querySelector('[data-side-scroll]')
+      const end = Math.min(scroll?.getBoundingClientRect().bottom ?? Infinity, scroll?.lastElementChild?.getBoundingClientRect().bottom ?? Infinity)
+      if (py > end) return false
+      // Only a place that would keep it: a project keeps tasks, a folder no task, a folder of the other list nothing.
+      const task = carriesTask(down.source)
+      if ((place.dataset.projectDrop && place.dataset.projectDrop !== 'none' && !task) || (place.dataset.keepDrop && task) || wrongFolder(place, down.source.node)) return false
+      return takes(place, down.source.carried, down.source.node)
+    }
     const queueAt = (px: number, py: number): HTMLElement | null => {
       const place = placeAt(px, py)
       // While the orbit is up, the whole of it is the Bin: anywhere inside its ring, never only the small icon (the owner,
       // 19 Dec: "the whole bin item should be the area available"), unless a place of its own is under the hand. The
       // foot's own Bin button stands for it as the place.
-      if (orbit && inRingAt(px, py) && !ownPlace(place)) return orbit.bin
+      if (orbit && inRingAt(px, py) && !beatsBin(place, px, py)) return orbit.bin
       return place ?? rowAt(px, py)
     }
     // The panes' pages: the rows of tabs over them are places of their own.
@@ -1096,6 +1117,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         if (quiet) crumple.jump(inside ? 1 : 0)
         else animate(crumple, inside ? 1 : 0, CRUMPLE)
       }
+      // Only a place that has it inside the ring stands the orbit down: lit anywhere else in the sidebar, far from the Bin,
+      // it stood down too, and came up as a 45px shadow at the foot (keep-walk, 19 Dec).
+      standFor(queue && orbit && inRingAt(px, py) ? queue : null)
       fitFace(px, queue)
       aimCard(toX, toY, px, py)
       const take = target || queue ? null : takeAt(px, py)

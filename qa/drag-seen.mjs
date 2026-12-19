@@ -220,17 +220,35 @@ export async function binDrop(h, check, from) {
   strip.began = Date.now()
   const film = filming()
   await h.mouse.down()
-  // Picked up and rested where it is: the Bin is already up, centred in the foot, the foot's own icons faded under it.
+  // Picked up and rested where it is, far from the foot: the Bin keeps out of sight until the hand comes near (the owner,
+  // 19 Dec: "bin should only appear when i am about this close"), and the foot is as it always is.
   await to(grab.x + 6, grab.y + 14); await wait(350)
   const up = await look()
-  check('First-timer: the moment a page is picked up, the Bin stands centred in the sidebar\'s foot with its orbit, the foot\'s own icons faded out under it',
-    !!up.orbit && up.mark > 0.9 && up.beside.length > 0 && up.beside.every((one) => one < 0.1), JSON.stringify(up))
+  const farOff = !up.orbit || Math.hypot(grab.x - up.orbit.x, grab.y + 14 - up.orbit.y) > up.orbit.r + 60
+  check('First-timer: a page picked up far from the foot brings no Bin yet: no centred Bin, the foot\'s own icons as they are',
+    !farOff || (up.mark <= 0.05 && up.beside.length > 0 && up.beside.every((one) => one > 0.9)), JSON.stringify({ ...up, farOff }))
   const o = up.orbit ?? { x: bin.x, y: bin.y, r: 130 }
-  // Into the ring, a little up and to the right of the Bin: a ball under the hand.
-  const inRing = { x: o.x + o.r * 0.4, y: o.y - o.r * 0.5 }
+  // Into the ring on the Bin's own ground, just up and right of its icon: a ball under the hand, whatever folder row lies
+  // near (the lead, 19 Dec: the Bin wins round its icon and below the last row; a folder only over its own row).
+  const inRing = { x: o.x + 14, y: o.y - 14 }
   await to(inRing.x, inRing.y - o.r); await to(inRing.x, inRing.y); await wait(300)
   const balled = await look()
-  check('First-timer: in the ring the page is a ball of paper under the hand, and nothing else is carried', balled.ball && !balled.card, JSON.stringify(balled))
+  check('First-timer: in the ring the page is a ball of paper under the hand, the Bin up in its orbit, and nothing else is carried', balled.ball && !balled.card && balled.mark > 0.9, JSON.stringify(balled))
+  // A folder's own row inside the ring (above the Bin's own ground) still takes it: lit, the page itself in the hand.
+  const folderIn = await h.evaluate((o) => {
+    for (const one of document.querySelectorAll('aside [data-keep-drop]:not([data-keep-drop="none"]):not([data-folder-group])')) {
+      const at = one.getBoundingClientRect(); const [x, y] = [at.left + Math.min(60, at.width / 2), at.top + at.height / 2]
+      if (at.height && at.height <= 44 && Math.hypot(x - o.x, y - o.y) <= o.r - 10 && Math.hypot(x - o.x, y - o.y) > 48) return { x, y, name: one.dataset.folderName ?? '' }
+    }
+    return null
+  }, o)
+  if (folderIn) {
+    await to(folderIn.x, folderIn.y); await wait(300)
+    const onFolder = await look()
+    const lit = await h.evaluate(() => document.querySelector('aside [data-queue-hot]')?.getAttribute('data-folder-name') ?? null)
+    check(`First-timer: over the folder “${folderIn.name}”'s own row inside the ring, the folder has it: lit, the page itself on the hand, no ball`, lit === folderIn.name && !onFolder.ball && !!onFolder.card, JSON.stringify({ lit, ...onFolder }))
+    await to(inRing.x, inRing.y); await wait(300)
+  }
   // A mind changed: out of the ring, upward. It is the page again, on the hand.
   await to(inRing.x, o.y - o.r - 40); await wait(350)
   const off = await look()
