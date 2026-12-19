@@ -185,9 +185,12 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
   // The things, level, side by side as files stand in a drawer: each larger than when they were fanned and leaning,
   // which read as cartoonish, a picture or a page a thin sliver among them (the owner, 18 Dec: "try a version where
   // contents a level and larger"). Drawn twice: sharp above the pocket's top edge, and again under the pocket's frosted
-  // pane, blurred, so their lower part comes through it ("i want some of it to come through the container").
+  // pane, blurred, so their lower part comes through it ("i want some of it to come through the container"). They stand
+  // on the pocket's floor, a short pocket: standing high in a tall one with no shadow lifting them, they read as
+  // hovering in it (the owner, 19 Dec: "looks tacky because the items inside almost look like they are hovering",
+  // "make the shelves shorter").
   const things = (through: boolean): React.ReactNode => top.map((one, at) => (
-    <span key={one.src} data-pile-thing={through ? undefined : ''} className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[30%] w-[56%]' : `bottom-[24%] ${still(one) ? '' : shelf.id === 'document' ? 'w-[44%] ' : 'w-[46%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.25)] ring-1 ring-foreground/10`}`}
+    <span key={one.src} data-pile-thing={through ? undefined : ''} className={`files-pile-thing ${shelf.id === 'audio' ? 'bottom-[5%] w-[56%]' : `bottom-[4%] ${still(one) ? '' : shelf.id === 'document' ? 'w-[44%] ' : 'w-[46%] '}overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.12)] ring-1 ring-foreground/10`}`}
       style={{ '--x': `${LEVEL[top.length][at]}%`, '--r': '0deg', '--y': '0%' } as React.CSSProperties}>
       {shelf.id === 'audio' ? <Tape one={one} size="small" /> : still(one) ? <PileStill one={one} /> : <Cover one={one} className={face} tiny={one.kind === 'video'} />}
     </span>
@@ -197,10 +200,10 @@ export function Pile({ shelf, files, onOpen }: { shelf: (typeof SHELVES)[number]
       onPointerMove={(event) => { if (!heard.current && realMove(event)) (heard.current = true), chime('fan') }}
       onPointerLeave={() => (heard.current = false)}
       className="files-pile group/pile flex w-[82%] max-w-[280px] min-w-0 cursor-pointer flex-col gap-2.5 text-left outline-none">
-      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/36] w-full [container-type:inline-size] [--pile-w:40cqw]">
+      <span data-stack={shelf.id} className="files-pile-box relative block aspect-[41/30] w-full [container-type:inline-size] [--pile-w:40cqw]">
         <span className="files-pile-above absolute inset-0 block">{things(false)}</span>
         <span aria-hidden inert data-pile-through="" className="files-pile-through absolute inset-0 block">{things(true)}</span>
-        <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[42%] overflow-hidden rounded-[8px]">
+        <span data-pile-pocket="" className="files-pile-front absolute inset-x-0 bottom-0 block h-[30%] overflow-hidden rounded-[8px]">
           {['top-2 left-2', 'top-2 right-2', 'bottom-2 left-2', 'bottom-2 right-2'].map((at) => <span key={at} aria-hidden className={`files-pile-stud absolute ${at}`} />)}
         </span>
       </span>

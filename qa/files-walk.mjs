@@ -116,9 +116,11 @@ try {
     return { kind: pile.dataset.pile, frosted: alpha > 100 && alpha < 230, through: !!seen && seen.filter.includes('blur') && seen.clipPath.includes('inset'),
       level: things.every((one) => { const m = getComputedStyle(one).transform; return m === 'none' || Math.abs(new DOMMatrix(m).b) < 0.01 }),
       large: Math.min(...things.map((one) => one.getBoundingClientRect().width / stack.width)), studs: pile.querySelectorAll('.files-pile-stud').length,
-      above: Math.min(...things.map((one) => Math.round(box.top - one.getBoundingClientRect().top))), name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
+      above: Math.min(...things.map((one) => Math.round(box.top - one.getBoundingClientRect().top))),
+      // Each stands on the pocket's floor, never hanging inside it, and the pocket is a short one (19 Dec: "almost look like they are hovering", "make the shelves shorter").
+      seated: Math.max(...things.map((one) => (box.bottom - one.getBoundingClientRect().bottom) / box.height)), short: box.height / stack.height, name: Math.round(pile.querySelector('.files-pile-name').getBoundingClientRect().left - box.left) }
   }))
-  check('every pile\'s things stand level and large in a frosted pocket that shows their lower part blurred, four studs on it, its name on its left edge', pockets.length > 0 && pockets.every((one) => one.frosted && one.through && one.level && one.large >= 0.4 && one.studs === 4 && one.above >= 24 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
+  check('every pile\'s things stand level and large on the floor of a short frosted pocket that shows their lower part blurred, four studs on it, its name on its left edge', pockets.length > 0 && pockets.every((one) => one.frosted && one.through && one.level && one.large >= 0.4 && one.studs === 4 && one.above >= 24 && one.seated <= 0.25 && one.short <= 0.32 && one.name >= 0 && one.name <= 6), JSON.stringify(pockets))
   // A picture in the Pictures pocket keeps its own shape, as it has in Recent: cut to a square, a wide screenshot read as
   // a thin slice of itself once in the pocket (the owner, 18 Dec: "dont like how thin images get suddenly just because
   // its now in the slits"). Each still's box is its picture's proportions, held between a portrait print's and a postcard's.

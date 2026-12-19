@@ -46,8 +46,8 @@
 }
 /* The things sharp only above the pocket's top edge; below it they are seen only through the frost, blurred, so no
    sharp edge ever shows as a ghost through the pane (16 Dec: "what the fuck?"). */
-.files-pile-above { clip-path: inset(-40% -40% 42% -40%); }
-.files-pile-through { clip-path: inset(58% 0 0 0 round 8px); filter: blur(5px) saturate(1.15); opacity: 0.75; }
+.files-pile-above { clip-path: inset(-40% -40% 30% -40%); }
+.files-pile-through { clip-path: inset(70% 0 0 0 round 8px); filter: blur(5px) saturate(1.15); opacity: 0.75; }
 /* Its focus shows on the pocket itself. */
 .files-pile:focus-visible .files-pile-front { box-shadow: inset 0 0 0 2px var(--ring), 0 10px 24px -14px rgb(0 0 0 / 0.45); }
 /* A small domed stud, lit from the upper left, with the shade it throws on the pane. */
