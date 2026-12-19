@@ -608,8 +608,14 @@ try {
     check('let go in the ring, no frame of the drop runs over 20 ms', slow.length === 0, JSON.stringify(slow))
     // Frame by frame from the let-go: the Bin's own opacity (the hand's nearness), its layer's, the haze's and its layer's,
     // so a Bin gone early says which of them went (the main line's run, 19 Dec: haze 0.72, Bin 0 a third of a second on).
+    // Judged on the frame drawn a third of a second after the let-go, read from that trace: a timer set for 350 ms fires
+    // late on a busy Mac, and fired at about 715 ms it read the Bin already settled out (Bin 0, haze still 0.67 as its
+    // own fade trails), which is what the main line's run took for a Bin gone at the drop (19 Dec: haze 0.72, Bin 0);
+    // the next run's trace drew the Bin whole to 260 ms, 0.94 at 352 ms and out only at 715 ms.
     const settle = await h.evaluate(() => window.__settle && { ...window.__settle, frames: window.__settleTrace })
-    check('the Bin stays as the ball lands in it, its haze still there, and only then settles out (never gone at the drop)', !!settle && settle.haze >= 0.3 && settle.mark >= 0.5, JSON.stringify(settle))
+    const at350 = (settle?.frames ?? []).map((one) => one.split(' ')).filter((one) => Number(one[0]) <= 350).at(-1)
+    const drawn = at350 && { mark: Number(at350[2]) * Number(at350[4]), haze: Number(at350[6]) * Number(at350[8]) }
+    check('the Bin stays as the ball lands in it, its haze still there, and only then settles out (never gone at the drop)', !!drawn && drawn.haze >= 0.3 && drawn.mark >= 0.5, JSON.stringify({ at350: drawn, ...settle }))
     await wait(1200)
     const after = await h.evaluate((id) => {
       const toast = [...document.querySelectorAll('[data-toast]')].pop()

@@ -89,6 +89,7 @@ import { Marked } from './shortcut-sheet'
 import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
+import { ROOM_MS } from '@/lib/room'
 import { notes, privateMany, useOpenOver, type Day } from '@/lib/notes'
 import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
@@ -2686,13 +2687,20 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         {(mode === 'today' || mode === 'upcoming') && !example && !reading && !project && !unloaded(real) && (
           <SpanStrip tasks={real} weeks={mode === 'today' ? 1 : 4} most={mode === 'today' ? 5 : 12} onPick={pick} />
         )}
-        {/* How far through the day: "2 of 5 done" and a thin bar, which reaches its end on the last one. */}
+        {/* How far through the day: "2 of 5 done" and a thin bar, which reaches its end on the last one. It opens and
+            shuts as a list row's place does (lib/room.ts), as the week's strip above it does: the day's first task ticked,
+            or its tick taken back, the whole list under it moved a line in one frame. */}
+        <AnimatePresence initial={false}>
         {mode === 'today' && hints && !example && !reading && dayDone > 0 && (
-          <div data-day-progress data-said={daySaid} className="list-words mt-3 flex items-center gap-3">
+          <motion.div key="day-progress" initial={{ height: still() ? 'auto' : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }} exit={{ height: still() ? 'auto' : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }}
+            animate={{ height: 'auto', opacity: 1, marginTop: '0.75rem', transitionEnd: { overflow: 'visible' } }} transition={{ duration: still() ? 0 : ROOM_MS / 1000, ease: EASE }}>
+          <div data-day-progress data-said={daySaid} className="list-words flex items-center gap-3">
             <span className="shrink-0 text-[0.9375rem] font-medium tabular-nums text-foreground"><Rolling text={daySaid} by="word" /></span>
             <ProgressBar value={dayDone / (dayDone + leftToday)} label="Today's tasks done" thick={3} className="min-w-16 flex-1" />
           </div>
+          </motion.div>
         )}
+        </AnimatePresence>
         {/* Words toward the day's target (Settings › Writing), filling as you write: the day's progress line's own look. */}
         {mode === 'today' && !example && !reading && target > 0 && (
           <div data-write-target data-said={writtenSaid} className="list-words mt-3 flex items-center gap-3">

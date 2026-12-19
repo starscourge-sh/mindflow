@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { setSpan, spanOf, spanSaid, spanWords, taskName, touchToday, touchedDays } from '@/lib/tasks'
-import { still } from '@/lib/motion'
+import { AnimatePresence, motion } from 'motion/react'
+import { EASE, still } from '@/lib/motion'
+import { ROOM_MS } from '@/lib/room'
 import { chime } from '@/lib/sound'
 import { detent } from '@/lib/haptics'
 import { mayCarry } from '@/lib/own-press'
@@ -13,7 +15,10 @@ import { Tip } from './ui'
  * each running task a fine rule from its first day to its last with a dot at each end, its name under it, as the Garden
  * Maintenance wall chart draws its work (ui references 3ffb79382d1b…jpg); the today line from Beamline's timeline
  * (211e61179aae…jpg), in the one accent. A day it was touched on is a filled dot on its rule, so the rule fills with the
- * days you showed up. Today shows this week; Upcoming four weeks. Nothing running: nothing drawn (the zero rule).
+ * days you showed up. Today shows this week; Upcoming four weeks. Nothing running: nothing drawn (the zero rule). It
+ * comes and goes in a glide: its last running task put in the Bin, the strip went at once and the whole list under it
+ * jumped up 94px in a frame, and came back down as hard on ⌘Z (gestures, Today, 19 Dec). It folds in the time and on
+ * the curve a list row's place folds in (lib/room.ts), so the rows under it move as one.
  *
  * Stretched and moved by hand, as a calendar's bar is (the owner, 3 Dec: "a premium ... way of just dragging and
  * expanding to increase / snap to length duration or shorten"): the rule thickens under the pointer; either end is a
@@ -47,7 +52,6 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
   useEffect(() => {
     if (landing && (!waiting || !landed(waiting))) setLanding(null)
   })
-  if (!running.length) return null
   const shown = running.slice(0, most)
   const more = running.length - shown.length
   const at = (day: string): number => days.indexOf(day)
@@ -93,8 +97,12 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
     },
     onPointerCancel: () => setDragging(null)
   })
+  const hide = { height: still() ? 'auto' : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }
   return (
-    <section data-span-strip={weeks === 1 ? 'week' : 'weeks'} aria-label={weeks === 1 ? 'This week' : 'The weeks ahead'} className="@container/strip list-words mt-4 select-none">
+    <AnimatePresence initial={false}>
+    {running.length > 0 && (
+    <motion.div key="span-strip" initial={hide} exit={hide} animate={{ height: 'auto', opacity: 1, marginTop: '1rem', transitionEnd: { overflow: 'visible' } }} transition={{ duration: still() ? 0 : ROOM_MS / 1000, ease: EASE }}>
+    <section data-span-strip={weeks === 1 ? 'week' : 'weeks'} aria-label={weeks === 1 ? 'This week' : 'The weeks ahead'} className="@container/strip list-words select-none">
       <div ref={strip} className="relative">
         {/* The days: ruled columns, today's lit, its fine line down through every rule. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -205,5 +213,8 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
         {more > 0 && <p data-span-more className="pb-1 text-xs text-muted-foreground">and {more} more running {weeks === 1 ? 'this week' : 'in these weeks'}</p>}
       </div>
     </section>
+    </motion.div>
+    )}
+    </AnimatePresence>
   )
 }
