@@ -199,6 +199,53 @@ try {
     }
   })
 
+  // ---------- 2a. Two rows carried into a sidebar folder, one after the other ----------
+  // The owner, 19 Dec: "dragging and dropping breaks after the first drag and drop, the next one still drags, but you no
+  // longer get a floating version of the item". An everyday user files one Inbox row into a folder, then carries the
+  // next one out to the sidebar and back over the list (its own drag has it again there) and on into the same folder:
+  // the row is in the hand, whole and under the pointer, the whole way. The third carry, into the Bin, is the next chapter.
+  await chapter('Two rows into a folder', async () => {
+    await keys('g', 'i')
+    const folder = await h.evaluate(() => {
+      const one = [...document.querySelectorAll('aside [data-keep-drop]:not([data-keep-drop="none"])')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 12 && at.height < 44 && at.top > 60 && at.bottom < innerHeight - 280 })
+      const at = one?.getBoundingClientRect()
+      return at ? { id: one.dataset.keepDrop, x: at.left + at.width / 2, y: at.top + at.height / 2 } : null
+    })
+    if (!folder) return check('the sidebar shows a folder to file a row into', false, await said())
+    const inHand = (px, py) => h.evaluate(({ px, py }) => {
+      const shown = (el) => { let o = 1; for (let at = el; at && at !== document.documentElement; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return getComputedStyle(el).visibility === 'visible' ? o : 0 }
+      // Whichever draws it: the split's row in the hand, or the list's own row carried as itself.
+      const card = [...document.querySelectorAll('[data-split-card] [data-card-face]'), ...document.querySelectorAll('[data-carried-self]')].find((el) => el.getClientRects().length && shown(el) > 0.05)
+      const at = card?.getBoundingClientRect()
+      return { seen: card ? Math.round(shown(card) * 100) / 100 : 0, under: !!at && py >= at.top - 6 && py <= at.bottom + 6 && px >= at.left - 30 && px <= at.right + 30, words: card ? card.textContent.trim().length : 0, empty: !!card?.querySelector('[data-carried-from]') || !!card?.closest('[data-carried-from]') }
+    }, { px, py })
+    const fileOne = async (round) => {
+      const row = await h.evaluate(() => { const one = [...document.querySelectorAll('[data-page] [data-row][data-id]')].find((el) => { const at = el.getBoundingClientRect(); return at.height > 20 && at.top > 80 && at.bottom < innerHeight - 200 }); const at = one?.getBoundingClientRect(); return at ? { id: one.dataset.id, x: at.left + 40, y: at.top + at.height / 2 } : null })
+      if (!row) return check(`carry ${round}: the Inbox has a row to carry`, false, await said())
+      const go = async (x, y, steps, [x0, y0]) => { for (let i = 1; i <= steps; i++) { await h.mouse.move(x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps); await wait(40) } }
+      await h.mouse.move(row.x, row.y); await h.mouse.down()
+      await go(row.x, row.y + 30, 4, [row.x, row.y]); await wait(150)
+      const lifted = await inHand(row.x, row.y + 30)
+      let from = [row.x, row.y + 30]
+      if (round > 1) {
+        // Out over the sidebar and back over the list: the list's own drag has it again.
+        await go(folder.x, row.y + 30, 12, from); await wait(150)
+        await go(row.x + 20, row.y + 60, 12, [folder.x, row.y + 30]); await wait(250)
+        from = [row.x + 20, row.y + 60]
+      }
+      const back = await inHand(...from)
+      await go(folder.x, folder.y, 14, from); await wait(250)
+      const over = await inHand(folder.x, folder.y)
+      check(`carry ${round}: the row is in the hand the whole way, whole and under the pointer (lifted, ${round > 1 ? 'back over its list, ' : ''}over the folder)`, [lifted, back, over].every((one) => one.seen >= 0.95 && one.under && one.words > 0 && !one.empty), JSON.stringify({ lifted, back, over }))
+      await h.mouse.up()
+      const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
+      check(`carry ${round}: let go on the folder, the row leaves the Inbox and the notice says where it went`, filed, await said())
+      await wait(900)
+    }
+    await fileOne(1)
+    await fileOne(2)
+  })
+
   // ---------- 2b. A row carried to the Bin by hand, balled up in its orbit ----------
   // The owner, 19 Dec, on a recording of this very carry ("i hate: that the item loses opacity, crumbles slowly instead of
   // instantly once its within distance, its pulled to the bottom left ... no haptics when you get close enough, the region

@@ -845,7 +845,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setSaid(undefined)
       setHot(null)
       // The Bin's orbit stays up while the thing is still in hand (the list's own drag has it), its haze still answering
-      // the hand (`orbitHand`, on every move): only the row is itself again.
+      // the hand (`orbitHand`, on every move): only the row is itself again. The row the split emptied is whole again
+      // too, since the list's own drag draws the row in the hand from that very row: left as an empty slot, the list
+      // carried an empty box, and the row in hand was gone for the rest of the carry (the owner, 19 Dec: "dragging and
+      // dropping breaks after the first drag and drop, the next one still drags, but you no longer get a floating
+      // version of the item"). Taken up by the split again, `begin` empties it again.
+      if (taken) delete taken.dataset.carriedFrom
       inRing = false
       crumple.jump(0)
       binWins = false

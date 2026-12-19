@@ -371,7 +371,7 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
       out.onfinish = () => !over && done()
     }
     // With Motion off or Reduce motion, no glide: the row is there and the card goes.
-    if (still()) return (fade(own()), () => void ((over = true), anims.forEach((one) => one.cancel())))
+    if (still()) return (fade(own()), () => void ((over = true), anims.forEach((one) => one.cancel()), gone.forEach((one) => (one.style.visibility = ''))))
     const start = performance.now()
     let last = start
     const at = [0, 0]
@@ -406,6 +406,9 @@ export function Landing({ land, done }: { land: Land; done: () => void }): React
       cancelAnimationFrame(frame)
       anims.forEach((one) => one.cancel())
       if (hidden) hidden.style.opacity = ''
+      // The hand's own cards it hid are shown again as it ends: a card still on its way out and taken up again by the
+      // next carry stayed hidden for all of it.
+      for (const one of gone) one.style.visibility = ''
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
