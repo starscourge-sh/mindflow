@@ -77,9 +77,9 @@ try {
   const nextTip = await emptySays()
   check('the tip is drawn in a faded ink, never the ink of typed words', !!firstTip.ink && firstTip.ink[0] !== firstTip.ink[1], JSON.stringify(firstTip.ink))
   // A person who opens the box and waits sees the tips turn over (the owner, 19 Dec: "why dont they cycle?").
-  await page.waitForTimeout(7000)
+  await page.waitForTimeout(11000)
   const waited = await emptySays()
-  check('left open and empty, the box turns to another tip within 7 s', !!waited.tip && waited.tip !== nextTip.tip, JSON.stringify([nextTip.tip, waited.tip]))
+  check('left open and empty, the box turns to another tip within 11 s', !!waited.tip && waited.tip !== nextTip.tip, JSON.stringify([nextTip.tip, waited.tip]))
   check('the empty box types in a tip, and the next opening the next one', !!firstTip.tip && !!nextTip.tip && firstTip.tip !== nextTip.tip && !firstTip.line, JSON.stringify([firstTip, nextTip]))
   await v('settings:set', { boxHint: 'quiet' })
   await reopen()

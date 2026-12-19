@@ -27,7 +27,7 @@ export const quietLine = (small: boolean): string => (small ? 'Write, or type / 
 
 const KEY = 'box-tip'
 /** How long each tip stays before the next one types in. */
-const TURN_MS = 6000
+const TURN_MS = 10000
 /**
  * The tip's ink: the Faded Ink at half strength, as the day's write boxes draw their placeholder ([data-write-box] in
  * main.css). The editor's own placeholder ink is Faded Ink at full strength (4.5:1, made to be read as a hint), and on
