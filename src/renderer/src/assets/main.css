@@ -5245,6 +5245,13 @@ aside[data-side-on='window'][data-book-tint] {
    itself is whole in the hand, never a faded copy left behind (the owner, 19 Dec: "i hate that the item loses opacity"). */
 [data-carried-from] { background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important; box-shadow: none !important; color: transparent !important; border-radius: 0.5rem; }
 [data-carried-from] > * { visibility: hidden !important; }
+/* A wide place in the sidebar under the hand (Writing's open space, a folder with what hangs open under it, Favorites)
+   says it takes the thing by a fine line round it in the sidebar's own ink, gliding in and out: never a fill. Filled, the
+   whole of Writing under Favorites turned one flat block of a colour from outside the sidebar's look, a box drawn on top
+   of the sidebar (the owner, 19 Dec: "rather just represent it using a border because ... too much is happening there"). */
+.mf-side-place { box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 180ms var(--mf-ease); }
+.mf-side-place:is([data-queue-hot], [data-drop-hot]) { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mf-muted-strong) 55%, transparent); }
+@media (prefers-reduced-motion: reduce) { .mf-side-place { transition: none; } }
 /* The place under the hand lights in its own way (data-queue-hot), and only that one: a dashed edge round every place
    that would take the row read as rectangles round the sidebar's parts (the owner, 19 Dec: "the highlighting when
    dragging was fine"). */

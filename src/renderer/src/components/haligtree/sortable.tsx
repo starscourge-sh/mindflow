@@ -240,7 +240,7 @@ function IconInHand({ icon, words, refused }: { icon?: ReactNode; words?: string
       <AnimatePresence initial={false}>
         {words && (
           <motion.span key={said} data-drag-label="" data-refused={refused ? '' : undefined}
-            className={`absolute top-1/2 left-full ml-3 flex -translate-y-1/2 items-center gap-1.5 whitespace-nowrap ${CARD} px-2.5 py-1 text-xs ${refused ? 'text-foreground' : 'text-muted-foreground'}`}
+            className={`absolute top-1/2 left-full ml-3 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap ${CARD} px-2.5 py-1.5 font-medium`}
             initial={calm ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={calm ? { duration: 0 } : spring.fast}>
             <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />{words}
           </motion.span>
