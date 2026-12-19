@@ -2643,6 +2643,9 @@ export function Home(): React.JSX.Element {
     passagesItem(passages),
     ...spaceRest()
   ]
+  // The making rows by their names, the List's own island; the rest (Show Passages among them) under its list's rows.
+  // Taken by place, the first three, “Show Passages” fell between the two and the List's menu never had it (19 Dec).
+  const making = (one: RowItem | false | string | null | undefined): boolean => !!one && typeof one === 'object' && 'label' in one && ['New note', 'New board', 'New folder'].includes(one.label)
   const spaceRest = (): RowItem[] => [
     'separator',
     ...(!SANDBOX && openBook ? [
@@ -3203,7 +3206,7 @@ export function Home(): React.JSX.Element {
                     {writingAsList && list === 'writing' ? (
                       <PaneContext.Provider value="sidebar">
                         <WritingList pages={keptNotes.filter((one) => !captureHomes[one.id])} lit={noteNow?.id} onOpen={(type, id) => open(type, id)}
-                          made={spaceMenu().slice(0, 3)} room={spaceRest()}
+                          made={spaceMenu().filter(making)} room={spaceMenu().filter((one) => !making(one))}
                           under={<FolderRows side="writing" parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />} />
                       </PaneContext.Provider>
                     ) : writingAsList ? (

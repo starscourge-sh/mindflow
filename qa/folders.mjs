@@ -1666,7 +1666,9 @@ try {
       const s = getComputedStyle(foot), f = foot.getBoundingClientRect(), r = down.getBoundingClientRect()
       const [x, y] = (s.getPropertyValue('--mf-hole-at') || '').split(' ').map(parseFloat), [w, hgt] = (s.getPropertyValue('--mf-hole-size') || '').split(' ').map(parseFloat)
       const hole = isNaN(x) ? null : { left: f.left + x, top: f.top + y, right: f.left + x + w, bottom: f.top + y + hgt }
-      return { hole, down: { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }, downs: document.querySelectorAll('button[aria-label="More below"]').length, inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
+      return { hole, down: { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }, downs: document.querySelectorAll('button[aria-label="More below"]').length,
+        // What else floats at the foot, to name what the hole was cut for when the ↓ is left out of it.
+        floats: [...document.querySelectorAll('button[aria-label="More below"], button[aria-label="Back to top"], [data-word-count]')].filter((one) => !one.closest('aside')).map((one) => { const b = one.getBoundingClientRect(); return `${one.getAttribute('aria-label') ?? 'count'} ${Math.round(b.left)}-${Math.round(b.right)}@${Math.round(b.top)} ${getComputedStyle(one).opacity} ${one.closest('[data-pane-card]') === down.closest('[data-pane-card]') ? 'same card' : 'other card'}` }), inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
     })
     check('the list\'s ↓ stands sharp over the pane\'s soft foot, its place left out of the blur', clear.inside === true, JSON.stringify(clear))
   }
@@ -1794,14 +1796,20 @@ try {
       await item.first().click(); await wait(900)
       return null
     }
+    // A gem is the note itself, marked to remember (kept things, 19 Dec): “Remember this” on its row's menu marks it where
+    // it is, makes no copy, and the line then reads “Stop remembering”, so it is never made twice.
+    const meta = async (id) => (await h.evaluate(() => window.api.captures.list())).find((one) => one.id === id)
     for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
-      const missing = await pick(id, /^A gem(?! of)/)
-      const gems = (await c.v('gems')).filter((one) => one.captureId === id)
-      check(`a note ${from}, kept in a folder: its menu makes it a gem, once, and it stays in the folder`, !missing && gems.length === 1 && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ gems: gems.length, status: await status(id) }))
-      // Asked again, it says so and makes no second gem.
-      await pick(id, /^A gem(?! of)/)
-      check(`asked again, the note ${from} makes no second gem`, (await c.v('gems')).filter((one) => one.captureId === id).length === 1)
+      const before = (await h.evaluate(() => window.api.captures.list())).length
+      const missing = await pick(id, /^Remember this/)
+      const marked = await until(async () => !!(await meta(id))?.rememberedAt)
+      const after = (await h.evaluate(() => window.api.captures.list())).length
+      check(`a note ${from}, kept in a folder: “Remember this” on its menu makes it a gem, the note itself, and it stays in the folder`, !missing && marked && after === before && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ marked, before, after, status: await status(id) }))
+      // Asked again, its menu offers to stop remembering it, never to remember it a second time.
+      await row(id).click({ button: 'right' }); await wait(400)
+      const lines = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
       await h.keyboard.press('Escape'); await wait(300)
+      check(`asked again, the note ${from} offers “Stop remembering”, no second “Remember this”`, lines.some((one) => one.startsWith('Stop remembering')) && !lines.some((one) => one.startsWith('Remember this')), lines.slice(0, 4).join(' / '))
     }
     {
       const missing = await pick(written, /^(A task|Make it a task)/)
@@ -1889,7 +1897,7 @@ try {
     await wait(300)
     const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
     // Under “Make it”: “7 tasks” and “7 gems” (the island's name says “Make it”).
-    check('seven picked, pages and Inbox notes together: one menu with “7 tasks”, a gem and the Bin', /(Make )?7 tasks/.test(offered) && /[0-9,]+ gems/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
+    check('seven picked, pages and Inbox notes together: one menu with “7 tasks”, “Remember 7” and the Bin', /(Make )?7 tasks/.test(offered) && /Remember [0-9,]+/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
     const tasksBefore = (await c.v('tasks')).length
     await h.getByRole('menuitem', { name: /^(Make )?7 tasks/ }).first().click()
     check('“Make 7 tasks” makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
