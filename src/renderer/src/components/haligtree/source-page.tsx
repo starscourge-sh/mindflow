@@ -1179,7 +1179,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           person, book, film or place your notes name; a work is one with its full details, looked up. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="default" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || zotero || undefined}><span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <Plus className="size-3.5" />}</span>New<ChevronDown className="size-3.5" /></Button>
+          <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || zotero || undefined}><span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <Plus className="size-3.5" />}</span>New<ChevronDown className="size-3.5 text-muted-foreground" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
           {([

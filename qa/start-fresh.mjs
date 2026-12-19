@@ -437,17 +437,24 @@ try {
       before.journal + before.events + before.practices > 0 && journal === 0 && words === '' && events === 0 && routines === 0 && offered === 0 && named.length === 0 && kept.journal === before.journal && kept.events >= before.events,
       JSON.stringify({ before: { journal: before.journal, events: before.events, practices: before.practices }, after: { journal, words: words.slice(0, 60), events, routines, offered, named: named.slice(0, 4), kept } }))
   }
-  // A page's main action is filled, as Calendar's “New event” is, never one more outlined button in a row of them (the
-  // owner, 18 Dec, Review's “Make a card” beside “Add many at once”: "isnt the call to action suppose to look different here").
+  // A page's main action is the one “New …” box every page has, Goals' “New goal” (the owner, 18 Dec, 21:08: "why doesn't
+  // that CTA look like 'new goal'"): Review's “Make a card”, Reading's “Add”, Writing's “New note” and Calendar's “New
+  // event” wear it alike. Review's and Reading's were filled once, while Calendar's had gone outlined.
   {
-    const fill = async (page, sel) => {
+    const look = async (page, sel) => {
       await c.go(page); await wait(900)
-      return h.evaluate((sel) => { const one = [...document.querySelectorAll(sel)].find((el) => el.checkVisibility()); return one ? getComputedStyle(one).backgroundColor : null }, sel)
+      return h.evaluate((sel) => {
+        const one = [...document.querySelectorAll(sel)].find((el) => el.checkVisibility())
+        if (!one) return null
+        const st = getComputedStyle(one)
+        return { fill: st.backgroundColor, line: st.borderTopColor, border: st.borderTopWidth, radius: st.borderTopLeftRadius, plus: !!one.querySelector('svg') }
+      }, sel)
     }
-    const want = await fill('calendar', '[data-cal-new-event]')
-    const got = { review: await fill('review', '[data-way="make"]'), reading: await fill('reading', '[data-reading-add]'), outlined: await fill('review', '[data-way="many"]') }
-    await check('Review’s “Make a card” and Reading’s “Add” are filled as Calendar’s “New event”, “Add many at once” stays outlined',
-      !!want && got.review === want && got.reading === want && got.outlined !== want, JSON.stringify({ want, ...got }))
+    const want = await look('goals', '[data-new-goal]')
+    const got = { calendar: await look('calendar', '[data-cal-new-event]'), review: await look('review', '[data-way="make"]'), reading: await look('reading', '[data-reading-add]'), writing: await look('articles', '[data-new-writing="note"]') }
+    const off = Object.entries(got).filter(([, one]) => JSON.stringify(one) !== JSON.stringify(want)).map(([page]) => page)
+    await check('Review’s “Make a card”, Reading’s “Add”, Writing’s “New note” and Calendar’s “New event” all look like Goals’ “New goal”',
+      !!want && off.length === 0, JSON.stringify({ want, off, ...Object.fromEntries(off.map((page) => [page, got[page]])) }))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])

@@ -612,13 +612,12 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
 }
 
 /**
- * A page's one main action in its top bar (“New goal”, “New event”, Reading's “Add”): one box on every page (the owner,
- * 18 Dec: "why doesn't that CTA look like 'new goal'"), filled in the accent as DESIGN.md's primary button, so it stands
- * apart from the outlined buttons beside it (the owner, 18 Dec, of Review's “Make a card”: "isnt the call to action
- * suppose to look different here"). Review's “Make a card” wears the same fill at its row's height.
+ * A page's one main action in its top bar (“New goal”, “New event”, Review's “Make a card”, Reading's “Add”, Writing's
+ * “New note”): one look on every page, Goals' outlined box (the owner, 18 Dec, 21:08: "why doesn't that CTA look like
+ * 'new goal'"), the later of their two asks; the 14:22 one had filled Review's and Reading's alone.
  */
 export function NewButton({ children, className, ...rest }: React.ComponentProps<typeof Button>): React.JSX.Element {
-  return <Button variant="default" size="sm" className={cn('h-7 cursor-pointer px-3', className)} {...rest}><Plus className="size-3.5" />{children}</Button>
+  return <Button variant="outline" size="sm" className={cn('h-7 cursor-pointer px-3', className)} {...rest}><Plus className="size-3.5" />{children}</Button>
 }
 
 /**
