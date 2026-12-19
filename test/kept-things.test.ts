@@ -302,10 +302,11 @@ test('a deck card shown in Gems goes back to its deck, and a card made from a no
   }
 })
 
-// The sandbox's own book (qa/local.noindex/seed/sandbox/haligtree.db), moved on a copy: every gem a marked note, every
-// question a question note, every card and review kept.
-const SEED = process.env.KEPT_SEED ?? join(import.meta.dirname, '..', 'qa', 'local.noindex', 'seed', 'sandbox', 'haligtree.db')
-test('the sandbox book moves whole', { skip: !existsSync(SEED) && 'no sandbox seed here' }, () => {
+// A whole book made before the move (KEPT_SEED: a copy of a sandbox seed laid down by a build before kept things), moved
+// on a copy: every gem a marked note, every question a question note, every card and review kept. Named by hand, never
+// the local seed: a seed laid down by this build is already moved and holds nothing to move.
+const SEED = process.env.KEPT_SEED ?? ''
+test('the sandbox book moves whole', { skip: !(SEED && existsSync(SEED)) && 'set KEPT_SEED to a book from before the move' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'kept-seed-'))
   try {
     const file = join(dir, 'haligtree.db')
