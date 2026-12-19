@@ -2100,6 +2100,9 @@ export function Home(): React.JSX.Element {
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
     const kept = type === 'capture' ? keptCaptures[id] : undefined
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
+    // A question opened from anywhere else (⌘K, a link, Home) opens on Questions, where its page is drawn: its clues,
+    // and the line on what to do with it (questions-view.tsx QuestionDetail). Writing's own row opens it in Writing.
+    if (type === 'capture' && (questions.some((one) => one.id === id) || (known.get(id)?.capture ?? peekRead<{ kind?: string }>('capture', id))?.kind === 'question')) return { id: 'questions', focus: id }
     // Its standing read from the note itself as well as the lists: a note made a moment ago (Writing's "New note", a page
     // sent from another window) is read before it opens, while the lists, and the lists this was made with when it was
     // sent from another window, have not heard of it yet; it opened in the Inbox's list then, not in Writing.

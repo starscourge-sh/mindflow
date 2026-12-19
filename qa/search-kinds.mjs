@@ -43,7 +43,8 @@ try {
   made.push({ what: 'note in Writing', type: 'capture', id: pageId, name: 'Zephyrpagename', body: 'Quillonpagebody' })
   const question = await v('question:new', 'Zephyrquestionname')
   const questionId = typeof question === 'string' ? question : question.id
-  await v('item:save', questionId, { body: doc('Quillonquestionbody') })
+  // A question is named by its first line, as a note is: its words keep the question, with more under it.
+  await v('item:save', questionId, { body: doc('Zephyrquestionname', 'Quillonquestionbody') })
   made.push({ what: 'question', type: 'capture', id: questionId, name: 'Zephyrquestionname', body: 'Quillonquestionbody' })
   const goal = await v('goal:new', 'Zephyrgoalname', null)
   const goalId = typeof goal === 'string' ? goal : goal.id
