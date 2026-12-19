@@ -17,7 +17,7 @@ function Pick<T extends string>({ value, options, onPick, name }: { value: T; op
         <button key={one.id} type="button" role="radio" aria-checked={value === one.id} data-apkg-option={one.id}
           onClick={() => void (value !== one.id && (chime('tap'), onPick(one.id)))}
           className={`relative h-8 flex-1 cursor-pointer rounded-md px-3 transition-colors ${value === one.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-          {value === one.id && <motion.span layoutId={`apkg-${name}`} className="absolute inset-0 -z-10 rounded-md border border-foreground/15 bg-background shadow-sm" transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
+          {value === one.id && <motion.span layoutId={`apkg-${name}`} layoutDependency={one.id} className="absolute inset-0 -z-10 rounded-md border border-foreground/15 bg-background shadow-sm" transition={{ duration: 0.35, ease: [0.42, 0, 0.58, 1] as const }} />}
           {one.label}
         </button>
       ))}

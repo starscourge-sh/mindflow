@@ -2569,7 +2569,7 @@ export function Home(): React.JSX.Element {
     const tip = key ? keyed(place.label, `G ${key.toUpperCase()}`) : place.label
     const look = 'relative flex size-8 cursor-pointer items-center justify-center rounded-lg transition-[background-color,scale] duration-100 hover:bg-accent/60 active:scale-[0.94] data-[state=open]:bg-accent/60'
     const face = (<>
-      {lit && <motion.span layoutId="ribbon-lit" transition={spring.moderate} className="absolute inset-0 rounded-lg bg-accent" />}
+      {lit && <motion.span layoutId="ribbon-lit" layoutDependency={place.id} transition={spring.moderate} className="absolute inset-0 rounded-lg bg-accent" />}
       <span className="relative flex"><PlaceIcon place={place} full={lit} /></span>
       {/* The same dot the Home row wears when a digest is ready: in the ribbon it was missing (the owner, 6 Dec: "got a
           new digest but home button has no pulse thingy on it all of a sudden?"). */}
@@ -2706,7 +2706,7 @@ export function Home(): React.JSX.Element {
                   <Tip label={one.label}>
                     <button type="button" role="tab" aria-selected={on} aria-label={one.label} data-top-tab={one.id} data-top-tab-page={page ? '' : undefined} onClick={() => page ? (chime('tap'), open('view', one.id)) : !on && pickTab(one.id)}
                       className="relative flex h-6 w-7 cursor-pointer items-center justify-center rounded-md transition-[scale] duration-100 active:scale-[0.94]">
-                      {on && <motion.span layoutId="top-tab-lit" transition={spring.moderate} className={`absolute inset-0 ${SEG_LIT}`} />}
+                      {on && <motion.span layoutId="top-tab-lit" layoutDependency={one.id} transition={spring.moderate} className={`absolute inset-0 ${SEG_LIT}`} />}
                       <span className="relative flex"><PlaceIcon place={one} full={on} /></span>
                     </button>
                   </Tip>

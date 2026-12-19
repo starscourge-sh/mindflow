@@ -756,6 +756,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     // Writing's group lines after the rest, as Gems' rows have them (items-view.tsx `useFolding` `menu`).
     return folding.rows ? [...lines, 'separator', ...folding.menu(on, true)] : lines
   }
+  // What stands beside the open note: the list, its rail, or nothing. The note's pane glides only when this changes. Left
+  // to measure itself on every change under it, it read the whole window's layout before each one was drawn (Motion's
+  // snapshot), the next note opening on a drop included: some 100 ms forced in the let-go's frame (19 Dec trace).
+  const besideNote = beside && (open || coming) ? 'none' : open && (boardShown ? !listOut : pane === 'rail') ? 'rail' : 'list'
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx): never the note, then the list.
     <ReadsIn className="contents">
@@ -967,8 +971,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         // and only that window's editor saves it; back, it is read afresh.
         <ShowInListContext.Provider value={showOpen}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
           onBack={() => window.api.captures.get(open.id).then((found) => found && (setOpen(found), setRev((n) => n + 1)))}>
-        {/* Slides to where the list leaves it room, when the list folds or comes back. */}
-        <motion.div layout={still() ? false : 'position'} transition={spring.slow} data-open={open.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
+        {/* Slides to where the list leaves it room, when the list folds or comes back (and only then: `besideNote`). */}
+        <motion.div layout={still() ? false : 'position'} layoutDependency={besideNote} transition={spring.slow} data-open={open.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
           {/* A board stands as tall as the window, even above the properties in a narrow one. */}
           <div data-voice={meta.kind === 'todo' ? undefined : voiceOf({ type: 'capture', kind: meta.kind, attribution: meta.attribution, medium: meta.medium, label: meta.label, location: fieldOf(meta.fields, 'location') })} data-voice-edge {...room.room} className={`flex min-h-0 min-w-0 flex-1 flex-col pt-6 ${boardShown ? '!min-h-full' : ''}`}>
             {/* What you first caught, kept from the first edit on: read it

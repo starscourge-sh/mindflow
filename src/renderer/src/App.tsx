@@ -3549,7 +3549,7 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab 
           >
             {/* One pill that slides between tabs rather than three that blink. */}
             {tab === one.id && (
-              <motion.span layoutId="prompt-tab" className="absolute inset-0 -z-10 rounded-md border border-foreground/15 bg-foreground/[0.08]" transition={byKeys() ? { duration: 0 } : spring.moderate} />
+              <motion.span layoutId="prompt-tab" layoutDependency={one.id} className="absolute inset-0 -z-10 rounded-md border border-foreground/15 bg-foreground/[0.08]" transition={byKeys() ? { duration: 0 } : spring.moderate} />
             )}
             {one.label}
             {counts[one.id] ? <Count tip={false} n={counts[one.id]!} className="text-xs text-muted-foreground" /> : null}

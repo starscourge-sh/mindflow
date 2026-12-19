@@ -406,7 +406,7 @@ export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 
               {tiles.map((one) => (
                 <button key={one.word} type="button" aria-pressed={one.on} aria-label={one.word} onClick={() => (chime('tap'), one.run())}
                   className="group/len relative flex h-6 shrink-0 cursor-pointer items-baseline gap-0.5 rounded-md px-2 text-xs whitespace-nowrap">
-                  {one.on && <motion.span layoutId={`length-lit-${task.id}`} aria-hidden className={`absolute inset-0 z-[1] ${SEG_LIT}`} transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
+                  {one.on && <motion.span layoutId={`length-lit-${task.id}`} layoutDependency={one.word} aria-hidden className={`absolute inset-0 z-[1] ${SEG_LIT}`} transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
                   <span aria-hidden className="absolute inset-0 rounded-md border border-foreground/[0.09] transition-colors duration-[120ms] group-hover/len:border-foreground/[0.16] group-hover/len:bg-foreground/[0.05]" />
                   <span className="relative z-[2] self-center font-medium tabular-nums text-foreground">{one.n}</span>
                   {one.unit && <span className="relative z-[2] self-center text-[0.6875rem] text-muted-foreground">{one.unit}</span>}

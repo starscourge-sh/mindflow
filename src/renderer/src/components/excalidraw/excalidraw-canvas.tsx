@@ -346,7 +346,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
                       className={`relative flex h-[22px] w-7 items-center after:absolute after:-inset-y-1 after:inset-x-0 justify-center rounded-full @max-[36rem]:w-6 transition-colors ${on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                     >
                       {/* The picked tool's mark glides to the next one rather than blinking over. */}
-                      {on && <motion.span layoutId={`tool-${glide}`} transition={spring.slow} className="absolute inset-0 rounded-full bg-accent" />}
+                      {on && <motion.span layoutId={`tool-${glide}`} layoutDependency={type} transition={spring.slow} className="absolute inset-0 rounded-full bg-accent" />}
                       {/* A box of its own, not a line of text: an inline icon sat on the text's baseline, off the pill's centre. */}
                       <span className="relative flex size-[0.8824rem] items-center justify-center"><AliveIcon icon={icon} size={15} /></span>
                     </button>
