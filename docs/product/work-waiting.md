@@ -146,6 +146,12 @@ Read-only check of docs/product/work-waiting.md items not marked done. Verdicts:
 
 Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 open (6.9%), 18 wait on the owner (13.7%). Where this table and an entry below differ, this table wins.
 
+## 19 Dec, afternoon: keys you can change (queued by the owner: "you can queue that work")
+
+- [ ] A keys page in Settings where people change any shortcut. The owner, 19 Dec: "thinking more and more that we should probably have a keybind page in settings where users have customize this" (after ⌃⌥J / ⌃⌥K, next note from inside it, were built). Two steps:
+  1. One table of every key the app answers (home.tsx's hand-written key checks, each page's own, the menus' accelerators), read by every handler and by the shortcut sheet (shortcut-sheet.tsx). Nothing changes on screen.
+  2. Settings › Keys lists them from that table, each changeable: press the new keys, a clash names the other action and offers to swap, "Reset to default" per key and for all, menus and tips show the person's own keys. Vim's own keys stay apart.
+
 ## 19 Dec, night: how kept things are stored (being shaped with the owner; nothing built until they say go)
 
 The owner: "i captured things but processing them is feeling overly complicated / what do links become, what do terms become, what do notes become". Then: "what if almost all of it is a note / meaning dump into writing: terms, gems, pages, links, quotes / then everythning i decide to mark as a gem is things i intentionally want to remember ... then the gems page is more of a view. a view that feeds the feed". "maybe in gems we only allow groupping". "maybe we can controll how often things come back depending on quoete,term or general line". On Review: "i hope review has a awy of diffferentiating such cards (gems, imported, or created)".
