@@ -497,7 +497,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                             )}
                             <Tip label="Hide for this word (Esc)">
                               <button type="button" data-meaning-hide aria-label="Hide for this word" onClick={hideOffer}
-                                className="grid size-5 cursor-pointer place-items-center rounded-full transition-colors hover:bg-accent hover:text-foreground"><X className="size-3" /></button>
+                                className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-accent hover:text-foreground"><X className="size-3" /></button>
                             </Tip>
                           </span>
                         )}
