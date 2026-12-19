@@ -863,7 +863,7 @@ try {
     await footClear('Questions')
     const ids = await rows()
     const heads = await h.evaluate(() => [...document.querySelectorAll('[data-page="questions"] [data-group-head]')].map((one) => one.getAttribute('data-group-head')))
-    const asked = await h.evaluate(() => window.api.haligtree('items', 'question'))
+    const asked = await h.evaluate(() => window.api.haligtree('questions'))
     const want = [...(asked.some((one) => !one.closedAt && !one.archivedAt) ? ['Open'] : []), ...(asked.some((one) => one.closedAt && !one.archivedAt) ? ['Answered'] : [])]
     check('Questions lists open ones, then answered ones, each under its head', ids.length > 0 && (want.length < 2 ? heads.length <= 1 : JSON.stringify(heads) === JSON.stringify(want)), JSON.stringify({ heads, want, rows: ids.length }))
     check('Questions has no Open and Answered tabs any more', (await h.locator('[data-chips="questions"]').count()) === 0, await said())
@@ -1055,7 +1055,7 @@ try {
     let person = null
     for (const one of (await v('sources')).filter((s) => s.field === 'attribution' && s.count === 1 && !s.work && s.name !== 'Unattributed').slice(0, 12)) {
       const item = (await v('source', 'attribution', one.name))?.items?.[0]
-      if (item?.type === 'nugget') { person = { name: one.name, id: item.id, words: String(item.label ?? '').replace(/#\S+/g, '').trim().split(/\s+/).slice(0, 3).join(' ') }; break }
+      if (item?.gem) { person = { name: one.name, id: item.id, words: String(item.label ?? '').replace(/#\S+/g, '').trim().split(/\s+/).slice(0, 3).join(' ') }; break }
     }
     check('the sandbox has a person with one gem', !!person)
     if (!person) return
@@ -1138,7 +1138,7 @@ try {
     if (!note || !sibling) return
     // The oldest gem with a name of three words or more: never "A foolish consistency…", which the first-timer's slips
     // below type into.
-    const gem = (await v('items', 'nugget')).filter((one) => !one.archivedAt && !/foolish consistency/i.test(one.title ?? '') && String(one.title ?? '').trim().split(/\s+/).length >= 3).at(-1) ?? null
+    const gem = (await v('gems')).filter((one) => !one.archivedAt && !/foolish consistency/i.test(one.title ?? '') && String(one.title ?? '').trim().split(/\s+/).length >= 3).at(-1) ?? null
     // Writing's pages are notes since 18 Dec: their folders are the notes' own, never the gems' (which found none).
     const filed = await v('folders:of', 'captures')
     const folders = await v('folders')
@@ -1150,7 +1150,7 @@ try {
     const wordsOf = (title) => String(title).replace(/#\S+/g, '').replace(/[^\p{L}\p{N}\s']/gu, ' ').trim().split(/\s+/).slice(0, 3).join(' ')
     const things = [
       { name: 'the note', id: note, words: noteWords, type: 'capture' },
-      { name: 'the gem', id: gem.id, words: wordsOf(gem.title), type: 'nugget' },
+      { name: 'the gem', id: gem.id, words: wordsOf(gem.title), type: 'capture' },
       { name: 'the page in a folder', id: filedPage.id, words: wordsOf(filedPage.title), type: 'capture' }
     ]
     // A list's own search: words typed, then whether the row is on show; the search emptied again after.

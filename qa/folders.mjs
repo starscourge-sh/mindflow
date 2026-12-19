@@ -903,8 +903,8 @@ try {
   // The owner, 6 Dec ("does this sequence of events make sense to you"): on Writing's Pages, the last page put in the
   // Bin, and the page under "Writing" turned into its Gems, the Pages tab gone. A person with a folder of two pages and
   // a gem, on its Pages, bins both pages: Pages stays the tab on show, empty, and no gem row takes its place.
-  const aGem = (await c.v('items', 'nugget'))[0]?.id
-  if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], thesis.id)
+  const aGem = (await c.v('gems'))[0]?.id
+  if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], thesis.id)
   await h.locator(`[data-side-folder="${thesis.id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   for (const one of await ids()) { await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${one}"]`), 'Move to the Bin'); await wait(700) }
@@ -924,7 +924,7 @@ try {
   // inside"): from Writing's Pages, a folder never opened before, holding only gems, opened from the sidebar. While its
   // list loaded every kind counted 0, so the empty Pages was taken as the tab on show and kept. Its gems show, no Pages.
   const fresh = await c.v('folders:make', 'Wisdom')
-  if (aGem) await c.v('folders:file', [{ type: 'nugget', id: aGem }], fresh)
+  if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], fresh)
   await c.go('articles'); await wait(800)
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(400)
   await h.locator(`[data-side-folder="${fresh}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
@@ -1433,7 +1433,7 @@ try {
   await wait(800)
   const gemNames = await h.locator('[data-page="nuggets"] button[data-row]').allInnerTexts()
   check('Gems holds no study card of your own words (the red pill is in Review only)', gemNames.length > 0 && !gemNames.some((one) => /Red pill or blue pill|Newton's third law/.test(one)), String(gemNames.length))
-  if (OWNER && !(await c.v('items', 'nugget')).some((one) => /^Petrichor/.test(one.title))) notInBook('Petrichor, a gem that asks a question')
+  if (OWNER && !(await c.v('gems')).some((one) => /^Petrichor/.test(one.title))) notInBook('Petrichor, a gem that asks a question')
   else {
     // Petrichor, a term kept as a gem, found by its name.
     const words = null
@@ -1451,7 +1451,7 @@ try {
     await h.keyboard.press('Meta+k'); await wait(500)
     await h.keyboard.type('Go to Gems: Terms'); await wait(900)
     await h.keyboard.press('Enter'); await wait(1500)
-    const kinds = new Map((await c.v('items', 'nugget')).map((one) => [one.id, one.kind]))
+    const kinds = new Map((await c.v('gems')).map((one) => [one.id, one.kind]))
     const shown = async () => h.$$eval('[data-page="nuggets"] button[data-row][data-id]', (all) => all.map((one) => one.getAttribute('data-id')))
     const terms = await until(async () => { const ids = await shown(); return ids.length && ids.every((id) => kinds.get(id) === 'word') ? ids : null })
     check('⌘K "Go to Gems: Terms" opens Gems showing terms only', !!terms && (!OWNER || terms.length > 0), JSON.stringify((await shown()).slice(0, 6).map((id) => kinds.get(id))))
@@ -1734,11 +1734,11 @@ try {
     }
     for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
       const missing = await pick(id, /^A gem(?! of)/)
-      const gems = (await c.v('items', 'nugget')).filter((one) => one.captureId === id)
+      const gems = (await c.v('gems')).filter((one) => one.captureId === id)
       check(`a note ${from}, kept in a folder: its menu makes it a gem, once, and it stays in the folder`, !missing && gems.length === 1 && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ gems: gems.length, status: await status(id) }))
       // Asked again, it says so and makes no second gem.
       await pick(id, /^A gem(?! of)/)
-      check(`asked again, the note ${from} makes no second gem`, (await c.v('items', 'nugget')).filter((one) => one.captureId === id).length === 1)
+      check(`asked again, the note ${from} makes no second gem`, (await c.v('gems')).filter((one) => one.captureId === id).length === 1)
       await h.keyboard.press('Escape'); await wait(300)
     }
     {

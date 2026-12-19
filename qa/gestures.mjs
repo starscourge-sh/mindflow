@@ -739,7 +739,7 @@ try {
   await mainUp()
 
   // The Queue: the same gestures, but what leaves only leaves the queue, never for the Bin.
-  const gems = (await v('items', 'nugget')).filter((one) => !one.archivedAt).slice(0, 4)
+  const gems = (await v('gems')).filter((one) => !one.archivedAt).slice(0, 4)
   await v('queue:add', gems.map((one) => one.id), false)
   await main('queue')
   const Q = page('queue')
@@ -805,7 +805,7 @@ try {
   await h.keyboard.press('Backspace')
   await h.waitForTimeout(900)
   q = await readAt(h, Q)
-  const still = (await v('items', 'nugget')).filter((one) => gems.some((gem) => gem.id === one.id)).length
+  const still = (await v('gems')).filter((one) => gems.some((gem) => gem.id === one.id)).length
   // None of them left (an emptied queue may show its example rows, "example:…", as any empty list does in a real book).
   check('Queue: ⌫ takes them out of the queue, said, and the gems stay', !q.rows.some((id) => taken.includes(id)) && /out of the queue/.test(q.toast) && /Undo/.test(q.toast) && still === gems.length, `${q.rows.length} left; “${q.toast}”; ${still} of ${gems.length} gems`)
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(1100)
@@ -918,7 +918,7 @@ try {
     await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(1200)
     const back = await h.evaluate((id) => window.api.captures.get(id), note?.id)
     const onShow = (await readAt(h, I, '[data-row][data-id]')).rows.includes(note?.id)
-    const asked = (await v('items', 'question')).some((one) => one.id === note?.id)
+    const asked = (await v('questions')).some((one) => one.id === note?.id)
     check('Inbox: ⌘Z makes it the note it was, in the Inbox, heading, picture and link, and no longer a question', back?.kind !== 'question' && back?.status === 'open' && onShow && whole(JSON.stringify(back?.body ?? null)) && !asked, JSON.stringify({ kind: back?.kind, status: back?.status, onShow, asked }))
   }
   // The same note logged to a goal from quick capture, "+" and the goal's name on the first line, the page and photo

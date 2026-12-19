@@ -123,7 +123,7 @@ try {
   await h.keyboard.press('Escape')
   await waitFor(() => h.evaluate(() => !document.querySelector('[data-import-done]')))
   // A shared deck lives on its own shelf: out of Gems and Media's grid until the person says otherwise.
-  const inGems = () => h.evaluate(async () => (await window.api.haligtree('items', 'nugget')).filter((one) => /^(What powers|Hear it)/.test(one.prompt ?? '')).length)
+  const inGems = () => h.evaluate(async () => (await window.api.haligtree('gems')).filter((one) => /^(What powers|Hear it)/.test(one.prompt ?? '')).length)
   check('the deck\'s cards stay out of Gems', (await inGems()) === 0)
   await c.go('media')
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-media-decks]')))

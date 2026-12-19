@@ -12,7 +12,7 @@ const s = await sandbox({ width: 1400, height: 900 })
 const { h, v, go, errors, theme, close } = s
 try {
   // One gem made private before the day's set is picked: it must never come up.
-  const gems = (await v('items', 'nugget')).filter((one) => !one.archivedAt)
+  const gems = (await v('gems')).filter((one) => !one.archivedAt)
   const secret = gems.find((one) => !one.private)
   if (secret) await v('private', 'captures', secret.id, true)
   const privateIds = new Set([...gems.filter((one) => one.private).map((one) => one.id), secret?.id].filter(Boolean))

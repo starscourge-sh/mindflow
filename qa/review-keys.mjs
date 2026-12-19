@@ -19,7 +19,7 @@ try {
   await h.keyboard.type('Rewritten in Review?')
   await h.keyboard.press('Enter')
   // Study cards are kept as 'card' (the sandbox's since 16 Dec), or as gems under Settings' "cards are gems": both asked.
-  const prompts = () => h.evaluate(async () => [...await window.api.haligtree('items', 'card'), ...await window.api.haligtree('items', 'nugget')].map((one) => one.prompt))
+  const prompts = () => h.evaluate(async () => [...await window.api.haligtree('items', 'card'), ...await window.api.haligtree('gems')].map((one) => one.prompt))
   check('Enter keeps the new words', await waitFor(async () => (await prompts()).includes('Rewritten in Review?')), `was "${first}", kept: ${(await prompts()).filter((one) => one && /Rewritten|Schwarzschild/.test(one)).join(' | ') || 'neither'}`)
   await h.evaluate(() => document.activeElement?.blur())
   await h.keyboard.press('Space')
