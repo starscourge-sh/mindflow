@@ -16,10 +16,12 @@ export const PLACES = [
 ] as const
 
 /**
- * The Questions list's: a question is a note (kept things, 19 Dec), so its group is the note's own, the columns
- * Writing's groups use. Not one of PLACES, which are each a set of columns read once: these are Writing's.
+ * The Questions list's: Gems and Questions are both views over notes (kept things, 19 Dec), a note shown on Questions
+ * by its kind and on Gems by its mark. Each note has one view group, the group it sits in on its view, beside its
+ * Writing group: a question keeps both, as a gem does. Not one of PLACES, which are each a set of columns read once:
+ * these are Gems'.
  */
-export const QUESTION_PLACE = { ...PLACES[0], list: 'question' } as const
+export const QUESTION_PLACE = { ...PLACES[1], list: 'question' } as const
 
 export type Place = (typeof PLACES)[number] | typeof QUESTION_PLACE
 

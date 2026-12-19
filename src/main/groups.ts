@@ -380,9 +380,9 @@ export function registerGroups(): void {
     atomically(() => {
       if (place.list === WRITING) fresh = keptNote({ group: id, groupOrder: last + 1 }).id
       else if (place.list === 'question') {
-        // In a Questions group, a question: a note of that kind, in the group, as question:new makes one.
-        fresh = keptNote({ group: id, groupOrder: last + 1 }).id
-        db.prepare("update captures set kind = 'question' where id = ?").run(fresh)
+        // In a Questions group, a question: a note of that kind, kept in Writing, in this view group.
+        fresh = keptNote({}).id
+        db.prepare("update captures set kind = 'question', gem_group_id = ?, gem_group_order = ? where id = ?").run(id, last + 1, fresh)
       }
       else if (place.list === 'nugget') {
         fresh = rememberedNote({ body: null }).id
