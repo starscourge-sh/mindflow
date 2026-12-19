@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { PAGE_LOOK_KEYS } from '@/lib/page-look-keys'
 import { useReading } from '@/lib/reads-in'
 import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
@@ -64,15 +65,34 @@ function said(prop: Prop, short = false): string {
  * A text value at its length: it wraps, three lines and then “Show more”, since a meaning or an example is the thing
  * you came to read. Measured once per value, not per render.
  */
+/**
+ * Whether each long value runs past its three lines, read for all of them at once by one size watcher, in its own time
+ * after layout, every read before any answer is drawn (flushSync, so “Show more” is there in the frame the value is
+ * first painted). Each value read its own height as it was laid down, and with a note's other parts laid down in the
+ * same commit each read forced a layout of the window: 144 ms of a let-go that opened the next note (19 Dec profile).
+ */
+const clamped = new Map<Element, (more: boolean) => void>()
+let clampWatch: ResizeObserver | null = null
+const watchClamp = (el: Element, tell: (more: boolean) => void): (() => void) => {
+  clampWatch ??= new ResizeObserver((entries) => {
+    const said = entries.map((entry) => [clamped.get(entry.target), entry.target.scrollHeight > entry.target.clientHeight + 1] as const)
+    flushSync(() => said.forEach(([one, more]) => one?.(more)))
+  })
+  clamped.set(el, tell)
+  clampWatch.observe(el)
+  return () => (clamped.delete(el), clampWatch?.unobserve(el))
+}
+
 function LongValue({ text }: { text: string }): React.JSX.Element {
   const ref = useRef<HTMLSpanElement>(null)
   const [more, setMore] = useState<boolean | null>(null)
   const [whole, setWhole] = useState(false)
-  useLayoutEffect(() => {
-    setWhole(false)
-    const el = ref.current
-    setMore(el ? el.scrollHeight > el.clientHeight + 1 : false)
-  }, [text])
+  // New words are read again from three lines.
+  const [was, setWas] = useState(text)
+  if (was !== text) (setWas(text), setWhole(false))
+  // Watched afresh for new words: a watcher reports at once on being set, so a value that stays three lines tall with
+  // longer words is read too. Set as it is laid down (setting it reads nothing), so the report comes before the paint.
+  useLayoutEffect(() => (ref.current ? watchClamp(ref.current, setMore) : undefined), [text])
   return (
     <span className="flex min-w-0 flex-col items-start">
       <span ref={ref} className={`private-text text-foreground hyphens-auto [overflow-wrap:break-word] ${whole ? '' : 'line-clamp-3'}`}>{text}</span>
