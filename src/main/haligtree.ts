@@ -3547,6 +3547,9 @@ export function registerHaligtree(): void {
     putQuestionWords(id, { ...words, content: [...(words.content ?? []), ...blocks] })
     // A note given as a clue is kept in Writing, linked from the question; its key says so, for the Undo to put it back.
     const filed = source ? db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(source.id).changes > 0 : false
+    // The note moved too: said as its own change, or the lists kept their read of it and showed it still in the Inbox
+    // (captures.ts `changed` reads again only the rows it is told of).
+    if (filed) write(null, { kind: 'capture', id: source!.id })
     return write(JSON.stringify({ q: id, blocks: JSON.stringify(blocks), ...(filed ? { filed: source!.id } : {}) }), { kind: 'capture', id })
   })
   // A clue taken back by its key: the lines it added go from the question's words, the last of them that match. A key

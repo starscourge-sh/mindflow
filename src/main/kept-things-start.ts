@@ -27,5 +27,5 @@ export function keptThingsAtStart(): void {
     if (row) void writeMarkdown(row.number, markdown(readKept(row.body)))
   }
   changed()
-  console.log(`Kept things: ${plural(touched.size, 'gem and question', 'gems and questions')} are notes now (${told.done.merged} folded into their notes, ${told.done.passages} passages, ${told.done.questions} questions); the book before is ${told.done.backup}`)
+  console.log(`Kept things: ${plural(touched.size, 'gem and question', 'gems and questions')} are notes now (${told.done.merged} folded into their notes, ${told.done.passages} passages, ${told.done.questions} questions, ${told.done.own ?? 0} notes of their own); the book before is ${told.done.backup}`)
 }

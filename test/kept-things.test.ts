@@ -155,7 +155,10 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.deepEqual(all<{ id: string }>(db, 'select id from nuggets order by id').map((row) => row.id), ['card-1', 'goal1', 'k1'])
     assert.equal(n(db, 'select count(*) as n from review_log'), 3)
     assert.equal(n(db, 'select count(*) as n from hint_events'), 3)
-    assert.deepEqual([told.done.merged, told.done.passages, told.done.questions], [3, 2, 1])
+    // The start's line adds up: folded, passages, questions and notes of their own (gems with no note to fold into) are
+    // every note the move touched (the owner's book read 682 against 602 + 50 + 28 = 680, 19 Dec).
+    assert.deepEqual([told.done.merged, told.done.passages, told.done.questions, told.done.own], [3, 2, 1, 2])
+    assert.equal(told.done.merged + told.done.passages + told.done.questions + told.done.own, new Set(Object.values(told.done.moved)).size)
 
     type Note = Record<string, string | number | null>
     const note = (id: string): Note => one<Note>(db, 'select * from captures where id = ?', id)

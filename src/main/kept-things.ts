@@ -54,6 +54,9 @@ export interface KeptThings {
   passages: number
   questions: number
   merged: number
+  /** Gems made notes of their own: no note behind them to fold into (made in Review, typed in Gems, or their note
+   *  gone), or one that could not take it (binned, or already holding another gem). Not passages, not questions. */
+  own: number
   groups: number
   /** Terms whose meaning moved from the property into the body. */
   meanings: number
@@ -354,7 +357,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
     const made: string[] = []
     const cards: Record<string, string> = {}
     const mergedInto = new Set<string>()
-    let passages = 0, questions = 0, merged = 0, olderWords = 0
+    let passages = 0, questions = 0, merged = 0, own = 0, olderWords = 0
     const markedBefore = count(db, `select count(*) as n from captures where ${remembered()}`)
     let passageFolder: string | null = null
     const passagePlace = (): string => (passageFolder ??= passagesFolder(db, at))
@@ -437,7 +440,8 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         moved.set(gem.id, gem.id)
         made.push(gem.id)
         if (isQuestion) questions++
-        if (passage) passages++
+        else if (passage) passages++
+        else own++
       }
 
       // Asked: its card stays a card, on the note, with every review it had.
@@ -569,7 +573,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       throw new Error(`The counts did not add up: notes ${before.captures} + ${made.length} + ${passageNote} = ${after.captures}, rows of nuggets ${before.nuggets} - ${gems.length} + ${cardCount} + ${termCards} = ${after.nuggets}, `
         + `reviews ${before.reviews} = ${after.reviews}, hints ${before.hints} = ${after.hints}, versions ${before.versions} + ${olderWords} = ${after.versions}, marked ${markedBefore} + ${gemCount} = ${marked}`)
 
-    const done: KeptThings = { at, moved: Object.fromEntries(moved), made, cards, passages, questions, merged, groups, meanings, shelved, backup }
+    const done: KeptThings = { at, moved: Object.fromEntries(moved), made, cards, passages, questions, merged, own, groups, meanings, shelved, backup }
     db.prepare("insert or replace into settings (key, value) values ('keptThings', ?)").run(JSON.stringify({ ...done, moved: undefined, movedCount: moved.size }))
     db.exec(`pragma user_version = ${KEPT_THINGS_VERSION}`)
     db.exec('commit')

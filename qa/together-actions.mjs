@@ -404,6 +404,19 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
         if (OUTSIDE.test(name) || ELSEWHERE.test(name) || name === 'Version history') { console.log(`LEFT "${name}": reaches outside the app or has its own probe`); continue }
         // “Kind ›” makes it another thing (Task makes a task of it): walked by gestures, never here on the note the rest needs.
         if (name === 'Kind') { console.log('LEFT "Kind": each kind is walked by gestures'); continue }
+        // “Hide until…” opens its days beside it, each of which hides the note: walked by gestures' reminder step.
+        if (name === 'Hide until…') { console.log('LEFT "Hide until…": its days hide the note; gestures walks one'); continue }
+        // Locked, a note takes no words by design: the lock is shown on its head, and that sign unlocks it, as a person
+        // does before writing on (⌘Z has nothing to take back in its words).
+        if (name === 'Lock this note') {
+          await step('"…" › “Lock this note”, then its lock sign to unlock', async () => {
+            await viaMore([name])(); await wait(500)
+            const sign = h.locator('[data-note-head] [data-note-lock]').first()
+            if (!(await sign.isVisible().catch(() => false))) throw new Error('no lock shown on the note\'s head')
+            await sign.click(); await wait(500)
+          })
+          continue
+        }
         if (NESTS.includes(name) || name === 'Pictures’ palette') {
           await openMore()
           await h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last().hover(); await wait(350)
@@ -440,6 +453,9 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
           const now = await noticeAt()
           if (now !== 'none' && now !== was) onWords.push(`it moved on its own from ${was} to ${now}`)
           check('“Archive” from "…": its notice stands clear of the note\'s own lines, over the thought bar if it must, the bar out of sight under it, and stays put', onWords.length === 0, JSON.stringify(onWords))
+          // Put away, its menu offers only its way back and the Bin: brought back, as a person does, so the rest of the
+          // walk is on a kept note again (⌘Z has nothing to take back in its words).
+          await viaMore(['Bring back'])().catch(() => {}); await wait(900)
         }
       }
       await keptAll('the "…" menu')

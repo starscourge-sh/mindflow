@@ -1103,7 +1103,14 @@ try {
     check('Gems finds the gem by its words', (await row.count()) === 1, `${person.words}: ${await said()}`)
     if (!(await row.count())) return
     await row.click({ button: 'right' }); await wait(500)
-    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first().click(); await wait(1200)
+    // A gem still in the Inbox (the example book marks some there) is moved to Writing first: an Inbox item is not
+    // archived (the owner's menus, 19 Dec). Then “Archive”, as on any kept note.
+    const moveFirst = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Move to Writing/ }).first()
+    if (await moveFirst.count()) {
+      await moveFirst.click(); await wait(1200)
+      await row.click({ button: 'right' }); await wait(500)
+    }
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first().click({ timeout: 6000 }); await wait(1200)
     await h.keyboard.press('Escape'); await wait(300)
     check(`${person.name}, their one gem archived, is off Sources`, !(await onSources()), person.name)
     // Found in the Archive: the "People and works" group, shut as every group starts, pressed open.

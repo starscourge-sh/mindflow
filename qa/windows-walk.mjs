@@ -221,6 +221,8 @@ try {
   for (const key of ['g', 'a']) (await h.keyboard.press(key), await wait(80))
   await wait(1200)
   await h.locator(`[data-row][data-id="${made?.id}"]`).first().click({ button: 'right' }); await wait(600)
+  // Among its other ways in, under “Open in…” (the owner's menus, 19 Dec).
+  await h.locator('[role="menu"] [data-menu-line="Open in…"]').first().hover(); await wait(500)
   await h.getByRole('menuitem', { name: /Stick on the desktop/ }).first().click(); await wait(500)
   const noteSticky = await windowOf((url) => url.searchParams.get('view') === 'sticky' && url.searchParams.get('id') === made?.id)
   await noteSticky?.waitForSelector('img', { timeout: 8000 }).catch(() => {})
