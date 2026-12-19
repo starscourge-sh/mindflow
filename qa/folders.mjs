@@ -1748,9 +1748,11 @@ try {
         if (!(await item.count())) { console.log(`no "${line}" in the room's menu:`, await h.locator('[role="menu"]').last().innerText().catch(() => '')); await h.keyboard.press('Escape'); return }
         await item.click(); await wait(350)
       }
-      check('Writing hides the Passages folder to start', (await h.locator(`aside [data-side-folder="${passages}"], [data-page="articles"] [data-folder-open="${passages}"]`).count()) === 0)
+      check('Writing hides the Passages folder to start', (await h.locator(`aside [data-side-folder="${passages}"], aside [data-folder-open="${passages}"], [data-page="articles"] [data-folder-open="${passages}"]`).count()) === 0)
       await roomMenu('Show Passages')
-      const row = h.locator(`aside [data-side-folder="${passages}"]`)
+      // Its row as the sidebar draws it in the look the part is in: the tree's (`data-side-folder`) or, Writing as its List
+      // as the List part left it, the List's (`data-folder-open`); muted either way (`data-app-kept`).
+      const row = h.locator(`aside [data-side-folder="${passages}"], aside [data-folder-open="${passages}"]`)
       check('Writing\'s "Show Passages" shows it in the sidebar, muted as the app\'s own', await until(async () => (await row.count()) === 1) && (await row.first().getAttribute('data-app-kept')) === '')
       await shot('writing-passages-shown')
       await roomMenu('Hide Passages')
@@ -1824,8 +1826,11 @@ try {
     }
     {
       const missing = await pick(caught, /^Take out of One kind/)
-      check('"Take out of One kind" leaves the note kept at Writing\'s top, never back in the Inbox', !missing && (await until(async () => !(await whereIs(caught)))) && (await status(caught)) === 'filed' &&
-        (await c.v('folders:items', 'unfiled')).some((one) => one.id === caught), missing ?? JSON.stringify({ status: await status(caught), folder: await whereIs(caught) }))
+      // Remembered above, it is a gem: out of its folder it stands on Gems' page, which keeps the gems in no folder (the
+      // owner, 17 Dec: "shouldnt we keep gems and writing seperate"), kept, never back in the Inbox.
+      const onGems = async () => (await c.v('gems')).some((one) => one.id === caught)
+      check('"Take out of One kind" leaves the note kept, a gem in no folder on Gems\' page, never back in the Inbox', !missing && (await until(async () => !(await whereIs(caught)))) && (await status(caught)) === 'filed' &&
+        (await onGems()) && !(await c.v('folders:items', 'unfiled')).some((one) => one.id === caught), missing ?? JSON.stringify({ status: await status(caught), folder: await whereIs(caught), onGems: await onGems() }))
     }
     await shot('one-kind')
   }
