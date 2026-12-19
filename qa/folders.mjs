@@ -1696,6 +1696,9 @@ try {
     const display = h.locator('[data-page="nuggets"] [data-display]').first()
     const fitMore = h.locator('[data-page="nuggets"] [data-fit-more]').first()
     await until(async () => (await display.isVisible()) || (await fitMore.isVisible()))
+    // At 1,180 px the bar has room for it: Display stands on the bar, never folded behind ⋯ because the window was
+    // narrower earlier (a bar drawn wide, then narrowed, asked for its old width back before unfolding; 19 Dec).
+    check('Gems\' bar, with room for it, shows Display on the bar, not behind its ⋯', await display.isVisible(), JSON.stringify({ folded: await fitMore.isVisible(), bar: await h.locator('[data-page="nuggets"] [data-list-more]').first().evaluate((one) => ({ room: one.clientWidth, needs: one.firstElementChild?.scrollWidth })).catch(() => null) }))
     const openDisplay = async () => {
       if (await display.isVisible()) return display.click()
       await fitMore.click(); await wait(400)
@@ -1709,7 +1712,7 @@ try {
       // Display › Grouping › "Your groups", as a person picks it.
       await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
-      await h.locator('[role^="menuitem"]', { hasText: 'Your groups' }).first().click(); await wait(400)
+      await h.locator('[data-slot="dropdown-menu-content"] [role^="menuitem"]', { hasText: 'Your groups' }).first().click(); await wait(400)
       await h.keyboard.press('Escape'); await wait(300)
       if (await h.locator('[data-slot="dropdown-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
       const block = h.locator(`[data-page="nuggets"] [data-group-block="${lines?.id}"]`)
@@ -1720,7 +1723,7 @@ try {
       // Back to Kind for the rest of the walk, the way it was picked.
       await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
-      await h.locator('[role^="menuitem"]', { hasText: /^Kind/ }).first().click(); await wait(400)
+      await h.locator('[data-slot="dropdown-menu-content"] [role^="menuitem"]', { hasText: /^Kind/ }).first().click(); await wait(400)
       await h.keyboard.press('Escape'); await wait(300)
       if (await h.locator('[data-slot="dropdown-menu-content"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
       check('Kind again: no group drawn', await until(async () => (await h.locator(`[data-page="nuggets"] [data-group-block]`).count()) === 0))
