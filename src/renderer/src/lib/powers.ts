@@ -279,7 +279,7 @@ export const POWERS: Power[] = [
 
   // Windows and your Mac
   { id: 'stickies', group: 'Windows and your Mac', name: 'Sticky notes on your desktop', line: 'Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all.', keys: ['⌃⌥⌘N'],
-    show: { view: 'inbox', at: ROW, text: 'Right-click a note and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks.' }, used: (s) => s.steps.stick },
+    show: { view: 'articles', at: ROW, text: 'Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks.' }, used: (s) => s.steps.stick },
   { id: 'split', group: 'Windows and your Mac', name: 'Splits and tabs', line: 'Press ⌘\\ to split the page and ⌘O to open anything beside it, each side with its own tabs.', keys: ['⌘\\', '⌘O', '⌃Tab'],
     show: { view: 'inbox', at: ROW, text: 'Press ⌘\\, then ⌘O, type the name of a page, then ↵.' } },
   { id: 'window', group: 'Windows and your Mac', name: 'A note in its own window', line: '⌥⌘-click a note in a list to open it in a window of its own, beside whatever you are doing.',

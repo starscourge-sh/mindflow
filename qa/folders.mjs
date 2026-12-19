@@ -721,9 +721,12 @@ try {
     check('in no frame after the drop is the note in neither place, before or after the notice', got.count > 0 && !got.lost, got.lost ?? `${got.count} frames`)
     await h.keyboard.press('Meta+z')
     check('⌘Z takes it out of the folder, back to the Inbox', await until(async () => (await inFolder()) === null && (await h.locator(`[data-page="inbox"] [data-id="${note}"]`).count()) > 0))
-    // Favorites drawn with a row in it first, another note kept there from its menu as a person would, then the note carried on.
-    const other = await h.locator(`[data-page="inbox"] button[data-row][data-type="capture"]:not([data-id="${note}"])`).first().getAttribute('data-id')
-    await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${other}"]`), 'Add to Favorites')
+    // Favorites drawn with a row in it first, a kept page put there from its menu in the sidebar as a person would (an Inbox
+    // note's menu has no Favorites: it is not settled yet, the owner, 19 Dec), then the Inbox note carried on.
+    const other = page
+    const otherRow = h.locator(`aside [data-side-folders-section] [data-side-thing="${other}"]`).first()
+    await otherRow.scrollIntoViewIfNeeded().catch(() => {})
+    await menu(otherRow, 'Add to Favorites')
     const favorites = h.locator('aside [data-side-drop="pinned"]').first()
     check('a note kept in Favorites from its menu draws Favorites', await until(async () => (await favorites.count()) > 0 && !!(await favorites.boundingBox())?.height))
     await favorites.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -733,8 +736,10 @@ try {
     const fav = landed(await h.evaluate(() => window.__landing ?? []), 'Favorites')
     check('the frame after the drop shows the note in Favorites', fav.firstOk, fav.first)
     check('and it stays there in every frame after, before or after the notice', fav.count > 0 && !fav.lost, fav.lost ?? `${fav.count} frames`)
-    // Both out of Favorites again, by their menus, for the rest of the walk.
-    for (const id of [note, other]) await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${id}"]`), 'Remove from Favorites')
+    // Both out of Favorites again, by their menus, for the rest of the walk: the Inbox note's offers only to take off the
+    // mark it carries, never to put one on.
+    await menu(h.locator(`[data-page="inbox"] button[data-row][data-id="${note}"]`), 'Remove from Favorites')
+    await menu(otherRow, 'Remove from Favorites')
     check('both taken out of Favorites again', await until(async () => !(await c.v('pins')).some((one) => one.id === note || one.id === other)))
     // The room a drop opened is gone with it: it came back, empty, once the note was taken out again (17 Dec, in this walk's pictures).
     check('…and no empty drop room is left open in Favorites', await until(() => h.evaluate(() => [...document.querySelectorAll('[data-pin-room]')].every((one) => one.getBoundingClientRect().height < 1))))

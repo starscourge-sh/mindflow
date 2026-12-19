@@ -65,7 +65,7 @@ import { bookOf } from '@/lib/pdf-in'
 import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
 import { enqueue, readQueue } from '@/lib/reading-queue'
 import { showDetails } from '@/lib/reading'
-import { MergeInto, MergePicker } from './merge-picker'
+import { MergeInto } from './merge-picker'
 import { decideDay, openPass } from './pass'
 import { InboxLines } from './inbox-lines'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -91,7 +91,6 @@ import { LIFECYCLE } from './page-hint'
 import { exampleArchived, exampleDiscarded, exampleInbox } from '@/lib/examples'
 import { headword, letterOf } from '@/lib/headword'
 import { flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
-import { PinnedQuestions, clueInto } from './pinned-questions'
 import { Board, useBoard } from './board-view'
 import { dayjs, num, plural } from '../../../../main/dates'
 import { Signed } from './signature'
@@ -581,13 +580,16 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const dateEach = (at: string | null): void => void (at && bulkUndoable(notes, { capturedAt: at }, `Dated ${num(notes.length)}`, 'noted'))
   const dayAgo = (days: number): string => dayjs().subtract(days, 'day').startOf('day').hour(12).toISOString()
   // The picked notes' less used actions: under “More…” on the bar, and rows of the line's ⋯ when it folds.
+  // Every picked note still in the Inbox: not settled yet (capture-list.tsx `captureMenu`).
+  const settling = inbox.length === notes.length
   const pickedMore = (
     <>
       {notes.length > 1 && <DropdownMenuItem onSelect={makeOne}><ListTodo />Make one task</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void archive('captures', notes, !archived).then(() => setChosen([]))}><Archive />{archived ? 'Unarchive' : 'Archive'}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>
+      {/* A tag and a gem of each quoted passage are for kept notes, as their menus have them: picked in the Inbox, a tag is typed as #tag in the words. */}
+      {!settling && <DropdownMenuItem onSelect={tagEach}><Tag />Add a tag…</DropdownMenuItem>}
       {/* Only where a picked note has a quoted passage: offered on every note, it said no on most of them. */}
-      {notes.some((id) => !!all.find((one) => one.id === id)?.quoted) && <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each quoted passage a gem</DropdownMenuItem>}
+      {!settling && notes.some((id) => !!all.find((one) => one.id === id)?.quoted) && <DropdownMenuItem onSelect={() => void highlightsToGems(notes).then(() => setChosen([]))}><Gem />Each quoted passage a gem</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => void enqueue(notes, false)}><ListPlus />Add to the queue</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void enqueue(notes, true)}><ListStart />Read them next</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => askBook('copy', { refs: notes.map((id) => ({ table: 'captures' as const, id })) })}><Copy />Copy to book…</DropdownMenuItem>
@@ -1107,7 +1109,8 @@ export function PageTitle({ meta, titled, titling, board = false, onLeave }: { m
 }
 
 /** A capture's head, wherever its page is drawn (the Inbox, a window of its own, over the page): a word's entry, a source. */
-export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word'> => ({
+export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word' | 'inbox'> => ({
+  inbox: meta.status === 'open',
   source: { who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') },
   word: meta.kind === 'word' ? { ...headword(splitTags(meta.label).text, fieldOf(meta.fields, 'definition')), phonetic: fieldOf(meta.fields, 'phonetic') || undefined, part: fieldOf(meta.fields, 'part') || undefined } : undefined
 })
@@ -1249,20 +1252,14 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
  */
 export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'>; onBack?: (id: string) => void }): React.JSX.Element {
   const folders = useGroups('writing')
-  const [merging, setMerging] = useState(false)
-  // ⌘K's “Merge into another note…” opens the picker here, on the capture it is about.
-  useEffect(() => {
-    const onAsk = (event: Event): void => void ((event as CustomEvent<string>).detail === capture.id && setMerging(true))
-    window.addEventListener('haligtree:merge', onAsk)
-    return () => window.removeEventListener('haligtree:merge', onAsk)
-  }, [capture.id])
   // Kept in a folder: the chip names it, read live, so a note open in its own tab or window says where it went at once.
   const allFolders = useFolders()
   const folderOf = useCaptureFolderOf()[capture.id]
   const keptIn = folderOf ? allFolders.find((one) => one.id === folderOf) : undefined
   const inInbox = capture.status === 'open' && !keptIn
   const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
-  const ways = captureWays(capture, { onBack, folders, merge: () => (chime('open'), setMerging(true)) })
+  // Each line its name alone, as its menus have it (capture-list.tsx `captureMenu`).
+  const ways = captureWays(capture, { onBack, folders }).map(({ hint: _, ...way }) => way)
   // What it can become, a rule, then the ways to be done with it; the menu puts the Bin last itself.
   const done = ways.findIndex((way) => way.id === 'resolved')
   return (
@@ -1273,7 +1270,6 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
         icon={keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${INBOX.tint})` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
         tip={inInbox ? 'Where it goes' : 'Where it went'}
         items={[{ heading: inInbox ? 'Where it goes' : 'Where it went' }, ...(done > 0 ? [...ways.slice(0, done), 'separator' as const, ...ways.slice(done)] : ways)]} />
-      {merging && <MergePicker capture={capture} onClose={() => setMerging(false)} />}
     </>
   )
 }
@@ -1340,8 +1336,6 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
             <Prop icon={menuIcon(way.label)} alive={way.id === 'discarded' ? TrashIcon : undefined} tint={way.tint} tip={way.hint} named={way.label} onClick={way.run}>
               <span data-way={way.id} data-to-writing-prop={way.id === 'writing' ? '' : undefined}>{way.label}</span>
             </Prop>
-            {/* The questions kept in view, one click each, while you tidy. */}
-            {way.id === 'clue' && <PinnedQuestions className="px-2 py-1.5" onPick={(question) => void clueInto(question, { captureId: capture.id })} />}
           </Fragment>
         ))}
       </Island>
@@ -1354,12 +1348,17 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
 
       {capture.status !== 'discarded' && <ShowAgain kind="capture" one={capture} />}
       <Island compact name="Surfacing" title={<Term>Surfacing</Term>}>
-        <Prop icon={capture.private ? EyeOff : Eye} active={!!capture.private} onClick={() => void haligtree.setPrivate('captures', capture.id, !capture.private)}>
-          {capture.private ? 'Private' : 'Not private'}
-        </Prop>
-        <Prop icon={Pin} active={!!capture.pinnedAt} onClick={() => pin('captures', capture.id, !capture.pinnedAt)}>
-          {capture.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
-        </Prop>
+        {/* Private and Favorites are for kept notes: in the Inbox they show only to be taken off (its menu says why). */}
+        {(!inInbox || !!capture.private) && (
+          <Prop icon={capture.private ? EyeOff : Eye} active={!!capture.private} onClick={() => void haligtree.setPrivate('captures', capture.id, !capture.private)}>
+            {capture.private ? 'Private' : 'Not private'}
+          </Prop>
+        )}
+        {(!inInbox || !!capture.pinnedAt) && (
+          <Prop icon={Pin} active={!!capture.pinnedAt} onClick={() => pin('captures', capture.id, !capture.pinnedAt)}>
+            {capture.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
+          </Prop>
+        )}
         <RemindMe table="captures" id={capture.id} at={capture.remindAt} />
         {/* Out of sight, apart from the exits: whatever became of it, it can be put away. */}
         <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={() => void archive('captures', [capture.id], !capture.archivedAt)} tip={capture.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>

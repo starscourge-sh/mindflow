@@ -1,7 +1,7 @@
 // A first-timer exploring the windows beyond the main one, one after another on one book:
 //   Quick capture's side panel: ⌃2 Tasks lists what Today's sticky lists; a task renamed there, and another on Today's
 //   sticky, by a double-click on its name, as on Tasks; ⌃3 Review says what is due.
-//   A picture pasted into quick capture and saved, and ⌃5 Recent has it at its top; in the Inbox, its row's "Stick on the desktop" puts it on a sticky
+//   A picture pasted into quick capture and saved, and ⌃5 Recent has it at its top; written out of the Inbox, its row's "Stick on the desktop" in Writing puts it on a sticky
 //   with its picture; a click on the picture opens Quick Look, Esc puts it away and the sticky shows it again; the
 //   sticky's X takes it down.
 //   Today's sticky (the sandbox sets it out): a tick there marks the task done in the book, another undoes it. A
@@ -208,6 +208,13 @@ try {
   await mainUp()
   await h.evaluate(() => document.activeElement?.blur?.())
   for (const key of ['g', 'i']) (await h.keyboard.press(key), await wait(80))
+  await wait(1200)
+  // A sticky is for a kept note: in the Inbox it has to go somewhere first (the owner, 19 Dec). Written out from its row's
+  // menu, then stuck from its row in Writing.
+  await h.locator(`[data-row][data-id="${made?.id}"]`).first().click({ button: 'right' }); await wait(600)
+  check('its Inbox row\'s menu has no "Stick on the desktop"', !(await h.getByRole('menuitem', { name: /Stick on the desktop/ }).count()))
+  await h.getByRole('menuitem', { name: /^Write it out/ }).first().click(); await wait(900)
+  for (const key of ['g', 'a']) (await h.keyboard.press(key), await wait(80))
   await wait(1200)
   await h.locator(`[data-row][data-id="${made?.id}"]`).first().click({ button: 'right' }); await wait(600)
   await h.getByRole('menuitem', { name: /Stick on the desktop/ }).first().click(); await wait(500)

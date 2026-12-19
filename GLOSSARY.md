@@ -63,8 +63,10 @@ _Avoid_: label, category, folder
 ## Where captures go next
 
 **Inbox**:
-The place every new capture waits until you deal with it. Capitalised as a place name.
-Code: view id `inbox`; captures with status `open` and not archived.
+The place every new capture waits until you deal with it. Capitalised as a place name. A note in the Inbox is not settled
+yet, so its menus (right-click, its "…", ⌘K) offer only what it can become ("Make it") and where it goes ("Where it goes",
+the Bin last); Favorites, tags, private, the lock, Open in, sticky notes, copies, links and Export come once it has left.
+Code: view id `inbox`; captures with status `open` and not archived; its menu is `captureMenu` in capture-list.tsx.
 _Avoid_: queue, unsorted, triage
 
 **Everything**:

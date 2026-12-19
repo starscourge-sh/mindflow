@@ -204,7 +204,7 @@ Haligtree outside its own window.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all. | Right-click a note and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
+| Sticky notes on your desktop `stickies` | Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all. | Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks. | ⌃⌥⌘N |  | wired |
 | Splits and tabs `split` | Press ⌘\ to split the page and ⌘O to open anything beside it, each side with its own tabs. | Press ⌘\, then ⌘O, type the name of a page, then ↵. | ⌘\ ⌘O ⌃Tab |  | wired |
 | A note in its own window `window` | ⌥⌘-click a note in a list to open it in a window of its own, beside whatever you are doing. | ⌥⌘-click a row to open it in its own window. |  |  | wired |
 | Your notes in Spotlight `spotlight` | ⌘Space finds your notes by their words from anywhere on your Mac, private and #bit notes never among them. | Press ⌘Space and type a few words from one of your notes. |  |  | wired |
@@ -212,7 +212,7 @@ Haligtree outside its own window.
 | Hidden from screen recordings `recordings` | Hidden, Haligtree is left out of a shared screen while you still see it: one switch for every window. | Before you share your screen, turn on “Hide from recordings” in Settings, or from ⌘K. |  |  | wired |
 | Safe mode `safe` | One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder. | Press ⌥⌘S, and again to come back. | ⌥⌘S |  | wired |
 | The bubble in the notch `notch` | On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. | Start a focus session on a Mac with a notch. |  |  | wired |
-| Lock a note `lock` | Lock a note as read only, so a stray key cannot change it. The lock is kept with the note, so it stays locked in every window until unlocked; typing into it says “This note is locked”, with “Unlock”. | In the main window, the note's ⋯ menu › “Lock this note”, or ⌘K; a lock by the note's tools unlocks it. In quick capture, ⌘K or the gear menu's “Lock”. |  |  | wired |
+| Lock a note `lock` | Lock a note as read only, so a stray key cannot change it. The lock is kept with the note, so it stays locked in every window until unlocked; typing into it says “This note is locked”, with “Unlock”. | In the main window, a kept note's ⋯ menu › “Lock this note”, or ⌘K (a note still in the Inbox has no lock to offer); a lock by the note's tools unlocks it. In quick capture, ⌘K or the gear menu's “Lock”. |  |  | wired |
 | One Bin, with Restore `bin` | What you move to the Bin waits in one place, each with “Restore”, until you hold to empty it. | Press G D. | G D |  | wired |
 | What’s new `news` | After an update, Home shows what changed once, and ⌘K opens the whole list any time. | Press ⌘K and choose “What's new”. | ⌘K |  | wired |
 

@@ -658,7 +658,10 @@ export const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md
  * right, quietly, when it last changed (a click goes back through its
  * versions), and everything else behind the dots. `looking` takes the right side while an older text is shown.
  */
-export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, className = '', ...versions }: {
+export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, inbox = false, className = '', ...versions }: {
+  /** In the Inbox still, not settled: its “…” offers only what it is and where it goes, as its row's menu does
+   *  (capture-list.tsx `captureMenu`), never Favorites, the lock, a date or Export, which are for kept notes. */
+  inbox?: boolean
   /** Where its words came from, for “Source in the margin” (page-looks.tsx). */
   source?: { who?: string | null; where?: string | null; year?: string | null }
   /** A kept word as a dictionary prints it, for “Dictionary entry” (page-looks.tsx). */
@@ -708,7 +711,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // Read only until unlocked (“Lock this note”), kept with the note: its sign beside “More”, its line under Edit.
   const locked = useNoteLocked(ownTable, String(versions.id))
   const lockTo = (on: boolean): void => void (ownTable && setNoteLock(ownTable, String(versions.id), on))
-  const dating = ownTable ? [{ label: 'Date it…', hint: 'When it is about: 1831, 1818 to 1831, or a day', run: () => void dateIt(ownTable, String(versions.id)) }, ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
+  const dating = ownTable ? [...(inbox ? [] : [{ label: 'Date it…', run: () => void dateIt(ownTable, String(versions.id)) }]), ...pageLookLines(ownTable, String(versions.id), looks, { word: !!word })] : []
   const all = (fits([...(show ? [show, 'separator' as const] : []), ...menu, ...dating]) as typeof menu).filter((item) => item && (item === 'separator' || !OWN.includes(item.label))) as Exclude<MenuItem | { label: string; items: RowItem[] }, false | null | undefined>[]
   // The ways to look at this note, together at the top of "…", each saying how it differs from the others.
   const VIEW_SAYS: Record<string, string> = {
@@ -742,14 +745,15 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const finds = named((label) => /^Show in (list|Files)$/.test(label))
   const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
   const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
-  const queue = named((label) => label === 'Reading queue')
+  // An Inbox note's queue and other book are where it goes, as its row's menu has them; a kept note reads its queue under Read.
+  const queue = inbox ? [] : named((label) => label === 'Reading queue')
   const ends = named((label) => ENDS.test(label))
   const makes = named((label) => MAKE.test(label))
-  const wheres = named((label) => WHERE.test(label))
+  const wheres = named((label) => WHERE.test(label) || (inbox && (label === 'Reading queue' || /^Move .*book/.test(label))))
   const marks = named((label) => MARK.test(label))
   const changes = named((label) => CHANGE.test(label))
   const exported = named((label) => label === 'Export')
-  const books = named((label) => /^Move .*book/.test(label))
+  const books = inbox ? [] : named((label) => /^Move .*book/.test(label))
   const binned = given.filter((item) => 'run' in item && item.danger)
   const placed = new Set([...finds, ...ends, ...makes, ...wheres, ...marks, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
   const rest = given.filter((item) => !placed.has(item.label))
@@ -765,7 +769,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const line = (one: Line, hinted = false): React.ReactNode => (
     <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
       onSelect={(event) => (one.keep && event.preventDefault(), one.run())} {...(one.on !== undefined ? { role: 'menuitemcheckbox', 'aria-checked': one.on } : {})}>
-      {hinted && one.hint ? <Hinted label={one.label} hint={one.hint} icon={one.icon} /> : one.icon ? <>{one.icon}<span className={MENU_LINE}>{one.label}</span></> : one.label}
+      {hinted && one.hint && type !== 'capture' ? <Hinted label={one.label} hint={one.hint} icon={one.icon} /> : one.icon ? <>{one.icon}<span className={MENU_LINE}>{one.label}</span></> : one.label}
       {one.trail && <span className="ml-auto flex">{one.trail}</span>}
       {one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}
       {one.on !== undefined && <span className="ml-auto flex w-3.5 justify-center">{one.on && <Check />}</span>}
@@ -914,9 +918,10 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
                 island(wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
                 island(ISLANDS.mark, true, [
-                  onPin && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
+                  // In the Inbox, a mark it already carries can come off; it is never offered on (its row's menu says why).
+                  onPin && (!inbox || pinned) && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
                   ...marks.map((one) => entry(one)),
-                  ownTable && line({ label: locked ? 'Unlock this note' : 'Lock this note', hint: locked ? 'You can write in it again' : 'Read only until you unlock it', run: () => lockTo(!locked) })
+                  ownTable && (!inbox || locked) && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
                 ])
                 ], [])}
                 {/* How the page is laid out, with the ways to open and look at it: after what is done with the note. */}
@@ -938,7 +943,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
                 ]),
                 // Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin.
-                island(ISLANDS.share, true, [
+                island(ISLANDS.share, true, inbox ? [] : [
                   ...(exported.length
                     ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items), 'separator', ...files])) : entry(one)))
                     : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),

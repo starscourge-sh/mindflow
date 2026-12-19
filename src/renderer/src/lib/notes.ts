@@ -416,10 +416,14 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
   const lit = note?.type === 'capture' ? { id: note.id, kind: note.kind, status: note.status ?? 'open' } : note ? null : picked.lit
   const ways: Action[] = picked.inbox.length > 1
     ? selectionWays(picked.inbox).map((way) => ({ label: way.label, hint: 'Every selected capture still in the Inbox', keys: way.keys, cue: null, own: true, run: () => void window.dispatchEvent(new CustomEvent('haligtree:exit-picked', { detail: way.id })) }))
-    : lit ? captureWays(lit, note ? { merge: () => void window.dispatchEvent(new CustomEvent('haligtree:merge', { detail: lit.id })) } : {})
+    : lit ? captureWays(lit)
       .map((way) => ({ label: way.label, hint: way.hint ?? (note ? 'This note' : 'The highlighted capture'), keys: way.keys, cue: null, own: true, run: way.run }))
     : []
   if (!note) return [...page, ...ways, ...read, width, all]
+  // A capture still in the Inbox is not settled: ⌘K offers it what its menus do, never the lock, a window of its own or
+  // its files sent out, which are for kept notes (the owner, 19 Dec). A lock it already carries can still come off.
+  const kept = !(note.type === 'capture' && (note.status ?? 'open') === 'open')
+  const locked = noteLocked(note.table, note.id)
   // Marked as this note's own, so search ranks them above going somewhere.
   return [
     ...page,
@@ -432,19 +436,19 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
-      windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
+      kept && windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
       // A note of Writing's only, as its own “Writing tools” offer it (writer-tools.tsx `writerMenu`): ⌘K offers only what the note's menus do.
       ...(note.type === 'capture' && note.status === 'filed' ? [{ label: 'Set a word aim', hint: 'For this note: 800 words, or 800 by Friday', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:aim')) }] : []),
       // Drafted from the note's own words, kept or dropped beside it (note-questions.tsx).
       ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
       ...read,
       // Read only until unlocked, kept with the note (`setNoteLock`): the note's ⋯ menu has it too, and quick capture's.
-      lockRow(noteLocked(note.table, note.id), (on) => void setNoteLock(note.table, note.id, on, { sound: false })),
+      (kept || locked) && lockRow(locked, (on) => void setNoteLock(note.table, note.id, on, { sound: false })),
       { label: 'Version history', hint: 'Of this note', cue: null, run: () => window.dispatchEvent(new CustomEvent('haligtree:versions', { detail: note.id })) },
       { label: detailsShown(frontPane()) ? "Hide this note's details" : "Show this note's details", cue: null, run: () => showDetails(!detailsShown(frontPane()), frontPane()) },
-      { label: 'Save attachments…', hint: "This note's pictures and files, to a folder", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },
-      ...(note.table === 'captures' || note.table === 'nuggets' ? [{ label: 'Publish as a website…', hint: 'This note and the notes it links to, as web pages', cue: null, run: () => void publishSite(note.id) }] : []),
-    ] as Action[]).map((one) => ({ ...one, own: true })),
+      kept && { label: 'Save attachments…', hint: "This note's pictures and files, to a folder", cue: null, run: () => void saveAttachments([{ table: note.table, id: note.id }]) },
+      ...(kept && (note.table === 'captures' || note.table === 'nuggets') ? [{ label: 'Publish as a website…', hint: 'This note and the notes it links to, as web pages', cue: null, run: () => void publishSite(note.id) }] : []),
+    ] as (Action | false)[]).filter((one): one is Action => !!one).map((one) => ({ ...one, own: true })),
     width,
     all
   ]

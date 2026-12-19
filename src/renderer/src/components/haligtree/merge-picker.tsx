@@ -28,7 +28,7 @@ export function MergeInto({ capture }: { capture: CaptureMeta }): React.JSX.Elem
   )
 }
 
-/** The picker alone, for whatever opens it: the details' row, or “Where it goes” over the open page. */
+/** The picker alone, opened from the details' row. */
 export function MergePicker({ capture, onClose }: { capture: Pick<CaptureMeta, 'id'>; onClose: () => void }): React.JSX.Element {
   const setOpen = (_: false): void => onClose()
   const all = useCaptures()

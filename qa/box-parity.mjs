@@ -339,8 +339,8 @@ try {
   }
 
   // Everyday user, the lock in the main window too (the owner, 18 Dec: "add the lock to the main window too"): a note
-  // kept from the box, opened in the main window from ⌘K, locked from its ⋯ menu. Typing there changes nothing and says
-  // so once, with “Unlock”; the note opened in quick capture's Inbox is still locked (the lock is kept with the note);
+  // kept from the box and written out to Writing, opened in the main window from ⌘K, locked from its ⋯ menu. Typing there
+  // changes nothing and says so once, with “Unlock”; the note opened in quick capture is still locked (kept with the note);
   // unlocked from ⌘K there, back in the main window it types again. Before, only quick capture had a lock, and it was
   // forgotten as soon as another note opened.
   {
@@ -349,9 +349,21 @@ try {
     await page.keyboard.press('Meta+Enter'); await page.waitForTimeout(1500)
     const kept = (await h.evaluate((w) => window.api.captures.list().then((all) => all.find((one) => (one.label ?? '').trim() === w)), WORDS)) ?? null
     await boxAway(); await mainUp(); await h.keyboard.press('Escape')
+    const openFerns = async () => {
+      await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
+      await h.keyboard.type('Ferns unfurl', { delay: 25 }); await h.waitForTimeout(900)
+      await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Ferns unfurl' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(2000)
+    }
+    await openFerns()
+    // A lock is for a kept note: in the Inbox it is not settled yet and has none to offer (the owner, 19 Dec: "why am i
+    // locking an inbox item? it has to go somewhere first"). Written out from ⌘K, as a person on keys keeps it, then
+    // opened again where it lives now.
     await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
-    await h.keyboard.type('Ferns unfurl', { delay: 25 }); await h.waitForTimeout(900)
-    await h.locator('div[aria-label="Search"] button[data-row]', { hasText: 'Ferns unfurl' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(2000)
+    await h.keyboard.type('Write it out', { delay: 25 }); await h.waitForTimeout(900)
+    await h.locator('div[aria-label="Search"] button', { hasText: 'Write it out' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1500)
+    const written = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.status
+    check('main window: “Write it out” from ⌘K keeps the note from quick capture in Writing', written === 'filed', String(written))
+    await openFerns()
     // The front pane's when the window is split; with one pane there is no front one (panes.tsx marks it only in a
     // split), and the note was looked for nowhere: no ⋯ was pressed and the lock read as not offered (r17).
     const NOTE = `:is([data-pane-front], body:not(:has([data-pane-front]))) [data-open="${kept?.id}"]`
@@ -365,7 +377,7 @@ try {
       return copy.textContent.trim()
     }, NOTE)
     const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
-    // Its ⋯, “Lock this note” in its “Mark it” group.
+    // Its ⋯, “Lock this note” in its “Mark it” group, kept in Writing now.
     await h.locator(`${NOTE} [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(600)
     const lockLine = h.locator('[role="menuitem"][data-menu-line="Lock this note"]').first()
     const offered = await lockLine.isVisible().catch(() => false)
@@ -407,10 +419,10 @@ try {
       !!dropped?.refused && afterDrop.words === WORDS && afterDrop.pictures === 0 && !storedDrop.includes('"image"') && toldDrop.length === 1,
       JSON.stringify({ dropped, afterDrop, toldDrop }))
     await shot('locked-main', h)
-    // The same note in quick capture: its Inbox row clicked; still read only there, and ⌘K offers “Unlock this note”.
+    // The same note in quick capture, found from its ⌘K by its words (kept in Writing, it is out of the Inbox's tab):
+    // still read only there, and ⌘K offers “Unlock this note”.
     await boxUp(); await page.waitForTimeout(500)
-    await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Control+1'); await page.waitForTimeout(900)
-    await page.locator(`[data-box-tab="inbox"] [data-row][data-id="${kept?.id}"]`).first().click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1500)
+    await command(WORDS); await page.waitForTimeout(1500)
     const boxLocked = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)
     const boxWords = await page.evaluate((sel) => document.querySelector(sel)?.textContent?.trim() ?? null, EDITOR)
     const freed = await command('Unlock this note')

@@ -16,7 +16,7 @@ import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
 import { archive, kindLines, notes, notes as noteFields, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
 import { lockedIn } from '@/lib/page-look-keys'
-import { ISLANDS, folderLine, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
+import { ISLANDS, folderLine, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting, type Toggle } from '@/lib/one-or-many'
 import { quoted } from '../../../main/clip'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
 import { openItems } from '@/lib/open-ways'
@@ -25,7 +25,6 @@ import { isFolder, type NoteGroup } from '@/lib/groups'
 import { GroupIcon, type Folds } from './haligtree/kept-groups'
 import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
-import { addToQuestion } from './haligtree/questions-view'
 import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
 import { EyeOff, Quill, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
@@ -191,10 +190,9 @@ export type Way = { id: string; label: string; hint?: string; keys?: string; tin
  * task made of it (it stays where it is), the way back, and the Bin. Otherwise out of the Inbox: the way back, and the
  * Bin. `folders`: Writing's folders, offered beside “Write it out” where a menu can open them.
  */
-export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>, { onBack, folders = [], merge }: {
+export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>, { onBack, folders = [] }: {
   /** That way out undone: back on it. */ onBack?: (id: string) => void
   folders?: NoteGroup[]
-  /** Opens the picker of the note to merge it into, where one is on the page. */ merge?: () => void
 } = {}): Way[] => {
   const back = onBack && ((): void => onBack(capture.id))
   const way = (status: string, hint?: string): Way => {
@@ -235,10 +233,11 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
     task,
     // A question of its own, its words the first clue, for every kind (the owner, 19 Dec: "what if i want to convert to a
     // question"). A word's lookup no longer keeps being asked ("Keep asking" is gone): made a question, it is asked as any.
+    // An Inbox note is not settled yet, so it is offered only what it is and where it goes (the owner, 19 Dec: "inbox
+    // items should not get the options meant for permanent notes"): no clue under another question, no merge from a
+    // menu (its details still offer the same thought caught twice, `MergeInto`).
     way('question', 'Its words become the first clue'),
-    { id: 'clue', label: 'Add as a clue to a question…', run: () => void addToQuestion(capture.id) },
     way('resolved', 'Done with it, and out of the Inbox'),
-    ...(merge ? [{ id: 'merge', label: 'Merge into another note…', run: merge }] : []),
     { ...way('discarded'), danger: true }
   ]
 }
@@ -327,33 +326,46 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   // Grouped by what the person is doing, each island named for what is in it (the owner, 19 Dec: "the group names lie"):
   // what it becomes; where it goes and when (its way out of the Inbox, a folder, hiding it till later, Archive); marks on
   // it that move it nowhere; then where to open it; then taking it elsewhere; the Bin last. Each line has one home.
+  //
+  // An Inbox note is not settled yet: its menu offers only what it is and where it goes, and what is meant for notes kept
+  // somewhere (Favorites, a tag, private, the lock, opening it elsewhere, a sticky, its copies, its link, Export) comes
+  // once it has left the Inbox (the owner, 19 Dec: "why did you make this longer?", "inbox items should not get the
+  // options meant for permanent notes"). A mark it already carries (pinned by a drag, private from quick capture, a
+  // locked note sent back) can still be taken off: offered only on, never as an offer to mark it.
+  const unsettled = all.every((each) => each.status === 'open')
   const make: RowItem[] = live.length ? [
     ...made('promoted'),
     ...tasks,
     // A goal, with a day or none (Someday, for the life list): named from the capture's words, opened on Goals.
-    one && inbox.length > 0 && { label: 'A goal…', hint: 'With a day, or Someday with none', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
-    // A question of its own (its words the first clue), or a clue under one you already have, side by side.
+    one && inbox.length > 0 && { label: 'A goal…', run: () => void startGoal((type, id) => window.api.openInHome(type, id), capture.label.split('\n')[0].slice(0, 120)) },
+    // A question of its own (its words the first clue).
     ...made('question'),
-    ...by('clue').map((way) => ({ ...way, label: 'A clue to a question…', hint: 'Filed under a question you already have' })),
     ...kinds,
-    // Only where a picked note has a quoted passage: offered on every note, it said no on most of them.
-    !terms && all.some((each) => !!each.quoted) && { label: 'A gem of each quoted passage', hint: 'Linked back to where it came from', run: then(() => highlightsToGems(ids)) }
+    // Only where a picked note has a quoted passage, and kept: offered on every note, it said no on most of them.
+    !unsettled && !terms && all.some((each) => !!each.quoted) && { label: 'A gem of each quoted passage', run: then(() => highlightsToGems(ids)) }
   ] : []
   // Where it is kept goes with where it goes; its copies (Duplicate, its web links) in a group of their own, unnamed.
   const [placed, copies] = splitAtRule(keep)
+  // Into the reading queue: a link in the Inbox, any note but a term once kept.
+  const queue = one ? (unsettled ? capture.kind === 'link' : capture.kind !== 'word') && queueMenu(capture.id) : (unsettled ? every((each) => each.kind === 'link') : !terms) && queueMenu(ids)
+  const archived = { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
+  // Another book is rare: last before the Bin, never among everyday lines.
+  const book = live.length > 0 && moveToBookItem(live.map((each) => ({ table: 'captures' as const, id: each.id })), live.map((each) => ({ type: 'capture', id: each.id, status: each.status })))
   const where: RowItem[] = [
     ...(inbox.length ? [
       // A Term's home is Words, its glossary: out of the Inbox it is kept there, never filed in a folder or Writing,
       // where it is found only by remembering the folder (the owner, 28 Nov, item 201).
       ...by('resolved').map(({ hint: _, ...way }) => (terms ? { ...way, label: one ? 'Keep in Words' : `Keep ${num(inbox.length)} in Words` } : way)),
       ...(terms ? [] : by('writing').map(({ hint: _, ...way }) => way)),
-      !one && terms && asked.length > 0 && { label: asked.length === 1 ? 'Fill in its meaning' : `Fill in ${num(asked.length)} meanings`, hint: 'Asked one at a time', run: () => void fillMeanings(asked) }
+      !one && terms && asked.length > 0 && { label: asked.length === 1 ? 'Fill in its meaning' : `Fill in ${num(asked.length)} meanings`, run: () => void fillMeanings(asked) }
     ] : by('back')),
-    // Filing is a place too (Folders' one picker, lib/folders.ts), and hiding it is a when.
+    // Filing is a place too (Folders' one picker, lib/folders.ts), the queue is where it is read, and hiding it is a when.
     folder,
+    unsettled && queue,
     one && live.length > 0 && snoozeItems('capture', capture, () => onPick?.(capture.id)),
     ...placed,
-    ...whereLines(n, { archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) } })
+    ...whereLines(n, { archive: archived }),
+    unsettled && book
   ]
   // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").
   const mixed = [...new Set(all.map((each) => each.kind))].map((kind) => {
@@ -362,25 +374,39 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
     return `${num(count)} ${(count === 1 ? type?.label ?? 'note' : type?.many ?? 'notes').toLowerCase()}`
   })
   const refs: BinRef[] = [...live.map((each) => ({ type: 'capture', id: each.id, status: each.status })), ...(also?.refs ?? [])]
-  return [
+  const marks = {
+    pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
+    tag: then(() => tagCaptures(ids)),
+    private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
+    lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
+  }
+  const worn = (mark: Toggle): Toggle | undefined => (mark.on ? mark : undefined)
+  const bin: RowItem[] = [refs.length > 0 && 'separator', refs.length > 0 && binItem(refs, one ? undefined : after)]
+  const openRow: RowItem = one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' }
+  // Every line is its name alone: a grey second line under each made the menu twice as tall and said what the name
+  // says (the owner, 19 Dec: "why did you make this longer?"). Only a count that leaves some out says which.
+  if (unsettled) return plain([
     ...(also?.rows ?? []),
     !one && mixed.length > 1 && { heading: mixed.join(', ') },
-    one && { label: 'Open', run: () => onPick?.(capture.id), keys: '↵' },
+    { island: ISLANDS.make, rows: [openRow, ...make] },
+    { island: ISLANDS.where, rows: where },
+    { island: ISLANDS.mark, rows: markLines(n, { pin: worn(marks.pin), private: worn(marks.private), lock: worn(marks.lock) }) },
+    ...bin
+  ])
+  return plain([
+    ...(also?.rows ?? []),
+    !one && mixed.length > 1 && { heading: mixed.join(', ') },
+    openRow,
     { island: ISLANDS.make, rows: make },
     // Kept in Writing or a folder, it is somewhere, not gone: "Where it went" is said of what left the Inbox some other way.
     { island: inbox.length ? ISLANDS.where : live.length && live.every((each) => each.status === 'filed') ? 'Where it is kept' : 'Where it went', rows: where },
-    { island: ISLANDS.mark, rows: markLines(n, {
-      pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
-      tag: then(() => tagCaptures(ids)),
-      private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
-      lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
-    }) },
+    { island: ISLANDS.mark, rows: markLines(n, marks) },
     // Where else it goes, as Tasks' menu names it: under an "Open" row of its own an "Open" heading said the word twice (13 Dec frames).
     { island: 'Elsewhere', rows: one ? [
       ...openItems('capture', capture.id, true),
       { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) },
-      capture.kind !== 'word' && queueMenu(capture.id)
-    ] : [!terms && queueMenu(ids)] },
+      queue
+    ] : [queue] },
     { island: ISLANDS.own, said: false, rows: copies },
     { island: ISLANDS.share, rows: [
       one && copyLinkItem(capture.id, capture.label),
@@ -391,18 +417,25 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
         'separator',
         cardItem({ body: () => window.api.captures.get(capture.id).then((each) => each?.body), title: capture.label, attribution: capture.attribution, medium: capture.medium, document: `capture-${capture.id}` }),
         'separator',
-        { label: 'Save attachments…', hint: 'Its pictures and files, to a folder', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
-        { label: 'Publish as a website…', hint: 'With the notes it links to, as web pages', run: () => void publishSite(capture.id) }
+        { label: 'Save attachments…', run: () => void saveAttachments([{ table: 'captures', id: capture.id }]) },
+        { label: 'Publish as a website…', run: () => void publishSite(capture.id) }
       ] },
-      // Another book is rare: last before the Bin, never among everyday lines.
-      live.length > 0 && moveToBookItem(live.map((each) => ({ table: 'captures' as const, id: each.id })), live.map((each) => ({ type: 'capture', id: each.id, status: each.status })))
+      book
     ] },
     // Picking in the list, then housekeeping last, as on every card's menu.
     ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : []),
-    refs.length > 0 && 'separator',
-    refs.length > 0 && binItem(refs, one ? undefined : after)
-  ]
+    ...bin
+  ])
 }
+
+/** A menu's lines by their names alone, all the way in; a line greyed out keeps the words saying why. */
+const plain = (rows: RowItem[]): RowItem[] => rows.map((row): RowItem => {
+  if (!row || row === 'separator') return row
+  if ('island' in row) return { ...row, rows: plain(row.rows) }
+  if ('items' in row) return { ...row, items: plain(row.items) }
+  if ('run' in row && row.hint && !row.disabled && row.id !== 'folder') return { ...row, hint: undefined }
+  return row
+})
 
 /** Each term with no meaning yet asked in turn, as turning one into a gem asks; Esc stops at that one. */
 async function fillMeanings(terms: CaptureMeta[]): Promise<void> {

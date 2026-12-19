@@ -25,7 +25,7 @@ import { EXITS, exit, exitMany, findCaptures, findHeadings, follow } from './lib
 import { placePluginKey, saidByPluginKey } from './extensions/note-link'
 import { toMarkdown } from './lib/export'
 import { useSameWords } from './lib/same-words'
-import { CaptureList, captureMenu, inInboxWindow, tagCaptures, useCaptures, type CaptureMeta } from './components/capture-list'
+import { CaptureList, captureMenu, inInboxWindow, useCaptures, type CaptureMeta } from './components/capture-list'
 import { actsOn } from './lib/one-or-many'
 import { Example } from './components/haligtree/example'
 import { exampleInbox } from './lib/examples'
@@ -148,7 +148,7 @@ import { caretTakesEscape, menuAway, menuShowing, layerOpen, menuOpen } from '@/
 import { clip, quoted } from '../../main/clip'
 import { siteSaid } from '../../main/site-hosts'
 import { soundTitle } from './components/haligtree/sound-player'
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, EyeOff, Tag as Hashtag, X } from '@/components/ui/icons'
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, EyeOff, X } from '@/components/ui/icons'
 import { kMeansLink } from './extensions/link-tidy'
 import { BIG_PASTE, BigPaste } from './extensions/big-paste'
 import { breath, markdownToDocumentGently } from './lib/markdown-doc'
@@ -3599,10 +3599,6 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab 
                       {/* Short for the narrow panel: the icon and its tip say where they go. */}
                       <Tip label={`Move to the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}>
                         <Button variant="ghost" size="sm" aria-label="Move to the Bin" onClick={() => toBin(chosen)}><TrashIcon size={14} /> Bin</Button>
-                      </Tip>
-                      {/* An icon only: the panel is narrow, and the tip says it in words. */}
-                      <Tip label={chosen.length === 1 ? 'Add a tag…' : `Add a tag to all ${num(chosen.length)}…`}>
-                        <Button variant="ghost" size="icon-sm" aria-label="Add a tag…" onClick={() => void tagCaptures(chosen)}><Hashtag className="size-3.5" /></Button>
                       </Tip>
                       {!allPicked && (
                         <Tip label="Every capture on show  ⌘A">
