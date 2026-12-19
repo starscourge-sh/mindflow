@@ -192,21 +192,31 @@ function leave(view: EditorView, at: Target, text: string, back: boolean, normal
   const value = kept(text)
   const tr = view.state.tr.setMeta(key, { to: null } satisfies Meta)
   let end: number
-  if (typeof at === "string") end = tieWords(view.state, tr, at, value) ?? view.state.selection.from
-  else {
+  let had: string | null
+  if (typeof at === "string") {
+    had = notesIn(view.state.doc).get(at)?.[0]?.text || null
+    end = tieWords(view.state, tr, at, value) ?? view.state.selection.from
+  } else {
     const node = view.state.doc.nodeAt(at)
     if (!node) return
-    if (value !== (node.attrs.margin ?? null)) tr.setNodeAttribute(at, "margin", value)
+    had = (node.attrs.margin as string | null) ?? null
+    if (value !== had) tr.setNodeAttribute(at, "margin", value)
     const line = firstLine(node, at)
     end = line.node.isTextblock ? line.pos + 1 + line.node.content.size : at + node.nodeSize - 1
   }
   const was = came.get(view)
   came.delete(view)
   if (back) {
-    // Where the caret was as the note was gone into (`came`); else the end of the note's words, or of the block's
-    // first line. Only the note itself changed since, so its places still hold.
+    // Where the caret was as the note was gone into (`came`), when the visit wrote nothing (a click in the margin, then
+    // Esc: nothing on the page moves) or the caret was already in the note's own line (⌥⌘M as you write: you go on
+    // where you were). A note written beside another line leaves the caret in that line, at the end of the note's
+    // words, or of the block's first line: put back where it was, a note written by a click beside a line, then ↵, ↓,
+    // Tab or Esc, left the caret on whatever line it had been on before the click, often another one (editor walk,
+    // 19 Dec). Only the note itself changed since, so its places still hold.
     const size = tr.doc.content.size
-    const put = was && was.to <= size ? TextSelection.between(tr.doc.resolve(was.from), tr.doc.resolve(was.to)) : null
+    const $end = tr.doc.resolve(Math.min(end, size))
+    const inLine = !!was && $end.parent.isTextblock && was.from >= $end.start() && was.to <= $end.end()
+    const put = was && was.to <= size && (value === had || inLine) ? TextSelection.between(tr.doc.resolve(was.from), tr.doc.resolve(was.to)) : null
     tr.setSelection(put ?? Selection.near(tr.doc.resolve(Math.min(end, size)), -1))
     const vim = vimPluginKey.getState(view.state)
     if (normal && vim?.enabled && vim.mode !== "normal") tr.setMeta(vimPluginKey, { mode: "normal", visualAnchor: null, visualHead: null, pendingJ: null })
@@ -565,11 +575,15 @@ function marginCue(view: EditorView): { place: () => void; destroy: () => void }
     // Only in a gap: level with another line that takes no note (a heading, a line beside another's note), it goes,
     // and never stands by the line above or below offering that one (break-pointer, 18 Dec: the cue and grip stood
     // 14px above "Bullet words" and 26px below "Heading words", beside the noted line between them).
+    let to = found ? found.pos : null
     if (!found && hovered != null && stillInMargin(view, event)) {
       const level = levelWith(view, event.clientY)
       if (level == null || level === hovered) return
+      // Level with a line that does take a note, it goes on to that line, gliding, whatever the pointer is over in the
+      // room there (`inMargin` reads only moves over the room itself): hidden for that one move, it came back beside the next line
+      // with no glide, so it blinked out and jumped between two plain lines (editor walk, 19 Dec: 280, hidden, 309).
+      if (takes(level)) to = level
     }
-    const to = found ? found.pos : null
     const style = getComputedStyle(view.dom)
     const words = view.dom.getBoundingClientRect().left + parseFloat(style.paddingLeft)
     const line = to == null ? null : (view.posAtCoords({ left: words + 2, top: event.clientY })?.pos ?? null)
@@ -1154,20 +1168,31 @@ export const MarginNotes = Extension.create({
         startMarginNote(editor, found.pos)
         return true
       },
-      // To the start of a noted line's first row, as on any line. The note stands at the very start of the line's words,
-      // a piece that cannot be written in, and the browser's own move stepped past it and out: ⌘← at the start of a
-      // noted line put the caret on the line above (editor walk, 18 Dec). Other rows, and lines with no note, are the
-      // browser's own.
-      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Shift-Mod-ArrowLeft", "Shift-Home"].map((key) => [key, ({ editor }: { editor: Editor }) => {
+      // To the start or the end of a noted line's first row, as on any line. The note stands at the very start of the
+      // line's words, a piece that cannot be written in, and the browser's own moves stepped past it and out: ⌘← at the
+      // start of a noted line put the caret on the line above (editor walk, 18 Dec), and End there left it where it was,
+      // so ↵ meant for the line's end pushed the whole line and its note down (editor walk, 19 Dec). Other rows, and
+      // lines with no note, are the browser's own.
+      ...Object.fromEntries(["Mod-ArrowLeft", "Home", "Mod-ArrowRight", "End"].flatMap((key) => [key, `Shift-${key}`]).map((key) => [key, ({ editor }: { editor: Editor }) => {
         const { state, view } = editor
         const { $head } = state.selection
         let tied = false
         $head.parent.forEach((one) => void (one.marks.some((mark) => mark.type.name === WORD_MARK) && (tied = true)))
         const noted = tied || $head.parent.attrs.margin || ($head.depth > 1 && $head.node(-1).attrs.margin)
         if (!$head.parent.isTextblock || !noted || !view.endOfTextblock("up")) return false
-        const start = $head.start()
-        const keep = key.startsWith("Shift") ? state.selection.anchor : start
-        view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, keep, start)).scrollIntoView())
+        let to = $head.start()
+        if (key.endsWith("End") || key.endsWith("ArrowRight")) {
+          to = $head.end()
+          // Wrapped: the first row's end, read where the page draws it, as the browser's own move does.
+          if (!view.endOfTextblock("down")) {
+            const row = view.coordsAtPos($head.pos)
+            const box = (view.nodeDOM($head.before()) as HTMLElement | null)?.getBoundingClientRect()
+            const found = box ? view.posAtCoords({ left: box.right - 1, top: (row.top + row.bottom) / 2 }) : null
+            if (found && found.pos >= $head.start() && found.pos <= $head.end()) to = found.pos
+          }
+        }
+        const keep = key.startsWith("Shift") ? state.selection.anchor : to
+        view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, keep, to)).scrollIntoView())
         return true
       }])),
     }

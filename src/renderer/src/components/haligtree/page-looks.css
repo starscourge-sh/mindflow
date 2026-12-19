@@ -91,6 +91,9 @@ html[data-motion='off'] .tiptap.ProseMirror [data-margin-words] { transition: no
   transition: translate 180ms var(--mf-ease), opacity 160ms var(--mf-ease);
 }
 .mf-margin-cue[hidden] { display: block; opacity: 0; }
+/* Tailwind's base sets every [hidden] to display: none !important, which no rule outside its layer can undo: the cue
+   was never faded, it went out and came back (no fade, no glide back in). Said again in that layer, more exactly. */
+@layer base { .mf-margin-cue[hidden] { display: block !important; } }
 /* A note just asked for fades in. */
 @keyframes mf-margin-cue-in { from { opacity: 0; } }
 html[data-motion='off'] .mf-margin-cue { transition: none; }

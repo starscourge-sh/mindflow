@@ -1220,7 +1220,8 @@ try {
 
   // Two noted lines joined, as a writer tidying two thoughts into one does: each note written by a click beside its
   // line, then ⌫ at the start of the second line. One line, and both notes on show, the second under the first: the
-  // second line's note was dropped without a word.
+  // second line's note was dropped without a word. Each note is tied to its own first word (since 18 Dec), so the
+  // joined line holds two notes, each still on its word, not one note of two lines.
   await setDoc([p('Margin walk'), p('First thought.'), p('Second thought.'), p('After them.')])
   for (const [words, note] of [['First thought.', 'from Seneca'], ['Second thought.', 'check the date']]) {
     const at = await lineOf(words)
@@ -1233,16 +1234,22 @@ try {
   const joined = await h.evaluate((sel) => {
     const ed = document.querySelector(sel)
     const lines = []
-    ed.editor.state.doc.forEach((node) => lines.push([node.textContent, window.__noteOn(node)]))
-    return { lines, shown: [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.offsetParent).map((one) => one.textContent) }
+    ed.editor.state.doc.forEach((node) => {
+      const notes = []
+      node.descendants((n) => { for (const k of n.marks) if (k.type.name === 'marginNote' && !notes.includes(k.attrs.margin)) notes.push(k.attrs.margin) })
+      lines.push([node.textContent, notes.join('|')])
+    })
+    const shown = [...ed.querySelectorAll('[data-margin-note] .mf-margin-text')].filter((one) => one.offsetParent)
+    return { lines, shown: shown.map((one) => one.textContent), tops: shown.map((one) => Math.round(one.getBoundingClientRect().top)) }
   }, sel)
   await shot('margin-join-2-joined')
   check('margin: two noted lines joined with ⌫ at the start of the second are one line with both notes on show, the second under the first',
-    joined.lines.length === 3 && joined.lines[1][0] === 'First thought.Second thought.' && joined.lines[1][1] === 'from Seneca\ncheck the date' && joined.shown.join('|') === 'from Seneca\ncheck the date',
+    joined.lines.length === 3 && joined.lines[1][0] === 'First thought.Second thought.' && joined.lines[1][1] === 'from Seneca|check the date' && joined.shown.join('|') === 'from Seneca|check the date' && joined.tops[1] > joined.tops[0],
     JSON.stringify(joined))
   // The joined line cut in two again where it was joined (↵ there), then pushed down a line (↵ at its very start):
-  // the note is never worn twice, and goes down with the line's first words, not left beside the empty line. (↵ inside
-  // a noted line gave both halves the note; ↵ at its start left the note beside a blank line.)
+  // each note goes with its own words, so each half takes its own note back, none worn twice, and pushed down, the
+  // note goes down with the line's first words, not left beside the empty line. (↵ inside a noted line gave both
+  // halves the note; ↵ at its start left the note beside a blank line.)
   await h.keyboard.press('Enter'); await wait(400)
   const pages = () => h.evaluate((sel) => { const lines = []; document.querySelector(sel).editor.state.doc.forEach((node) => lines.push([node.textContent, window.__noteOn(node)])); return lines }, sel)
   const cut = await pages()
@@ -1253,8 +1260,8 @@ try {
   await h.keyboard.press('ArrowUp'); await wait(80); const upOn = await caretLine(); await h.keyboard.press('Meta+ArrowLeft'); await wait(80); const homeAt = await h.evaluate((sel) => { const s = document.querySelector(sel).editor.state.selection; return [s.$from.parent.textContent, s.$from.parentOffset, s.from] }, sel); await h.keyboard.press('Enter'); await wait(400)
   const pushed = await pages()
   await shot('margin-join-3-cut-and-pushed')
-  check('margin: ↵ inside a noted line leaves the note with the first half alone; ↵ at the very start of a noted line takes the note down with its words',
-    cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca\ncheck the date|Second thought.=|After them.=',
+  check('margin: ↵ where two noted lines were joined gives each half its own note back; ↵ at the very start of a noted line takes the note down with its words',
+    cut.map((one) => one.join('=')).join('|') === 'Margin walk=|First thought.=from Seneca|Second thought.=check the date|After them.=' && pushed.map((one) => one.join('=')).join('|') === 'Margin walk=|=|First thought.=from Seneca|Second thought.=check the date|After them.=',
     JSON.stringify({ startedOn, upOn, homeAt, cut, pushed }))
 
   // A list: the pointer beside its third item says a note can be written there, and a click writes it for that item,
