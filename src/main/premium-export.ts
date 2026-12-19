@@ -160,6 +160,12 @@ export function layoutBook(
     for (const row of db.prepare("select id, name, parent_id as parent from note_groups where list = 'folders' and coalesce(folder, 1) = 1").all() as Folder[])
       folders.set(row.id, row)
   }
+  // The book's own Passages folder (kept-things.ts `passagesFolder`) is Gems/Passages itself: a passage kept in it is
+  // written there, not a second Passages folder down (Gems/Passages/Passages/).
+  let passagesAt = ''
+  if (has('settings')) {
+    try { passagesAt = folderPath(JSON.parse((db.prepare("select value from settings where key = 'passagesFolder'").get() as { value: string } | undefined)?.value ?? 'null'), folders) } catch { passagesAt = '' }
+  }
   const rows: Row[] = []
   if (has('captures')) {
     const marked = !!db.prepare("select 1 from pragma_table_info('captures') where name = 'remembered_at'").get()
@@ -204,7 +210,10 @@ export function layoutBook(
   const isNote = (name: string): boolean => named.has(name.trim().toLowerCase())
   const pathOf = (row: Row): string => {
     const place = folderPath(row.folder, folders)
-    if (row.kind === 'gem') return `Gems/${row.shelf}/${place ? `${place}/` : ''}${stem.get(row.id)}.md`
+    if (row.kind === 'gem') {
+      const within = row.shelf === 'Passages' && passagesAt && (place === passagesAt || place.startsWith(`${passagesAt}/`)) ? place.slice(passagesAt.length + 1) : place
+      return `Gems/${row.shelf}/${within ? `${within}/` : ''}${stem.get(row.id)}.md`
+    }
     if (asFolder) {
       const dir = place || (row.kind === 'note' ? 'Notes' : '')
       return `${dir ? `${dir}/` : ''}${stem.get(row.id)}.md`
