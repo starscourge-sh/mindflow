@@ -3040,6 +3040,9 @@ function SessionSounds({ chosen, pick }: { chosen: TickSound; pick: (sound: Tick
   )
 }
 
+/** Under "Free up space": a way that has nothing to win back says so in words, at a button's height so nothing under it moves. */
+const NOTHING_TO_DO = 'inline-flex h-6 items-center text-control text-muted-foreground'
+
 /**
  * Under "Free up space": the room the pictures kept with pages read in the reader take, and clearing them. Each
  * cleared picture leaves a quiet line in its place, and the page brings its pictures back the next time it is read
@@ -3061,9 +3064,11 @@ function SavedPagePictures(): React.JSX.Element {
     chime('away')
     toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
   }
+  // Nothing to clear is a fact, said as words at the button's height, never a greyed button that reads as one turned off.
+  if (room !== undefined && !room?.pictures && !clearing) return <span className={NOTHING_TO_DO}>No saved pages’ pictures</span>
   return (
     <Button variant="outline" size="sm" disabled={!room?.pictures || clearing} onClick={() => void clear()}>
-      {clearing ? 'Clearing…' : room === undefined ? 'Measuring…' : room?.pictures ? `Clear saved pages’ pictures, ${mb(room.bytes)}` : 'No saved pages’ pictures'}
+      {clearing ? 'Clearing…' : room === undefined ? 'Measuring…' : `Clear saved pages’ pictures, ${mb(room!.bytes)}`}
     </Button>
   )
 }
@@ -3095,7 +3100,8 @@ function SmallerPictures(): React.JSX.Element {
   }
   const run = async (): Promise<void> => {
     setWorking('turning')
-    const done = await haligtree.smallerRun().catch((error: unknown) => ({ error: whyFailed(error) }))
+    // A failed run is rolled back (smaller-pictures.ts): the notice says so, and why, in words (whyFailed), never SQLite's own.
+    const done = await haligtree.smallerRun().catch((error: unknown) => ({ error: `The pictures were not made smaller, and nothing was changed: ${whyFailed(error)}` }))
     read()
     if ('error' in done) return toast(done.error, undefined, 'error')
     chime('done')
@@ -3103,9 +3109,11 @@ function SmallerPictures(): React.JSX.Element {
   }
   return (
     <span className="flex gap-2">
-      <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>
-        {working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : room?.count ? `Make pictures smaller, saves about ${mb(room.saves)}` : 'Pictures already small'}
-      </Button>
+      {!working && !room?.count ? <span className={NOTHING_TO_DO}>Pictures already small</span> : (
+        <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>
+          {working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : room?.count ? `Make pictures smaller, saves about ${mb(room.saves)}` : 'Pictures already small'}
+        </Button>
+      )}
       {room?.undo && <Button variant="ghost" size="sm" disabled={!!working} onClick={() => void undo()}>{working === 'undoing' ? 'Putting back…' : 'Put them back'}</Button>}
     </span>
   )

@@ -1450,6 +1450,8 @@ export const whyFailed = (error: unknown, button = false): string => {
   if (/database is not open|database connection is not open/i.test(raw)) return `the book was closing just then${button ? '' : '. Open it again, then try again'}`
   if (/full|SQLITE_FULL|ENOSPC/i.test(raw)) return 'your disk is full. Free up some space, then try again'
   if (/locked|busy/i.test(raw)) return `your notes were busy for a moment${button ? '' : '. Try again'}`
+  // A write that would give two of the book's records one name ("UNIQUE constraint failed: picture_looks.name", the owner, 19 Dec): SQLite turns it down whole.
+  if (/UNIQUE constraint failed/i.test(raw)) return `two records in your book would have had the same name, so that change was not kept${button ? '' : `. Try again, and restart ${APP_NAME} if it keeps happening`}`
   if (/readonly|read-only|EACCES|EPERM/i.test(raw)) return `${APP_NAME} is not allowed to write to its folder. Check its permissions in Finder, then try again`
   return `${raw || 'something went wrong'}. ${button ? 'If it keeps happening, restart' : 'Try again, and restart'} ${APP_NAME}${button ? '' : ' if it keeps happening'}`
 }
