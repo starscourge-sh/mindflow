@@ -120,6 +120,8 @@ const Axis = createContext<'y' | 'x'>('y')
  * (moved from a menu) stays put then, since the drag has already carried it.
  */
 const Sorting = createContext(false)
+/** The row carried while its list sorts (null while none is, or where the list does not say which). */
+const SortingWhich = createContext<string | null>(null)
 /** The list's order, as one string: a row glides only when this changes, never when a row above it grows or folds. */
 const Order = createContext<string | undefined>(undefined)
 
@@ -504,9 +506,11 @@ export function useLetGoOnUndo(letGo: () => void): void {
   }, [])
 }
 
-function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys: string[]; setHeld: (ids: string[]) => void; sorting: boolean; lifting: () => void; landed: () => void } {
+function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys: string[]; setHeld: (ids: string[]) => void; sorting: boolean; which: string | null; lifting: (id: string) => void; landed: () => void } {
   const [held, setHeld] = useState<string[] | null>(null)
-  const [sorting, setSorting] = useState(false)
+  // Sorting, and the row carried: null when sorting is over.
+  const [which, setWhich] = useState<string | null>(null)
+  const sorting = which !== null
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
   const incoming = items.map(keyOf).join('\n')
   // The saved order (or anything else) has arrived: it is the truth again.
@@ -520,10 +524,10 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }, [held, items]) // eslint-disable-line react-hooks/exhaustive-deps
   const keys = useMemo(() => shown.map(keyOf), [shown]) // eslint-disable-line react-hooks/exhaustive-deps
   return {
-    shown, keys, setHeld, sorting,
-    lifting: () => (clearTimeout(settle.current), setSorting(true)),
+    shown, keys, setHeld, sorting, which,
+    lifting: (id) => (clearTimeout(settle.current), setWhich(id)),
     // A row gliding to a new place from a menu stays put until the drop has settled (Sorting).
-    landed: () => (clearTimeout(settle.current), void (settle.current = setTimeout(() => setSorting(false), 320)))
+    landed: () => (clearTimeout(settle.current), void (settle.current = setTimeout(() => setWhich(null), 320)))
   }
 }
 
@@ -534,7 +538,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
   // picked one task threw the page to its top or foot (the owner, 30 Nov: "why does cmd+click select the item BUT then
   // scroll me to the very bottom?").
   const none = useSensors()
-  const { shown, keys: every, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  const { shown, keys: every, setHeld, sorting, which, lifting, landed } = useHeld(items, keyOf)
   // The rows carried along that fold into the one in hand (a task's subtasks), and how tall they stood: their places
   // shut while it is carried, the list keeping that height at its foot (KeptHeight), and it is aimed at as if they
   // were not there.
@@ -759,7 +763,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     queueMicrotask(() => performance.measure('carry: list lift', { start: started }))
     const lift = carriedOf(String(active.id), activatorEvent)
     chime('lift')
-    lifting()
+    lifting(String(active.id))
     setSnap(false)
     setQuiet(false)
     setLand(null)
@@ -863,14 +867,14 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     // Where each row slides is worked out once, for them all (Shaped): dnd-kit moves none itself, and reads no row as under the card.
     <DndContext accessibility={dragWords} sensors={onMove || onNest ? sensors : none} collisionDetection={nothing} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={() => read.current()} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (end(), chime('stay'))}>
       <SortableContext items={every} strategy={stayPut}>
-        <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={every.join('\n')}>
+        <Axis.Provider value="y"><Sorting.Provider value={sorting}><SortingWhich.Provider value={which}><On.Provider value><Order.Provider value={every.join('\n')}>
           <Shaped aim={aim} keys={keys} hand={shot?.id ?? null} stays={!!shot && !!anchored?.includes(shot.id)} many={shot ? [shot.id, ...alongIds.filter((one) => !tucked.ids.includes(one))] : []} tuck={tucked.ids} span={span} inset={0} row={span} snap={snap} blocks={[]} footRoom={false} within={shot?.within} grab={grab}>
             {drawn}
             {/* Folded in the hand, the list keeps the height it had: one scrolled to its end does not jump. */}
             {/* So do its subtasks folded into it: the list stays as tall as it was, on the folds' own glide. */}
             <KeptHeight height={shot ? Math.max(0, folded) + tucked.tall : 0} />
           </Shaped>
-        </Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
+        </Order.Provider></On.Provider></SortingWhich.Provider></Sorting.Provider></Axis.Provider>
       </SortableContext>
       {/* Carried as itself, nothing is drawn in the hand: the overlay is kept for the closed hand and Esc alone. */}
       <Overlay dropAnimation={still() || quiet || itself ? null : SETTLE}>
@@ -923,7 +927,7 @@ const Icons = createContext(false)
 function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, children }: ListProps<T>): React.JSX.Element {
   const axis = icons ? along ?? 'y' : 'x'
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
-  const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  const { shown, keys, setHeld, sorting, which, lifting, landed } = useHeld(items, keyOf)
   const [shot, setShot] = useState<Lift | null>(null)
   // Over another tab's place: letting go moves it there, and the card says so.
   const [onto, setOnto] = useState(false)
@@ -993,7 +997,7 @@ function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, c
   return (
     <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={collide} modifiers={icons ? [keepToLine] : places ? [] : [sideways]} autoScroll={icons ? OWN_SCROLL : undefined}
       onDragStart={({ active, activatorEvent }) => {
-        chime('lift'); lifting(); setLand(null); ticks.start(String(active.id))
+        chime('lift'); lifting(String(active.id)); setLand(null); ticks.start(String(active.id))
         const lift = carriedOf(String(active.id), activatorEvent)
         band.current = lift?.within?.getBoundingClientRect() ?? null
         setShot(lift); places?.lifted?.(String(active.id))
@@ -1001,7 +1005,7 @@ function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, c
       onDragMove={() => read.current()}
       onDragOver={({ active, over }) => (ticks(over?.id), setOnto(!!over && over.id !== active.id))} onDragEnd={(event) => flushSync(() => onDragEnd(event))} onDragCancel={() => (finish(), chime('stay'))}>
       <SortableContext items={keys} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>
-        <Icons.Provider value={icons}><Axis.Provider value={icons ? axis : 'x'}><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider></Icons.Provider>
+        <Icons.Provider value={icons}><Axis.Provider value={icons ? axis : 'x'}><Sorting.Provider value={sorting}><SortingWhich.Provider value={which}><On.Provider value><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></On.Provider></SortingWhich.Provider></Sorting.Provider></Axis.Provider></Icons.Provider>
       </SortableContext>
       <Overlay dropAnimation={still() ? null : icons ? ICON_SETTLE : SETTLE}>
         {shot && (icons
@@ -1011,6 +1015,25 @@ function TabRow<T>({ items, keyOf, onMove, places, icons = false, axis: along, c
       </Overlay>
     </DndContext>
   )
+}
+
+/**
+ * How a row with `glide` glides: on a change of order made some other way than carrying (a menu's Move up, shown and
+ * hidden between two lists), never with a carry. Its layout is measured only when that order changes outside a carry:
+ * the order a carry leaves (read while sorting) is taken as it is, so the end of a carry measures nothing. Before, every
+ * row's layout was switched off for the carry and on again 320 ms after the drop, and switched back on every row in the
+ * list measured itself at once: some 50 ms of forced layout in the frames after a let-go (keep-walk's profile, 19 Dec).
+ * Only the row carried has no `layoutId` while it is: a layoutId glides on any change of place, so a row let go in a
+ * folder list slid from where it stood before the lift (item 32's frames, Writing's folders and the sidebar).
+ */
+function useGlide(id: string, glide: string): { layout: false | 'position'; layoutDependency: number; layoutId: string | undefined } {
+  const sorting = useContext(Sorting)
+  const which = useContext(SortingWhich)
+  // Folding a group of rows above it (the sidebar's folders) moves it at once, in the same frame: only a change of order glides.
+  const order = useContext(Order)
+  const [seen, setSeen] = useState({ order, moves: 0 })
+  if (order !== seen.order) setSeen({ order, moves: sorting ? seen.moves : seen.moves + 1 })
+  return { layout: still() ? false : 'position', layoutDependency: seen.moves, layoutId: sorting && (which === null || which === id) ? undefined : glide }
 }
 
 /**
@@ -1025,17 +1048,12 @@ export function SortableRow({ id, glide, grip = true, className, children }: { i
    */ grip?: boolean; className?: string; children: ReactNode }): React.JSX.Element {
   const on = useContext(On)
   const axis = useContext(Axis)
-  const sorting = useContext(Sorting)
-  // Folding a group of rows above it (the sidebar's folders) moves it at once, in the same frame: only a change of order glides.
-  const order = useContext(Order)
+  const glides = useGlide(id, glide ?? '')
   // Down a list, the row every list carries (carry.tsx), with its grip.
   const icons = useContext(Icons)
   const row = !on ? <div className={className}>{children}</div> : axis === 'x' || icons ? <Tab id={id} className={className}>{children}</Tab> : <CarryRow id={id} grip={grip}>{children}</CarryRow>
   if (!glide) return row
-  // While sorting (from the lift until just after the drop) it has no layoutId either: a layoutId glides on any change of
-  // place, `layout` off or not, so a row let go in a folder list slid from where it stood before the lift, up to a
-  // room's height off for the first frames (item 32's frames, Writing's folders and the sidebar).
-  return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={sorting ? undefined : glide} transition={spring.moderate} className={className}>{row}</motion.div>
+  return <motion.div {...glides} transition={spring.moderate} className={className}>{row}</motion.div>
 }
 
 function Tab({ id, className, children }: { id: string; className?: string; children: ReactNode }): React.JSX.Element {
@@ -1104,6 +1122,8 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
   const done = (): void => (clearTimeout(settle.current), void (settle.current = setTimeout(() => setSorting(false), 320)))
   const ticks = useRef(slotTicker()).current
   const lifted = useRef<string | null>(null)
+  // The same, drawn: the row carried, which alone has no layoutId while the list sorts (useGlide).
+  const [liftedId, setLiftedId] = useState<string | null>(null)
   // Where the room is, while the rows make way for it; let go with a move, until the new order is drawn; the row's own place, closed over.
   const [room, setRoom] = useState<Spot | null>(null)
   const landing = useRef(false)
@@ -1204,6 +1224,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
     chime('lift')
     clearTimeout(settle.current)
     setSorting(true)
+    setLiftedId(String(active.id))
     lifted.current = String(active.id)
     setLand(null)
     ticks.start('stay')
@@ -1265,7 +1286,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
   return (
     <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={closestCenter} modifiers={[upDown]} autoScroll={OWN_SCROLL} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (leave(), mark(null, false), clearWay(false), setShot(null), done())}>
       <SortableContext items={shown.flatMap((one) => one.items.map(keyOf))} strategy={stayPut}>
-        <Axis.Provider value="y"><Sorting.Provider value={sorting}><On.Provider value><Order.Provider value={shown.map((one) => one.key + ':' + one.items.map(keyOf).join(',')).join('\n')}>{shown.map(draw)}</Order.Provider></On.Provider></Sorting.Provider></Axis.Provider>
+        <Axis.Provider value="y"><Sorting.Provider value={sorting}><SortingWhich.Provider value={sorting ? liftedId : null}><On.Provider value><Order.Provider value={shown.map((one) => one.key + ':' + one.items.map(keyOf).join(',')).join('\n')}>{shown.map(draw)}</Order.Provider></On.Provider></SortingWhich.Provider></Sorting.Provider></Axis.Provider>
       </SortableContext>
       {/* Where it will land: the rows make way and the room opens there, the line every list draws through it, in whichever block that is. */}
       {slot && moves && room && <RoomAt at={room} how={`${slot.block}:${slot.before ?? ''}`} />}
@@ -1283,7 +1304,7 @@ export function BlockList<T>({ blocks, keyOf, onMove, refuse, places, row, aroun
  */
 export function ShelfList<T>({ items, keyOf, onMove, room, children }: { items: T[]; keyOf: (item: T) => string; onMove?: (id: string, target: string) => void; /** The gap the others open for the one carried, its own room in the hand and the gap beside it (a spine's, however wide it was when taken). */ room: number; children: (items: T[]) => ReactNode }): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
-  const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  const { shown, keys, setHeld, sorting, which, lifting, landed } = useHeld(items, keyOf)
   const ticks = useRef(slotTicker()).current
   if (!onMove) return <>{children(items)}</>
   const onDragEnd = ({ active, over }: DragEndEvent): void => {
@@ -1295,10 +1316,10 @@ export function ShelfList<T>({ items, keyOf, onMove, room, children }: { items: 
   }
   return (
     <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={nearPointer} modifiers={[sideways]}
-      onDragStart={({ active }) => (chime('lift'), lifting(), ticks.start(String(active.id)))}
+      onDragStart={({ active }) => (chime('lift'), lifting(String(active.id)), ticks.start(String(active.id)))}
       onDragOver={({ over }) => ticks(over?.id)} onDragEnd={onDragEnd} onDragCancel={() => (landed(), chime('stay'))}>
       <SortableContext items={keys} strategy={partFor(room)}>
-        <Sorting.Provider value={sorting}><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></Sorting.Provider>
+        <Sorting.Provider value={sorting}><SortingWhich.Provider value={which}><Order.Provider value={keys.join('\n')}>{children(shown)}</Order.Provider></SortingWhich.Provider></Sorting.Provider>
       </SortableContext>
       {/* Nothing is drawn in the hand: the overlay is kept for the closed hand and Esc alone. */}
       <Overlay dropAnimation={null} />
@@ -1343,8 +1364,7 @@ const ownGlide = (): boolean => false
 
 /** One thing of a ShelfList. With `glide`, moved some other way (⌥← and ⌥→), it slides to its new place on a spring. */
 export function ShelfRow({ id, glide, className, children }: { id: string; glide?: string; className?: string; children: ReactNode }): React.JSX.Element {
-  const sorting = useContext(Sorting)
-  const order = useContext(Order)
+  const glides = useGlide(id, glide ?? '')
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id, transition: still() ? null : { duration: 220, easing: EASING }, animateLayoutChanges: ownGlide })
   // The one carried is moved by its own child, under the pointer; the rest part as ever.
   const row = (
@@ -1354,7 +1374,7 @@ export function ShelfRow({ id, glide, className, children }: { id: string; glide
     </div>
   )
   if (!glide) return row
-  return <motion.div layout={sorting || still() ? false : 'position'} layoutDependency={order} layoutId={sorting ? undefined : glide} transition={spring.moderate} className={className}>{row}</motion.div>
+  return <motion.div {...glides} transition={spring.moderate} className={className}>{row}</motion.div>
 }
 
 /**
@@ -1366,7 +1386,7 @@ export function ShelfRow({ id, glide, className, children }: { id: string; glide
  */
 export function TileGrid<T>({ items, keyOf, onMove, lifted, children }: { items: T[]; keyOf: (item: T) => string; onMove?: (order: string[]) => void; lifted: (id: string) => ReactNode; children: (items: T[]) => ReactNode }): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
-  const { shown, keys, setHeld, sorting, lifting, landed } = useHeld(items, keyOf)
+  const { shown, keys, setHeld, sorting, which, lifting, landed } = useHeld(items, keyOf)
   const [held, setHolding] = useState<string | null>(null)
   if (!onMove) return <>{children(items)}</>
   const onDragEnd = ({ active, over }: DragEndEvent): void => {
@@ -1380,9 +1400,9 @@ export function TileGrid<T>({ items, keyOf, onMove, lifted, children }: { items:
   }
   return (
     <DndContext accessibility={dragWords} sensors={sensors} collisionDetection={tiles} autoScroll={OWN_SCROLL}
-      onDragStart={({ active }) => (chime('lift'), lifting(), setHolding(String(active.id)))} onDragEnd={onDragEnd} onDragCancel={() => (landed(), setHolding(null), chime('stay'))}>
+      onDragStart={({ active }) => (chime('lift'), lifting(String(active.id)), setHolding(String(active.id)))} onDragEnd={onDragEnd} onDragCancel={() => (landed(), setHolding(null), chime('stay'))}>
       <SortableContext items={keys} strategy={rectSortingStrategy}>
-        <Sorting.Provider value={sorting}>{children(shown)}</Sorting.Provider>
+        <Sorting.Provider value={sorting}><SortingWhich.Provider value={which}>{children(shown)}</SortingWhich.Provider></Sorting.Provider>
       </SortableContext>
       <Overlay dropAnimation={still() ? null : SETTLE}>{held && <div data-tile-lifted="" className="pointer-events-none">{lifted(held)}</div>}</Overlay>
     </DndContext>
