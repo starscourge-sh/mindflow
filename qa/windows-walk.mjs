@@ -682,14 +682,16 @@ try {
     await until(async () => (await turn.count()) > 0, 12000)
     // Brought to the middle of its side from the page (this measures where the link is; the journey is the press and
     // the carry). Every link to “The Turn” in the panes is tried in turn, since one may stand in a page kept behind the
-    // one on show, which no scroll brings into view; the one whose middle is then the link itself under the point is
-    // pressed. Looked at again after 300 ms each time, at most 10 rounds, as the note may still be put at its old place.
+    // one on show, which no scroll brings into view; the one whose first line's middle is then the link itself under the
+    // point is pressed. Looked at again after 300 ms each time, at most 10 rounds, as the note may still be put at its old place.
     const seek = () => h.evaluate(() => {
       const links = [...document.querySelectorAll('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]')]
       const tried = []
       for (const one of links) {
         one.scrollIntoView({ block: 'center', behavior: 'instant' })
-        const r = one.getBoundingClientRect()
+        // The middle of its first line: a link that wraps over two lines has its box's middle between them, on the
+        // paragraph's words, not on the link.
+        const r = one.getClientRects()[0] ?? one.getBoundingClientRect()
         const x = r.left + r.width / 2, y = r.top + r.height / 2
         const under = document.elementFromPoint(x, y)
         const link = !!under && one.contains(under)
