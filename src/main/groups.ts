@@ -2,15 +2,17 @@ import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 import { EventEmitter } from 'events'
 
-import { atomically, changed, database, keptNote } from './captures'
+import { atomically, changed, database, keptNote, rememberedNote } from './captures'
 import { ask } from './reader'
 
 /**
  * Groups in a kept list, the way a browser gathers tabs: a named run of
  * notes or gems that folds away under one row. A group belongs to one
- * list (`writing` or `nugget`, the names your own order is kept under), and
- * each note in one says which, and where in it, on its own row: Writing's
- * notes in `captures`, gems (and goals) in `nuggets`.
+ * list (`writing`, `nugget` for Gems, or `goal`, the names your own order is
+ * kept under), and each note in one says which, and where in it, on its own
+ * row: Writing's in a note's `group_id`, Gems' in its `gem_group_id` (a gem is
+ * a note, kept things, 19 Dec, so it may stand in one group of each), and
+ * goals' in `nuggets`.
  *
  * Where a group sits among the rest is your own order's: `g:` and its id is a
  * place in note_order like any note's, with its notes right after it, so a
@@ -33,27 +35,37 @@ const KEY = 'g:'
 /** Writing's list: its notes are captures. 'article', its name until every note became one kind (18 Dec), is read as it. */
 export const WRITING = 'writing'
 const listName = (list: string): string => (list === 'article' ? WRITING : list)
-/** The table a list's notes live in. */
-const tableOf = (list: string): 'captures' | 'nuggets' => (listName(list) === WRITING ? 'captures' : 'nuggets')
-/** The two tables a group's notes may be in, each with how it says a note is still in use (not in the Bin). */
-const TABLES = [
-  { table: 'captures', alive: "status != 'discarded'", made: 'captured_at', type: "'capture'" },
-  { table: 'nuggets', alive: 'binned_at is null', made: 'created_at', type: 'tier' }
+/**
+ * The three places a group's notes may be kept: the table, the columns naming its group and its place in it, how it
+ * says a note is still in use (not in the Bin), when a row was made, and what a window opens it as.
+ */
+const PLACES = [
+  { list: WRITING, table: 'captures', group: 'group_id', order: 'group_order', alive: "status != 'discarded'", made: 'captured_at', type: "'capture'" },
+  { list: 'nugget', table: 'captures', group: 'gem_group_id', order: 'gem_group_order', alive: "status != 'discarded'", made: 'captured_at', type: "'capture'" },
+  { list: 'goal', table: 'nuggets', group: 'group_id', order: 'group_order', alive: 'binned_at is null', made: 'created_at', type: 'tier' }
 ] as const
-/** Each table's rows answering `sql` (written with `{t}` for the table, `{alive}` for its in-use test, `{made}` for when a row was made and `{type}` for what a window opens it as), together. */
+type Place = (typeof PLACES)[number]
+/** Where a list's notes say their group: Writing's and Gems' in notes, any other (goals) in `nuggets`. */
+const placeOf = (list: string): Place => PLACES.find((one) => one.list === listName(list)) ?? PLACES[2]
+/** `sql` for one place: `{t}` its table, `{g}` and `{o}` its group and order columns, `{alive}`, `{made}`, `{type}`. */
+const fill = (sql: string, place: Place): string =>
+  sql.replaceAll('{t}', place.table).replaceAll('{g}', place.group).replaceAll('{o}', place.order).replaceAll('{alive}', place.alive).replaceAll('{made}', place.made).replaceAll('{type}', place.type)
+/** Every place's rows answering `sql`, together: a group's id is in one place's column only. */
 const fromBoth = <T>(sql: string, ...args: (string | number | null)[]): T[] =>
-  TABLES.flatMap(({ table, alive, made, type }) => database().prepare(sql.replaceAll('{t}', table).replaceAll('{alive}', alive).replaceAll('{made}', made).replaceAll('{type}', type)).all(...args) as T[])
-/** The same change made in both tables: an id is in one of them only. */
+  PLACES.flatMap((place) => database().prepare(fill(sql, place)).all(...args) as T[])
+/** The same change made in every place: written by a group's id, it touches only that group's own column. */
 const inBoth = (sql: string, ...args: (string | number | null)[]): void => {
-  for (const { table } of TABLES) database().prepare(sql.replaceAll('{t}', table)).run(...args)
+  for (const place of PLACES) database().prepare(fill(sql, place)).run(...args)
 }
+/** The place a group's notes are in, read from the group's own list. */
+const placeOfGroup = (id: string): Place => placeOf((database().prepare('select list from note_groups where id = ?').get(id) as { list: string } | undefined)?.list ?? WRITING)
 
 /** Folders gone, in the order given, each only if it holds no note and no folder (a bring-in's Undo: index.ts bringLinked). */
 export function dropEmptyGroups(ids: string[]): void {
   const db = database()
   atomically(() => {
     for (const id of ids) {
-      if (fromBoth('select 1 from {t} where group_id = ? or folder_id = ? limit 1', id, id).length || db.prepare('select 1 from note_groups where parent_id = ? limit 1').get(id)) continue
+      if (fromBoth('select 1 from {t} where {g} = ? or folder_id = ? limit 1', id, id).length || db.prepare('select 1 from note_groups where parent_id = ? limit 1').get(id)) continue
       db.prepare('delete from note_order where id = ?').run(KEY + id)
       db.prepare('delete from note_groups where id = ?').run(id)
     }
@@ -77,11 +89,12 @@ export function dissolveSmallGroups(ids?: (string | null | undefined)[]): string
   atomically(() => {
     for (const row of rows) {
       if (db.prepare('select 1 from note_groups where parent_id = ? limit 1').get(row.id)) continue
-      const notes = db.prepare(`select id, group_order as "order" from ${tableOf(row.list)} where group_id = ? and ${row.list === WRITING ? "status != 'discarded'" : 'binned_at is null'} order by group_order`).all(row.id) as { id: string; order: number | null }[]
+      const place = placeOf(row.list)
+      const notes = db.prepare(fill('select id, {o} as "order" from {t} where {g} = ? and {alive} order by {o}', place)).all(row.id) as { id: string; order: number | null }[]
       if (notes.length >= 2) continue
       db.prepare('insert or replace into group_gone (id, was, notes) values (?, ?, ?)').run(row.id, JSON.stringify(row), JSON.stringify(notes))
       // Its lone note goes into whatever held the group (a group in a group), or loose in the list.
-      db.prepare(`update ${tableOf(row.list)} set group_id = ?, group_order = null where group_id = ? and ${row.list === WRITING ? "status != 'discarded'" : 'binned_at is null'}`).run(row.parent, row.id)
+      db.prepare(fill('update {t} set {g} = ?, {o} = null where {g} = ? and {alive}', place)).run(row.parent, row.id)
       db.prepare('delete from note_order where list = ? and id = ?').run(row.list, KEY + row.id)
       db.prepare('delete from note_groups where id = ?').run(row.id)
       gone.push(row.id)
@@ -95,7 +108,7 @@ export function dissolveSmallGroups(ids?: (string | null | undefined)[]): string
 export function reviveGroups(noteIds: string[]): void {
   const db = database()
   if (!noteIds.length) return
-  const asked = [...new Set(fromBoth<{ id: string }>(`select distinct group_id as id from {t} where id in (${noteIds.map(() => '?').join(', ')}) and group_id is not null`, ...noteIds).map((one) => one.id))].map((id) => ({ id }))
+  const asked = [...new Set(fromBoth<{ id: string }>(`select distinct {g} as id from {t} where id in (${noteIds.map(() => '?').join(', ')}) and {g} is not null`, ...noteIds).map((one) => one.id))].map((id) => ({ id }))
   let back = false
   atomically(() => {
     for (const { id } of asked) {
@@ -105,10 +118,11 @@ export function reviveGroups(noteIds: string[]): void {
       const was = JSON.parse(kept.was) as { id: string; list: string; name: string; icon: string | null; color: string | null; folded: number; made: string; parent: string | null }
       db.prepare('insert or replace into note_groups (id, list, name, icon, color, folded, created_at, parent_id, folder) values (?, ?, ?, ?, ?, ?, ?, ?, 0)')
         .run(was.id, was.list, was.name, was.icon, was.color, was.folded, was.made, was.parent)
+      const place = placeOf(was.list)
       for (const one of JSON.parse(kept.notes) as { id: string; order: number | null }[])
-        db.prepare(`update ${tableOf(was.list)} set group_id = ?, group_order = ? where id = ? and coalesce(group_id, '') = coalesce(?, '')`).run(id, one.order, one.id, was.parent)
+        db.prepare(fill("update {t} set {g} = ?, {o} = ? where id = ? and coalesce({g}, '') = coalesce(?, '')", place)).run(id, one.order, one.id, was.parent)
       // Back where its first note stands in the list's own order.
-      const first = db.prepare(`select min(o.position) as at from note_order o join ${tableOf(was.list)} n on n.id = o.id where o.list = ? and n.group_id = ?`).get(was.list, id) as { at: number | null }
+      const first = db.prepare(fill('select min(o.position) as at from note_order o join {t} n on n.id = o.id where o.list = ? and n.{g} = ?', place)).get(was.list, id) as { at: number | null }
       if (first.at !== null) db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(was.list, KEY + id, first.at - 0.5)
       db.prepare('delete from group_gone where id = ?').run(id)
       back = true
@@ -120,7 +134,7 @@ export function reviveGroups(noteIds: string[]): void {
 /** The groups these notes are in, read before they move or go to the Bin. */
 export function groupsOf(noteIds: string[]): string[] {
   if (!noteIds.length) return []
-  return [...new Set(fromBoth<{ id: string }>(`select distinct group_id as id from {t} where id in (${noteIds.map(() => '?').join(', ')}) and group_id is not null`, ...noteIds).map((one) => one.id))]
+  return [...new Set(fromBoth<{ id: string }>(`select distinct {g} as id from {t} where id in (${noteIds.map(() => '?').join(', ')}) and {g} is not null`, ...noteIds).map((one) => one.id))]
 }
 
 export function registerGroups(): void {
@@ -152,7 +166,7 @@ export function registerGroups(): void {
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
 
   const members = (id: string): string[] =>
-    fromBoth<{ id: string; order: number | null; made: string }>('select id, group_order as "order", {made} as made from {t} where group_id = ?', id)
+    fromBoth<{ id: string; order: number | null; made: string }>('select id, {o} as "order", {made} as made from {t} where {g} = ?', id)
       .sort((a, b) => (a.order ?? -Infinity) - (b.order ?? -Infinity) || (a.made < b.made ? -1 : a.made > b.made ? 1 : 0)).map((row) => row.id)
 
   // The order, written out whole: each group's key with its notes after it.
@@ -174,19 +188,19 @@ export function registerGroups(): void {
   // A whole list's shape at once: what a drag, a new group or a step with the keys leaves.
   handle('groups:arrange', (asked: string, layout: Layout) => {
     const list = listName(asked)
-    const table = tableOf(list)
+    const place = placeOf(list)
     atomically(() => {
       if (layout.make) db.prepare('insert into note_groups (id, list, name, folder, created_at) values (?, ?, ?, ?, ?)').run(layout.make.id, list, layout.make.name, layout.make.folder ? 1 : 0, now())
       // An Undo of what took a group apart brings it back as it was.
       for (const one of layout.revive ?? [])
         db.prepare('insert or ignore into note_groups (id, list, name, icon, color, folded, folder, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)').run(one.id, list, one.name, one.icon, one.color, one.folded, one.folder ?? 1, now())
       const placed = new Set<string>()
-      const put = db.prepare(`update ${table} set group_id = ?, group_order = ? where id = ?`)
-      // A note moved out of the group it came in (or into another) has a place now: an imported gem is sorted, and a
-      // note of the Inbox's is kept in Writing.
-      const moved = table === 'captures'
+      const put = db.prepare(fill('update {t} set {g} = ?, {o} = ? where id = ?', place))
+      // A note of the Inbox's moved out of the group it came in (or into another) in Writing has a place now: kept in
+      // Writing. (Gems' and goals' groups say nothing of where a note is kept.)
+      const moved = place.list === WRITING
         ? db.prepare("update captures set status = 'filed' where id = ? and status = 'open' and coalesce(group_id, '') != coalesce(?, '')")
-        : db.prepare("update nuggets set unsorted = 0 where id = ? and unsorted = 1 and coalesce(group_id, '') != coalesce(?, '')")
+        : { run: (_id: string, _group: string | null): void => undefined }
       const nest = db.prepare('update note_groups set parent_id = ? where id = ?')
       for (const [group, ids] of Object.entries(layout.groups))
         ids.forEach((id, at) => (placed.add(id), id.startsWith(KEY) ? nest.run(group, id.slice(KEY.length)) : (moved.run(id, group), put.run(group, at, id))))
@@ -237,7 +251,7 @@ export function registerGroups(): void {
     const position = (db.prepare('select position from note_order where list = ? and id = ?').get(group.list, KEY + id) as { position: number } | undefined)?.position ?? null
     atomically(() => {
       db.prepare('update note_groups set parent_id = ? where parent_id = ?').run(group.parent, id)
-      inBoth('update {t} set group_id = ?, group_order = null where group_id = ?', group.parent as string | null, id)
+      inBoth('update {t} set {g} = ?, {o} = null where {g} = ?', group.parent as string | null, id)
       db.prepare('delete from note_order where list = ? and id = ?').run(group.list, KEY + id)
       db.prepare('delete from note_groups where id = ?').run(id)
     })
@@ -248,7 +262,7 @@ export function registerGroups(): void {
   handle('groups:holds', (id: string) => {
     const gather = (at: string): { notes: { type: string; id: string }[]; groups: string[] } => {
       const subs = (db.prepare('select id from note_groups where parent_id = ?').all(at) as { id: string }[]).map((one) => gather(one.id))
-      const notes = fromBoth<{ type: string; id: string; order: number | null }>('select {type} as type, id, group_order as "order" from {t} where group_id = ? and {alive}', at)
+      const notes = fromBoth<{ type: string; id: string; order: number | null }>('select {type} as type, id, {o} as "order" from {t} where {g} = ? and {alive}', at)
         .sort((a, b) => (a.order ?? -Infinity) - (b.order ?? -Infinity)).map(({ type, id }) => ({ type, id }))
       return { notes: [...notes, ...subs.flatMap((one) => one.notes)], groups: [...subs.flatMap((one) => one.groups), at] }
     }
@@ -258,7 +272,9 @@ export function registerGroups(): void {
     const { id, list, name, icon, color, folded, createdAt, parent, folder } = was.group
     atomically(() => {
       db.prepare('insert or replace into note_groups (id, list, name, icon, color, folded, created_at, parent_id, folder) values (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, list, name, icon, color, folded, createdAt, parent ?? null, folder ?? 1)
-      was.ids.forEach((one, at) => inBoth('update {t} set group_id = ?, group_order = ? where id = ?', String(id), at, one))
+      // Into its own list's column: a gem may stand in a group of Writing's and one of Gems' at once.
+      const place = placeOf(String(list))
+      was.ids.forEach((one, at) => db.prepare(fill('update {t} set {g} = ?, {o} = ? where id = ?', place)).run(String(id), at, one))
       for (const sub of was.subs ?? []) db.prepare('update note_groups set parent_id = ? where id = ?').run(id, sub)
       // Back where it stood, else where its first note is.
       const first = was.position ?? (db.prepare('select position from note_order where list = ? and id = ?').get(list, was.ids[0]) as { position: number } | undefined)?.position ?? null
@@ -276,19 +292,21 @@ export function registerGroups(): void {
   // Copies of these notes, each just after its own (in its group, if it has one). Undo takes them away again.
   handle('groups:clone', (asked: string, ids: string[]) => {
     const list = listName(asked)
-    const table = tableOf(list)
+    const place = placeOf(list)
+    const table = place.table
     // A copy is a note of its own: its own id and number, made now, not pinned or reminded, not where anything came from.
+    // Just after its own in this list's group (a gem copied on Gems keeps its place in Writing as it is).
     const own = table === 'captures'
-      ? ['id', 'number', 'group_order', 'captured_at', 'edited_at', 'original_body', 'exited_at', 'first_used_at', 'surfaced_at', 'pinned_at', 'remind_at', 'origin_id', 'imported_at', 'last_visited_at']
-      : ['id', 'group_order', 'created_at', 'updated_at', 'pinned_at', 'remind_at', 'capture_id']
+      ? ['id', 'number', place.order, 'captured_at', 'edited_at', 'original_body', 'exited_at', 'first_used_at', 'surfaced_at', 'pinned_at', 'remind_at', 'origin_id', 'imported_at', 'last_visited_at']
+      : ['id', place.order, 'created_at', 'updated_at', 'pinned_at', 'remind_at', 'capture_id']
     const columns = (db.prepare(`pragma table_info(${table})`).all() as { name: string }[]).map((one) => one.name).filter((name) => !own.includes(name))
     const made: string[] = []
     atomically(() => {
       const clone = table === 'captures'
-        ? db.prepare(`insert into captures (id, number, group_order, captured_at, ${columns.join(', ')})
-          select ?, (select coalesce(max(number), 0) + 1 from captures), group_order + 0.5, ?, ${columns.join(', ')} from captures where id = ?`)
-        : db.prepare(`insert into nuggets (id, group_order, created_at, updated_at, ${columns.join(', ')})
-          select ?, group_order + 0.5, ?, ?, ${columns.join(', ')} from nuggets where id = ?`)
+        ? db.prepare(`insert into captures (id, number, ${place.order}, captured_at, ${columns.join(', ')})
+          select ?, (select coalesce(max(number), 0) + 1 from captures), ${place.order} + 0.5, ?, ${columns.join(', ')} from captures where id = ?`)
+        : db.prepare(`insert into nuggets (id, ${place.order}, created_at, updated_at, ${columns.join(', ')})
+          select ?, ${place.order} + 0.5, ?, ?, ${columns.join(', ')} from nuggets where id = ?`)
       const order = (db.prepare('select id from note_order where list = ? order by position').all(list) as { id: string }[]).map((row) => row.id)
       for (const one of ids) {
         const fresh = randomUUID()
@@ -308,7 +326,8 @@ export function registerGroups(): void {
   handle('groups:unclone', (ids: string[]) => {
     atomically(() => {
       for (const one of ids) (inBoth('delete from {t} where id = ?', one), db.prepare('delete from note_order where id = ?').run(one))
-      db.exec('delete from note_groups where folder = 0 and not exists (select 1 from nuggets where nuggets.group_id = note_groups.id) and not exists (select 1 from captures where captures.group_id = note_groups.id)')
+      db.exec(`delete from note_groups where folder = 0 and not exists (select 1 from nuggets where nuggets.group_id = note_groups.id)
+        and not exists (select 1 from captures where captures.group_id = note_groups.id or captures.gem_group_id = note_groups.id)`)
     })
     changed()
     return true
@@ -326,7 +345,7 @@ export function registerGroups(): void {
     const group = db.prepare('select parent_id as parent from note_groups where id = ?').get(id) as { parent: string | null } | undefined
     if (!group) return false
     atomically(() => {
-      inBoth('update {t} set group_id = ? where group_id = ?', group.parent, id)
+      inBoth('update {t} set {g} = ? where {g} = ?', group.parent, id)
       db.prepare('update note_groups set parent_id = ? where parent_id = ?').run(group.parent, id)
       db.prepare('delete from note_order where id = ?').run(KEY + id)
       db.prepare('delete from note_groups where id = ?').run(id)
@@ -334,13 +353,17 @@ export function registerGroups(): void {
     changed()
     return true
   })
-  // Notes put in a group (or none, null) at its end, each; gives back where they were, for Undo to put them there again.
-  handle('groups:place', (moves: { id: string; group: string | null; order?: number | null }[]) => {
-    const was = moves.map(({ id }) => fromBoth<{ id: string; group: string | null; order: number | null }>('select id, group_id as "group", group_order as "order" from {t} where id = ?', id)[0])
+  // Notes put in a group (or none, null) at its end, each, in `list`'s groups (Writing's when not said; a gem may stand
+  // in one of Writing's and one of Gems' at once, so taken out of a group, the list says which); gives back where they
+  // were, for Undo to put them there again.
+  handle('groups:place', (moves: { id: string; group: string | null; order?: number | null }[], list: string = WRITING) => {
+    const at = (move: { group: string | null }): Place => (move.group ? placeOfGroup(move.group) : placeOf(list))
+    const was = moves.map((move) => db.prepare(fill('select id, {g} as "group", {o} as "order" from {t} where id = ?', at(move))).get(move.id) as { id: string; group: string | null; order: number | null } | undefined)
     atomically(() => {
       for (const move of moves) {
-        const end = move.group ? Math.max(-1, ...fromBoth<{ at: number | null }>('select max(group_order) as at from {t} where group_id = ?', move.group).map((one) => one.at ?? -1)) : null
-        inBoth('update {t} set group_id = ?, group_order = ? where id = ?', move.group, move.order !== undefined ? (move.order ?? null) : move.group ? (end ?? -1) + 1 : null, move.id)
+        const place = at(move)
+        const end = move.group ? ((db.prepare(fill('select max({o}) as at from {t} where {g} = ?', place)).get(move.group) as { at: number | null }).at ?? -1) : null
+        db.prepare(fill('update {t} set {g} = ?, {o} = ? where id = ?', place)).run(move.group, move.order !== undefined ? (move.order ?? null) : move.group ? (end ?? -1) + 1 : null, move.id)
       }
     })
     changed()
@@ -353,32 +376,32 @@ export function registerGroups(): void {
     return true
   })
 
-  // A new note at the end of the group, of the list's own kind: in Writing's list or one of Writing's folders, a note kept
-  // there; in Gems', a gem; in a goal group, a goal.
+  // A new note at the end of the group, of the list's own kind: in one of Writing's folders or Writing's list, a note
+  // kept there; in Gems', a note marked to remember; in a goal group, a goal.
   handle('groups:note', (id: string) => {
-    const group = db.prepare('select list, side from note_groups where id = ?').get(id) as { list: string; side: string | null } | undefined
+    const group = db.prepare('select list from note_groups where id = ?').get(id) as { list: string } | undefined
     if (!group) return null
     const list = listName(group.list)
-    // A folder of Writing's: a note in it, as "New page" makes one there.
-    if (list === 'folders' && group.side !== 'gems') {
+    // A folder (every folder is Writing's): a note in it, as "New page" makes one there.
+    if (list === 'folders') {
       const { id: fresh } = keptNote({ folder: id })
       changed()
       return fresh
     }
-    const table = list === 'folders' ? 'nuggets' : tableOf(list)
-    const last = Math.max(-1, ...fromBoth<{ at: number | null }>('select max(group_order) as at from {t} where group_id = ?', id).map((one) => one.at ?? -1))
+    const place = placeOf(list)
+    const last = (db.prepare(fill('select max({o}) as at from {t} where {g} = ?', place)).get(id) as { at: number | null }).at ?? -1
     let fresh = ''
     atomically(() => {
-      if (table === 'captures') fresh = keptNote({ group: id, groupOrder: last + 1 }).id
-      else {
+      if (place.list === WRITING) fresh = keptNote({ group: id, groupOrder: last + 1 }).id
+      else if (place.list === 'nugget') {
+        fresh = rememberedNote({ body: null }).id
+        db.prepare('update captures set gem_group_id = ?, gem_group_order = ? where id = ?').run(id, last + 1, fresh)
+      } else {
+        // A new goal in a goal group is a someday one until it is given a day.
         fresh = randomUUID()
-        // A new goal in a goal group is a someday one until it is given a day. A gem in a Gems folder is in that folder.
-        const tier = list === 'goal' ? 'goal' : 'nugget'
-        if (list === 'folders') db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, folder_id) values (?, 'nugget', 'note', '', 'null', ?, ?, ?)").run(fresh, now(), now(), id)
-        else db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, group_id, group_order) values (?, ?, 'note', '', 'null', ?, ?, ?, ?)").run(fresh, tier, now(), now(), id, last + 1)
+        db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, group_id, group_order) values (?, 'goal', 'note', '', 'null', ?, ?, ?, ?)").run(fresh, now(), now(), id, last + 1)
       }
-      if (list === 'folders') return
-      const end = db.prepare(`select max(position) as at from note_order where list = ? and id in (select id from ${table} where group_id = ?)`).get(list, id) as { at: number | null }
+      const end = db.prepare(fill('select max(position) as at from note_order where list = ? and id in (select id from {t} where {g} = ?)', place)).get(list, id) as { at: number | null }
       if (end.at !== null) db.prepare('insert or replace into note_order (list, id, position) values (?, ?, ?)').run(list, fresh, end.at + 0.5)
     })
     changed()

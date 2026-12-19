@@ -534,17 +534,19 @@ export function registerSandbox(): void {
         const row = db.prepare('select rowid from review_log where item_id = ? order by reviewed_at, rowid limit 1 offset ?').get(String(move.itemId), Math.max(0, Number(move.nth) || 0)) as { rowid: number } | undefined
         if (row) done += Number(db.prepare('update review_log set reviewed_at = ? where rowid = ?').run(move.reviewedAt, row.rowid).changes)
       } else if ('dueAt' in move && isIso(move.dueAt)) done += Number(db.prepare('update nuggets set due_at = ? where id = ?').run(move.dueAt, String(move.gemId)).changes)
-      // A gem, or a note of Writing's (every page is a note now): made then, and last written then.
+      // A note (a gem among them: marked then too), or a goal or card: made then, and last written then.
       else if ('createdAt' in move && isIso(move.createdAt)) done += Number(db.prepare('update nuggets set created_at = ?, updated_at = ? where id = ?').run(move.createdAt, move.createdAt, String(move.gemId)).changes)
-        + Number(db.prepare('update captures set captured_at = ?, edited_at = case when edited_at is null then null else ? end where id = ?').run(move.createdAt, move.createdAt, String(move.gemId)).changes)
+        + Number(db.prepare(`update captures set captured_at = ?1, edited_at = case when edited_at is null then null else ?1 end,
+            remembered_at = case when remembered_at is null then null else ?1 end where id = ?2`).run(move.createdAt, String(move.gemId)).changes)
       // Left the Inbox then, and so first used by then too, not on the day the seed ran.
       else if ('exitedAt' in move && isIso(move.exitedAt)) done += Number(db.prepare('update captures set exited_at = ?, first_used_at = min(coalesce(first_used_at, ?), ?) where id = ?').run(move.exitedAt, move.exitedAt, move.exitedAt, String(move.captureId)).changes)
       // First opened or acted on then: what Stats' time to first use reads.
       else if ('usedAt' in move && isIso(move.usedAt)) done += Number(db.prepare('update captures set first_used_at = ? where id = ?').run(move.usedAt, String(move.captureId)).changes)
       // A day the app was opened, for Stats' days-opened squares: a row added, never one changed.
       else if ('openedAt' in move && isIso(move.openedAt)) done += Number(db.prepare("insert into app_opens (opened_at, surface) values (?, 'home')").run(move.openedAt).changes)
-      // A question settled some while ago: only one already closed.
-      else if ('closedAt' in move && isIso(move.closedAt)) done += Number(db.prepare('update nuggets set closed_at = ? where id = ? and closed_at is not null').run(move.closedAt, String(move.gemId)).changes)
+      // A question (a note) or a goal settled some while ago: only one already closed.
+      else if ('closedAt' in move && isIso(move.closedAt)) done += Number(db.prepare('update captures set closed_at = ? where id = ? and closed_at is not null').run(move.closedAt, String(move.gemId)).changes)
+        + Number(db.prepare('update nuggets set closed_at = ? where id = ? and closed_at is not null').run(move.closedAt, String(move.gemId)).changes)
       // A focus session worked some while ago, for a task's numbers and Stats': a row added, on a task that is there.
       else if ('sessionAt' in move && isIso(move.sessionAt) && isIso(move.endedAt)) {
         const id = randomUUID()

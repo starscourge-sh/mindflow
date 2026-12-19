@@ -44,17 +44,16 @@ export function bookTags(db: DatabaseSync) {
   const TAG_TASKS = "status != 'dropped' and held_at is null"
   const CAPTURE_LATER = `select status = 'resolved' and (kind = 'todo' or ${madeInto("!= 'dropped'")})`
   let tagsOf = new Map<string, { title: string; body: string; fields: string | null; tags: string[] }>()
-  type Tagged = { tag: string; id: string; type: string; title: string; private: boolean; later: boolean; at: string; fromNote?: string; /** A note's or gem's kind, for its row's sign. */ kind?: string }
+  type Tagged = { tag: string; id: string; type: string; title: string; private: boolean; later: boolean; at: string; /** A note's or gem's kind, for its row's sign. */ kind?: string }
   // The whole list, kept until the book's stamp moves (captures.ts `bookStamp`): the sidebar, the Tags page and a
   // note's own tags each ask after every change, and all but the first are answered from here.
   let listed: { stamp: number; rows: Tagged[] } | null = null
   const tagged = (stamp: number): Tagged[] => {
     if (listed?.stamp === stamp) return listed.rows
     const rows = [
-      // A note kept in Writing that an Inbox note left for (an old page) stands for it, as a gem does for its note.
-      ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, kind, private, (${CAPTURE_LATER}) as later, captured_at as at,
-        (select o.id from captures o where o.id = captures.origin_id and o.status = 'promoted') as fromNote from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
-      ...(db.prepare("select id, tier as type, title, body, fields, private, 0 as later, created_at as at, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')").all() as Record<string, string>[]),
+      // Every note, a gem and a question among them (kept things, 19 Dec: each once, as itself), then the goals.
+      ...(db.prepare(`select id, 'capture' as type, ${LABEL} as title, body, fields, kind, private, (${CAPTURE_LATER}) as later, captured_at as at from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
+      ...(db.prepare("select id, tier as type, title, body, fields, private, 0 as later, created_at as at from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')").all() as Record<string, string>[]),
       // A task in the Bin is out of every tag, as a capture there is. A task has no properties list.
       ...(db.prepare(`select id, 'task' as type, title, notes as body, null as fields, private, status = 'done' as later, created_at as at from tasks where ${TAG_TASKS}`).all() as Record<string, string>[])
     ]
@@ -64,19 +63,14 @@ export function bookTags(db: DatabaseSync) {
     // autosave reads one body again, not every body there is.
     const was = tagsOf
     tagsOf = new Map()
-    // A note saved as a gem shows once, as the gem, wherever the gem carries the tag too (and one gone to Writing, as that note).
-    const once = <T extends { tag: string; id: string; type: string; fromNote?: string }>(list: T[]): T[] => {
-      const gems = new Set(list.filter((one) => one.fromNote).map((one) => `${one.tag} ${one.fromNote}`))
-      return list.filter((one) => one.type !== 'capture' || !gems.has(`${one.tag} ${one.id}`))
-    }
-    const all = once(rows.flatMap((row) => {
+    const all = rows.flatMap((row) => {
       const key = `${row.type}:${row.id}`
       let kept = was.get(key)
       if (kept?.title !== row.title || kept.body !== row.body || kept.fields !== (row.fields ?? null))
         kept = { title: row.title, body: row.body, fields: row.fields ?? null, tags: noteTags(row.title, row.body, row.fields) }
       tagsOf.set(key, kept)
-      return [...new Set(kept.tags.map((tag) => alias.get(tag) ?? tag))].map((tag) => ({ tag, id: row.id, type: row.type, title: row.title, private: !!Number(row.private), later: !!Number(row.later), at: row.at, fromNote: row.fromNote || undefined, kind: row.kind || undefined }))
-    }))
+      return [...new Set(kept.tags.map((tag) => alias.get(tag) ?? tag))].map((tag) => ({ tag, id: row.id, type: row.type, title: row.title, private: !!Number(row.private), later: !!Number(row.later), at: row.at, kind: row.kind || undefined }))
+    })
     listed = { stamp, rows: all }
     return all
   }
@@ -115,7 +109,7 @@ export function bookTags(db: DatabaseSync) {
     const among = 'and id in (select value from json_each(?)) order by rowid'
     const rows = [
       ...db.prepare(`select id, 'capture' as type, kind, status, '' as title, ${LABEL} as label, body, private, captured_at as at, coalesce(edited_at, captured_at) as changed, ${KEPT_IN} as keptIn, (${CAPTURE_LATER}) as later from captures where ${TAG_CAPTURES} ${among}`).all(JSON.stringify(ids.capture)),
-      ...db.prepare(`select id, tier as type, kind, 'open' as status, title, label('', body) as label, body, private, created_at as at, coalesce(updated_at, created_at) as changed, 0 as later, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck') ${among}`).all(JSON.stringify(ids.gem)),
+      ...db.prepare(`select id, tier as type, kind, 'open' as status, title, label('', body) as label, body, private, created_at as at, coalesce(updated_at, created_at) as changed, 0 as later from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck') ${among}`).all(JSON.stringify(ids.gem)),
       ...db.prepare(`select id, 'task' as type, 'task' as kind, status, title, title as label, notes as body, private, created_at as at, coalesce(completed_at, created_at) as changed, status = 'done' as later from tasks where ${TAG_TASKS} ${among}`).all(JSON.stringify(ids.task))
     ] as Record<string, string>[]
     return rows.flatMap((row) => {

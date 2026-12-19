@@ -24,6 +24,8 @@ type Folder = { id: string; name: string; parent: string | null }
 type Row = {
   id: string
   kind: 'page' | 'gem' | 'note' | 'card'
+  /** A gem's kind's own folder under Gems: Quotes, Terms, Passages. */
+  shelf?: string
   title: string
   body: unknown
   folder: string | null
@@ -57,6 +59,10 @@ const stemOf = (title: string, id: string, taken: Set<string>): string => {
   return one
 }
 
+/** The folder each kind of gem goes in under Gems/ (kept things, 19 Dec). */
+const SHELVES: Record<string, string> = { note: 'Notes', quote: 'Quotes', word: 'Terms', link: 'Links', passage: 'Passages', question: 'Questions' }
+const shelfOf = (kind: string): string => SHELVES[kind] ?? (safe(kind.charAt(0).toUpperCase() + kind.slice(1)) || 'Notes')
+
 const depthOf = (path: string): string => '../'.repeat(path.split('/').length - 1)
 
 /** The tags kept in a note's Properties, as the frontmatter's `tags` list; those written as #tags stay in its words. */
@@ -81,8 +87,8 @@ This folder is a copy of your book, written so you can open it somewhere else.
 
 ${counts.pages} pages, ${counts.gems} gems, ${counts.notes} notes, ${counts.decks} decks, ${counts.highlights} sources with highlights.
 
-- Writing holds pages, in the same folders they have in the book. A note or a gem that lives in a folder is in that folder too.
-- Gems holds a kept line that is not in a folder, and the note it came from. Each points at the other.
+- Writing holds pages, in the same folders they have in the book.
+- Gems holds every note you marked to remember, a folder for each kind (Quotes, Terms, Passages...), and inside it the folders the note lives in. Its first lines say \`gem\`, \`kind\` and \`folder\`, so bringing it back puts it in its place. A passage points at the note it came from.
 - Notes holds a capture that is not in a folder.
 - Decks holds one file for each deck. A card's question is the title of a folded callout, and the answer is inside it.
 - Library holds the highlights from a source, with the page they were on.
@@ -97,8 +103,9 @@ const folderReadme = `# Your book, as a folder
 
 This folder is kept up to date by the app as you write. The book itself stays the one to trust: a change made here is not read back, and a file deleted here is written again.
 
-- Your pages sit at the top, in the same folders they have in the book. A note or a gem in a folder is in that folder too.
-- Notes holds a capture that is not in a folder. Gems holds a kept line that is not in a folder.
+- Your pages sit at the top, in the same folders they have in the book.
+- Notes holds a capture that is not in a folder.
+- Gems holds every note you marked to remember, a folder for each kind, and inside it the folders the note lives in. Its first lines say \`gem\`, \`kind\` and \`folder\`.
 - Journal holds what you wrote on Close the day, one file a day, by year.
 - People holds one file for each person a note is by, listing those notes.
 - Library holds the highlights from a source, with the page they were on.
@@ -130,28 +137,33 @@ export function layoutBook(
   }
   const rows: Row[] = []
   if (has('captures')) {
-    for (const row of db.prepare("select id, title, body, kind, status, private, captured_at as at, attribution, medium, fields, folder_id as folder from captures where status != 'discarded'").all() as Record<string, string | number | null>[]) {
+    const marked = !!db.prepare("select 1 from pragma_table_info('captures') where name = 'remembered_at'").get()
+    for (const row of db.prepare(`select id, title, body, kind, status, private, captured_at as at, attribution, medium, fields, folder_id as folder,
+      ${marked ? 'remembered_at as gem, origin_id as source' : 'null as gem, null as source'} from captures where status != 'discarded'`).all() as Record<string, string | number | null>[]) {
       let title = String(row.title ?? '').trim()
       if (!title || title === 'Untitled') {
         try { title = String((db.prepare('select label(?, ?, 0) as n').get(row.title ?? '', row.body ?? '', ) as { n: string }).n ?? '') } catch { title = '' }
       }
+      const folder = row.folder ? String(row.folder) : null
+      // A note marked to remember is a gem, under Gems/<its kind>/<its own folders>/, saying so in its first lines so
+      // bringing it back puts it in its folder, marked; one kept in Writing is one of its pages; the rest are notes.
+      const gem = !!row.gem
       rows.push({
-        // A note kept in Writing is one of its pages; the rest are notes.
-        id: String(row.id), kind: row.status === 'filed' ? 'page' : 'note', title: title || 'Note', body: row.body, folder: row.folder ? String(row.folder) : null, source: null, deck: null,
-        front: { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
+        id: String(row.id), kind: gem ? 'gem' : row.status === 'filed' ? 'page' : 'note', shelf: gem ? shelfOf(String(row.kind)) : undefined, title: title || 'Note',
+        body: row.body, folder, source: row.source ? String(row.source) : null, deck: null,
+        front: gem
+          ? { gem: true, kind: row.kind, folder: folderPath(folder, folders) || null, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
+          : { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
       })
     }
   }
   if (has('nuggets')) {
-    for (const row of db.prepare("select id, tier, title, body, prompt, kind, private, created_at as at, attribution, capture_id as source, folder_id as folder, deck, fields from nuggets where binned_at is null and superseded_by is null and tier not in ('goal', 'deck')").all() as Record<string, string | number | null>[]) {
-      const tier = String(row.tier ?? '')
-      const kind = tier === 'card' ? 'card' : tier === 'nugget' ? 'gem' : 'page'
-      let title = String(row.title ?? '').trim()
-      if (kind === 'card') title = String(row.prompt ?? '').trim() || title
+    // Cards, each in its deck's file. (Gems and questions are notes, above; goals and decks are not written.)
+    for (const row of db.prepare("select id, title, body, prompt, kind, private, created_at as at, attribution, capture_id as source, deck, fields from nuggets where binned_at is null and superseded_by is null and tier = 'card'").all() as Record<string, string | number | null>[]) {
       rows.push({
-        id: String(row.id), kind, title: title || (kind === 'card' ? 'Card' : 'Page'), body: row.body, folder: row.folder ? String(row.folder) : null,
+        id: String(row.id), kind: 'card', title: String(row.prompt ?? '').trim() || String(row.title ?? '').trim() || 'Card', body: row.body, folder: null,
         source: row.source ? String(row.source) : null, deck: row.deck ? String(row.deck) : null,
-        front: { kind: row.kind ?? tier, private: row.private ? true : null, created: row.at, who: row.attribution, tags: keptTags(row.fields) }
+        front: { kind: row.kind ?? 'card', private: row.private ? true : null, created: row.at, who: row.attribution, tags: keptTags(row.fields) }
       })
     }
   }
@@ -166,11 +178,12 @@ export function layoutBook(
   const isNote = (name: string): boolean => named.has(name.trim().toLowerCase())
   const pathOf = (row: Row): string => {
     const place = folderPath(row.folder, folders)
+    if (row.kind === 'gem') return `Gems/${row.shelf}/${place ? `${place}/` : ''}${stem.get(row.id)}.md`
     if (asFolder) {
-      const dir = place || (row.kind === 'gem' ? 'Gems' : row.kind === 'note' ? 'Notes' : '')
+      const dir = place || (row.kind === 'note' ? 'Notes' : '')
       return `${dir ? `${dir}/` : ''}${stem.get(row.id)}.md`
     }
-    const home = row.kind === 'gem' ? 'Gems' : row.kind === 'page' ? 'Writing' : 'Notes'
+    const home = row.kind === 'page' ? 'Writing' : 'Notes'
     const dir = place ? `${home}/${place}` : home
     return `${dir}/${stem.get(row.id)}.md`
   }
@@ -180,7 +193,7 @@ export function layoutBook(
     const path = pathOf(row)
     text.set(row.id, render(row.body, nameOf, `${depthOf(path)}${assetsDir}/`, isNote))
   }
-  // A gem and the note it was kept from point at each other. Backlinks are the links the notes themselves wrote.
+  // A passage (or a gem made from a note) and the note it was kept from point at each other. Backlinks are the links the notes themselves wrote.
   const pointed = new Map<string, string[]>()
   const addPoint = (id: string, from: string): void => {
     const list = pointed.get(id) ?? []

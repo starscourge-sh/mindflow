@@ -11,6 +11,7 @@ import { dayKey } from './dates'
 import { assetsDir } from './pictures'
 import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
+import { deleteNoteForGood } from './before-bin'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
 import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, putTasksAway, rowsToPutAway } from './fresh-goals'
@@ -106,7 +107,7 @@ function pdfPlan(db: DatabaseSync): { gone: string[]; stay: number } {
 }
 
 
-/** The gems made from a PDF's highlights: deleted with them. */
+/** The passages kept from a PDF's highlights: deleted with them. */
 const HIGHLIGHT_GEMS = "select gem_id from pdf_highlights where gem_id is not null and src like '%.pdf'"
 
 export type Line = { key: string; n: number; words: string }
@@ -114,8 +115,13 @@ export type Plan = { away: Line[]; gone: Line[]; stay: number; backup: string; d
 
 const line = (key: string, n: number, one: string, many: string, after: string): Line => ({ key, n, words: `${n === 1 ? one : many} ${after}` })
 
-/** A note kept in Writing (its top or a folder) and not yet put away: what Start fresh archives; the Inbox stays. */
-const KEPT = "status != 'discarded' and archived_at is null and (status = 'filed' or folder_id is not null)"
+/**
+ * A note kept in Writing (its top or a folder), or marked to remember wherever it is, and not yet put away: what
+ * Start fresh archives; the rest of the Inbox stays.
+ */
+const KEPT = "status != 'discarded' and archived_at is null and (status = 'filed' or folder_id is not null or remembered_at is not null)"
+/** Of those, a gem (a note marked to remember, a question among them) is counted on its own line. */
+const GEM = 'remembered_at is not null'
 
 /** What Start fresh would do to this book now, each kind with its real count. */
 export function freshPlan(): Plan {
@@ -123,21 +129,21 @@ export function freshPlan(): Plan {
   freshTable(db)
   const live = 'binned_at is null and superseded_by is null and archived_at is null'
   const pdf = pdfPlan(db)
-  const highlightGems = has(db, 'pdf_highlights') ? count(db, `select count(*) as n from nuggets where id in (${HIGHLIGHT_GEMS})`) : 0
+  const highlightGems = has(db, 'pdf_highlights') ? count(db, `select count(*) as n from captures where id in (${HIGHLIGHT_GEMS})`) : 0
   const away = [
     line('folders', count(db, "select count(*) as n from note_groups where list = 'folders' and archived_at is null"), 'folder', 'folders', 'archived where they are, with what they hold'),
     // Every note kept in Writing: those at its top here, those in a folder on their own line below.
-    line('pages', count(db, `select count(*) as n from captures where ${KEPT} and folder_id is null`), 'page', 'pages', 'archived'),
-    line('gems', count(db, `select count(*) as n from nuggets where ${live} and tier in ('nugget', 'question')`), 'gem', 'gems', 'archived'),
+    line('pages', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and folder_id is null`), 'page', 'pages', 'archived'),
+    line('gems', count(db, `select count(*) as n from captures where ${KEPT} and ${GEM}`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
-    line('notes', count(db, `select count(*) as n from captures where ${KEPT} and folder_id is not null`), 'note filed in a folder', 'notes filed in folders', 'archived'),
+    line('notes', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and folder_id is not null`), 'note filed in a folder', 'notes filed in folders', 'archived'),
     line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'put on hold, archived with their projects'),
     line('goals', count(db, `select count(*) as n from nuggets where ${GOALS}`), 'goal', 'goals', 'put on ice, in Goals’ “On ice”'),
     line('rows', rowsToPutAway(db), 'Journal page, event, milestone or other thing made here', 'Journal pages, events, milestones and other things made here', 'put away')
   ].filter((one) => one.n > 0)
   const gone = [
     line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),
-    line('highlightGems', highlightGems, 'gem made from a PDF highlight', 'gems made from PDF highlights', 'deleted'),
+    line('highlightGems', highlightGems, 'passage kept from a PDF highlight', 'passages kept from PDF highlights', 'deleted'),
     line('pdfs', pdf.gone.length, 'PDF added to Books with no note', 'PDFs added to Books with no note', 'deleted, with its file'),
     line('ribbons', has(db, 'ribbons') ? count(db, 'select count(*) as n from ribbons') : 0, 'ribbon', 'ribbons', 'deleted'),
     line('reading', has(db, 'pdf_reading') ? count(db, 'select count(*) as n from pdf_reading') : 0, 'book’s reading progress', 'books’ reading progress', 'deleted'),
@@ -175,13 +181,13 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
   atomically(() => {
     const record = db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values (?, ?, ?, ?)`)
     const said = setting<{ project?: string } | null>('startFresh', null)
-    // Deleted first, so nothing about to go is put away: the gems made from PDF highlights.
-    const dropped = has(db, 'pdf_highlights') ? (db.prepare(`select id from nuggets where id in (${HIGHLIGHT_GEMS})`).all() as { id: string }[]).map((one) => one.id) : []
-    for (const id of dropped) (db.prepare('delete from nuggets where id = ?').run(id), db.prepare('delete from versions where item_id = ?').run(id))
+    // Deleted first, so nothing about to go is put away: the passages kept from PDF highlights, with their cards.
+    const dropped = has(db, 'pdf_highlights') ? (db.prepare(`select id from captures where id in (${HIGHLIGHT_GEMS})`).all() as { id: string }[]).map((one) => one.id) : []
+    for (const id of dropped) (deleteNoteForGood(db, id), db.prepare('delete from versions where item_id = ?').run(id))
     gone += dropped.length
-    // Every gem, question, card and deck: archived where it is, its pin and reminder kept for when it comes back.
-    // Earlier wordings (superseded) too, so nothing of the old book is left in sight anywhere; the pass lists
-    // only the current ones.
+    // Every card and deck: archived where it is, its pin and reminder kept for when it comes back. Earlier wordings
+    // (superseded) too, so nothing of the old book is left in sight anywhere; the pass lists only the current ones.
+    // (Gems and questions are notes, archived with Writing's below.)
     const things = db.prepare("select id, folder_id as folder, tier from nuggets where binned_at is null and archived_at is null and tier != 'goal'").all() as { id: string; folder: string | null; tier: string }[]
     const archive = (table: string): ReturnType<DatabaseSync['prepare']> =>
       db.prepare(`update ${table} set archived_at = ?, archived_was = json_object('pinned_at', pinned_at, 'remind_at', remind_at), pinned_at = null, remind_at = null where id = ?`)
@@ -192,7 +198,7 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
       away++
     }
     const putNote = archive('captures')
-    // Every note kept in Writing, at its top or in a folder; the Inbox is left as it is.
+    // Every note kept in Writing, at its top or in a folder, and every gem; the rest of the Inbox is left as it is.
     for (const one of db.prepare(`select id from captures where ${KEPT}`).all() as { id: string }[]) {
       record.run('capture', one.id, '{}', at)
       putNote.run(at, one.id)
@@ -238,12 +244,11 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
   return { done: true, away, gone, backup }
 }
 
-/** A folder still holds something in sight, at any depth: a page, gem or note not archived. */
+/** A folder still holds something in sight, at any depth: a note (a gem among them) not archived. */
 const liveInside = (db: DatabaseSync, id: string): boolean => {
   const inside = subtree(db, id)
   const marks = inside.map(() => '?').join(', ')
-  return !!db.prepare(`select 1 from nuggets where folder_id in (${marks}) and archived_at is null and binned_at is null and superseded_by is null
-    union all select 1 from captures where folder_id in (${marks}) and archived_at is null and status != 'discarded' limit 1`).get(...inside, ...inside)
+  return !!db.prepare(`select 1 from captures where folder_id in (${marks}) and archived_at is null and status != 'discarded' limit 1`).get(...inside)
 }
 
 /**

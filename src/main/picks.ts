@@ -31,7 +31,8 @@ export function makePicks(db: DatabaseSync): void {
     `delete from picks where substr(key, 1, instr(key, ':') - 1) in (${types.map((one) => `'${one}'`).join(', ')}) and substr(key, instr(key, ':') + 1) not in (select id from ${table})`
   // A page's picks, kept before every note was one kind (18 Dec), are its note's now: the same id.
   db.exec("update picks set key = 'capture:' || substr(key, 9) where key like 'article:%'")
-  for (const [types, table] of [[['capture'], 'captures'], [['nugget', 'question', 'goal'], 'nuggets'], [['task'], 'tasks'], [['event'], 'events']] as const)
+  // A gem's and a question's picks are their note's since kept things (19 Dec, kept-things.ts rekeyed them).
+  for (const [types, table] of [[['capture'], 'captures'], [['goal'], 'nuggets'], [['task'], 'tasks'], [['event'], 'events']] as const)
     try {
       db.exec(gone([...types], table))
     } catch {

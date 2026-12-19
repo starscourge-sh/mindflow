@@ -573,7 +573,8 @@ export function registerCaptures(): void {
   // read): its start, or, with words searched for that first stand further in, the part they stand in, so a match is
   // shown in the preview and not only said in the list (`words`, lower case).
   ipcMain.handle('captures:peek', (_event, type: unknown, id: unknown, words: unknown) => {
-    const row = db.prepare(type === 'day' ? 'select body from day_pages where day = ?' : `select body from ${type === 'capture' ? 'captures' : 'nuggets'} where id = ?`).get(String(id)) as { body: string | null } | undefined
+    // A note's table read from its id, whatever type the window says: a gem or a question named so by a window is a note.
+    const row = db.prepare(type === 'day' ? 'select body from day_pages where day = ?' : `select body from ${noteTable(String(id)) ?? 'captures'} where id = ?`).get(String(id)) as { body: string | null } | undefined
     let body: unknown
     try {
       body = JSON.parse(row?.body ?? 'null')
@@ -988,7 +989,7 @@ export function importedNote(note: { title: string; markdown: string; source: st
   return id
 }
 
-/** Which table a note lives in: Writing's and the Inbox's notes in `captures`, gems, cards, questions and goals in `nuggets`. Null for neither. */
+/** Which table a note lives in: every note (gems and questions too) in `captures`, cards and goals in `nuggets`. Null for neither. */
 export function noteTable(id: string): 'captures' | 'nuggets' | null {
   if (db.prepare('select 1 from captures where id = ?').get(id)) return 'captures'
   if (db.prepare('select 1 from nuggets where id = ?').get(id)) return 'nuggets'
@@ -1308,11 +1309,11 @@ export function importHighlights(name: string, text: string): number {
 
 /**
  * Anki's "Notes in Plain Text" export: one card a line, front and back split
- * by a tab. Each becomes a gem already tested, the front its question.
+ * by a tab. Each becomes a card, the front its question.
  */
 export function importAnki(text: string): number {
   const seen = db.prepare('select 1 from nuggets where prompt = ?')
-  const add = db.prepare("insert into nuggets (id, kind, title, body, prompt, created_at, updated_at) values (?, 'note', ?, ?, ?, ?, ?)")
+  const add = db.prepare("insert into nuggets (id, tier, kind, title, body, prompt, created_at, updated_at) values (?, 'card', 'note', ?, ?, ?, ?, ?)")
   let added = 0
   for (const line of text.split('\n')) {
     if (line.startsWith('#') || !line.includes('\t')) continue
@@ -1327,10 +1328,15 @@ export function importAnki(text: string): number {
   return added
 }
 
-/** The vault note at this path, if it came in before: a note (its bare id), or a gem (`nugget:` and its id). */
+/**
+ * A note brought whole from a vault file: named by its file, or a gem (a note marked to remember, named by its own
+ * words), never one of a file's jottings (`importMarkdown`), which share its path.
+ */
+const FROM_FILE = '(named = 1 or remembered_at is not null)'
+
+/** The vault note at this path, if it came in before, by its id (a gem's too: a gem is a note). */
 export function alreadyImported(path: string): Imported | null {
-  const row = (db.prepare("select id as link, title from captures where source = ? and named = 1").get(path) ??
-    db.prepare("select 'nugget:' || id as link, title from nuggets where tier = 'nugget' and source = ?").get(path)) as { link: string; title: string } | undefined
+  const row = db.prepare(`select id as link, title from captures where source = ? and ${FROM_FILE}`).get(path) as { link: string; title: string } | undefined
   return row ? { ...row, path } : null
 }
 
@@ -1339,10 +1345,9 @@ export function alreadyImported(path: string): Imported | null {
  * to be updated in place (`importNote`). One brought before the time was kept takes this time as where changes count.
  */
 export function sourceChanged(path: string, modified: Date): boolean {
-  const row = (db.prepare("select 'captures' as tbl, id, source_at as at from captures where source = ? and named = 1").get(path) ??
-    db.prepare("select 'nuggets' as tbl, id, source_at as at from nuggets where tier = 'nugget' and source = ?").get(path)) as { tbl: 'captures' | 'nuggets'; id: string; at: string | null } | undefined
+  const row = db.prepare(`select id, source_at as at from captures where source = ? and ${FROM_FILE}`).get(path) as { id: string; at: string | null } | undefined
   if (!row) return false
-  if (!row.at) return (db.prepare(`update ${row.tbl} set source_at = ? where id = ?`).run(modified.toISOString(), row.id), false)
+  if (!row.at) return (db.prepare('update captures set source_at = ? where id = ?').run(modified.toISOString(), row.id), false)
   return row.at < modified.toISOString()
 }
 
@@ -1384,33 +1389,29 @@ export function importNote(path: string, text: string, modified: Date, hidden = 
     // Brought before: the same note, never a second copy. Changed in the source since, and not written in here since
     // it came (its saved time is still the file's), its words are the new ones; wherever the person moved it, it stays.
     // The file's own time when it was last brought (`source_at`): a later one is a change.
-    const had = (db.prepare("select 'captures' as tbl, id, number, source_at as at from captures where source = ? and named = 1").get(path) ??
-      db.prepare("select 'nuggets' as tbl, id, null as number, source_at as at from nuggets where tier = 'nugget' and source = ?").get(path)) as { tbl: 'captures' | 'nuggets'; id: string; number: number | null; at: string | null } | undefined
+    const had = db.prepare(`select id, number, source_at as at from captures where source = ? and ${FROM_FILE}`).get(path) as { id: string; number: number | null; at: string | null } | undefined
     if (had) {
       const now = modified.toISOString()
       // Brought before the time was kept: this import's time is where changes count from.
-      if (!had.at) db.prepare(`update ${had.tbl} set source_at = ? where id = ?`).run(now, had.id)
+      if (!had.at) db.prepare('update captures set source_at = ? where id = ?').run(now, had.id)
       if (!had.at || had.at >= now) return 'already here'
       // Its words before, kept in its history (the versions an edit keeps, notes.ts), whatever the ten-minute rule says:
       // the file's new words are a change made elsewhere, never a keystroke.
-      db.prepare(`insert into versions (item_id, body, saved_at) select id, body, ? from ${had.tbl} where id = ? and body is not null and body not in ('null', '""')`).run(new Date().toISOString(), had.id)
-      if (had.tbl === 'captures') {
-        db.prepare('update captures set body = ?, edited_at = ?, source_at = ? where id = ?').run(JSON.stringify(body), new Date().toISOString(), now, had.id)
-        if (had.number) void writeMarkdown(had.number, body)
-      } else db.prepare('update nuggets set body = ?, updated_at = ?, source_at = ? where id = ?').run(JSON.stringify(body), new Date().toISOString(), now, had.id)
+      db.prepare(`insert into versions (item_id, body, saved_at) select id, body, ? from captures where id = ? and body is not null and body not in ('null', '""')`).run(new Date().toISOString(), had.id)
+      db.prepare('update captures set body = ?, edited_at = ?, source_at = ? where id = ?').run(JSON.stringify(body), new Date().toISOString(), now, had.id)
+      if (had.number) void writeMarkdown(had.number, body)
       changed()
       return 'updated'
     }
     // A note of one line the capture box would call a quote or a word comes in as a gem of that kind (import.ts
-    // `kindOf`); anything else, or unsure, is a note, as a long one always is.
+    // `kindOf`): a note marked to remember, named by its words. Anything else, or unsure, is a note, as a long one
+    // always is.
     const guess = toWriting && !body.includes('\n') ? kindOf(body.trim()) : null
     const gem = guess === 'quote' || guess === 'word' ? guess : null
     if (gem) {
-      const id = randomUUID()
-      db.prepare("insert into nuggets (id, tier, kind, title, body, created_at, updated_at, source, fields, private, unsorted, source_at) values (?, 'nugget', ?, '', ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(id, gem, JSON.stringify(body), new Date(at).toISOString(), modified.toISOString(), path, kept, secret ? 1 : 0, toWriting ? 1 : 0, modified.toISOString())
-      if (aliases) db.prepare('update nuggets set aliases = ? where id = ?').run(aliases, id)
-      return { link: `nugget:${id}`, title, path, private: secret }
+      const { id } = rememberedNote({ kind: gem, body, at: new Date(at).toISOString(), source: path, fields: kept, private: secret })
+      db.prepare('update captures set aliases = coalesce(?, aliases), edited_at = ?, source_at = ? where id = ?').run(aliases, modified.toISOString(), modified.toISOString(), id)
+      return { link: id, title, path, private: secret }
     }
     const { id, number } = insert({ title, kind: 'note', body, source: path }, new Date(at).toISOString(), { status: permanent && !toWriting ? 'filed' : 'open' })
     db.prepare('update captures set named = 1, fields = ?, private = max(private, ?), aliases = coalesce(?, aliases), edited_at = ?, source_at = ? where id = ?')
@@ -1456,8 +1457,7 @@ export function linkImported(made: Imported[], byName: Map<string, string>, know
   }
   let linked = 0
   for (const { link, path } of made) {
-    const [table, id] = link.startsWith('nugget:') ? ['nuggets', link.slice(7)] : ['captures', link]
-    const row = db.prepare(`select body from ${table} where id = ?`).get(id) as { body: string } | undefined
+    const row = db.prepare('select body from captures where id = ?').get(link) as { body: string } | undefined
     const body = row && (JSON.parse(row.body) as unknown)
     if (typeof body !== 'string') continue
     const to = (target: string, heading: string | undefined, shown: string, inTable: boolean): string | null => {
@@ -1496,8 +1496,8 @@ export function linkImported(made: Imported[], byName: Map<string, string>, know
     // Linking is part of coming in, not an edit: the version the database
     // keeps of the words before it is dropped again.
     const last = (db.prepare('select coalesce(max(id), 0) as n from versions').get() as { n: number }).n
-    db.prepare(`update ${table} set body = ? where id = ?`).run(JSON.stringify(next), id)
-    db.prepare('delete from versions where item_id = ? and id > ?').run(id, last)
+    db.prepare('update captures set body = ? where id = ?').run(JSON.stringify(next), link)
+    db.prepare('delete from versions where item_id = ? and id > ?').run(link, last)
   }
   if (linked) changed()
   return linked
@@ -1543,10 +1543,9 @@ export function dropDuplicateTags(): number {
 
 export function registerImportConversion(): void {
   ipcMain.handle('haligtree:properties:drop-duplicate-tags', () => dropDuplicateTags())
-  ipcMain.handle('haligtree:imports:pending', () => importing ? [] : [
-    ...db.prepare("select 'captures' as tbl, id from captures where named = 1 and body like '\"%'").all(),
-    ...db.prepare("select 'nuggets' as tbl, id from nuggets where tier = 'nugget' and source != '' and body like '\"%'").all()
-  ])
+  // A note brought whole from a file (a gem among them) still in the Markdown it came as.
+  ipcMain.handle('haligtree:imports:pending', () => importing ? [] :
+    db.prepare(`select 'captures' as tbl, id from captures where (named = 1 or (remembered_at is not null and coalesce(source, '') != '')) and body like '"%'`).all())
   ipcMain.handle('haligtree:imports:body', (_event, tbl: unknown, id: unknown) =>
     (db.prepare(`select body from ${tbl === 'nuggets' ? 'nuggets' : 'captures'} where id = ?`).get(String(id)) as { body: string } | undefined)?.body ?? null)
   // Only over the Markdown it was made from: a note edited meanwhile keeps its edit.

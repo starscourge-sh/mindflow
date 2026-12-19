@@ -8,7 +8,7 @@ import { backupDir } from './backup'
 import { copyBook } from './books'
 import { dayKey } from './dates'
 import { freshTable } from './start-fresh'
-import { archiveFolders, bringBack } from './archive'
+import { archiveFolders, bringBack, subtree } from './archive'
 import { WRITING, dissolveSmallGroups, reviveGroups } from './groups'
 import { removeFolder, restoreFolder, type FolderGone } from './folder-gone'
 
@@ -26,13 +26,19 @@ export const LIST = 'folders'
 /** How deep folders go: a folder and five levels inside it. */
 export const FOLDER_DEPTH = 6
 
-/** What a thing is, as the windows open it. */
+/**
+ * What a thing is, as the windows open it. A gem ('nugget') and a question are notes since kept things (19 Dec): the
+ * windows still name them so until phase 2 (haligtree.ts gives them in the old shape), and their ids are notes' ids.
+ */
 export type Kind = 'nugget' | 'question' | 'capture' | 'task'
 export type Thing = { type: Kind; id: string }
 /** Where a thing was, for Undo to put it back. */
 export type Was = Thing & { folder: string | null; status?: string; /** A note's group, left as it moved to another place. */ group?: string | null; order?: number | null }
-/** Which page a folder belongs to: Writing's (pages, notes) or Gems' (gems). Writing and Gems keep their folders apart. */
-export type Side = 'writing' | 'gems'
+/**
+ * Which page a folder belongs to. Every folder is Writing's since kept things (19 Dec): a gem is a note in its Writing
+ * folder, and Gems' own groupings are groups (groups.ts, list 'nugget'), never folders.
+ */
+export type Side = 'writing'
 export type Folder = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number
   /** Its page: shown in that page's list and sidebar tree only (`settleSides`). */
@@ -50,8 +56,8 @@ export type Folder = {
 
 const now = (): string => new Date().toISOString()
 
-/** The table each kind lives in. */
-const tableOf = (type: Kind): 'nuggets' | 'captures' | 'tasks' => (type === 'capture' ? 'captures' : type === 'task' ? 'tasks' : 'nuggets')
+/** The table each kind lives in: a task in tasks, every note (a gem and a question too) in captures. */
+const tableOf = (type: Kind): 'captures' | 'tasks' => (type === 'task' ? 'tasks' : 'captures')
 
 /** Laid down on every start, found already there after the first. */
 export function folderColumns(): void {
@@ -79,7 +85,7 @@ export function folderColumns(): void {
   // A folder's front, over its list, as a Notion page has one: a cover picture, and a few words with link cards.
   column('note_groups', 'cover text')
   column('note_groups', 'front text')
-  // Which page a folder belongs to, 'writing' or 'gems': set as it is made, filled in from contents where unset (`settleSides`).
+  // Which page a folder belongs to: 'writing' for every folder since kept things (`settleSides`).
   column('note_groups', 'side text')
   // Each change the one-time move made, so it can be undone: a thing's old group and order, a folder's old list and
   // parent (and its whole row, when it was merged into another of the same name), the lists' old order.
@@ -90,44 +96,9 @@ export function folderColumns(): void {
   freshTable(db)
 }
 
-/**
- * Every folder with no side yet (one from before sides, or one an import laid down) gets one, the same for a whole
- * tree, read from its top folder down. The rule (the owner, 17 Dec: "shouldnt we keep gems and writing seperate"):
- * a tree that holds gems and nothing else (no page, note or question anywhere in it) is a Gems folder; any other,
- * empty ones too, is Writing's. A mixed tree stays in Writing, where its gems still show inside it, and those gems
- * also stay on the Gems page among the loose ones (items-view.tsx), so nothing is lost from either page. A folder
- * inside another takes its side from the top one, so a tree is never split between pages.
- */
+/** Every folder with no side yet (one an import laid down) is Writing's: the only side there is since kept things (19 Dec). */
 export function settleSides(): void {
-  const db = database()
-  const open = db.prepare(`select id, parent_id as parent from note_groups where list = '${LIST}' and side is null`).all() as { id: string; parent: string | null }[]
-  if (!open.length) return
-  const rows = db.prepare(`select id, parent_id as parent, side from note_groups where list = '${LIST}'`).all() as { id: string; parent: string | null; side: string | null }[]
-  const byId = new Map(rows.map((one) => [one.id, one]))
-  const topOf = (id: string): string => {
-    let at = byId.get(id)!
-    for (let steps = 0; at.parent && byId.has(at.parent) && steps < 12; steps++) at = byId.get(at.parent)!
-    return at.id
-  }
-  const held = new Map<string, { gems: number; other: number }>()
-  const add = (folder: string, gems: number, other: number): void => {
-    if (!byId.has(folder)) return
-    const top = topOf(folder)
-    const one = held.get(top) ?? { gems: 0, other: 0 }
-    held.set(top, { gems: one.gems + gems, other: one.other + other })
-  }
-  for (const row of db.prepare(`select folder_id as id, sum(tier = 'nugget') as gems, sum(tier = 'question') as other from nuggets
-      where folder_id is not null and binned_at is null and superseded_by is null group by 1`).all() as { id: string; gems: number; other: number }[]) add(row.id, row.gems, row.other)
-  for (const row of db.prepare("select folder_id as id, count(*) as n from captures where folder_id is not null and status != 'discarded' group by 1").all() as { id: string; n: number }[]) add(row.id, 0, row.n)
-  const set = db.prepare('update note_groups set side = ? where id = ?')
-  atomically(() => {
-    for (const one of open) {
-      const top = topOf(one.id)
-      const topSide = byId.get(top)?.side
-      const counts = held.get(top)
-      set.run(topSide ?? (counts && counts.gems > 0 && counts.other === 0 ? 'gems' : 'writing'), one.id)
-    }
-  })
+  database().prepare(`update note_groups set side = 'writing' where list = '${LIST}' and side is null`).run()
 }
 
 /** Every folder, in the tree's own order, each with what it holds counted by kind. */
@@ -143,24 +114,19 @@ export function listFolders(): Folder[] {
     if (!one) counts.set(id, (one = { pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0 }))
     return one
   }
-  for (const row of db.prepare(`select folder_id as id, tier, archived_at is not null as archived, count(*) as n from nuggets
-      where folder_id is not null and tier != 'deck' and binned_at is null and superseded_by is null group by 1, 2, 3`).all() as { id: string; tier: string; archived: number; n: number }[]) {
+  // A gem is a note marked to remember, counted as a gem.
+  for (const row of db.prepare(`select folder_id as id, archived_at is not null as archived, remembered_at is not null as gem, count(*) as n from captures
+      where folder_id is not null and status != 'discarded' group by 1, 2, 3`).all() as { id: string; archived: number; gem: number; n: number }[]) {
     const one = tally(row.id)
     if (row.archived) one.hidden += row.n
-    else one.gems += row.n
-  }
-  for (const row of db.prepare(`select folder_id as id, archived_at is not null as archived, count(*) as n from captures
-      where folder_id is not null and status != 'discarded' group by 1, 2`).all() as { id: string; archived: number; n: number }[]) {
-    const one = tally(row.id)
-    if (row.archived) one.hidden += row.n
+    else if (row.gem) one.gems += row.n
     else one.notes += row.n
   }
   for (const row of db.prepare("select folder_id as id, count(*) as n from tasks where folder_id is not null and status != 'dropped' group by 1").all() as { id: string; n: number }[])
     tally(row.id).tasks += row.n
   const used = new Map((db.prepare("select folder_id as id, sum(1.0 / (1 + (julianday('now') - julianday(at)) / 7.0)) as score from folder_use group by 1").all() as { id: string; score: number }[]).map((one) => [one.id, one.score]))
   const edited = new Map<string, string>()
-  for (const one of db.prepare(`select folder_id as id, max(coalesce(updated_at, created_at)) as at from nuggets where folder_id is not null group by 1
-      union all select folder_id, max(coalesce(edited_at, captured_at)) from captures where folder_id is not null group by 1
+  for (const one of db.prepare(`select folder_id as id, max(coalesce(edited_at, captured_at)) as at from captures where folder_id is not null group by 1
       union all select folder_id, max(coalesce(completed_at, created_at)) from tasks where folder_id is not null group by 1`).all() as { id: string; at: string }[])
     if (!edited.has(one.id) || edited.get(one.id)! < one.at) edited.set(one.id, one.at)
   return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, ...(counts.get(row.id) ?? { pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0 }), used: used.get(row.id) ?? 0, edited: edited.get(row.id) ?? null }))
@@ -170,32 +136,25 @@ export function listFolders(): Folder[] {
 export function folderItems(id: string): { type: Kind; id: string; title: string; at: string; archived: number; private: number }[] {
   const db = database()
   // Writing's top level: the notes kept in no folder, loose beside its folders, a view, not a folder. The Inbox's are
-  // not kept yet, so not here. Gems are the Gems page's, never listed in Writing too (the owner, 17 Dec: "shouldnt we
-  // keep gems and writing seperate").
+  // not kept yet, so not here. A gem kept in no folder is the Gems page's (the owner, 17 Dec: "shouldnt we keep gems and
+  // writing seperate"); one in a folder is listed in it, as a note marked to remember (19 Dec).
   if (id === 'unfiled')
     return db.prepare(`select 'capture' as type, id, label(title, body, named) as title, coalesce(edited_at, captured_at) as at, 0 as archived, private
-      from captures where folder_id is null and status = 'filed' and archived_at is null
+      from captures where folder_id is null and status = 'filed' and archived_at is null and remembered_at is null
       order by coalesce(edited_at, captured_at) desc`).all() as { type: Kind; id: string; title: string; at: string; archived: number; private: number }[]
-  const kept = db.prepare(`select case when tier = 'question' then 'question' else 'nugget' end as type, id,
-      gem_name(title, body) as title, coalesce(updated_at, created_at) as at, created_at as made, kind, attribution, medium, archived_at is not null as archived, private from nuggets
-      where folder_id = ? and tier != 'deck' and binned_at is null and superseded_by is null`).all(id)
   const notes = db.prepare(`select 'capture' as type, id, gem_name(title, body) as title, coalesce(edited_at, captured_at) as at, captured_at as made, kind, archived_at is not null as archived, private from captures
       where folder_id = ? and status != 'discarded'`).all(id)
   const tasks = db.prepare(`select 'task' as type, id, title, coalesce(completed_at, created_at) as at, 0 as archived, private from tasks
       where folder_id = ? and status != 'dropped'`).all(id)
-  return ([...kept, ...notes, ...tasks] as { type: Kind; id: string; title: string; at: string; archived: number; private: number }[]).sort((a, b) => (a.at < b.at ? 1 : -1))
+  return ([...notes, ...tasks] as { type: Kind; id: string; title: string; at: string; archived: number; private: number }[]).sort((a, b) => (a.at < b.at ? 1 : -1))
 }
 
-/**
- * A new folder, in `parent` or at the top, at the end of what holds it. Made by a person, it starts starred. Its page
- * (`side`) is the one it was made on, so an empty folder made on Gems stays on Gems; inside another, it is that one's.
- */
-export function makeFolder(name: string, parent: string | null = null, starred = true, side: Side = 'writing'): string {
+/** A new folder of Writing's, in `parent` or at the top, at the end of what holds it. Made by a person, it starts starred. */
+export function makeFolder(name: string, parent: string | null = null, starred = true): string {
   const db = database()
   const id = randomUUID()
   atomically(() => {
-    const above = parent ? (db.prepare('select side from note_groups where id = ?').get(parent) as { side: string | null } | undefined)?.side : null
-    db.prepare(`insert into note_groups (id, list, name, parent_id, folder, starred, created_at, side) values (?, '${LIST}', ?, ?, 1, ?, ?, ?)`).run(id, name.trim() || 'New folder', parent, starred ? 1 : 0, now(), above ?? side)
+    db.prepare(`insert into note_groups (id, list, name, parent_id, folder, starred, created_at, side) values (?, '${LIST}', ?, ?, 1, ?, ?, 'writing')`).run(id, name.trim() || 'New folder', parent, starred ? 1 : 0, now())
     const end = db.prepare(`select max(position) as at from note_order where list = '${LIST}'`).get() as { at: number | null }
     db.prepare(`insert or replace into note_order (list, id, position) values ('${LIST}', ?, ?)`).run('g:' + id, (end.at ?? -1) + 1)
   })
@@ -223,8 +182,6 @@ export function fileThings(things: Thing[], folder: string | null): Was[] {
       // Out of the Inbox once it has a place: a folder, or Writing's top (null). Taken out of a folder, it stays kept,
       // at Writing's top: never back in the Inbox (the owner, 18 Dec: no "artificial seperateion" of notes).
       if (table === 'captures') db.prepare("update captures set status = 'filed' where id = ? and status = 'open'").run(thing.id)
-      // An imported gem moved into a folder is sorted: it has a place now.
-      if (table === 'nuggets' && folder) db.prepare('update nuggets set unsorted = 0 where id = ?').run(thing.id)
       if (table === 'tasks' || row.folder === folder) continue
       const alive = table === 'captures' ? "status != 'discarded'" : 'binned_at is null'
       const grouped = db.prepare(`select group_id as "group", group_order as "order" from ${table} where id = ?`).get(thing.id) as { group: string | null; order: number | null }
@@ -397,7 +354,8 @@ export function registerFolders(): void {
   // page to list. Their cards are studied on Review's Decks shelf, never listed as gems.
   handle('folders:decks', (id: string) =>
     database().prepare("select coalesce(deck, '') as deck, count(*) as cards from nuggets where folder_id = ? and tier = 'deck' and binned_at is null group by 1 order by 1").all(id))
-  handle('folders:make', (name: string, parent: string | null = null, side: Side = 'writing') => makeFolder(name, parent, true, side === 'gems' ? 'gems' : 'writing'))
+  // A window may still ask for a Gems folder (phase 2): there is none, so it is Writing's like every folder.
+  handle('folders:make', (name: string, parent: string | null = null) => makeFolder(name, parent, true))
   handle('folders:file', (things: Thing[], folder: string | null) => {
     const was = fileThings(things, folder)
     // A keep, counted once however many it moved: the folders kept in most and most lately lead the picker.
@@ -461,9 +419,6 @@ export function registerFolders(): void {
     const level = (at: string | null): number => (at ? 1 + level(parentOf.get(at) ?? null) : 0)
     const height = (at: string): number => 1 + Math.max(0, ...folders.filter((one) => one.parent === at).map((one) => height(one.id)))
     for (let at = parent; at; at = parentOf.get(at) ?? null) if (at === id) return 'A folder can’t go inside itself or a folder inside it'
-    // Writing's and Gems' folders stay apart: a tree is never split between the two pages.
-    const sideOf = new Map(folders.map((one) => [one.id, one.side]))
-    if (parent && sideOf.get(parent) !== sideOf.get(id)) return sideOf.get(id) === 'gems' ? 'A Gems folder can’t go inside a Writing folder' : 'A Writing folder can’t go inside a Gems folder'
     if (level(parent) + height(id) > FOLDER_DEPTH) return `Folders go ${FOLDER_DEPTH} levels deep`
     db.prepare('update note_groups set parent_id = ? where id = ?').run(parent, id)
     changed()
@@ -475,6 +430,12 @@ export function registerFolders(): void {
     const was = atomically(() => removeFolder(db, id))
     if (was) changed()
     return was
+  })
+  // How many passages a folder holds at any depth, for the ask before it is deleted (the Passages folder above all:
+  // made again by the next passage kept, kept-things.ts `passagesFolder`).
+  handle('folders:passages', (id: string) => {
+    const inside = subtree(db, id)
+    return (db.prepare(`select count(*) as n from captures where kind = 'passage' and status != 'discarded' and folder_id in (${inside.map(() => '?').join(', ')})`).get(...inside) as { n: number }).n
   })
   handle('folders:restore', (was: FolderGone) => {
     atomically(() => restoreFolder(db, was))

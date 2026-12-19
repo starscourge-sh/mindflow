@@ -2382,7 +2382,8 @@ function stick(type: string, id: string, on: boolean, bounds?: Electron.Rectangl
       : params.selectionText ? [{ label: 'Copy', keys: '⌘C', run: edit('copy') }] : []
     // Its own: open it (its ↗) and take it down (its X, at once from here: choosing the line is the asking).
     // It says what it is first (a note, a task, a gem, a goal), so its lines are read as that kind's.
-    const kind = type === 'capture' || type === 'nugget' ? (database().prepare(`select kind from ${type === 'capture' ? 'captures' : 'nuggets'} where id = ?`).get(id) as { kind?: string } | undefined)?.kind : undefined
+    // A gem's card ('nugget', as a window from before kept things names it) is a note's: its kind is read from notes.
+    const kind = type === 'capture' || type === 'nugget' ? (database().prepare('select kind from captures where id = ?').get(id) as { kind?: string } | undefined)?.kind : undefined
     const own: PopupLine[] = [
       { heading: stickyKindWord(type, kind) },
       // Its ring's menu is its card's, and the way to keep the card open.
@@ -2465,8 +2466,9 @@ async function restoreStickies(): Promise<void> {
     stackWas = read.find((one) => one.type === 'goal' && one.id === 'stack')?.bounds
     // A note's sticky whose note is gone (deleted or in the Bin while the app was down, or a hard quit before its card
     // came off the list) is left over, an empty card: it stays down.
-    const gone = (one: Stuck): boolean => one.type === 'capture' ? !database().prepare("select 1 from captures where id = ? and status != 'discarded'").get(one.id)
-      : one.type === 'nugget' || one.type === 'article' ? !database().prepare('select 1 from nuggets where id = ? and binned_at is null').get(one.id) : false
+    // A gem's card ('nugget') is a note's since kept things (19 Dec), as an old page's ('article') is.
+    const gone = (one: Stuck): boolean => one.type === 'capture' || one.type === 'nugget' || one.type === 'article'
+      ? !database().prepare("select 1 from captures where id = ? and status != 'discarded'").get(one.id) : false
     const saved = read.filter((one) => !(one.type === 'goal' && one.id === 'stack') && !gone(one))
     // Kept as each was: one left open stays open, pinned; with every sticky tucked at the edge before pills, each is a pill.
     if (wasTucked()) for (const one of saved) one.pill ??= true
@@ -4980,16 +4982,17 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   // goes into the same folder. Inbox notes filed there leave the Inbox, as filing one by hand does.
   // A loose picture brought in as a note of its own is filed under its stored name ("pictures/<hash>/…"): at the top.
   const dirOf = (path: string): string => (path.includes('/') && /\.md$/i.test(path) ? path.slice(0, path.lastIndexOf('/')) : '')
-  const page = (one: Imported): boolean => /^nugget:/.test(one.link)
   const filing = !quiet || !!pick
   const filed = !filing ? [] : fileIntoGroups([...new Set(made.map((one) => dirOf(one.path)))].map((dir) => ({
     path: dir ? dir.split('/').map(withoutNotionId) : [],
-    ids: made.filter((one) => dirOf(one.path) === dir && page(one)).map((one) => one.link.replace(/^nugget:/, '')),
-    captures: made.filter((one) => dirOf(one.path) === dir && !page(one)).map((one) => one.link)
+    // Every one a note (a quote or a word brought as a gem is a note marked to remember): its link is its id.
+    ids: [],
+    captures: made.filter((one) => dirOf(one.path) === dir).map((one) => one.link)
   })), groups, kindOfVault(root, made))
-  // Counted as the Inbox holds them: a one-line to-do came in as a task (captures.ts `insert`), in Tasks, not here.
+  // Counted as the Inbox holds them: a one-line to-do came in as a task (captures.ts `insert`), in Tasks, and a quote or
+  // word kept as a gem is filed, marked; neither is here.
   const waits = database().prepare("select 1 from captures where id = ? and status = 'open'")
-  const inbox = filing ? 0 : made.filter((one) => !page(one) && waits.get(one.link)).length
+  const inbox = filing ? 0 : made.filter((one) => waits.get(one.link)).length
   const report = [
     `${num(made.length)} new ${made.length === 1 ? 'note' : 'notes'} from ${basename(root)}, with ${num(pictures)} pictures, ${num(attached)} files and ${num(linked)} links.`,
     // Where they went, said plainly: the Inbox, with time to sort it.
@@ -5004,7 +5007,8 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     signal?.aborted ? `Stopped before the end: bring the same ${pick ? 'folders' : 'folder'} in again to carry on. Notes already here are skipped.` : ''
   ].filter(Boolean)
   // Filed into Pages: said in place of the Inbox's line.
-  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox, made.filter(page).length))
+  // None is marked not yet sorted: a note filed is kept, and a gem brought in is a note filed (19 Dec).
+  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox, 0))
   if (!quiet) importProgress(null)
   if (quiet) {
     if (!only) console.log(`imported ${made.length} new, ${updated} updated, ${already} already here, ${empty} empty, ${kept.length} left out, ${marked} marked private, ${pictures} pictures, ${attached} files, ${linked} links${kept.length ? ` [${kept.join(', ')}]` : ''}`)
@@ -5020,7 +5024,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     folder: filed.length ? importFolder(kindOfVault(root, made)) : null,
     made: made.length,
     inbox,
-    writing: made.filter(page).length,
+    writing: made.length - inbox,
     pictures,
     files: attached,
     links: linked,
@@ -7034,8 +7038,8 @@ app.whenReady().then(() => {
         changed()
         for (const win of BrowserWindow.getAllWindows()) win.webContents.send('imports:ready')
       }
-      const [type, id] = made.link.startsWith('nugget:') ? ['nugget', made.link.slice(7)] : ['capture', made.link]
-      sendHome(type, id)
+      // A gem brought in is a note too: its link is its id.
+      sendHome('capture', made.link)
     } catch (error) {
       inHome('haligtree:toast', { text: `${name} could not be opened: ${error instanceof Error ? error.message : String(error)}`, tone: 'error' })
     }

@@ -21,9 +21,18 @@ const pending = new Map<string, Pending>()
 type Undo = { table: 'captures' | 'nuggets'; id: string; before: string; after: string }
 const undos = new Map<string, Undo[]>()
 
-/** Where a link points: a note's id alone, or a gem's tier (`nugget:`, `question:`, `goal:`) and its id. */
-const partsOf = (link: string): { table: 'captures' | 'nuggets'; id: string } =>
-  link.includes(':') ? { table: 'nuggets', id: link.slice(link.indexOf(':') + 1) } : { table: 'captures', id: link }
+/**
+ * Where a link points: a note's id alone (a gem's and a question's too, since kept things, 19 Dec), or a goal's or a
+ * card's tier (`goal:`, `card:`) and its id. A window opened before the move may still say `nugget:<id>` or
+ * `question:<id>`: that gem or question is a note now, so the link lands on the note's row. (Phase 2: gone once every
+ * window writes a gem's link as its bare id.)
+ */
+const partsOf = (link: string): { table: 'captures' | 'nuggets'; id: string } => {
+  if (!link.includes(':')) return { table: 'captures', id: link }
+  const tier = link.slice(0, link.indexOf(':'))
+  const id = link.slice(link.indexOf(':') + 1)
+  return { table: tier === 'nugget' || tier === 'question' ? 'captures' : 'nuggets', id }
+}
 
 /** The name a note goes by now, '' when it is gone or in the Bin. */
 function nameNow(link: string): string {
@@ -34,7 +43,7 @@ function nameNow(link: string): string {
   return (row?.name ?? '').trim()
 }
 
-/** The way a link names a gem, a question or a goal: its tier and id. */
+/** The way a link names a thing: a note (a gem, a question) by its id alone, a goal or a card by its tier and id. */
 export const linkOf = (table: 'captures' | 'nuggets', id: string): string => {
   if (table === 'captures') return id
   const tier = (database().prepare('select tier from nuggets where id = ?').get(id) as { tier: string } | undefined)?.tier
@@ -138,8 +147,7 @@ function namesOf(link: string): string[] {
 function pointedAs(link: string): Record<string, string> {
   const { table, id } = partsOf(link)
   if (table === 'nuggets') {
-    const tier = link.slice(0, link.indexOf(':'))
-    return { id: link, key: '', kind: tier === 'nugget' ? 'idea' : tier }
+    return { id: link, key: '', kind: link.slice(0, link.indexOf(':')) }
   }
   const row = database().prepare('select kind, number from captures where id = ?').get(id) as { kind: string | null; number: number | null } | undefined
   return { id: link, key: row?.number ? `${NOTE_KEY}-${row.number}` : '', kind: (KINDS as readonly string[]).includes(row?.kind ?? '') ? row!.kind! : 'note' }

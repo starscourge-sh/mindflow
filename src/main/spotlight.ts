@@ -36,6 +36,7 @@ function load(): Native | null {
   return native
 }
 
+// Every note (a gem and a question are notes since kept things, 19 Dec), then the goals.
 const NOTES = `select 'capture' as type, id, label(title, body, named) as title, kind, words(id, body) as text, coalesce(edited_at, captured_at) as at from captures where status != 'discarded' and private = 0 and archived_at is null
   union all
   select tier, id, gem_name(title, body), kind, words(id, body), coalesce(updated_at, created_at) from nuggets where tier not in ('card', 'deck') and private = 0 and binned_at is null and archived_at is null`

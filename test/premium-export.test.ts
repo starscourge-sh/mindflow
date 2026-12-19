@@ -1,5 +1,6 @@
 // Run with: node --test test/premium-export.test.ts
-// The export is a folder of the book: folders, a gem linked both ways, a deck, a highlight, a readme.
+// The export is a folder of the book: folders, gems under Gems/<kind>/<their folders>/ saying so in their first lines
+// (kept things, 19 Dec) and linked both ways with the note they came from, a deck, a highlight, a readme.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,22 +13,31 @@ test('a book exports as folders, with gems, a deck, highlights and a readme', ()
   const db = new DatabaseSync(':memory:')
   db.exec(`
     create table note_groups (id text, list text, name text, parent_id text, folder integer);
-    create table captures (id text, title text, body text, kind text, status text, private integer, captured_at text, attribution text, medium text, fields text, folder_id text);
+    create table captures (id text, title text, body text, kind text, status text, private integer, captured_at text, attribution text, medium text, fields text, folder_id text, remembered_at text, origin_id text);
     create table nuggets (id text, tier text, title text, body text, prompt text, kind text, private integer, created_at text, attribution text, capture_id text, folder_id text, deck text, fields text, binned_at text, superseded_by text);
     create table pdf_highlights (id text, src text, page integer, quote text, note text, gem_id text);
   `)
   db.prepare('insert into note_groups values (?, ?, ?, ?, ?)').run('films', 'folders', 'Films', null, 1)
   db.prepare('insert into note_groups values (?, ?, ?, ?, ?)').run('seen', 'folders', 'Seen', 'films', 1)
-  db.prepare('insert into captures values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('cap', 'A loose note', 'Just the words. #inline', 'note', 'open', 0, '2026-11-01', null, null, '{"_tags":["ideas"]}', null)
+  const note = db.prepare('insert into captures values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  note.run('cap', 'A loose note', 'Just the words. #inline', 'note', 'open', 0, '2026-11-01', null, null, '{"_tags":["ideas"]}', null, null, null)
   // A note kept in Writing, in a folder: a page of Writing's in the export, whatever it began as.
-  db.prepare('insert into captures values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('page', 'On colour', 'See [[id:cap]] and ASSET/pic.png', 'note', 'filed', 0, '2026-11-02', null, null, null, 'seen')
-  db.prepare('insert into nuggets values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('gem', 'nugget', 'A kept line', 'The line itself.', null, 'quote', 0, '2026-11-03', null, 'cap', null, null, null, null, null)
+  note.run('page', 'On colour', 'See [[id:cap]] and ASSET/pic.png', 'note', 'filed', 0, '2026-11-02', null, null, null, 'seen', null, null)
+  // A line lifted out of the loose note, kept to remember: a passage. And a quote marked in a folder, and another of the same name.
+  note.run('gem', 'A kept line', 'The line itself.', 'passage', 'filed', 0, '2026-11-03', null, null, null, null, '2026-11-03', 'cap')
+  note.run('quote', 'Stay hungry', 'Stay hungry.', 'quote', 'filed', 0, '2026-11-05', 'Steve Jobs', null, null, 'seen', '2026-11-05', null)
+  note.run('quote2', 'Stay hungry', 'Stay hungry, again.', 'quote', 'filed', 0, '2026-11-06', null, null, null, 'seen', '2026-11-06', null)
   db.prepare('insert into nuggets values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('card', 'card', '', 'A small room.', 'What is a cell?', 'card', 0, '2026-11-04', null, null, null, 'biology', null, null, null)
   db.prepare('insert into pdf_highlights values (?, ?, ?, ?, ?, ?)').run('h1', 'books/colour.pdf', 12, 'Colour is a sensation.', 'Mine.', 'gem')
   const { files, preview } = layoutBook(db, render)
   const page = files.get('Writing/Films/Seen/On colour.md') ?? ''
   const note = files.get('Notes/A loose note.md') ?? ''
-  const gem = files.get('Gems/A kept line.md') ?? ''
+  const gem = files.get('Gems/Passages/A kept line.md') ?? ''
+  const quote = files.get('Gems/Quotes/Films/Seen/Stay hungry.md') ?? ''
+  // A gem's first lines say it is one, its kind and its folder, so bringing the export back puts it in its place, marked.
+  assert.match(quote, /^---\ngem: true\nkind: "quote"\nfolder: "Films\/Seen"\n/)
+  assert.ok(files.has('Gems/Quotes/Films/Seen/Stay hungry 2.md'), 'two gems of one name in one folder are two files')
+  assert.ok(![...files.keys()].some((path) => path.startsWith('Writing/') && path.includes('Stay hungry')), 'a gem is written once, under Gems')
   const deck = files.get('Decks/biology.md') ?? ''
   const library = [...files.keys()].find((path) => path.startsWith('Library/'))
   assert.match(page, /See \[\[A loose note\]\]/)
@@ -43,9 +53,9 @@ test('a book exports as folders, with gems, a deck, highlights and a readme', ()
   assert.match(deck, /> A small room\./)
   assert.match(files.get(library!) ?? '', /p\. 12/)
   assert.match(files.get(library!) ?? '', /Kept as \[\[A kept line\]\]/)
-  assert.match(files.get('README.md') ?? '', /1 pages, 1 gems, 1 notes, 1 decks, 1 sources/)
+  assert.match(files.get('README.md') ?? '', /1 pages, 3 gems, 1 notes, 1 decks, 1 sources/)
   assert.equal(preview.pages, 1)
-  assert.equal(preview.gems, 1)
+  assert.equal(preview.gems, 3)
   assert.equal(preview.decks, 1)
   assert.equal(preview.sample[0].path, 'README.md')
   db.close()

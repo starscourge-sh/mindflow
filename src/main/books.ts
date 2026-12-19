@@ -10,7 +10,9 @@ import { join } from 'path'
 import copyThread from './copy-worker?modulePath'
 import type { Checked } from './copy-worker'
 
-import { atomically, changed, database } from './captures'
+import { atomically, changed, database, noteTable } from './captures'
+import { deleteNoteForGood, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
+import { passagesFolder } from './kept-things'
 import { dayKey } from './dates'
 import { BOOK, SANDBOX, bookRoot, dataRoot, isBookId, readShelf, realRoot, relaunch, sandboxRoot, writeShelf } from './sandbox'
 import { cut } from './clip'
@@ -108,26 +110,40 @@ async function switchTo(id: BookId, carry: unknown, then?: unknown): Promise<boo
 // --- copying into another book --------------------------------------------------------------
 
 type Row = Record<string, unknown>
-type Parcel = { from: string; at: string; items: { table: 'captures' | 'nuggets'; row: Row; glosses: Row[] }[] }
+/**
+ * One thing written for another book: its row, its clues, and its review history. `carried`: it came along with a note
+ * asked for (a passage kept from it, a card made of it or of one of its passages), not asked for itself.
+ */
+type Item = { table: 'captures' | 'nuggets'; row: Row; glosses: Row[]; reviews?: Row[]; carried?: boolean }
+type Parcel = { from: string; at: string; items: Item[] }
 const ASSET = /haligtree:\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)/g
 
 /** Copies of these notes, written down for another book with their pictures and files. The count copied, and the parcel's file (for an Undo while the book has not taken it in). */
 async function copyInto(refs: unknown, id: BookId): Promise<number> {
   return (await parcelInto(refs, id))?.count ?? 0
 }
-async function parcelInto(refs: unknown, id: BookId): Promise<{ count: number; file: string } | null> {
+async function parcelInto(refs: unknown, id: BookId): Promise<{ count: number; file: string; items: Item[] } | null> {
   const folder = folderOf(id)
   // The sandbox never writes into your own books' folders, as it never restores into them.
   if (SANDBOX || !folder || id === here() || !Array.isArray(refs)) return null
   const db = database()
-  const items: Parcel['items'] = []
-  for (const ref of refs as { table?: unknown; id?: unknown }[]) {
-    const table = ref?.table === 'nuggets' ? 'nuggets' : 'captures'
-    const row = db.prepare(`select * from ${table} where id = ?`).get(String(ref?.id)) as Row | undefined
-    if (!row || items.some((one) => one.row.id === row.id)) continue
-    const glosses = table === 'nuggets' ? (db.prepare('select * from glosses where item_id = ? order by created_at').all(String(row.id)) as Row[]) : []
-    items.push({ table, row, glosses })
+  const items: Item[] = []
+  // Each thing with what belongs to it: a note's passages (`origin_id`, each still a gem, its mark on its own row) and
+  // the cards made of the note or of them (`capture_id`), each with its clues and its review history. The table is the
+  // one the id is in, whatever a window named: a gem is a note since kept things (19 Dec).
+  const add = (thing: string, carried: boolean): void => {
+    if (items.some((one) => one.row.id === thing)) return
+    const table = noteTable(thing)
+    if (!table) return
+    const row = db.prepare(`select * from ${table} where id = ?`).get(thing) as Row
+    const glosses = db.prepare('select * from glosses where item_id = ? order by created_at').all(thing) as Row[]
+    const reviews = db.prepare('select * from review_log where item_id = ? order by reviewed_at').all(thing) as Row[]
+    items.push({ table, row, glosses, reviews, ...(carried ? { carried } : {}) })
+    if (table !== 'captures') return
+    for (const card of db.prepare("select id from nuggets where capture_id = ? and tier = 'card' and binned_at is null").all(thing) as { id: string }[]) add(card.id, true)
+    for (const passage of db.prepare("select id from captures where origin_id = ? and kind = 'passage' and status != 'discarded'").all(thing) as { id: string }[]) add(passage.id, true)
   }
+  for (const ref of refs as { id?: unknown }[]) add(String(ref?.id), false)
   if (!items.length) return null
   // Pictures and files are named by their contents: one already there is the same file.
   const store = join(app.getPath('userData'), 'assets')
@@ -143,7 +159,7 @@ async function parcelInto(refs: unknown, id: BookId): Promise<{ count: number; f
   const file = join(folder, ARRIVING, `${Date.now()}-${randomUUID()}`)
   await writeFile(`${file}.part`, JSON.stringify(parcel))
   await rename(`${file}.part`, `${file}.json`)
-  return { count: items.length, file: `${file}.json` }
+  return { count: items.filter((one) => !one.carried).length, file: `${file}.json`, items }
 }
 
 type Node = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Node[]; marks?: unknown[] }
@@ -175,8 +191,8 @@ async function takeArrivals(): Promise<number> {
   if (!files.length) return 0
   const db = database()
   const columns = (table: string): Set<string> => new Set((db.prepare(`pragma table_info(${table})`).all() as { name: string }[]).map((one) => one.name))
-  const have = { captures: columns('captures'), nuggets: columns('nuggets'), glosses: columns('glosses') }
-  const put = (table: 'captures' | 'nuggets' | 'glosses', row: Row): void => {
+  const have = { captures: columns('captures'), nuggets: columns('nuggets'), glosses: columns('glosses'), review_log: columns('review_log') }
+  const put = (table: 'captures' | 'nuggets' | 'glosses' | 'review_log', row: Row): void => {
     const keys = Object.keys(row).filter((key) => have[table].has(key))
     db.prepare(`insert into ${table} (${keys.join(', ')}) values (${keys.map(() => '?').join(', ')})`).run(...(keys.map((key) => row[key]) as never[]))
   }
@@ -189,22 +205,28 @@ async function takeArrivals(): Promise<number> {
       continue
     }
     const ids = new Map(parcel.items.map((one) => [String(one.row.id), randomUUID()]))
+    // What came along points at what it came with: a passage at its note, a card at its note. One whose note stayed
+    // behind points at nothing.
+    const along = (id: unknown): string | null => (typeof id === 'string' ? ids.get(id) ?? null : null)
     atomically(() => {
-      for (const { table, row, glosses } of parcel.items) {
+      for (const { table, row, glosses, reviews, carried } of parcel.items) {
         const copy: Row = { ...row, id: ids.get(String(row.id)), body: relink(row.body, ids) }
         if (table === 'captures') {
           copy.number = (db.prepare('select coalesce(max(number), 0) + 1 as n from captures').get() as { n: number }).n
-          // What it was lifted from stayed behind.
-          copy.origin_id = null
-        } else copy.capture_id = null
+          copy.origin_id = along(copy.origin_id)
+        } else copy.capture_id = along(copy.capture_id)
         // Its folder and group were the other book's: one this book does not have is left, so a kept note lands at
-        // Writing's top (still kept) and a gem loose on Gems, never in a place nothing shows.
+        // Writing's top (still kept) and a gem loose on Gems, never in a place nothing shows. A passage goes into this
+        // book's own Passages folder (kept-things.ts `passagesFolder`).
         const here = (id: unknown): boolean => typeof id === 'string' && !!db.prepare('select 1 from note_groups where id = ?').get(id)
-        if ('folder_id' in copy && !here(copy.folder_id)) copy.folder_id = null
+        if (table === 'captures' && copy.kind === 'passage') copy.folder_id = passagesFolder(db)
+        else if ('folder_id' in copy && !here(copy.folder_id)) copy.folder_id = null
         if ('group_id' in copy && !here(copy.group_id)) (copy.group_id = null, copy.group_order = null)
+        if ('gem_group_id' in copy && !here(copy.gem_group_id)) (copy.gem_group_id = null, copy.gem_group_order = null)
         put(table, copy)
         for (const gloss of glosses ?? []) put('glosses', { ...gloss, id: randomUUID(), item_id: copy.id })
-        made++
+        for (const review of reviews ?? []) put('review_log', { ...review, item_id: copy.id })
+        if (!carried) made++
       }
     })
     await rm(join(dir, name), { force: true })
@@ -219,7 +241,8 @@ async function takeArrivals(): Promise<number> {
  * the book opens. Undo takes a move off the list (and its parcel back).
  */
 const MOVED = 'moved-out.json'
-type Moved = { parcel: string; book: string; refs: { table: 'captures' | 'nuggets'; id: string }[] }
+/** `carried`: came along with a note asked for (its passages and cards), put in the Bin here by the move itself. */
+type Moved = { parcel: string; book: string; refs: { table: 'captures' | 'nuggets'; id: string; carried?: boolean }[] }
 const movedOut = (): Moved[] => {
   try {
     const list = JSON.parse(readFileSync(join(dataRoot(), MOVED), 'utf8')) as unknown
@@ -243,9 +266,12 @@ async function settleMoves(): Promise<number> {
     for (const { table, id } of taken.flatMap((one) => one.refs)) {
       const binned = table === 'captures' ? db.prepare("select 1 from captures where id = ? and status = 'discarded'").get(id) : db.prepare('select 1 from nuggets where id = ? and binned_at is not null').get(id)
       if (!binned) continue
-      db.prepare('delete from glosses where item_id = ?').run(id)
-      db.prepare('delete from task_links where item_id = ?').run(id)
-      db.prepare(`delete from ${table} where id = ?`).run(id)
+      if (table === 'captures') deleteNoteForGood(db, id)
+      else {
+        db.prepare('delete from glosses where item_id = ?').run(id)
+        db.prepare('delete from task_links where item_id = ?').run(id)
+        db.prepare('delete from nuggets where id = ?').run(id)
+      }
       gone++
     }
   })
@@ -641,17 +667,33 @@ export function registerBooks(backupBase: () => string, onChange: () => void): v
   handle('copy', (refs: unknown, id: unknown) => copyInto(refs, String(id)))
   // Move to book ▸: the copy written for that book; its parcel's name, so an Undo can take it back before the book opens.
   // Kept on this book's list of moves, so its Bin lets them go only once that book has taken them in (settleMoves).
+  // What came along with the notes (their passages and cards) goes into this Bin here, as the notes do by the window's
+  // hand, so nothing of them stays in sight or in Review; Undo brings it back with them.
   handle('move', async (refs: unknown, id: unknown) => {
-    const file = (await parcelInto(refs, String(id)))?.file
-    if (!file) return null
-    const listed = (refs as { table?: unknown; id?: unknown }[]).map((ref) => ({ table: ref?.table === 'nuggets' ? 'nuggets' as const : 'captures' as const, id: String(ref?.id) }))
-    await keepMoved([...movedOut(), { parcel: file, book: String(id), refs: listed }])
-    return file
+    const made = await parcelInto(refs, String(id))
+    if (!made) return null
+    const db = database()
+    atomically(() => {
+      for (const one of made.items.filter((item) => item.carried)) {
+        if (one.table === 'captures') (noteBeforeBin(db, 'capture', String(one.row.id)), db.prepare("update captures set status = 'discarded' where id = ?").run(String(one.row.id)))
+        else itemIntoBin(db, String(one.row.id))
+      }
+    })
+    changed()
+    const listed = made.items.map((one) => ({ table: one.table, id: String(one.row.id), ...(one.carried ? { carried: true } : {}) }))
+    await keepMoved([...movedOut(), { parcel: made.file, book: String(id), refs: listed }])
+    return made.file
   })
   handle('unmove', async (id: unknown, file: unknown) => {
     const folder = folderOf(String(id))
     // Only a parcel still waiting in that book's own arriving folder: one it has taken in is its now.
     if (SANDBOX || !folder || typeof file !== 'string' || !file.startsWith(join(folder, ARRIVING) + '/')) return false
+    const move = movedOut().find((one) => one.parcel === file)
+    const db = database()
+    atomically(() => {
+      for (const one of move?.refs.filter((ref) => ref.carried) ?? []) putBackFromBin(db, one.table === 'captures' ? 'capture' : 'item', one.id)
+    })
+    changed()
     await keepMoved(movedOut().filter((one) => one.parcel !== file))
     return rm(file).then(() => true, () => false)
   })

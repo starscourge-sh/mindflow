@@ -141,7 +141,7 @@ export function registerSources(): void {
   const everything = (): (SourceItem & { private: number })[] => {
     const rows = [
       ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, attribution, medium, fields, private, captured_at as at, page_url as pageUrl, window_title as pageName from captures
-        where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and status != 'promoted' and id not in (select capture_id from nuggets where capture_id is not null) and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
+        where status != 'discarded' and archived_at is null and kind not in ('task', 'todo') and status != 'promoted' and (coalesce(trim(attribution), '') != '' or coalesce(trim(medium), '') != '')`).all(),
       ...db.prepare(`select case when tier = 'deck' then 'nugget' else tier end as type, id, kind, gem_name(title, body) as label, attribution, medium, fields, private, created_at as at, tier = 'deck' as deck,
         coalesce(nullif(page_url, ''), (select page_url from captures c where c.id = nuggets.capture_id)) as pageUrl,
         case when nullif(page_url, '') is not null then page_name else (select window_title from captures c where c.id = nuggets.capture_id and c.page_url is not null) end as pageName from nuggets
@@ -184,8 +184,7 @@ export function registerSources(): void {
     const key = personKey(work)
     if (!key) return null
     const rows = [
-      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title from captures where status not in ('discarded', 'promoted') and archived_at is null`).all(),
-      ...db.prepare("select tier as type, id, gem_name(title, body) as title from nuggets where tier = 'nugget' and binned_at is null and archived_at is null").all()
+      ...db.prepare(`select 'capture' as type, id, ${LABEL} as title from captures where status not in ('discarded', 'promoted') and archived_at is null`).all()
     ] as { type: string; id: string; title: string | null }[]
     const hit = rows.find((one) => personKey(withoutTags(one.title ?? '')) === key)
     return hit ? { type: hit.type, id: hit.id } : null
@@ -374,7 +373,7 @@ export function registerSources(): void {
   })
 
   // The margin of a page being written: each person it names with their page's
-  // line and bio and their own words, and word gems sharing a tag with it.
+  // line and bio and their own words, and terms marked to remember sharing a tag with it.
   // Never a private note or a #bit, and never the page itself.
   ipcMain.handle('haligtree:margin', (_event, id: unknown, names: unknown): Margin => {
     if (typeof id !== 'string' || !Array.isArray(names)) return { people: [], words: [] }
@@ -395,12 +394,12 @@ export function registerSources(): void {
     }
     // The page's own tags are read once, up front: a table in a FROM can't see a name joined beside it, so reading them
     // inside the join failed with "no such column: page.fields" and took the page's save down with it (the owner, 9 Dec).
-    const words = db.prepare(`with page as (select title, body, fields from nuggets where id = :id),
+    const words = db.prepare(`with page as (select title, body, fields from captures where id = :id),
         ours as (select value from page, json_each(note_tags(page.title, page.body)) union select value from page, json_each(kept_tags(page.fields)))
-      select n.id, gem_name(n.title, n.body) as label from nuggets n
-      where n.tier = 'nugget' and n.kind = 'word' and n.binned_at is null and n.archived_at is null and not n.private and n.id != :id
+      select n.id, label(n.title, n.body, n.named) as label from captures n
+      where n.remembered_at is not null and n.kind = 'word' and n.status != 'discarded' and n.archived_at is null and not n.private and n.id != :id
         and exists (select 1 from (select value from json_each(note_tags(n.title, n.body)) union select value from json_each(kept_tags(n.fields))) theirs where theirs.value in (select value from ours))
-      order by n.created_at desc limit 12`).all({ id }) as { id: string; label: string }[]
+      order by n.remembered_at desc limit 12`).all({ id }) as { id: string; label: string }[]
     return { people, words: words.filter((one) => shown({ ...one, private: 0 })).slice(0, 4) }
   })
 
@@ -522,10 +521,10 @@ export function registerSources(): void {
     renamed.set(token, { field, keys, puts, pages: pagesBefore, people: peopleBefore })
     for (const old of [...renamed.keys()].slice(0, -20)) renamed.delete(old)
     changed()
-    // Counted as the lists show them: a line kept as a gem is one note (its capture is not counted again), and a gem's cards are part of it.
+    // Counted as the lists show them: a gem is its note, counted once, and a note's cards are part of it.
     const counted = [...touched].filter((one) => {
       const [table, id] = [one.slice(0, one.indexOf(':')), one.slice(one.indexOf(':') + 1)]
-      return table === 'captures' ? !db.prepare('select 1 from nuggets where capture_id = ?').get(id) : table !== 'nuggets' || !db.prepare("select 1 from nuggets where id = ? and tier = 'card'").get(id)
+      return table !== 'nuggets' || !db.prepare("select 1 from nuggets where id = ? and tier = 'card'").get(id)
     })
     return { count: counted.length, token, name }
   })
@@ -570,9 +569,7 @@ export function registerSources(): void {
   // Every one, so the count said over them is true (it said "200" with 505 waiting); the page shows five at a time.
   ipcMain.handle('haligtree:sources:missing', () => [
     ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as label, captured_at as at from captures
-      where status != 'discarded' and archived_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by captured_at desc`).all(),
-    ...db.prepare(`select tier as type, id, kind, gem_name(title, body) as label, created_at as at from nuggets
-      where tier = 'nugget' and binned_at is null and archived_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by created_at desc`).all()
+      where status != 'discarded' and archived_at is null and kind = 'quote' and coalesce(trim(attribution), '') = '' and coalesce(trim(medium), '') = '' order by captured_at desc`).all()
   ] as { type: string; id: string; kind: string; label: string; at: string }[])
 
   // The source-centred map: each who and where as a dot, joined to every note from it,

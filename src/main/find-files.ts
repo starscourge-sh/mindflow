@@ -160,13 +160,13 @@ export function bookNamer(db: DatabaseSync): (src: string) => string {
 /**
  * Words highlighted in a PDF, an EPUB or a kept article, as ⌘K lists them (item 114: "xylophone harvest", highlighted
  * and saved, was "Nothing called that yet"): found by the words and the note on them, named by the book they are in
- * and the page, opened there with the mark shown. One that made a gem is found as that gem, so not twice.
+ * and the page, opened there with the mark shown. One kept as a passage is found as that passage, so not twice.
  */
 export function highlightsToFind(db: DatabaseSync): (Found<'highlight'> & { raw: string })[] {
   let rows: { id: string; src: string; page: number; quote: string; note: string | null; at: string }[]
   try {
     rows = db.prepare(`select id, src, page, quote, note, created_at as at from pdf_highlights
-      where gem_id is null or gem_id not in (select id from nuggets where binned_at is null)`).all() as typeof rows
+      where gem_id is null or gem_id not in (select id from captures where status != 'discarded')`).all() as typeof rows
   } catch {
     // A book from before highlights has no table of them yet.
     return []

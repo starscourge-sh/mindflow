@@ -38,7 +38,8 @@ const fieldsOf = (db: DatabaseSync, type: string, id: string): Record<string, un
 /** How many of the newest notes a search forgiving a slip reads through. */
 const NEAR_ROWS = 3000
 
-type Found = { type: string; id: string; number: number | null; kind: string; status: string; source: string; attribution: string | null; label: string; capturedAt: string }
+/** `remembered`: a note marked to remember (a gem, kept-things.ts); its `kind` says a passage or a question apart from a note. */
+type Found = { type: string; id: string; number: number | null; kind: string; status: string; source: string; attribution: string | null; label: string; capturedAt: string; remembered?: number }
 type Searchable = Found & { text: string; raw?: string; there?: string[] }
 /** `near`: for a row found by close spellings only, the words in it that stood in for those typed (near.ts). */
 /** `used`: how much ⌘K has seen it picked lately; `picked`: how much it was picked after these same words (picks.ts). */
@@ -65,12 +66,9 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   // as names after the place ("Cafe Riva with Sam, Ada"), never the list as it is stored, which showed in ⌘K's line.
   const EVENT_PEOPLE = "(select group_concat(value, ', ') from json_each(case when json_valid(people) then people else '[]' end))"
   const EVENT_WORDS = `(title || ' ' || coalesce(place, '') || coalesce(' with ' || ${EVENT_PEOPLE}, '') || ' ' || coalesce(notes, ''))`
-  // A gem's, Page's or question's words are its body, after its name as shown (gem_name), never a stored “Untitled”: a
-  // page made from “New” keeps that title, and ⌘K's line under “Everything together” read “Untitled Everything
-  // together” (13 Dec long run). A goal's page shows no
-  // body, so a goal is found by the "Why it matters" its page does show. A question shows its clues under its body, so
-  // it is found by their words too: a note made a question lives on as its first clue (the owner, 19 Dec).
-  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') when tier = 'question' then words(id, body) || ' ' || coalesce((select group_concat(g.body, ' ') from glosses g where g.item_id = nuggets.id), '') else words(id, body) end)"
+  // A goal's page shows no body, so a goal is found by the "Why it matters" its page does show. (Gems and questions are
+  // notes since kept things, 19 Dec: found by their words with every note, a question's clues being links in its body.)
+  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') else words(id, body) end)"
   // Everything search can find, newest first, each with its words in lower case: read once and
   // kept until the book changes, so a letter typed is a pass over memory, not over the book.
   let everything: { at: number; rows: Searchable[] } | null = null
@@ -82,17 +80,18 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     const rows = db.prepare(
       `select * from (
          select 'capture' as type, id, number, kind, status, source, attribution, ${LABEL} as label, captured_at as capturedAt,
-           (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) as text
+           (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) as text,
+           remembered_at is not null as remembered
            from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all
          select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, gem_name(title, body), created_at,
-           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
+           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')), 0 from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
          union all
-         select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')) from tasks where status != 'dropped'
+         select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')), 0 from tasks where status != 'dropped'
          union all
-         select 'event', id, null, 'event', 'open', '', null, title, created_at, ${EVENT_WORDS} from events where binned_at is null and series_id is null
+         select 'event', id, null, 'event', 'open', '', null, title, created_at, ${EVENT_WORDS}, 0 from events where binned_at is null and series_id is null
          union all
-         select 'day', day, null, 'day', 'open', '', null, day, day || 'T12:00:00.000Z', ${DAY_WORDS} from (${DAYS}) d
+         select 'day', day, null, 'day', 'open', '', null, day, day || 'T12:00:00.000Z', ${DAY_WORDS}, 0 from (${DAYS}) d
        ) order by capturedAt desc`
     ).all() as unknown as Searchable[]
     // A note whose words did not change keeps what was made of them last time (its lower case, its words one by
@@ -128,12 +127,6 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     const retired = asked ? RETIRED[asked] : undefined
     const kind = retired ? (retired.tag ? undefined : retired.kind) : asked
     const terms = [...words.filter((word) => !word.startsWith('kind:')), ...(retired?.tag ? [`#${retired.tag}`] : []), ...filters.map((one) => one.value).filter(Boolean)].map((word) => word.toLowerCase())
-    // A note saved as a gem shows once, as the gem, when the gem is found too.
-    const fromNote = db.prepare('select capture_id from nuggets where id = ? and capture_id is not null')
-    const once = <T extends { type: string; id: string }>(rows: T[]): T[] => {
-      const gems = new Set(rows.filter((one) => one.type === 'nugget').map((one) => (fromNote.get(one.id) as { capture_id: string } | undefined)?.capture_id))
-      return rows.filter((one) => one.type !== 'capture' || !gems.has(one.id))
-    }
     const rows = searchable(stamp).filter((one) => (!kind || one.kind === kind) && (!types || types.has(one.type)))
     // What ⌘K has seen picked (picks.ts): within each tier below, what was picked after these words first, then what
     // is picked most and most lately, then the newest. Never across tiers: a note named with the words stays over one
@@ -220,7 +213,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     const named = (one: Searchable): boolean => terms.every((term) => (one.label ?? '').toLowerCase().includes(term))
     const titled = lift(all.filter(named))
     const rest = lift(all.filter((one) => !named(one))).slice(0, 120).map((one) => shown(one))
-    const found = marked(once([
+    const found = marked(([
       ...titled.slice(0, 60).map((one) => shown(one)).map((one) => ({ ...one, match: 'name' as const })),
       ...rest.filter((one) => !one.picture).map((one) => ({ ...one, match: 'words' as const })),
       ...rest.filter((one) => one.picture).map((one) => ({ ...one, match: 'picture' as const }))
@@ -237,7 +230,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       return by ? [{ one, at, ...by }] : []
     })
     close.sort((a, b) => a.slips - b.slips || a.at - b.at)
-    return once(close.slice(0, 60).map(({ one, near }) => ({ ...shown(one, [...near, ...plain.filter((word) => one.text.includes(word))]), match: 'near' as const, near })))
+    return (close.slice(0, 60).map(({ one, near }) => ({ ...shown(one, [...near, ...plain.filter((word) => one.text.includes(word))]), match: 'near' as const, near })))
   }
 
   // What `@` offers: a title containing the text, or a handle starting with it,
@@ -251,7 +244,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       )
       .all(`%${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]
 
-  // What @ offers besides notes: gems, questions and goals by name.
+  // What @ offers besides notes: goals by name. (Gems and questions are notes, offered with them above.)
   const items = (query: unknown): Record<string, unknown>[] =>
     db.prepare("select id, tier, gem_name(title, body) as name, gem_name(title, body) as title, updated_at as updatedAt, goal_at as goalAt, closed_how as closedHow, aliases from nuggets where tier not in ('card', 'deck') and (name like ? escape '\\' or coalesce(aliases, '') like ? escape '\\') and superseded_by is null and archived_at is null order by updated_at desc limit 6")
       .all(`%${like(String(query))}%`, `%${like(String(query))}%`) as Record<string, unknown>[]

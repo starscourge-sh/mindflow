@@ -53,11 +53,14 @@ try {
       if (!matched && still) throw Object.assign(new Error(`the copy did not hold every row of the book (${short.slice(0, 3).map((name) => `${name}: ${held[name] ?? 0} of ${book[name]}`).join(', ')})`), { code: 'EBADCOPY' })
       checked = {
         at: Date.now(), ok: true, matched, tables: names.length, rows: Object.values(held).reduce((sum, n) => sum + n, 0),
-        // Every note is a capture: those kept in Writing are its pages, the rest (the Inbox, and those gone on as a
-        // gem or tasks) its notes, so the two never count one note twice.
+        // Every note is a capture: those kept in Writing are its pages, the rest (the Inbox, and those gone on as
+        // tasks) its notes, so the two never count one note twice. A gem is a note marked to remember; the copy made
+        // just before kept things moved a book's gems (19 Dec) still holds them as gems of their own.
         notes: one(copy, "select count(*) as n from captures where status not in ('discarded', 'filed')"),
         pages: one(copy, "select count(*) as n from captures where status = 'filed'"),
-        gems: one(copy, "select count(*) as n from nuggets where tier = 'nugget' and binned_at is null"),
+        gems: one(copy, copy.prepare("select 1 from pragma_table_info('captures') where name = 'remembered_at'").get()
+          ? "select count(*) as n from captures where remembered_at is not null and status != 'discarded'"
+          : "select count(*) as n from nuggets where tier = 'nugget' and binned_at is null"),
         cards: one(copy, "select count(*) as n from nuggets where tier = 'card' and binned_at is null")
       }
     } finally {

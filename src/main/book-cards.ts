@@ -229,7 +229,8 @@ function* studyParts(db: DatabaseSync) {
   const spans = months.map((start) => ({ from: sinceFresh(db, start.toISOString()), to: start.add(1, 'month').toISOString() }))
   const inSpan = (times: string[], at: number): number => times.filter((one) => one >= spans[at].from && one < spans[at].to).length
   const noteTimes = (db.prepare("select captured_at as at from captures where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(spans[0].from, spans[5].to) as { at: string }[]).map((row) => row.at)
-  const gemTimes = (db.prepare("select created_at as at from nuggets where binned_at is null and archived_at is null and superseded_by is null and tier != 'goal' and created_at >= ? and created_at < ?").all(spans[0].from, spans[5].to) as { at: string }[]).map((row) => row.at)
+  // A gem is a note marked to remember (kept things, 19 Dec), counted in the month it was marked.
+  const gemTimes = (db.prepare("select remembered_at as at from captures where status != 'discarded' and archived_at is null and remembered_at >= ? and remembered_at < ?").all(spans[0].from, spans[5].to) as { at: string }[]).map((row) => row.at)
   const keptIn = months.map((start, at) => ({ month: start.format('YYYY-MM'), notes: inSpan(noteTimes, at), gems: inSpan(gemTimes, at) }))
   // Reviews on an average day studied, as Anki's heatmap counts it (days off are in the share of days studied).
   const average = reviewedDays ? Math.round([...perDay].filter(([key]) => key >= local(day(1 - span))).reduce((sum, [, n]) => sum + n, 0) / reviewedDays) : 0

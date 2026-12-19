@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
-import { randomUUID } from 'crypto'
 
-import { changed, database, keptNote } from './captures'
+import { changed, database, keptNote, rememberedNote } from './captures'
+import { deleteNoteForGood } from './before-bin'
 import { caps, shaped } from './understand'
 import { kindOf, saidBy } from './import'
 import { cut } from './clip'
@@ -91,10 +91,12 @@ export function registerFolderGems(): void {
   /** The lines a folder's pages and notes hold, each with its note, and those highlighted, never one offered before or a gem already. */
   const candidates = (folder: string): { all: GemIdea[]; ruled: GemIdea[] } => {
     const seen = new Set((db.prepare('select line from folder_gem_seen where folder_id = ?').all(folder) as { line: string }[]).map((row) => row.line))
-    const gems = db.prepare("select title, passage from nuggets where tier in ('nugget', 'card') and binned_at is null").all() as { title: string | null; passage: string | null }[]
+    // A line kept already: a gem's name, a passage's words, or a card's question.
+    const gems = db.prepare(`select title, passage from captures where remembered_at is not null and status != 'discarded'
+      union all select prompt, null from nuggets where tier = 'card' and binned_at is null`).all() as { title: string | null; passage: string | null }[]
     for (const gem of gems) for (const said of [gem.title, gem.passage]) if (said) seen.add(keyOf(said))
     const notes = [
-      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and kind != 'quote'").all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
+      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and kind not in ('quote', 'passage')").all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
     ]
     const all: GemIdea[] = []
     const ruled: GemIdea[] = []
@@ -146,25 +148,27 @@ export function registerFolderGems(): void {
     db.prepare(`update note_groups set gems_offered = 1 where id = ? and list = '${LIST}'`).run(folder)
     return true
   })
-  // ↵: the line kept as a gem, in the folder, with the note it came from as its passage's source. ⌫: let go.
-  // Either way it is not offered again. Gives back the gem's id, for Undo.
+  // ↵: the line kept as a passage (a note marked to remember, in Passages), the note it came from as its source. ⌫:
+  // let go. Either way it is not offered again. Gives back the passage's id, for Undo.
   handle('folders:gem-idea', (folder: string, idea: GemIdea, keep: boolean) => {
     let gem: string | null = null
     if (keep) {
-      gem = randomUUID()
-      const from = idea.type === 'capture' ? (db.prepare('select attribution, medium from captures where id = ?').get(idea.id) as { attribution: string | null; medium: string | null } | undefined) : undefined
-      db.prepare("insert into nuggets (id, capture_id, kind, title, body, attribution, medium, passage, folder_id, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        // Someone's words keep who said them ("- Will Durant"), as the capture box reads a quote's tail.
-        .run(gem, idea.type === 'capture' ? idea.id : null, kindOf(idea.line) === 'quote' ? 'quote' : 'note', cut(idea.line, 160), JSON.stringify(idea.line), saidBy(idea.line).who || from?.attribution?.trim() || null, from?.medium?.trim() || (saidBy(idea.line).who ? null : idea.title), idea.line, folder, now(), now())
+      const from = db.prepare('select attribution, medium from captures where id = ?').get(idea.id) as { attribution: string | null; medium: string | null } | undefined
+      // Someone's words keep who said them ("- Will Durant"), as the capture box reads a quote's tail.
+      gem = rememberedNote({
+        title: cut(idea.line, 160), kind: kindOf(idea.line) === 'quote' ? 'quote' : 'note', body: idea.line,
+        attribution: saidBy(idea.line).who || from?.attribution?.trim() || null, medium: from?.medium?.trim() || (saidBy(idea.line).who ? null : idea.title),
+        passage: { from: idea.id, key: idea.line }
+      }).id
     }
     db.prepare('insert or replace into folder_gem_seen (folder_id, line, gem, at) values (?, ?, ?, ?)').run(folder, keyOf(idea.line), gem, now())
     changed()
     return gem
   })
-  // Undo of either: offered again, and the gem it made gone.
+  // Undo of either: offered again, and the passage it made gone.
   handle('folders:gem-idea-undo', (folder: string, line: string) => {
     const row = db.prepare('select gem from folder_gem_seen where folder_id = ? and line = ?').get(folder, keyOf(line)) as { gem: string | null } | undefined
-    if (row?.gem) db.prepare("delete from nuggets where id = ? and tier = 'nugget'").run(row.gem)
+    if (row?.gem) deleteNoteForGood(db, row.gem)
     db.prepare('delete from folder_gem_seen where folder_id = ? and line = ?').run(folder, keyOf(line))
     changed()
     return true
@@ -180,11 +184,14 @@ export function registerFolderGems(): void {
     changed()
     return id
   })
-  // A page's margin from its folder: the folder's gems, then the words highlighted in its notes, each with its note.
+  // A page's margin from its folder: the folder's gems (its notes marked to remember, and the passages kept from its
+  // notes), then the words highlighted in its notes, each with its note.
   handle('folders:quotes', (page: string) => {
     const folder = db.prepare(`select g.id, g.name from captures n join note_groups g on g.id = n.written_from and g.list = '${LIST}' where n.id = ?`).get(page) as { id: string; name: string } | undefined
     if (!folder) return null
-    const gems = (db.prepare("select 'nugget' as type, id, kind, coalesce(nullif(trim(title), ''), '') as label, medium, attribution as who from nuggets where folder_id = ? and tier = 'nugget' and binned_at is null and archived_at is null and superseded_by is null order by created_at desc limit 40").all(folder.id) as FolderQuote[])
+    const gems = (db.prepare(`select 'capture' as type, id, kind, label(title, body, named) as label, medium, attribution as who from captures
+      where remembered_at is not null and status != 'discarded' and archived_at is null and id != ?
+        and (folder_id = ? or origin_id in (select id from captures where folder_id = ?)) order by remembered_at desc limit 40`).all(page, folder.id, folder.id) as FolderQuote[])
     const notes = [
       ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[])
     ]

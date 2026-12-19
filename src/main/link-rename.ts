@@ -12,7 +12,7 @@
 type Doc = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Doc[]; [key: string]: unknown }
 
 export interface Renamed {
-  /** Every way a link names the note: `id` for a capture, `nugget:id` and the like for the rest. */
+  /** Every way a link names the note: `id` for a note (a gem and a question too), `goal:id` and the like for the rest. */
   ids: string[]
   from: string
   to: string
