@@ -48,7 +48,8 @@ test('a line says the same words on every list: Gems and Questions file into a f
 test('several already in Favorites, private and archived say the way back, with the count', () => {
   const on = { on: true, run }
   assert.deepEqual(labels(markLines(4, { pin: on, private: on, lock: on })), ['Remove 4 from Favorites', 'Make 4 not private', 'Unlock 4'])
-  assert.equal(whereLines(4, { archive: on })[0].hint, 'Back in sight')
+  assert.equal(whereLines(4, { archive: on })[0].label, 'Bring back 4')
+  assert.equal(whereLines(4, { archive: on })[0].hint, 'Back where it came from')
 })
 
 test('under "Make it" a line says only what it becomes, and a note’s copies leave where it is kept', () => {
