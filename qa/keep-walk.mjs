@@ -51,6 +51,15 @@ const cmdk = async (words, pick) => {
 const tab = async (chips, value) => { await h.locator(`[data-chips="${chips}"] [data-chip="${value}"]`).first().click(); await wait(1000) }
 const chipOn = (chips, value) => h.locator(`[data-chips="${chips}"] [data-chip="${value}"]`).first().getAttribute('aria-selected').then((one) => one === 'true').catch(() => false)
 const anyDialog = () => h.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((one) => one.getClientRects().length).map((one) => one.getAttribute('aria-label') ?? '?'))
+// Letting go of a carry, its frames watched (Long Animation Frames, as Chromium takes a frame apart): every frame over
+// 20 ms from the let-go until 800 ms after, each with the scripts that ran in it by function and file and the style and
+// layout after them, so a slow drop names what held it (the owner, 19 Dec: "dropping is slow and drops frames").
+const letGoWatched = async () => {
+  await h.evaluate(() => { window.__drop = { from: performance.now(), frames: [] }; try { const watch = new PerformanceObserver((list) => window.__drop?.frames.push(...list.getEntries().filter((one) => one.duration > 20 && one.startTime + one.duration >= window.__drop.from).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__drop.from), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))); watch.observe({ type: 'long-animation-frame' }); window.__drop.watch = watch } catch {} })
+  await h.mouse.up()
+  await wait(800)
+  return h.evaluate(() => { const drop = window.__drop; drop?.watch?.disconnect(); window.__drop = null; return drop?.frames ?? [] })
+}
 // A chapter fails alone: what it did not reach is said, and the walk goes on to the next.
 const chapter = async (name, run) => {
   try { await run() } catch (error) { check(`${name}: ran to the end`, false, `${error.message.split('\n')[0]} | ${await said().catch(() => '')}`) }
@@ -242,7 +251,8 @@ try {
       // Over the folder it is as wide as the folder's row, within 8px (the owner, 19 Dec: "the width of the item needs to
       // correspond to where its about to be dropped").
       check(`carry ${round}: over the folder the row in the hand is as wide as the folder's row`, Math.abs(over.w - folder.w) <= 8, JSON.stringify({ hand: over.w, folder: folder.w }))
-      await h.mouse.up()
+      const slow = await letGoWatched()
+      check(`carry ${round}: let go on the folder, no frame of the drop runs over 20 ms`, slow.length === 0, JSON.stringify(slow))
       const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
       check(`carry ${round}: let go on the folder, the row leaves the Inbox and the notice says where it went`, filed, await said())
       await wait(900)
@@ -482,8 +492,9 @@ try {
     // Back in, far from the Bin itself, and let go there: anywhere in the ring is the Bin.
     await go(spots[0][0], spots[0][1], 10, [o.x, o.y - o.r - 60])
     await wait(250)
-    await h.mouse.up()
-    await wait(1600)
+    const slow = await letGoWatched()
+    check('let go in the ring, no frame of the drop runs over 20 ms', slow.length === 0, JSON.stringify(slow))
+    await wait(800)
     const after = await h.evaluate((id) => {
       const toast = [...document.querySelectorAll('[data-toast]')].pop()
       const at = toast?.getBoundingClientRect()
