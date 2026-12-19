@@ -25,8 +25,18 @@ export async function writeNote(c, id, { name = '', body = null } = {}) {
   }
   if (body) {
     // The blocks as the app copies them: its own schema writes them out (the serializer getHTML makes and keeps).
-    const kinds = await h.evaluate(([sel, body]) => {
+    const kinds = await h.evaluate(async ([sel, body]) => {
       const editor = document.querySelector(sel).editor
+      // A picture copied from another note is the book's own file: an inline data: picture is one no note holds, and
+      // the editor rightly reads none from pasted words (Tiptap's image takes no data: source), so the every-kind note
+      // lost its picture.
+      const keep = async (node) => {
+        const inline = node.type === 'image' && /^data:([^;,]+);base64,(.*)$/.exec(String(node.attrs?.src ?? ''))
+        if (inline) node.attrs.src = await window.api.saveImage(inline[1], Uint8Array.from(atob(inline[2]), (ch) => ch.charCodeAt(0)))
+        for (const one of node.content ?? []) await keep(one)
+      }
+      body = structuredClone(body)
+      await keep(body)
       editor.getHTML()
       const doc = editor.schema.nodeFromJSON(body)
       // Nothing but empty lines: the new note already is that.

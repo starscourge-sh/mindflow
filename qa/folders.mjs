@@ -80,7 +80,7 @@ try {
     const rows = [...list.querySelectorAll('[data-side-row], [data-side-section]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
     const below = Math.max(box.top, ...rows.map((one) => one.bottom))
     // At least a row's gap of room: the list's own foot under its last row (12px, more at a larger app size).
-    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
+    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px; the list scrolled ${Math.round(list.scrollTop)} of ${Math.round(list.scrollHeight - list.clientHeight)} px, on ${[...document.querySelectorAll('[data-page]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-page')).join(', ')})` }
     const x = box.left + box.width / 2
     const y = below + (box.bottom - below) / 2
     const hit = document.elementFromPoint(x, y)
@@ -1412,8 +1412,11 @@ try {
   // Last, as they change how the sidebar is drawn: quick changes in the sidebar's menu (the owner, 16 Dec).
   await c.go('articles'); await wait(800)
   // To the foot of the list first, by the wheel: a long List has its empty room only there.
-  if (sideBox) {
-    await h.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2)
+  // The list where it stands now: measured at the start, its box was the sidebar of 1,300 steps ago, and the wheel
+  // turned over whatever lay there since.
+  const sideNow = await sideList.boundingBox().catch(() => null)
+  if (sideNow) {
+    await h.mouse.move(sideNow.x + sideNow.width / 2, sideNow.y + sideNow.height / 2)
     for (let i = 0; i < 40 && (await sideList.evaluate((one) => one.scrollTop + one.clientHeight < one.scrollHeight - 1)); i++) { await h.mouse.wheel(0, 600); await wait(120) }
     await wait(400)
   }
@@ -1424,7 +1427,7 @@ try {
     const rows = [...list.querySelectorAll('[data-side-row], [data-side-section]')].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
     const below = Math.max(box.top, ...rows.map((one) => one.bottom))
     // At least a row's gap of room: the list's own foot under its last row (12px, more at a larger app size).
-    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px)` }
+    if (box.bottom - below < 8) return { why: `no empty space under the rows (${Math.round(box.bottom - below)} px; the list scrolled ${Math.round(list.scrollTop)} of ${Math.round(list.scrollHeight - list.clientHeight)} px, on ${[...document.querySelectorAll('[data-page]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-page')).join(', ')})` }
     const x = box.left + box.width / 2
     const y = below + (box.bottom - below) / 2
     const hit = document.elementFromPoint(x, y)

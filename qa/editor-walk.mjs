@@ -130,6 +130,31 @@ try {
   }, sel)
   check('a bullet line is a line like any other: plain, bullet and plain lines all step down by the same height', steps.length === 4 && steps.every((one) => Math.abs(one - steps[0]) <= 1), JSON.stringify(steps))
 
+  // The owner, 16 Dec: "not sure how little space there is between lines of differeing fonts ... a little bit more
+  // differentiation as a default?". The second plain line, written in the person's hand: it stands a little apart from
+  // the print above it and the bullet under it, and a line with only one word in a hand does not.
+  const handGaps = async (words, whole) => {
+    await h.evaluate(([sel, words, whole]) => {
+      const editor = document.querySelector(sel).editor
+      editor.state.doc.descendants((node, pos) => {
+        if (!node.isTextblock || node.textContent !== words) return true
+        editor.chain().setTextSelection({ from: pos + 1, to: pos + (whole ? node.nodeSize - 1 : 6) }).setHand('hand').run()
+        return false
+      })
+    }, [sel, words, whole])
+    await wait(400)
+    return h.evaluate(([sel, words]) => {
+      const lines = [...document.querySelector(sel).querySelectorAll('p')].filter((p) => /^(plain|bullet) /.test(p.textContent))
+      const at = lines.findIndex((p) => p.textContent === words)
+      const box = (p) => p.getBoundingClientRect()
+      return { marked: lines[at].classList.contains('mf-hand-line'), above: Math.round(box(lines[at]).top - box(lines[at - 1]).bottom), below: Math.round(box(lines[at + 1]).top - box(lines[at]).bottom) }
+    }, [sel, words])
+  }
+  const someHand = await handGaps('plain two', false)
+  const allHand = await handGaps('plain two', true)
+  check('a line written wholly in a hand stands a little apart from the print above and below it (5 to 14px each side); one word in a hand moves nothing',
+    !someHand.marked && someHand.above <= 1 && someHand.below <= 1 && allHand.marked && allHand.above >= 5 && allHand.above <= 14 && allHand.below >= 5 && allHand.below <= 14, JSON.stringify({ someHand, allHand }))
+
   // The owner, 18 Dec, a recording: "why the inconsistent positioninig of the grip? why does it suddently move more
   // right, on the bullet item". The pointer goes down a note of a plain line, a bullet, a numbered item, a checklist
   // item and a plain line, resting on each: the grip stands in one column for all five, and held still on the bullet
@@ -155,31 +180,6 @@ try {
   const held = await h.evaluate(() => new Promise((done) => { const seen = new Set(); const t0 = performance.now(); const tick = () => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); if (g) seen.add(Math.round(g.getBoundingClientRect().left)); if (performance.now() - t0 < 1000) requestAnimationFrame(tick); else done([...seen]) }; requestAnimationFrame(tick) }))
   check('held still beside the bullet, the grip stays in one place', held.length === 1, JSON.stringify(held))
   await h.mouse.move(2, 2)
-
-  // The owner, 16 Dec: "not sure how little space there is between lines of differeing fonts ... a little bit more
-  // differentiation as a default?". The second plain line, written in the person's hand: it stands a little apart from
-  // the print above it and the bullet under it, and a line with only one word in a hand does not.
-  const handGaps = async (words, whole) => {
-    await h.evaluate(([sel, words, whole]) => {
-      const editor = document.querySelector(sel).editor
-      editor.state.doc.descendants((node, pos) => {
-        if (!node.isTextblock || node.textContent !== words) return true
-        editor.chain().setTextSelection({ from: pos + 1, to: pos + (whole ? node.nodeSize - 1 : 6) }).setHand('hand').run()
-        return false
-      })
-    }, [sel, words, whole])
-    await wait(400)
-    return h.evaluate(([sel, words]) => {
-      const lines = [...document.querySelector(sel).querySelectorAll('p')].filter((p) => /^(plain|bullet) /.test(p.textContent))
-      const at = lines.findIndex((p) => p.textContent === words)
-      const box = (p) => p.getBoundingClientRect()
-      return { marked: lines[at].classList.contains('mf-hand-line'), above: Math.round(box(lines[at]).top - box(lines[at - 1]).bottom), below: Math.round(box(lines[at + 1]).top - box(lines[at]).bottom) }
-    }, [sel, words])
-  }
-  const someHand = await handGaps('plain two', false)
-  const allHand = await handGaps('plain two', true)
-  check('a line written wholly in a hand stands a little apart from the print above and below it (5 to 14px each side); one word in a hand moves nothing',
-    !someHand.marked && someHand.above <= 1 && someHand.below <= 1 && allHand.marked && allHand.above >= 5 && allHand.above <= 14 && allHand.below >= 5 && allHand.below <= 14, JSON.stringify({ someHand, allHand }))
 
   // The owner, 13 Dec: "excessive line margin/padding" between a list, a divider and the heading after them. Typed: a
   // bullet, "/" Divider, "/" Heading 1. The room between each is about a line, never two or three.

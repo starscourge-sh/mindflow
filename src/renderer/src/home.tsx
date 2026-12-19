@@ -2112,7 +2112,10 @@ export function Home(): React.JSX.Element {
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
     const kept = type === 'nugget' ? keptGems[id] : type === 'capture' ? keptCaptures[id] : undefined
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
-    if (type === 'capture' && known.get(id)?.capture?.status === 'filed') return { id: 'articles', focus: id }
+    // Its standing read from the note itself as well as the lists: a note made a moment ago (Writing's "New note", a page
+    // sent from another window) is read before it opens, while the lists, and the lists this was made with when it was
+    // sent from another window, have not heard of it yet; it opened in the Inbox's list then, not in Writing.
+    if (type === 'capture' && (known.get(id)?.capture ?? peekRead<{ status?: string }>('capture', id))?.status === 'filed') return { id: 'articles', focus: id }
     const task = type === 'task' ? peekRead<Task>('task', id) : undefined
     const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
     return list ? { id: list, focus: id } : stepOf(type, id)
