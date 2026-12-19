@@ -675,8 +675,12 @@ try {
       const highs = got.reads.map((one) => one.above)
       const slid = Math.abs(highs.at(-1) - highs[0])
       const abovePace = (slid * STEEPEST) / ROOM_MS
+      // Judged over two reads: this read and the motion's own step run in either order in a frame, so one read can hold a
+      // whole motion frame's step in a 10 ms gap between reads. Today's strip, 94 px on the curve, stepped 12 px in 10 ms
+      // twice on out-m6 (19 Dec): one 17 ms frame at the curve's steepest (12.3 px), not a second thing moving. A real
+      // jump, the strip gone in one frame, is still 94 px in some 27 ms, far past this.
       for (let at = 1; at < highs.length; at++) {
-        const by = highs[at] - highs[at - 1], ms = got.reads[at].at - got.reads[at - 1].at
+        const from = Math.max(0, at - 2), by = highs[at] - highs[from], ms = got.reads[at].at - got.reads[from].at
         if (Math.abs(by) > 0.5 && Math.abs(by) > abovePace * ms * 1.25 + 1) jumps.push(`above: ${Math.round(Math.abs(by))}px in ${Math.round(ms)}ms`)
       }
       const dropped = steps.filter((one) => one.from >= from && one.from < to && one.ms > 50).map((one) => Math.round(one.ms))
