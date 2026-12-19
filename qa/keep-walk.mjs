@@ -220,7 +220,11 @@ try {
     // Long tasks over 50 ms, counted from here (the paper is laid once, then only folded and drawn).
     // Each with when it began, against the steps of the walk (`window.__at`), and the paper's own timings: a long one says
     // where it fell, not only that it did.
-    await h.evaluate(() => { window.__long = []; window.__at = { from: performance.now() }; try { new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from) })))).observe({ type: 'longtask' }) } catch {} })
+    await h.evaluate(() => { window.__long = []; window.__at = { from: performance.now() }; try { new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from) })))).observe({ type: 'longtask' }) } catch {}
+      // The frames that ran long, as Chromium takes them apart (Long Animation Frames): the scripts in each, by function and
+      // file, how long each ran, and the style and layout after them, so a slow pick-up names what held it.
+      window.__frames = []
+      try { new PerformanceObserver((list) => window.__frames.push(...list.getEntries().filter((one) => one.duration > 50).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__at.from), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))).observe({ type: 'long-animation-frame' }) } catch {} })
     const mark = (name) => h.evaluate((name) => (window.__at[name] = Math.round(performance.now() - window.__at.from)), name)
     const seen = () => h.evaluate(({ id }) => {
       const card = document.querySelectorAll('[data-split-card]')
@@ -289,7 +293,7 @@ try {
     const back = []
     for (let i = 1; i <= 8; i++) { await h.mouse.move(pick.bin.x, pick.bin.y - (200 * i) / 8); await wait(70); back.push((await seen()).fold) }
     check('backing away from the Bin the paper opens flat again, step by step', back.every((one, at) => at === 0 || one <= back[at - 1] + 0.001) && back[back.length - 1] === 0, JSON.stringify(back.map((one) => Math.round(one * 100) / 100)))
-    const long = await h.evaluate(() => ({ tasks: window.__long ?? [], steps: window.__at, paper: performance.getEntriesByType('measure').filter((one) => /^(paper|carry):/.test(one.name) && one.startTime >= window.__at.from).map((one) => `${one.name.trim()} ${Math.round(one.duration)}ms at ${Math.round(one.startTime - window.__at.from)}`) }))
+    const long = await h.evaluate(() => ({ tasks: window.__long ?? [], frames: window.__frames ?? [], steps: window.__at, paper: performance.getEntriesByType('measure').filter((one) => /^(paper|carry):/.test(one.name) && one.startTime >= window.__at.from).map((one) => `${one.name.trim()} ${Math.round(one.duration)}ms at ${Math.round(one.startTime - window.__at.from)}`) }))
     check('no long task over 50 ms while carrying toward the Bin and back', long.tasks.every((one) => one.ms <= 50), JSON.stringify(long))
     await go(pick.bin.x, pick.bin.y, 10, [pick.bin.x, pick.bin.y - 200])
     await wait(300)

@@ -1226,10 +1226,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // whoever has the carry (a list's own drag too: a page carried down the sidebar's own tree is the tree's until it
       // is on a place, and the Bin gave no sign it was near).
       if (!down.travelled) {
+        const started = performance.now()
         openWell()
         // Its picture for the paper it becomes near the Bin, taken while the row still stands whole in its list.
         const row = welled ? rowOfSource(down.source) : null
         if (row) askPaper(row)
+        // Timed, as the lift is: the first move's own share of a slow pick-up (keep-walk reads it).
+        performance.measure('carry: pick-up (the well, the picture asked)', { start: started })
         // Favorites says it takes it from the pick-up too, where its heading is there to say it: with no Favorites yet its
         // place opens a row of its own, which would move a sidebar's rows from under the hand, so that waits (`begin`).
         if (pinRefOf(down.source.carried, down.source.node) && !down.source.node.closest('[data-side-drop="pinned"]') && (!down.source.node.closest('aside') || document.querySelector('.mf-pin-head'))) document.documentElement.dataset.splitPin = ''

@@ -751,6 +751,9 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     landed()
   }
   const onDragStart = ({ active, activatorEvent }: DragStartEvent): void => {
+    const started = performance.now()
+    // Timed with the split's pick-up (split-drop.tsx): which of the two, or the render after them, holds a slow lift.
+    queueMicrotask(() => performance.measure('carry: list lift', { start: started }))
     const lift = carriedOf(String(active.id), activatorEvent)
     chime('lift')
     lifting()
