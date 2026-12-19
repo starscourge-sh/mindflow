@@ -70,6 +70,14 @@ export function layerOpen(also = ''): boolean {
 }
 
 /**
+ * Whether an Escape was pressed where words are written (a note, a field): there it is the writing's, to leave Vim's
+ * Insert or a field, never a notice's in a corner. The "100 captures kept" card took it first, so a Vim user's Escape
+ * never left Insert while the card stood (editor-abuse, 19 Dec).
+ */
+export const escapeIsWriting = (event: KeyboardEvent): boolean =>
+  event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))
+
+/**
  * Whether the caret is in a block that spends Escape itself (`data-takes-escape`,
  * such as a diagram's words, where Escape steps out below it): that Escape is
  * the block's, never the note's or the window's.

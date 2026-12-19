@@ -11,6 +11,7 @@ import { num, plural } from '../../../../main/dates'
 import { Orb, StopButton } from './orb'
 import { Rolling } from './ui'
 import { hoverNote } from './note-preview'
+import { escapeIsWriting } from '@/lib/menu-keys'
 
 type Progress = { done: number; total: number; what: 'notes' | 'opening' | 'pictures' | 'cards' | 'files'; stop?: boolean }
 
@@ -133,11 +134,12 @@ export function ImportDoneCard(): React.JSX.Element {
     importCardUp.now = !!done
     if (!done) window.dispatchEvent(new CustomEvent('haligtree:import-closed'))
   }, [done])
-  // Escape puts it away wherever the focus is: the page under it can take the focus back as the import ends.
+  // Escape puts it away wherever the focus is (the page under it can take the focus back as the import ends), except in
+  // words being written, where it is the writing's: to leave Vim's Insert or the field (lib/menu-keys.ts escapeIsWriting).
   useEffect(() => {
     if (!done) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || escapeIsWriting(event)) return
       event.preventDefault()
       event.stopPropagation()
       setDone(null)

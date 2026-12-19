@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useCornerDock, useLayerOpen } from '@/lib/layer-watch'
-import { layerOpen } from '@/lib/menu-keys'
+import { escapeIsWriting, layerOpen } from '@/lib/menu-keys'
 import { AnimatePresence, motion, useIsPresent, type Easing, type Variants } from 'motion/react'
 import { Volume2, VolumeX, X } from 'lucide-react'
 import { haligtree, type MomentKind } from '@/lib/haligtree'
@@ -360,13 +360,14 @@ function usePutAway(onDone: () => void): { done: React.RefObject<(hand?: boolean
     onDone()
   }
   // Escape puts it away first, before anything else hears the key. Not while
-  // search, a dialog or a menu is open over it: that Escape is theirs.
+  // search, a dialog or a menu is open over it: that Escape is theirs. Nor one pressed in words being written: that
+  // one leaves Vim's Insert or the field (escapeIsWriting); the card leaves on its own, or by its ×.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || leaving.current) return
       // A voice reading aloud is stopped first: its notice says “Esc stops it”, and it is what is heard. The next
       // Esc puts this away.
-      if (layerOpen() || readingNow()) return
+      if (layerOpen() || readingNow() || escapeIsWriting(event)) return
       event.preventDefault()
       event.stopImmediatePropagation()
       done.current(true)
