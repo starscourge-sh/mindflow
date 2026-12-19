@@ -603,10 +603,12 @@ try {
     await go(spots[0][0], spots[0][1], 10, [o.x, o.y - o.r - 60])
     await wait(250)
     // The Bin and its haze a third of a second after letting go, as the ball lands in it.
-    await h.evaluate(() => { window.__settle = null; addEventListener('pointerup', () => setTimeout(() => { const shown = (el) => { let o = el ? 1 : 0; for (let at = el; at && at !== document.documentElement; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return Math.round(o * 100) / 100 }; window.__settle = { haze: shown(document.querySelector('[data-orbit-haze]')), mark: shown(document.querySelector('[data-bin-mark]')) } }, 350), { once: true, capture: true }) })
+    await h.evaluate(() => { window.__settle = null; addEventListener('pointerup', () => { setTimeout(() => { const shown = (el) => { let o = el ? 1 : 0; for (let at = el; at && at !== document.documentElement; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return Math.round(o * 100) / 100 }; window.__settle = { haze: shown(document.querySelector('[data-orbit-haze]')), mark: shown(document.querySelector('[data-bin-mark]')) } }, 350); const from = performance.now(), own = (sel) => { const el = document.querySelector(sel); return el ? Math.round(Number(getComputedStyle(el).opacity) * 100) / 100 : null }; const trace = (window.__settleTrace = []); const look = () => { const t = Math.round(performance.now() - from), now = `mark ${own('[data-bin-mark]')} in ${own('[data-bin-mark]') === null ? '-' : Math.round(Number(getComputedStyle(document.querySelector('[data-bin-mark]').parentElement).opacity) * 100) / 100} haze ${own('[data-orbit-haze]')} orbit ${own('[data-bin-orbit]')}`; if (trace.at(-1)?.slice(trace.at(-1).indexOf(' ') + 1) !== now) trace.push(`${t} ${now}`); if (t < 900) requestAnimationFrame(look) }; look() }, { once: true, capture: true }) })
     const slow = await letGoWatched()
     check('let go in the ring, no frame of the drop runs over 20 ms', slow.length === 0, JSON.stringify(slow))
-    const settle = await h.evaluate(() => window.__settle)
+    // Frame by frame from the let-go: the Bin's own opacity (the hand's nearness), its layer's, the haze's and its layer's,
+    // so a Bin gone early says which of them went (the main line's run, 19 Dec: haze 0.72, Bin 0 a third of a second on).
+    const settle = await h.evaluate(() => window.__settle && { ...window.__settle, frames: window.__settleTrace })
     check('the Bin stays as the ball lands in it, its haze still there, and only then settles out (never gone at the drop)', !!settle && settle.haze >= 0.3 && settle.mark >= 0.5, JSON.stringify(settle))
     await wait(1200)
     const after = await h.evaluate((id) => {
