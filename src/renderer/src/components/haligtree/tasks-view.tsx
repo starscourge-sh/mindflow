@@ -1257,7 +1257,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Outside a project's own page, an archived project's tasks are put away with it: All's “Done” listed every old
   // project's finished tasks after Start fresh archived them (the owner, 18 Dec: "not going all the way").
   const away = useMemo(() => new Set(allProjects.filter((one) => one.archived).map((one) => one.id)), [allProjects])
-  const real = useMemo(() => (unloaded(every) ? every : every.filter((task) => (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))), [every, keep, project, away])
+  // A light subtask with no project of its own is its task's (light-subtask.ts), so it goes where its task's project goes:
+  // a ticked one under a task in an archived project stood alone in All's “Done”.
+  const real = useMemo(() => {
+    if (unloaded(every)) return every
+    const projectOf = new Map(every.map((task) => [task.id, task.projectId]))
+    const home = (task: Task): string | null | undefined => task.projectId ?? (task.light && task.stepOf ? projectOf.get(task.stepOf) : null)
+    return every.filter((task) => { const at = home(task); return (!keep || keep(task)) && (!!project || !at || !away.has(at)) })
+  }, [every, keep, project, away])
   const projectOwn = allProjects.find((one) => one.id === project)
   // Its sub-projects, said by its empty page ("1 sub-project above"), where its own list is empty.
   const projectSubs = project ? allProjects.filter((one) => one.parent === project && !one.archived).length : 0

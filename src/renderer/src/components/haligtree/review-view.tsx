@@ -222,6 +222,20 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     keepLeftOff({ day: dayKey(), round, queue: round ? queue : [], at, reviewed: [...reviewed], card: queue[at]?.id ?? null, said, again })
   }, [tag, queue, round, at, reviewed, said])
   const card = queue?.[at]
+  // Its misses as stored now, read as it comes to the front, so its Again knows at once whether it is slipping: the card
+  // was taken up with the misses it had then, and those graded since (another window, the Feed's quiz) went uncounted,
+  // so a fourth miss counted as a first and “This one keeps slipping” never opened (19 Dec).
+  const [, setRead] = useState(0)
+  useEffect(() => {
+    if (!card) return
+    const now = card
+    void haligtree.misses(now.id).then(({ lapses, reviewed }) => {
+      if (now.lapses === lapses && !!now.reviewed === reviewed) return
+      now.lapses = lapses
+      now.reviewed = reviewed ? 1 : 0
+      setRead((n) => n + 1)
+    })
+  }, [card, at])
   // A card in front: every read on the page is held (LiveHeld) until the session lets go of it, so a grade is one
   // small write, never a reload of every count and list behind the card. What the ending shows is read once, then.
   const held = !!card
@@ -239,7 +253,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // What the line over the card, the shelf under it and the ending are drawn from, read here too (each read is
   // kept, so they start on it): drawn before, "2 days in a row" came a beat late and pushed the card down.
   // Every card that can come up, by how sure you are of it: none at all, and an example card shows what Review does.
-  const counts = useLive(haligtree.buckets, null as Record<Round, number> | null, [], ['item'], undefined, held)
+  const counts = useLive(haligtree.buckets, null as Record<Round | 'paused', number> | null, [], ['item'], undefined, held)
   const speaking = useLive(haligtree.tagSpeak, {} as Record<string, string>, [], ['item'], undefined, held)
   // How strictly each tag's typed answers are checked, set on the tag's page.
   const tagStudy = useLive(haligtree.tagStudy, { sides: {}, timer: {}, place: {}, typed: {}, newPerDay: {}, retention: {} } as Awaited<ReturnType<typeof haligtree.tagStudy>>, [], ['item'], undefined, held)
@@ -249,7 +263,8 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   // Waited for only by what is drawn: a deck's or a round's card needs none of it (its line is the round's own), the
   // day's card its line over it, the ending all of it. A deep deck's first card never waits on the whole book's counts.
   const reading = card ? !round && (!counts || !days || unloaded(exams)) : unloaded(exams) || !counts || !days || unloaded(slipping_) || inboxLeft === null
-  const noCards = !!counts && !(counts.weak + counts.learning + counts.old + counts.fresh + counts.new)
+  // No card made at all: one paused out of Review is made (it waits on the Struggling shelf), so its day ends as any day.
+  const noCards = !!counts && !(counts.weak + counts.learning + counts.old + counts.fresh + counts.new + counts.paused)
   // The card you just missed, its source open to reread.
   const [source, setSource] = useState<Source | null>(null)
   // The source of the card just missed, there for R until the next grade.

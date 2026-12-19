@@ -51,7 +51,7 @@ import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, moveTier } from './gem-or-card'
 import { openLine } from './study'
 import { Orb } from './orb'
-import { AskKey, Empty, NoMatch, news, focusField, Grows, listEnd, pickStep, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
+import { AskKey, Empty, NewButton, NoMatch, news, focusField, Grows, listEnd, pickStep, showRow, Island, POP_ISLANDS, Page, Prop, Props, Remembered, refuse, quietly, sayNow, toast, useListKeys, typing, pin, Stepper, Typed, showTopTitle, askClearWho, namedByApp } from './ui'
 import { useNoteLocked } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -902,11 +902,10 @@ export function ItemsView({ tier, focus, folder: sideFolder, onFolder, onOpen, a
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the page's main action on the line, and its tools
         // (Sort, View as, Display) always behind the one ⋯, never moved onto the line or off it.
         main={questionsOnly && !chosen.length ? (
-          <Button variant="ghost" size="default" data-new-writing="question" onClick={newQuestion}>
-            <Plus className="size-3.5" />
+          <NewButton data-new-writing="question" className="@max-[36rem]/line:w-7 @max-[36rem]/line:px-0" onClick={newQuestion}>
             {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
             <span className="@max-[36rem]/line:sr-only">New question</span>
-          </Button>
+          </NewButton>
         ) : undefined}
         tools={chosen.length ? undefined : (
           <>

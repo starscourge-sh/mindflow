@@ -530,7 +530,13 @@ async function bring(editor: Editor, file: File): Promise<void> {
 
 let shelfOpen: (() => void) | null = null
 
-function openShelf(editor: Editor): void {
+/**
+ * Opened with what is on it, read first: opened empty and filled a beat later, the shelf's first frame had no stickers
+ * and its “Add a picture” jumped down as they came in (sandbox-works read it empty, 19 Dec).
+ */
+async function openShelf(editor: Editor): Promise<void> {
+  const kept = (await haligtree.settings()).stickerShelf ?? []
+  if (editor.isDestroyed) return
   shelfOpen?.()
   const view = editor.view
   const at = view.coordsAtPos(view.state.selection.from)
@@ -545,16 +551,15 @@ function openShelf(editor: Editor): void {
   }
   const closeIt = (): void => close(false)
   shelfOpen = closeIt
-  root.render(tipped(() => <Shelf editor={editor} at={{ left: at.left, top: at.bottom }} onClose={close} />))
+  root.render(tipped(() => <Shelf editor={editor} kept={kept} at={{ left: at.left, top: at.bottom }} onClose={close} />))
 }
 
 export { Cut as StickerCut }
 
-function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; top: number }; onClose: (back?: boolean) => void }): React.JSX.Element {
-  const [shelf, setShelf] = useState<string[] | null>(null)
+function Shelf({ editor, kept, at, onClose }: { editor: Editor; kept: string[]; at: { left: number; top: number }; onClose: (back?: boolean) => void }): React.JSX.Element {
+  const [shelf, setShelf] = useState<string[]>(kept)
   const [over, setOver] = useState(false)
   const card = useRef<HTMLDivElement>(null)
-  useEffect(() => void haligtree.settings().then((now) => setShelf(now.stickerShelf ?? [])), [])
   useEffect(() => {
     const away = (event: PointerEvent): void => {
       if (!card.current?.contains(event.target as Node) && !(event.target as Element).closest?.("[data-radix-popper-content-wrapper]")) onClose(false)
@@ -586,7 +591,7 @@ function Shelf({ editor, at, onClose }: { editor: Editor; at: { left: number; to
       onDrop={(event) => (event.preventDefault(), take([...event.dataTransfer.files].find((file) => file.type.startsWith("image/"))))}
       onPaste={(event) => take([...event.clipboardData.files].find((file) => file.type.startsWith("image/")))}
       className={`${FLOAT} hg-shelf fixed z-[60] flex flex-col gap-2 rounded-float p-2 ${over ? "hg-shelf-over" : ""}`} style={{ left, top, width }}>
-      {shelf && shelf.length > 0 && (
+      {shelf.length > 0 && (
         <Island title="Your stickers">
           <div className="grid grid-cols-4 gap-1 p-1.5">
             {shelf.map((src, n) => (
@@ -1126,7 +1131,7 @@ export const Stickers = Extension.create({
 
   addCommands() {
     return {
-      openStickerShelf: () => ({ editor }) => (openShelf(editor), true)
+      openStickerShelf: () => ({ editor }) => (void openShelf(editor), true)
     }
   },
 

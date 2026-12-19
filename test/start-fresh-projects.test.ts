@@ -24,6 +24,11 @@ test('Start fresh on a book with projects: every open task stays in its project,
   task.run('invoice', 'open', 'work', 'billing', null, null)
   task.run('call', 'open', 'work', null, '2026-12-01T00:00:00Z', null)
   task.run('call-step', 'open', 'work', null, null, 'call')
+  // Light subtasks with no project of their own, as subtasks typed on a task before it was filed keep: they are their
+  // task's, and stayed in no project, so the ticked one stood in All's “Done” after Start fresh (19 Dec).
+  task.run('club', 'open', 'work', null, null, null)
+  task.run('club-read', 'done', null, null, null, 'club')
+  task.run('club-ask', 'open', null, null, null, 'club')
   task.run('shipped', 'done', 'work', null, null, null)
   task.run('agent', 'open', 'agentic', null, null, null)
   task.run('milk', 'open', null, null, null, null)
@@ -36,6 +41,7 @@ test('Start fresh on a book with projects: every open task stays in its project,
   assert.deepEqual([where.invoice.p, where.invoice.g, where.invoice.h], ['work', 'billing', AT])
   assert.deepEqual([where.call.p, where.call.h], ['work', '2026-12-01T00:00:00Z'])
   assert.equal(where['call-step'].p, 'work')
+  assert.deepEqual([where['club-read'].p, where['club-ask'].p, where['club-ask'].h], ['work', 'work', null])
   assert.equal(where.shipped.p, 'work')
   assert.deepEqual([where.agent.p, where.agent.h], ['agentic', AT])
   // Only the loose ones, its light subtask with it, into one archived "From before".
@@ -44,11 +50,11 @@ test('Start fresh on a book with projects: every open task stays in its project,
   assert.equal(where.milk.h, AT)
   // No project deleted: every one archived, holding its own tasks, and "From before" made once.
   const projects = db.prepare("select name, archived_at as at, (select count(*) from tasks where project_id = note_groups.id) as n from note_groups order by name").all().map((one) => ({ ...one }))
-  assert.deepEqual(projects, [{ name: 'From before', at: AT, n: 3 }, { name: 'agentic-work', at: AT, n: 1 }, { name: 'work', at: AT, n: 4 }])
+  assert.deepEqual(projects, [{ name: 'From before', at: AT, n: 3 }, { name: 'agentic-work', at: AT, n: 1 }, { name: 'work', at: AT, n: 7 }])
   // Each held task's record says where it was, so bringing it back (start-fresh.ts broughtBack) puts it in the same place.
   assert.deepEqual(JSON.parse((db.prepare("select was from fresh_away where kind = 'task' and id = 'invoice'").get() as { was: string }).was), { project: 'work', group: 'billing', held: null })
-  // 4 open tasks, 1 loose done one and 3 projects (the 2 the person made and "From before", which is archived as made).
-  assert.equal(away, 4 + 1 + 2)
+  // 5 open tasks, 1 loose done one and 3 projects (the 2 the person made and "From before", which is archived as made).
+  assert.equal(away, 5 + 1 + 2)
   // Held again a minute later, as the owner did: the first record stands, so bringing a task back still finds its place.
   putTasksAway(db, '2026-12-18T00:39:00.000Z', before)
   assert.deepEqual(JSON.parse((db.prepare("select was from fresh_away where kind = 'task' and id = 'invoice'").get() as { was: string }).was), { project: 'work', group: 'billing', held: null })

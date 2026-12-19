@@ -59,7 +59,7 @@ import type { MomentSource } from './moment-source'
 import { keepPins, warmGiphy } from './giphy'
 import { YEAR, daysBetween, daysLeft, leftSaid } from './goal-days'
 import { hintedTimes } from './study-ai'
-import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
+import { LAPSES_OF, LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, textOf, wordsOf, type SavedWords } from './kept-words'
 import { PLACES, saveWords } from './saved-words'
@@ -3709,7 +3709,7 @@ export function registerHaligtree(): void {
     const many = need.length > 200
     const lapses = many ? new Map((db.prepare('select item_id as id, count(*) n from review_log where grade = 1 and first = 0 group by item_id').all() as { id: string; n: number }[]).map((row) => [row.id, row.n])) : null
     const last = many ? new Map((db.prepare('select item_id as id, grade, max(reviewed_at) from review_log group by item_id').all() as { id: string; grade: number }[]).map((row) => [row.id, row.grade])) : null
-    const lapsesOf = db.prepare('select count(*) n from review_log where item_id = ? and grade = 1 and first = 0')
+    const lapsesOf = db.prepare(LAPSES_OF)
     const lastOf = db.prepare('select grade from review_log where item_id = ? order by reviewed_at desc limit 1')
     for (const kept of need) {
       kept.lapses = lapses ? lapses.get(kept.id) ?? 0 : (lapsesOf.get(kept.id) as { n: number }).n
@@ -3881,6 +3881,12 @@ export function registerHaligtree(): void {
     const row = was ?? (db.prepare('select state, due_at, edited_since_review from nuggets where id = ?').get(id) as { state: string | null; due_at: string | null; edited_since_review: number } | undefined)
     lastGrade = row ? { id, state: row.state, due: row.due_at, edited: row.edited_since_review, log } : null
   }
+  // A card as it stands now, read as it comes to the front of Review: misses graded since Review took it up (in another
+  // window, the Feed's quiz) count, so its fourth miss opens “This one keeps slipping” at once (19 Dec).
+  handle('review:misses', (id: string) => ({
+    lapses: (db.prepare(LAPSES_OF).get(id) as { n: number }).n,
+    reviewed: !!(db.prepare('select state is not null as seen from nuggets where id = ?').get(id) as { seen: number } | undefined)?.seen
+  }))
   handle('review:ungrade', (id: string) => {
     const was = lastGrade
     if (!was || was.id !== id) return false
@@ -4219,7 +4225,7 @@ export function registerHaligtree(): void {
     const one = db.prepare(`${CARD_READ} and id = ?`)
     const knownOf = db.prepare('select count(*) n from (select grade, julianday(reviewed_at) - julianday(lag(reviewed_at) over (order by reviewed_at)) gap from review_log where item_id = ?) where grade > 1 and gap >= 15')
     const paceOf = db.prepare('select avg(min(ms, 60000)) ms, count(ms) n from review_log where item_id = ? and ms is not null')
-    const lapsesOf = db.prepare('select count(*) n from review_log where item_id = ? and grade = 1 and first = 0')
+    const lapsesOf = db.prepare(LAPSES_OF)
     let gone = false
     for (const id of ids) {
       const row = one.get(id) as CardRead | undefined
@@ -4452,11 +4458,14 @@ export function registerHaligtree(): void {
     return out
   }
   handle('review:buckets', () => {
-    const counts: Record<Bucket | 'starred', number> = { weak: 0, learning: 0, old: 0, fresh: 0, new: 0, starred: 0 }
+    // And the cards paused out of Review: made, so a book whose every card is paused is never shown Review's first-time
+    // example as if it had none (the paused card stood on the Struggling shelf under it, 19 Dec).
+    const counts: Record<Bucket | 'starred' | 'paused', number> = { weak: 0, learning: 0, old: 0, fresh: 0, new: 0, starred: 0, paused: 0 }
     for (const one of practice()) {
       counts[one.bucket]++
       if (one.row.starredAt) counts.starred++
     }
+    for (const kept of cardRows().values()) if (kept.row.suspended && !kept.row.archivedAt && !kept.superseded) counts.paused++
     return counts
   })
   type Practised = ReturnType<typeof practice>[number]

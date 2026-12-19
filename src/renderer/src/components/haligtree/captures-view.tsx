@@ -11,7 +11,7 @@ import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
 import { spring, still } from '@/lib/motion'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, CalendarDays, Plus, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
+import { Archive, CalendarDays, CheckCheck, CircleCheck, Copy, ListChecks, ListPlus, ListStart, ListTodo, Scale, Tag } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { motion } from 'motion/react'
 
@@ -53,7 +53,7 @@ import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { clip, quoted } from '../../../../main/clip'
 import { readable } from '../../../../main/page-address'
-import { Act, MenuRows, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, typing, pin, Stepper, showTopTitle, quietly, guarded, askClearWho } from './ui'
+import { Act, MenuRows, NewButton, Empty, NoMatch, focusField, Island, Page, Prop, Props, Remembered, Rolling, refuse, toast, useListKeys, typing, pin, Stepper, showTopTitle, quietly, guarded, askClearWho } from './ui'
 import { Term } from './term'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
@@ -240,10 +240,17 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // Everything keeps what is dealt with, so a row there stays, changed, and is not folded away by a key (lib/room.ts `leaveRows`).
   const keepSample = all.find((one) => keep(one))
   const keepsSaid = keepSample ? ['promoted', 'resolved', 'filed', 'discarded'].filter((status) => keep({ ...keepSample, status } as CaptureMeta)).join(' ') : ''
-  const kept: Row[] = [...all.filter(keep).filter(inView).filter((one) => (todoShows(one) || (madeShown && sources.became.has(one.id))) && !binnedWith(one)), ...(everything ? tasks.filter((one) => !one.light).filter(showsTask(taskState)).map(taskRow) : [])]
+  // Archived notes are only ever the Archive's, as useCaptureDisplay reads them: counted here, Writing after Start fresh
+  // held every note it had put away, drew none, and said “Nothing matches: the filters hide everything here” (19 Dec).
+  const kept: Row[] = [...all.filter(keep).filter((one) => !!one.archivedAt === archived).filter(inView).filter((one) => (todoShows(one) || (madeShown && sources.became.has(one.id))) && !binnedWith(one)), ...(everything ? tasks.filter((one) => !one.light).filter(showsTask(taskState)).map(taskRow) : [])]
   // Nothing of yours here yet: the page as it will look, with a few made-up notes.
   // Archived: whenever the list is empty, whatever has been archived before.
-  const examples = unloaded(all) || kept.length || (all.length && !archived) || (everything && (unloaded(tasks) || tasks.length)) ? [] : archived ? exampleArchived() : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
+  // Writing's top level is a page of its own notes: its example is the same notes, kept, while it has none of its own in
+  // sight (none yet, or all in the Archive after Start fresh), never a second look of empty page. Under its folders, none.
+  const writingTop = writingGroups?.folder === null
+  const awayHere = writingTop && all.some((one) => keep(one) && !!one.archivedAt)
+  const examples = unloaded(all) || kept.length || (writingTop ? folders > 0 : all.length && !archived) || (everything && (unloaded(tasks) || tasks.length)) ? []
+    : archived ? exampleArchived() : writingTop ? exampleInbox().map((one) => ({ ...one, status: 'filed' as const })) : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
   const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox', tiles)
   // Open, Done or Both: which tasks show, a pill of its own now the kind chips are gone.
@@ -780,11 +787,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {`${num(toSort.length)} to sort`}
           </Act>
         ) : newNote && !chosen.length ? (
-          <Button variant="ghost" size="default" data-new-writing="note" onClick={newNote}>
-            <Plus className="size-3.5" />
+          <NewButton data-new-writing="note" className="@max-[36rem]/line:w-7 @max-[36rem]/line:px-0" onClick={newNote}>
             {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
             <span className="@max-[36rem]/line:sr-only">New note</span>
-          </Button>
+          </NewButton>
         ) : undefined}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the tools always behind the one ⋯, never moved onto the line or off it.
         tools={chosen.length ? undefined : (
@@ -899,7 +905,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
             onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className={spread ? 'list-edge my-3' : 'list-edge my-2'} /></div>
         ) : unloaded(all) ? null : examples.length ? (
-          <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
+          <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : writingTop ? `press “New note” above and write. It stays here, or in a folder you make for it.${awayHere ? ' Yours are in the Archive, nothing lost: bring any back from there.' : ''}` : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} className="list-edge my-2" />
           </Example>
         ) : everything && (unloaded(tasks) || !shown.length) && !query.trim() ? (unloaded(tasks) ? null : (() => {

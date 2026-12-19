@@ -160,19 +160,23 @@ try {
   check('Keep keeps it: one fewer to sort', (await unsortedIn()) === 48 && (await h.getAttribute('[data-sort-bar]', 'data-sort-bar')) === '48')
   const wrote = (await Promise.all((await importedIds()).map((id) => v('imports:body', 'captures', id)))).some((one) => /written while sorting/.test(one ?? ''))
   check('what was written in it while sorting is saved', wrote)
+  // A tag goes into the note's Properties and its words are left as they are (the owner, 18 Dec; main pass:tag), so it
+  // is read there, as the Tags row shows it: this read the words for a written #tag, and failed once tags stopped going in.
+  const keptTags = (one) => { try { return (typeof one.fields === 'string' ? JSON.parse(one.fields) : one.fields)?._tags ?? [] } catch { return [] } }
+  const taggedWith = async (tag) => (await articles()).filter((one) => FROM_NOTES.test(one.title) && keptTags(one).includes(tag))
   const pick = await h.getAttribute('[data-sort-tag-pick]', 'data-sort-tag-pick')
   await h.click('[data-sort-tag-pick]')
   await h.waitForTimeout(800)
-  const chipBodies = await Promise.all((await importedIds()).map((id) => v('imports:body', 'captures', id)))
-  check('a tag chip tags it, which sorts it', (await unsortedIn()) === 47 && chipBodies.some((one) => new RegExp(`#${pick}`).test(one ?? '')), pick)
+  const chipTagged = await taggedWith(pick)
+  check('a tag chip tags it, which sorts it', (await unsortedIn()) === 47 && chipTagged.length >= 1 && chipTagged.every((one) => !one.unsorted), `${pick}: ${chipTagged.length} tagged`)
   await h.click('[data-sort-tag-button]')
   await h.waitForSelector('[data-sort-tag] input', { timeout: 3000 })
   await h.keyboard.type('travel')
   await h.keyboard.press('Space')
   await h.waitForTimeout(800)
-  const tagged = (await articles()).filter((one) => FROM_NOTES.test(one.title) && !one.unsorted)
-  const tagBody = await Promise.all(tagged.map((one) => v('imports:body', 'captures', one.id)))
-  check('+ and a typed tag tags it, which sorts it', (await unsortedIn()) === 46 && tagBody.some((one) => /#travel/.test(one ?? '')), `${await unsortedIn()} left; ${tagBody.map((one) => (one ?? '').slice(-90)).join(' | ')}`)
+  const travel = await taggedWith('travel')
+  const travelWords = travel.length ? await v('imports:body', 'captures', travel[0].id) : ''
+  check('+ and a typed tag tags it, which sorts it, its words left as they were', (await unsortedIn()) === 46 && travel.length >= 1 && travel.every((one) => !one.unsorted) && !/#travel/.test(travelWords ?? ''), `${await unsortedIn()} left; ${travel.length} tagged #travel`)
   await h.click('[data-sort-bin]')
   await h.waitForTimeout(900)
   const binned = (await importedIds()).length

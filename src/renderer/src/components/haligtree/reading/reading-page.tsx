@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
-import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { useHere } from '@/lib/split'
@@ -9,7 +7,7 @@ import { useOpened } from '@/lib/nav'
 import { menuOpen } from '@/lib/menu-keys'
 import { addDropped, addFromPicker } from '@/lib/media-files'
 import { takeShownBook } from '@/lib/reading-shelf'
-import { Page, typing } from '../ui'
+import { NewButton, Page, typing } from '../ui'
 import { FinderDrop } from '../carry'
 import { ListSearch } from '../note-list'
 import { Orb } from '../orb'
@@ -142,7 +140,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
     <FinderDrop words="Drop to add to Books" onDrop={dropped}>
     <Page title="Books" dock waiting={!loaded} count={books.length || undefined} unit={['book', 'books']}
       search={books.length > 0 && <ListSearch fold="always" value={query} placeholder="Find by title or author" onChange={setQuery} onDone={() => undefined} />}
-      main={<Button size="sm" className="h-7 cursor-pointer px-3" data-reading-add onClick={() => (chime('open'), void addFromPicker())}><Plus className="size-3.5" />Add</Button>}>
+      main={<NewButton data-reading-add onClick={() => (chime('open'), void addFromPicker())}>Add</NewButton>}>
       <BookMenuContext.Provider value={menu}>
       <div ref={frame} className="reading-frame">
       {/* The panel floats at the room's right edge, over the page's free room beside its column: opening, swapping or

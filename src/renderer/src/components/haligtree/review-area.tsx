@@ -123,7 +123,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
   // empty Review it was the page's one filled button, over "Your first cards", and led nowhere (13 Dec frames).
   // Not read again while you study (Study now, or a deck): every grade is a write, and this counts every card in the book.
   const rounds = useLive(haligtree.buckets, null, [], ['item'], undefined, tab === 'today' || studying !== null)
-  const anyCard = !rounds || Object.entries(rounds).some(([round, n]) => round !== 'starred' && n > 0)
+  const anyCard = !rounds || Object.entries(rounds).some(([round, n]) => round !== 'starred' && round !== 'paused' && n > 0)
   const studyNow = anyCard && (
     <>
     <MenuRows><FoldItem icon={GraduationCap} label="Study now" on={tab === 'today'} onSelect={() => go('today')} /></MenuRows>

@@ -72,16 +72,10 @@ export function putTasksAway(db: DatabaseSync, at: string, before: string | null
     db.prepare("insert or replace into note_order (list, id, position) values ('projects', ?, ?)").run('g:' + project, (end.at ?? -1) + 1)
   }
   let away = 0
-  // A loose task's light subtasks go with it, read before any task moves: one in no project of its own stays its task's.
-  const lightsOf = db.prepare(`select id from tasks where tasks.step_of = ? and ${LIGHT}`)
-  const lights = new Map(loose.map((one) => [one.id, (lightsOf.all(one.id) as { id: string }[]).map((kid) => kid.id)]))
   for (const one of open) {
     record.run('task', one.id, JSON.stringify({ project: one.project, group: one.group, held: one.held }), at)
     if (one.project) db.prepare('update tasks set held_at = coalesce(held_at, ?) where id = ?').run(at, one.id)
-    else {
-      db.prepare('update tasks set project_id = ?, task_group = null, held_at = coalesce(held_at, ?) where id = ?').run(project, at, one.id)
-      for (const kid of lights.get(one.id) ?? []) db.prepare('update tasks set project_id = ?, task_group = null where id = ?').run(project, kid)
-    }
+    else db.prepare('update tasks set project_id = ?, task_group = null, held_at = coalesce(held_at, ?) where id = ?').run(project, at, one.id)
     away++
   }
   for (const id of doneLoose) {
@@ -89,6 +83,12 @@ export function putTasksAway(db: DatabaseSync, at: string, before: string | null
     db.prepare('update tasks set project_id = ? where id = ?').run(project, id)
     away++
   }
+  // Every task's light subtasks go with it, open or done, into the project it now stands in. A light subtask may keep no
+  // project of its own (light-subtask.ts: it is its task's); left so, those of a task in a project (the example book's
+  // “Get ready for the Frankenstein book club”, in Book club) stayed in no project when it was archived, so All's
+  // “Done 2” listed the two ticked ones after Start fresh (19 Dec). Their group goes too: they sit under their task.
+  db.prepare(`update tasks set project_id = (select p.project_id from tasks p where p.id = tasks.step_of), task_group = null
+    where project_id is null and ${LIGHT} and (select p.project_id from tasks p where p.id = tasks.step_of) is not null`).run()
   // Every project, its tasks in it: archived where it stands, under Projects' “Archived”; nothing is deleted. A task
   // brought back brings its project back with it (start-fresh.ts broughtBack).
   for (const one of db.prepare("select id from note_groups where list = 'projects' and archived_at is null").all() as { id: string }[]) {
