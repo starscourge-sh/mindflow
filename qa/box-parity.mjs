@@ -138,6 +138,20 @@ try {
     .map((one) => one.querySelector('[data-title]')?.textContent?.trim() ?? '').slice(0, 3))
   check('…and it is first under Tasks › New, the newest on top', /^call the plumber/i.test(newest[0] ?? ''), JSON.stringify(newest))
 
+  // 3b2. A line that asks something (the owner, 19 Dec: "its just seeing a note on quick capture then also seeing save as
+  // question is cognitive overload"): the box says its kind once, on its kind chip, “Question”, as it says Quote or
+  // Term; no other line offers to keep it as a question. Sent, it is a question.
+  await typed('Why do cities grow?')
+  const asking = await page.evaluate(() => ({
+    chip: document.querySelector('[data-kind-chip]')?.textContent?.trim() ?? '',
+    lines: [...document.querySelectorAll('[data-will-do], [data-box-offers]')].map((one) => one.textContent?.replace(/\s+/g, ' ').trim() ?? '').filter((one) => /question/i.test(one))
+  }))
+  check('a line that asks: the kind chip reads “Question”, and no other line offers to keep it as one', asking.chip === 'Question' && !asking.lines.length, JSON.stringify(asking))
+  await shot('question-chip')
+  await page.keyboard.press('Meta+Enter')
+  const asked = await h.waitForFunction(() => window.api.captures.list().then((all) => all.some((one) => one.kind === 'question' && /^Why do cities grow\?/.test((one.label ?? '').trim()))), null, { timeout: 8000 }).then(() => true, () => false)
+  check('…and sent, it is kept as a question', asked)
+
   // 3c. A private to-do stays private as a task (the owner's rule, 19 Dec: a private note never becomes a public task).
   // Typed in the box, made private from its Options menu (“Private”), sent: under Tasks › New its name is blurred as a
   // private note's is in a list, until pointed at.

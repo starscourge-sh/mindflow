@@ -23,9 +23,9 @@ const COMMON = new Set('this that with from have what when where which will woul
 const stems = (text: string): Set<string> =>
   new Set((text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((word) => !COMMON.has(word)).map((word) => word.slice(0, 4)))
 
-type Offer = { kind: 'question'; one: PinnedQuestion; shared: number } | { kind: 'goal'; one: Item; shared: number } | { kind: 'ask'; one: { id: string; title: string }; shared: number } | { kind: 'tag'; one: { id: string; title: string }; tags: string[]; shared: number } | { kind: 'said'; one: { id: string; title: string }; who: string; site: string; title?: string; shared: number }
+type Offer = { kind: 'question'; one: PinnedQuestion; shared: number } | { kind: 'goal'; one: Item; shared: number } | { kind: 'tag'; one: { id: string; title: string }; tags: string[]; shared: number } | { kind: 'said'; one: { id: string; title: string }; who: string; site: string; title?: string; shared: number }
 
-/** The first line that ends in "?", not a clue line ("+name: …"): what "Keep as a question" would keep. */
+/** The first line that ends in "?", not a clue line ("+name: …"): the question a note of the kind Question asks (App.tsx). */
 export const askedLine = (words: string): string | null =>
   words.split('\n').map((line) => line.trim()).find((line) => line.length > 1 && line.endsWith('?') && !line.startsWith('+')) ?? null
 
@@ -38,10 +38,11 @@ const short = (text: string, n = 40): string => clip(text, n) || 'New note'
  * goal only when three in four are, so a note is not asked about every goal
  * you have; nothing it already links to, and nothing under a long piece. Tab or a
  * click adds it. The rest wait in the gear menu (`onHidden` says how many,
- * `all` shows them all as chips). With none of those, a line ending in "?"
- * is offered as a question of its own: "Keep as a question", on the same key.
+ * `all` shows them all as chips). A line that asks something is never offered here as a question of its own: the
+ * box's kind chip reads “Question” (App.tsx), the one place a note's kind is said (the owner, 19 Dec: "its just seeing
+ * a note on quick capture then also seeing save as question is cognitive overload").
  */
-export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, onTag, author, onSaid, quietAsk = false }: { /** A quote's author as the page in front states it (App.tsx pageSaid), and its site: offered first. */ author?: { who: string; site: string; title?: string } | null; onSaid?: () => void; words: string; /** Put these tags on the words (the tags the notes most like them carry, from your own). */ onTag?: (tags: string[]) => void; /** Said on the line of what it will be (WillDo's "or a question"): Tab still takes it, nothing shown here. */ quietAsk?: boolean; /** The note as saved (JSON): what it links to already. */ linked?: string; all: boolean; onHidden: (count: number) => void; onClue: (question: PinnedQuestion) => void; onLog: (goal: Item) => void; /** Keep the box's words as a new question, this line its name. */ onAsk: (line: string) => void }): React.JSX.Element | null {
+export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onTag, author, onSaid }: { /** A quote's author as the page in front states it (App.tsx pageSaid), and its site: offered first. */ author?: { who: string; site: string; title?: string } | null; onSaid?: () => void; words: string; /** Put these tags on the words (the tags the notes most like them carry, from your own). */ onTag?: (tags: string[]) => void; /** The note as saved (JSON): what it links to already. */ linked?: string; all: boolean; onHidden: (count: number) => void; onClue: (question: PinnedQuestion) => void; onLog: (goal: Item) => void}): React.JSX.Element | null {
   const settings = useLive(haligtree.settings, null as Settings | null)
   const pinned = useLive(haligtree.pinnedQuestions, [] as PinnedQuestion[])
   const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
@@ -76,17 +77,14 @@ export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, 
   }, [words, all, long]) // eslint-disable-line react-hooks/exhaustive-deps
   const tagged = near.length ? `tag:${near.join(' ')}` : ''
   const tagOffer: Offer | undefined = tagged && !taken.includes(tagged) ? { kind: 'tag', one: { id: tagged, title: near.map((tag) => `#${tag}`).join(' ') }, tags: near, shared: 0 } : undefined
-  // Nothing it is about yet, and a line asks something: it can be a question of its own.
-  const asked = askedLine(words)
   const saidOffer: Offer | undefined = author?.who && onSaid ? { kind: 'said', one: { id: `said:${author.who}`, title: author.who }, who: author.who, site: author.site, title: author.title, shared: 0 } : undefined
-  const best: Offer | undefined = saidOffer ?? matched ?? tagOffer ?? (all || long || !asked || taken.includes(`ask:${asked}`) ? undefined : { kind: 'ask', one: { id: `ask:${asked}`, title: asked }, shared: 0 })
+  const best: Offer | undefined = saidOffer ?? matched ?? tagOffer
   useEffect(() => onHidden(hidden), [hidden]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onHidden(0), []) // eslint-disable-line react-hooks/exhaustive-deps
   const take = (): void => {
     if (!best) return
     setTaken((was) => [...was, best.one.id])
     if (best.kind === 'question') onClue(best.one)
-    else if (best.kind === 'ask') onAsk(best.one.title)
     else if (best.kind === 'tag') onTag?.(best.tags)
     else if (best.kind === 'said') onSaid?.()
     else onLog(best.one)
@@ -122,8 +120,8 @@ export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, 
   }
   return (
     <AnimatePresence initial={false}>
-      {best && !(quietAsk && best.kind === 'ask') && (
-        <motion.div key={best.kind === 'ask' ? 'ask' : best.one.id} data-chrome data-box-offers data-offer={best.kind}
+      {best && (
+        <motion.div key={best.one.id} data-chrome data-box-offers data-offer={best.kind}
           initial={{ opacity: 0, transform: shift('translateY(3px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}
           className="flex min-w-0 items-center gap-1.5 px-[4.75rem] pb-1 text-xs text-muted-foreground">
           {best.kind === 'said' ? (
@@ -145,17 +143,6 @@ export function BoxOffers({ words, linked, all, onHidden, onClue, onLog, onAsk, 
               <Tip label="Your notes most like this one carry it">
                 <button type="button" data-box-tag onClick={take} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground">
                   Add <Kbd>⇥</Kbd>
-                </button>
-              </Tip>
-            </>
-          ) : best.kind === 'ask' ? (
-            <>
-              <Orbit className="size-3.5 shrink-0" />
-              <span className="min-w-0 truncate text-(--mf-muted-strong)">{quoted(short(best.one.title, 48), 80)}</span>
-              <span aria-hidden className="shrink-0">·</span>
-              <Tip label="A question of its own in Writing: it collects dated clues until you know the answer">
-                <button type="button" onClick={take} className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground">
-                  Keep as a question <Kbd>⇥</Kbd>
                 </button>
               </Tip>
             </>

@@ -5,7 +5,7 @@ import { clock, dayjs, plural, whenInLine } from '../../../../main/dates'
 
 import type { BoxPlan, BoxToken } from '@/lib/box-tokens'
 import { NameChips } from '@/lib/task-people'
-import { Kbd, Tip } from './ui'
+import { Tip } from './ui'
 import { loud } from '@/lib/loud'
 import { quoted } from '../../../../main/clip'
 
@@ -40,17 +40,13 @@ const inLine = (effect: string): string => effect.replace(/^[A-Z](?![A-Z])/, (le
  * on them does), struck through while the pointer is on it. Its room is kept whether it says anything or not, so
  * the box never grows or jumps as a reading comes and goes (App.tsx, data-will-line).
  */
-export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotTask, onNewQuestion, onUncard, orQuestion, asks = false }: {
+export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotTask, onNewQuestion, onUncard }: {
   /** The task's day as read, said as one part ("every Saturday from tomorrow, all day"), with the day around it. */
   when?: BoxWhen | null
   /** Where you were as the box came up: the line's last, quiet part (App.tsx). */
   source?: ((alone: boolean) => React.ReactNode) | null
   /** The open task of the same name it will join instead of being made twice, as the main window's notice says after. */
   joins?: string | null
-  /** One line that asks something: it will be kept as a question; pressed, it stays a note. */
-  asks?: boolean
-  /** It will be a task and a line asks something: "or a question" makes it one instead. */
-  orQuestion?: () => void
   plan: BoxPlan | null
   /** A task written as a list: what Create makes of it, "7 tasks, 5 steps". */
   list?: string | null
@@ -107,13 +103,12 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
     else if (onSort) items.unshift({ key: 'task', effect: 'Keep the page, then pick what each line becomes', color: 'orange', tokens: [], notTask: true })
     // ">haligtree": the place says what it becomes, first, "A task in haligtree" or "A note in Films and books"; never
     // "A task" beside it, nor the place last after the day.
-    else if (plan.folder && !asks) {
+    else if (plan.folder) {
       const at = items.findIndex((item) => item.tokens.some((one) => one.kind === 'folder'))
       if (at > 0) items.unshift(...items.splice(at, 1))
       if (joined && plan.task) items.unshift({ key: 'task', effect: joined, color: 'green', tokens: [], notTask: true })
     } else if (plan.task && plan.kind === 'todo' && !plan.tokens.some((one) => one.kind === 'task-tag'))
       items.unshift({ key: 'task', effect: joined ?? 'A task', color: 'green', tokens: [], notTask: true })
-    else if (asks) items.unshift({ key: 'question', effect: 'Keep as a question in Writing', color: 'purple', tokens: [], notTask: true })
     // Someone's words, as the Mac's model read them: pressed, it stays a note.
     else if (plan.readBy && plan.kind === 'quote') items.unshift({ key: 'quote', effect: 'Keep as a quote', color: 'purple', tokens: [], notTask: true })
     // A link that already made its card: kept as that link, or pressed for the plain address.
@@ -123,7 +118,7 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
   // "!milestone" that marks nothing: said in grey, with what it needs.
   const unmarked = plan?.tokens.find((one) => one.kind === 'milestone-miss')
   if (!items.length && !miss && !unmarked && !onSort && !source) return null
-  const off = (item: Item): string => item.notTask ? (list || onSort ? 'Keep it all as one note, not tasks' : item.key === 'question' ? 'Keep it as a note, not a question' : item.key === 'quote' ? 'Keep it as a note, not a quote' : 'Keep it as a note, not a task')
+  const off = (item: Item): string => item.notTask ? (list || onSort ? 'Keep it all as one note, not tasks' : item.key === 'quote' ? 'Keep it as a note, not a quote' : 'Keep it as a note, not a task')
     : item.card ? 'Back to the plain address' : `Leave it out: keep ${quoted(item.tokens.map((one) => one.text).join(' '), 32)} as plain words`
   const dot = <span aria-hidden className="px-1.5 text-muted-foreground/50">·</span>
   return (
@@ -136,7 +131,7 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
               <button
                 type="button"
                 data-will-off
-                aria-label={item.notTask ? (list || onSort ? 'Keep it as one note' : item.key === 'question' ? 'Not a question' : item.key === 'quote' ? 'Not a quote' : 'Not a task') : `Keep as plain text: ${item.effect}`}
+                aria-label={item.notTask ? (list || onSort ? 'Keep it as one note' : item.key === 'quote' ? 'Not a quote' : 'Not a task') : `Keep as plain text: ${item.effect}`}
                 className="min-w-0 cursor-pointer truncate rounded-sm text-(--mf-muted-strong) decoration-foreground/50 transition-colors hover:text-foreground hover:line-through"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => (item.notTask ? onNotTask() : item.card ? onUncard() : onKeep(item.tokens))}
@@ -164,18 +159,6 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
       {plan && plan.tokens.some((one) => one.kind === 'person-new') && (
         <span data-will="person-new" className="ml-1.5 inline-flex shrink-0 items-center">
           <NameChips names={plan.tokens.filter((one) => one.kind === 'person-new' && one.named).map((one) => ({ from: one.from, to: one.to, name: one.named!.name, field: one.named!.field, known: false }))} />
-        </span>
-      )}
-      {/* It will be a task, and a line asks something: "or a question", Tab makes it one instead (BoxOffers takes the key). */}
-      {orQuestion && items.length > 0 && (
-        <span data-will="or-question" className="inline-flex shrink-0 items-center">
-          {dot}
-          <Tip label="A question of its own in Writing instead: it collects dated clues until you know the answer">
-            <button type="button" data-will-question className="flex cursor-pointer items-center gap-1 rounded-md px-1 font-medium text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground"
-              onMouseDown={(event) => event.preventDefault()} onClick={orQuestion}>
-              or a question <Kbd>⇥</Kbd>
-            </button>
-          </Tip>
         </span>
       )}
       {onSort && (

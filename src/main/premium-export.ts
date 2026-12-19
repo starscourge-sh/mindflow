@@ -169,8 +169,11 @@ export function layoutBook(
   const rows: Row[] = []
   if (has('captures')) {
     const marked = !!db.prepare("select 1 from pragma_table_info('captures') where name = 'remembered_at'").get()
+    // What an answered question concluded (kept-things.ts KEPT_COLUMNS): said in its first lines, as the app shows it.
+    const answers = !!db.prepare("select 1 from pragma_table_info('captures') where name = 'answer'").get()
     for (const row of db.prepare(`select id, title, body, kind, status, private, captured_at as at, attribution, medium, fields, folder_id as folder,
-      ${marked ? 'remembered_at as gem, origin_id as source' : 'null as gem, null as source'} from captures where status != 'discarded'`).all() as Record<string, string | number | null>[]) {
+      ${marked ? 'remembered_at as gem, origin_id as source' : 'null as gem, null as source'},
+      ${answers ? "case when closed_how = 'answered' then nullif(trim(answer), '') end" : 'null'} as answer from captures where status != 'discarded'`).all() as Record<string, string | number | null>[]) {
       let title = String(row.title ?? '').trim()
       if (!title || title === 'Untitled') {
         try { title = String((db.prepare('select label(?, ?, 0) as n').get(row.title ?? '', row.body ?? '', ) as { n: string }).n ?? '') } catch { title = '' }
@@ -180,8 +183,8 @@ export function layoutBook(
       // bringing it back puts it in its folder, marked; one kept in Writing is one of its pages; the rest are notes.
       const gem = !!row.gem
       const said = gem
-        ? { gem: true, kind: row.kind, folder: folderPath(folder, folders) || null, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
-        : { kind: row.kind, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
+        ? { gem: true, kind: row.kind, answer: row.answer, folder: folderPath(folder, folders) || null, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
+        : { kind: row.kind, answer: row.answer, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
       rows.push({
         id: String(row.id), kind: gem ? 'gem' : row.status === 'filed' ? 'page' : 'note', shelf: gem ? shelfOf(String(row.kind)) : undefined, title: title || 'Note',
         body: row.body, folder, source: row.source ? String(row.source) : null, deck: null,
@@ -253,6 +256,19 @@ export function layoutBook(
   // Which note each file is: the book's folder renames a note's file when its title or folder changes.
   const owners = new Map<string, string>()
   const counts = { pages: 0, gems: 0, notes: 0, decks: 0, highlights: 0 }
+  // A question's clues kept as rows of their own (glosses; GLOSSARY "Clue"), in the order they came, each a dated line
+  // under its words, beside the note it came from where that note is a file too. Never a file each.
+  const cluesOf = has('glosses') && !!db.prepare("select 1 from pragma_table_info('glosses') where name = 'source_id'").get()
+    ? db.prepare('select body, created_at as at, source_id as source from glosses where item_id = ? order by created_at') : null
+  const clues = (row: Row): string => {
+    if (row.front.kind !== 'question' || !cluesOf) return ''
+    const lines = (cluesOf.all(row.id) as { body: string; at: string | null; source: string | null }[]).map((clue) => {
+      const words = String(clue.body ?? '').replace(/\s+/g, ' ').trim()
+      const from = clue.source && clue.source !== row.id ? stem.get(clue.source) : undefined
+      return `- ${clue.at ? `${String(clue.at).slice(0, 10)}: ` : ''}${words}${from ? `${words ? ' ' : ''}([[${from}]])` : ''}`
+    })
+    return lines.length ? `\n## Clues\n\n${lines.join('\n')}\n` : ''
+  }
   for (const row of rows) {
     if (row.kind === 'card') continue
     counts[row.kind === 'page' ? 'pages' : row.kind === 'gem' ? 'gems' : 'notes'] += 1
@@ -261,7 +277,7 @@ export function layoutBook(
     const tail = back.length ? `\n\n## Backlinks\n\n${back.map((one) => `- [[${one}]]`).join('\n')}\n` : ''
     const front = frontmatter({ ...row.front, title: row.title }, row.fields)
     owners.set(pathOf(row), row.id)
-    files.set(pathOf(row), `${front}# ${row.title}\n\n${(text.get(row.id) ?? '').trim()}\n${tail}`)
+    files.set(pathOf(row), `${front}# ${row.title}\n\n${(text.get(row.id) ?? '').trim()}\n${clues(row)}${tail}`)
   }
   const decks = new Map<string, Row[]>()
   for (const row of rows) {

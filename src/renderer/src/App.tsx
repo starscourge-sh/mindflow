@@ -667,7 +667,9 @@ export default function App(): React.JSX.Element {
   useEffect(() => void (!started && setOffersAll(false)), [started])
   // Who and where, as this kind (or a #book) asks; and what a tag that does something will do.
   const boxText = textOf(body)
-  // The box holds one line, and it asks something: it is kept as a question in Writing, as a task line goes to the tasks. Picking a kind (× on its line) keeps it a note.
+  // The box holds one line, and it asks something: its kind chip reads “Question”, guessed as a Quote or a Term is, and it
+  // is kept as one; the chip picks another kind. The chip is the one place the box says a note's kind (the owner, 19 Dec:
+  // "its just seeing a note on quick capture then also seeing save as question is cognitive overload").
   const loneQuestion = (plan: BoxPlan | null, words: string): string | null =>
     !chosen && plan?.kind === 'note' && !plan.task && !plan.clue && !plan.miss && !plan.url && !plan.timer && askedLine(words) === words.trim() ? words.trim() : null
   const asks = asksFor(kind, boxText)
@@ -941,6 +943,8 @@ export default function App(): React.JSX.Element {
   // once; read again when the kind, the questions or the action tags change.
   const boxContext = useRef<BoxContext>({ off: true, kind, chosen, held: [], actionTags: [] })
   const [plan, setPlan] = useState<BoxPlan | null>(null)
+  // One line that asks: the chip reads “Question” (loneQuestion).
+  const asksQuestion = !!loneQuestion(plan, boxText)
   // A quote with no Who or Where yet, written with a web page in front: the author that page states (main's
   // page-said.ts), offered under the words for one click; never filled by itself, and nothing when the page names none.
   const [pageSaid, setPageSaid] = useState<{ url: string; who: string; site: string; title?: string } | null>(null)
@@ -1910,7 +1914,9 @@ export default function App(): React.JSX.Element {
     const unfolded = folder ? laterOff(signed, folder.text) : signed
     const doc = later ? laterOff(unfolded, later.text) : unfolded
     const text = textOf(doc).trim()
-    const asked = loneQuestion(plan, text)
+    // Asking something on its own line, or picked as a Question on the chip: kept as a question, its first asking line
+    // (else its first line) the question, the rest its words.
+    const asked = loneQuestion(plan, text) ?? (chosen && kind === 'question' && !editing ? askedLine(text) ?? text.split('\n').find((line) => line.trim())?.trim() ?? null : null)
     if (asked) {
       keepAsQuestion(asked)
       if (!more) putAway()
@@ -2781,8 +2787,6 @@ export default function App(): React.JSX.Element {
                   </span>
                 ) : null}
                 joins={twin}
-                orQuestion={plan?.kind === 'todo' && askedLine(textOf(body)) ? () => keepAsQuestion(askedLine(textOf(body))!) : undefined}
-                asks={!!loneQuestion(plan, boxText)}
                 list={listed && !listed.mixed ? tasksSaid(listed.list) : null}
                 // The same as Create: the page kept, then sorted line by line.
                 onSort={listed?.mixed ? () => latestSubmit.current() : null}
@@ -2877,7 +2881,7 @@ export default function App(): React.JSX.Element {
             {/* Where else it could go, the questions kept in view and the open goals, on
                 one quiet line, and only once a few words are written: an empty box asks nothing. */}
             {started && !plus && !lesson && textOf(body).trim().split(/\s+/).length >= 3 && (
-              <div data-under-tall-toast><BoxOffers quietAsk={plan?.kind === 'todo' || !!loneQuestion(plan, boxText)} words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onAsk={keepAsQuestion} onTag={tagFromBox} author={saidOffer} onSaid={takePageSaid} /></div>
+              <div data-under-tall-toast><BoxOffers words={textOf(body)} linked={JSON.stringify(body)} all={offersAll} onHidden={setOffersHidden} onClue={clueToPinned} onLog={logToGoal} onTag={tagFromBox} author={saidOffer} onSaid={takePageSaid} /></div>
             )}
             {/* A hint: a glance at something you wrote once, while you are here to write. Usually empty. In a
                 note's own window it sits at the foot of the card; in quick capture, in the room above it (below). */}
@@ -2914,9 +2918,9 @@ export default function App(): React.JSX.Element {
                   switch is in here, each keeping its own key. */}
               {/* A kind other than Note stays in sight while the rest fades as you type. */}
               <span data-under-toast data-zen-keep={kind !== 'note' || undefined} data-while-recording={listening ? 'dim' : undefined} inert={listening} className="inline-flex"><CaptureKindPicker
-                suggested={!chosen && kind !== 'note' && !lesson}
+                suggested={(!chosen && kind !== 'note' && !lesson) || asksQuestion}
                 pill={pill}
-                value={kind}
+                value={asksQuestion ? 'question' : kind}
                 onChange={pick}
               /></span>
               {/* The camera: a whole screen or just an area, as a picture in the note (shot-button.tsx). Out of the way of the first capture's lesson, whose word sits where it is. */}
