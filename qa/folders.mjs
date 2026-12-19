@@ -937,12 +937,18 @@ try {
   }
   if (ONLY.includes('second')) {
   // Run alone, it starts where the first part ends: a gem filed in “Wisdom”, for Gems' rows to name, and that folder's
-  // page open from the sidebar, its list's search beside it.
+  // page open from the sidebar, its list's search beside it; and as many tabs as the first part leaves open, named
+  // at different lengths, so switching tabs later has a crowded row to widen the picked one in (with only two open
+  // every tab stood at its full width, and the switch had nothing to show).
   if (!ONLY.includes('first')) {
     aGem = (await c.v('gems'))[0]?.id ?? null
     const wisdom = await c.v('folders:make', 'Wisdom')
     if (aGem) await c.v('folders:file', [{ type: 'capture', id: aGem }], wisdom)
     await c.go('articles'); await wait(800)
+    for (const name of ['Thesis', 'Reading for the long essay']) {
+      const made = await c.v('folders:make', name); const id = typeof made === 'string' ? made : made.id; await wait(600)
+      await h.locator(`[data-side-folder="${id}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
+    }
     await h.locator(`[data-side-folder="${wisdom}"]`).click({ modifiers: ['Meta'] }); await wait(1000)
   }
 

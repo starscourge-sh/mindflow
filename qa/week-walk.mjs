@@ -140,7 +140,7 @@ const chapter = async (name, run) => {
   const part = Object.keys(PARTS).find((one) => PARTS[one].includes(name))
   if (!part) return check(`${name}: in one of the walk's parts`, false, 'add it to PARTS')
   if (!ONLY.includes(part)) return
-  try { await run() } catch (error) { check(`${name}: ran`, false, error.stack?.split('\n').slice(0, 3).join(' < ')) }
+  try { await run() } catch (error) { check(`${name}: ran`, false, [...String(error.message ?? error).split('\n'), error.stack?.split('\n').find((line) => line.includes('week-walk.mjs')) ?? ''].map((line) => line.trim()).filter(Boolean).join(' < ')) }
   await h.keyboard.press('Escape').catch(() => {}); await wait(300)
 }
 
@@ -899,6 +899,9 @@ try {
     await h.locator('[data-period-actions] [data-period-digest^="year:"]').first().click().catch(() => undefined)
     const yearStory = h.locator('[data-wrap-story^="year:"]')
     await yearStory.waitFor({ timeout: 8000 }).catch(() => undefined)
+    // Opened for the first time it arrives first, as every digest does (run alone, the year part opens it first; the
+    // whole walk opened it from Home before): a person watches it come, then closes it.
+    if (await yearStory.count()) await pastArrival(h)
     check("Journal › Year: “Digest” on its bar opens the year's digest", (await yearStory.count()) > 0, await h.evaluate(() => document.querySelector('[role="dialog"]')?.getAttribute('aria-label') ?? 'no dialog'))
     for (let i = 0; i < 4 && (await yearStory.count()); i++) await (await h.keyboard.press('Escape'), wait(700))
     // The switch lights "Year" on the Year page: its chosen tab and its dark pill both over "Year" once settled
