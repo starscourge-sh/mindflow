@@ -450,11 +450,12 @@ export function TaskDateGhost({ task }: { task: Task }): React.JSX.Element | nul
 export function TaskChips({ task, date = true }: { task: Task; date?: boolean }): React.JSX.Element {
   const open = task.status === 'open'
   const dateGhost = date && open && !task.dueAt && !task.recurrence
-  // The faint "+ date" and "+ time" take only the room the name leaves: as wide as their words where there is room,
-  // nothing where there is none, so they never squeeze a name in a narrow pane to a letter or two ("call t…"), nor push
-  // a real chip onto a line of its own. Kept whole, they never break inside ("+" over "date").
+  // The faint "+ date" and "+ time" take only the room the name leaves, so they never squeeze a name in a narrow pane to
+  // a letter or two ("call t…"), nor push a real chip onto a line of its own. Each shows whole where that room holds it
+  // and not at all where it does not (main.css, data-chip-ghosts): a room 4px short of "+ date" cut it at its edge beside
+  // a name keeping its 60% (labels-whole, 19 Dec). Kept whole, they never break inside ("+" over "date").
   const ghosts = (inside: React.ReactNode): React.ReactNode => (
-    <span data-chip-ghosts className="flex min-w-0 max-w-max flex-[1_1_0] items-center gap-2 [overflow:clip] [overflow-clip-margin:6px] [&>*]:shrink-0 [&>*]:whitespace-nowrap">{inside}</span>
+    <span data-chip-ghosts className="flex min-w-0 flex-[1_1_0] items-center gap-2 text-xs [&>*]:shrink-0 [&>*]:whitespace-nowrap">{inside}</span>
   )
   if (task.estimate) return <><TaskLength task={task} />{dateGhost && ghosts(<TaskDateGhost task={task} />)}</>
   return open ? <>{ghosts(<>{dateGhost && <TaskDateGhost task={task} />}<TaskLength task={task} /></>)}</> : <TaskLength task={task} />
@@ -3224,8 +3225,9 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it
               cuts the name short (work list 274). In a list the name keeps at least 60% of the row (data-name-room,
               main.css): a real chip that would squeeze it goes onto the line under it, as in the narrow list beside a
-              task's page, where "~4 h 50 min" left "Send the…" two words (tasks-tabs-walk, 19 Dec). */}
-          <span data-task-title data-name-room={compact ? undefined : ''} className="flex max-w-full flex-wrap items-center gap-2 gap-y-1">
+              task's page, where "~4 h 50 min" left "Send the…" two words (tasks-tabs-walk, 19 Dec). As wide as the row, so
+              the faint "+ date" and "+ time" after the name have the row's room left to show in (TaskChips). */}
+          <span data-task-title data-name-room={compact ? undefined : ''} className="flex w-full flex-wrap items-center gap-2 gap-y-1">
             {frog && <FrogChip />}
             {naming
               ? <TaskRename task={task} onDone={named} />

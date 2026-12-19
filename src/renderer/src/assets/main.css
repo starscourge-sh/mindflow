@@ -113,6 +113,12 @@
    chips keep their width; the name gives way and wraps. The faint "+ date" and "+ time" are not among them: they take
    only the room left (tasks-view.tsx TaskChips), or kept whole they squeezed the name to nothing in a narrow pane. */
 [data-row] > [data-task-title] > :not([data-title], [data-task-rename], [data-task-rename-box], [data-chip-ghosts]) { flex-shrink: 0; white-space: nowrap; }
+/* The faint ghosts hold the room left after the name (tasks-view.tsx TaskChips) and show only whole: none under 5em of
+   it (one ghost is about 4em), the first alone under 11em, both above. Never cut at their room's edge, as
+   "+ date" was by 4px beside a name keeping its 60% at 900 px (labels-whole, 19 Dec). */
+[data-chip-ghosts] { container: ghosts / inline-size; }
+@container ghosts (max-width: 11em) { [data-chip-ghosts] > :not(:first-child) { display: none; } }
+@container ghosts (max-width: 5em) { [data-chip-ghosts] > * { display: none; } }
 /* A task's name in a list keeps at least 60% of its row, as wide as its words and no wider, so a short name keeps its
    chip beside it: a real chip (its length, its day) that would leave it less goes onto the line under it (tasks-view.tsx
    TaskRow, data-name-room). Beside a task's page "~4 h 50 min" kept its room and the name read "Send the…" (19 Dec).
