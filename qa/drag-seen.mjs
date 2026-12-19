@@ -177,7 +177,7 @@ export async function binDrop(h, check, from) {
     const ball = stage?.style.visibility === 'visible' && stage.dataset.box ? stage.dataset.box.split(',').map(Number) : null
     const mouth = document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect()
     return {
-      paper: ball ? { fold: Number(stage.dataset.fold ?? 0), x: Math.round((ball[0] + ball[2]) / 2), y: Math.round((ball[1] + ball[3]) / 2), w: ball[2] - ball[0], h: ball[3] - ball[1], inside: ball[0] >= 0 && ball[1] >= 0 && ball[2] <= innerWidth && ball[3] <= innerHeight } : null,
+      ball: ball ? { fold: Number(stage.dataset.fold ?? 0), x: Math.round((ball[0] + ball[2]) / 2), y: Math.round((ball[1] + ball[3]) / 2), w: ball[2] - ball[0], h: ball[3] - ball[1], inside: ball[0] >= 0 && ball[1] >= 0 && ball[2] <= innerWidth && ball[3] <= innerHeight } : null,
       mouth: mouth ? { x: Math.round(mouth.left + mouth.width / 2), y: Math.round(mouth.top + mouth.height / 2) } : null,
       words: [...document.querySelectorAll('[data-split-card] [data-drag-label]')].filter((one) => shown(one) > 0.5).map((one) => one.textContent).join(''),
       well: b ? { w: Math.round(b.width), h: Math.round(b.height), left: Math.round(b.left), top: Math.round(b.top), shown: Math.round(shown(face) * 100) / 100 } : null,
@@ -258,11 +258,11 @@ export async function binDrop(h, check, from) {
   // window, smaller than the row was, its middle within a ball's reach of the mouth, the row's own copy out of sight
   // under it. With Motion off, or the paper's stage busy, it is the row as a small tile resting on the well's lip, still
   // reading. Either way it says nothing itself: the well says it.
-  const ballDocked = !!armed.paper && !!armed.mouth && armed.paper.fold >= 0.9 && armed.paper.inside && armed.paper.w >= 12 && armed.paper.w < (up.card?.w ?? 0) * 0.6 && Math.hypot(armed.paper.x - armed.mouth.x, armed.paper.y - armed.mouth.y) <= Math.max(24, armed.paper.w) && !armed.card
-  const tileDocked = !armed.paper && !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 60 && armed.card.title.length > 0 && Math.abs(armed.card.bottom - well.top) <= 24
+  const ballDocked = !!armed.ball && !!armed.mouth && armed.ball.fold >= 0.9 && armed.ball.inside && armed.ball.w >= 12 && armed.ball.w < (up.card?.w ?? 0) * 0.6 && Math.hypot(armed.ball.x - armed.mouth.x, armed.ball.y - armed.mouth.y) <= Math.max(24, armed.ball.w) && !armed.card
+  const tileDocked = !armed.ball && !!armed.card && armed.card.split && armed.card.size >= 0.7 && armed.card.size <= 0.9 && armed.card.w >= 60 && armed.card.title.length > 0 && Math.abs(armed.card.bottom - well.top) <= 24
   check('First-timer: on the well what is in hand rests over its mouth: balled up into paper over the Bin\'s mouth (or, with no paper, a small tile that still reads on the well\'s lip), whole in the window, and says nothing itself: the well says it',
     (ballDocked || tileDocked) && armed.words === '',
-    JSON.stringify({ inHand: up.card, paper: armed.paper, mouth: armed.mouth, docked: armed.card, words: armed.words, well }))
+    JSON.stringify({ inHand: up.card, ball: armed.ball, mouth: armed.mouth, docked: armed.card, words: armed.words, well }))
   // A mind changed: off it, upward. Everything goes back as it was, the card on the hand at its own size.
   await to(on.x, on.y - 110); await wait(400)
   const off = await look()

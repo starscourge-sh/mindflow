@@ -349,5 +349,5 @@ export type Flight = ((after?: () => void) => void) & { drop: () => void }
 /** Once the app is idle (never while the welcome plays: lib/warm.ts): three.js loaded and the paper's folds worked out, so the first move to the Bin is as quick as the rest. */
 export function warmBin(): void {
   if (still()) return
-  warmLater(() => void import('@/components/paper-crumple-flight').then((paper) => paper.warmPaper(), () => undefined), { timeout: 8000 })
+  warmLater(() => void import('@/components/paper-crumple-flight').then((paper) => paper.warmPaper(), () => undefined), { timeout: 2000 })
 }

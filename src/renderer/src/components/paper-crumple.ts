@@ -339,15 +339,18 @@ export function warmStage(width = 1000, height = 1000 / 18): void {
   s.front.geometry = s.back.geometry = shape.geometry;
   layout(s, shape, 64, innerWidth / 2, innerHeight / 2);
   deform(s, shape, 0.5);
-  s.renderer.compile(s.scene, s.camera);
-  s.renderer.render(s.scene, s.camera);
-  compiled = true;
+  // Compiled by the GPU's own thread where it can (KHR_parallel_shader_compile): compiled here, the shaders held the
+  // page a tenth of a second, so this could only wait for a long idle moment, and a drag a few seconds in found no paper.
+  void s.renderer.compileAsync(s.scene, s.camera).then(() => {
+    s.renderer.render(s.scene, s.camera);
+    compiled = true;
+    performance.measure('paper:warm stage (idle)', { start: started });
+  });
   // A new window size (or app size) laid out while idle too: a new drawing buffer cost the move 15ms.
   if (!relaid) {
     relaid = true;
     addEventListener('resize', () => requestIdleCallback(() => !busy && layout(s, shape, 64, innerWidth / 2, innerHeight / 2)));
   }
-  performance.measure('paper:warm stage (idle)', { start: started });
 }
 let relaid = false;
 let compiled = false;
@@ -503,7 +506,7 @@ export function stageSheet(image: ImageBitmap, width: number, height: number, cx
       // Where the paper is drawn in the window, as a box round it (the sheet's points, as the scene draws 1 unit a pixel),
       // so what is in the hand can be measured where it is seen.
       const points = shape.renderPositions;
-      let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+      let [left, right, top, bottom] = [Infinity, -Infinity, -Infinity, Infinity];
       for (let i = 0; i < points.length; i += 3) {
         left = Math.min(left, points[i]);
         right = Math.max(right, points[i]);

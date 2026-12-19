@@ -30,12 +30,14 @@ export function warmPaper(): void {
     worker.terminate()
     // Each step its own idle moment, and none while the welcome plays (lib/warm.ts): compiling the stage's shaders
     // holds the page for a tenth of a second.
-    warmLater(() => warmStage())
+    warmLater(() => warmStage(), { timeout: 1000 })
   }
   worker.onmessage = (event: MessageEvent<{ key: string } & PaperPath>): void => {
     keepPath(event.data.key, { samples: event.data.samples, creased: event.data.creased })
     const aspect = SHAPES[SHAPES.length - asks.length - 1]
-    warmLater(() => (warmShape(1000, 1000 * aspect), next()))
+    // A shape's mesh is a few milliseconds: done in the next idle moment, or within a second at the most, so all of it is
+    // ready a few seconds after the window shows even while the app is busy (a drag that early found no paper, 19 Dec).
+    warmLater(() => (warmShape(1000, 1000 * aspect), next()), { timeout: 1000 })
   }
   worker.onerror = () => worker.terminate()
   next()

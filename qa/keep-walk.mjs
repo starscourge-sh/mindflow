@@ -281,14 +281,15 @@ try {
     if (process.env.QA_SHOTS) await h.screenshot({ path: `${process.env.QA_SHOTS}/bin-paper-ball.png` })
     const rising = folds.every((one, at) => at === 0 || one >= folds[at - 1] - 0.001)
     check('near the Bin the row folds into paper, more at each step in, balled up on the Bin', on.stage && folds.some((one) => one > 0) && rising && on.fold >= 0.9, JSON.stringify({ stage: on.stage, folds: folds.map((one) => Math.round(one * 100) / 100), on: on.fold }))
-    // What is in sight: the paper while it shows (the card under it out of sight), else the card.
-    const held = on.ball ?? on.box
-    check('on the Bin what is in the hand is whole: inside the window and drawn over the Bin, never cut by it', !!held && held.left >= 0 && held.top >= 0 && held.right <= on.w && held.bottom <= on.h && on.above && (!on.ball || on.seen < 0.05), JSON.stringify(on))
+    // What is in sight, the paper while it shows (the card under it out of sight then), and the card itself too, which
+    // comes back as the hand draws away: each whole in the window.
+    const whole = (one) => !!one && one.left >= 0 && one.top >= 0 && one.right <= on.w && one.bottom <= on.h
+    check('on the Bin what is in the hand is whole: inside the window and drawn over the Bin, never cut by it', whole(on.box) && (!on.ball || (whole(on.ball) && on.seen < 0.05)) && on.above, JSON.stringify(on))
     await mark('away')
     const back = []
     for (let i = 1; i <= 8; i++) { await h.mouse.move(pick.bin.x, pick.bin.y - (200 * i) / 8); await wait(70); back.push((await seen()).fold) }
     check('backing away from the Bin the paper opens flat again, step by step', back.every((one, at) => at === 0 || one <= back[at - 1] + 0.001) && back[back.length - 1] === 0, JSON.stringify(back.map((one) => Math.round(one * 100) / 100)))
-    const long = await h.evaluate(() => ({ tasks: window.__long ?? [], steps: window.__at, paper: performance.getEntriesByType('measure').filter((one) => one.name.startsWith('paper:') && one.startTime >= window.__at.from).map((one) => `${one.name.trim()} ${Math.round(one.duration)}ms at ${Math.round(one.startTime - window.__at.from)}`) }))
+    const long = await h.evaluate(() => ({ tasks: window.__long ?? [], steps: window.__at, paper: performance.getEntriesByType('measure').filter((one) => /^(paper|carry):/.test(one.name) && one.startTime >= window.__at.from).map((one) => `${one.name.trim()} ${Math.round(one.duration)}ms at ${Math.round(one.startTime - window.__at.from)}`) }))
     check('no long task over 50 ms while carrying toward the Bin and back', long.tasks.every((one) => one.ms <= 50), JSON.stringify(long))
     await go(pick.bin.x, pick.bin.y, 10, [pick.bin.x, pick.bin.y - 200])
     await wait(300)

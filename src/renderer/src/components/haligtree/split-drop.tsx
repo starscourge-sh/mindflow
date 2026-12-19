@@ -469,6 +469,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let marked: HTMLElement[] = []
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
+    // Over the Bin's mouth, where the ball rests while the hand is on the well (null off it).
+    let rest: { x: number; y: number } | null = null
     let paperFrame = 0
     /**
      * The paper where the card is drawn, as folded as the hand is near the Bin, the card itself out of sight while it
@@ -488,7 +490,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // height); balled up, in the hand, or over the Bin's mouth once docked there. Laid at the card's middle at every
       // fold, a long row's ball hung half the row's width off the hand, out over the page (keep-walk's frames, 19 Dec).
       const flat = { x: card.x.get() + w * (0.5 - 0.5 * docking), y: card.y.get() }
-      const ball = { x: hand.x + (card.x.get() - hand.x) * docking, y: hand.y + (card.y.get() - hand.y) * docking }
+      const to = rest ?? { x: card.x.get(), y: card.y.get() }
+      const ball = { x: hand.x + (to.x - hand.x) * docking, y: hand.y + (to.y - hand.y) * docking }
       paper.at(folded, flat.x + (ball.x - flat.x) * folded, flat.y + (ball.y - flat.y) * folded, w * cardScale.get(), SEE + (1 - SEE) * folded)
       cardShow.set(0)
     }
@@ -540,7 +543,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         marked.push(one)
       }
     }
+    let markFrame = 0
     const letGo = (): void => {
+      cancelAnimationFrame(markFrame)
+      markFrame = 0
       carryOn = false
       for (const one of marked) delete one.dataset.dropCan
       marked = []
@@ -1017,12 +1023,13 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // card (Motion's stage busy), it rests wholly above the well, never behind it: tucked behind the well's lip it
         // was cut in half by the well's edge (the owner, 19 Dec: "ASSUMPTION" half cut).
         const mouth = paper ? document.querySelector('[data-bin-well] [data-bin-mouth]')?.getBoundingClientRect() : null
-        // The ball is a small thing whatever the row's length: only it is kept inside the window.
-        if (mouth) (half.x = 24), (half.y = 16)
-        const over = mouth ? mouth.left + mouth.width / 2 : mid.x
-        toX = Math.max(8 + half.x, Math.min(window.innerWidth - 8 - half.x, over + (px - mid.x) * GIVE))
-        toY = (mouth ? dock.top + 2 : dock.top - half.y - 4) + (py - mid.y) * GIVE
-      }
+        // The ball rests over the mouth, giving a little to the hand; the row's copy under it (out of sight while the paper
+        // shows) stays whole in the window all the same: centred on a mouth some 40px in, a wide row's ran 207px off the
+        // window's left edge (keep-walk, 19 Dec).
+        rest = mouth ? { x: mouth.left + mouth.width / 2 + (px - mid.x) * GIVE, y: dock.top + 2 + (py - mid.y) * GIVE } : null
+        toX = Math.max(8 + half.x, Math.min(window.innerWidth - 8 - half.x, (rest?.x ?? mid.x + (px - mid.x) * GIVE)))
+        toY = rest?.y ?? dock.top - half.y - 4 + (py - mid.y) * GIVE
+      } else rest = null
       // How near the Bin the hand is, 0 past one and a quarter of its well's height away to 1 on it: what the paper folds
       // by and the card shrinks and tilts by, both ways, so nothing snaps as the hand crosses the well's edge.
       const well = !quiet && down && !down.source.carried.tab && binRefOf(down.source.carried, down.source.node) ? wellBox() : null
@@ -1141,6 +1148,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     const begin = (px: number, py: number): void => {
       const box = area()
       if (!box || !down) return
+      const started = performance.now()
+
       active = true
       quiet = still()
       // Drawn only once asked for: a carry taken up by a place (the Bin, a folder) has none, so none can show or count.
@@ -1182,12 +1191,17 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!pending) fadeFrom()
       for (const one of marked) delete one.dataset.dropCan
       marked = []
-      markPlaces()
+      // The places marked a frame on: the lift's own frame draws the card, the well and the faded row, and each marked
+      // place restyles the sidebar, all of it in one task held the page past 50 ms (keep-walk, 19 Dec: 59 ms on the lift).
+      cancelAnimationFrame(markFrame)
+      markFrame = requestAnimationFrame(() => ((markFrame = 0), carryOn && markPlaces()))
       setCarried(down.source.carried)
       setSaid(down.source.node.dataset.type === 'capture' ? null : undefined)
       follow(px, py)
       // Up with the pointer already in a place (a list against the page's edge): the card is simply at rest there.
       if (over) (aimCard(aim.x, aim.y, px, py, true), cardScale.jump(shrink.get()))
+      // Timed, as the paper's steps are: a slow lift says whether it was this or the render after it (keep-walk reads it).
+      performance.measure('carry: lift', { start: started })
     }
     const onDown = (event: PointerEvent): void => {
       // A tab or card still gliding home is home at once: the next press is never kept waiting on it.
