@@ -181,6 +181,20 @@ try {
   await h.mouse.move(bullet.x + 1, bullet.y); await h.mouse.move(bullet.x, bullet.y)
   const held = await h.evaluate(() => new Promise((done) => { const seen = new Set(); const t0 = performance.now(); const tick = () => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); if (g) seen.add(Math.round(g.getBoundingClientRect().left)); if (performance.now() - t0 < 1000) requestAnimationFrame(tick); else done([...seen]) }; requestAnimationFrame(tick) }))
   check('held still beside the bullet, the grip stays in one place', held.length === 1, JSON.stringify(held))
+  // The owner, 19 Dec, 12:51: from a line onto its grip and on out of the grip, away from the note (to the list or the
+  // sidebar beside it), the "+ ⠿" stayed on show beside a line nobody pointed at. Out through the grip, it goes as it
+  // does leaving the note anywhere else; and every grip on the page sits in a note that is drawn.
+  const grip = await h.evaluate(() => { const g = document.querySelector('[data-open] .tiptap-drag-handle.is-shown'); const r = g?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+  if (grip) {
+    await h.mouse.move(grip.x, grip.y, { steps: 6 }); await wait(300)
+    const aside = await h.evaluate(() => { const r = document.querySelector('aside')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 4, y: 300 } })
+    await h.mouse.move(aside.x, grip.y, { steps: 10 }); await wait(1400)
+  }
+  const gripGone = await h.evaluate(() => ({
+    shown: [...document.querySelectorAll('.tiptap-drag-handle.is-shown')].filter((g) => getComputedStyle(g).opacity > 0.1).length,
+    loose: [...document.querySelectorAll('.tiptap-drag-handle')].filter((g) => g.getClientRects().length).filter((g) => { const ed = g.parentElement?.parentElement?.querySelector(':scope > .ProseMirror, .ProseMirror'); return !ed || !ed.getClientRects().length }).length
+  }))
+  check('out of the note through its grip, the grip goes; and no grip stands without its drawn note', !!grip && gripGone.shown === 0 && gripGone.loose === 0, JSON.stringify({ grip, ...gripGone }))
   await h.mouse.move(2, 2)
 
   // The owner, 13 Dec: "excessive line margin/padding" between a list, a divider and the heading after them. Typed: a

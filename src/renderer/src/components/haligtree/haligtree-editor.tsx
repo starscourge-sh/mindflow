@@ -1198,6 +1198,9 @@ function Surface({
   // the handle is not a race.
   const insert = useRef<HTMLButtonElement>(null)
   const detach = useRef<(() => void) | undefined>(undefined)
+  // Read when the pointer leaves the grip: whether its block's menu holds it there.
+  const menuHeld = useRef(false)
+  menuHeld.current = menuOpen
 
   const watchHandle = (button: HTMLButtonElement | null): void => {
     insert.current = button
@@ -1227,11 +1230,26 @@ function Surface({
       }
     }
 
+    // The plugin hides its handle when the pointer leaves the note, but not when it leaves through the handle itself:
+    // gone from the note onto the grip and on out of it, to the list beside the note, the grip stayed on show beside a
+    // line nobody was pointing at while a menu was open on a row of the list (the owner, 19 Dec, 12:51). Leaving the
+    // grip for anywhere but its own note is leaving the note, and it goes the plugin's own way. Not while its block's
+    // menu is open (the handle is held under it), nor with a button held (a block carried off it, lib/block-carry.tsx).
+    const leave = (event: PointerEvent): void => {
+      const to = event.relatedTarget as Node | null
+      const drawnNow = drawn.current
+      const view = drawnNow && !drawnNow.isDestroyed ? drawnNow.view : null
+      if (!view || menuHeld.current || event.buttons || handle.dataset.dragging === "true") return
+      if (to && (handle.contains(to) || view.dom.contains(to))) return
+      view.dispatch(view.state.tr.setMeta("hideDragHandle", true))
+    }
+    handle.addEventListener("pointerleave", leave)
     const observer = new MutationObserver(sync)
     observer.observe(handle, { attributes: true, attributeFilter: ["style"] })
     sync()
     detach.current = () => {
       observer.disconnect()
+      handle.removeEventListener("pointerleave", leave)
       clearTimeout(timer)
     }
   }
