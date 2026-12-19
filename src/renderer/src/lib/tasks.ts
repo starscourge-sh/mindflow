@@ -300,6 +300,15 @@ export function placed(task: Pick<Task, 'dueAt' | 'deadline'> & Later): number |
   return days.length ? Math.min(...days) : null
 }
 
+/**
+ * New: a task taken in the last two days, whatever list its date put it in, newest first. Where a task just made is found
+ * (the owner, 19 Dec: "i had looked endlessly for a task i needed"), now that tasks never wait in the Inbox: Tasks › New
+ * and quick capture's Tasks › New list by it.
+ */
+export const isNewTask = (task: Pick<Task, 'createdAt'>): boolean => Date.now() - Date.parse(task.createdAt) < 2 * 864e5
+/** Newest first, as New lists them. */
+export const newestFirst = (a: Pick<Task, 'createdAt'>, b: Pick<Task, 'createdAt'>): number => b.createdAt.localeCompare(a.createdAt)
+
 /** The day a task shows on, as a number to compare: never (Infinity) for one with no day. */
 export const dayOn = (task: Pick<Task, 'dueAt' | 'deadline'> & Later): number => placed(task) ?? Infinity
 

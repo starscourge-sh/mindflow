@@ -36,6 +36,7 @@ const pages = {
     ${para(1)}<p>A quiet sentence worth keeping sits here, in the middle of the essay.</p>${para(2)}<img src="/pic.png" alt="A garden">${para(3)}<img src="/missing.png" alt="The old gate">${para(4)}<script>alert(1)</script></article>
     <footer>Subscribe to our newsletter</footer></body></html>`,
   '/second': `<html><head><title>A Second Essay</title><meta property="og:site_name" content="Probe Times"></head><body><article><h1>A Second Essay</h1>${para(5)}${para(6)}${para(7)}</article></body></html>`,
+  '/third': `<html><head><title>A Third Essay</title><meta property="og:site_name" content="Probe Times"></head><body><article><h1>A Third Essay</h1>${para(8)}${para(9)}${para(10)}</article></body></html>`,
   '/paid': `<html><head><title>Members only</title><script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":false}</script></head><body><article><h1>Members only</h1><p>Subscribe to read the rest.</p></article></body></html>`,
   '/login': `<html><head><title>Sign in</title></head><body><form><input name="user"><input type="password" name="pw"><button>Sign in</button></form></body></html>`,
   '/app': `<html><head><title>App</title></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`
@@ -306,6 +307,48 @@ try {
   check('two articles open side by side', side.length === 2 && side.includes('The Garden Essay') && side.includes('A Second Essay'), JSON.stringify(side))
   check('each keeps its own highlights: the first still drawn, none on the second', both.length === 2 && both[side.indexOf('The Garden Essay')] === 1 && both[side.indexOf('A Second Essay')] === 0, JSON.stringify(both))
   await h.screenshot({ path: `${shots}/web-side-by-side.png` })
+
+  // A link kept to Writing waits under “To read” until it is opened (the owner, 19 Dec: a link is a note holding the
+  // link). An everyday reader types the address in quick capture, keeps it to Writing from the Inbox's right-click menu,
+  // finds it under Writing's “To read”, opens it in the reader from its card, and it has left “To read” after.
+  const BOX = '.tiptap.ProseMirror.haligtree-editor:not(.is-line):not(.is-plain)'
+  await c.boxUp()
+  await c.page.waitForSelector(BOX, { state: 'visible' })
+  await c.page.click(BOX)
+  await c.page.keyboard.type(`${SITE}/third`, { delay: 20 })
+  await c.page.waitForTimeout(1500)
+  await c.page.keyboard.press('Meta+Enter')
+  await wait(1500)
+  await c.go('inbox')
+  const kept = h.locator('[data-page="inbox"] button[data-row][data-id]', { hasText: /Third Essay|\/third/ }).first()
+  await kept.waitFor({ timeout: 8000 }).catch(() => {})
+  const linkId = await kept.getAttribute('data-id').catch(() => null)
+  await kept.click({ button: 'right' }); await wait(400)
+  await h.getByRole('menuitem', { name: /^Write it out/ }).first().hover(); await wait(500)
+  const toTop = h.getByRole('menuitem', { name: /^Writing/ })
+  await ((await toTop.count()) ? toTop.first() : h.getByRole('menuitem', { name: /^Write it out/ }).first()).click()
+  await wait(1200)
+  await c.go('articles')
+  const toRead = h.locator('[data-page="articles"] [data-filter-chips] button', { hasText: /^To read/ }).first()
+  await toRead.click().catch(() => {})
+  await wait(800)
+  const inWriting = async () => h.evaluate((id) => {
+    const chip = [...document.querySelectorAll('[data-page="articles"] [data-filter-chips] button')].find((one) => /^To read/.test(one.textContent?.trim() ?? ''))
+    return { chip: chip ? chip.getAttribute('aria-pressed') : 'gone', listed: !!id && [...document.querySelectorAll(`[data-page="articles"] [data-row][data-id="${id}"]`)].some((one) => one.checkVisibility()) }
+  }, linkId)
+  const before = await inWriting()
+  check('a link kept to Writing is listed under “To read”', !!linkId && before.chip === 'true' && before.listed, JSON.stringify({ linkId, ...before }))
+  await h.locator(`[data-page="articles"] [data-row][data-id="${linkId}"]`).first().click(); await wait(1200)
+  await h.locator(`[data-open="${linkId}"] .tiptap-bookmark`).first().hover(); await wait(300)
+  await h.locator(`[data-open="${linkId}"] ${button}`).first().click().catch(() => {})
+  await h.waitForSelector('.web-reader-body p', { timeout: 10000 }).catch(() => {})
+  await wait(800)
+  await c.go('articles')
+  const after = await inWriting()
+  check('…and has left “To read” once opened in the reader', after.chip === 'gone' || (after.chip === 'true' && !after.listed), JSON.stringify(after))
+  // The filter taken off again, as a person leaves a list.
+  if (after.chip === 'true') await toRead.click().catch(() => {})
+  await c.boxAway?.()
 
   // Pages the reader cannot read say why, never a blank pane.
   // A guard against robots is said as one (never as a sign-in it is not).

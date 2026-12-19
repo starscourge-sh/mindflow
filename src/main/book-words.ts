@@ -39,7 +39,10 @@ export const KEPT_IN = `case when status = 'promoted' then coalesce(
 /** A word or question to look up: asked until its answer (the Word's definition) is written, answered after.
  *  A word saved as a gem is answered too: it cannot be saved without its meaning ("Term: meaning", or lines under it). */
 const LOOKUP = `case when kind = 'word' then case when status = 'promoted' or (json_valid(fields) and trim(coalesce(json_extract(fields, '$.definition'), '')) != '') then 'answered' else 'asked' end end`
-export const LIST = `id, number, title, ${LABEL} as label, kind, status, source, private, pinned_at as pinnedAt, remind_at as remindAt, captured_at as capturedAt, edited_at as editedAt, attribution, medium, exited_at as closedAt, device, elapsed_ms as elapsedMs, weather, window_title as windowTitle, page_url as pageUrl, picked_text as pickedText, archived_at as archivedAt, imported_at as importedAt, snoozed_until as snoozedUntil, (select folder from put_away where put_away.id = captures.id and captures.archived_at is not null) as folder, ${KEPT_IN} as keptIn, fields, ${LOOKUP} as lookup, tag_line(body) as tagLine, instr(body, '"type":"blockquote"') > 0 as quoted, named`
+/** A link not yet opened, in the browser or in the reader (link-opens.ts, the address kept without its #part or last
+ *  "/"): Writing's "To read" (the owner, 19 Dec). Null for other kinds. */
+const TO_READ = `case when kind = 'link' then not exists (select 1 from link_opens o where instr(body, '"' || o.href || '"') > 0 or instr(body, '"' || o.href || '/"') > 0) end`
+export const LIST = `id, number, title, ${LABEL} as label, kind, status, source, private, pinned_at as pinnedAt, remind_at as remindAt, captured_at as capturedAt, edited_at as editedAt, attribution, medium, exited_at as closedAt, device, elapsed_ms as elapsedMs, weather, window_title as windowTitle, page_url as pageUrl, picked_text as pickedText, archived_at as archivedAt, imported_at as importedAt, snoozed_until as snoozedUntil, (select folder from put_away where put_away.id = captures.id and captures.archived_at is not null) as folder, ${KEPT_IN} as keptIn, fields, ${LOOKUP} as lookup, ${TO_READ} as toRead, tag_line(body) as tagLine, instr(body, '"type":"blockquote"') > 0 as quoted, named`
 
 /**
  * `label` and `words`, put on a connection. `pictureWords` gives a picture's

@@ -103,6 +103,22 @@ try {
   check('one sound for it', one(made, 'send'), JSON.stringify(made))
   check('the main window says it, with Open', made.said && (await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).count()) > 0)
 
+  // 3b. The owner, 19 Dec: "not even sure why i tasks in inbox ... i had looked endlessly for a task i needed". The task
+  // just typed in the box never waits in the Inbox: not its words, and no "Tasks" fold there (the sandbox's own to-dos
+  // were moved to Tasks as the book opened). It is found first under Tasks › New, the tab pressed as a person does.
+  await c.go('inbox')
+  const inbox = await h.evaluate(() => {
+    const pages = [...document.querySelectorAll('[data-page="inbox"]')].filter((one) => one.checkVisibility())
+    return { pages: pages.length, words: pages.some((one) => (one.textContent ?? '').toLowerCase().includes('call the plumber')), tasks: pages.some((one) => !!one.querySelector('[data-island="Tasks"]')) }
+  })
+  check('the task typed in the box is not in the Inbox, and the Inbox has no Tasks fold', inbox.pages > 0 && !inbox.words && !inbox.tasks, JSON.stringify(inbox))
+  await c.go('today')
+  await h.getByRole('tab', { name: 'New' }).first().click()
+  await h.waitForTimeout(900)
+  const newest = await h.evaluate(() => [...document.querySelectorAll('[data-page="newtasks"] [data-task-row]')].filter((one) => one.checkVisibility())
+    .map((one) => one.querySelector('[data-title]')?.textContent?.trim() ?? '').slice(0, 3))
+  check('…and it is first under Tasks › New, the newest on top', /^call the plumber/i.test(newest[0] ?? ''), JSON.stringify(newest))
+
   // 4. ⌥⌘↵, the box kept for the next one: it says it there itself, still with one sound.
   await typed('pay the rent')
   const more = await sent('Added to your tasks', true)

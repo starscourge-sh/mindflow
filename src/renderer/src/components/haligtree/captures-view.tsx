@@ -1494,7 +1494,9 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     // In the one order, Note first (kindRank): with tasks among them, the tasks' chip stands where Task does.
     // The Inbox's folds already part it by kind (1 Dec: "what exactly do the toggle filter options do of substance"):
     // no Kind chips there and no Kind filter, so nothing hides a fold's rows behind the folds' backs.
-    ...(kindChips ? [{ key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo') }] : []),
+    // "To read" stands beside Link, a chip of the same row: the links not yet opened, in the browser or the reader
+    // (main/link-opens.ts); opening one takes it off (the owner, 19 Dec: a link is a note holding the link).
+    ...(kindChips ? [{ key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }, ...(type.id === 'link' && reach.some((one) => one.toRead) ? [{ id: TO_READ, label: 'To read', icon: BookOpen, tint: type.tint }] : [])] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => (kind === TO_READ ? !!one.toRead : one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo')) }] : []),
     // A Word is a lookup: asked until its answer is written. Offered once there is one.
     ...(reach.some((one) => one.lookup) ? [{ key: 'lookup', label: 'Meaning', options: [{ id: 'asked', label: 'No meaning yet' }, { id: 'answered', label: 'Written' }], test: (one: CaptureMeta, state: string) => one.lookup === state }] : []),
     { key: 'when', label: 'Captured', options: AGES, test: (one, when) => inAge(one.capturedAt, when) },
@@ -1554,6 +1556,9 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
   const island = useIslands(name, islandsOn(view) && (density === 'list' || density === 'compact'))
   return { groups, display, chips, density, view, setView, move, moveBy, island, ownUnread: unloaded(own.order), reorders: view.sort === 'manual' || view.sort === first }
 }
+
+/** The Kind chip for the links not yet opened (main/link-opens.ts), beside Link. */
+const TO_READ = 'toread'
 
 /** A quiet lead-in naming what a detail is, before the detail itself. */
 const Lead = ({ children }: { children: React.ReactNode }): React.JSX.Element => <span className="mr-1.5 text-muted-foreground">{children}</span>

@@ -16,7 +16,7 @@ import { backUpWatched, checkMarkdown, writeMarkdown, writeMarkdownNow } from '.
 import { keptTagsDo } from './kept-tags-do'
 import { openDatabase } from './db-open'
 import { busy } from './busy'
-import { markdown, plain } from './haligtree'
+import { captureToTask, markdown, plain } from './haligtree'
 import { tagsIn } from './tag-words'
 import { celebrateAfter } from './celebrate'
 import { lineCardsSoon, syncLineCards } from './line-cards'
@@ -33,6 +33,7 @@ import { makeFindTables } from './find-files'
 import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
+import { LINK_OPENS } from './link-opens'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -88,6 +89,8 @@ export interface CaptureMeta {
   fields?: string | null
   /** A Word is a lookup: 'asked' until its answer is written, then 'answered'; null for other kinds. */
   lookup?: 'asked' | 'answered' | null
+  /** A link not yet opened, in the browser or the reader (link-opens.ts): 1 while it is to read; null for other kinds. */
+  toRead?: number | null
   /** 1 when its words hold a quoted passage (a saved page's highlights): what “Each quoted passage a gem” needs. */
   quoted?: number
   /** 1 when its title is its name (a page's own title, "Name it"), not its first line: shown over its words in Writing. */
@@ -425,6 +428,8 @@ export function registerCaptures(): void {
   db.exec('create table if not exists app_opens (opened_at text not null, surface text not null)')
   // Old captures put away together, each run kept (haligtree.ts); the dated folder a run by hand puts them in.
   db.exec('create table if not exists put_away (id text primary key, at text not null)')
+  // The web pages opened, which take a link out of Writing's "To read" (link-opens.ts); read by every list (book-words.ts).
+  db.exec(LINK_OPENS)
   try {
     db.exec('alter table put_away add column folder text')
   } catch {
@@ -621,7 +626,8 @@ export function registerCaptures(): void {
     // `Author:: Le Guin` on a line of its own: kept as a property, out of the words.
     const taken = patch.body !== undefined && patch.markdown === undefined ? takeBodyProperties(patch.body) : { body: patch.body, found: [] }
     if (taken.found.length) patch.body = taken.body
-    const { id, number } = insert(patch, new Date().toISOString())
+    // Quick capture makes a to-do's task itself (App.tsx `makeTask`), with its plain words, its place and its Undo.
+    const { id, number } = insert(patch, new Date().toISOString(), { taskBy: 'caller' })
     if (taken.found.length) {
       const types = new Map((db.prepare('select name, type from properties').all() as { name: string; type: string }[]).map((row) => [row.name.toLowerCase(), row]))
       const fields: Record<string, unknown> = {}
@@ -906,11 +912,15 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
     )
     .get(id, patch.title ?? '', patch.kind ?? 'note', JSON.stringify(patch.body ?? null), capturedAt, patch.source ?? '', tagged(JSON.stringify(patch.body ?? null), 'bit') ? 1 : 0,
       patch.source ? new Date().toISOString() : null, status, place.folder ?? null, place.group ?? null, place.group ? (place.groupOrder ?? null) : null) as { number: number }
+  // A to-do is a task at once, never an Inbox note (the owner, 19 Dec: tasks leave the Inbox): one brought in from a
+  // file or the command line is made the task it is, whole (haligtree.ts captureToTask). Quick capture makes its own,
+  // with the words it was told to keep plain and the place it named (`taskBy: 'caller'`).
+  if (patch.kind === 'todo' && status === 'open' && place.taskBy !== 'caller') captureToTask(id, undefined, true)
   return { id, number }
 }
 
-/** Where a new note starts: see `insert`. */
-type Place = { status?: 'open' | 'filed'; folder?: string | null; group?: string | null; groupOrder?: number | null }
+/** Where a new note starts: see `insert`. `taskBy: 'caller'`: a to-do whose task the caller makes itself. */
+type Place = { status?: 'open' | 'filed'; folder?: string | null; group?: string | null; groupOrder?: number | null; taskBy?: 'caller' }
 
 /**
  * A new note kept in Writing, never in the Inbox: in `folder`, or at Writing's top with none, and in a group of

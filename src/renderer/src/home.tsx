@@ -267,7 +267,7 @@ const keyed = (label: string, keys: string): React.JSX.Element => <span classNam
 const placeName = (view: View): string | null => {
   // Tasks' tabs and Questions' lists are pages of their own: each named, so a swipe back walks them one by one rather
   // than passing every one called "Tasks" (owner, 3 Dec: "why does back just jump me back to journal").
-  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', projects: 'Projects', taskgoals: 'Goals' } as Record<string, string>)[view.id] ?? null
+  if (TASK_PAGES.includes(view.id)) return ({ today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', later: 'Later', routines: 'Routines', alltasks: 'All', newtasks: 'New', projects: 'Projects', taskgoals: 'Goals' } as Record<string, string>)[view.id] ?? null
   if (view.id === 'questions') return ASKED.find((one) => one.id === (view.folder ?? 'open'))?.label ?? null
   const tab = view.tab
   if (!tab) return null
@@ -385,7 +385,7 @@ function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[
 const SETTINGS_PLACE: Place = { id: 'settings', label: 'Settings', icon: SettingsLine, alive: GearIcon, tint: 'gray' }
 const holdsNotes = (id: string): boolean => !['pick', 'home', 'day', 'weekpage', 'monthpage', 'yearpage', 'tags', 'sources', 'source', 'stats', 'map', 'feed', 'reading', 'powers', 'recent', 'design', 'settings', 'review', 'queue', 'calendar', 'practices', 'pdf', 'web'].includes(id)
 /** A step onto a note (not a task, a day or an event): the page that shows it turns, as a book's does. */
-const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'goals', 'taskgoals', 'week', 'discarded'].includes(view.id)
+const turnsPage = (view: View): boolean => !!view.focus && holdsNotes(view.id) && !['today', 'tomorrow', 'upcoming', 'routines', 'later', 'alltasks', 'newtasks', 'goals', 'taskgoals', 'week', 'discarded'].includes(view.id)
 /** Where one thing opens: a view by name, a day's page, or a note or task in its section. */
 const stepOf = (type: string, id: string): View =>
   // A Writing or Gems folder: "writing:<group>" or "nugget:<group>", its list opened inside it.
@@ -626,7 +626,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <PracticesView key={view.focus === 'new' ? `new-${view.nonce ?? ''}` : 'practices'} focus={view.focus} onOpen={go} />
       ) : view.id === 'review' ? (
         <ReviewArea key={view.focus ?? ''} focus={view.focus} onOpen={go} />
-      ) : view.id === 'today' || view.id === 'upcoming' || view.id === 'routines' || view.id === 'later' || view.id === 'alltasks' ? (
+      ) : view.id === 'today' || view.id === 'upcoming' || view.id === 'routines' || view.id === 'later' || view.id === 'alltasks' || view.id === 'newtasks' ? (
         <TasksView mode={view.id} focus={view.focus} onOpen={go} />
       ) : view.id === 'projects' || (view.id === 'project' && !view.folder) ? (
         // A project page that has lost which project it is shows the Projects list, never the page this switch ends on.
@@ -2546,7 +2546,9 @@ export function Home(): React.JSX.Element {
   const placesTo = (key?: string): Action[] => [
     ...SECTIONS.map((section) => ({ label: `Go to ${section.label}`, hint: pageSaid(section.id), keys: `G ${section.key.toUpperCase()}`, run: () => setView({ id: section.id }, key) })),
     // The Tasks row's other tabs, and the pages that are a chip or a menu line now: still a G and a letter away.
-    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Words', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) }))
+    ...([['Upcoming', 'upcoming', 'U'], ['Later', 'later', 'Z'], ['Routines', 'routines', 'O'], ['All tasks', 'alltasks', '*'], ['Eisenhower matrix', 'matrix', 'Q'], ['Questions: Words', 'lookups', '.']] as const).map(([name, id, letter]) => ({ label: `Go to ${name}`, hint: pageSaid(id), keys: `G ${letter}`, run: () => setView({ id }, key) })),
+    // Tasks › New: where a task just made is found, now tasks never wait in the Inbox (the owner, 19 Dec).
+    { label: 'Go to New tasks', hint: pageSaid('newtasks'), run: () => setView({ id: 'newtasks' }, key) }
   ]
 
   /** What a pane's page asks of the window, the same functions for the window's whole life (useNewest). */

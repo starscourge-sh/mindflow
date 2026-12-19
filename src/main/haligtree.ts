@@ -74,6 +74,7 @@ import { forgetPractices, practiceFromBin, practiceToBin, practicesInBin } from 
 import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
 import { tagLine } from './tags-off-name'
+import { linkOpened } from './link-opens'
 import { mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
 import { onlyList, withAlways } from './site-hosts'
@@ -1168,6 +1169,86 @@ const carryBody = (task: Made, captureId: string): void => {
 
 /** What making a task gave back: the task, and whether it was already there. */
 export type Made = { id: string; number: number; existed: boolean }
+
+/**
+ * A capture made a task. A capture written as a list ("camping:" and its lines, a checklist) makes a task a line, its
+ * indented lines their steps, the same as quick capture's Create (main/day-lines.ts docList); `whole` keeps it one
+ * task, as the box says when a tag makes the task. A page of mixed lines makes nothing: it is given back to be sorted.
+ * Nothing is said to the windows here: the caller tells them once (the `toTask` handler, an import's one `changed`).
+ */
+export function captureToTask(id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean):
+  | (Made & { resolved: string[]; also?: { id: string; existed: boolean }[]; said?: string; steps?: number }) | { mixed: string } | 'not-open' | null {
+  const db = database()
+  const capture = db.prepare(`select ${LABEL} as title, status, kind, body from captures where id = ?`).get(id) as { title: string; status: string; kind: string; body: string | null } | undefined
+  if (!capture) return null
+  // A note in the Bin makes nothing. One filed out of the Inbox (kept in a folder, made a gem) still makes its
+  // tasks, linked to it, and stays where it was: only an Inbox capture is moved on by becoming a task (the owner,
+  // 18 Dec: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
+  if (capture.status === 'discarded') return 'not-open'
+  const filed = capture.status !== 'open'
+  let doc: unknown = null
+  try { doc = JSON.parse(capture.body ?? 'null') } catch { /* Markdown or nothing: one task */ }
+  // The tags a name dropped onto the note's last line (tags-off-name.ts), bare ("work"): every task made here has them
+  // for its day, and that line is never read as a task of its own ("#work" made a task of a to-do's two lines).
+  const tail = tagLine(capture.body ?? '').split(' ').filter(Boolean)
+  const blocks = (doc as { content?: unknown[] } | null)?.content
+  const listed = tail.length && Array.isArray(blocks) && blocks.length > 1 ? { ...(doc as object), content: blocks.slice(0, -1) } : doc
+  const shaped = whole ? null : docList(listed, capture.kind === 'todo')
+  if (shaped?.mixed) return { mixed: shaped.text }
+  // Made by a tag that says where its tasks land, and given no day of its own: that day.
+  const land = (task: Made, title: string, more: string[] = []): void => {
+    if (task.existed) return
+    const tags = [...new Set([...tagsIn(title), ...more])]
+    const lands = tags.length
+      ? (db.prepare(`select lands from tag_meta where action = 1 and lands is not null and tag in (${tags.map(() => '?').join(',')})`).all(...tags) as { lands: string }[])
+        .map((row) => Number(row.lands)).find((days) => Number.isInteger(days) && days >= 0 && days <= 365)
+      : undefined
+    if (lands !== undefined)
+      db.prepare('update tasks set due_at = ?, all_day = 1 where id = ? and due_at is null and plan_for is null and recurrence is null')
+        .run(dayjs().add(lands, 'day').hour(9).startOf('hour').toISOString(), task.id)
+  }
+  if (shaped) {
+    const made = shaped.list.map((line) => {
+      const task = addTask(line.text, id)
+      if (!task.existed && line.steps.length) lightKids(task.id, line.steps)
+      if (!task.existed && line.done) db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(now(), task.id)
+      land(task, line.text, tail)
+      return task
+    })
+    if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
+    return { ...made[0], resolved: filed ? [] : [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) }
+  }
+  const task = addTask(capture.title, id, false, keptIn(capture.title, plain))
+  // Its tags read from its last line too: a name drops the tags that end it (tags-off-name.ts), so "Fix the
+  // printer #work" is named "Fix the printer", and #work's day was never found.
+  // tagLine gives the tags bare ("work"), never with their "#": read as words, they were no tags at all, so the
+  // earlier fix still found no day (powers-claims-a, 27 Nov). Passed as tags.
+  land(task, capture.title, tail)
+  carryBody(task, id)
+  if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
+  return { ...task, resolved: filed ? [] : [id] }
+}
+
+/**
+ * A capture let go by its task (the task taken back, or turned back into a note) is open again in the Inbox, as a note:
+ * its words wait there, and a task never does. Only one still resolved: one taken elsewhere since keeps that.
+ */
+const BACK_AS_NOTE = "update captures set status = 'open', kind = case when kind = 'todo' then 'note' else kind end where id = ? and status = 'resolved'"
+
+/**
+ * Tasks never wait in the Inbox (the owner, 19 Dec: "not even sure why i tasks in inbox"; new ones are found in Tasks ›
+ * New). A to-do left there from before, as a note of the task kind (a vault or an old inbox brought in, the command
+ * line, a kept checklist line, or "Task" picked as a note's kind), is made the task it is, whole, its words its notes.
+ * Each of those ways makes the task at once now; this reads only rows of the old shape, so every start is safe.
+ */
+export function tasksOutOfInbox(): number {
+  const db = database()
+  const waiting = db.prepare("select id from captures where kind = 'todo' and status = 'open' and archived_at is null").all() as { id: string }[]
+  // A plain loop, never a transaction of its own: a book's opening may already hold one (7 Dec, a nested transaction).
+  for (const { id } of waiting) captureToTask(id, undefined, true)
+  if (waiting.length) changed()
+  return waiting.length
+}
 
 /**
  * A task written as these words: its parts read, its name, and the open task of that name it joins instead of being
@@ -2382,60 +2463,10 @@ export function registerHaligtree(): void {
   // `plain`: words the box was told to keep as plain text ("tomorrow", "p1"),
   // by where they sit in its first line, with the words, so a name read a
   // little differently here still finds them.
-  // A capture written as a list ("camping:" and its lines, a checklist) makes
-  // a task a line, its indented lines their steps, the same as quick
-  // capture's Create (main/day-lines.ts docList); `whole` keeps it one task,
-  // as the box says when a tag makes the task. A page of mixed lines makes
-  // nothing: it is given back to be sorted.
+  // A capture made a task: captureToTask, the one way, which a to-do brought in from outside takes too.
   handle('toTask', (id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean) => {
-    const capture = db.prepare(`select ${LABEL} as title, status, kind, body from captures where id = ?`).get(id) as { title: string; status: string; kind: string; body: string | null } | undefined
-    if (!capture) return null
-    // A note in the Bin makes nothing. One filed out of the Inbox (kept in a folder, made a gem) still makes its
-    // tasks, linked to it, and stays where it was: only an Inbox capture is moved on by becoming a task (the owner,
-    // 18 Dec: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox").
-    if (capture.status === 'discarded') return 'not-open'
-    const filed = capture.status !== 'open'
-    let doc: unknown = null
-    try { doc = JSON.parse(capture.body ?? 'null') } catch { /* Markdown or nothing: one task */ }
-    // The tags a name dropped onto the note's last line (tags-off-name.ts), bare ("work"): every task made here has them
-    // for its day, and that line is never read as a task of its own ("#work" made a task of a to-do's two lines).
-    const tail = tagLine(capture.body ?? '').split(' ').filter(Boolean)
-    const blocks = (doc as { content?: unknown[] } | null)?.content
-    const listed = tail.length && Array.isArray(blocks) && blocks.length > 1 ? { ...(doc as object), content: blocks.slice(0, -1) } : doc
-    const shaped = whole ? null : docList(listed, capture.kind === 'todo')
-    if (shaped?.mixed) return { mixed: shaped.text }
-    // Made by a tag that says where its tasks land, and given no day of its own: that day.
-    const land = (task: Made, title: string, more: string[] = []): void => {
-      if (task.existed) return
-      const tags = [...new Set([...tagsIn(title), ...more])]
-      const lands = tags.length
-        ? (db.prepare(`select lands from tag_meta where action = 1 and lands is not null and tag in (${tags.map(() => '?').join(',')})`).all(...tags) as { lands: string }[])
-          .map((row) => Number(row.lands)).find((days) => Number.isInteger(days) && days >= 0 && days <= 365)
-        : undefined
-      if (lands !== undefined)
-        db.prepare('update tasks set due_at = ?, all_day = 1 where id = ? and due_at is null and plan_for is null and recurrence is null')
-          .run(dayjs().add(lands, 'day').hour(9).startOf('hour').toISOString(), task.id)
-    }
-    if (shaped) {
-      const made = shaped.list.map((line) => {
-        const task = addTask(line.text, id)
-        if (!task.existed && line.steps.length) lightKids(task.id, line.steps)
-        if (!task.existed && line.done) db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(now(), task.id)
-        land(task, line.text, tail)
-        return task
-      })
-      if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-      return write({ ...made[0], resolved: filed ? [] : [id], also: made.slice(1).map(({ id, existed }) => ({ id, existed })), said: tasksSaid(shaped.list), steps: shaped.list.reduce((sum, line) => sum + line.steps.length, 0) })
-    }
-    const task = addTask(capture.title, id, false, keptIn(capture.title, plain))
-    // Its tags read from its last line too: a name drops the tags that end it (tags-off-name.ts), so "Fix the
-    // printer #work" is named "Fix the printer", and #work's day was never found.
-    // tagLine gives the tags bare ("work"), never with their "#": read as words, they were no tags at all, so the
-    // earlier fix still found no day (powers-claims-a, 27 Nov). Passed as tags.
-    land(task, capture.title, tail)
-    carryBody(task, id)
-    if (!filed) db.prepare("update captures set status = 'resolved' where id = ?").run(id)
-    return write({ ...task, resolved: filed ? [] : [id] })
+    const made = captureToTask(id, plain, whole)
+    return made && made !== 'not-open' && !('mixed' in made) ? write(made) : made
   })
   // Before quick capture sends a task, for its "This will" line: the open task it would join (toTask's own addTask),
   // the note named as it will be (label(), its first line), or null.
@@ -5334,7 +5365,7 @@ export function registerHaligtree(): void {
     if (existed) for (const item of links) db.prepare('delete from task_links where task_id = ? and item_id = ?').run(id, item)
     else for (const table of ['tasks where id', 'task_links where task_id', 'task_done where task_id']) db.prepare(`delete from ${table} = ?`).run(id)
     // Only what is still resolved: one taken elsewhere since keeps that.
-    for (const capture of reopen) db.prepare("update captures set status = 'open' where id = ? and status = 'resolved'").run(capture)
+    for (const capture of reopen) db.prepare(BACK_AS_NOTE).run(capture)
     return write(true)
   })
   // The note a task is made from, set or changed from its line (a note picked
@@ -5357,7 +5388,7 @@ export function registerHaligtree(): void {
       const links = db.prepare('select * from task_links where task_id = ?').all(id) as Record<string, unknown>[]
       const done = db.prepare('select * from task_done where task_id = ?').all(id) as Record<string, unknown>[]
       const from = [...new Set([task.origin_capture_id, ...links.map((one) => one.item_id)].filter((one): one is string => typeof one === 'string'))]
-      const reopened = from.filter((capture) => db.prepare("update captures set status = 'open' where id = ? and status = 'resolved'").run(capture).changes > 0)
+      const reopened = from.filter((capture) => db.prepare(BACK_AS_NOTE).run(capture).changes > 0)
       let made: string | null = null
       if (!reopened.length && !from.some((capture) => db.prepare("select 1 from captures where id = ? and status = 'open'").get(capture))) {
         made = randomUUID()
@@ -6454,11 +6485,14 @@ export function registerHome(): void {
   // Which days each note was opened on, one row a day (note_opens keeps only the latest): so a digest can say which note
   // came back most (wrap-book.ts). Only from the day this table was made; nothing is read back from before.
   db.exec('create table if not exists note_open_days (id text not null, day text not null, primary key (id, day))')
-  ipcMain.handle('haligtree:home:opened', (_event, type: string, id: string) =>
-    void quietly(() => {
+  ipcMain.handle('haligtree:home:opened', (_event, type: string, id: string) => {
+    quietly(() => {
       db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now())
       db.prepare('insert or ignore into note_open_days (id, day) values (?, ?)').run(id, dayKey())
-    }))
+    })
+    // A page read in the reader is opened: a link of yours naming it leaves Writing's "To read" (link-opens.ts).
+    if (type === 'web') linkOpened(id)
+  })
   // The notes opened most lately, newest first, for the sidebar's Recent group and
   // the Recent page (up to 500): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {

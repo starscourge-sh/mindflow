@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import { chime } from '@/lib/sound'
 import { haligtree } from '@/lib/haligtree'
+import { makeTask } from '@/lib/tasks'
 import { comboOf } from '@/lib/keys'
 import { liftFrom } from '@/lib/fly-home'
 import { refuse, toast, whyFailed } from './ui'
@@ -20,7 +21,7 @@ export type Origin = { captureId?: string; attribution?: string | null; from?: s
   takeOut?: boolean }
 
 /** How each shape is said in the notice: "A task in your Inbox". */
-const SHAPE_SAID: Record<string, string> = { todo: 'a task ', link: 'a link ', quote: 'a quote ', word: 'a term ', note: '' }
+const SHAPE_SAID: Record<string, string> = { link: 'a link ', quote: 'a quote ', word: 'a term ', note: '' }
 
 /**
  * A line's kind from its shape alone (main/day-lines.ts `sortOut`, the reader quick capture's paste sorting uses), and
@@ -66,11 +67,23 @@ export async function keep(kind: Kind, text: string, origin: Origin, from?: HTML
   const land = liftFrom(from ?? null, kind)
   try {
     if (kind === 'capture') {
-      chime('send')
       // What the line is, from its own shape, as quick capture reads it: a checkbox line a task, a bare link a link,
       // words in quote marks or with who said them a quote, a lone word a term (owner 28 Nov: a ticked-box line
       // "write blogs about haligtree vs obsidian" became an Inbox note, not a task). A paragraph stays a note.
       const shape = shapeOf(words, at)
+      // A task line is a task, made as the selection's “Task” makes one (selection-actions.tsx): kept in Tasks, never left
+      // in the Inbox as a note of the task kind (the owner, 19 Dec: "not even sure why i tasks in inbox").
+      if (shape === 'todo') {
+        let unmark: (() => void) | null = null
+        const made = await makeTask({ text: words, origin: origin.captureId }, at ? 'Added to your tasks; the line is marked in your note' : 'Added to your tasks',
+          { onUndo: () => (unmark?.(), forget(kind, words)) })
+        if (!made) return (forget(kind, words), false)
+        land?.()
+        unmark = markKept(at, 'task', made.id)
+        return true
+      }
+      // One sound: a task's is makeTask's own, so the send is heard only for what goes to the Inbox.
+      chime('send')
       const id = await window.api.captures.create({ body: words, ...(shape !== 'note' ? { kind: shape as never } : {}), ...(origin.from ? { origin: origin.from } : {}) })
       // From a note not saved yet: it is linked back once that note is.
       if (!origin.from) origin.onLifted?.(id)

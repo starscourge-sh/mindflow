@@ -9,7 +9,7 @@ import { chime } from '@/lib/sound'
 import { call, unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, countedKid, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
+import { BUCKETS, bucket, countedKid, isNewTask, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
@@ -39,8 +39,6 @@ const TASK_SORTS: Record<string, (a: Task, b: Task) => number> = {
   oldest: (a, b) => a.createdAt.localeCompare(b.createdAt)
 }
 type Scope = 'today' | 'upcoming' | 'routines' | keyof typeof BUCKETS | 'backlog' | 'waiting' | 'new'
-/** How far back "New" reaches: a task taken in the last two days, whatever list its date put it in. */
-const NEW_MS = 2 * 864e5
 const EMPTY: Record<Scope, { title: string; text: string }> = {
   today: { title: 'Nothing due today', text: 'A clear day.' },
   upcoming: { title: 'Nothing coming up', text: 'Put a day in the words, “friday” or “in 3 days”, and it waits here until then.' },
@@ -71,7 +69,7 @@ const SCOPES: Record<Scope, { label: string; test: (task: Task) => boolean; tip?
   someday: { label: BUCKETS.someday, test: (task) => !task.waitingOn && !!task.heldAt },
   waiting: { label: 'Waiting', test: (task) => !!task.waitingOn },
   // As a note just taken is on top of the Inbox: a task just taken, wherever its date sent it (note 7ce1ac77).
-  new: { label: 'New', test: (task) => Date.now() - Date.parse(task.createdAt) < NEW_MS }
+  new: { label: 'New', test: isNewTask }
 }
 /**
  * A task from a typed line, for the list in front: said where it went when that is not this list (a later day, a

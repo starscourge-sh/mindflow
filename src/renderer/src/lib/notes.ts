@@ -11,7 +11,7 @@ import { detailsShown, fullWidth, setFullWidth, showDetails } from '@/lib/readin
 import { call, haligtree } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { captureWays, selectionWays } from '@/components/capture-list'
-import { picked } from '@/lib/tasks'
+import { makeTask, picked } from '@/lib/tasks'
 import { dayKey, num } from '../../../main/dates'
 import { canSplit, frontPane, usePane } from '@/lib/split'
 import { makeQuestions, questionsFit } from '@/components/haligtree/note-questions'
@@ -300,6 +300,9 @@ const pickKind = (current: string, id: string): Promise<string | null> =>
 export async function changeKind(table: NoteTable, id: string, from: string, to?: string): Promise<void> {
   const kind = to ?? (await pickKind(from, id))
   if (!kind || kind === from) return
+  // A note picked to be a task is made one, as "Make it a task" makes it, with its notice and Undo: a task is kept in
+  // Tasks, never left in the Inbox as a note of the task kind (the owner, 19 Dec: "not even sure why i tasks in inbox").
+  if (kind === 'todo' && table === 'captures') return void (await makeTask({ capture: id }))
   const was = await call<{ kind: string; fields: string | null } | null>('notes:kind', table, id, kind)
   if (!was) return refuse('That note no longer exists, so its kind was not changed')
   chime('retag')

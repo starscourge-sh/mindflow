@@ -67,7 +67,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
+import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -78,6 +78,7 @@ import { registerGroups } from './groups'
 import { registerSections } from './sections'
 import { registerFolders } from './folders'
 import { oneNoteAtStart } from './one-note-start'
+import { linkOpened } from './link-opens'
 import { registerProjects } from './projects'
 import { registerStartFresh } from './start-fresh'
 import { registerArchive } from './archive'
@@ -924,7 +925,10 @@ function guard(win: BrowserWindow): void {
   // isAllowedUri, minus the schemes nothing can open.
   const OPENABLE = ['http:', 'https:', 'mailto:', 'tel:', 'sms:', 'callto:', 'ftp:', 'ftps:']
   page.setWindowOpenHandler(({ url }) => {
-    if (OPENABLE.includes(URL.parse(url)?.protocol ?? '')) shell.openExternal(url)
+    if (!OPENABLE.includes(URL.parse(url)?.protocol ?? '')) return { action: 'deny' }
+    // Opened is read: a link of yours naming this page leaves Writing's "To read" (link-opens.ts).
+    linkOpened(url)
+    shell.openExternal(url)
     return { action: 'deny' }
   })
 
@@ -4982,7 +4986,9 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     ids: made.filter((one) => dirOf(one.path) === dir && page(one)).map((one) => one.link.replace(/^nugget:/, '')),
     captures: made.filter((one) => dirOf(one.path) === dir && !page(one)).map((one) => one.link)
   })), groups, kindOfVault(root, made))
-  const inbox = filing ? 0 : made.filter((one) => !page(one)).length
+  // Counted as the Inbox holds them: a one-line to-do came in as a task (captures.ts `insert`), in Tasks, not here.
+  const waits = database().prepare("select 1 from captures where id = ? and status = 'open'")
+  const inbox = filing ? 0 : made.filter((one) => !page(one) && waits.get(one.link)).length
   const report = [
     `${num(made.length)} new ${made.length === 1 ? 'note' : 'notes'} from ${basename(root)}, with ${num(pictures)} pictures, ${num(attached)} files and ${num(linked)} links.`,
     // Where they went, said plainly: the Inbox, with time to sort it.
@@ -5292,7 +5298,8 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
         const filedHere = added ? fileIntoGroups([{ path: [], ids: newIds('nuggets'), captures: newIds('captures') }], undefined, into) : []
         if (filedHere.length) (filedTo = into), (inFolders += added)
         else if (anki) gems += added
-        else inbox += added
+        // Only what waits there: a one-line to-do in it came in as a task (captures.ts `insert`), in Tasks.
+        else inbox += added - newIds('captures').filter((id) => db.prepare("select 1 from captures where id = ? and kind = 'todo' and status = 'resolved'").get(id)).length
         // Said per file only when there were several: one file's count is the card's own headline.
         if (filePaths.length > 1) lines.push(`${plural(added, 'new note', 'new notes')} from ${name}`)
       } catch (error) {
@@ -5803,6 +5810,12 @@ app.whenReady().then(() => {
     dropDuplicateTags()
   } catch (error) {
     console.error('Could not tidy imported tags', error)
+  }
+  // To-dos left in the Inbox as notes of the task kind become the tasks they are: tasks never wait there (haligtree.ts).
+  try {
+    tasksOutOfInbox()
+  } catch (error) {
+    console.error('Could not move the Inbox’s to-dos to Tasks', error)
   }
   whenIcon(wearIcon)
   registerSessionLog()

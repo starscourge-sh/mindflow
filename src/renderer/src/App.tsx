@@ -2130,6 +2130,14 @@ export default function App(): React.JSX.Element {
   // ⌘↵ from anywhere in the window saves and closes; ⌥⌘↵ saves and starts another. Caught before the
   // editor, where it would otherwise only step out of a code block.
   const pick = (next: CaptureType): void => {
+    // A capture already kept, opened here and picked as a Task: made a task at once, its words saved first, as "Make it
+    // a task" makes one. A task is kept in Tasks, never left in the Inbox as a note of the task kind (the owner, 19 Dec).
+    if (editing && next === 'todo') {
+      const editor = editorRef.current
+      if (editor) words.save(editor.getJSON(), editor)
+      void makeTask({ capture: editing.id }, 'Now a task')
+      return fresh()
+    }
     setKind(next)
     setChosen(true)
     saveField({ kind: next })

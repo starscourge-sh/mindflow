@@ -38,7 +38,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds, countedKid, typeName, useTypedName } from '@/lib/tasks'
+import { isNewTask, newestFirst, fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds, countedKid, typeName, useTypedName } from '@/lib/tasks'
 import { dateIn, lengthApart, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
@@ -210,7 +210,8 @@ const TRY_TASKS = {
   tomorrow: "type ‘water the plants tomorrow’ above. It waits here for the morning.",
   routines: "type ‘bins every week’ above. It comes back each week on the same day.",
   later: "type ‘learn German someday’ above. It waits here until you give it a day.",
-  alltasks: "type ‘pay the gas bill friday’ above. Every task still to do shows here, late ones first."
+  alltasks: "type ‘pay the gas bill friday’ above. Every task still to do shows here, late ones first.",
+  newtasks: "type ‘pay the gas bill friday’ above. Every task taken in the last two days shows here, the newest first, whatever its day."
 }
 
 /** The Scheduled island's buttons: one size, and a faint fill so each reads as a button on a light page too. */
@@ -1164,7 +1165,7 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 /** Every order a Tasks tab offers; a later list leaves out Scheduled, a routine Due by. */
 // "Priority" orders by priority and, among the same, the soonest day: one choice, not two near-twins.
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
-const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }, { id: 'taskgoals', label: 'Goals' }] as const
+const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'newtasks', label: 'New' }, { id: 'projects', label: 'Projects' }, { id: 'taskgoals', label: 'Goals' }] as const
 
 /** Tasks' one row of tabs, the same on every Tasks page, a project's own too (projects-view.tsx). */
 export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string>
@@ -1227,7 +1228,7 @@ const byWhen = (list: Task[]): [string, Task[]][] => {
 export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, project, more }: {
   /** At the line's right, before Display: a project's List | Board switch. */
   more?: React.ReactNode
-  mode: 'today' | 'tomorrow' | 'upcoming' | 'routines' | 'later' | 'alltasks'; focus?: string; onOpen?: (type: string, id: string) => void
+  mode: 'today' | 'tomorrow' | 'upcoming' | 'routines' | 'later' | 'alltasks' | 'newtasks'; focus?: string; onOpen?: (type: string, id: string) => void
   /** A project's own page (projects-view.tsx): new tasks land in it, and its groups head the list. */
   project?: string
   /** Only these, as a project's page shows its own tasks (projects-view.tsx): the same list, rows and keys. */
@@ -1408,8 +1409,12 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Someday is put away on purpose: Later holds it, never the All tab's list of what is still to do (the user, 25 Nov).
   // A project's page holds all of its open tasks, someday ones too (its count in the sidebar and head counts them).
   // The same rule as quick capture's Tasks tab (lib/tasks.ts onTab), so the two count alike.
-  const live = mode === 'alltasks' ? open_.filter((task) => !!project || onTab('alltasks', task)) : open_.filter((task) => !task.waitingOn && onTab(home as TaskTab, task))
-  const waiting = mode === 'alltasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
+  // New: every task taken in the last two days, whatever its day, newest first (lib/tasks.ts isNewTask), as quick
+  // capture's Tasks › New lists them: where a task just made is found, now tasks never wait in the Inbox (the owner, 19 Dec).
+  const live = mode === 'alltasks' ? open_.filter((task) => !!project || onTab('alltasks', task))
+    : mode === 'newtasks' ? open_.filter(isNewTask).sort(newestFirst)
+    : open_.filter((task) => !task.waitingOn && onTab(home as TaskTab, task))
+  const waiting = mode === 'alltasks' || mode === 'newtasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
   // Late lives on Today alone: every other tab says it in one quiet line that leads there, never a red group of its own.
   const lateHere = mode === 'upcoming' || mode === 'later' || mode === 'routines' ? open_.filter((task) => dayOf(task) < startOfDay() && homeOf(task) !== home) : []
   const base = mode === 'today' ? live.filter((task) => dayOf(task) < startOfDay(1)) : mode === 'tomorrow' ? live.filter((task) => dayOf(task) >= startOfDay(1) && dayOf(task) < startOfDay(2)) : live
@@ -1488,6 +1493,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       ? byHow([...base, ...waiting])
       : mode === 'tomorrow'
       ? [['Tomorrow', base]]
+      : mode === 'newtasks'
+      ? [['', live]]
       : mode === 'routines'
       ? [['Every so often', live], ['Waiting on someone', waiting]]
       : mode === 'alltasks'
@@ -2974,7 +2981,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <div className="list-edge [&_[data-empty]]:px-[calc(var(--list-ink)-var(--list-edge))]">
           <Rest seed={scene} off={mode !== 'today'}>
           <Empty seed={scene}
-            title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
+            title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : mode === 'newtasks' ? 'Nothing new in two days' : 'Nothing coming up'}>
             {mode === 'routines'
               ? '“bins every week” comes back each week on the same day. “every! 3 days” counts from when you last did it.'
               : mode === 'today'
@@ -2983,6 +2990,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               ? 'Type a task above with “tomorrow” in the words, or press M on a task to move it here.'
               : mode === 'alltasks'
               ? 'Type one in the line above.'
+              : mode === 'newtasks'
+              ? 'A task you make, here or anywhere, is listed here for two days, the newest first.'
               : mode === 'later'
               ? 'Say “this month”, “this year” or “someday” in a task’s words and it waits here.'
               : 'Type one above with a day in the words: “friday” or “in 3 days”.'}

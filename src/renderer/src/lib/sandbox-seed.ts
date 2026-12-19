@@ -319,7 +319,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   const leonardo = await capture({}, earlier(54))
   const endurance = await capture({}, earlier(61))
   const prestige = await capture({}, earlier(69))
-  const totem = await capture({ kind: 'todo' }, earlier(77))
+  // A to-do written as a note, waiting for “Make it a task”: a task itself never waits in the Inbox (the owner, 19 Dec).
+  const totem = await capture({}, earlier(77))
   const bit = await capture({}, earlier(84))
   const book = await capture({ attribution: 'Homer' }, earlier(92))
   const walk = await capture({}, at(-5, '12:40'))
