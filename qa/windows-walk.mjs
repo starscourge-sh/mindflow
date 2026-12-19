@@ -680,34 +680,26 @@ try {
     await h.locator('aside [data-side-thing]', { hasText: 'Start here' }).first().click().catch(() => {})
     const turn = h.locator('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]').first()
     await until(async () => (await turn.count()) > 0, 12000)
-    // Scrolled to with the wheel, as a person scrolls till they see it: the note opens where it was last left (lower
-    // down, from earlier in this walk). Read in the page: every link to “The Turn” there, the one a person can see
-    // (drawn, in a pane, not a step kept behind another), how far it is from its scroller's middle, and the scroller's
-    // place. Wheeled by that much over the note, at most 10 times; a wheel the app throws back says so in `hit`.
+    // Brought to the middle of its side from the page (this measures where the link is; the journey is the press and
+    // the carry). Every link to “The Turn” in the panes is tried in turn, since one may stand in a page kept behind the
+    // one on show, which no scroll brings into view; the one whose middle is then the link itself under the point is
+    // pressed. Looked at again after 300 ms each time, at most 10 rounds, as the note may still be put at its old place.
     const seek = () => h.evaluate(() => {
       const links = [...document.querySelectorAll('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]')]
-      const scrollerOf = (one) => { for (let at = one.parentElement; at; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at; return null }
-      const shown = links.filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !one.closest('[inert]'))
-      const link = shown[0]
-      const box = link && scrollerOf(link)
-      if (!link || !box) return { links: links.length, shown: shown.length }
-      const r = link.getBoundingClientRect(), b = box.getBoundingClientRect()
-      const x = r.left + r.width / 2, y = r.top + r.height / 2
-      const under = document.elementFromPoint(x, y)
-      return { links: links.length, shown: shown.length, x, y, by: Math.round(y - (b.top + b.height / 2)), mid: { x: b.left + b.width / 2, y: b.top + b.height / 2 }, top: Math.round(box.scrollTop),
-        link: !!under?.closest('a.tiptap-note-link[data-heading="The Turn"]'), is: under ? `${under.tagName.toLowerCase()}.${[...under.classList].slice(0, 3).join('.')} ${(under.textContent ?? '').trim().slice(0, 40)}` : null }
+      const tried = []
+      for (const one of links) {
+        one.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const r = one.getBoundingClientRect()
+        const x = r.left + r.width / 2, y = r.top + r.height / 2
+        const under = document.elementFromPoint(x, y)
+        const link = !!under && one.contains(under)
+        tried.push({ y: Math.round(y), is: under ? `${under.tagName.toLowerCase()}.${[...under.classList].slice(0, 3).join('.')} ${(under.textContent ?? '').trim().slice(0, 30)}` : null })
+        if (link) return { links: links.length, link, x, y, tried }
+      }
+      return { links: links.length, link: false, tried }
     })
     let hit = await seek()
-    const wheeled = []
-    for (let tries = 0; tries < 10 && !hit.link && hit.mid; tries++) {
-      await h.mouse.move(hit.mid.x, hit.mid.y)
-      await h.mouse.wheel(0, hit.by)
-      await wait(400)
-      const was = hit.top
-      hit = await seek()
-      wheeled.push(`${was}->${hit.top}`)
-    }
-    hit = { ...hit, wheeled }
+    for (let tries = 1; tries < 10 && !hit.link; tries++) (await wait(300), (hit = await seek()))
     const onLink = !!hit.link
     const start = onLink ? { x: hit.x, y: hit.y } : null
     const at = start
