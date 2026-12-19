@@ -114,20 +114,23 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   const [state, setState] = useState<Outline | null>(() => (editor && !editor.isDestroyed ? outlineOf(editor) : null))
   useEffect(() => {
     if (!editor) return setState(null)
-    let later: ReturnType<typeof setTimeout> | undefined
+    // A long note's outline is read once the window is free, never on each change: one read waits for the next free
+    // moment and every change until then rides on it. It was a 400 ms wait put off again by each change, so a run of
+    // changes (a long note pasted in, and what the editor does to it after) held the contents back for seconds.
+    let idle = 0
     const update = (): void => setState((now) => {
+      if (editor.isDestroyed) return now
       const next = outlineOf(editor)
       return now && same(now, next) ? now : next
     })
     const changed = ({ transaction }: { transaction: { docChanged: boolean; selectionSet: boolean } }): void => {
-      clearTimeout(later)
-      if (transaction.docChanged && editor.state.doc.content.size > 20000) later = setTimeout(update, 400)
+      if (transaction.docChanged && editor.state.doc.content.size > 20000) idle ||= requestIdleCallback(() => ((idle = 0), update()))
       else if (transaction.docChanged || transaction.selectionSet) update()
     }
     update()
     editor.on("transaction", changed)
     return () => {
-      clearTimeout(later)
+      cancelIdleCallback(idle)
       editor.off("transaction", changed)
     }
   }, [editor])

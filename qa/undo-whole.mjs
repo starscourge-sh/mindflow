@@ -124,7 +124,17 @@ const openNote = async (title, body, min) => {
   // note's pane (opened in Writing, where it lives, since 40d2466e2).
   await h.waitForFunction(([ED, min, title, id]) => {
     const editor = document.querySelector(ED)
-    return editor?.closest('[data-open]')?.getAttribute('data-open') === id && editor.editor?.state.doc.childCount >= min && editor.editor.state.doc.firstChild?.textContent === title
+    const filled = editor?.closest('[data-open]')?.getAttribute('data-open') === id && editor.editor?.state.doc.childCount >= min && editor.editor.state.doc.firstChild?.textContent === title
+    // The moment the words are in, and from then the moment its contents stand beside it (read by the long note's step).
+    if (filled && !window.__filled) {
+      const at = (window.__filled = { at: performance.now(), rail: null, changes: 0, lastChange: null })
+      editor.editor.on('transaction', ({ transaction }) => transaction.docChanged && ((at.changes += 1), (at.lastChange = Math.round(performance.now() - at.at))))
+      const seen = () => document.querySelector('.tiptap-toc.mf-rail[data-wide][data-settled]')
+      const watch = new MutationObserver(() => seen() && ((at.rail = Math.round(performance.now() - at.at)), watch.disconnect()))
+      if (seen()) at.rail = 0
+      else watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-wide', 'data-settled'] })
+    }
+    return filled
   }, [ED, min, title, id], { timeout: 60000 })
   await h.waitForTimeout(600)
   return install()
@@ -240,9 +250,12 @@ try {
     const schema = await openNote('Undo whole', bigDoc(), 3000)
     if (TRACE) console.log('schema', JSON.stringify(schema))
     // A long note's contents standing open beside it stop over the floating "New" in the corner, never running on under
-    // it (13 Dec gate: "Section 2914" under "Top" and "New"). Read once they stand there: pasted in, 3,100 blocks take
-    // their contents a few seconds to draw (in the frames, on show 4 to 6 seconds after the paste).
-    await h.waitForFunction(() => !!document.querySelector('.tiptap-toc.mf-rail[data-wide][data-settled]'), null, { timeout: 15000 }).catch(() => {})
+    // it (13 Dec gate: "Section 2914" under "Top" and "New"). They come within a second of the words being in: pasted
+    // in, they stood there only 4 to 6 seconds later (the frames, 19 Dec), as their outline waited on every change.
+    // 15 s is only where the wait gives up; how long they took, and how many changes the note had meanwhile, is said.
+    await h.waitForFunction(() => window.__filled?.rail != null, null, { timeout: 15000 }).catch(() => {})
+    const came = await h.evaluate(() => window.__filled)
+    check('a long note pasted in has its contents beside it within a second of its words', came?.rail != null && came.rail <= 1000, JSON.stringify(came))
     const railFoot = await h.evaluate(() => {
       const rail = document.querySelector('.tiptap-toc.mf-rail[data-wide]')?.getBoundingClientRect()
       const fresh = document.querySelector('div[data-new-float]:not(:root)')?.getBoundingClientRect()

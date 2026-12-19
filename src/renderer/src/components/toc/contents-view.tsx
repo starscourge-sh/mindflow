@@ -61,20 +61,22 @@ export function ContentsView({ editor, node, getPos, updateAttributes }: NodeVie
 
   // Read again only when a heading could have changed; in a long note, once the typing pauses.
   useEffect(() => {
-    let later: ReturnType<typeof setTimeout> | undefined
+    // In a long note, once the window is free: one read waits for it and every change until then rides on it, where a
+    // 300 ms wait put off again by each change held the rows back for as long as changes kept coming (as the rail's did).
+    let idle = 0
     const update = (): void => setRows((now) => {
+      if (editor.isDestroyed) return now
       const next = rowsOf(editor.state.doc)
       return same(now, next) ? now : next
     })
     const changed = ({ transaction }: { transaction: Transaction }): void => {
       if (!transaction.docChanged || !touchesHeadings(transaction)) return
-      clearTimeout(later)
-      if (editor.state.doc.content.size > 20000) later = setTimeout(update, 300)
+      if (editor.state.doc.content.size > 20000) idle ||= requestIdleCallback(() => ((idle = 0), update()))
       else update()
     }
     editor.on("transaction", changed)
     return () => {
-      clearTimeout(later)
+      cancelIdleCallback(idle)
       editor.off("transaction", changed)
     }
   }, [editor])
