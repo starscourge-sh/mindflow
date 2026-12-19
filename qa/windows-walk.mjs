@@ -193,8 +193,12 @@ try {
   await box.waitForTimeout(1500)
   await box.keyboard.press('Meta+Enter'); await box.waitForTimeout(1500)
   const caught = await until(async () => (await h.evaluate(() => window.api.captures.list())).some((one) => (one.label ?? '').startsWith('Bronze leaves')), 6000)
-  const made = (await h.evaluate(() => window.api.captures.list())).find((one) => (one.label ?? '').startsWith('Bronze leaves'))
-  check('a picture pasted into quick capture under a line, ⌘↵: caught', caught && !!made)
+  // Caught once: one note, in the Inbox. A second one hidden somewhere (a draft kept beside it, a copy marked or
+  // filed) is what a person finds later as a stray; each is named here by its state if there is more than one.
+  const bronze = (await h.evaluate(() => window.api.captures.list())).filter((one) => (one.label ?? '').startsWith('Bronze leaves'))
+  const made = bronze.find((one) => one.status === 'open') ?? bronze[0]
+  check('a picture pasted into quick capture under a line, ⌘↵: caught once, in the Inbox', caught && bronze.length === 1 && made?.status === 'open',
+    JSON.stringify(bronze.map((one) => ({ id: one.id, status: one.status, kind: one.kind, remembered: !!one.rememberedAt, archived: !!one.archivedAt, at: one.capturedAt }))))
   // Recent in quick capture's panel is what was made lately, newest first: the capture just made at its top.
   await boxUp(); await box.waitForTimeout(900)
   const recentTab = await tab('Control+5', 'recent')
