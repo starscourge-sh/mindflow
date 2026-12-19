@@ -281,7 +281,11 @@ const binRefOf = (carried: Carried, node: HTMLElement | undefined): { type: stri
   return BINNABLE.includes(type) ? { type, id: carried.open!.slice(at + 1) } : null
 }
 
-/** What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question, from any list or by what it opens. */
+/**
+ * What carried things can go in Favorites, as their menus' “Add to Favorites” has it: a page, note, gem or question,
+ * from any list or by what it opens (every one a note, kept things). Never a note still in the Inbox (the owner, 19 Dec:
+ * "cannot be an inbox and a favourite"): Favorites does not light for it, and letting go there keeps nothing.
+ */
 const PINNABLE = ['capture']
 const pinRefOf = (carried: Carried, node: HTMLElement | undefined): { type: string; id: string } | null => {
   const ref = binRefOf({ ...carried, tab: undefined }, node)

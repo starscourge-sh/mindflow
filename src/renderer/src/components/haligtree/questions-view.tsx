@@ -203,8 +203,11 @@ const pickQuestion = (): Promise<Picked | null> =>
   new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:pick-question', { detail: { answer } })))
 
 /**
- * A note made a clue to a question: the question's words link to it, never a copy (kept things, 19 Dec), and a note
- * from the Inbox is kept in Writing. Undone, the link goes and the note is back where it was.
+ * Notes made clues to a question: the question's words link to each, never a copy (kept things, 19 Dec). One still in
+ * the Inbox is kept in Writing; one kept in Writing stays where it is (the owner, 19 Dec: a note "that should have been a
+ * clue", connected afterwards "in inbox ...? or maybe even in writing?"). The one action behind “A clue to a question…”
+ * on every menu and ⌘K. Undone, the links go and each note is back where it was. `kept`: the notes are kept in Writing
+ * already, so nothing flies away.
  */
 export async function addToQuestion(captureIds: string | string[], onUndo?: () => void, { kept = false }: { kept?: boolean } = {}): Promise<void> {
   const ids = [captureIds].flat()
@@ -213,18 +216,19 @@ export async function addToQuestion(captureIds: string | string[], onUndo?: () =
   if (!picked) return
   const go = <T,>(id: string, work: () => Promise<T>): Promise<T> => (kept || ids.length > 1 ? work() : flying(id, 'question', work))
   if (!picked.id) {
-    // A new question, asking in the words typed, its first clue this note.
+    // A new question, asking in the words typed, its first clues these notes.
     const id = await haligtree.newQuestion(picked.title)
-    const clue = id ? await flying(captureId, 'question', () => haligtree.addClue(id, '', captureId)) : null
-    if (!id || !clue) {
+    const made = id ? (await Promise.all(ids.map((one) => go(one, () => haligtree.addClue(id, '', one))))).filter((one): one is string => !!one) : []
+    if (!id || !made.length) {
       if (id) void haligtree.dropQuestion(id)
-      return refuse('That note is no longer kept, so it cannot be a clue')
+      return refuse(ids.length === 1 ? 'That note is no longer kept, so it cannot be a clue' : 'Those notes are no longer kept, so they cannot be clues')
     }
     chime('hold')
-    return toast('A new question, with this note its first clue', () => void haligtree.dropClue(clue).then(() => haligtree.dropQuestion(id)).then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
+    return toast(made.length === 1 ? 'A new question, with this note its first clue' : `A new question, with these ${num(made.length)} notes its first clues`,
+      () => void (async () => { for (const clue of made.reverse()) await haligtree.dropClue(clue); await haligtree.dropQuestion(id) })().then(() => onUndo?.()), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
   }
-  const clue = await flying(captureId, 'question', () => haligtree.addClue(picked.id, '', captureId))
-  if (!clue) return refuse('That note or question is no longer kept')
+  const clues = (await Promise.all(ids.map((one) => go(one, () => haligtree.addClue(picked.id, '', one))))).filter((one): one is string => !!one)
+  if (!clues.length) return refuse(ids.length === 1 ? 'That note or question is no longer kept' : 'Those notes or that question are no longer kept')
   chime('clue')
   toast(clues.length === 1 ? `A clue in ${quoted(picked.title, 40)}` : `${num(clues.length)} clues in ${quoted(picked.title, 40)}`, () => void Promise.all(clues.map((clue) => haligtree.dropClue(clue))).then(() => onUndo?.()))
 }
@@ -252,10 +256,7 @@ export function QuestionAsker(): React.JSX.Element | null {
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-[22vh]" onMouseDown={() => done(null)}>
       <div role="dialog" aria-modal="true" aria-label="Add to a question" className="w-[min(28rem,90vw)] overflow-hidden rounded-xl bg-popover shadow-(--mf-panel-shadow)" onMouseDown={(event) => event.stopPropagation()}>
-        {/* A question you already hold comes before holding the words as a new one, so Enter after its words files the
-            clue there: "Hold as a new question" matched the typed words best and stood first, and Enter made a second
-            question of three words (19 Dec, the walk's "rain smell"). The new one is always the last line. */}
-        <Command filter={(value, search, keywords) => (value.startsWith('new ') ? 0.0001 : defaultFilter(value, search, keywords))} onKeyDown={(event) => {
+        <Command onKeyDown={(event) => {
           event.stopPropagation()
           if (event.key === 'Escape') done(null)
         }}>
@@ -392,7 +393,7 @@ export const questionEnds = (item: KeptNote): MenuItem[] => {
  * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
  * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
  */
-export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, { open, keep = [], pick, after = () => undefined }: { open: () => void; /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
+export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, { keep = [], pick, after = () => undefined }: { /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -446,7 +447,8 @@ export const questionMenu = (item: KeptNote, shown: boolean): MenuItem[] => [
   'separator',
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', item.id, !item.private) },
-  { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive('captures', [item.id], !item.archivedAt) },
+  // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
+  item.archivedAt ? bringBackLine('captures', item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('captures', [item.id], true) },
   'separator',
   copyLinkItem(`question:${item.id}`, item.title),
   { label: 'Copy the question', run: () => copy(item.title) }
@@ -553,7 +555,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
         <NoteHeader className="-mt-3 mb-1" left={top} back={back} type="question" table="captures" id={item.id} copyKey={noteLinkText(`question:${item.id}`, asked)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
           onRestored={() => reread(item.id)}
           size={past ? undefined : <NoteSize editor={editor} body={item.body} />}
-          edited={item.updatedAt} captured={item.createdAt} made="Asked" menu={[...ends, 'separator', ...questionMenu({ ...item, title: asked }, inView), 'separator', binItem([{ type: 'capture', id: item.id }])]} />
+          edited={item.updatedAt} captured={item.createdAt} made="Asked" stage={stageOf({ archivedAt: item.archivedAt })} menu={[...ends, 'separator', ...questionMenu({ ...item, title: asked }, inView), 'separator', binItem([{ type: 'capture', id: item.id }])]} />
         {/* Named by you, its name is the page's title, in the words' own column (main.css); unnamed, its first line is. */}
         {named && (
           <div className="note-column mb-2 shrink-0">
@@ -627,8 +629,8 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
           <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('captures', item.id, !item.private)}>
             {item.private ? 'Private: never comes back unasked' : 'Can come back to you'}
           </Prop>
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('captures', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
-            {item.archivedAt ? 'Unarchive' : 'Archive'}
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+            {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>
         <Aliases table="captures" id={item.id} />

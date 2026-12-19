@@ -104,8 +104,8 @@ export function KeptPanel({ onOpen, open, inFront }: { onOpen: (type: string, id
     const acted = these.length ? these : [item]
     const selecting: Selecting = { picked: chosenSet.has(item.id), all: allPicked, toggle: () => choose(item.id), selectAll, clear: () => (chime('off'), setChosen([])) }
     const after = (): void => setChosen([])
-    if (tier === 'questions') return questionRowMenu(acted, pinned.has(item.id), { open: () => onOpen('capture', item.id), onOpen, pick: selecting, after }) as MenuItem[]
-    return gemMenu(acted, () => onOpen('capture', item.id), {
+    if (tier === 'questions') return questionRowMenu(acted, pinned.has(item.id), { onOpen, pick: selecting, after }) as MenuItem[]
+    return gemMenu(acted, {
       turn: acted.length > 1 ? [] : [
         { label: 'Add a thought', keys: ';', run: () => setGlossing(item.id) },
         { label: item.prompt ? 'Change the question' : 'Test me on this', run: () => void ask('The question it answers', item.prompt ?? 'A question this answers', { action: item.prompt ? 'Change the question' : 'Test me on it' }).then((prompt) => { if (prompt) void haligtree.saveItem(item.id, { prompt }).then(() => toast('Now tested: it will come up in review')) }) },

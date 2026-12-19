@@ -149,7 +149,6 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
   })
 
   const menuOf = (post: LikedPost): MenuItem[] => [
-    { id: 'open', label: 'Open', icon: <ArrowUpRight className="size-4" />, run: () => open(post) },
     ...openItems(post.type, post.id),
     { id: 'unlike', label: 'Unlike', hint: 'Take it out of Liked', keys: 'L', icon: <Heart className="size-4" />, run: () => void unlike(post) },
     copyLinkItem(post.type === 'capture' ? post.id : `${post.type}:${post.id}`, post.type === 'day' ? dayLinkName(post.id) : post.title)

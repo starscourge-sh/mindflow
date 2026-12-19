@@ -189,6 +189,7 @@ const menuFor = (card: Card, { menu, task, note }: Actions, pinned?: boolean): R
   }
   // A note or a gem can be pinned and linked to from here, as from its own list.
   const table = card.type === 'capture' ? 'captures' : card.type === 'goal' || card.type === 'card' ? 'nuggets' : null
+  // No plain “Open”: a click on the card opens it (the owner, 19 Dec). Its other ways in lead.
   const own: MenuItem[] = [
     ...openItems(card.type, card.id),
     ...(card.type === 'task' ? [] : queueItems(card.id)),

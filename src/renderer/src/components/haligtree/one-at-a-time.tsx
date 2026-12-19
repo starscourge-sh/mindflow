@@ -631,7 +631,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       // Deal with it while it is in front of you: an exit or a task, then the
       // next page. ⌘Z still takes it back.
       // ⌫ is the Bin, as on every list; D too.
-      else if (item?.type === 'capture' && (event.key === 'Backspace' || event.key === 'Delete' || (event.key.length === 1 && 'prdtw'.includes(letter)))) {
+      else if (item?.type === 'capture' && (event.key === 'Backspace' || event.key === 'Delete' || (event.key.length === 1 && 'pdtw'.includes(letter)))) {
         event.preventDefault()
         const key = event.key === 'Backspace' || event.key === 'Delete' ? 'd' : letter
         const next = (): void => setAt((n) => (stepFrom(n, 1) >= 0 ? stepFrom(n, 1) : n))
@@ -650,7 +650,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
         })
         // P marks it to remember and it stays where it is (kept things, 19 Dec): the page stays too.
         else if (key === 'p') void exit(item.id, 'promoted', back)
-        else void exit(item.id, { r: 'resolved', w: 'writing' }[key as 'r' | 'w'], back).then(next)
+        else void exit(item.id, 'writing', back).then(next)
       }
     }
     // Taken first, so the lists and the editor underneath never see the keys.

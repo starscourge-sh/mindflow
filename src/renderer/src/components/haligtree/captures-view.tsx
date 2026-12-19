@@ -38,7 +38,7 @@ import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, ex
 import { hoursSaid } from '@/lib/day-plan'
 import { useKept, useNav as useNavNow } from '@/lib/nav'
 import { Switch } from '@/components/ui/switch'
-import { splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, isNote, type Item, type KeptWhole, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
+import { call, splitTags, unloaded, useInboxDays, useLastAsked, useLive, haligtree, isNote, type Item, type KeptWhole, type Settings, type Task, type TaskFull } from '@/lib/haligtree'
 /** Writing's own list, whose groups and order are kept under this name (main groups.ts `WRITING`). */
 const WRITING_LIST = 'writing'
 import { makeTasks, oneTask, picked, taskName } from '@/lib/tasks'
@@ -527,12 +527,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       // A menu that is open takes the keys its own lines show (row-menu.tsx), on what it was opened for: the list
       // under it stands down, or one press took the way out twice, once here and once there, and the second said no.
       if (menuOpen()) return
-      // P, ↵, R and D take that way out on the row under the cursor, as the menu says: P remembers it (it stays here), ↵
-      // keeps it in Writing, R is done with it, D (⌫) bins it. Shift alone is not an exit: Shift+R is half of G R typed in
-      // capitals. A button or field reached with Tab keeps its own ↵.
-      const held = document.activeElement
-      const control = event.key === 'Enter' && held instanceof HTMLElement && held.matches('button, a[href], input, textarea, select, [role="button"], [contenteditable="true"]') && !held.closest('[data-row], [data-cursor]')
-      const one = !event.shiftKey && !control && EXITS.find((e) => e.key === event.key)
+      // P, W and D take that way out on the row under the cursor, as the menu says: P remembers it (it stays here), W keeps
+      // it as a permanent note, D (⌫) bins it; ↵ opens it (R, “Done with it”, and H are gone). Shift alone is not an exit:
+      // Shift+R is half of G R typed in capitals.
+      const one = !event.shiftKey && EXITS.find((e) => e.key === event.key)
       // With rows picked, the key is the selection's, never the cursor's row: every picked capture still in the Inbox
       // takes it, as from the selection's menu, with one notice that counts them and one Undo. D is ⌫: whatever is picked.
       if (one && chosen.length) {

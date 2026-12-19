@@ -52,8 +52,7 @@ export const decideDay = (settings: Pick<Settings, 'weeklyDay'> | null): string 
 /** What each way out reads as in the closing count: "6 saved as gems". */
 const SUMMED: Record<string, [string, string]> = {
   Remembered: ['marked to remember', 'marked to remember'],
-  'Done with': ['done with', 'done with'],
-  'Kept in Writing': ['kept in Writing', 'kept in Writing'],
+  'Kept as a permanent note, in Writing': ['kept as a permanent note', 'kept as permanent notes'],
   'Moved to the Bin': ['moved to the Bin', 'moved to the Bin'],
   'A task': ['made a task', 'made tasks'],
   'Left open': ['left open', 'left open'],
@@ -521,7 +520,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
             <>
               <Ways title="Keep">
                 <Action label="Remember" keycap="P" tip={exitWhat('promoted')} tint="purple" run={() => decide('promoted')} />
-                <Action label="Writing" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
+                <Action label="Permanent note" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
                 <Action label="Task" keycap="T" tip="Make it a task: it goes into your tasks, linked to this note. A list makes a task a line" tint="blue" run={() => decide('task')} />
               </Ways>
               <Ways title="Let go">

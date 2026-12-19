@@ -631,14 +631,6 @@ try {
       const long = []
       const seen = new PerformanceObserver((list) => { for (const one of list.getEntries()) long.push({ at: one.startTime, ms: one.duration }) })
       try { seen.observe({ type: 'longtask', buffered: false }) } catch {}
-      // Each frame that took over 50 ms, with what ran in it (Chromium's long animation frames): the scripts by name and
-      // where they came from, and how long the page's own styles and layout took, so a dropped frame says its cause.
-      const slow = []
-      const frames = new PerformanceObserver((list) => {
-        for (const one of list.getEntries()) slow.push({ at: Math.round(one.startTime), ms: Math.round(one.duration), layout: Math.round(one.startTime + one.duration - (one.styleAndLayoutStart || one.startTime + one.duration)), blocking: Math.round(one.blockingDuration ?? 0),
-          scripts: (one.scripts ?? []).map((run) => `${run.invoker || run.invokerType} ${run.sourceFunctionName || '?'} ${String(run.sourceURL ?? '').split('/').pop()}:${run.sourceCharPosition ?? ''} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration ?? 0)}ms)`) })
-      })
-      try { frames.observe({ type: 'long-animation-frame', buffered: false }) } catch {}
       const reads = []
       const start = performance.now()
       const read = (now) => {
@@ -651,7 +643,7 @@ try {
         const box = document.querySelector(root)?.querySelector('[data-page-scroll]')
         if (top && low) reads.push({ at: now, under: Math.round((low.top - top.bottom) * 10) / 10, above: Math.round(top.top * 10) / 10, empty: Math.round(low.top - top.bottom - filled), row: low.height, scroll: box ? Math.round(box.scrollTop) : null })
         if (now - start < 600) requestAnimationFrame(read)
-        else (seen.disconnect(), frames.disconnect(), done({ reads, long, slow, row: low?.height ?? 0 }))
+        else (seen.disconnect(), done({ reads, long, row: low?.height ?? 0 }))
       }
       requestAnimationFrame(read)
     }), [IN, ROW, above, picks, under])
@@ -682,7 +674,6 @@ try {
         JSON.stringify({ frames: got.reads.length, moving: moving.length, oneWay, jumps, dropped, during, emptiest, row: Math.round(got.row), end: Math.round(end), last: tops.at(-1), slid: Math.round(slid), scroll: [got.reads[0]?.scroll, got.reads.at(-1)?.scroll] }))
       // Said, not judged: what ran long on the page before or after the motion (the write, the lists read again).
       console.log(`  ${name}, ${what}: long tasks in its 600 ms: ${got.long.length ? got.long.map((one) => `${Math.round(one.ms)} ms at ${Math.round(one.at - (got.reads[0]?.at ?? 0))} ms`).join(', ') : 'none'}`)
-      for (const one of got.slow ?? []) console.log(`    slow frame ${one.ms} ms at ${Math.round(one.at - (got.reads[0]?.at ?? 0))} ms (styles and layout ${one.layout} ms): ${one.scripts.join(' | ') || 'no script'}`)
     }
     const topOf = (id) => h.evaluate(([root, ROW, id]) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return (row?.closest('[data-index]') ?? row)?.getBoundingClientRect().top }, [IN, ROW, id])
     // Where the row under them ends, read from the row above's foot (see `watch`): in the first one's place after ⌫, and
@@ -847,12 +838,13 @@ try {
       rememberKey: document.querySelector('[role=menu] [data-menu-line="Remember this"] [data-slot$=shortcut]')?.textContent.trim() ?? ''
     }))
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
-    const decided = more.groups.filter((one) => /^(Make it|Its kind|Where it goes|Mark it)$/.test(one))
-    check('Inbox: a word\'s page “…” leads with “Make it”, “Its kind”, “Where it goes” and “Mark it”, in that order, with “Make it a question” under its kind and no kind offered as “A quote”, “A term” or “A note”',
-      !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Its kind', 'Where it goes', 'Mark it']) && more.groups.indexOf('Mark it') < more.groups.indexOf('Open and look')
-        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|A question|A quote|A term|A note)$/.test(one)) && more.lines.includes('Make it a question') && more.lines.includes('A clue to a question…'), JSON.stringify({ word: word?.label, ...more }))
-    // The key it shows, pressed on the word's row in the list: marked to remember (a word without a meaning is asked
-    // for one, kept as its "Meaning or answer"), and still in the Inbox.
+    const decided = more.groups.filter((one) => /^(Make it|Where it goes|Mark it)$/.test(one))
+    // Still in the Inbox, not settled: no “Mark it”, no clue under another question, nothing meant for a kept note (the
+    // owner, 19 Dec: "inbox items should not get the options meant for permanent notes").
+    check('Inbox: a word\'s page “…” leads with “Make it” and “Where it goes”, then “Open and look”, with no “Mark it”, “Turn it into” or “Change kind…”, and offers “A question” but no “A clue to a question…”, Favorites, lock or Export',
+      !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Where it goes']) && more.groups.indexOf('Where it goes') < more.groups.indexOf('Open and look')
+        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|A clue to a question|Add to Favorites|Lock this note|Export|Date it|Open in)/.test(one)) && more.lines.includes('A question'), JSON.stringify({ word: word?.label, ...more }))
+    // The key it shows, pressed on the word's row in the list: the same gem (a word without a meaning is asked for one).
     await h.evaluate(() => document.activeElement?.blur?.())
     await h.keyboard.press(more.rememberKey.toLowerCase() || 'p'); await h.waitForTimeout(900)
     if (await h.locator('[role=dialog] input, [role=dialog] textarea').first().isVisible().catch(() => false)) {
@@ -974,17 +966,12 @@ try {
     for (const id of two) await at(id).click({ modifiers: ['Meta'], position: { x: 30, y: 10 } })
     await h.waitForTimeout(300)
     const both = await menuOn(two[1])
-    // Every “Mark it” line, the lock too (“Lock this note” reads “Lock 2”, lib/one-or-many.ts lockLine).
-    const counted = { 'Add to Favorites': 'Add 2 to Favorites', 'Remove from Favorites': 'Remove 2 from Favorites', 'Add a tag…': 'Add a tag to 2…', 'Make it private': 'Make 2 private', 'Make it not private': 'Make 2 not private', 'Lock this note': 'Lock 2', 'Unlock this note': 'Unlock 2' }
-    const want = alone.keep.map((one) => counted[one.replace(/Kept, out of sight|Back in sight/, '').trim()] ?? one)
-    // A lone line from a group of one (Elsewhere's queue line, for two) joins the group above it, after Mark it's own lines.
-    const got = both.keep.map((one) => one.replace(/Kept, out of sight|Back in sight/, '').trim()).slice(0, want.length)
-    // Elsewhere and Share hold mostly one note's own lines: for two, what is left of each can be one line, which then
-    // joins the group beside it (lib/menu-fold.ts), so they are left out of the comparison. Its kind is one note's own,
-    // changed one at a time (Details › Kind, “Make it a question”), so two have none.
-    const named = (list) => list.filter((one) => one !== 'Elsewhere' && one !== 'Share' && one !== 'Its kind')
-    check('Inbox: two notes picked and right-clicked, the same islands and “Mark it” lines as one note\'s, in the same order, with the count',
-      two.length === 2 && alone.keep.length >= 4 && JSON.stringify(named(both.islands)) === JSON.stringify(named(alone.islands)) && JSON.stringify(got) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+    // Each of one note's “Where it goes” lines, said for two (lib/one-or-many.ts, capture-list.tsx `MANY`); hiding it
+    // until a day is for one note only.
+    const counted = { 'Keep as a permanent note': 'Keep 2 as permanent notes', 'Keep in folder…': 'Keep 2 in folder…', 'Move to a new book…': 'Move 2 to a new book…', 'Move to book': 'Move 2 to book', 'Move to the Bin': 'Move 2 to the Bin' }
+    const want = alone.where.filter((one) => !/^Hide until/.test(one)).map((one) => counted[one] ?? one)
+    check('Inbox: two notes picked and right-clicked, the same islands and “Where it goes” lines as one note\'s, in the same order, with the count',
+      two.length === 2 && alone.where.length >= 4 && JSON.stringify(both.islands) === JSON.stringify(alone.islands) && JSON.stringify(both.where.filter((one) => want.includes(one))) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
     // The owner, 17 Dec: "One-row groups: … several picked notes' “Elsewhere” and “Share” … and the Bin alone at the foot
     // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red.
     check('Inbox: one note\'s and two notes\' menus have no group of one line, and the Bin is the last line of the last group, in red',
@@ -1028,9 +1015,9 @@ try {
     const inbox = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const BOOK = /^Move (\d+ )?to (a new book…|book|another book)/
-    const exact = ['A gem', 'A task', 'A goal…', 'A question', 'A clue to a question…', 'A quote', 'A term', 'Keep as a permanent note', 'Keep in folder…', 'Hide until…', 'Move to the Bin']
+    const exact = ['Remember this', 'A task', 'A goal…', 'A clue to a question…', 'A quote', 'A term', 'A question', 'Keep as a permanent note', 'Keep in folder…', 'Hide until…', 'Move to the Bin']
     const REMOVED = /^(Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select)/
-    check('Inbox: a plain note\'s right-click holds exactly “Make it” (A gem, A task, A goal…, A question, A clue to a question…, A quote, A term) and “Where it goes” (Keep as a permanent note, Keep in folder…, Hide until…, another book), the Bin last, and none of a kept note\'s lines',
+    check('Inbox: a plain note\'s right-click holds exactly “Make it” (Remember this, A task, A goal…, A clue to a question…, A quote, A term, A question) and “Where it goes” (Keep as a permanent note, Keep in folder…, Hide until…, another book), the Bin last, and none of a kept note\'s lines',
       !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['Make it', 'Where it goes']) && !inbox.rows.some((one) => REMOVED.test(one)),
       JSON.stringify({ note: plainOne?.label?.slice(0, 40), ...inbox }))
     check('Inbox: every line of its menu is its name alone (no grey second line), and the menu stands in the window with its first line on show, never opened scrolled', inbox.grey === 0 && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; grey ${inbox.grey}`)

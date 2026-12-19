@@ -680,54 +680,18 @@ try {
     await h.locator('aside [data-side-thing]', { hasText: 'Start here' }).first().click().catch(() => {})
     const turn = h.locator('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]').first()
     await until(async () => (await turn.count()) > 0, 12000)
-    // Brought to the middle of its side from the page (this measures where the link is; the journey is the press and
-    // the carry). Every link to “The Turn” in the panes is tried in turn, since one may stand in a page kept behind the
-    // one on show, which no scroll brings into view; the one whose first line's middle is then the link itself under the
-    // point is pressed. The note opens at the place it was last left (lower down, from earlier in this walk), and is put
-    // there once laid out, a moment after its link is on the page: brought to the middle in that moment, the link was
-    // then carried off by the note's own placing, and the press fell on the words of another line, which only picked
-    // them (19 Dec). So it is pressed only once it holds still: looked at again 300 ms after it is brought (`bring`
-    // false: measured, not moved) and pressed where both looks agree, at most 10 rounds, as a person reaches for a
-    // link they see standing still.
-    const seek = (bring = true) => h.evaluate((bring) => {
-      const links = [...document.querySelectorAll('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]')]
-      const tried = []
-      for (const one of links) {
-        if (bring) one.scrollIntoView({ block: 'center', behavior: 'instant' })
-        // The middle of its first line: a link that wraps over two lines has its box's middle between them, on the
-        // paragraph's words, not on the link.
-        const r = one.getClientRects()[0] ?? one.getBoundingClientRect()
-        const x = r.left + r.width / 2, y = r.top + r.height / 2
-        const under = document.elementFromPoint(x, y)
-        const link = !!under && one.contains(under)
-        tried.push({ y: Math.round(y), is: under ? `${under.tagName.toLowerCase()}.${[...under.classList].slice(0, 3).join('.')} ${(under.textContent ?? '').trim().slice(0, 30)}` : null })
-        if (link) return { links: links.length, link, x, y, tried }
-      }
-      return { links: links.length, link: false, tried }
-    }, bring)
-    const still = async () => {
-      const first = await seek()
-      await wait(300)
-      const then = await seek(false)
-      return { ...then, link: !!first.link && !!then.link && Math.abs(first.x - then.x) <= 1 && Math.abs(first.y - then.y) <= 1, first: first.tried }
-    }
-    // First the note's own placing, over: the scroller its place is kept in (`data-note-place`) reads the same at two
-    // looks two frames apart, three times running, at most 40 looks. Only then is the link brought, each round again.
-    const settled = () => h.evaluate(async () => {
-      const box = document.querySelector('[data-split-area] [data-pane] .ProseMirror a.tiptap-note-link[data-heading="The Turn"]')?.closest('[data-note-place]')
-      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      if (!box) return null
-      const was = box.scrollTop
-      await frames()
-      return box.isConnected && Math.abs(box.scrollTop - was) < 1 ? Math.round(box.scrollTop) : null
-    })
-    for (let looks = 0, run = 0; looks < 40 && run < 3; looks++) run = (await settled()) === null ? 0 : run + 1
-    let hit = await still()
-    for (let tries = 1; tries < 10 && !hit.link; tries++) hit = await still()
-    const onLink = !!hit.link
-    const start = onLink ? { x: hit.x, y: hit.y } : null
-    const at = start
+    // Brought to the middle of its side, clear of the tab bar's edge, and held still for two looks before it is measured.
+    await turn.evaluate((one) => one.scrollIntoView({ block: 'center', behavior: 'instant' })).catch(() => {})
+    let at = null
+    await until(async () => {
+      const was = at
+      at = await turn.boundingBox().catch(() => null)
+      return !!was && !!at && was.x === at.x && was.y === at.y
+    }, 4000)
     const row = await h.locator('[data-split-area] [data-pane]').last().locator('[data-tab-row]').boundingBox().catch(() => null)
+    // What is under the press is the link itself, not plain words beside it or something over it.
+    const start = at && { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+    const onLink = !!start && await h.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('a.tiptap-note-link[data-heading="The Turn"]'), start)
     if (onLink && row) {
       const to = { x: row.x + row.width - 30, y: row.y + row.height / 2 }
       await h.mouse.move(start.x, start.y); await h.mouse.down()
@@ -744,7 +708,7 @@ try {
       return !!box && !!head && head.top >= box.top && head.top < box.top + box.height / 2 && head.top - editor.getBoundingClientRect().top > 200
     }), 6000)
     check('a link to a heading carried onto a row of tabs opens its note at that heading, as a click does, not at the top',
-      onLink && !!row && landed, JSON.stringify({ link: !!at, onLink, hit, row: !!row, landed }))
+      onLink && !!row && landed, JSON.stringify({ link: !!at, onLink, row: !!row, landed }))
   }
 
   // An everyday user opens a linked study card to the side, then ⌘W: the side it opened closes, never leaving the

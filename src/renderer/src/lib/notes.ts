@@ -482,7 +482,11 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
       // A note's kind (a gem's too), by name, as its menu's “Make it” has it.
       ...(note.type === 'capture' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
-      { label: note.archived ? 'Unarchive this note' : 'Archive this note', hint: note.archived ? 'Back in sight' : 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], !note.archived) },
+      // A clue to a question already held, as its menus' “Make it” has it: the question links to it; from the Inbox it is
+      // kept in Writing, kept in Writing it stays where it is.
+      ...(note.type === 'capture' && (note.status === 'open' || note.status === 'filed') ? [{ label: 'A clue to a question…', hint: note.status === 'filed' ? 'Linked from a question you hold; it stays where it is' : 'Linked from a question you hold, and kept in Writing', cue: null, run: () => void addToQuestion(note.id, undefined, { kept: note.status === 'filed' }) }] : []),
+      // Archive is for kept notes that have served their turn, never an Inbox note's way out (the owner, 19 Dec).
+      kept && { label: 'Archive this note', hint: 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], true) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
       kept && windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),

@@ -157,9 +157,7 @@ export async function binDrop(h, check, from) {
   // The Bin as drawn now: the centred Bin and its orbit, the foot's own icons under it, the card in the hand and the ball.
   const look = () => h.evaluate(() => {
     const shown = (el) => { let o = 1; for (let at = el; at && at !== document.body; at = at.parentElement) o *= Number(getComputedStyle(at).opacity); return o }
-    // The circle itself, centred on the Bin: the orbit's own box is the haze, as big as the whole sidebar, and its middle
-    // (half way up the sidebar) was taken for the Bin, so "in the ring" was aimed 400px above it.
-    const orbit = document.querySelector('[data-bin-orbit] [data-orbit-circle]')?.getBoundingClientRect()
+    const orbit = document.querySelector('[data-bin-orbit]')?.getBoundingClientRect()
     const mark = document.querySelector('[data-bin-mark]')
     const card = [...document.querySelectorAll('[data-carried-card], [data-drag-card]')].filter((one) => one.getBoundingClientRect().width > 0 && shown(one) > 0.5).at(-1)
     const c = card?.getBoundingClientRect()

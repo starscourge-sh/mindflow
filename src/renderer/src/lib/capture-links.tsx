@@ -78,9 +78,12 @@ export const EXITS = [
   // Remembering and keeping are two actions (kept things, 19 Dec): P marks the note, which stays where it is, in the
   // Inbox until it is kept; it is the same mark on any note anywhere ("Remember this", "Stop remembering").
   { key: 'p', keycap: 'P', status: 'promoted', label: 'Remember this', done: 'Marked to remember: it stays here until you keep it', tint: 'purple', what: 'Marked to remember: it can come back to you, and stays where it is until you keep it' },
-  // ↵ keeps it: out of the Inbox into Writing, in no folder (⇧⌘M keeps it in one).
-  { key: 'Enter', keycap: '↵', status: 'writing', label: 'Keep in Writing', done: 'Kept in Writing', tint: 'brown', what: 'Kept: out of the Inbox, into Writing, in no folder. Links to it still open it' },
-  { key: 'r', keycap: 'R', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
+  // A fleeting note made a permanent one, as a Zettelkasten keeper says it (the owner, 19 Dec: "'keep as permanent
+  // note', and 'keep in folder'?", of a "Write it out" that "feels nebulous"). ↵ opens the row, as everywhere.
+  { key: 'w', keycap: 'W', status: 'writing', label: 'Keep as a permanent note', done: 'Kept as a permanent note, in Writing', tint: 'brown', what: 'Kept as a permanent note: it moves to Writing, out of the Inbox. Links to it still open it' },
+  // No key and offered nowhere in the Inbox, which either keeps a note or lets it go to the Bin (the owner, 19 Dec: "if
+  // something does not make it past inbox ... its being discarded"). Notes done with before then stay as they are.
+  { key: '', keycap: '', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
   { key: 'd', keycap: '⌫', status: 'discarded', label: 'Move to the Bin', done: 'Moved to the Bin', tint: 'red', what: 'Into the Bin, where it can come back' }
 ] as const
 
@@ -193,7 +196,7 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
     const moved = ids.flatMap((id, at) => (results[at]?.refused ? [] : [{ id, was: (results[at]?.was ?? 'open') as 'open' }]))
     if (!moved.length) return none()
     chime('resolve')
-    toast(`Kept ${num(moved.length)} in Words${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
+    toast(`Done with ${num(moved.length)}: still there with “${DEALT_TOO}”${stayed(ids.length - moved.length)}`, () => void (expectBack(ids), window.api.captures.saveMany(moved.map((one) => ({ id: one.id, patch: { status: one.was } })))).then(() => onUndo?.()))
     return true
   }
   if (status !== 'promoted') return false

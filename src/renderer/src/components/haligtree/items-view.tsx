@@ -1070,7 +1070,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
 
 /** The open gem, article or question, wherever it is opened: a question is drawn its own way. */
 /** What a gem or an article offers besides opening and pinning: its row menu and its note's dots share it. */
-/** The ways to open a gem or a page besides a click, for its row's “Open” island and its note's “Open and look”. */
+/** The ways to open a gem or a page besides a click, for its row's “Elsewhere” island and its note's “Open and look”. */
 const itemOpens = (item: KeptWhole | KeptNote): (MenuItem | { label: string; items: MenuItem[] })[] => [
   ...openItems(keptType(item), item.id, true),
   // A goal sticks as its own card, with its countdown; anything else as a note's.
@@ -1085,7 +1085,8 @@ const itemMenu = (item: KeptWhole | KeptNote): (MenuItem | { label: string; item
   // What it becomes, as its row's “Make it” has it (gemMenu), so the page's group holds more than its kind.
   ...taskLines(1, () => void makeTasks([{ id: item.id, title: item.title, private: !!item.private }])),
   ...(isNote(item) && item.kind !== 'question' ? kindLines('captures', item.id, item.kind ?? 'note') : []),
-  { label: item.archivedAt ? 'Unarchive' : 'Archive', hint: item.archivedAt ? 'Back in sight' : 'Kept, out of sight', run: () => void archive(keptTable(item), [item.id], !item.archivedAt) },
+  // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
+  item.archivedAt ? bringBackLine(keptTable(item), item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive(keptTable(item), [item.id], true) },
   itemExport(item)
 ]
 
@@ -1114,7 +1115,7 @@ const itemExport = (item: KeptWhole | KeptNote): { label: string; items: RowItem
  * out. `keep`: the list's own lines for them (grouping, marking sorted), with keeping them; `pick`: picking in the list;
  * `after`: with several, lets the picks go once something is done to them.
  */
-export const gemMenu = (picked: KeptNote | KeptNote[], open: () => void, { keep = [], turn = [], pick, after = () => undefined, page }: { keep?: RowItem[]; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void } = {}): RowItem[] => {
+export const gemMenu = (picked: KeptNote | KeptNote[], { keep = [], turn = [], pick, after = () => undefined, page }: { keep?: RowItem[]; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void } = {}): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -1548,8 +1549,8 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
             {item.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
           <RemindMe table="captures" id={item.id} at={item.remindAt} />
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={() => void archive('captures', [item.id], !item.archivedAt)} tip={item.archivedAt ? 'Bring it back' : 'Kept, out of sight'}>
-            {item.archivedAt ? 'Unarchive' : 'Archive'}
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+            {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>
 

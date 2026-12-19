@@ -3166,7 +3166,7 @@ export function Home(): React.JSX.Element {
               {/* Settings' "Folders in the sidebar" off: no tree under the row; the page lists its folders instead. */}
               {list === 'writing' && !narrow && (asTab || foldersOn(list)) && (
                 <div data-own-press="">
-                  <WritingFolders key={list} side="writing" keys={!gemsHere} open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={keptFolder ? noteNow?.id : undefined} noteLit={!!keptFolder && light.startsWith('kept:')}
+                  <WritingFolders key={list} side="writing" keys={!gemsHere} open={unfolded} counted={countsOn} noteIn={keptFolder} noteKey={noteNow?.id} noteLit={!!keptFolder && light.startsWith('kept:')}
                     here={view.id === 'folders' && view.folder !== 'all' && view.folder !== 'unfiled' ? view.folder : undefined} onUnfold={() => setUnfolded(true)}
                     onOpen={(place) => setView(place ? { id: 'folders', folder: place } : { id: 'articles' })} onOpenItem={(type, id, folder) => open(type, id, undefined, inPlace(id) ?? folder)} lit={light.startsWith('kept:') ? noteNow?.id : undefined} />
                 </div>
