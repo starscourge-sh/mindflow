@@ -834,7 +834,7 @@ try {
   check('"PDF" picks only PDFs and puts its pages in the note, the /pdf gone', slashed.accept === 'pdf' && /Page 1 of the probe book/.test(slashed.words) && !slashed.slash, JSON.stringify(slashed))
   // The note keeps the name it was given, in its tab and its first line: never called by the PDF it holds.
   await wait(800)
-  const ownName = await h.evaluate((sel) => ({ tabs: [...document.querySelectorAll('[data-tab-on]')].map((one) => one.textContent.trim()), first: document.querySelector(sel)?.firstElementChild?.textContent.trim() }), FRESH)
+  const ownName = await h.evaluate((sel) => ({ tabs: [...document.querySelectorAll('[data-tab-on]')].map((one) => one.textContent.trim()), first: document.querySelector(sel)?.editor?.state.doc.firstChild?.textContent.trim() }), FRESH)
   check('the note keeps its own name with a PDF in it, in its tab and first line, not the file\'s', ownName.tabs.some((one) => one.includes('Slash PDF')) && !ownName.tabs.some((one) => /slash-book/i.test(one)) && ownName.first === 'Slash PDF', JSON.stringify(ownName))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-slash.png` })
 

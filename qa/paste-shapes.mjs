@@ -84,7 +84,7 @@ try {
   const id = await v('article:new')
   await c.send('capture', id); await wait(1400)
   // The code block made as a person makes one: three backticks and the language on the empty first line.
-  await h.click(`${EDITOR} > *`); await h.keyboard.type('```json '); await wait(300)
+  await h.locator(`${EDITOR} > :not(.ProseMirror-widget, [contenteditable="false"])`).first().click(); await h.keyboard.type('```json '); await wait(300)
   const code = await h.evaluate(([sel, words]) => {
     const ed = document.querySelector(sel).editor
     ed.commands.setTextSelection(1)

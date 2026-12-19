@@ -15,8 +15,10 @@ export async function writeNote(c, id, { name = '', body = null } = {}) {
   const { h } = c
   const sel = noteEditor(id)
   await c.send('capture', id)
-  await h.waitForSelector(`${sel} > *`, { timeout: 10000 })
-  await h.click(`${sel} > :last-child`)
+  // Its last line of words: the editor also holds drawn parts that are not lines (the Properties strip, an offer).
+  const line = h.locator(`${sel} > :not(.ProseMirror-widget, [contenteditable="false"])`).last()
+  await line.waitFor({ timeout: 10000 })
+  await line.click()
   if (name) {
     await h.keyboard.type(name, { delay: 10 })
     if (body) await h.keyboard.press('Enter')

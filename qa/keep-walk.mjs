@@ -704,7 +704,8 @@ try {
     // The oldest gem with a name of three words or more: never "A foolish consistency…", which the first-timer's slips
     // below type into.
     const gem = (await v('items', 'nugget')).filter((one) => !one.archivedAt && !/foolish consistency/i.test(one.title ?? '') && String(one.title ?? '').trim().split(/\s+/).length >= 3).at(-1) ?? null
-    const filed = await v('folders:of', 'nuggets')
+    // Writing's pages are notes since 18 Dec: their folders are the notes' own, never the gems' (which found none).
+    const filed = await v('folders:of', 'captures')
     const folders = await v('folders')
     const top = new Set(folders.filter((one) => !one.parent && !one.archived).map((one) => one.id))
     const filedPage = (await c.writing()).find((one) => !one.archivedAt && top.has(filed[one.id])) ?? null
