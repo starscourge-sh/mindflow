@@ -43,6 +43,7 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/main/index.ts', '"${stored.size}"', 'a byte count kept in a link title, read back by code'],
   ['src/renderer/src/components/haligtree/calendar-view.tsx', 'span ${days.length}', 'a CSS grid span'],
   ['src/renderer/src/components/haligtree/display.tsx', 'repeat(${views.length}', 'a CSS grid column count'],
+  ['src/renderer/src/components/haligtree/digest-gathered.tsx', 'repeat(${weeks.length}', 'a CSS grid row count'],
   ['src/renderer/src/components/haligtree/study-stats.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
   ['src/renderer/src/components/haligtree/study-stats.tsx', '${total} this year', 'total is already a plural()'],
   ['src/renderer/src/components/haligtree/media-view.tsx', 'data-size="${one.size}"', 'a byte count kept in an attribute, read back by code'],
@@ -64,7 +65,6 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/haligtree/note-window.tsx', ':${trail.length}', 'a React key'],
   ['src/renderer/src/components/haligtree/permissions.tsx', '${given}/${shown.length}', 'an attribute read by the probes, not shown'],
   ['src/renderer/src/components/haligtree/span-strip.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
-  ['src/renderer/src/components/haligtree/wrap-stamp.tsx', '${sun.size}%', 'a CSS size'],
   ['src/renderer/src/lib/docx.ts', 'rLink${links.length}', 'an id inside an exported Word file'],
 ]
 

@@ -75,7 +75,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
         <div className="grid grid-cols-7 pb-[0.4em]" style={{ ...LABEL, fontSize: '0.66em', color: 'var(--wp-quiet)' }}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((one) => <span key={one} className="px-[0.5em]">{one}</span>)}
         </div>
-        <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))`, borderTop: `1px solid ${rule}`, borderLeft: `1px solid ${rule}` }}>
+        <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
           {weeks.map((monday) => {
             const id = `week:${dayKey(monday)}`
             const kept = seen?.kept.has(id)
@@ -86,7 +86,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
                   const day = dayKey(monday.add(d, 'day'))
                   const out = !monday.add(d, 'day').isSame(month, 'month') || (!!seen?.began && day < seen.began)
                   return (
-                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', borderRight: `1px solid ${rule}`, borderBottom: `1px solid ${rule}` }}>
+                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', outline: `1px solid ${rule}`, outlineOffset: '-0.5px' }}>
                       <span className="relative inline-grid place-items-center px-[0.3em]" style={day === today ? ring(day) : undefined}>{monday.add(d, 'day').date()}</span>
                       {d === 6 && kept && <span className="absolute right-[2.6em] top-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
                       {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>The book began</span>}
