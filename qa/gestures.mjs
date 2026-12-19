@@ -453,6 +453,14 @@ try {
       for (const key of ['Shift+J', 'Shift+J', 'Shift+K']) (await h.keyboard.press(key), await h.waitForTimeout(250))
       s = await state()
       check('Keys: ⇧J ⇧J ⇧K picks the open row and the one under it, no more', same(s.picked, [r0, r1]) && calm(s), JSON.stringify(s))
+      // Every row counted is drawn picked, the open one too, the keyboard's focus still on it (the owner, 19 Dec: "2 selected",
+      // the open row grey and only the other yellow, "is it just because its currently open?"): the same fill on both.
+      const drawn = await h.evaluate(([root, a, b]) => {
+        const scope = document.querySelector(root)
+        const fill = (id) => getComputedStyle(scope?.querySelector(`[data-row][data-id="${id}"]`) ?? document.body).backgroundColor
+        return { a: fill(a), b: fill(b), said: (/(\d+)\s*selected/.exec(document.body.innerText) ?? [])[1] }
+      }, [IN, r0, r1])
+      check('Keys: "2 selected", and both rows wear the picked fill, the open one too', drawn.said === '2' && drawn.a === drawn.b && !/rgba\(0, 0, 0, 0\)|transparent/.test(drawn.a), JSON.stringify(drawn))
       await h.keyboard.press('Backspace'); await h.waitForTimeout(900)
       const left = (await readAt(h, IN, '[data-row][data-id][data-type="capture"]')).rows
       check('Keys: ⌫ puts exactly the two picked in the Bin', !left.includes(r0) && !left.includes(r1) && left.includes(r2) && left.includes(r3), left.slice(0, 4).join(', '))

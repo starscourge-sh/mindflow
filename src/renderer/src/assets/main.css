@@ -1467,10 +1467,15 @@ body > :not(#root, [data-paper-stage]),
   outline-offset: -1.5px;
 }
 /* A row reached by keys, or holding the focus after a key (Esc, ⇧⌘U), wears the row's own fill, never a box drawn
-   round it: rows fill, cards ring. The same for what sits inside a row. */
+   round it: rows fill, cards ring. The same for what sits inside a row. A picked row keeps its pick fill (`.mf-picked`)
+   with the focus on it: the open row, still holding the focus after ⇧J picked it and the next, wore this grey under
+   "2 selected" while only the other row was yellow (the owner, 19 Dec). */
 :is([data-row], [data-side-row], [data-tag-row], [role='treeitem']):focus-visible,
 [data-row]:has(:focus-visible:not(input, textarea, select, [contenteditable])) {
   outline: none;
+}
+:is([data-row], [data-side-row], [data-tag-row], [role='treeitem']):not([data-picked]):focus-visible,
+[data-row]:not([data-picked]):has(:focus-visible:not(input, textarea, select, [contenteditable])) {
   background-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 /* A task's row is the whole line (its circle, mark and words): the focus fills that, rounded as its hover and cursor
