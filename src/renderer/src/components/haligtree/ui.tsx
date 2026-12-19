@@ -3277,6 +3277,24 @@ function aboveScreen(item: VirtualItem, delta: number, list: Virtualizer<HTMLEle
  */
 export type KeepRow = { id: string; top: number; within: HTMLElement; then: () => void; taken: boolean }
 
+/**
+ * A list's scroller's size, as Tanstack's own watch tells it, less its first read: Tanstack reads the box's size the
+ * moment the list takes its scroller up, in the very draw that put the rows in, and so has the window work out its
+ * styles and layout there and then. The list starts from the size it was found at (`initialRect`) and the size watch,
+ * which tells after each layout, keeps it true.
+ */
+const watchRect = (instance: Virtualizer<HTMLElement, Element>, cb: (rect: { width: number; height: number }) => void): (() => void) | undefined => {
+  const element = instance.scrollElement
+  if (!element) return undefined
+  const watch = new ResizeObserver((entries) => {
+    const box = entries[0]?.borderBoxSize?.[0]
+    if (box) cb({ width: Math.round(box.inlineSize), height: Math.round(box.blockSize) })
+    else cb({ width: element.offsetWidth, height: element.offsetHeight })
+  })
+  watch.observe(element, { box: 'border-box' })
+  return () => watch.disconnect()
+}
+
 /** How far apart a VirtualList's rows stand, by its `rowClass`: what a run of picked rows fills between them. */
 const ROW_GAPS: Record<string, string> = { 'pb-px': '1px', 'pb-0.5': '2px', 'pb-1': '4px' }
 export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShown, estimate = 48, sizeOf, className = '', rowClass = 'pb-0.5', children }: {
@@ -3305,6 +3323,7 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
   const box = useRef<HTMLDivElement>(null)
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
   const [margin, setMargin] = useState(0)
+  const seen = useRef<{ width: number; height: number; top: number } | null>(null)
   // Bumped to place the keyboard's row again, once where the list starts is read afresh.
   const [again, setAgain] = useState(0)
   // The page the list is on waits for its first rows (lib/reads-in.tsx), and so for what they wait on (their pictures):
@@ -3319,6 +3338,10 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
   const findScroller = (now?: boolean): boolean => {
     // A box held still while all it shows fits is found too (scrollerOf): the rows drawn in it are what stop it fitting.
     const parent = box.current ? scrollerOf(box.current) : null
+    // Its size and place read here, once the page is laid out, so the list starts from them (`initialRect`): read by the
+    // list as it takes the scroller up, in the draw that put its rows in, the window worked out every style and its
+    // layout there and then (63 ms, 3,232 elements, in a note opened from a drop: 19 Dec trace).
+    if (parent) seen.current = { width: parent.offsetWidth, height: parent.offsetHeight, top: parent.scrollTop }
     const take = (): void => (parent && setScroller(parent), setLooked(true))
     if (now) flushSync(take)
     else take()
@@ -3368,7 +3391,10 @@ export function VirtualList<T>({ items, keyOf, holds, held, cursor, show, onShow
     // thought it was (the top, read before it had a scroller). A list low in a note (its links) found its scroller
     // after the note had gone to a picture, a heading or a search hit, and threw the note back to the top.
     enabled: !!scroller,
-    initialOffset: () => scroller?.scrollTop ?? 0,
+    initialOffset: () => seen.current?.top ?? scroller?.scrollTop ?? 0,
+    initialRect: seen.current ?? undefined,
+    // Its size told by the size watch alone, after each layout; never read at once as the list takes its scroller up.
+    observeElementRect: watchRect,
     estimateSize: (index) => (sizeOf ? sizeOf(items[index]) : estimate),
     overscan: items.length > LAZY ? 4 : 10,
     scrollMargin: margin,

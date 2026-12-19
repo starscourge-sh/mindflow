@@ -631,11 +631,14 @@ function TagChips({ tags, className, onTake, children }: { tags: string[]; class
   useEffect(() => {
     const row = box.current
     if (!row) return
-    let width = row.clientWidth
+    // Its width first read in the frame too: read here, as a note opened, the window laid itself out in the middle of
+    // drawing it (65 ms in a note opened from a drop, 19 Dec trace).
+    let width = -1
     const measure = (): void => {
       const { all, fit } = now.current
       const chips = row.querySelectorAll<HTMLElement>('[data-tag-chip]')
       if (all || !chips.length) return
+      if (width < 0) width = row.clientWidth
       if (fit !== null && row.clientWidth !== width) return void ((width = row.clientWidth), setFit(null))
       const top = chips[0].offsetTop
       const step = chips[0].offsetHeight + 4
