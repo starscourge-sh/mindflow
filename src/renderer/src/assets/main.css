@@ -4084,8 +4084,10 @@ html:not([data-light]) {
 }
 /* What is laid across the page while writing (⌘K, a sheet, a dialog: day-writing.tsx COVERS) is put beside the way as it
    comes, and was faded with the rest: ⌘K pressed mid-writing faded out under the hand in 900 ms and took keys unseen
-   (18 Dec, week-walk). It stays, wrapped in a display: contents box or not; the writing waits under it. */
-:root[data-day-writing] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
+   (18 Dec, week-walk). It stays, wrapped in a display: contents box or not; the writing waits under it. So does the bar
+   over words picked in the box (selection-menu.tsx, its layer put on the body): it faded with the rest, gone 200 ms
+   after the pick once writing mode came quick (19 Dec, week-walk), and B, I and the link went with it. */
+:root[data-day-writing] [data-day-aside]:not([data-day-write], [data-writer-line], [data-spell-hint], [data-selection-layer], .tiptap-suggestion-popup, :has(.tiptap-suggestion-popup), [data-radix-popper-content-wrapper], :has([data-scape-choice]), [role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going], :has([role='dialog'][aria-modal='true'], [role='dialog'][data-state='open'], [data-going])) {
   opacity: 0; pointer-events: none;
   transition: opacity 200ms var(--mf-quick-in);
 }

@@ -1324,6 +1324,11 @@ try {
     const roomMoveFrom = (kind, fades = 'box') => h.evaluate(([kind, fades]) => new Promise((done) => {
       const sizes = [], gaps = []
       let last = 0, start = 0, was = null, seen = null
+      // Said, not judged: each frame over 30 ms and what held it (Chromium's long-animation-frame: the scripts by name,
+      // and the style and layout after them), so a held frame names its cause in the log.
+      const held = []
+      const frames = new PerformanceObserver((list) => { for (const one of list.getEntries()) if (one.duration > 30) held.push({ ms: Math.round(one.duration), styleLayout: one.styleAndLayoutStart ? Math.round(one.startTime + one.duration - one.styleAndLayoutStart) : null, scripts: (one.scripts ?? []).map((run) => `${run.invoker || run.invokerType} ${Math.round(run.duration)}ms ${run.sourceFunctionName || ''}@${(run.sourceURL || '').split('/').pop()}`) }) })
+      try { frames.observe({ type: 'long-animation-frame', buffered: false }) } catch {}
       const tick = (now) => {
         const box = document.querySelector('[data-day-write]')
         const one = box?.querySelector('.tiptap.ProseMirror')
@@ -1336,14 +1341,14 @@ try {
         last = now
         was = fade
         if (now - start < 700) requestAnimationFrame(tick)
-        else done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]'), writing: document.documentElement.hasAttribute('data-day-writing') })
+        else (frames.disconnect(), done({ frames: gaps.length, longest: Math.round(Math.max(0, ...gaps)), over20: gaps.filter((gap) => gap > 20).length, seen, sizes: [...new Set(sizes)], room: !!document.querySelector('[data-room]'), writing: document.documentElement.hasAttribute('data-day-writing'), held }))
       }
       const go = () => (start = performance.now(), requestAnimationFrame(tick))
       if (kind !== 'writing') return void addEventListener(kind, go, { capture: true, once: true })
       // Writing mode comes a few words in and goes by Esc: timed from the moment it changes, at most 8 s waited for.
       const root = document.documentElement
       const now = root.hasAttribute('data-day-writing')
-      const seen8 = setTimeout(() => (watch.disconnect(), done({ frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: now })), 8000)
+      const seen8 = setTimeout(() => (watch.disconnect(), frames.disconnect(), done({ frames: 0, longest: 0, over20: 0, seen: null, sizes: [], room: false, writing: now })), 8000)
       const watch = new MutationObserver(() => root.hasAttribute('data-day-writing') !== now && (watch.disconnect(), clearTimeout(seen8), go()))
       watch.observe(root, { attributes: true, attributeFilter: ['data-day-writing'] })
     }), [kind, fades])
@@ -1762,7 +1767,8 @@ try {
     const lowTo = await lowRow.locator('input').inputValue().catch(() => '')
     const lowWas = await lowRow.locator('[data-long-was]').innerText().catch(() => '')
     check('Rename the long ones: a lower-case long name gets a lower-case short one', !!lowTo && lowTo === lowTo.toLowerCase(), lowTo)
-    check('…and the grey line says what it was: “Page · was …” (⌘N makes a page), never “now”', /^Page · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
+    // ⌘N's page is a note since 18 Dec (Writing's pages are notes): the line names it so, as every other row.
+    check('…and the grey line says what it was: “Note · was …” (⌘N makes a note in Writing), never “now”', /^Note · was “for images on notes/.test(lowWas) && !/\bnow\b/.test(lowWas), lowWas)
     // Ticks, not switches (a list to pick from, not settings), all ticked, and “Rename all N” up front renames every one.
     const ticks = await h.locator('[data-long-name] [role="checkbox"][aria-checked="true"]').count()
     const switches = await h.locator('[data-rename-list] [role="switch"]').count()
@@ -1791,7 +1797,12 @@ try {
     await h.keyboard.press('Escape'); await h.keyboard.press('Meta+n'); await wait(1400)
     await h.keyboard.type('Garden ideas', { delay: 4 }); await h.keyboard.press('Enter')
     await h.keyboard.type('Raised beds along the fence, and a bench under the pear tree.', { delay: 4 })
-    const words = () => h.evaluate(() => [...document.querySelectorAll('[data-page] .ProseMirror')].sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0]?.innerText.trim() ?? '')
+    // The note's own words: its blocks, not the Properties strip and the offer the editor draws among them
+    // (contenteditable=false, property-lines.ts), whose "Add a tag" became "Tags · ideas" as the tag went in.
+    const words = () => h.evaluate(() => {
+      const note = [...document.querySelectorAll('[data-page] .ProseMirror')].sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0]
+      return note ? [...note.children].filter((one) => one.getAttribute('contenteditable') !== 'false' && !one.querySelector('[contenteditable="false"]')).map((one) => one.innerText.trim()).filter(Boolean).join('\n') : ''
+    })
     // Hal AI's stand-in picks #ideas, the book's own tag the words hold. Any other offer asked first is put away, as a person would.
     const seen = []
     for (let i = 0; i < 4 && !(await h.locator('[data-note-offer="tag"]').count()); i++) {
@@ -1823,11 +1834,13 @@ try {
     // private, as a typed #bit taken off leaves it (captures.ts, kept-tags-do.ts): private is undone by hand, never by a tag.
     const isPrivate = () => h.evaluate(async (id) => !!(await window.api.captures.list()).find((one) => one.id === id)?.private, id)
     const wasPrivate = await isPrivate()
-    await h.locator('[data-property-strip] [data-tag-add]').filter({ visible: true }).first().click(); await wait(400)
+    // With no tag left the strip is bare, and its tag button is the one beside “Add property” (data-add-first-tag); with
+    // tags it is the Tags row's "+" (data-tag-add). A person clicks the "Add a tag" they see.
+    await h.locator('[data-property-strip] :is([data-tag-add], [data-add-first-tag])').filter({ visible: true }).first().click(); await wait(400)
     await h.keyboard.type('bit', { delay: 20 }); await h.keyboard.press('Enter'); await wait(1500)
     const bitChip = (await h.locator('[data-tag-chip="bit"]').count()) > 0
     const privateNow = await isPrivate()
-    check('Tags: #bit kept with the Tags row\'s "+" makes the note private, as a typed #bit does', !wasPrivate && bitChip && privateNow && (await words()) === before, JSON.stringify({ wasPrivate, bitChip, privateNow }))
+    check('Tags: #bit kept with “Add a tag” makes the note private, as a typed #bit does', !wasPrivate && bitChip && privateNow && (await words()) === before, JSON.stringify({ wasPrivate, bitChip, privateNow }))
     await h.locator('[data-tag-chip="bit"] button[aria-label="Remove #bit"]').first().click(); await wait(1500)
     const bitLeft = await h.locator('[data-tag-chip="bit"]').count()
     const stillPrivate = await isPrivate()
