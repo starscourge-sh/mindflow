@@ -3,7 +3,7 @@ import { gatherTag, keepIn, type FolderKind } from '@/lib/folders'
 import { liveNow } from '@/lib/haligtree'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, animate, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
+import { AnimatePresence, animate, cancelFrame, frame as motionFrame, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
 import { chime, click, crumple as crumpleSound } from '@/lib/sound'
@@ -221,8 +221,10 @@ const BALL_PX = 64
  * crosses, never a fold that follows the hand's nearness (the owner, 19 Dec: "crumbles slowly instead of instantly once
  * its within distance"), and long enough to be seen crumpling, a slow start and a firm finish as hands close on paper.
  * At 120 ms, mostly spent in its first frames, it read as one swap (the owner, 19 Dec: "its now transforming too abruptly").
+ * Its start soft but never flat: a curve starting at no speed at all left the row standing still for its first frames
+ * (0.003 of the way at 8 ms), read as a pause before it gave; this one is a twentieth of the way in its first frame.
  */
-const CRUMPLE = { duration: 0.26, ease: [0.36, 0, 0.18, 1] as const }
+const CRUMPLE = { duration: 0.26, ease: [0.4, 0.25, 0.2, 1] as const }
 /** Let go in the orbit, the ball drops into the Bin in one arc this long, and is gone. */
 const FALL_MS = 220
 /** Then the Bin says it took it: one wiggle on its base, played again on every drop. */
@@ -521,16 +523,18 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     }
     // The pointer, last seen: the paper balls up on the hand.
     let hand = { x: 0, y: 0 }
-    let paperFrame = 0
+    let paperFrame = false
     /**
      * The paper where the card is drawn, as balled up as `crumple` says, the card itself out of sight while it shows.
      * Balled up, its middle is the hand, anywhere in the ring: nothing pulls it toward the Bin or a corner (the owner,
      * 19 Dec: "its pulled to the bottom left ... when the whole bin item should be the area available"). Drawn once a
-     * frame, however many of the hand and the crumple moved in it.
+     * frame, however many of the hand and the crumple moved in it: in the same frame as the crumple's step, in Motion's
+     * own frame (its render step), never a frame after it, which left the row standing whole for two frames after it
+     * crossed the ring (keep-walk, out-t18: steps 0, 0, 0.02).
      */
-    const drawPaper = (): void => void (paper && !paperFrame && (paperFrame = requestAnimationFrame(paintPaper)))
+    const drawPaper = (): void => void (paper && !paperFrame && ((paperFrame = true), motionFrame.render(paintPaper)))
     const paintPaper = (): void => {
-      paperFrame = 0
+      paperFrame = false
       if (!paper) return
       const el = document.querySelector<HTMLElement>('[data-split-card]')
       const folded = el && carryOn ? crumple.get() : 0
@@ -546,8 +550,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let carryOn = false
     const offCrumple = crumple.on('change', drawPaper)
     const dropPaper = (): void => {
-      cancelAnimationFrame(paperFrame)
-      paperFrame = 0
+      cancelFrame(paintPaper)
+      paperFrame = false
       shot = 0
       pending = false
       paper?.clear()
