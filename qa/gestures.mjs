@@ -631,6 +631,14 @@ try {
       const long = []
       const seen = new PerformanceObserver((list) => { for (const one of list.getEntries()) long.push({ at: one.startTime, ms: one.duration }) })
       try { seen.observe({ type: 'longtask', buffered: false }) } catch {}
+      // Each frame that took over 50 ms, with what ran in it (Chromium's long animation frames): the scripts by name and
+      // where they came from, and how long the page's own styles and layout took, so a dropped frame says its cause.
+      const slow = []
+      const frames = new PerformanceObserver((list) => {
+        for (const one of list.getEntries()) slow.push({ at: Math.round(one.startTime), ms: Math.round(one.duration), layout: Math.round(one.startTime + one.duration - (one.styleAndLayoutStart || one.startTime + one.duration)), blocking: Math.round(one.blockingDuration ?? 0),
+          scripts: (one.scripts ?? []).map((run) => `${run.invoker || run.invokerType} ${run.sourceFunctionName || '?'} ${String(run.sourceURL ?? '').split('/').pop()}:${run.sourceCharPosition ?? ''} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration ?? 0)}ms)`) })
+      })
+      try { frames.observe({ type: 'long-animation-frame', buffered: false }) } catch {}
       const reads = []
       const start = performance.now()
       const read = (now) => {
@@ -643,7 +651,7 @@ try {
         const box = document.querySelector(root)?.querySelector('[data-page-scroll]')
         if (top && low) reads.push({ at: now, under: Math.round((low.top - top.bottom) * 10) / 10, above: Math.round(top.top * 10) / 10, empty: Math.round(low.top - top.bottom - filled), row: low.height, scroll: box ? Math.round(box.scrollTop) : null })
         if (now - start < 600) requestAnimationFrame(read)
-        else (seen.disconnect(), done({ reads, long, row: low?.height ?? 0 }))
+        else (seen.disconnect(), frames.disconnect(), done({ reads, long, slow, row: low?.height ?? 0 }))
       }
       requestAnimationFrame(read)
     }), [IN, ROW, above, picks, under])
@@ -674,6 +682,7 @@ try {
         JSON.stringify({ frames: got.reads.length, moving: moving.length, oneWay, jumps, dropped, during, emptiest, row: Math.round(got.row), end: Math.round(end), last: tops.at(-1), slid: Math.round(slid), scroll: [got.reads[0]?.scroll, got.reads.at(-1)?.scroll] }))
       // Said, not judged: what ran long on the page before or after the motion (the write, the lists read again).
       console.log(`  ${name}, ${what}: long tasks in its 600 ms: ${got.long.length ? got.long.map((one) => `${Math.round(one.ms)} ms at ${Math.round(one.at - (got.reads[0]?.at ?? 0))} ms`).join(', ') : 'none'}`)
+      for (const one of got.slow ?? []) console.log(`    slow frame ${one.ms} ms at ${Math.round(one.at - (got.reads[0]?.at ?? 0))} ms (styles and layout ${one.layout} ms): ${one.scripts.join(' | ') || 'no script'}`)
     }
     const topOf = (id) => h.evaluate(([root, ROW, id]) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return (row?.closest('[data-index]') ?? row)?.getBoundingClientRect().top }, [IN, ROW, id])
     // Where the row under them ends, read from the row above's foot (see `watch`): in the first one's place after ⌫, and

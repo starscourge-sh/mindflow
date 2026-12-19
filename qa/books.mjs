@@ -31,7 +31,12 @@ const launch = async (args = '', seeded = false) => {
 const stub = (c) => c.electron.evaluate(({ app }) => {
   globalThis.__relaunched = null
   const children = process.mainModule.require('child_process')
-  children.spawn = (_command, args, options) => (globalThis.__relaunched = args ?? [], globalThis.__detached = !!options?.detached, { unref() {}, on() {}, kill() {} })
+  // Only the app starting itself again is caught: a helper the app starts meanwhile (the Mac's language helper, read
+  // for offers in the background) runs as ever. Caught too, it was taken for the restart, with no book in it.
+  const real = children.spawn
+  children.spawn = (command, args, options) => command === process.execPath
+    ? (globalThis.__relaunched = args ?? [], globalThis.__detached = !!options?.detached, { unref() {}, on() {}, kill() {} })
+    : real(command, args, options)
   app.relaunch = (options) => void (globalThis.__relaunched = options?.args ?? [])
   app.quit = () => void (globalThis.__quit = true)
   app.exit = () => void (globalThis.__quit = true)
