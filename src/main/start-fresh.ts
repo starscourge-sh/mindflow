@@ -70,6 +70,8 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'hint_events', what: ['hint shown', 'hints shown'] },
   { table: 'reading_queue', what: ['thing in the reading queue', 'things in the reading queue'] },
   { table: 'note_opens', what: ['note in “Opened lately”', 'notes in “Opened lately”'] },
+  // Links opened (link-opens.ts): a link kept after a fresh start waits in “To read” again, even one opened before it.
+  { table: 'link_opens', what: ['link opened, as counted', 'links opened, as counted'] },
   { table: 'note_open_days', what: ['day a note was opened, as counted', 'days notes were opened, as counted'] },
   { table: 'usage_counts', what: ['usage count', 'usage counts'] },
   { table: 'folder_use', what: ['folder pick remembered', 'folder picks remembered'] },

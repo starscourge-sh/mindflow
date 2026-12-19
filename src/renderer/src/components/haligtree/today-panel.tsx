@@ -402,7 +402,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
         ...taskMenu(task, { open: () => act.current.onOpen(task.id), complete: () => act.current.tick(task), move, frog, now, thought: () => act.current.gloss(task.id) }),
         ...several.rowItems(task.id)
       ]}>
-      <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-open={open || undefined} data-cursor={cursor || undefined} data-picked={picked || undefined} className={`min-w-0 flex-1 text-left ${open ? 'font-medium' : ''}`}
+      <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-private={task.private ? '' : undefined} data-open={open || undefined} data-cursor={cursor || undefined} data-picked={picked || undefined} className={`min-w-0 flex-1 text-left ${open ? 'font-medium' : ''}`}
         // Read while the pointer rests on it: the click then opens it on its words in the same frame. The second click
         // of a double one opens nothing again: the first has opened it, as a single click does.
         onPointerEnter={() => readAhead('task', [task.id])} onClick={naming ? undefined : (event: React.MouseEvent) => (event.detail > 1 ? openUnlessRenamed(event, () => undefined) : act.current.several.click(event, task.id) || (pressed(), openUnlessRenamed(event, () => act.current.onOpen(task.id))))}>

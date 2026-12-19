@@ -153,6 +153,8 @@ export type Task = {
   number: number
   title: string
   status: 'open' | 'done' | 'dropped'
+  /** 1 when made from a private note: blurred in lists, never named where others may see (haligtree.ts privateFrom). */
+  private?: number
   dueAt: string | null
   allDay: number
   recurrence: string | null

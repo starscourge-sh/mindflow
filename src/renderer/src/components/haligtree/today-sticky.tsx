@@ -200,7 +200,7 @@ export function TodaySticky(): React.JSX.Element {
                 const kids = order.nested.has(task.id) ? [] : kidsOf(task.id)
                 const kidsDone = kids.filter((one) => one.status === 'done').length
                 return (
-                  <motion.li key={task.id} layout="position" data-sticky-row={task.id} data-twig-id={order.parents.has(task.id) ? task.id : undefined} data-twig-of={order.nested.has(task.id) ? task.stepOf ?? undefined : undefined}
+                  <motion.li key={task.id} layout="position" data-sticky-row={task.id} data-private={task.private ? '' : undefined} data-twig-id={order.parents.has(task.id) ? task.id : undefined} data-twig-of={order.nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                     className={`relative flex items-start gap-2 py-1 ${order.nested.has(task.id) ? 'ml-5' : ''}`}
                     initial={{ opacity: 0, transform: shift('translateY(-4px)') }} animate={{ opacity: 1, transform: shift('translateY(0px)') }} exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE } }}>
                     {/* A focus session running on it: the dot in the middle of the paper's side room, level with the tick. */}

@@ -407,7 +407,7 @@ function TaskRow({ task, actions, time }: { task: Task; actions: Actions; /** Th
   const { ticking, tickOff } = useTickOff(280, [task])
   const done = ticking(task.id)
   const at = placed(task)
-  const card: Card = { type: 'task', id: task.id, title: task.title, kind: 'todo', private: 0, at: task.createdAt }
+  const card: Card = { type: 'task', id: task.id, title: task.title, kind: 'todo', private: task.private ?? 0, at: task.createdAt }
   return (
     <ListRow card={card} actions={actions} className={done ? 'mf-tick-leave' : ''} lead={<>
       {/* A focus session running on it: the dot in the margin, as Today's rows have it. */}

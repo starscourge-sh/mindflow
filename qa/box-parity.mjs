@@ -119,6 +119,27 @@ try {
     .map((one) => one.querySelector('[data-title]')?.textContent?.trim() ?? '').slice(0, 3))
   check('…and it is first under Tasks › New, the newest on top', /^call the plumber/i.test(newest[0] ?? ''), JSON.stringify(newest))
 
+  // 3c. A private to-do stays private as a task (the owner's rule, 19 Dec: a private note never becomes a public task).
+  // Typed in the box, made private from its Options menu (“Private”), sent: under Tasks › New its name is blurred as a
+  // private note's is in a list, until pointed at.
+  await typed('buy a gift for sam')
+  await page.getByRole('button', { name: 'Options' }).first().click()
+  await page.getByRole('menuitemcheckbox', { name: /^Private/ }).first().click()
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+  await page.click(EDITOR)
+  await sent('Added to your tasks')
+  await h.getByRole('tab', { name: 'New' }).first().click()
+  await h.mouse.move(2, 2)
+  await h.waitForTimeout(900)
+  const secret = await h.evaluate(() => {
+    const row = [...document.querySelectorAll('[data-page="newtasks"] [data-task-row]')].filter((one) => one.checkVisibility())
+      .find((one) => /buy a gift for sam/i.test(one.querySelector('[data-task-title]')?.textContent ?? ''))
+    const title = row?.querySelector('[data-task-title]')
+    return { found: !!row, private: !!row?.querySelector('[data-private]'), filter: title ? getComputedStyle(title).filter : '' }
+  })
+  check('a to-do made private in the box is a private task: its name blurred under Tasks › New', secret.found && secret.private && /blur/.test(secret.filter), JSON.stringify(secret))
+
   // 4. ⌥⌘↵, the box kept for the next one: it says it there itself, still with one sound.
   await typed('pay the rent')
   const more = await sent('Added to your tasks', true)

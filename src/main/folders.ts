@@ -181,7 +181,7 @@ export function folderItems(id: string): { type: Kind; id: string; title: string
       where folder_id = ? and tier != 'deck' and binned_at is null and superseded_by is null`).all(id)
   const notes = db.prepare(`select 'capture' as type, id, gem_name(title, body) as title, coalesce(edited_at, captured_at) as at, captured_at as made, kind, archived_at is not null as archived, private from captures
       where folder_id = ? and status != 'discarded'`).all(id)
-  const tasks = db.prepare(`select 'task' as type, id, title, coalesce(completed_at, created_at) as at, 0 as archived, 0 as private from tasks
+  const tasks = db.prepare(`select 'task' as type, id, title, coalesce(completed_at, created_at) as at, 0 as archived, private from tasks
       where folder_id = ? and status != 'dropped'`).all(id)
   return ([...kept, ...notes, ...tasks] as { type: Kind; id: string; title: string; at: string; archived: number; private: number }[]).sort((a, b) => (a.at < b.at ? 1 : -1))
 }

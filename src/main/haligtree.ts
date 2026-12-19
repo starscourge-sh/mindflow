@@ -1286,6 +1286,11 @@ const keptIn = (title: string, plain?: { from: number; text: string }[]): { from
     return from < 0 ? [] : [{ from, to: from + one.text.length }]
   })
 
+/** A task made from, or joined by, a private note is private too: its words came from it. Never made public again here. */
+function privateFrom(task: string, origin: string | null): void {
+  if (origin) database().prepare('update tasks set private = 1 where id = ? and exists (select 1 from captures where id = ? and private = 1 union all select 1 from nuggets where id = ? and private = 1)').run(task, origin, origin)
+}
+
 /**
  * A task from a line of text. The same task twice is one task: an open one
  * with the same name is returned instead, and what this one came from is
@@ -1297,6 +1302,7 @@ function addTask(text: string, origin: string | null = null, today = false, plai
   const notes = fitted ? JSON.stringify({ type: 'doc', content: text.trim().split('\n').map((line) => (line.trim() ? { type: 'paragraph', content: [{ type: 'text', text: line }] } : { type: 'paragraph' })) }) : null
   if (twin) {
     if (origin) db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(twin.id, origin)
+    privateFrom(twin.id, origin)
     // A reminder word said again ("!alert") is still heard.
     if (task.notify) db.prepare('update tasks set notify = ? where id = ?').run(task.notify, twin.id)
     // So is a priority said again ("call mum p1"): the open task takes it, as the box's This will line says.
@@ -1321,6 +1327,7 @@ function addTask(text: string, origin: string | null = null, today = false, plai
   // "monday to friday": it runs over those days.
   if (task.spanEnd) db.prepare('update tasks set span_end = ? where id = ?').run(task.spanEnd, id)
   if (href) db.prepare('update tasks set link = ? where id = ?').run(href, id)
+  privateFrom(id, origin)
   // The people and sources its words name, as the field lit them (task-people.ts): "meeting with Shaun" shows on Shaun's page.
   linkTaskPeople(id, linkOut(text).text, [...plain, ...task.spans])
   return { id, number, existed: false }
@@ -1411,6 +1418,8 @@ export function registerHaligtree(): void {
   column('captures', 'remind_at text')
   column('nuggets', 'remind_at text')
   column('tasks', 'waiting_on text')
+  // Made from a private note: as private as it, wherever tasks are shown or shared (the owner, 19 Dec).
+  column('tasks', 'private integer not null default 0')
   column('hint_events', 'dwell_ms integer')
   column('captures', 'attribution text')
   column('captures', 'medium text')
@@ -2350,7 +2359,7 @@ export function registerHaligtree(): void {
           union select origin_id from captures where id = ? union select item_id from task_links where task_id = ?) or (id != ? and body like ?)`).all(id, id, id, id, id, keptIn) as never[]),
         ...(db.prepare('select tier as type, id, title, private from nuggets where id = (select origin_id from captures where id = ?) or (id != ? and body like ?)').all(id, id, keptIn) as never[]),
         // A task made from another's subtask: that task.
-        ...(db.prepare("select 'task' as type, id, title, 0 as private from tasks where id = (select origin_capture_id from tasks where id = ?)").all(id) as never[]),
+        ...(db.prepare("select 'task' as type, id, title, private from tasks where id = (select origin_capture_id from tasks where id = ?)").all(id) as never[]),
         // The gems a note or a gem was made from (a page from gems: `article`).
         ...(JSON.parse((db.prepare('select origins from captures where id = ? union all select origins from nuggets where id = ?').get(id, id) as { origins: string | null } | undefined)?.origins ?? '[]') as string[])
           .map((origin) => db.prepare('select tier as type, id, title, private from nuggets where id = ?').get(origin) as never)
@@ -2361,14 +2370,14 @@ export function registerHaligtree(): void {
         // A note made from it (a gem in a page made from gems).
         ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where origins like ?`).all(`%"${id}"%`) as never[]),
         // Its own task, or one it became part of with others.
-        ...(db.prepare("select 'task' as type, id, title, 0 as private from tasks where origin_capture_id = ? or id in (select task_id from task_links where item_id = ?)").all(id, id) as never[]),
+        ...(db.prepare("select 'task' as type, id, title, private from tasks where origin_capture_id = ? or id in (select task_id from task_links where item_id = ?)").all(id, id) as never[]),
         ...(db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where origin_id = ?`).all(id) as never[]),
         // Kept as a clue in a question someone is holding.
         ...(db.prepare('select tier as type, id, title, private from nuggets where id in (select item_id from glosses where source_id = ?)').all(id) as never[]),
         // Its words marked as kept: what they became.
         ...(kept.flatMap((one) => [
           db.prepare('select tier as type, id, title, private from nuggets where id = ?').get(one),
-          db.prepare("select 'task' as type, id, title, 0 as private from tasks where id = ?").get(one),
+          db.prepare("select 'task' as type, id, title, private from tasks where id = ?").get(one),
           db.prepare(`select 'capture' as type, id, ${LABEL} as title, kind, private from captures where id = ?`).get(one)
         ]).filter(Boolean) as never[])
       ])
@@ -2809,7 +2818,7 @@ export function registerHaligtree(): void {
     const row = (type === 'capture'
       ? db.prepare(`select ${LABEL} as title, kind, body, private, captured_at as madeAt, exited_at as binnedAt, attribution, fields from captures where id = ?`).get(id)
       : type === 'task'
-        ? db.prepare("select title, 'todo' as kind, notes as body, 0 as private, created_at as madeAt, completed_at as binnedAt, null as attribution, null as fields from tasks where id = ?").get(id)
+        ? db.prepare("select title, 'todo' as kind, notes as body, private, created_at as madeAt, completed_at as binnedAt, null as attribution, null as fields from tasks where id = ?").get(id)
         : db.prepare("select gem_name(title, body) as title, kind, body, private, created_at as madeAt, binned_at as binnedAt, attribution, fields from nuggets where id = ?").get(id)) as
       { title: string; kind: string; body: string | null; private: number; madeAt: string; binnedAt: string | null; attribution: string | null; fields: string | null } | undefined
     if (!row) return null
@@ -5026,7 +5035,7 @@ export function registerHaligtree(): void {
   const TASK = `id, number, title, status, due_at as dueAt, all_day as allDay, recurrence, origin_capture_id as captureId,
     created_at as createdAt, completed_at as completedAt, waiting_on as waitingOn, estimate, sort_order as sortOrder, repeat_until as repeatUntil,
     important, deadline_at as deadline, deadline_timed as deadlineTimed, blocker, reschedules, notify, priority, plan_for as planFor, snoozed_until as snoozedUntil, get_ready as getReady, rollovers, skips, held_at as heldAt, span_end as spanEnd, touched, goal_id as goal, sites_through as sitesThrough,
-    link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
+    private, link, link_icon as linkIcon, link_title as linkTitle, project_id as projectId, task_group as taskGroup, task_section as taskSection, step_of as stepOf, blocked_by as blockedBy, (select b.title from tasks b where b.id = tasks.blocked_by) as blockedByTitle, (select b.status from tasks b where b.id = tasks.blocked_by) as blockedByStatus,
     case when ${LIGHT} then 1 else 0 end as light,
     ${NOTE_LINKS}`
   // Light (item 286): a subtask with no day, priority or project of its own. It is listed only under its task; given
@@ -5926,17 +5935,18 @@ export function registerHaligtree(): void {
     // A task's own level wins over the setting: most never set one.
     const { notify, sounds } = settings()
     const told = Notification.isSupported()
-    // Named as every list names it: "Send the invoice", never "#work Send the invoice".
-    const named = (title: string): string => nameWithoutTags(title) || title
+    // Named as every list names it: "Send the invoice", never "#work Send the invoice". A private one is never named
+    // on a card or in the Mac's notifications, which no blur covers, as a done one's card leaves its name out.
+    const named = (task: { title: string; private: number }): string => (task.private ? 'A private task' : nameWithoutTags(task.title) || task.title)
     for (const task of dueAlerts(db, Date.now(), notify, heldSince)) {
       db.prepare('update tasks set notified_at = ?, alert_again_at = ? where id = ?').run(now(), new Date(Date.now() + AGAIN).toISOString(), task.id)
       // One alert for one thing: Haligtree's card, or the Mac's notification when the card cannot be seen.
-      if (!nudgeTold({ kind: 'task', id: task.id, title: named(task.title), again: false }) && told) new Notification({ title: named(task.title), body: 'Due now', silent: !sounds }).show()
+      if (!nudgeTold({ kind: 'task', id: task.id, title: named(task), again: false }) && told) new Notification({ title: named(task), body: 'Due now', silent: !sounds }).show()
     }
     // The second time is the last: after it, the task waits in Today, quietly.
     for (const task of againAlerts(db, Date.now(), notify)) {
       db.prepare('update tasks set alert_again_at = null where id = ?').run(task.id)
-      if (!nudgeTold({ kind: 'task', id: task.id, title: named(task.title), again: true }) && told) new Notification({ title: named(task.title), body: 'Still due', silent: !sounds }).show()
+      if (!nudgeTold({ kind: 'task', id: task.id, title: named(task), again: true }) && told) new Notification({ title: named(task), body: 'Still due', silent: !sounds }).show()
     }
     heldSince = null
   }

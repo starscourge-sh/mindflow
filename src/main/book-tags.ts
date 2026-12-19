@@ -56,7 +56,7 @@ export function bookTags(db: DatabaseSync) {
         (select o.id from captures o where o.id = captures.origin_id and o.status = 'promoted') as fromNote from captures where ${TAG_CAPTURES}`).all() as Record<string, string>[]),
       ...(db.prepare("select id, tier as type, title, body, fields, private, 0 as later, created_at as at, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck')").all() as Record<string, string>[]),
       // A task in the Bin is out of every tag, as a capture there is. A task has no properties list.
-      ...(db.prepare(`select id, 'task' as type, title, notes as body, null as fields, 0 as private, status = 'done' as later, created_at as at from tasks where ${TAG_TASKS}`).all() as Record<string, string>[])
+      ...(db.prepare(`select id, 'task' as type, title, notes as body, null as fields, private, status = 'done' as later, created_at as at from tasks where ${TAG_TASKS}`).all() as Record<string, string>[])
     ]
     // An alias counts as the tag it stands for, without the words changing.
     const alias = new Map((db.prepare('select tag, alias_of from tag_meta where alias_of is not null').all() as { tag: string; alias_of: string }[]).map((row) => [row.tag, row.alias_of]))
@@ -116,7 +116,7 @@ export function bookTags(db: DatabaseSync) {
     const rows = [
       ...db.prepare(`select id, 'capture' as type, kind, status, '' as title, ${LABEL} as label, body, private, captured_at as at, coalesce(edited_at, captured_at) as changed, ${KEPT_IN} as keptIn, (${CAPTURE_LATER}) as later from captures where ${TAG_CAPTURES} ${among}`).all(JSON.stringify(ids.capture)),
       ...db.prepare(`select id, tier as type, kind, 'open' as status, title, label('', body) as label, body, private, created_at as at, coalesce(updated_at, created_at) as changed, 0 as later, capture_id as fromNote from nuggets where archived_at is null and superseded_by is null and tier not in ('card', 'deck') ${among}`).all(JSON.stringify(ids.gem)),
-      ...db.prepare(`select id, 'task' as type, 'task' as kind, status, title, title as label, notes as body, 0 as private, created_at as at, coalesce(completed_at, created_at) as changed, status = 'done' as later from tasks where ${TAG_TASKS} ${among}`).all(JSON.stringify(ids.task))
+      ...db.prepare(`select id, 'task' as type, 'task' as kind, status, title, title as label, notes as body, private, created_at as at, coalesce(completed_at, created_at) as changed, status = 'done' as later from tasks where ${TAG_TASKS} ${among}`).all(JSON.stringify(ids.task))
     ] as Record<string, string>[]
     return rows.flatMap((row) => {
       const key = `${row.type}:${row.id}`

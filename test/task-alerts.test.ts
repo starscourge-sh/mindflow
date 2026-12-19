@@ -10,7 +10,7 @@ const iso = (ms: number): string => new Date(ms).toISOString()
 
 function tasks(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, notified_at text, notify text, held_at text)`)
+  db.exec(`create table tasks (id text, title text, status text, due_at text, all_day integer default 0, deadline_at text, deadline_timed integer default 0, notified_at text, notify text, held_at text, private integer default 0)`)
   const add = db.prepare("insert into tasks (id, title, status, due_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('late-night', 'Due at 23:00, in quiet hours', 'open', iso(at - 8 * HOUR))
   add.run('done', 'Done before quiet hours ended', 'done', iso(at - 6 * HOUR))
@@ -54,7 +54,7 @@ test('every Mac notification follows the Sounds setting', () => {
 
 test('an alert left unanswered is asked once more when its time comes, and never for a done task', () => {
   const db = new DatabaseSync(':memory:')
-  db.exec('create table tasks (id text, title text, status text, alert_again_at text, notify text, held_at text)')
+  db.exec('create table tasks (id text, title text, status text, alert_again_at text, notify text, held_at text, private integer default 0)')
   const add = db.prepare("insert into tasks (id, title, status, alert_again_at, notify) values (?, ?, ?, ?, 'alerts')")
   add.run('due-again', 'Asked again now', 'open', iso(at - 60000))
   add.run('later', 'Snoozed for later', 'open', iso(at + 5 * 60000))

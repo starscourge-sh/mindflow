@@ -54,7 +54,7 @@ function longOnes(): Long[] {
   const db = database()
   type Made = Long & { at: string }
   const notes = db.prepare(`select 'capture' as kind, id, ${LABEL} as name, captured_at as at from captures where status in ('open', 'filed') and archived_at is null and private = 0 order by number desc limit 4000`).all() as Made[]
-  const tasks = db.prepare("select 'task' as kind, id, title as name, created_at as at from tasks where status = 'open' order by created_at desc limit 4000").all() as Made[]
+  const tasks = db.prepare("select 'task' as kind, id, title as name, created_at as at from tasks where status = 'open' and private = 0 order by created_at desc limit 4000").all() as Made[]
   const lists = [notes, tasks].map((list) => list.filter((one) => one.name && isLong(one.name)))
   const now = new Date().toISOString()
   const when = (one: Made): string => (one.at && one.at < now ? one.at : now)
@@ -265,7 +265,7 @@ let named: () => boolean = () => false
 export function nameIfLong(kind: 'capture' | 'task', id: string): void {
   if (!named()) return
   const db = database()
-  const row = (kind === 'task' ? db.prepare('select title as name from tasks where id = ?') : db.prepare(`select ${LABEL} as name, private from captures where id = ?`)).get(id) as { name: string; private?: number } | undefined
+  const row = (kind === 'task' ? db.prepare('select title as name, private from tasks where id = ?') : db.prepare(`select ${LABEL} as name, private from captures where id = ?`)).get(id) as { name: string; private?: number } | undefined
   if (!row?.name || row.private || !isLong(row.name)) return
   void askName(row.name).then((to) => {
     const was = to && rename({ kind, id, name: row.name, to })

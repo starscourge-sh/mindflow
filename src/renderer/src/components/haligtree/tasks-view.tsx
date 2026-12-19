@@ -2469,12 +2469,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               items={tasks}
               // Only what applies on this tab: a later list has no day to sort by, a routine no due-by.
               // In the Matrix each box keeps your own order (matrix-view.tsx inBox), so that is the one it names.
-              sorts={matrixed ? [{ id: view.sort, label: 'Your order' }] : TASK_SORTS.filter((one) => !(mode === 'later' && one.id === 'due') && !(mode === 'routines' && one.id === 'deadline'))}
-              room={TASK_SORTS.map((one) => one.label)}
+              // New is always newest first, in one list: no sort or grouping to pick there, so none is offered.
+              sorts={mode === 'newtasks' ? [] : matrixed ? [{ id: view.sort, label: 'Your order' }] : TASK_SORTS.filter((one) => !(mode === 'later' && one.id === 'due') && !(mode === 'routines' && one.id === 'deadline'))}
+              room={mode === 'newtasks' ? undefined : TASK_SORTS.map((one) => one.label)}
               // Where a typed task lands in your own order: the top by default (the user, 26 Nov), or the bottom.
-              ticked={!matrixed}
-              addAt={matrixed ? undefined : { at: settings?.newTasksTop === false ? 'bottom' : 'top', manual: 'manual', onPick: (at) => void haligtree.setSettings({ newTasksTop: at === 'top' }) }}
-              groups={matrixed ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
+              ticked={!matrixed && mode !== 'newtasks'}
+              addAt={matrixed || mode === 'newtasks' ? undefined : { at: settings?.newTasksTop === false ? 'bottom' : 'top', manual: 'manual', onPick: (at) => void haligtree.setSettings({ newTasksTop: at === 'top' }) }}
+              groups={matrixed || mode === 'newtasks' ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
             />
           )}
           {/* Every task's subtasks folded or unfolded at once, always to hand in the bar (the owner, 9 Dec: "move the
@@ -3207,7 +3208,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
       <div className={`flex min-w-0 flex-1 flex-col items-start gap-1 ${faded}`}>
         {/* Renamed in place, the row is no button (a field inside one loses its clicks). A click on its name waits out a
             double-click's second press before opening (openUnlessRenamed), so a double-click only renames. */}
-        <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-picked={picked || undefined}
+        <RowBox type={naming ? undefined : 'button'} data-row data-id={task.id} data-private={task.private ? '' : undefined} data-picked={picked || undefined}
           onClick={naming ? undefined : (event: React.MouseEvent) => (renames ? (event.detail === 1 && pressed(), openUnlessRenamed(event, () => onRow(event))) : onRow(event))}
           className={`-my-2 flex w-full min-w-0 flex-col items-start gap-1 py-2 text-left ${naming ? '' : 'cursor-pointer'}`}>
           {/* On a board's card (compact) the name wraps, up to three lines, and its length chip goes under it before it

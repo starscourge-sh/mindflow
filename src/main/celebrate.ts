@@ -398,8 +398,8 @@ function taskDone(id: unknown): Moment | null {
   if (sourceOf('taskDone', { celebrationPicks: picks, giphyPins: pins, celebrationSources: sources }) === 'drawing') return null
   if (Date.now() - taskAt < 3000) return null
   taskAt = Date.now()
-  const row = typeof id === 'string' ? (database().prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined) : undefined
-  return { id: `task:${Date.now()}`, kind: 'taskDone', rank: 0, headline: 'Done', line: row && !gate().hidePrivate ? row.title : undefined, mark: '✓', tint: TINT.green }
+  const row = typeof id === 'string' ? (database().prepare('select title, private from tasks where id = ?').get(id) as { title: string; private: number } | undefined) : undefined
+  return { id: `task:${Date.now()}`, kind: 'taskDone', rank: 0, headline: 'Done', line: row && !row.private && !gate().hidePrivate ? row.title : undefined, mark: '✓', tint: TINT.green }
 }
 
 /** A sticky's list done shows every time it is finished; only a double firing (within 3 seconds) is stopped. */
