@@ -231,6 +231,14 @@ try {
   await h.keyboard.press('Enter')
   await wait(700)
   check('kept in Thesis again', await until(async () => (await c.v('folders:of', 'captures'))[page] === thesis.id))
+  // Sent from another window (a note's own window, a link in the box): it opens in Thesis, where it lives. The handler for
+  // what other windows send kept the lists of the window's first draw, when Writing's folders were still empty, and
+  // opened it at Writing's top (home.tsx `sentTo`).
+  await c.go('nuggets'); await wait(500)
+  await c.send('capture', page)
+  const sentChip = await until(async () => ((await h.locator('[data-page="folders"] [data-place-chip]').first().textContent({ timeout: 500 }).catch(() => '')) ?? '').includes('Thesis') || null)
+  check('a note in Thesis sent from another window opens in Thesis, not at Writing\'s top', !!sentChip, JSON.stringify({ folders: await h.locator('[data-page="folders"]').count(), articles: await h.locator('[data-page="articles"]').count() }))
+  await c.go('articles'); await wait(700)
   // Edited lists it, wherever it is kept, naming its folder on its meta line. Called "Edited", never "Recent", which is the
   // Recent page's word for what was opened lately (13 Dec: one meaning a word).
   const kindWords = await h.$$eval('[data-folder-kinds] [data-chip]', (all) => all.map((one) => one.textContent.trim())).catch(() => [])

@@ -2202,7 +2202,10 @@ export function Home(): React.JSX.Element {
       window.removeEventListener('haligtree:split-right', onSplitRight)
     }
   })
-  useEffect(() => window.api.onSentTo((type, id, heading) => {
+  // Read on each arrival, never kept from the window's first draw: held by an effect run once, it opened what was sent
+  // with that draw's lists, where Writing's folders were still empty, so a note in a folder sent from another window
+  // opened at Writing's top, not in its folder (whereOpens, keptCaptures).
+  const sentTo: Parameters<typeof window.api.onSentTo>[0] = (type, id, heading) => {
     // The shortcuts list asked for from quick capture, opened here (shortcut-sheet.tsx).
     if (type === 'shortcuts') window.dispatchEvent(new CustomEvent('haligtree:shortcuts', { detail: id }))
     // “Import…” from quick capture's ⌘K: the sheet that asks what you are bringing in, here, where there is room for it.
@@ -2254,7 +2257,10 @@ export function Home(): React.JSX.Element {
     else if (heading && type !== 'view' && type !== 'pdf' && !(type === 'task' && heading === 'sessions')) headingIn(type, id, heading)
     // Promoted from quick capture with ⌘O: the caret lands where it was.
     landPromoted(type, id)
-  }), [])
+  }
+  const sentNow = useRef(sentTo)
+  sentNow.current = sentTo
+  useEffect(() => window.api.onSentTo((type, id, heading) => sentNow.current(type, id, heading)), [])
 
   /** A page's name, for the top bar; a pane is named by its note first (paneName). */
   // "Open anything here" is named in its tab as on its page: "New tab" there, over a page asked for with ⌘O, named
