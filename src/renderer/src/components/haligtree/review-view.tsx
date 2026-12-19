@@ -222,20 +222,6 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
     keepLeftOff({ day: dayKey(), round, queue: round ? queue : [], at, reviewed: [...reviewed], card: queue[at]?.id ?? null, said, again })
   }, [tag, queue, round, at, reviewed, said])
   const card = queue?.[at]
-  // Its misses as stored now, read as it comes to the front, so its Again knows at once whether it is slipping: the card
-  // was taken up with the misses it had then, and those graded since (another window, the Feed's quiz) went uncounted,
-  // so a fourth miss counted as a first and “This one keeps slipping” never opened (19 Dec).
-  const [, setRead] = useState(0)
-  useEffect(() => {
-    if (!card) return
-    const now = card
-    void haligtree.misses(now.id).then(({ lapses, reviewed }) => {
-      if (now.lapses === lapses && !!now.reviewed === reviewed) return
-      now.lapses = lapses
-      now.reviewed = reviewed ? 1 : 0
-      setRead((n) => n + 1)
-    })
-  }, [card, at])
   // A card in front: every read on the page is held (LiveHeld) until the session lets go of it, so a grade is one
   // small write, never a reload of every count and list behind the card. What the ending shows is read once, then.
   const held = !!card
@@ -689,14 +675,19 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         </div>
       </Page>
     )
+  // Held as the card's page is, so it is the same page: wrapped differently, the page was made anew each way, and a
+  // page made anew is hidden until it has read in, so “Rewrite it” focused a question that could not take the keys and
+  // the words typed next fell on Review's own keys (study, 19 Dec: “Which way…” opened “Ask another way” at its "a").
   if (slipping)
     return (
+      <LiveHeld.Provider value={held}>
       <Page title="Review" lead={lead} actions={actions}>
         <div className="page-sheet mx-auto w-full">
           <Slipping card={slipping.card} splitting={slipping.splitting} onRewrite={rewrite} onSplit={() => (chime('tap'), setSlipping({ ...slipping, splitting: true }))}
             onAside={aside} onKeep={() => setSlipping(null)} onSplitDone={() => setSlipping(null)} />
         </div>
       </Page>
+      </LiveHeld.Provider>
     )
   if (!card && round)
     return (

@@ -603,8 +603,6 @@ export const haligtree = {
   bury: (id: string) => call('review:bury', id),
   /** The last grade or Not today on this card taken back: its schedule as it was. False when it was not the last. */
   ungrade: (id: string) => call<boolean>('review:ungrade', id),
-  /** A card's misses and whether it was ever reviewed, as stored now (main `review:misses`). */
-  misses: (id: string) => call<{ lapses: number; reviewed: boolean }>('review:misses', id),
   /** How many cards each practice round holds now. */
   /** Each round's cards, the starred ones, and those paused out of Review (in no round). */
   buckets: () => call<Record<Bucket | 'starred' | 'paused', number>>('review:buckets'),

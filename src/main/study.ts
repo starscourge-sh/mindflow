@@ -7,8 +7,6 @@
 
 /** A gem missed this many times in Review is slipping: Review offers to rewrite, split or set it aside. */
 export const LEECH_AT = 4
-/** One card's misses after it was learnt (its first review is learning it, not a miss): the one count every list and Review reads. */
-export const LAPSES_OF = 'select count(*) n from review_log where item_id = ? and grade = 1 and first = 0'
 
 /** Whether a gem with this many misses is slipping. A miss is an Again on a card already seen. */
 export const isLeech = (lapses: number): boolean => Number(lapses) >= LEECH_AT
