@@ -445,10 +445,13 @@ export function Art({ src, className = '', style, onLoad, ...rest }: React.ImgHT
   const { ready } = useDecoded(src)
   // Its own load shows it too: the decode beside it (lib/decoded.ts warm) is refused now and then while the window is
   // busy or behind, and a picture waiting on that alone stayed a blank square under its credit until something else
-  // drew the page again (the owner, 18 Dec: "why do images take soo long to appear sometimes").
+  // drew the page again (the owner, 18 Dec: "why do images take soo long to appear sometimes"). Shown once this very
+  // picture is decoded, off the window's thread, never on its load alone: a painting (1600 by 900, too large for the
+  // copies lib/decoded.ts holds) shown undecoded was decoded by the window as it first drew it, in the middle of the
+  // card's draw-in (frames of 117 to 167 ms, the 19 Dec runs).
   const [loaded, setLoaded] = useState<string | null>(null)
   const shown = ready || loaded === src
-  return <img src={src} draggable={false} decoding="async" {...rest} onLoad={(event) => (setLoaded(src), onLoad?.(event))} data-art-ready={shown || undefined} className={`${className} transition-opacity duration-300`} style={{ ...style, opacity: shown ? style?.opacity ?? 1 : 0 }} />
+  return <img src={src} draggable={false} decoding="async" {...rest} onLoad={(event) => (void event.currentTarget.decode().catch(() => undefined).then(() => setLoaded(src)), onLoad?.(event))} data-art-ready={shown || undefined} className={`${className} transition-opacity duration-300`} style={{ ...style, opacity: shown ? style?.opacity ?? 1 : 0 }} />
 }
 
 export function Painting({ seed, className = '' }: { seed: string; className?: string }): React.JSX.Element {
