@@ -128,6 +128,9 @@ export type Folds = {
   list?: string
   /** "Sort these": a pass through a group's notes not yet sorted. */
   onSort?: (ids: string[]) => void
+  /** "Sort these" in the group's menu only, never its pill by the name: in the sidebar's narrow list the pill, made for
+   * the page's width, lay over the group's name in the page's colours on the sidebar's dark ground (19 Dec frames). */
+  sortInMenu?: boolean
   /** Kept as they are: these notes sorted, or back to not yet sorted (for Undo). */
   onSorted?: (ids: string[], sorted: boolean) => void
   /**
@@ -156,7 +159,7 @@ const collide: CollisionDetection = (args) => {
  * every list does; `index` counts rows on show, which is what the keyboard's
  * cursor counts.
  */
-export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo, onFold, onNewNote, onOpenFolder, renaming, suggested, onRenaming, born, noun, days, onSort, onSorted, parts, places, own: ownSort, hint, face, after, arrived, cursor, estimate, className }: Folds & {
+export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo, onFold, onNewNote, onOpenFolder, renaming, suggested, onRenaming, born, noun, days, onSort, sortInMenu, onSorted, parts, places, own: ownSort, hint, face, after, arrived, cursor, estimate, className }: Folds & {
   face: (entry: Entry, index: number) => React.JSX.Element
   after?: (entry: Entry) => ReactNode
   arrived: (id: string) => boolean
@@ -534,7 +537,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
   // A group's block, and inside it each subgroup's, drawn the same way one level in.
   const block = (group: GroupView, entries: Entry[], parts: Part[] | undefined, start: number, inner = false): React.JSX.Element => (
     <GroupBlock key={group.id} group={group} entries={entries} parts={parts} start={start} cursor={cursor} estimate={estimate} row={row} inner={inner} carried={carried === KEY + group.id} renaming={renaming === group.id} suggested={suggested?.id === group.id ? suggested.name : null}
-      born={born === group.id} onRenaming={(on) => onRenaming(on ? group.id : null)} onFold={(open) => onFold(group, open)} onNewNote={onNewNote} onOpenFolder={onOpenFolder} onSort={onSort} onSorted={onSorted} noun={noun}
+      born={born === group.id} onRenaming={(on) => onRenaming(on ? group.id : null)} onFold={(open) => onFold(group, open)} onNewNote={onNewNote} onOpenFolder={onOpenFolder} onSort={onSort} sortInMenu={sortInMenu} onSorted={onSorted} noun={noun}
       sub={(child, at) => block(child.group, child.entries, child.parts, at, true)} />
   )
   return (
@@ -765,7 +768,7 @@ export const convert = (group: { id: string; name: string; folder: number | bool
   })
 }
 
-export function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carried, renaming, suggested, born, onRenaming, onFold, onNewNote, onOpenFolder, onSort, onSorted, sub, noun = 'note', inner = false }: {
+export function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carried, renaming, suggested, born, onRenaming, onFold, onNewNote, onOpenFolder, onSort, sortInMenu = false, onSorted, sub, noun = 'note', inner = false }: {
   onOpenFolder?: (id: string) => void
   /** What this list holds, for its count: "17 pages", "17 gems", "17 questions". */
   noun?: string
@@ -790,8 +793,11 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
   onFold: (open: boolean) => void
   onNewNote: (id: string) => void
   onSort?: (ids: string[]) => void
+  sortInMenu?: boolean
   onSorted?: (ids: string[], sorted: boolean) => void
 }): React.JSX.Element {
+  // The pill by the name, and the room kept for it, only where there is room for it (`sortInMenu` in the sidebar).
+  const sortPill = !!group.unsorted?.length && !!onSort && !sortInMenu
   const [menu, setMenu] = useState(false)
   const [picking, setPicking] = useState(false)
   const [pointing, setPointing] = useState(false)
@@ -926,7 +932,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
                       }}
                       // A row as tall as a page's, its folder in the thumbnail's own box, its name on the titles' line, its count on the right.
                       className={cn(ROW_SHAPE, ROW_PAD, 'cursor-pointer hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent/60')}
-                      style={{ paddingRight: group.unsorted?.length && onSort ? '19rem' : undefined }}
+                      style={{ paddingRight: sortPill ? '19rem' : undefined }}
                     >
                       <PopoverAnchor asChild><GroupTile group={group} empty={count === 0} /></PopoverAnchor>
                       {/* A page's two lines: its name, and under it the quiet line saying what it holds, in this list's own
@@ -951,7 +957,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
                       // A slim title bar: its box and focus ring are a page row's (row-shape.ts), its icon and chevron sit in a page's tile column,
                       // so its name starts on the page titles' line; only its right side keeps room for its buttons.
                       className={cn(ROW_SHAPE, HEAD, '@container cursor-pointer data-[state=open]:bg-transparent!')}
-                      style={{ paddingRight: group.unsorted?.length && onSort ? '12.5rem' : '0.5rem' }}
+                      style={{ paddingRight: sortPill ? '12.5rem' : '0.5rem' }}
                     >
                       <PopoverAnchor asChild><PanelTile group={group} onIcon={() => setPicking(true)} /></PopoverAnchor>
                       <span className="min-w-0 truncate text-xs font-semibold"><AppNamed id={group.id} text={name} /></span>
@@ -970,7 +976,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
               </PopoverContent>
             </Popover>
             {/* What is left to sort, on its own pill by the name, a click from the pass through them. */}
-            {!renaming && !!group.unsorted?.length && onSort && (
+            {!renaming && sortPill && onSort && group.unsorted && (
               <Tip label="Go through them one at a time: keep, tag, move or bin each">
                 <button
                   type="button"

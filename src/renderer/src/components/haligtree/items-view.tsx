@@ -1026,7 +1026,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           <NoteList groups={entries} density={density} table="captures" selected={sidebar ? sidebar.lit : spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={sidebar ? undefined : setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
-            folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
+            folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, sortInMenu: !!sidebar, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
               // Already in your own order, under headings: a row moves among the rows under its own.
               ...(view.sort === 'manual' && heads ? { hint: { name: 'grouped-drag', said: 'Drag a row to move it among the rows under its heading. Hold it on another row to make a group.' } } : {}) } : undefined} />
           </div>

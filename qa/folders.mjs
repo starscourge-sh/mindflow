@@ -1720,6 +1720,11 @@ try {
       const inside = await block.first().evaluate((one) => [...one.parentElement.querySelectorAll('[data-row][data-id]')].map((row) => row.getAttribute('data-id'))).catch(() => [])
       check('holding its gems', lines?.members?.length > 0 && lines.members.every((id) => inside.includes(id)), JSON.stringify({ members: lines?.members?.length, inside: inside.length }))
       await shot('gems-your-groups')
+      // The sidebar's own copy of the list (its look lists the page's notes) draws its groups' heads whole: "Sort these"
+      // stays in a group's menu there, where its pill, made for the page's width, lay over the group's name in the
+      // page's colours on the sidebar's dark ground (19 Dec frames: beige pills over the sidebar's heads).
+      const sidePills = await h.evaluate(() => ({ lists: document.querySelectorAll('aside [data-side-list]').length, pills: document.querySelectorAll('aside [data-sort-these]').length, page: document.querySelectorAll('[data-page="nuggets"] [data-sort-these]').length }))
+      check('the sidebar\'s list draws no “Sort these” pill over its groups\' names', sidePills.pills === 0, JSON.stringify(sidePills))
       // Back to Kind for the rest of the walk, the way it was picked.
       await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
