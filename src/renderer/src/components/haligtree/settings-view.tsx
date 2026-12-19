@@ -3051,6 +3051,15 @@ function SessionSounds({ chosen, pick }: { chosen: TickSound; pick: (sound: Tick
 
 /** Under "Free up space": a way that has nothing to win back says so in words, at a button's height so nothing under it moves. */
 const NOTHING_TO_DO = 'inline-flex h-6 items-center text-control text-muted-foreground'
+/** A way under "Free up space" that could not be measured says why (whyFailed), with “Try again”, never that there is nothing to win back. */
+function NotMeasured({ what, why, again }: { what: string; why: string; again: () => void }): React.JSX.Element {
+  return (
+    <span className="flex items-center gap-2">
+      <span className={NOTHING_TO_DO}>{what} could not be measured: {why}</span>
+      <Button variant="ghost" size="sm" onClick={again}>Try again</Button>
+    </span>
+  )
+}
 
 /**
  * Under "Free up space": the room the pictures kept with pages read in the reader take, and clearing them. Each
@@ -3061,7 +3070,8 @@ function SavedPagePictures(): React.JSX.Element {
   // Unknown until read (undefined): “Measuring…”, never “No saved pages’ pictures” before it is known.
   const [room, setRoom] = useState<{ pages: number; pictures: number; bytes: number } | null | undefined>(undefined)
   const [clearing, setClearing] = useState(false)
-  const read = (): void => void call<{ pages: number; pictures: number; bytes: number }>('web:pictures').then(setRoom, () => setRoom(null))
+  const [failed, setFailed] = useState<string | null>(null)
+  const read = (): void => (setFailed(null), void call<{ pages: number; pictures: number; bytes: number }>('web:pictures').then(setRoom, (error: unknown) => (setRoom(undefined), setFailed(whyFailed(error, true)))))
   useEffect(read, [])
   const mb = (bytes: number): string => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
   const clear = async (): Promise<void> => {
@@ -3073,6 +3083,7 @@ function SavedPagePictures(): React.JSX.Element {
     chime('away')
     toast(done.pictures ? `${plural(done.pictures, 'picture')} moved to the Bin, ${mb(done.bytes)} freed. Each page brings its pictures back when read again online` : 'Cleared from the pages. The pictures are still used by your notes, so they stay')
   }
+  if (failed && !clearing) return <NotMeasured what="Saved pages’ pictures" why={failed} again={read} />
   // Nothing to clear is a fact, said as words at the button's height, never a greyed button that reads as one turned off.
   if (room !== undefined && !room?.pictures && !clearing) return <span className={NOTHING_TO_DO}>No saved pages’ pictures</span>
   return (
@@ -3096,7 +3107,8 @@ function CoverPagesSwitch(): React.JSX.Element {
 function SmallerPictures(): React.JSX.Element {
   const [room, setRoom] = useState<{ count: number; bytes: number; saves: number; undo: boolean } | null>(null)
   const [working, setWorking] = useState<'measuring' | 'turning' | 'undoing' | null>('measuring')
-  const read = (): void => void haligtree.smallerMeasure().then(setRoom, () => setRoom(null)).finally(() => setWorking(null))
+  const [failed, setFailed] = useState<string | null>(null)
+  const read = (): void => (setFailed(null), void haligtree.smallerMeasure().then(setRoom, (error: unknown) => (setRoom(null), setFailed(whyFailed(error, true)))).finally(() => setWorking(null)))
   useEffect(read, [])
   const mb = (bytes: number): string => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${Math.round(bytes / 1e6).toLocaleString()} MB`)
   const undo = async (): Promise<void> => {
@@ -3118,7 +3130,7 @@ function SmallerPictures(): React.JSX.Element {
   }
   return (
     <span className="flex gap-2">
-      {!working && !room?.count ? <span className={NOTHING_TO_DO}>Pictures already small</span> : (
+      {!working && failed ? <NotMeasured what="Your pictures" why={failed} again={() => (setWorking('measuring'), read())} /> : !working && !room?.count ? <span className={NOTHING_TO_DO}>Pictures already small</span> : (
         <Button variant="outline" size="sm" data-smaller-pictures disabled={!room?.count || !!working} onClick={() => void run()}>
           {working === 'turning' ? 'Making smaller…' : working === 'measuring' ? 'Measuring…' : room?.count ? `Make pictures smaller, saves about ${mb(room.saves)}` : 'Pictures already small'}
         </Button>

@@ -7,7 +7,7 @@ import { atomically, changed, database } from './captures'
 import { backUpWatched, backupDir, backupStatus } from './backup'
 import { assetsDir, lookAhead } from './pictures'
 import { inPage, smaller } from './webp'
-import { repointRows, swapper, type Turned } from './repoint-names'
+import { giveBack, giveBackRows, repointRows, sharedIn, sharedOf, swapper, type Place, type Turned } from './repoint-names'
 
 /**
  * “Make pictures smaller” (Settings, item 313): the book's PNGs (pictures pasted before new ones were kept as WebP)
@@ -24,6 +24,14 @@ import { repointRows, swapper, type Turned } from './repoint-names'
 const PNG = /^([a-f0-9]{64})\.png$/
 /** Where the run writes what it turned into what, for its Undo. */
 const ledger = (): string => join(backupDir(), 'smaller-pictures.json')
+/** The ledger: what was turned into what, and where two PNGs became one WebP, which PNG each place held (repoint-names.ts). */
+type Ledger = { turned: Turned; places: Place[] }
+const readLedger = async (): Promise<{ text: string | null; ledger: Ledger }> => {
+  const text = await readFile(ledger(), 'utf8').catch(() => null)
+  const kept = JSON.parse(text ?? '{}') as Partial<Ledger> | Turned
+  // Written by an earlier build: only what was turned, as a plain map.
+  return { text, ledger: 'turned' in kept && typeof kept.turned === 'object' ? { turned: kept.turned as Turned, places: (kept.places as Place[]) ?? [] } : { turned: kept as Turned, places: [] } }
+}
 
 const pngs = async (): Promise<{ name: string; size: number }[]> => {
   const names = (await readdir(assetsDir()).catch(() => [] as string[])).filter((name) => PNG.test(name))
@@ -56,21 +64,30 @@ async function measure(): Promise<{ count: number; bytes: number; saves: number;
 }
 
 /** Every mention of a name in `turned`'s keys written as its value in the database, in one write that lands or rolls back whole. */
-const repoint = (turned: Turned): number => atomically(() => repointRows(database(), turned))
+const repoint = (turned: Turned): Place[] => atomically(() => repointRows(database(), turned)).places
 
-/** The same in the book's own .json files, once the database has them. */
-async function repointFiles(turned: Turned): Promise<void> {
+/**
+ * The same in the book's own .json files, once the database has them; on an Undo (`undoing`), each file kept in the
+ * ledger's places first gets its own PNGs back. Returns the files' places where two PNGs became one WebP.
+ */
+async function repointFiles(turned: Turned, undoing?: { ledger: Ledger; back: Set<string> }): Promise<Place[]> {
   const swap = swapper(turned)
+  const shared = sharedOf(turned)
+  const places: Place[] = []
   const book = join(assetsDir(), '..')
   for (const file of (await readdir(book).catch(() => [] as string[])).filter((name) => name.endsWith('.json'))) {
     const text = await readFile(join(book, file), 'utf8').catch(() => null)
     if (!text) continue
-    const next = swap(text)
+    const kept = undoing?.ledger.places.find((place) => 'file' in place && place.file === file)
+    const next = swap((kept && giveBack(text, kept.names, undoing!.ledger.turned, undoing!.back)) ?? text)
     if (next === text) continue
+    const was = sharedIn(text, turned, shared)
+    if (was.length) places.push({ file, names: was })
     const temporary = join(book, `${file}.${randomUUID()}.part`)
     await writeFile(temporary, next)
     await rename(temporary, join(book, file))
   }
+  return places
 }
 
 /** Every PNG turned to WebP, after a fresh backup. The PNG is removed only once its copy is in the backup. */
@@ -101,11 +118,12 @@ async function run(): Promise<{ turned: number; before: number; after: number } 
     }
   })
   // What was turned is written down before any link changes, so an Undo always knows the way back.
-  const had = await readFile(ledger(), 'utf8').catch(() => null)
-  const earlier: Turned = JSON.parse(had ?? '{}')
-  await writeFile(ledger(), JSON.stringify({ ...earlier, ...turned }))
+  const { text: had, ledger: earlier } = await readLedger()
+  const write = (places: Place[]): Promise<void> => writeFile(ledger(), JSON.stringify({ turned: { ...earlier.turned, ...turned }, places: [...earlier.places, ...places] } satisfies Ledger))
+  await write([])
+  let places: Place[]
   try {
-    repoint(turned)
+    places = repoint(turned)
   } catch (error) {
     // Rolled back whole, so no note points at a WebP: they go, and the ledger is as it was, so
     // “Put them back” is never offered for pictures that were not changed.
@@ -113,7 +131,8 @@ async function run(): Promise<{ turned: number; before: number; after: number } 
     await (had === null ? rm(ledger(), { force: true }) : writeFile(ledger(), had))
     throw error
   }
-  await repointFiles(turned)
+  places.push(...(await repointFiles(turned)))
+  if (places.length) await write(places)
   for (const name of Object.keys(turned)) await rm(join(assetsDir(), name), { force: true })
   changed()
   return { turned: Object.keys(turned).length, before, after }
@@ -121,22 +140,25 @@ async function run(): Promise<{ turned: number; before: number; after: number } 
 
 /** Every picture the run turned back as it was: the PNG copied in from the backup, every mention pointed back at it. */
 async function undo(): Promise<{ restored: number } | { error: string }> {
-  const turned: Turned = JSON.parse(await readFile(ledger(), 'utf8').catch(() => '{}'))
-  const kept = join(backupDir(), 'assets')
+  const { ledger: kept } = await readLedger()
+  const { turned } = kept
+  const from = join(backupDir(), 'assets')
+  // Each WebP back to a PNG that came back; where two PNGs became one WebP, the places kept give each its own first.
   const back: Turned = {}
+  const came = new Set<string>()
   for (const [png, webp] of Object.entries(turned)) {
-    const ok = await copyFile(join(kept, png), join(assetsDir(), png)).then(() => true, () => false)
-    if (ok) back[webp] = png
+    const ok = await copyFile(join(from, png), join(assetsDir(), png)).then(() => true, () => false)
+    if (ok) (came.add(png), (back[webp] ??= png))
   }
-  if (Object.keys(turned).length && !Object.keys(back).length) return { error: `The backup's pictures could not be read at ${kept}, so nothing was changed.` }
-  repoint(back)
-  await repointFiles(back)
+  if (Object.keys(turned).length && !Object.keys(back).length) return { error: `The backup's pictures could not be read at ${from}, so nothing was changed.` }
+  atomically(() => (giveBackRows(database(), kept.places, turned, came), repointRows(database(), back)))
+  await repointFiles(back, { ledger: kept, back: came })
   for (const webp of Object.keys(back)) await rm(join(assetsDir(), webp), { force: true })
   const left = Object.fromEntries(Object.entries(turned).filter(([, webp]) => !back[webp]))
-  if (Object.keys(left).length) await writeFile(ledger(), JSON.stringify(left))
+  if (Object.keys(left).length) await writeFile(ledger(), JSON.stringify({ turned: left, places: [] } satisfies Ledger))
   else await rm(ledger(), { force: true })
   changed()
-  return { restored: Object.keys(back).length }
+  return { restored: came.size }
 }
 
 export function registerSmallerPictures(): void {
