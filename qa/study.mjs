@@ -220,9 +220,6 @@ try {
   check('“Back in Review” puts it in Review again', (await v('item', lagrange)).suspended === 0)
   await v('item:save', lagrange, { suspended: true })
 
-  // A card known and not due, so the book has cards in Review besides the paused one: its ending is the day's, not the
-  // first-time example shown to a book with none.
-  await gem('Iron oxide dust makes Mars red. #astro', 'Why is Mars red?', [3])
   // Review's ending, and a card comes due while it shows (a missed card back after its minutes, brought sooner here):
   // the page takes it up, as the sidebar and Home count it, never "Done for today" over a card that is due.
   await go('home')
