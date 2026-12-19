@@ -20,6 +20,7 @@ import { headingsIn } from '@/components/toc/headings'
 import { linesIn } from '../../../main/blocks'
 import type { JSONContent } from '@tiptap/core'
 import { haligtree, keptType, shownName } from '@/lib/haligtree'
+import { REMEMBER_HINT } from '@/lib/one-or-many'
 import { UNATTRIBUTED, sources } from '@/lib/sources'
 import { TagIcon } from '@/components/haligtree/tag-icon'
 import type { SaveResult } from '../../../main/captures'
@@ -77,10 +78,12 @@ export const EXITS = [
   // Their colours mean the same everywhere: kept, done, let go. `keycap`: the key as a menu shows it.
   // Remembering and keeping are two actions (kept things, 19 Dec): P marks the note, which stays where it is, in the
   // Inbox until it is kept; it is the same mark on any note anywhere ("Remember this", "Stop remembering").
-  { key: 'p', keycap: 'P', status: 'promoted', label: 'Remember this', done: 'Marked to remember: it stays here until you keep it', tint: 'purple', what: 'Marked to remember: it can come back to you, and stays where it is until you keep it' },
-  // A fleeting note made a permanent one, as a Zettelkasten keeper says it (the owner, 19 Dec: "'keep as permanent
-  // note', and 'keep in folder'?", of a "Write it out" that "feels nebulous"). ↵ opens the row, as everywhere.
-  { key: 'w', keycap: 'W', status: 'writing', label: 'Keep as a permanent note', done: 'Kept as a permanent note, in Writing', tint: 'brown', what: 'Kept as a permanent note: it moves to Writing, out of the Inbox. Links to it still open it' },
+  // Kept notes only: an Inbox note is kept first (the owner, 19 Dec: "why would i have the option to keep an inbox item i
+  // may delete, as a gem?"), so P on one in the Inbox says so (`exit`).
+  { key: 'p', keycap: 'P', status: 'promoted', label: 'Remember', done: 'Marked to remember: it shows on Gems', tint: 'purple', what: 'Marked to remember: it shows on Gems and can come back to you, and stays where it is' },
+  // Out of the Inbox into Writing, kept for good (the owner, 19 Dec, of the menus' mockup: "i liked it", “Move to
+  // Writing” and “Move to folder in Writing…”). ↵ opens the row, as everywhere.
+  { key: 'w', keycap: 'W', status: 'writing', label: 'Move to Writing', done: 'Moved to Writing', tint: 'brown', what: 'Moved to Writing: kept for good, at Writing’s top, out of the Inbox. Links to it still open it' },
   // No key and offered nowhere in the Inbox, which either keeps a note or lets it go to the Bin (the owner, 19 Dec: "if
   // something does not make it past inbox ... its being discarded"). Notes done with before then stay as they are.
   { key: '', keycap: '', status: 'resolved', label: 'Done with it', done: 'Done with', tint: 'green', what: 'Done with it: out of the Inbox, still there with “Show dealt with too”' },
@@ -96,6 +99,11 @@ export const EXITS = [
 export async function exit(id: string, status: string, onUndo?: () => void): Promise<boolean> {
   const one = EXITS.find((e) => e.status === status)
   if (status === 'writing') return toWriting([id], null, onUndo)
+  // P on a note still in the Inbox: kept first, then remembered. One marked before this rule keeps its way to unmark.
+  if (status === 'promoted') {
+    const now = await window.api.captures.get(id)
+    if (now?.status === 'open' && !now.rememberedAt) return (refuse(KEEP_FIRST), false)
+  }
   // Remembered, it stays where it is: nothing flies or folds away, the place it is remembered in nods.
   const result = status === 'promoted' ? await remembering(() => takeExit(id, status)) : status === 'discarded' ? await flying(id, 'away', () => takeExit(id, status)) : await folded([id], status, () => takeExit(id, status), (done) => (done === 'not-open' || (done as SaveResult | null)?.refused ? [id] : []))
   if (result === 'cancelled' || !one) return false
@@ -167,8 +175,7 @@ export async function toWriting(ids: string[], folder?: string | null, onUndo?: 
   const where = made[0].folder ? quoted(made[0].folder, 40) : 'Writing'
   // From the Inbox, a fleeting note made a permanent one; already kept, it only moved (out of a folder, to Writing's top).
   const kept = made.every((one) => one.status === 'filed')
-  toast(kept ? (made.length === 1 ? `Moved to ${where}` : `Moved ${num(made.length)} to ${where}`)
-    : made.length === 1 ? `Kept as a permanent note, in ${where}` : `Kept ${num(made.length)} as permanent notes, in ${where}`,
+  toast(made.length === 1 ? `Moved to ${where}${kept ? '' : ', out of the Inbox'}` : `Moved ${num(made.length)} to ${where}${kept ? '' : ', out of the Inbox'}`,
     () => void (expectBack(ids), haligtree.undoWriting(made)).then(() => onUndo?.()), 'success',
     made.length === 1 ? { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', made[0].capture) } : undefined)
   return true
@@ -200,12 +207,17 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
     return true
   }
   if (status !== 'promoted') return false
+  // Only kept notes are remembered: those still in the Inbox are left as they are, and said.
+  const rows = await Promise.all(ids.map((id) => window.api.captures.get(id)))
+  const inInbox = ids.filter((_, at) => rows[at]?.status === 'open' && !rows[at]?.rememberedAt)
+  if (inInbox.length === ids.length) return (refuse(KEEP_FIRST), false)
+  const kept = ids.filter((id) => !inInbox.includes(id))
   // A gem each. One that must be asked something first (who said a quote, what a word means) is left where it is and
   // counted: a run of questions, one after another, is not what one key on fifty asked for.
   const made: { id: string; gem: string }[] = []
   let asks = 0
   await remembering(async () => {
-    for (const id of ids) {
+    for (const id of kept) {
       let result: unknown = await haligtree.promote(id)
       // A line of your own beside it is never forced: kept without, as "Keep it without" does for one.
       if (result === 'needs-words') result = await haligtree.promote(id, '', true)
@@ -213,14 +225,17 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
       else if (typeof result === 'string' && result !== 'not-open' && result !== 'needs-words') made.push({ id, gem: result })
     }
   })
-  const gone = ids.length - made.length - asks
+  const gone = kept.length - made.length - asks
   if (!made.length && !asks) return none()
   const needs = asks ? `${plural(asks, 'needs', 'need')} a source or a meaning first: open ${asks === 1 ? 'it' : 'each'} and press P` : ''
   if (!made.length) return (refuse(`None marked. ${needs}`), false)
   chime('promote')
-  toast(`Marked ${num(made.length)} to remember: they stay here until you keep them${needs ? `. ${needs}` : ''}${stayed(gone)}`, () => void (expectBack(ids), Promise.all(made.map((one) => unpromote(one.id, one.gem)))).then(() => onUndo?.()), 'success')
+  toast(`Marked ${num(made.length)} to remember: they show on Gems${needs ? `. ${needs}` : ''}${stayed(gone)}${inInbox.length ? `. ${plural(inInbox.length, 'note still in the Inbox was', 'notes still in the Inbox were')} left as ${inInbox.length === 1 ? 'it was' : 'they were'}: move them to Writing first` : ''}`, () => void (expectBack(ids), Promise.all(made.map((one) => unpromote(one.id, one.gem)))).then(() => onUndo?.()), 'success')
   return true
 }
+
+/** Said when P is pressed on a note still in the Inbox: remembering is for kept notes. */
+export const KEEP_FIRST = 'Move it to Writing first (W): a note is remembered once it is kept'
 
 /** Said when an exit is asked of a capture that already took one. */
 export const NOT_OPEN = 'That capture was already dealt with. Put it back in the Inbox first'
@@ -288,8 +303,8 @@ export async function forget(id: string, onUndo?: () => void): Promise<boolean> 
 
 /** “Remember this” or “Stop remembering”, by whether the note is marked: the one line every note's menu shows. */
 export const rememberLine = (id: string, marked: boolean): { id: string; label: string; hint: string; keys: string; tint: string; run: () => void } => marked
-  ? { id: 'forget', label: 'Stop remembering', hint: 'It stays where it is, as a note', keys: 'P', tint: 'purple', run: () => void forget(id) }
-  : { id: 'promoted', label: 'Remember this', hint: 'It can come back to you; it stays where it is', keys: 'P', tint: 'purple', run: () => void exit(id, 'promoted') }
+  ? { id: 'forget', label: 'Stop remembering', hint: 'Off Gems; it stays where it is, as a note', keys: 'P', tint: 'purple', run: () => void forget(id) }
+  : { id: 'promoted', label: 'Remember', hint: REMEMBER_HINT, keys: 'P', tint: 'purple', run: () => void exit(id, 'promoted') }
 
 /** Take one. Remembering marks the note and moves it nowhere; the others say where it is now. */
 export async function takeExit(id: string, status: string): Promise<unknown> {

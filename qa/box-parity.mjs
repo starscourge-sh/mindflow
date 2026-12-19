@@ -100,16 +100,17 @@ try {
   const undone = await sentNow()
   check('Undo there puts the note back in the Inbox and leaves the task', JSON.stringify(undone.map((one) => one.status)) === '["open"]' && (await openNamed('test 3')) === 1, JSON.stringify(undone))
 
-  // 2. The main window's own way, on that note: "Make it a task", the same words, one sound.
+  // 2. The main window's own way, on that note: its “⋯” › “Kind” › “Task” (Task is a kind, the owner's menus, 19 Dec),
+  // the same words, one sound.
   const id = undone[0]?.id
   await send('capture', id)
   await h.waitForTimeout(1200)
-  if (!(await h.getByText('Make it a task', { exact: true }).count())) await h.getByText('Details', { exact: true }).first().click()
-  await h.waitForTimeout(500)
   await clear(h)
-  await h.getByText('Make it a task', { exact: true }).first().click()
+  await h.locator(`[data-open="${id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
+  await h.locator('[role=menu] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
+  await h.locator('[role=menu] [data-menu-line="Task"]').last().click({ timeout: 4000 }).catch(() => {})
   const main = { said: await shown(JOINED), box: [], home: (await page.waitForTimeout(600), await cues(h)) }
-  console.log(`(the main window's "Make it a task": ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
+  console.log(`(the main window's “Kind” › “Task”: ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
   check('the main window’s own way says the same words', main.said)
   check('with one sound of its own', one(main, 'nope'), JSON.stringify(main.home))
   await h.keyboard.press('Escape')
@@ -389,13 +390,13 @@ try {
     }
     await openFerns()
     // A lock is for a kept note: in the Inbox it is not settled yet and has none to offer (the owner, 19 Dec: "why am i
-    // locking an inbox item? it has to go somewhere first"). Kept as a permanent note from ⌘K, as a person on keys keeps it, then
+    // locking an inbox item? it has to go somewhere first"). Moved to Writing from ⌘K, as a person on keys keeps it, then
     // opened again where it lives now.
     await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
-    await h.keyboard.type('Keep as a permanent note', { delay: 25 }); await h.waitForTimeout(900)
-    await h.locator('div[aria-label="Search"] button', { hasText: 'Keep as a permanent note' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1500)
+    await h.keyboard.type('Move to Writing', { delay: 25 }); await h.waitForTimeout(900)
+    await h.locator('div[aria-label="Search"] button', { hasText: 'Move to Writing' }).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1500)
     const written = (await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.status
-    check('main window: “Keep as a permanent note” from ⌘K keeps the note from quick capture in Writing', written === 'filed', String(written))
+    check('main window: “Move to Writing” from ⌘K keeps the note from quick capture in Writing', written === 'filed', String(written))
     await openFerns()
     // The front pane's when the window is split; with one pane there is no front one (panes.tsx marks it only in a
     // split), and the note was looked for nowhere: no ⋯ was pressed and the lock read as not offered (r17).
@@ -410,7 +411,7 @@ try {
       return copy.textContent.trim()
     }, NOTE)
     const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
-    // Its ⋯, “Lock this note” in its “Mark it” group, kept in Writing now.
+    // Its ⋯, “Lock this note” in its “This note” group, kept in Writing now.
     await h.locator(`${NOTE} [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(600)
     const lockLine = h.locator('[role="menuitem"][data-menu-line="Lock this note"]').first()
     const offered = await lockLine.isVisible().catch(() => false)

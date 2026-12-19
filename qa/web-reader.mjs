@@ -331,9 +331,7 @@ try {
   check('the address typed in quick capture is the link\'s “Address” property, and its words are left empty for the reader\'s own',
     facts.url === `${SITE}/third` && !/"text"/.test(JSON.stringify(stored?.body ?? null)), JSON.stringify({ url: facts.url, body: stored?.body }))
   await kept.click({ button: 'right' }); await wait(400)
-  await h.getByRole('menuitem', { name: /^Keep as a permanent note/ }).first().hover(); await wait(500)
-  const toTop = h.getByRole('menuitem', { name: /^Writing/ })
-  await ((await toTop.count()) ? toTop.first() : h.getByRole('menuitem', { name: /^Keep as a permanent note/ }).first()).click()
+  await h.getByRole('menuitem', { name: /^Move to Writing/ }).first().click()
   await wait(1200)
   await c.go('articles')
   const toRead = h.locator('[data-page="articles"] [data-filter-chips] button', { hasText: /^To read/ }).first()

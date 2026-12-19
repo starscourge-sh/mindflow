@@ -692,7 +692,7 @@ try {
       check('⌘K no longer offers "Decide what to keep": it lives in the Inbox\'s “Go through…”', offered.length === 0, offered.join(' | '))
     }
     // A place's name typed in ⌘K, with an Inbox note open, is that place first: never one of the note's own lines whose
-    // hint names it (19 Dec: “A clue to a question…”, its hint ending “out of the Inbox”, took Enter here).
+    // hint names it (19 Dec: the clue line, “A clue to a question…” then, its hint ending “out of the Inbox”, took Enter here).
     {
       const open = await h.locator('[data-open]:not([data-open=""])').count()
       await h.keyboard.press('Meta+k'); await wait(600)
@@ -973,7 +973,7 @@ try {
     // Picked from the menu, then the question by its words in the picker, Enter.
     const clueFrom = async (row) => {
       await row.click({ button: 'right' }); await wait(500)
-      const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^A clue to a question/ }).first()
+      const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Add to a question as a clue/ }).first()
       if (!(await line.count())) { const menu = await h.locator('[role="menu"]').last().innerText().catch(() => ''); await h.keyboard.press('Escape'); return menu.replace(/\s+/g, ' ').slice(0, 200) }
       await line.click(); await wait(600)
       const picker = h.locator('[role="dialog"][aria-label="Add to a question"]').first()
@@ -1244,7 +1244,7 @@ try {
     check('archive walk: before, ⌘K finds the note by its words', (await viaSearch(things[0])) > 0)
     check(`archive walk: before, the sidebar's fold of “${folder.name}” holds the page`, await sideFold())
 
-    // Archived, each from its own list. The note first leaves the Inbox as a permanent note: an Inbox note is kept or
+    // Archived, each from its own list. The note first leaves the Inbox, moved to Writing: an Inbox note is kept or
     // goes to the Bin, never archived unread (the owner, 19 Dec: "do i want to be archiving from the inbox. isnt that for
     // items that have lived their purpose under writing"), so its menu there offers no “Archive”.
     await keys('g', 'i')
@@ -1252,8 +1252,8 @@ try {
       const row = h.locator(`[data-page="inbox"] [data-id="${things[0].id}"]`).first()
       await row.click({ button: 'right' }); await wait(500)
       const lines = (await h.locator('[role="menu"]').last().innerText().catch(() => '')).split('\n').map((one) => one.trim())
-      check('archive walk: the note\'s right-click in the Inbox offers “Keep as a permanent note” and no “Archive”', lines.some((one) => /^Keep as a permanent note/.test(one)) && !lines.some((one) => /^Archive/.test(one)), lines.join(' / ').slice(0, 240))
-      const keep = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Keep as a permanent note/ }).first()
+      check('archive walk: the note\'s right-click in the Inbox offers “Move to Writing” and no “Archive”', lines.some((one) => /^Move to Writing$/.test(one)) && !lines.some((one) => /^Archive/.test(one)), lines.join(' / ').slice(0, 240))
+      const keep = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Move to Writing/ }).first()
       if (await keep.count()) await keep.click(); else await h.keyboard.press('Escape')
       await wait(1200)
     }
@@ -1432,7 +1432,8 @@ try {
       const row = h.locator(`[data-page="${where}"] [data-id]`).first()
       const id = await row.getAttribute('data-id')
       await row.click({ button: 'right' }); await wait(500)
-      const to = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Keep in folder/ }).first()
+      // An Inbox note's “Move to folder in Writing…”, a kept one's “Move to…”: the one picker either way.
+      const to = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^(Move to folder in Writing…|Move to…)/ }).first()
       if (!(await to.count())) { const menu = await h.locator('[role="menu"]').last().innerText().catch(() => ''); await h.keyboard.press('Escape'); return { id, moved: false, menu } }
       await to.click(); await wait(700)
       const target = h.locator(`[data-folder-picker] [data-folder-pick="${folder.id}"]`).first()
@@ -1492,7 +1493,7 @@ try {
       await h.mouse.up(); await wait(900)
       const notice = await h.locator('[data-toast]').last().innerText().catch(() => '')
       const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)
-      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Keep as a permanent note' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
+      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Move to Writing' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
     }
   })
 

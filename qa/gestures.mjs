@@ -828,13 +828,12 @@ try {
   await main('inbox')
   check('Moving to another page, the notice from the page before goes with it', !!queueSaid && !stale.length, `before: “${queueSaid}”; ${stale.join('; ') || 'gone'}`)
   const I = page('inbox')
-  // A power user opens a word from the Inbox and reads its page's “…” (the owner, 19 Dec: “Turn it into” was a junk
-  // drawer beside “Change kind…”, the group names lied, and “what if i want to convert to a question”; then "i want
-  // uniformity": a kind is a property, never a place it goes). Its groups say what is in them, in order: what it becomes
-  // and its kind in one island (“A question” among them), and “A clue to a question…” (the owner's yes, 19 Dec: a note
-  // that should have been a clue, connected afterwards). The key beside “Remember this” is the key that does it in the
-  // list, pressed there next: the word is marked to remember and stays in the Inbox until it is kept. Then the key beside
-  // “Keep as a permanent note”, W, on its row keeps it in Writing (↵ opens a row), and ⌘Z puts it back.
+  // A power user opens a word from the Inbox and reads its page's “…” (the owner's note menus, 19 Dec, "all good now"):
+  // an Inbox item is not settled, so it has only “What it is” (“Kind”, naming Term on its row) and “Where it goes”
+  // (“Move to Writing” with W, “Move to folder in Writing…”, “Add to a question as a clue…”), the Bin last; no Remember,
+  // Favorites, lock, Open in or Export ("why would i have the option to keep an inbox item i may delete, as a gem?").
+  // P on its row is refused and says to move it to Writing first; W, the key its “Move to Writing” shows, moves it to
+  // Writing (↵ opens a row), and ⌘Z puts it back.
   {
     // One on show in the list (grouped by kind, each kind shows a few), as a person would pick it.
     const onShow = (await readAt(h, I, '[data-row][data-id]')).rows
@@ -845,38 +844,35 @@ try {
     const more = await h.evaluate(() => ({
       groups: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
       lines: [...document.querySelectorAll('[role=menu] [data-menu-line]')].map((one) => one.dataset.menuLine),
-      rememberKey: document.querySelector('[role=menu] [data-menu-line="Remember this"] [data-slot$=shortcut]')?.textContent.trim() ?? ''
+      kindNow: document.querySelector('[role=menu] [data-menu-line="Kind"] [data-kind-now]')?.textContent.trim() ?? '',
+      writingKey: document.querySelector('[role=menu] [data-menu-line="Move to Writing"] [data-slot$=shortcut]')?.textContent.trim() ?? ''
     }))
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
-    const decided = more.groups.filter((one) => /^(Make it|Where it goes|Mark it)$/.test(one))
-    // Still in the Inbox, not settled: no “Mark it”, nothing meant for a kept note (the owner, 19 Dec: "inbox items should
-    // not get the options meant for permanent notes"), and a clue to a question it can become.
-    check('Inbox: a word\'s page “…” leads with “Make it” and “Where it goes”, then “Open and look”, with no “Mark it”, “Turn it into” or “Change kind…”, and offers “A question” and “A clue to a question…” but no Favorites, lock or Export',
-      !!word && JSON.stringify(decided) === JSON.stringify(['Make it', 'Where it goes']) && more.groups.indexOf('Where it goes') < more.groups.indexOf('Open and look')
-        && !more.lines.some((one) => /^(Turn it into|Change kind|Study it|Keep asking|Add to Favorites|Lock this note|Export|Date it|Open in)/.test(one)) && more.lines.includes('A question') && more.lines.includes('A clue to a question…'), JSON.stringify({ word: word?.label, ...more }))
-    // The key it shows, pressed on the word's row in the list: the same gem (a word without a meaning is asked for one).
+    const WHERE = ['Move to Writing', 'Move to folder in Writing…', 'Add to a question as a clue…']
+    check('Inbox: a word\'s page “…” has only “What it is” (Kind, naming Term) and “Where it goes” (Move to Writing, Move to folder in Writing…, Add to a question as a clue…), with no Remember, Favorites, lock, Open in, Export or “Make it”',
+      !!word && JSON.stringify(more.groups.filter((one) => /^(What it is|Where it goes|This note|Make it|Mark it|Study and questions|Open and look|Keep a copy)$/.test(one))) === JSON.stringify(['What it is', 'Where it goes']) && more.kindNow === 'Term'
+        && WHERE.every((one) => more.lines.includes(one)) && more.lines.indexOf('Kind') < more.lines.indexOf('Move to Writing')
+        && !more.lines.some((one) => /^(Remember|Stop remembering|Add to Favorites|Lock this note|Export|Date it|Open in|Make it|A clue to a question|Keep as a permanent note|Make study cards)/.test(one)), JSON.stringify({ word: word?.label, ...more }))
+    // P on the word's row in the list: refused, still in the Inbox, not remembered.
     await h.evaluate(() => document.activeElement?.blur?.())
-    await h.keyboard.press(more.rememberKey.toLowerCase() || 'p'); await h.waitForTimeout(900)
-    if (await h.locator('[role=dialog] input, [role=dialog] textarea').first().isVisible().catch(() => false)) {
-      await h.keyboard.type('A word kept to learn', { delay: 10 }); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
-    }
-    let marked = null
-    for (let tries = 0; tries < 10 && !marked?.rememberedAt; tries++) marked = await h.evaluate((id) => window.api.captures.get(id), word?.id), !marked?.rememberedAt && await h.waitForTimeout(300)
+    await h.keyboard.press('p'); await h.waitForTimeout(900)
+    const refused = await h.evaluate(() => /Move it to Writing first/.test(document.querySelector('[data-sonner-toaster]')?.textContent ?? ''))
+    const unmarked = await h.evaluate((id) => window.api.captures.get(id), word?.id)
     const stillListed = (await readAt(h, I, '[data-row][data-id]')).rows.includes(word?.id)
-    check('Inbox: the key beside “Remember this” is P, and P on its row marks it to remember, leaving it in the Inbox until it is kept',
-      more.rememberKey === 'P' && !!marked?.rememberedAt && marked?.status === 'open' && stillListed, JSON.stringify({ key: more.rememberKey, rememberedAt: marked?.rememberedAt, status: marked?.status, stillListed }))
-    // W on the same row, the key its “Keep as a permanent note” shows: out of the Inbox, into Writing, in no folder.
+    check('Inbox: P on its row is refused, saying to move it to Writing first; the word stays in the Inbox, not remembered',
+      refused && !unmarked?.rememberedAt && unmarked?.status === 'open' && stillListed, JSON.stringify({ refused, rememberedAt: unmarked?.rememberedAt, status: unmarked?.status, stillListed }))
+    // W on the same row, the key its “Move to Writing” shows: out of the Inbox, into Writing.
     await h.locator(`${I} [data-row][data-id="${word?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(500)
     await h.evaluate(() => document.activeElement?.blur?.())
-    await h.keyboard.press('w'); await h.waitForTimeout(1000)
+    await h.keyboard.press((more.writingKey || 'w').toLowerCase()); await h.waitForTimeout(1000)
     const kept = await h.evaluate((id) => window.api.captures.get(id), word?.id)
-    check('Inbox: W on its row keeps it in Writing, still remembered', kept?.status === 'filed' && !!kept?.rememberedAt, JSON.stringify({ status: kept?.status, rememberedAt: kept?.rememberedAt }))
-    // Back as it was, for the steps after: ⌘Z twice, the keeping and the mark.
-    await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+    check('Inbox: the key beside “Move to Writing” is W, and W on its row moves it to Writing', more.writingKey === 'W' && kept?.status === 'filed',
+      JSON.stringify({ key: more.writingKey, status: kept?.status }))
+    // Back as it was, for the steps after.
     await h.evaluate(() => document.activeElement?.blur?.()); await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
   }
   // An everyday user catches a page from the web in quick capture (a heading, words with a link) and a photo under it,
-  // then in the Inbox makes the note a question with “A question” under its “…”'s “Make it” (the owner, 19 Dec: "maintain
+  // then in the Inbox makes the note a question with “Question” under its “…”'s “Kind” (the owner, 19 Dec: "maintain
   // question content", then "i want uniformity"): only its kind changes. It stays in the Inbox, its words whole, and its
   // page as a question draws its heading, the picture and the link. ⌘Z makes it the note it was.
   {
@@ -897,9 +893,10 @@ try {
     check('Inbox: a page caught in quick capture with a photo is one note holding its heading, picture and link', !!note && whole(kept), kept.slice(0, 200))
     await h.locator(`${I} [data-row][data-id="${note?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(900)
     await h.locator(`[data-open="${note?.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {})
-    await h.locator('[role=menu] [data-menu-line="A question"]').first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1200)
+    await h.locator('[role=menu] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
+    await h.locator('[role=menu] [data-menu-line="Question"]').first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1200)
     const made = await h.evaluate((id) => window.api.captures.get(id), note?.id)
-    check('Inbox: “A question” changes only its kind: still in the Inbox, its words whole', made?.kind === 'question' && made?.status === 'open' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
+    check('Inbox: “Kind” › “Question” changes only its kind: still in the Inbox, its words whole', made?.kind === 'question' && made?.status === 'open' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
     await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).first().click({ timeout: 4000 }).catch(() => {})
     await h.locator('[data-question-head]').first().waitFor({ timeout: 8000 }).catch(() => {})
     await h.waitForFunction((id) => [...document.querySelectorAll(`[data-open="${id}"] .ProseMirror img`)].some((one) => one.complete && one.naturalWidth > 0), note?.id, { timeout: 8000 }).catch(() => {})
@@ -962,7 +959,7 @@ try {
       await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(200)
       const seen = await h.evaluate(() => ({
         islands: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
-        where: [...document.querySelectorAll('[role=menu] [data-menu-group="Where it goes"] [role=menuitem]')].map((one) => { const copy = one.cloneNode(true); copy.querySelectorAll('[data-slot$=shortcut]').forEach((key) => key.remove()); return copy.textContent.trim() }),
+        where: [...document.querySelectorAll('[role=menu] [data-menu-group="Where it goes"] [role=menuitem]')].map((one) => { const copy = one.cloneNode(true); copy.querySelectorAll('[data-slot$=shortcut], [data-menu-hint]').forEach((key) => key.remove()); return copy.textContent.trim() }),
         // A plain “Open” line: none, a click or ↵ opens the row (the owner, 19 Dec).
         open: [...document.querySelectorAll('[role=menu] [role=menuitem]')].filter((one) => /^Open(?! in| with| over| to)/.test(one.textContent.trim())).length,
         // Groups of one line, and where the Bin stands: the last line of the last group, never alone at the foot.
@@ -978,10 +975,10 @@ try {
     const both = await menuOn(two[1])
     // Each of one note's “Where it goes” lines, said for two (lib/one-or-many.ts, capture-list.tsx `MANY`); hiding it
     // until a day is for one note only.
-    const counted = { 'Keep as a permanent note': 'Keep 2 as permanent notes', 'Keep in folder…': 'Keep 2 in folder…', 'Move to a new book…': 'Move 2 to a new book…', 'Move to book': 'Move 2 to book', 'Move to the Bin': 'Move 2 to the Bin' }
+    const counted = { 'Move to Writing': 'Move 2 to Writing', 'Move to folder in Writing…': 'Move 2 to a folder in Writing…', 'Add to a question as a clue…': 'Add 2 to a question as clues…', 'Move to the Bin': 'Move 2 to the Bin' }
     const want = alone.where.filter((one) => !/^Hide until/.test(one)).map((one) => counted[one] ?? one)
     check('Inbox: two notes picked and right-clicked, the same islands and “Where it goes” lines as one note\'s, in the same order, with the count',
-      two.length === 2 && alone.where.length >= 4 && JSON.stringify(both.islands) === JSON.stringify(alone.islands) && JSON.stringify(both.where.filter((one) => want.includes(one))) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
+      two.length === 2 && alone.where.length >= 3 && JSON.stringify(both.islands) === JSON.stringify(alone.islands) && JSON.stringify(both.where.filter((one) => want.includes(one))) === JSON.stringify(want), JSON.stringify({ alone, both, want }))
     // The owner, 17 Dec: "One-row groups: … several picked notes' “Elsewhere” and “Share” … and the Bin alone at the foot
     // of every “⋯”". Neither menu has a group of one line, and each ends on the Bin as the last line of its last group, in red.
     check('Inbox: one note\'s and two notes\' menus have no group of one line, and the Bin is the last line of the last group, in red',
@@ -995,16 +992,16 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   // An everyday user right-clicks a plain note in the Inbox (the owner, 19 Dec, of a menu of about 31 lines: "why did you
-  // make this longer?", "add tag? any person coming from obsidian would already know how to do that", "lock this note?
-  // why am i locking an inbox item? it has to go somewhere first", "inbox items should not get the options meant for
-  // permanent notes"). It holds exactly what the note can become and where it goes, each line its name alone, and the
-  // whole menu stands in the window at its size (the owner's too, under +owner) with its first line on show. A note
-  // kept in Writing still offers what a kept note has: the lock and Favorites.
+  // make this longer?", "why am i locking an inbox item? it has to go somewhere first"; then the note menus, "all good
+  // now"). It holds exactly “What it is” (Kind, naming Note) and “Where it goes” (Move to Writing, Move to folder in
+  // Writing…, Add to a question as a clue…), each of those three with its hint under it, the Bin last, and the whole
+  // menu stands in the window at its size (the owner's too, under +owner) with its first line on show. A note kept in
+  // Writing offers what a kept note has, in its islands: the lock and Favorites, Remember, study cards, a copy.
   {
     const menuNow = (w) => w.evaluate(() => {
       const box = [...document.querySelectorAll('[role=menu]')].find((one) => one.checkVisibility())
       const rows = [...(box?.querySelectorAll('[role^=menuitem]') ?? [])]
-      const name = (one) => { const copy = one.cloneNode(true); copy.querySelectorAll('[data-slot$=shortcut], [data-menu-hint]').forEach((key) => key.remove()); return copy.textContent.trim() }
+      const name = (one) => { const copy = one.cloneNode(true); copy.querySelectorAll('[data-slot$=shortcut], [data-menu-hint], [data-menu-trail]').forEach((key) => key.remove()); return copy.textContent.trim() }
       const r = box?.getBoundingClientRect()
       const first = rows[0]?.getBoundingClientRect()
       const hit = first && document.elementFromPoint(first.x + first.width / 2, first.y + first.height / 2)
@@ -1012,6 +1009,8 @@ try {
         rows: rows.map(name),
         groups: [...(box?.querySelectorAll('[data-menu-group]') ?? [])].map((one) => one.dataset.menuGroup),
         grey: box?.querySelectorAll('[data-menu-hint]').length ?? -1,
+        hinted: [...(box?.querySelectorAll('[data-menu-hint]') ?? [])].map((one) => name(one.closest('[role^=menuitem]'))),
+        kindNow: box?.querySelector('[data-kind-now]')?.textContent.trim() ?? '',
         fits: !!r && r.top >= 0 && r.bottom <= window.innerHeight + 1 && box.scrollHeight <= box.clientHeight + 1 && !!hit && rows[0].contains(hit),
         size: r ? `${Math.round(r.height)} of ${window.innerHeight}px` : 'no menu'
       }
@@ -1025,12 +1024,14 @@ try {
     const inbox = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const BOOK = /^Move (\d+ )?to (a new book…|book|another book)/
-    const exact = ['Remember this', 'A task', 'A goal…', 'A clue to a question…', 'A quote', 'A term', 'A question', 'Keep as a permanent note', 'Keep in folder…', 'Hide until…', 'Move to the Bin']
-    const REMOVED = /^(Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select)/
-    check('Inbox: a plain note\'s right-click holds exactly “Make it” (Remember this, A task, A goal…, A clue to a question…, A quote, A term, A question) and “Where it goes” (Keep as a permanent note, Keep in folder…, Hide until…, another book), the Bin last, and none of a kept note\'s lines',
-      !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['Make it', 'Where it goes']) && !inbox.rows.some((one) => REMOVED.test(one)),
+    const WHERE = ['Move to Writing', 'Move to folder in Writing…', 'Add to a question as a clue…']
+    const exact = ['Kind', ...WHERE, 'Move to the Bin']
+    const REMOVED = /^(Remember|Add to Favorites|Add a tag|Make it private|Lock this note|Open in|Stick on the desktop|Duplicate|Copy its web links|Copy link|Export|Select|Hide until|A task|A goal|A quote)/
+    check('Inbox: a plain note\'s right-click holds exactly “What it is” (Kind, naming Note) and “Where it goes” (Move to Writing, Move to folder in Writing…, Add to a question as a clue…), the Bin last, and none of a kept note\'s lines',
+      !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['What it is', 'Where it goes']) && inbox.kindNow === 'Note' && !inbox.rows.some((one) => REMOVED.test(one)),
       JSON.stringify({ note: plainOne?.label?.slice(0, 40), ...inbox }))
-    check('Inbox: every line of its menu is its name alone (no grey second line), and the menu stands in the window with its first line on show, never opened scrolled', inbox.grey === 0 && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; grey ${inbox.grey}`)
+    check('Inbox: each “Where it goes” line has its hint under its name, Kind and the Bin none, and the menu stands in the window with its first line on show, never opened scrolled',
+      JSON.stringify(inbox.hinted) === JSON.stringify(WHERE) && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; hinted ${JSON.stringify(inbox.hinted)}`)
     // The same note in Writing's list: a kept note, so the lock and Favorites are there.
     await main('articles')
     const kept = h.locator(`${page('articles')} [data-row][data-id]`).first()
@@ -1038,8 +1039,13 @@ try {
     await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(400)
     const writing = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
-    check('Writing: a kept note\'s right-click still offers “Lock this note” and Favorites, each line its name alone',
-      writing.rows.includes('Lock this note') && writing.rows.some((one) => /^(Add to|Remove from) Favorites$/.test(one)) && writing.grey === 0, JSON.stringify(writing.rows))
+    const KEPT = ['This note', 'Where it goes', 'Study and questions', 'Open and look', 'Keep a copy']
+    check('Writing: a kept note\'s right-click has the islands This note, Where it goes, Study and questions, Open and look and Keep a copy in that order, with Kind, Remember, Favorites, “Lock this note” (its hint under it), “Move to…”, Archive and “Add to a question as a clue…”, and no “Make it”, task row or “A gem of each quoted passage”',
+      JSON.stringify(writing.groups.filter((one) => KEPT.includes(one) || /^(Make it|Mark it|Edit|Share)$/.test(one))) === JSON.stringify(KEPT)
+        && ['Kind', 'Lock this note', 'Move to…', 'Archive', 'Add to a question as a clue…'].every((one) => writing.rows.includes(one))
+        && writing.rows.some((one) => /^(Remember|Stop remembering)$/.test(one)) && writing.rows.some((one) => /^(Add to|Remove from) Favorites$/.test(one))
+        && writing.hinted.includes('Lock this note') && !writing.rows.some((one) => /^(Make it a task|A task|A gem of each|Keep in folder|Keep as a permanent note)/.test(one)),
+      JSON.stringify({ groups: writing.groups, rows: writing.rows, hinted: writing.hinted }))
     // The owner, 19 Dec, of an Inbox menu whose “Make it” began with “Open ↵”: "why would 'open' be under make it? ... the
     // most basic open (via enter) is too obvious to take up space". In both lists no line is plainly “Open” and no group
     // is headed “Open”; a kept note's other ways in (“Open in…”) are still there.
@@ -1069,7 +1075,11 @@ try {
       if (!was?.pinnedAt) await choose(/^Add to Favorites$/)
       if (!locked(was)) await choose(/^Lock this note$/)
       const marked = await now()
-      await choose(/^Back to the Inbox$/)
+      // “Back to the Inbox” is no line of a kept note's menu (the owner's menus, 19 Dec); ⌘K has it, with the note open.
+      await rowOf().click({ position: { x: 140, y: 10 } }).catch(() => {}); await h.waitForTimeout(800)
+      await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
+      await h.keyboard.type('Back to the Inbox', { delay: 15 }); await h.waitForTimeout(700)
+      await h.locator('div[aria-label="Search"] button', { hasText: 'Back to the Inbox' }).first().click({ timeout: 4000 }).catch(() => {})
       await h.waitForTimeout(600)
       const back = await now()
       const notice = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' | '))
@@ -1126,11 +1136,11 @@ try {
   await h.keyboard.press('Meta+a'); await h.waitForTimeout(400)
   await h.locator(`${I} [data-row][data-picked]`).first().click({ button: 'right', position: { x: 30, y: 10 } })
   await h.waitForTimeout(400)
-  // Every one kept as a permanent note: no "Done with" any more, an Inbox note is kept or goes to the Bin (the owner, 19
+  // Every one moved to Writing: no "Done with" any more, an Inbox note is kept or goes to the Bin (the owner, 19
   // Dec: "if something does not make it past inbox ... its being discarded").
-  await h.getByRole('menuitem', { name: /^Keep [\d,]+ as permanent notes/ }).first().click()
+  await h.getByRole('menuitem', { name: /^Move [\d,]+ to Writing/ }).first().click()
   await h.waitForFunction(() => !!document.querySelector('[data-inbox-zero]'), null, { timeout: 8000 }).catch(() => {})
-  check('Inbox emptied by keeping every one as a permanent note: “Inbox zero”', await h.evaluate(() => !!document.querySelector('[data-inbox-zero]') && /Everything you caught has a place/.test(document.body.innerText)))
+  check('Inbox emptied by moving every one to Writing: “Inbox zero”', await h.evaluate(() => !!document.querySelector('[data-inbox-zero]') && /Everything you caught has a place/.test(document.body.innerText)))
   // The day's “Inbox empty” moment may come up over it: put away first.
   await h.waitForTimeout(1200)
   if (await h.evaluate(() => !!document.querySelector('[data-celebration] > *'))) { await h.keyboard.press('Escape'); await h.waitForTimeout(600) }

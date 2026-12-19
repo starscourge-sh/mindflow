@@ -34,9 +34,9 @@ import { firstLineOf } from '@/extensions/tokens'
 import { OneAtATime } from './one-at-a-time'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES, CaptureKindPicker, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
-import { age, fieldOf } from '../capture-list'
+import { age, fieldOf, kindItem } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
-import { follow, noteLinkText, recallOffered } from '@/lib/capture-links'
+import { exitMany, follow, forget, noteLinkText, recallOffered, rememberLine } from '@/lib/capture-links'
 import { KEPT_NOTES, isNote, keptTable, keptType, splitTags, unloaded, unread, useLastAsked, useLive, haligtree, whenInLine, type ItemBase, type KeptNote, type KeptWhole, type Settings } from '@/lib/haligtree'
 import { exampleIdeas, exampleQuestions } from '@/lib/examples'
 /** After "Start fresh", every one put away: the ghost example still shows the page, and says where the person's went. */
@@ -75,15 +75,15 @@ import { NoteSize } from '@/components/count/note-size'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, kindLines, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, changeKind, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
 import { lockedIn } from '@/lib/page-look-keys'
-import { ISLANDS, actsOn, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
+import { NOTE_ISLANDS, REMEMBER_HINT, actsOn, noteIslands, pickLines, privateLine, splitAtRule, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing, NoteWaiting } from './note-coming'
-import { QuestionDetail, questionEntry, startQuestion } from './questions-view'
+import { QuestionDetail, addToQuestion, questionEntry, startQuestion } from './questions-view'
 import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
 import { dayjs, num, plural } from '../../../../main/dates'
@@ -693,7 +693,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
       if (typing()) return
-      // ⇧⌘M: "Keep in folder…" for the rows picked, or the one under the cursor.
+      // ⇧⌘M: "Move to…" for the rows picked, or the one under the cursor.
       if (event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') {
         const these = acted()
         if (!these.length) return
@@ -816,7 +816,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   }
 
   // Where the open page lives, said over it: its folder in Folders, or the list's own name, with the lines its row's
-  // menu has ("Keep in folder…", "Take out of …"), so the move, its notice and its Undo are the one way (lib/folders.ts).
+  // menu has ("Move to…", "Take out of …"), so the move, its notice and its Undo are the one way (lib/folders.ts).
   const placeOf = (one: KeptWhole): React.ReactNode => {
     // A card or a deck is kept in no folder.
     if (!isNote(one)) return null
@@ -830,11 +830,11 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     return (
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
-      <PlaceChip label={ownPage && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Keep in folder'}
+      <PlaceChip label={ownPage && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Move to…'}
         icon={ownPage && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${section.tint})` }} />}
         items={[
           folder && !ownPage && { heading: `Kept in ${folder.name}` },
-          { label: folder ? 'Move to another folder…' : 'Keep in folder…', run: () => askFolder([thing]) },
+          { label: 'Move to…', keys: '⇧⌘M', run: () => askFolder([thing]) },
           folder && { label: `Take out of ${folder.name}`, hint: question ? 'Stays in Questions' : 'Stays in Gems', run: () => void keepIn([thing], null) }
         ]} />
     )
@@ -945,10 +945,10 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
               </Tip>
               <MenuRows><FoldItem icon={ListPlus} label="Add to the queue" onSelect={() => void enqueue(chosen, false)} /><FoldItem icon={ListStart} label="Read them next" onSelect={() => void enqueue(chosen, true)} /></MenuRows>
               <Act icon={Group} label="Group" tip="Group them here" keys="⌘G" onSelect={() => group(chosen)}>Group</Act>
-              <Tip label="Keep them in a folder you pick or make  ⇧⌘M">
-                <Button variant="ghost" size="default" onClick={(event) => keepInFolder(event.currentTarget)}>Keep in folder…</Button>
+              <Tip label="Into a folder you find or pick, or Writing's top  ⇧⌘M">
+                <Button variant="ghost" size="default" onClick={(event) => keepInFolder(event.currentTarget)}>Move to…</Button>
               </Tip>
-              <MenuRows><FoldItem icon={FolderInput} label="Keep in folder…" keys="⇧⌘M" onSelect={() => keepInFolder(null)} /></MenuRows>
+              <MenuRows><FoldItem icon={FolderInput} label="Move to…" keys="⇧⌘M" onSelect={() => keepInFolder(null)} /></MenuRows>
               {gems && chosen.every((id) => { const one = byId.get(id); return !!one && listOfKept(one) === 'gem' }) && <Act variant="secondary" icon={FilePlus} label="Start a note in Writing" onSelect={() => startPage()}>Start a note</Act>}
               <Act icon={Trash2} label="Move to the Bin" tip={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back`} keys="⌫" onSelect={() => toBin(chosen)}>Move to the Bin</Act>
               {!allPicked && <Act group="select" icon={ListChecks} label="Select all" tip="Every note on show" keys="⌘A" onSelect={selectAll}>Select all</Act>}
@@ -1078,15 +1078,16 @@ const itemOpens = (item: KeptWhole | KeptNote): (MenuItem | { label: string; ite
   item.kind !== 'word' && queueMenu(item.id)
 ]
 
-/** What a gem or an article offers besides opening and pinning, for its note's dots, which group the lines by name. */
+/**
+ * What a gem or an article offers besides opening and pinning, for its note's dots, which group the lines by name into
+ * the islands its row's menu has (lib/one-or-many.ts `noteIslands`): its kind under “Kind ›” (Task among them), Archive,
+ * its ways in, its copies.
+ */
 const itemMenu = (item: KeptWhole | KeptNote): (MenuItem | { label: string; items: RowItem[] })[] => [
-  { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate(keptTable(item), item.id, !item.private) },
   ...itemOpens(item),
-  // What it becomes, as its row's “Make it” has it (gemMenu), so the page's group holds more than its kind.
-  ...taskLines(1, () => void makeTasks([{ id: item.id, title: item.title, private: !!item.private }])),
-  ...(isNote(item) && item.kind !== 'question' ? kindLines('captures', item.id, item.kind ?? 'note') : []),
+  ...(isNote(item) && item.kind !== 'question' ? [kindItem([{ id: item.id, kind: item.kind ?? 'note', title: item.title, private: item.private, status: item.status }]) as { label: string; items: RowItem[] }] : []),
   // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
-  item.archivedAt ? bringBackLine(keptTable(item), item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive(keptTable(item), [item.id], true) },
+  item.archivedAt ? bringBackLine(keptTable(item), item.id, item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive(keptTable(item), [item.id], true) },
   itemExport(item)
 ]
 
@@ -1097,6 +1098,7 @@ const itemMenu = (item: KeptWhole | KeptNote): (MenuItem | { label: string; item
  */
 const itemExport = (item: KeptWhole | KeptNote): { label: string; items: RowItem[] } => (
   { label: 'Export', items: [
+    copyLinkItem(item.id, item.title),
     { label: 'Copy title', run: () => copy(item.title) },
     'separator',
     cardItem({ ...item, body: () => haligtree.item(item.id).then((one) => one?.body), document: `item-${item.id}` }),
@@ -1126,33 +1128,31 @@ export const gemMenu = (picked: KeptNote | KeptNote[], { keep = [], turn = [], p
   // Several picked: done to all of them at once, then the picks let go.
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   const words = every((each) => each.kind === 'word')
+  const [placed, copies] = splitAtRule(keep)
+  const inbox = every((each) => each.status === 'open')
+  // A gem is a note marked to remember (kept things, 19 Dec): the same islands as any note's (capture-list.tsx
+  // `captureMenu`), its mark taken off with “Stop remembering”.
+  const marked = all.filter((each) => !!each.rememberedAt)
+  const islands = noteIslands<RowItem>(inbox ? 'inbox' : 'kept', n, {
+    kind: every((each) => each.kind !== 'question') && kindItem(all.map((each) => ({ id: each.id, kind: each.kind ?? 'note', title: each.title, private: each.private, status: each.status })), after),
+    remember: marked.length === n ? (one ? rememberLine(item.id, true) : { id: 'forget', label: `Stop remembering ${num(n)}`, keys: 'P', run: then(() => Promise.all(ids.map((id) => forget(id)))) })
+      : { id: 'promoted', label: one ? 'Remember' : `Remember ${num(n - marked.length)}`, hint: REMEMBER_HINT, keys: 'P', run: () => void exitMany(all.filter((each) => !each.rememberedAt).map((each) => each.id), 'promoted').then((went) => went && !one && after()) },
+    pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
+    lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) },
+    move: () => askFolder(things),
+    toWriting: () => void exitMany(ids, 'writing').then((went) => went && !one && after()),
+    archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) },
+    clue: every((each) => each.kind !== 'question') ? then(() => addToQuestion(ids, undefined, { kept: !inbox })) : undefined,
+    look: one ? itemOpens(item) : [!words && queueMenu(ids)],
+    copies: [...copies, !!page && every((each) => each.kind !== 'question') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page }, one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), things)]
+  })
   return [
     // No plain “Open”: a click or ↵ on its row opens it (the owner, 19 Dec: "the most basic open (via enter) is too
-    // obvious to take up space"). Its other ways in are under “Elsewhere”.
-    // Each island named for what is in it, as a capture's are (capture-list.tsx `captureMenu`; the owner, 19 Dec: "the
-    // group names lie"): what it becomes, its kind among them; where it goes; marks on it that move it nowhere.
-    { island: ISLANDS.make, rows: [
-      ...turn,
-      ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())).map(madeLine),
-      !!page && every((each) => each.kind !== 'question') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page },
-      ...(one && item.kind !== 'question' ? kindLines('captures', item.id, item.kind ?? 'note').map(({ hint: _, ...line }) => madeLine(line)) : [])
-    ] },
-    { island: ISLANDS.where, rows: [
-      ...whereLines(n, {
-        folder: () => askFolder(things),
-        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
-      }),
-      ...splitAtRule(keep)[0]
-    ] },
-    { island: ISLANDS.mark, rows: markLines(n, {
-      pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
-      private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
-      lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
-    }) },
-    // Where else it opens, as Tasks' menu names it.
-    { island: 'Elsewhere', rows: one ? itemOpens(item) : [!words && queueMenu(ids)] },
-    { island: ISLANDS.own, said: false, rows: splitAtRule(keep)[1] },
-    { island: ISLANDS.share, rows: [one && copyLinkItem(item.id, item.title), one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), things)] },
+    // obvious to take up space").
+    // Private after the lock; “Take out of …” after “Move to…”, as a note's row menu has them (capture-list.tsx).
+    ...islands.map((island) => (island.island === NOTE_ISLANDS.where ? { ...island, rows: inbox ? [...island.rows, ...placed] : [...island.rows.slice(0, 1), ...placed, ...island.rows.slice(1)] }
+      : island.island === NOTE_ISLANDS.note ? { ...island, rows: [...island.rows, privateLine(n, { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) })] }
+        : island.island === NOTE_ISLANDS.study ? { ...island, rows: [...turn, ...island.rows] } : island)),
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
     binItem(all.map((each) => ({ type: 'capture', id: each.id })), one ? undefined : after)
@@ -1358,7 +1358,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
             // Proofread when asked, on any page, in its “Writing tools” as a piece of Writing has it above: never a line of its own too.
             { label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info'), false) },
             // Where it lives: the one folder picker, beside this menu's button.
-            ...(isNote(item) ? [{ label: 'Keep in folder…', run: () => askFolder([{ type: 'capture', id: item.id }]) }] : []),
+            ...(isNote(item) ? [{ label: 'Move to…', keys: '⇧⌘M', run: () => askFolder([{ type: 'capture', id: item.id }]) }] : []),
             moveToBookItem([{ table: keptTable(item), id: item.id }], [{ type: keptType(item), id: item.id }]),
             ...itemMenu(item),
             // Housekeeping last, as on every card's menu.
@@ -1560,7 +1560,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
             {item.pinnedAt ? 'In Favorites' : 'Add to Favorites'}
           </Prop>
           <RemindMe table="captures" id={item.id} at={item.remindAt} />
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
             {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>
@@ -2510,7 +2510,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     if (kind || groupsOnly) return groupLines
     return [
       ...groupLines,
-      // The row's menu (gemMenu) has “Keep in folder…”, “Archive” and “Move to book”, for one or for several, said with
+      // The row's menu (gemMenu) has “Move to…”, “Archive” and “Move to book”, for one or for several, said with
       // the count: not again here (13 Dec, four picked pages offered each of them twice).
       ...placeLines(these.map(thingOf), folderOf, everyFolder, done)
     ]

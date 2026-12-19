@@ -803,13 +803,13 @@ async function partLists() {
     return [start < 0 && '“f” did not open Display with its View as row', seen.some((one) => one.lit !== Number(one.key) - 1) && `the lit view did not follow the key: ${JSON.stringify(seen)}`, shapes.size < 2 && `the rows kept one shape through every view: ${[...shapes]}`]
   })
 
-  await step('12. Gems: a gem’s right-click “Keep in folder…” with a new name makes a Gems folder; the gem shows only inside it, its count matching', async () => {
+  await step('12. Gems: a gem’s right-click “Move to…” with a new name makes a Gems folder; the gem shows only inside it, its count matching', async () => {
     await cmdk('Gems')
     await waitFor(() => onPage('nuggets'), 5000)
     const gemRow = h.locator('[data-page="nuggets"] button[data-row][data-id]').first()
     const gem = await gemRow.getAttribute('data-id', { timeout: 4000 })
     await gemRow.click({ button: 'right' }); await wait(400)
-    await h.getByRole('menuitem', { name: /Keep in folder/ }).first().click(); await wait(500)
+    await h.getByRole('menuitem', { name: /^Move to…/ }).first().click(); await wait(500)
     await type('Break gems folder'); await wait(300); await h.keyboard.press('Enter'); await wait(1000)
     const made = ((await v('folders')) ?? []).find((one) => one.name === 'Break gems folder')
     const inside = made && (await filed())[gem] === made.id

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderMinus, FolderPlus } from 'lucide-react'
+import { ChevronRight, FolderMinus, FolderPlus } from 'lucide-react'
+import { Quill } from '@/components/ui/icons'
+import { Branches } from './branches'
+import { cn } from '@/lib/cn'
+import { toWriting } from '@/lib/capture-links'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { FolderIcon } from './kept-groups'
 import { ProjectMark } from './side-folder-section'
@@ -8,25 +12,33 @@ import { importCardUp } from './import-done'
 import { chime } from '@/lib/sound'
 import { folders, keepIn, keepInNew, matchFolders, useFolders, type Folder, type Thing } from '@/lib/folders'
 import { asFolders, moveToNewProject, moveToProject, projects, sayProjectMove, useProjects, type Project } from '@/lib/projects'
-import { Pressed, news, refuse, toast, typing } from './ui'
+import { ISLAND, Pressed, news, refuse, toast, typing } from './ui'
 import { haligtree, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
 
 /**
- * "Keep in folder…": the one folder picker. Asked for tasks alone, it is "Move to project…": the same picker, its rows
- * the projects (tasks live in projects, never in folders: lib/projects.ts). Type to filter (every folder, with its path), ↵ keeps the things there;
- * the last row is always "New folder “<typed>”", which makes it and keeps them in it in one step. Drawn as the
- * merge picker is (merge-picker.tsx `MergePicker`), the app's own search field and rows. Mounted once in the main
- * window; anything asks for it with `askFolder` (lib/folders.ts).
+ * "Move to…" (and the Inbox's "Move to folder in Writing…"): the one folder picker. Before typing it offers, each in its
+ * own island, “Writing, at the top”, the folders “Used lately”, and “All folders” as a tree with lines and fold chevrons
+ * (the owner, 19 Dec: "at scale they will want to search", "i like the 'recents' bit"). Type to find any folder by its
+ * name or path, ↵ keeps the things there; the last row is always "New folder “<typed>”", which makes it and keeps them in
+ * it in one step. Asked for tasks alone, it is "Move to project…": the same picker, its rows the projects (tasks live in
+ * projects, never in folders: lib/projects.ts). Drawn as the merge picker is (merge-picker.tsx `MergePicker`), the app's
+ * own search field and rows. Mounted once in the main window; anything asks for it with `askFolder` (lib/folders.ts).
  */
 /** One row of the picker, as cmdk draws it: about seven show before the list scrolls. */
 const ROW = '1.875rem'
+/** How many folders “Used lately” names: the last ones something was kept in. */
+const RECENT = 3
+/** The most folders the tree draws before saying how many more a search finds. */
+const TREE_MAX = 150
 
 export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the move's notice: the Folders page. */ onFolders: () => void; /** "Show me" on the tasks' move into projects: Tasks. */ onProjects: () => void }): React.JSX.Element | null {
   // `moving`: a folder's own "Move to…": the same picker, each row a folder it may go into.
   const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project; merging?: Project } | null>(null)
   const things = asked?.things ?? null
   const [typed, setTyped] = useState('')
+  // Folders folded shut in the tree, by id, for this opening.
+  const [foldedIds, setFoldedIds] = useState<Set<string>>(() => new Set())
   // Tasks asked about that sit in a project: "No project" is offered first, to take them out (the owner, 30 Nov).
   const [inProject, setInProject] = useState(false)
   useEffect(() => {
@@ -45,6 +57,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
       if (!these.length && !moving && !movingProject && !merging) return
       chime('open')
       setTyped(name ?? '')
+      setFoldedIds(new Set())
       // Given back on closing, so the list (and ⌘Z for the move) has the keys again, as before it opened.
       before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setAsked({ things: these, at: placeFor(at), moving, movingProject, merging })
@@ -138,19 +151,76 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   // fuzzy filter, every key over 1,000 folders sorted all 1,000 rows again (and a "7" matched nearly every id).
   // Before typing, the folders kept in most and most lately first (frecency); typing, the best match first (lib/folders.ts).
   const found = matchFolders(all, name, shown)
+  // Notes (never tasks, a folder moved or a project): Writing's top, the folders used lately and every folder as a tree,
+  // until a name is typed.
+  const forNotes = !forProjects && !moving && !asked.merging && things.some((one) => one.type === 'capture')
+  const browsing = forNotes && !name
+  const notes = things.filter((one) => one.type === 'capture').map((one) => one.id)
+  const recent = browsing ? shown.filter((one) => one.lastUsed).sort((a, b) => (b.lastUsed ?? '').localeCompare(a.lastUsed ?? '')).slice(0, RECENT) : []
+  // At the top: a folder in none, or in one out of sight (archived, Passages hidden).
+  const kidsOf = (parent: string | null): Folder[] => shown.filter((one) => (parent === null ? !one.parent || !shown.some((up) => up.id === one.parent) : one.parent === parent)).sort((a, b) => a.name.localeCompare(b.name))
+  // Drawn rows counted, so a book of a thousand folders draws the first TREE_MAX and says how many more are a search away.
+  let drawn = 0
+  const pickRow = (one: Folder, extra: Record<string, string> = {}, fold?: React.ReactNode): React.JSX.Element => (
+    <CommandItem key={`${Object.keys(extra)[0] ?? 'tree'}-${one.id}`} value={`${Object.keys(extra)[0] ?? 'tree'}-${one.id}`} keywords={[one.name]} {...extra} onSelect={() => (close(), void keepIn(things, one))}>
+      {fold}
+      <FolderIcon folder={one} />
+      <span className="min-w-0 flex-1 truncate text-foreground">{one.name}</span>
+    </CommandItem>
+  )
+  const tree = (parent: string | null): React.ReactNode => kidsOf(parent).map((one) => {
+    if (drawn >= TREE_MAX) return null
+    drawn++
+    const kids = kidsOf(one.id)
+    const shut = foldedIds.has(one.id)
+    // Its chevron folds what is in it; pressing it picks nothing and keeps the field's keys.
+    const chevron = kids.length > 0 ? (
+      <span role="button" aria-label={shut ? `Unfold ${one.name}` : `Fold ${one.name}`} data-pick-fold={one.id} className="-ml-1 flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+        onPointerDown={(event) => event.preventDefault()} onClick={(event) => (event.stopPropagation(), chime(shut ? 'slide' : 'fold'), setFoldedIds((now) => { const next = new Set(now); if (shut) next.delete(one.id); else next.add(one.id); return next }))}>
+        <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 ${shut ? '' : 'rotate-90'}`} />
+      </span>
+    ) : <span aria-hidden className="-ml-1 size-4 shrink-0" />
+    return (
+      <div key={one.id} className="flex flex-col">
+        {pickRow(one, { 'data-folder-pick': one.id }, chevron)}
+        {kids.length > 0 && !shut && <Branches className="ml-5 flex flex-col">{tree(one.id)}</Branches>}
+      </div>
+    )
+  })
+  const islandOf = (title: string, children: React.ReactNode, said = true): React.JSX.Element => (
+    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0">
+      {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
+      <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{children}</div>
+    </div>
+  )
   return (
-    <PickerAt at={asked.at} label={asked.merging ? 'Merge into project' : moving ? `Move ${word}` : forProjects ? 'Move to project' : 'Keep in folder'} onClose={close}>
+    <PickerAt at={asked.at} label={asked.merging ? 'Merge into project' : moving ? `Move ${word}` : forProjects ? 'Move to project' : 'Move to'} onClose={close}>
       <div data-folder-picker="" data-project-picker={forProjects ? '' : undefined}>
         <Command loop shouldFilter={false} onKeyDown={(event) => {
           event.stopPropagation()
           if (event.key === 'Escape') close()
         }}>
           {/* A name it was asked with (a tag's, "app ideas") starts picked, so typing another replaces it. */}
-          <CommandInput autoFocus onFocus={(event) => event.currentTarget.select()} value={typed} onValueChange={setTyped} placeholder={`Find or make a ${word}…`} />
+          <CommandInput autoFocus onFocus={(event) => event.currentTarget.select()} value={typed} onValueChange={setTyped} placeholder={forNotes ? 'Find a folder…' : `Find or make a ${word}…`} />
           {/* About seven rows, the rest a scroll away under the lists' own fades at either edge (main.css .mf-more). */}
-          <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(7 * ${ROW})` }}>
+          <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(${browsing ? 11 : 7} * ${ROW})` }}>
+            {browsing && (
+              <>
+                {islandOf('Writing', (
+                  <CommandItem data-folder-top="" value="writing-top" onSelect={() => (close(), void toWriting(notes, null))}>
+                    <Quill aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-foreground">Writing, at the top</span>
+                  </CommandItem>
+                ), false)}
+                {recent.length > 0 && islandOf('Used lately', recent.map((one) => pickRow(one, { 'data-folder-recent': one.id })))}
+                {shown.length > 0 && islandOf('All folders', <>
+                  {tree(null)}
+                  {shown.length > drawn && <p className="px-2 py-1.5 text-xs text-muted-foreground">{num(shown.length - drawn)} more: type to find them</p>}
+                </>)}
+              </>
+            )}
             {!name && !shown.length && <CommandEmpty>No {word}s yet. Type a name to make one.</CommandEmpty>}
-            {found.length > 100 && <p className="px-3 py-1.5 text-xs text-muted-foreground">{num(found.length - 100)} more: type more of the name</p>}
+            {!browsing && found.length > 100 && <p className="px-3 py-1.5 text-xs text-muted-foreground">{num(found.length - 100)} more: type more of the name</p>}
             {/* Out of its project, first, while nothing is typed: a task can be project-less again from the picker too. */}
             {forProjects && inProject && !name && (
               <CommandItem data-folder-pick="none" value="no-project" onSelect={() => (close(), void moveToProject(ids, null))}>
@@ -158,7 +228,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
                 <span className="min-w-0 flex-1 truncate">No project</span>
               </CommandItem>
             )}
-            {found.slice(0, 100).map(({ one, path }) => {
+            {!browsing && found.slice(0, 100).map(({ one, path }) => {
               return (
                 <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => (close(), void (asked.merging ? mergeInto(one) : moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one)))}>
                   {/* A project's own mark and colour, as the sidebar draws it: drawn as a folder, every project in the list looked
@@ -183,7 +253,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
         </Command>
         {/* The sidebar card's foot (peek.tsx `PeekCard`): what it is for, its words bold first, and its key. */}
         <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-          <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Keep ${what} in a folder.`}</strong> Type to find one, or a new name to make it.</p>
+          <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Move ${what} to a folder, or Writing's top.`}</strong> Type to find one, or a new name to make it.</p>
           <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
         </div>
       </div>

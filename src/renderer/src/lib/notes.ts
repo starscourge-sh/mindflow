@@ -12,6 +12,8 @@ import { call, haligtree } from '@/lib/haligtree'
 import { useKept } from '@/lib/groups'
 import { captureWays, selectionWays } from '@/components/capture-list'
 import { makeTask, picked } from '@/lib/tasks'
+import { STUDY, clueLine } from '@/lib/one-or-many'
+import { askFolder } from '@/lib/folders'
 import { dayKey, num } from '../../../main/dates'
 import { canSplit, frontPane, usePane } from '@/lib/split'
 import { makeQuestions, questionsFit } from '@/components/haligtree/note-questions'
@@ -331,10 +333,25 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
  * is picked in its details' Kind (the owner, 19 Dec: a kind picker beside a submenu of what it becomes were two places).
  */
 export const kindLines = (table: NoteTable, id: string, kind: string): { label: string; hint: string; run: () => void }[] =>
-  ([['note', 'Your own words'], ['quote', 'Someone’s words, kept exact'], ['word', 'Its first line the term, its meaning in Properties'],
+  ([['note', 'Your own words'], ['todo', 'A task linked to it; from the Inbox it becomes the task'], ['quote', 'Someone’s words, kept exact'], ['word', 'Its first line the term, its meaning in Properties'],
+    ['link', 'Kept as a card, its address in Properties'],
     // A question is a note too (kept things, 19 Dec): only its kind changes, and it stays where it is.
     ...(table === 'captures' ? [['question', 'Its first line asks; the notes it links to are its clues']] as const : [])] as const)
     .filter(([one]) => one !== kind).map(([one, hint]) => ({ label: `Make it a ${kindOf(one).label.toLowerCase()}`, hint, run: () => void changeKind(table, id, kind, one) }))
+
+/**
+ * Several notes given one kind, as “Kind ›” does for several picked: each changed as one is, with one notice and one
+ * Undo for them all. Task is made by its own way (capture-list.tsx `kindItem`), never here.
+ */
+export async function changeKinds(table: NoteTable, these: { id: string; kind: string }[], to: string): Promise<void> {
+  const changing = these.filter((one) => one.kind !== to)
+  if (!changing.length) return refuse(`All of them are ${kindOf(to).many.toLowerCase()} already`)
+  const was = await Promise.all(changing.map((one) => call<{ kind: string; fields: string | null; body?: string | null } | null>('notes:kind', table, one.id, to)))
+  const done = changing.flatMap((one, at) => (was[at] ? [{ id: one.id, was: was[at] }] : []))
+  if (!done.length) return refuse('Those notes no longer exist, so no kind was changed')
+  chime('retag')
+  toast(`Made ${num(done.length)} ${(done.length === 1 ? kindOf(to).label : kindOf(to).many).toLowerCase()}`, () => void Promise.all(done.map((one) => call('notes:kind:undo', table, one.id, one.was))).then(() => chime('undo')))
+}
 
 /**
  * A term's meaning written in its "Meaning or answer" property, where a kind's facts live, never into its words, which
@@ -480,20 +497,22 @@ export function noteActions({ day = true }: { day?: boolean } = {}): Action[] {
       ...ways,
       // Its row in the list beside it (lib/show-in-list.ts), as the note's ⋯ menu and ⌥⌘L have it.
       { label: 'Show in list', hint: 'Its row in the list, found and lit', keys: '⌥⌘L', cue: null, run: () => void window.dispatchEvent(new Event('haligtree:show-in-list')) },
-      // A note's kind (a gem's too), by name, as its menu's “Make it” has it.
+      // A note's kind (a gem's too), by name, as its menu's “Kind ›” has it: Task among them.
       ...(note.type === 'capture' ? kindLines(note.table, note.id, note.kind ?? 'note').map((one) => ({ ...one, cue: null })) : []),
-      // A clue to a question already held, as its menus' “Make it” has it: the question links to it; from the Inbox it is
-      // kept in Writing, kept in Writing it stays where it is.
-      ...(note.type === 'capture' && (note.status === 'open' || note.status === 'filed') ? [{ label: 'A clue to a question…', hint: note.status === 'filed' ? 'Linked from a question you hold; it stays where it is' : 'Linked from a question you hold, and kept in Writing', cue: null, run: () => void addToQuestion(note.id, undefined, { kept: note.status === 'filed' }) }] : []),
+      // Under a question it helps answer, as its menus' “Study and questions” has it; an Inbox note's ways above have it.
+      ...(note.type === 'capture' && note.status === 'filed' ? [{ ...clueLine(1, () => void addToQuestion(note.id, undefined, { kept: true })), cue: null }] : []),
+      // Into a folder or Writing's top, through the folder picker (the main window's; an Inbox note's ways above have
+      // their own “Move to folder in Writing…”).
+      !day && kept && note.type === 'capture' && { label: 'Move to…', hint: 'This note, to a folder or Writing’s top', keys: '⇧⌘M', cue: null, run: () => askFolder([{ type: 'capture', id: note.id }]) },
       // Archive is for kept notes that have served their turn, never an Inbox note's way out (the owner, 19 Dec).
-      kept && { label: 'Archive this note', hint: 'Kept, out of sight', cue: null, run: () => void archive(note.table, [note.id], true) },
+      kept && { label: 'Archive this note', hint: 'Out of sight, back any time', cue: null, run: () => void archive(note.table, [note.id], true) },
       // A capture's Bin is among its ways out, above.
       ...(ways.some((way) => way.label === 'Move to the Bin') ? [] : [{ label: 'Move to the Bin', hint: 'This note', cue: null, run: () => void moveToBin([{ type: note.type, id: note.id }]) }]),
       kept && windowRow(() => openApart(note.type, note.id), smallHolds(note.type) ? () => openSmall(note.type, note.id) : null, { hint: smallHolds(note.type) ? 'This note, in its own window or a small one' : 'This note, in its own window', ...(canSplit() ? { keys: '⌘O' } : {}), cue: null }),
       // A note of Writing's only, as its own “Writing tools” offer it (writer-tools.tsx `writerMenu`): ⌘K offers only what the note's menus do.
       ...(note.type === 'capture' && note.status === 'filed' ? [{ label: 'Set a word aim', hint: 'For this note: 800 words, or 800 by Friday', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:aim')) }] : []),
       // Drafted from the note's own words, kept or dropped beside it (note-questions.tsx).
-      ...(questionsFit() ? [{ label: 'Make cards from this note', hint: 'Three to five study cards drafted from it, to keep or drop', cue: null, run: () => makeQuestions() }] : []),
+      ...(questionsFit() && kept ? [{ ...STUDY, cue: null, run: () => makeQuestions() }] : []),
       ...read,
       // Read only until unlocked, kept with the note (`setNoteLock`): the note's ⋯ menu has it too, and quick capture's.
       // Never for an Inbox note: the lock is for kept notes (the owner, 19 Dec: "inbox items should not have attributes

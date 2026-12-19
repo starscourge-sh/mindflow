@@ -27,6 +27,8 @@ export type Folder = {
   pages: number; gems: number; notes: number; tasks: number; hidden: number
   /** Frecency: keeps counted, less as they age (folders.ts `listFolders`). */
   used: number
+  /** When something was last kept in it (folders.ts `listFolders`): the picker's “Used lately”. */
+  lastUsed: string | null
   /** When anything in it last changed. */
   edited: string | null
   /** Its front over its list: a cover picture's address, and its words with link cards (a page's stored shape). */
@@ -202,7 +204,7 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
   }
   // The new folder is drawn with what went into it, at the end of what holds it as main makes it, so nothing leaves its
   // place for a folder not drawn yet.
-  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, side: 'writing', starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null }
+  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, side: 'writing', starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null }
   const lands = landsFor(things, id).map(([by, apply]): Landing => (by === 'folders' ? [by, (list: Folder[]) => (apply as (list: Folder[]) => Folder[])(list.some((one) => one.id === id) ? list : [...list, made])] : [by, apply]))
   if (lands.length) leaveFading(things.map((one) => one.id))
   const was = await landing(lands, () => folders.file(things, id))

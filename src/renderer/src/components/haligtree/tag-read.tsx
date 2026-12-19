@@ -356,7 +356,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
     ...queueItems(item.id),
     'separator',
     { label: pinnedNote(item) ? 'Remove from Favorites' : 'Add to Favorites', run: () => pin(table(item), item.id, !pinnedNote(item)) },
-    item.type === 'capture' && (item.status === 'open' || item.status === 'filed') && { label: 'A clue to a question…', hint: 'Filed under a question you already have', run: () => void addToQuestion(item.id, undefined, { kept: item.status === 'filed' }) },
+    item.type === 'capture' && (item.status === 'open' || item.status === 'filed') && { label: 'Add to a question as a clue…', hint: 'Stays a note, linked under the question', run: () => void addToQuestion(item.id, undefined, { kept: item.status === 'filed' }) },
     'separator',
     { label: 'Copy its title', run: () => copy(item.title || item.label) }
   ]

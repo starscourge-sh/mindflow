@@ -73,7 +73,7 @@ import { ProjectView, ProjectsView } from './components/haligtree/projects-view'
 import { askProject, newProjectHere, projects, useProjects } from '@/lib/projects'
 import { WritingList, WritingPages } from './components/haligtree/side-writing'
 import { useEveryFold, useFold, type FoldKey } from '@/lib/side-folds'
-import { askFolder, folders, passagesItem, useCaptureFolderOf, useFolders, usePassages } from '@/lib/folders'
+import { folders, passagesItem, useCaptureFolderOf, useFolders, usePassages } from '@/lib/folders'
 import { writingHolds } from '@/lib/writing-count'
 import { Check, FolderOpen, X } from 'lucide-react'
 import { FoldersView, tabOfKind } from './components/haligtree/folder-view'
@@ -2902,7 +2902,7 @@ export function Home(): React.JSX.Element {
                 void navigator.clipboard.writeText(`${src}#page=${page}${name ? `&name=${encodeURIComponent(name)}` : ''}`).then(() => (chime('copy'), toast(`Link to page ${page} copied: paste it in any note`)), () => refuse('Could not copy the link'))
               } }
             })()] : []),
-            ...(noteNow?.type === 'capture' ? [{ label: 'Keep in folder…', hint: 'The open note, in a folder you pick or make', cue: null, run: () => askFolder([{ type: 'capture', id: noteNow.id }]) }] : []),
+            // The open note's “Move to…” is among its own lines (lib/notes.ts `noteActions`), named by where it is.
             { label: 'New folder', hint: 'In Writing, named as it is made', keys: '⌃⌘N', cue: null, run: () => newFolderHere(null) },
             // Projects: the open task moved to one, a new one, every one. Tasks live in projects, never in folders.
             ...(noteNow?.type === 'task' ? [{ label: 'Move to project…', hint: 'The open task, into a project you pick or make', keys: '⇧⌘M', cue: null, run: () => askProject([noteNow.id]) }] : []),

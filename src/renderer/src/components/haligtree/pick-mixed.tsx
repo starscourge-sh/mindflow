@@ -162,8 +162,8 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
         </Tip>
       )}
       {filed.length > 0 && (
-        <Tip label={`Out of the Inbox, into a folder you pick or make${notFiled ? `. ${notFiled}: they stay where they are` : ''}${keys ? '  ⇧⌘M' : ''}`}>
-          <Button variant="ghost" size="sm" onClick={(event) => keepAll(event.currentTarget)}>{filed.length === live.length ? 'Keep in folder…' : `Keep ${num(filed.length)} in folder…`}</Button>
+        <Tip label={`Into a folder you find or pick, or Writing's top${notFiled ? `. ${notFiled}: they stay where they are` : ''}${keys ? '  ⇧⌘M' : ''}`}>
+          <Button variant="ghost" size="sm" onClick={(event) => keepAll(event.currentTarget)}>{filed.length === live.length ? 'Move to…' : `Move ${num(filed.length)} to…`}</Button>
         </Tip>
       )}
       {list.some((one) => BINNABLE.includes(one.type)) && (

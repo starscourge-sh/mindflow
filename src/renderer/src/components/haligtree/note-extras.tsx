@@ -29,7 +29,8 @@ import { useLive, haligtree } from '@/lib/haligtree'
 import { CHIP, CHIP_QUIET, Chips } from './display'
 import { Hinted, MenuIsland, RowMenu, copy, fits, openFromGrip, tidy, type MenuItem, type RowItem } from './row-menu'
 import { fold } from '@/lib/menu-fold'
-import { ISLANDS, madeLine } from '@/lib/one-or-many'
+import { NOTE_ISLANDS, STUDY, lockLine, pinLine } from '@/lib/one-or-many'
+import { SEG_LIT, SEG_TRACK } from './tab-chips'
 import { MENU_LINE } from '@/lib/float'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -39,7 +40,7 @@ import { PAGE_WIDTHS, setPageWidth as setWidthEverywhere, showDetails, useDetail
 import { canSplit, usePane, usePaneWidth } from '@/lib/split'
 import { openApart } from '@/lib/apart'
 import ExternalLinkIcon from '@/components/ui/external-link-icon'
-import { ISLAND, Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly } from './ui'
+import { Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly } from './ui'
 import { Does, GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
 import ExpandIcon from '@/components/ui/expand-icon'
@@ -558,72 +559,28 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
 
 // --- a note's header
 
-/** How much of the page a width takes, as the share of the glyph's middle the lines fill. */
-const SPAN: Record<PageWidth, number> = { narrow: 0.35, wide: 0.68, full: 1 }
-
 /**
- * A page drawn small: its edges, and three lines of writing as wide as the
- * page's words are. The lines stretch to the new width rather than swapping,
- * so the button shows what it just did.
- */
-function WidthGlyph({ width }: { width: PageWidth }): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden className="size-4">
-      <path d="M1.75 3v10M14.25 3v10" />
-      <g style={{ transform: `scaleX(${SPAN[width]})`, transformOrigin: '8px 8px' }} className="transition-transform duration-200 ease-in-out motion-reduce:transition-none">
-        <path d="M3.75 5h8.5M3.75 8h8.5M3.75 11h8.5" />
-      </g>
-    </svg>
-  )
-}
-
-/**
- * The note's own page width as a row of three small pages at the top of its ⋯ menu, as Notion's “Appearance & layout”
- * has one: the page now is lit, and the menu stays open so the page is seen gliding to its new width. In a split, the
- * pane keeps its own (as before); otherwise the note keeps it, and Settings keeps the width every other page has.
+ * How wide the page is, inside the note's “Look”: Narrow, Wide or Full, said in words on one row (the owner, 19 Dec:
+ * pictures were "terrible, use text"). The width now is lit, and the menu stays open so the page is seen gliding to its
+ * new width. In a split, the pane keeps its own; otherwise a note that keeps its own width keeps it, and any other page
+ * sets the width every page has, as Settings does.
  */
 function WidthRow({ width, pick }: { width: PageWidth; pick: (next: PageWidth) => void }): React.JSX.Element {
   return (
-    <div role="radiogroup" aria-label="Page width" data-menu-group="Page width" className="my-1.5">
-      <div className={cn(ISLAND, 'flex divide-y-0 gap-0.5 rounded-sm p-0.5')}>
+    <div role="radiogroup" aria-label="Page width" data-menu-group="Page width" data-page-width={width} className="flex min-h-7 items-center gap-2 px-2">
+      <span className="flex-1 text-control text-foreground">Width</span>
+      <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
         {PAGE_WIDTHS.map((one) => (
           <DropdownMenuItem key={one.id} asChild onSelect={(event) => event.preventDefault()}>
             <button type="button" role="radio" aria-checked={one.id === width} aria-label={`${one.label} page`} data-page-width-pick={one.id}
               onClick={() => one.id !== width && pick(one.id)}
-              className={cn('flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground', one.id === width && 'bg-accent text-foreground')}>
-              <WidthGlyph width={one.id} />
+              className={cn('flex h-5 min-h-0 cursor-pointer items-center rounded-md border px-2 text-meta transition-colors duration-[120ms]', one.id === width ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground hover:text-foreground focus:bg-foreground/[0.07]')}>
               {one.label}
             </button>
           </DropdownMenuItem>
         ))}
-      </div>
+      </span>
     </div>
-  )
-}
-
-/**
- * Narrow, Wide or Full, in the note's ⋯ menu: a submenu with a tick on the
- * width now. The same choice as in Settings, kept for every note and every window.
- */
-function PageWidthMenu({ width: everywhere }: { width: PageWidth }): React.JSX.Element {
-  // Split, each pane keeps its own: a note read beside another can sit in a column while that one runs wide.
-  const pane = usePaneWidth()
-  const width = pane?.width ?? everywhere
-  const setPageWidth = (next: PageWidth): void => (pane ? pane.set(next) : setWidthEverywhere(next))
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger data-page-width={width}>Page width</DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-40">
-        <DropdownMenuRadioGroup value={width} onValueChange={(next) => next !== width && setPageWidth(next as PageWidth)}>
-          {PAGE_WIDTHS.map((one) => (
-            <DropdownMenuRadioItem key={one.id} value={one.id} className="gap-2">
-              <span className="text-muted-foreground"><WidthGlyph width={one.id} /></span>
-              {one.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
   )
 }
 
@@ -730,42 +687,44 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // opens the rest beside it; then its own lines, its words, taking it out; the Bin last. A line is placed by its name,
   // whichever list gave it (a capture's, a gem's, a question's); one no group names goes under “This note”.
   type Line = Exclude<MenuItem, 'separator' | false | null | undefined> & { on?: boolean; keep?: boolean }
-  type Nest = { label: string; items: RowItem[] }
+  type Nest = { label: string; items: RowItem[]; trail?: React.ReactNode }
   const given = all.filter((item): item is Line | Nest => item !== 'separator')
   const named = (test: (label: string) => boolean): (Line | Nest)[] => given.filter((item) => test(item.label))
   const OPEN_IN = ['Open over the page', 'Open in a new tab', 'Open to the side', 'Open in a new window', 'Stick on the desktop']
   const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details)/
   // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, lib/one-or-many.ts
-  // `ISLANDS`), each named for what is in it (the owner, 19 Dec: "the group names lie"): what it becomes, its kind among
-  // them; where it goes and when; marks on it that move it nowhere; then opening and looking, the note's own lines, its
-  // words, copying and sharing it, the Bin. A question's ending is its own group. A line is placed by its name.
+  // `noteIslands`, the owner's menus of 19 Dec): in the Inbox, what it is and where it goes, the Bin last, nothing else;
+  // kept, the note itself (its kind, remembering it, Favorites, the lock), where it goes, study and questions, opening
+  // and looking at it, its copies, the Bin. A question's ending is its own group. A line is placed by its name, whichever
+  // list gave it (a capture's, a gem's, a question's).
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
-  // What it becomes (remembering it, tasks, a goal, a clue) and its kind, said as “A quote” or “A question” in the same
-  // island (the owner, 19 Dec: a submenu of what it becomes and a kind picker were two places for one choice).
-  const MAKE = /^(A (gem|task|goal…|question|clue to a question…|note|quote|term|link)|A gem of each quoted passage|Make it a (task|note|quote|term|question|link)|Make \d+ tasks|Make one task|Remember this|Stop remembering|Start a note in Writing)$/
-  const WHERE = /^(Keep as a permanent note|Back to the Inbox|Bring back$|Keep in folder…|Take out of |Hide until…|Hidden until |Date it…|Archive|Mark as sorted)/
-  const MARK = /^((Show in|Hide from) quick capture|Add a tag…|Make it private|Make it not private)$/
+  const NOTE = /^(Kind|Remember|Stop remembering|(Show in|Hide from) quick capture|Make it private|Make it not private|Start a note in Writing)$/
+  const WHERE = /^(Move to Writing|Move to folder in Writing…|Move to…|Take out of |Back to the Inbox|Bring back$|Hide until…|Hidden until |Archive|Mark as sorted)/
+  const STUDY_LINES = /^(Make study cards from it|Add to a question as a clue…)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)
-  // Where it sits in its list (the owner, 28 Nov: "where is the currently opened note in the list?"), first of its ways in.
   // Put away, a note keeps only its way back, the Bin, and the ways to open, read and look at it (`stage`): `kept` empties
-  // every other group, so no line meant for a kept note is drawn, whichever list gave it.
+  // every other group, so no line meant for a kept note is drawn, whichever list gave it. In the Inbox, only what it is
+  // and where it goes: `settled` empties the rest (the owner, 19 Dec: "Nothing else").
   const kept = <T,>(lines: T[]): T[] => (away ? [] : lines)
-  const finds = kept(named((label) => /^Show in (list|Files)$/.test(label)))
-  const opens = named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says)
-  const lookLines = named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label)).map(says)
-  // An Inbox note's queue and other book are where it goes, as its row's menu has them; a kept note reads its queue under Read.
-  const queue = inbox ? [] : kept(named((label) => label === 'Reading queue'))
+  const settled = <T,>(lines: T[]): T[] => (inbox ? [] : lines)
+  // Where it sits in its list (the owner, 28 Nov: "where is the currently opened note in the list?"), first of its ways in.
+  const finds = settled(kept(named((label) => /^Show in (list|Files)$/.test(label))))
+  const opens = settled(named((label) => OPEN_IN.includes(label)).sort((a, b) => OPEN_IN.indexOf(a.label) - OPEN_IN.indexOf(b.label)).map(says))
+  // “Date it…” is how the page reads its day, with its other looks.
+  const lookLines = settled(named((label) => LOOK.test(label) || PAGE_LOOK_LABELS.test(label) || label === 'Date it…').map(says))
+  const queue = settled(kept(named((label) => label === 'Reading queue')))
   const ends = kept(named((label) => ENDS.test(label)))
-  const makes = kept(named((label) => MAKE.test(label)))
-  const wheres = away ? named((label) => label === 'Bring back') : named((label) => WHERE.test(label) || (inbox && (label === 'Reading queue' || /^Move .*book/.test(label))))
-  const marks = kept(named((label) => MARK.test(label)))
-  const changes = kept(named((label) => CHANGE.test(label)))
-  const exported = kept(named((label) => label === 'Export'))
-  const books = inbox ? [] : kept(named((label) => /^Move .*book/.test(label)))
+  const ownLines = kept(named((label) => NOTE.test(label)))
+  // From the Inbox, a clue is one of the ways out; kept, it is with study.
+  const wheres = away ? named((label) => label === 'Bring back') : named((label) => WHERE.test(label) || (inbox && STUDY_LINES.test(label) && label !== 'Make study cards from it'))
+  const studies = settled(kept(named((label) => STUDY_LINES.test(label))))
+  const changes = settled(kept(named((label) => CHANGE.test(label))))
+  const exported = settled(kept(named((label) => label === 'Export')))
   const binned = given.filter((item) => 'run' in item && item.danger)
-  const placed = new Set([...finds, ...ends, ...makes, ...wheres, ...marks, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...books, ...binned].map((item) => item.label))
-  const rest = kept(given.filter((item) => !placed.has(item.label)))
+  const placed = new Set([...finds, ...ends, ...ownLines, ...wheres, ...studies, ...opens, ...lookLines, ...queue, ...changes, ...exported, ...binned].map((item) => item.label))
+  // Its copies (Duplicate, its web links) and any line no group names: with “Keep a copy”.
+  const rest = settled(kept(given.filter((item) => !placed.has(item.label) && !(inbox && NOTE.test(item.label)))))
   const head = useRef<HTMLDivElement>(null)
   const detailsOut = useDetailsShown()
   const inPane = usePane()
@@ -778,7 +737,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const line = (one: Line, hinted = false): React.ReactNode => (
     <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
       onSelect={(event) => (one.keep && event.preventDefault(), one.run())} {...(one.on !== undefined ? { role: 'menuitemcheckbox', 'aria-checked': one.on } : {})}>
-      {hinted && one.hint && type !== 'capture' ? <Hinted label={one.label} hint={one.hint} icon={one.icon} /> : one.icon ? <>{one.icon}<span className={MENU_LINE}>{one.label}</span></> : one.label}
+      {hinted && one.hint ? <Hinted label={one.label} hint={one.hint} icon={one.icon} /> : one.icon ? <>{one.icon}<span className={MENU_LINE}>{one.label}</span></> : one.label}
       {one.trail && <span className="ml-auto flex">{one.trail}</span>}
       {one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}
       {one.on !== undefined && <span className="ml-auto flex w-3.5 justify-center">{one.on && <Check />}</span>}
@@ -786,13 +745,13 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   )
   const shown = (items: RowItem[]): (Line | Nest | 'separator')[] => tidy(fits(items).filter((one): one is Line | Nest | 'separator' => !!one && (one === 'separator' || 'run' in one || 'items' in one)))
   // A line that opens the rest beside it; never a submenu of one line: that one is shown in its place.
-  const nest = (label: string, items: (Line | Nest | 'separator')[], extra?: React.ReactNode, hinted = true): React.ReactNode => {
+  const nest = (label: string, items: (Line | Nest | 'separator')[], extra?: React.ReactNode, hinted = true, trail?: React.ReactNode): React.ReactNode => {
     const real = items.filter((one) => one !== 'separator')
     if (!extra && !real.length) return null
-    if (!extra && real.length === 1) return entry(real[0], false)
+    if (!extra && real.length === 1 && !trail) return entry(real[0], false)
     return (
       <DropdownMenuSub key={label}>
-        <DropdownMenuSubTrigger data-menu-line={label}>{label}</DropdownMenuSubTrigger>
+        <DropdownMenuSubTrigger data-menu-line={label}>{label}{trail}</DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="min-w-56">
           {extra}
           {extra && real.length > 0 && <DropdownMenuSeparator />}
@@ -801,7 +760,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
       </DropdownMenuSub>
     )
   }
-  const entry = (one: Line | Nest, hinted = false): React.ReactNode => ('items' in one ? nest(one.label, shown(one.items)) : line(one, hinted))
+  const entry = (one: Line | Nest, hinted = false): React.ReactNode => ('items' in one ? nest(one.label, shown(one.items), undefined, true, one.trail) : line(one, hinted))
   // An island of lines, named over it when its name helps; nothing drawn when nothing is in it.
   type Group = { name: string; said: boolean; rows: React.ReactNode[] }
   const island = (name: string, said: boolean, children: React.ReactNode[]): Group => ({ name, said, rows: children.filter(Boolean) })
@@ -829,8 +788,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   ]
   const lookExtra = (
     <>
-      {/* A note that keeps its own width has it in the row over “Open and look”, not here. */}
-      {!ownTable && <PageWidthMenu width={width} />}
+      {/* Its width first, in words: a note keeps its own; any other page sets every page's, as Settings does. */}
+      <WidthRow width={pane?.width ?? (ownTable ? looks.width : undefined) ?? width}
+        pick={(next) => (pane ? pane.set(next) : ownTable ? setNoteWidth(ownTable, String(versions.id), looks.width, next) : setWidthEverywhere(next))} />
       {/* The contents rail beside a long note: standing open where there is room, or the line until pointed at; and
           whether it says how long is left. Every note's, as the footer is (the owner, 9 Dec). */}
       {(
@@ -922,23 +882,24 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               <DropdownMenuContent align="end" className="w-64">
                 {grouped([
                 island(ends.some((one) => one.label === 'Open it again') ? 'Where it went' : 'Deal with it', true, ends.map((one) => entry(one))),
-                // Under “Make it”, each says only what it becomes (“Make it a task” reads “A task”), as the row's menu has it.
-                island(ISLANDS.make, true, makes.map((one) => entry(madeLine(one)))),
-                // Out of the Inbox already (its way back among them), it is where it went, as its row's menu says.
-                island(away || wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : ISLANDS.where, true, wheres.map((one) => entry(one))),
-                island(ISLANDS.mark, true, [
+                // In the Inbox: what it is, then where it goes, the Bin last; nothing meant for kept notes.
+                island(NOTE_ISLANDS.what, true, inbox ? ownLines.filter((one) => one.label === 'Kind').map((one) => entry(one)) : []),
+                island(NOTE_ISLANDS.note, true, inbox ? [] : [
+                  ...ownLines.map((one) => entry(one, true)),
                   // Only on a kept note: Favorites and the lock are never offered in the Inbox or on a note put away.
-                  onPin && stage === 'kept' && line({ label: pinned ? 'Remove from Favorites' : 'Add to Favorites', run: onPin }),
-                  ...marks.map((one) => entry(one)),
-                  ownTable && stage === 'kept' && line({ label: locked ? 'Unlock this note' : 'Lock this note', run: () => lockTo(!locked) })
-                ])
-                // Put away, the Bin stands beside “Bring back” under “Where it went”: its two ways out, together, and never
-                // a heading-less line of one.
-                ], away ? binned.map((one) => entry(one)) : [])}
-                {/* How the page is laid out, with the ways to open and look at it: after what is done with the note. */}
-                {ownTable && !away && <WidthRow width={pane?.width ?? looks.width ?? width} pick={(next) => (pane ? pane.set(next) : setNoteWidth(ownTable, String(versions.id), looks.width, next))} />}
-                {grouped([
-                island('Open and look', false, [
+                  onPin && stage === 'kept' && line(pinLine(1, { on: !!pinned, run: onPin })),
+                  ownTable && stage === 'kept' && line(lockLine(1, { on: locked, run: () => lockTo(!locked) }), true),
+                  ...changes.map((one) => entry(one))
+                ]),
+                // Out of the Inbox some other way (its way back among them), or put away, it is where it went.
+                // Put away, the Bin stands beside “Bring back”: its two ways out, together.
+                island(away || wheres.some((one) => one.label === 'Back to the Inbox') ? 'Where it went' : NOTE_ISLANDS.where, true, [...wheres.map((one) => entry(one, true)), ...(away ? binned.map((one) => entry(one)) : [])]),
+                island(NOTE_ISLANDS.study, true, inbox || away ? [] : [
+                  // Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too.
+                  type === 'capture' && line({ label: STUDY.label, hint: STUDY.hint, run: () => makeQuestions(inPane ?? '') }, true),
+                  ...studies.filter((one) => one.label !== STUDY.label).map((one) => entry(one, true))
+                ]),
+                island(NOTE_ISLANDS.look, true, inbox ? [] : [
                   ...finds.map((one) => entry(one)),
                   nest('Open in…', opens),
                   // The queue's two rows sit in Read's own list, apart by a line: a list inside a list inside the menu
@@ -946,21 +907,16 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                   nest('Read', [...readLines, ...queue.flatMap((one): (Line | Nest | 'separator')[] => ['separator', ...('items' in one ? shown(one.items) : [one])])]),
                   nest('Look', lookLines, lookExtra)
                 ]),
-                island(ISLANDS.own, false, rest.map((one) => entry(one))),
-                island('Edit', true, away ? [] : [
-                  ...changes.map((one) => entry(one)),
+                // Its copies: its versions, a duplicate, and taking it out of the app (its link first). Put away, only its
+                // link, to point to it from a note.
+                island(NOTE_ISLANDS.copy, true, inbox ? [] : away ? [copyLine && line(copyLine)] : [
                   line({ label: 'Version history', run: open }),
-                  /* Drafted from the note's own words, kept or dropped where its Details open (note-questions.tsx); ⌘K has it too. */
-                  type === 'capture' && <DropdownMenuItem key="questions" data-make-questions onSelect={() => makeQuestions(inPane ?? '')}>Make cards from this note</DropdownMenuItem>
-                ]),
-                // Taking it elsewhere: its link with the rest of its copies, then another book, rare, last before the Bin.
-                // Put away, only its link, to point to it from a note.
-                island(ISLANDS.share, true, inbox ? [] : away ? [copyLine && line(copyLine)] : [
+                  ...rest.map((one) => entry(one)),
                   ...(exported.length
-                    ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items), 'separator', ...files])) : entry(one)))
-                    : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))]),
-                  ...books.map((one) => entry(one))
+                    ? exported.map((one) => ('items' in one ? nest(one.label, tidy([...(copyLine ? [copyLine] : []), ...shown(one.items).filter((each) => each === 'separator' || each.label !== 'Copy link'), 'separator', ...files])) : entry(one)))
+                    : [nest('Export', tidy([...(copyLine ? [copyLine] : []), 'separator', ...files]))])
                 ])
+                // The Bin, last, as the last line of the last group.
                 ], away ? [] : binned.map((one) => entry(one)))}
               </DropdownMenuContent>
             </DropdownMenu>

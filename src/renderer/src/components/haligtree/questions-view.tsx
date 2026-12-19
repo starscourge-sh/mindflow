@@ -452,7 +452,7 @@ export const questionMenu = (item: KeptNote, shown: boolean): MenuItem[] => [
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', item.id, !item.private) },
   // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
-  item.archivedAt ? bringBackLine('captures', item.id, item.title) : { label: 'Archive', hint: 'Kept, out of sight', run: () => void archive('captures', [item.id], true) },
+  item.archivedAt ? bringBackLine('captures', item.id, item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive('captures', [item.id], true) },
   'separator',
   copyLinkItem(`question:${item.id}`, item.title),
   { label: 'Copy the question', run: () => copy(item.title) }
@@ -633,7 +633,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
           <Prop icon={item.private ? EyeOff : Eye} active={!!item.private} onClick={() => void haligtree.setPrivate('captures', item.id, !item.private)}>
             {item.private ? 'Private: never comes back unasked' : 'Can come back to you'}
           </Prop>
-          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+          <Prop icon={item.archivedAt ? ArchiveRestore : Archive} active={!!item.archivedAt} onClick={item.archivedAt ? bringBackLine('captures', item.id, item.title).run : () => void archive('captures', [item.id], true)} tip={item.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
             {item.archivedAt ? 'Bring back' : 'Archive'}
           </Prop>
         </Island>

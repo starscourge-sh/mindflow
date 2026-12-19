@@ -290,6 +290,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     console.log('last paragraphs after black and white:', JSON.stringify(lastLine))
     await h.locator(`${ED} > p`).last().click(); await wait(300)
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
+    await h.locator('[role=menu] [data-menu-line="Look"]').first().hover(); await wait(350)
     await h.locator('[data-page-width-pick="wide"]').click(); await wait(600); await closeMenus(); await look('this note wide')
     await lookMenu('Show details'); await look('details shown')
     // One count of words for the note: the header's. Details' writing line said “485 words typed” beside the header's
@@ -434,6 +435,7 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await setting('Dim all but', choose('off')); await look('dim off')
     await lookMenu('Reading time left'); await look('reading time left on')
     await h.locator('[data-open] [data-note-head] button[aria-label="More"]').first().click(); await wait(350)
+    await h.locator('[role=menu] [data-menu-line="Look"]').first().hover(); await wait(350)
     await h.locator('[data-page-width-pick="narrow"]').click(); await wait(600); await closeMenus(); await look('this note narrow')
     await lookMenu('Margin'); await command('Turn line numbers off'); await look('all off')
     console.log(`NOTE  time: the walk took ${Math.round((Date.now() - started) / 1000)}s`)

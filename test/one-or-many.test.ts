@@ -6,7 +6,7 @@
 // acts on (lib/one-or-many.ts `actsOn`), and the lines every list shares come from one place.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { actsOn, madeLine, markLines, pickLines, splitAtRule, taskLines, whereLines, type Keeping } from '../src/renderer/src/lib/one-or-many.ts'
+import { NOTE_ISLANDS, actsOn, markLines, noteIslands, pickLines, splitAtRule, taskLines, whereLines, type Keeping } from '../src/renderer/src/lib/one-or-many.ts'
 
 const run = (): void => undefined
 const off = { on: false, run }
@@ -25,7 +25,7 @@ const LISTS: Record<string, Keeping> = {
 // The owner, 19 Dec: "the group names lie": a "Keep" island held Archive, “Make it private”, “Change kind…” and “Date
 // it…”, none of them keeping. Each island now holds only what its name says, on every list.
 test('an everyday user right-clicks a note: "Where it goes" holds its folder and Archive, "Mark it" its marks, and no kind', () => {
-  assert.deepEqual(labels(whereLines(1, LISTS.gems)), ['Keep in folder…', 'Archive'])
+  assert.deepEqual(labels(whereLines(1, LISTS.gems)), ['Move to…', 'Archive'])
   assert.deepEqual(labels(markLines(1, LISTS.inbox)), ['Add to Favorites', 'Add a tag…', 'Make it private', 'Lock this note'])
   // Two picked: the same lines, in the same order, each with the count.
   assert.deepEqual(labels(markLines(2, LISTS.inbox)), ['Add 2 to Favorites', 'Add a tag to 2…', 'Make 2 private', 'Lock 2'])
@@ -38,10 +38,11 @@ test('on every list, the many menu keeps every line of the one menu, in the same
   }
 })
 
-test('a line says the same words on every list: Gems and Questions file into a folder as "Keep 3 in folder…" with the same key', () => {
+test('a line says the same words on every list: Gems and Questions file into a folder as "Move 3 to…" with the same key', () => {
   const gem = whereLines(3, LISTS.gems).find((one) => one.id === 'folder')
   const question = whereLines(3, LISTS.questions).find((one) => one.id === 'folder')
-  assert.equal(gem?.label, 'Keep 3 in folder…')
+  assert.equal(gem?.label, 'Move 3 to…')
+  assert.equal(gem?.keys, '⇧⌘M')
   assert.deepEqual(question, gem)
 })
 
@@ -52,9 +53,7 @@ test('several already in Favorites, private and archived say the way back, with 
   assert.equal(whereLines(4, { archive: on })[0].hint, 'Back where it came from')
 })
 
-test('under "Make it" a line says only what it becomes, and a note’s copies leave where it is kept', () => {
-  assert.deepEqual(labels(taskLines(3, run, run).map(madeLine)), ['3 tasks', 'One task'])
-  assert.equal(madeLine({ label: 'Make it a task' }).label, 'A task')
+test('a note’s copies leave where it is kept', () => {
   // inside-folders.tsx placeLines: where it is kept, a rule, then its copies.
   assert.deepEqual(splitAtRule(['Take out of Thesis', 'separator', 'Duplicate', 'Copy its web links']), [['Take out of Thesis'], ['Duplicate', 'Copy its web links']])
   assert.deepEqual(splitAtRule(['Mark as sorted']), [['Mark as sorted'], []])
@@ -78,4 +77,41 @@ test('picking lines: one row is picked with X, several are let go with Esc, and 
 test('making tasks: one says "Make it a task"; several say "Make 3 tasks" and also offer one task from all of them', () => {
   assert.deepEqual(labels(taskLines(1, run, run)), ['Make it a task'])
   assert.deepEqual(labels(taskLines(3, run, run)), ['Make 3 tasks', 'Make one task'])
+})
+
+// The owner's note menus (19 Dec, "all good now"): an Inbox item gets what it is and where it goes, nothing meant for a
+// kept note ("why would i have the option to keep an inbox item i may delete, as a gem?"); a note in Writing gets no
+// "Make it" island, Task being a kind under Kind.
+const line = (label: string): { label: string; run: () => void } => ({ label, run })
+const named = (islands: { island: string; rows: unknown[] }[]): [string, string[]][] =>
+  islands.map((one) => [one.island, one.rows.filter((row): row is { label: string } => !!row && typeof row === 'object' && 'label' in row).map((row) => row.label)])
+
+test('a first-timer right-clicks an Inbox item: what it is and where it goes, and no way to remember, favour, lock or export it', () => {
+  const inbox = noteIslands('inbox', 1, { kind: line('Kind'), remember: line('Remember'), pin: off, lock: off, toWriting: run, move: run, clue: run, archive: off, study: line('Make study cards from it'), look: [line('Open to the side')], copies: [line('Export')] })
+  assert.deepEqual(named(inbox), [
+    [NOTE_ISLANDS.what, ['Kind']],
+    [NOTE_ISLANDS.where, ['Move to Writing', 'Move to folder in Writing…', 'Add to a question as a clue…']]
+  ])
+  const where = inbox[1].rows as { label: string; keys?: string; hint?: string }[]
+  assert.deepEqual(where.map((one) => one.keys), ['W', '⇧⌘M', undefined])
+  assert.equal(where[0].hint, 'Keeps it for good, at Writing’s top')
+  assert.equal(where[1].hint, 'Find a folder, or pick a recent one')
+})
+
+test('an everyday user opens a Writing note’s menu: the note, where it goes, study and questions, ways in, copies; never "Make it"', () => {
+  const kept = noteIslands('kept', 1, { kind: line('Kind'), remember: line('Remember'), pin: off, lock: off, toWriting: run, move: run, snooze: line('Hide until…'), archive: off, clue: run, study: line('Make study cards from it'), look: [line('Open in…'), line('Read'), line('Look')], copies: [line('Version history'), line('Export')] })
+  assert.deepEqual(named(kept), [
+    ['This note', ['Kind', 'Remember', 'Add to Favorites', 'Lock this note']],
+    ['Where it goes', ['Move to…', 'Hide until…', 'Archive']],
+    ['Study and questions', ['Make study cards from it', 'Add to a question as a clue…']],
+    ['Open and look', ['Open in…', 'Read', 'Look']],
+    ['Keep a copy', ['Version history', 'Export']]
+  ])
+  const hinted = (islands: typeof kept): Record<string, string | undefined> => Object.fromEntries(islands.flatMap((one) => one.rows as { label: string; hint?: string }[]).filter((row) => row && 'label' in row).map((row) => [row.label, row.hint]))
+  assert.equal(hinted(kept)['Lock this note'], 'Read only until you unlock it')
+  assert.equal(hinted(kept).Archive, 'Out of sight, back any time')
+  assert.equal(hinted(kept)['Add to a question as a clue…'], 'Stays a note, linked under the question')
+  // Several picked: the same islands, each line with the count.
+  const many = noteIslands('kept', 4, { pin: off, lock: off, move: run, archive: off, clue: run })
+  assert.deepEqual(named(many).map(([, rows]) => rows).flat(), ['Add 4 to Favorites', 'Lock 4', 'Move 4 to…', 'Archive 4', 'Add 4 to a question as clues…'])
 })

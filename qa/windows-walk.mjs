@@ -213,11 +213,11 @@ try {
   await h.evaluate(() => document.activeElement?.blur?.())
   for (const key of ['g', 'i']) (await h.keyboard.press(key), await wait(80))
   await wait(1200)
-  // A sticky is for a kept note: in the Inbox it has to go somewhere first (the owner, 19 Dec). Kept as a permanent note from its row's
+  // A sticky is for a kept note: in the Inbox it has to go somewhere first (the owner, 19 Dec). Moved to Writing from its row's
   // menu, then stuck from its row in Writing.
   await h.locator(`[data-row][data-id="${made?.id}"]`).first().click({ button: 'right' }); await wait(600)
   check('its Inbox row\'s menu has no "Stick on the desktop"', !(await h.getByRole('menuitem', { name: /Stick on the desktop/ }).count()))
-  await h.getByRole('menuitem', { name: /^Keep as a permanent note/ }).first().click(); await wait(900)
+  await h.getByRole('menuitem', { name: /^Move to Writing/ }).first().click(); await wait(900)
   for (const key of ['g', 'a']) (await h.keyboard.press(key), await wait(80))
   await wait(1200)
   await h.locator(`[data-row][data-id="${made?.id}"]`).first().click({ button: 'right' }); await wait(600)

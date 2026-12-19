@@ -474,7 +474,7 @@ chapters['every-grip'] = () => togetherActions(c, { check: chapterCheck, shots: 
 chapters['every-slash'] = () => togetherActions(c, { check: chapterCheck, shots: SHOTS, only: ['slash', 'subtask', 'leave'], made: true })
 
 // 4. Organising: a folder, a tag, a move, a link and an embedded note.
-// Features: Writing's “New folder”, “Keep in folder…” from the note's head, #tags as you type, [[ links, "/Sync a note here".
+// Features: Writing's “New folder”, “Move to…” from the note's “⋯”, #tags as you type, [[ links, "/Sync a note here".
 chapters.organising = async () => {
   await step('a folder in Writing', async () => {
     // Writing's own menu in the sidebar (its "···", shown when pointed at): Writing itself opens on the page last read.
@@ -487,9 +487,9 @@ chapters.organising = async () => {
   }, { types: false })
   await step('the long note kept in the folder', async () => {
     await openNote('Field notes')
-    await h.locator('[data-note-head] button', { hasText: /^Writing/ }).first().click(); await settle(700)
-    console.log('  its place menu:', JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"], [cmdk-input], input')].map((one) => one.textContent.trim() || one.getAttribute('placeholder')).filter(Boolean))))
-    const keep = h.getByRole('menuitem', { name: /Keep in folder/ }).first()
+    await h.locator('[data-note-head] button[aria-label="More"]').first().click(); await settle(700)
+    console.log('  its menu:', JSON.stringify(await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"], [cmdk-input], input')].map((one) => one.textContent.trim() || one.getAttribute('placeholder')).filter(Boolean))))
+    const keep = h.getByRole('menuitem', { name: /^Move to…/ }).first()
     if (await keep.isVisible().catch(() => false)) { await keep.click(); await settle(700) }
     await write('Birding'); await settle(600)
     await keys('Enter'); await settle(1200)

@@ -235,7 +235,8 @@ page do not say them. Adding a card needs a demo each (`power-demos.tsx`), so th
 | One number on the Dock icon: cards due (to start), tasks due today, or none (Mac only) | Settings › "Dock number" | 70 |
 | "Keep what you wrote as a note" when a task with real writing in its notes is done | `src/main/task-notes.ts` | 48 |
 | "Like this note" says why ("Both say “rye”, “starter” and “flour”") | `src/main/likeness.ts` | 52 |
-| A page's own width from its "…" menu (a row of three small pages), and a margin for notes beside a note's blocks | `note-extras.tsx`, `extensions/margin-notes.ts` | 108, 109 |
+| A page's own width from its "…" menu (“Look”, then Narrow, Wide or Full), and a margin for notes beside a note's blocks | `note-extras.tsx`, `extensions/margin-notes.ts` | 108, 109 |
+| A note's menu in the owner's islands (19 Dec): an Inbox item has “Kind”, “Move to Writing”, “Move to folder in Writing…” and “Add to a question as a clue…”; a note in Writing has “This note”, “Where it goes”, “Study and questions”, “Open and look” and “Keep a copy”. The folder picker finds a folder, offers “Writing, at the top”, the folders “Used lately” and “All folders” as a tree | `capture-list.tsx` `captureMenu`, `lib/one-or-many.ts` `noteIslands`, `folder-picker.tsx` | 19 Dec |
 | Top tasks: 1 to 5 in Today's "…" menu and Settings | Settings › "Top tasks" | 92 |
 | A task's length from a pick or any minutes | the task's length chip | 96 |
 

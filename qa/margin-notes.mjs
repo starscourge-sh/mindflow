@@ -92,11 +92,12 @@ try {
   const order = await h.evaluate((sel) => [...document.querySelector(sel).querySelectorAll('[data-margin-note]')].map((one) => one.parentElement.textContent.slice(0, 18)), sel)
   check('its note went where its block went', order.length === 1 && /A line with it/.test(order[0]), order)
 
-  // Page width from the note.
+  // Page width from the note: its “⋯” › “Look”, Narrow · Wide · Full in words (the owner's menus, 19 Dec).
   await setDoc([p('Width walk.')])
   await h.locator('[data-note-head] button[aria-label="More"]').click(); await wait(400)
+  await h.locator('[role=menu] [data-menu-line="Look"]').first().hover(); await wait(400)
   const row = h.locator('[data-menu-group="Page width"] [data-page-width-pick]')
-  check('the menu opens with a row of three page widths', await row.count() === 3)
+  check('“Look” opens with Narrow, Wide and Full as words', JSON.stringify(await row.allInnerTexts()) === JSON.stringify(['Narrow', 'Wide', 'Full']))
   const widthOf = () => h.evaluate((sel) => Math.round(document.querySelector(sel).getBoundingClientRect().width), sel)
   const before = await widthOf()
   await shot('menu-width-row')

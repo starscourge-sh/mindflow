@@ -644,8 +644,8 @@ export function registerEvents(open: (type: string, id: string) => void): void {
   // A note for one time of an event: linked by id both ways, so each shows the other.
   handle('event:note:link', (key: string, capture: string) => {
     db.prepare('insert or ignore into event_notes (event_key, capture_id, created_at) values (?, ?, ?)').run(String(key), String(capture), now())
-    // Its calendar keeps its notes in a folder: the note goes there, out of the Inbox, as "Keep in folder" puts it.
-    // Its project keeps its notes in a working folder: the note goes there, out of the Inbox, as "Keep in folder" puts it.
+    // Its calendar keeps its notes in a folder: the note goes there, out of the Inbox, as "Move to…" puts it.
+    // Its project keeps its notes in a working folder: the note goes there, out of the Inbox, as "Move to…" puts it.
     const folder = (db.prepare(`select g.linked_folder as folder from events e join note_groups g on g.id = e.calendar_id and g.list = 'projects'
       where e.id = ?`).get(String(key).split('@')[0]) as { folder: string | null } | undefined)?.folder
     if (folder && db.prepare("select 1 from note_groups where id = ? and list = 'folders'").get(folder)) fileThings([{ type: 'capture', id: String(capture) }], folder)

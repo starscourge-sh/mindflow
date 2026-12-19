@@ -61,11 +61,11 @@ export const WORDS: Word[] = [
   },
   {
     id: 'promote',
-    forms: ['Remember this', 'Make it a gem', 'Saved as a gem'],
+    forms: ['Remember', 'Remember this', 'Make it a gem', 'Saved as a gem'],
     line: 'Mark a note to remember, to see again',
     origin: 'Plain words: a note you mean to remember is one of your gems',
-    here: '**Marking a note to remember.** It stays where it is (in the Inbox until you keep it), shows in Gems, and can come back to you later. “Stop remembering” takes the mark off.',
-    try: 'Press P on a note in the Inbox, or choose “Remember this” in any note’s menu.',
+    here: '**Marking a kept note to remember.** It stays where it is, shows on Gems, and can come back to you later; a term comes back as a question in Review. A note in the Inbox is moved to Writing first. “Stop remembering” takes the mark off.',
+    try: 'Press P on a note in Writing, or choose “Remember” in its menu.',
     history: 'A commonplace book kept only what was worth copying out; the rest of the day’s scraps were let go. Making one a gem is that copying out.',
     see: ['nugget', 'inbox', 'kept']
   },

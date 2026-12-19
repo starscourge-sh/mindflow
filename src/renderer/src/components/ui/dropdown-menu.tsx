@@ -271,7 +271,8 @@ function DropdownMenuSubTrigger({
       onPointerMove={onlyRealMoves(props.onPointerMove)}
     >
       {withMenuIcon(children)}
-      <ChevronRightIcon className="ml-auto size-3.5 text-muted-foreground" />
+      {/* After a trail (what it holds now, Kind's “Note”), the arrow sits beside it, never halfway. */}
+      <ChevronRightIcon className="ml-auto size-3.5 text-muted-foreground [[data-menu-trail]+&]:ml-1" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }

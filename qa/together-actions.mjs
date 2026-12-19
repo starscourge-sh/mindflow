@@ -236,14 +236,15 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
   // Rows that open the note somewhere else (a list, a sheet over the page, a side pane, a tab, the quiet room) leave
   // this page: each is its own journey, walked by its own probe.
   const ELSEWHERE = /^(Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room)$/
-  const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy as synced|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make cards from this note|Proofread|Cut out the subject|Look Up|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
+  const OUTSIDE = /^(Copy|Copy link|Copy link to block|Copy as synced|Copy image|From your iPhone…|Save a copy|Download|Open in the default app|Open in the browser|Read it to me|Stick on the desktop|Open in a new window|Save as .*|Transcribe|Play.*|Make study cards from it|Proofread|Cut out the subject|Look Up|Copy title|Move to a new book…|Move to book|Move to the Bin)$/
 
   // Rows that show something of their own (a sheet, a way of reading, a field) and are left as a person leaves them: it
   // must have shown, then its own way out, and the note is back to write in.
   const ASKS = {
     // Its key is heard by the pane in front: a person has the board under the pointer, so it is clicked first.
     'Board view': { said: ', then off again by ⌥⌘B', shown: null, leave: async () => { await h.locator('[data-open] h1').first().click().catch(() => {}); await wait(200); await h.keyboard.press('Alt+Meta+KeyB') } },
-    'Keep in folder…': { said: ', then Esc', shown: '[role="dialog"], [role="listbox"]', leave: 'Escape' },
+    'Move to…': { said: ', then Esc', shown: '[role="dialog"], [role="listbox"]', leave: 'Escape' },
+    'Add to a question as a clue…': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
     'Date it…': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
     'Set a word aim': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
     'Share as picture…': { said: ', then Esc', shown: '[role="dialog"]', leave: 'Escape' },
@@ -401,6 +402,8 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       const NESTS = ['Open in…', 'Read', 'Look', 'Writing tools', 'Export']
       for (const name of top) {
         if (OUTSIDE.test(name) || ELSEWHERE.test(name) || name === 'Version history') { console.log(`LEFT "${name}": reaches outside the app or has its own probe`); continue }
+        // “Kind ›” makes it another thing (Task makes a task of it): walked by gestures, never here on the note the rest needs.
+        if (name === 'Kind') { console.log('LEFT "Kind": each kind is walked by gestures'); continue }
         if (NESTS.includes(name) || name === 'Pictures’ palette') {
           await openMore()
           await h.locator(`[role="menu"][data-state="open"] [data-menu-line="${name}"]`).last().hover(); await wait(350)

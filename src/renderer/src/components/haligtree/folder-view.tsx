@@ -198,7 +198,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, beside }: { id:
       {/* The lines it offered, opened with "See them" (folder-gems.tsx). */}
       {folder && <FolderGems key={folder.id} folder={folder} open={gemsOpen} onClose={() => setGemsOpen(false)} />}
       {/* Empty: one line saying how something gets in. "Nothing in it yet" over an empty page said what the page shows. */}
-      {!top && items && !shown.length && !inside.length && !decks.length && <p data-folder-fact="" className="mt-4 text-control text-muted-foreground">Drag a note onto {name} in the sidebar, or choose “Keep in folder…” on it.</p>}
+      {!top && items && !shown.length && !inside.length && !decks.length && <p data-folder-fact="" className="mt-4 text-control text-muted-foreground">Drag a note onto {name} in the sidebar, or choose “Move to…” on it.</p>}
       {/* Anki decks imported into this folder: each deck and its cards, opening Review, where decks are studied. */}
       {decks.length > 0 && (
         <Island title={`Anki decks · ${num(decks.reduce((all, one) => all + one.cards, 0))} cards`}>
@@ -288,7 +288,7 @@ function editedGroups(list: Kept[], home: (one: Kept) => Folder | undefined, men
 /** A made-up folder for the example's rows to name: never saved, its id an example's. */
 const exampleFolder = (id: string, name: string, color: string | null): Folder => ({
   id: `${EXAMPLE}folder-${id}`, name, icon: null, color, parent: null, starred: 0, archived: 0, side: 'writing',
-  pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, edited: null, cover: null, front: null
+  pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null
 })
 const hoursAgo = (n: number): string => new Date(Date.now() - n * 3_600_000).toISOString()
 /** Edited with nothing written yet: a week of notes and gems, some kept in folders, as the tab will look. */

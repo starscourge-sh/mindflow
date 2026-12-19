@@ -45,6 +45,8 @@ export type Folder = {
   pages: number; gems: number; notes: number; tasks: number; hidden: number
   /** How much and how lately things were kept in it: each keep counts 1, less as it ages (a week old: a half). */
   used: number
+  /** When something was last kept in it, for the picker's “Used lately”; null if never. */
+  lastUsed: string | null
   /** When anything in it last changed, for the foot of its menu ("Edited 2d ago"); null when it holds nothing. */
   edited: string | null
   /** Its front: a cover picture's address, and its words (a page's own stored shape), or null for none. */
@@ -122,12 +124,14 @@ export function listFolders(): Folder[] {
   }
   for (const row of db.prepare("select folder_id as id, count(*) as n from tasks where folder_id is not null and status != 'dropped' group by 1").all() as { id: string; n: number }[])
     tally(row.id).tasks += row.n
-  const used = new Map((db.prepare("select folder_id as id, sum(1.0 / (1 + (julianday('now') - julianday(at)) / 7.0)) as score from folder_use group by 1").all() as { id: string; score: number }[]).map((one) => [one.id, one.score]))
+  const use = db.prepare("select folder_id as id, sum(1.0 / (1 + (julianday('now') - julianday(at)) / 7.0)) as score, max(at) as last from folder_use group by 1").all() as { id: string; score: number; last: string }[]
+  const used = new Map(use.map((one) => [one.id, one.score]))
+  const last = new Map(use.map((one) => [one.id, one.last]))
   const edited = new Map<string, string>()
   for (const one of db.prepare(`select folder_id as id, max(coalesce(edited_at, captured_at)) as at from captures where folder_id is not null group by 1
       union all select folder_id, max(coalesce(completed_at, created_at)) from tasks where folder_id is not null group by 1`).all() as { id: string; at: string }[])
     if (!edited.has(one.id) || edited.get(one.id)! < one.at) edited.set(one.id, one.at)
-  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, ...(counts.get(row.id) ?? { pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0 }), used: used.get(row.id) ?? 0, edited: edited.get(row.id) ?? null }))
+  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, ...(counts.get(row.id) ?? { pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0 }), used: used.get(row.id) ?? 0, lastUsed: last.get(row.id) ?? null, edited: edited.get(row.id) ?? null }))
 }
 
 /** What a folder holds itself (not its folders'), newest first: archived ones too, said so, for "Show archived". */

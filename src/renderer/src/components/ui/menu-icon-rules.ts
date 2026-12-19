@@ -27,6 +27,11 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // owner, 6 Dec: "the app needs to be consistent please").
   [/^(fold|collapse)\b/i, ChevronsDownUp],
   [/^(unfold|expand all)\b|^open the cards it folded/i, ChevronsUpDown],
+  // A note's own menu (the owner's, 19 Dec): its kind, where it goes, study and questions, each its own drawing.
+  [/^kind$/i, Shapes],
+  [/^move (\d[\d,]* )?to( a)? folder in writing…$|^move (\d[\d,]* )?to…$/i, FolderInput],
+  [/^make study cards from it$/i, GraduationCap],
+  [/^remember( \d[\d,]*)?$|^stop remembering( \d[\d,]*)?$/i, Lightbulb],
   // "Folder" as a way to group a list: the folder, never the fold's chevrons its first letters once matched.
   [/^folder$/i, Folder],
   // A list's own "Group" and the ways it groups and sorts, as lines of a submenu (the owner, 18 Dec: "no icon...?" on
@@ -402,7 +407,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^new board/i, SquareKanban],
   [/^new group|^group with|new note in group/i, FolderPlus],
   [/remove from group|^out of its group/i, FolderMinus],
-  [/^move (\d[\d,]* )?to writing|^keep (it |[\d,]+ )?as (a )?permanent notes?$/i, FileText],
+  [/^move (\d[\d,]* )?to writing$/i, FileText],
   [/^move to group|^move .*to (group|list)|^move to list/i, FolderInput],
   [/^move to (the )?top/i, ArrowUp],
   [/^move to bottom/i, ArrowDown],
@@ -485,12 +490,11 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // One drawing, one meaning (the owner, 28 Nov, item 183: "one question icon on four different lines"): an open
   // question is the bubble; a clue filed under one is a piece of its answer; study questions are for learning.
   [/clue/i, Puzzle],
-  [/^make cards from this note/i, GraduationCap],
   [/question|^test me|^ask/i, MessageCircleQuestion],
   [/^study|^review|tested/i, GraduationCap],
   [/thought|^comment/i, MessageSquare],
-  // "Remember this" and "Stop remembering": a gem is a remembered note, so the gem's bulb.
-  [/^remember this$|^stop remembering$/i, Lightbulb],
+  // "Remember" and "Stop remembering" (with the menu's own, above): a gem is a remembered note, so the gem's bulb.
+  [/^remember this$/i, Lightbulb],
   [/idea|\bgems?\b/i, Lightbulb],
   [/^goal|^set a goal|^make it a goal|^a goal/i, Target],
   [/^like$/i, ThumbsUp],

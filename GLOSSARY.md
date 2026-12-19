@@ -19,8 +19,10 @@ Not: a gem, question or goal; those are made *from* a capture and live apart fro
 _Avoid_: item, entry, record
 
 **Kind**:
-What a capture is, picked in quick capture or guessed from its words. One of: Note, Task, Quote, Word, Link.
-Code: `kind`, `CAPTURE_TYPES`.
+What a capture is, picked in quick capture or guessed from its words. One of: Note, Task, Quote, Term, Link, Question.
+Changed from a note's menu with "Kind ›", which names the kind now on its row and ticks it in the list; Task there
+turns an Inbox note into a task, and makes a task linked to a note in Writing, which stays.
+Code: `kind`, `CAPTURE_TYPES`, `kindItem` (capture-list.tsx).
 _Avoid_: type (in the UI), category
 
 **Note** (kind):
@@ -64,8 +66,9 @@ _Avoid_: label, category, folder
 
 **Inbox**:
 The place every new capture waits until you deal with it. Capitalised as a place name. A note in the Inbox is not settled
-yet, so its menus (right-click, its "…", ⌘K) offer only what it can become ("Make it") and where it goes ("Where it goes",
-the Bin last); Favorites, tags, private, the lock, Open in, sticky notes, copies, links and Export come once it has left.
+yet, so its menus (right-click, its "…", ⌘K) offer only what it is ("What it is": Kind) and where it goes ("Where it
+goes": "Move to Writing", "Move to folder in Writing…", "Add to a question as a clue…"; the Bin last). Remember,
+Favorites, the lock, Open in and Export come once it is kept.
 Code: view id `inbox`; captures with status `open` and not archived; its menu is `captureMenu` in capture-list.tsx.
 _Avoid_: queue, unsorted, triage
 
@@ -75,25 +78,29 @@ Code: view id `all`, `everything.tsx` (once called "All captures").
 Not: the Inbox (Everything keeps things after they leave it).
 _Avoid_: All captures, All notes, Library
 
-**Saved as a gem**:
-A capture you chose to keep in your own words; the capture stays as it was and a gem is made from it.
-Code: capture status `promoted`.
+**Remember** (once "Saved as a gem", "Remember this"):
+A kept note marked to come back to you: it stays where it is and shows on Gems; a term comes back as a question in
+Review. Key P on a note in Writing. An Inbox note is moved to Writing first; P there says so. "Stop remembering" takes
+the mark off.
+Code: capture status `promoted`, `rememberedAt`, `rememberLine` (lib/capture-links.tsx).
 Not: a capture that went into a question, which shares the stored status but says where it went: "Made into a question", or "A clue in “…”" (code: `keptIn` on the capture list).
-_Avoid_: promoted, kept as an idea
+_Avoid_: promoted, kept as an idea, Saved as a gem
 
 **Done with**:
 What a capture made into tasks is, out of the Inbox but still in Everything; notes marked done with before 19 Dec stay
-so. No longer a way out of the Inbox: a note there is kept (a permanent note, a gem, a question, in a folder) or goes
+so. No longer a way out of the Inbox: a note there is kept (moved to Writing, into a folder, a clue under a question) or goes
 to the Bin. A term kept in Words, its glossary, has the same stored status. R is unbound.
 Code: capture status `resolved`.
 _Avoid_: resolved, closed, dealt with, "Done with it" as a line in a menu
 
-**Keep as a permanent note**:
-An Inbox note kept for good, as a Zettelkasten keeper turns a fleeting note into a permanent one: it moves to Writing,
-the same note with its links. Key W. Its notice: "Kept as a permanent note, in Writing", with Undo. Several: "Keep N as
-permanent notes". The drop on Writing says the same.
-Code: exit `writing`, `toWriting` (lib/capture-links.tsx).
-_Avoid_: Write it out, Move to Writing
+**Move to Writing**:
+An Inbox note kept for good, as a Zettelkasten keeper turns a fleeting note into a permanent one: it moves to Writing's
+top, the same note with its links. Key W. Its notice: "Moved to Writing, out of the Inbox", with Undo. Several: "Move
+N to Writing". The drop on Writing says the same. "Move to folder in Writing…" (⇧⌘M) puts it in a folder instead,
+through the one folder picker: find a folder, "Writing, at the top", "Used lately", or "All folders" as a tree. A note
+already in Writing has "Move to…" for the same picker.
+Code: exit `writing`, `toWriting` (lib/capture-links.tsx), folder-picker.tsx.
+_Avoid_: Write it out, Keep as a permanent note, Keep in folder
 
 **Made into tasks**:
 A capture that became one or more tasks; Everything hides it behind the task it became until you pick the "Made into tasks" chip.

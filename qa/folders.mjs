@@ -1,6 +1,6 @@
 // Folders, one tree for the whole book (src/main/folders.ts, side-folder-section.tsx, folder-view.tsx,
 // folder-picker.tsx), along a person's path on the sandbox: make a folder from the sidebar and name it in place, keep
-// a Writing page in it with "Keep in folder…" (typed, ↵): beside the tree it stays in Writing's Pages naming its folder, and Recent names it too;
+// a Writing page in it with "Move to…" (typed, ↵): beside the tree it stays in Writing's Pages naming its folder, and Recent names it too;
 // keep a second page and a gem (a note too) in new Writing folders, each made from the picker's last row, open the
 // folder (only what is in it), take a page out; Undo (⌘Z) of each. Folders live in Writing since 22 Nov: no Folders
 // section, no "Not in a folder" row, no "All folders…" page.
@@ -266,8 +266,19 @@ try {
   const filedNow = await c.v('folders:of', 'captures')
   const page = (await c.writing()).find((one) => !filedNow[one.id])?.id
   const row = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
-  await menu(row, 'Keep in folder…')
-  check('"Keep in folder…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
+  await menu(row, /^Move to…/)
+  check('"Move to…" opens the picker', await h.locator('[data-folder-picker]').isVisible())
+  // Before typing, a note's picker (the owner's, 19 Dec: "at scale they will want to search", "i like the 'recents' bit"):
+  // its field says “Find a folder…”, then “Writing, at the top”, and every folder under “All folders”.
+  const before = await h.evaluate(() => {
+    const box = document.querySelector('[data-folder-picker]')
+    return {
+      field: box?.querySelector('input')?.getAttribute('placeholder') ?? '',
+      top: box?.querySelector('[data-folder-top]')?.textContent.trim() ?? '',
+      groups: [...(box?.querySelectorAll('[data-menu-group]') ?? [])].map((one) => one.dataset.menuGroup)
+    }
+  })
+  check('the note\'s picker opens on “Find a folder…”, “Writing, at the top” and “All folders”, before any folder is used', before.field === 'Find a folder…' && before.top === 'Writing, at the top' && before.groups.at(-1) === 'All folders' && before.groups[0] === 'Writing', JSON.stringify(before))
   // Beside the row it was asked from, the window never dimmed (the gate's first rule).
   const spot = await h.evaluate((id) => {
     const row = document.querySelector(`[data-row][data-id="${id}"]`)?.getBoundingClientRect()
@@ -293,7 +304,7 @@ try {
   await wait(700)
   check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'captures'))[page]), JSON.stringify((await c.v('folders:of', 'captures'))[page] ?? null))
   // Again, from its own row (in Pages, not necessarily first).
-  await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`), 'Keep in folder…')
+  await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`), /^Move to…/)
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')
   await wait(700)
@@ -320,7 +331,7 @@ try {
   await h.locator('[data-folder-kinds] [role="tab"]', { hasText: /^Notes/ }).first().click().catch(() => {}); await wait(600)
   const filedThen = await c.v('folders:of', 'captures')
   const page2 = (await c.writing()).filter((one) => !filedThen[one.id] && one.id !== page).at(-1)?.id
-  await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page2}"]`), 'Keep in folder…')
+  await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page2}"]`), /^Move to…/)
   await h.keyboard.type('Reading list')
   await wait(200)
   check('the picker\'s last row offers the new folder', /New folder “Reading list”/.test((await h.locator('[data-folder-new-pick]').textContent()) ?? ''))
@@ -331,13 +342,13 @@ try {
   const reading = await until(async () => (await c.v('folders')).find((one) => one.name === 'Reading list'))
   check('one step makes a Writing folder and keeps the page in it', await until(async () => reading?.side === 'writing' && (await c.v('folders:of', 'captures'))[page2] === reading.id), JSON.stringify(reading ?? null))
 
-  // A gem is a note (kept things, 19 Dec): from Gems' row, "Keep in folder…" offers Writing's one tree, Thesis too; a new
+  // A gem is a note (kept things, 19 Dec): from Gems' row, "Move to…" offers Writing's one tree, Thesis too; a new
   // folder made from the picker's last row is a Writing folder, and the gem, kept there, is still on Gems, which lists
   // every gem wherever its note lives. Gems has no folders of its own.
   await c.go('nuggets')
   const gemRow = h.locator('[data-page="nuggets"] button[data-row]').first()
   const gem = await gemRow.getAttribute('data-id')
-  await menu(gemRow, 'Keep in folder…')
+  await menu(gemRow, /^Move to…/)
   check('a gem\'s picker offers Writing\'s folders, Thesis among them', await h.locator('[data-folder-picker]').isVisible() && (await h.locator(`[data-folder-pick="${thesis.id}"]`).count()) === 1)
   await h.keyboard.type('Quotes to keep')
   await wait(200)
@@ -668,9 +679,30 @@ try {
   // The third loose row is asked for: a book like the owner's, its notes all in folders, has one (made above).
   for (let n = await h.locator('[data-page="articles"] button[data-row]').count(); n < 3; n++) await c.v('article:new')
   await h.locator('[data-page="articles"] button[data-row]').nth(2).waitFor()
-  await menu(h.locator('[data-page="articles"] button[data-row]').nth(2), 'Keep in folder…')
-  const pickIds = () => h.locator('[data-folder-pick]').evaluateAll((all) => all.map((one) => one.getAttribute('data-folder-pick')))
-  check('before typing, the folder kept in most and most lately leads', (await pickIds())[0] === thesis.id, JSON.stringify((await c.v('folders')).sort((a, b) => b.used - a.used).slice(0, 3).map((one) => `${one.name} ${one.used.toFixed(2)}`)))
+  await menu(h.locator('[data-page="articles"] button[data-row]').nth(2), /^Move to…/)
+  // Before typing: “Used lately” leads with the folder something was last kept in, and “All folders” is a tree, a folder
+  // inside another hung under it with a fold chevron that folds it away and back without picking anything.
+  const recentIds = await h.locator('[data-folder-recent]').evaluateAll((all) => all.map((one) => one.getAttribute('data-folder-recent')))
+  const lately = (await c.v('folders')).filter((one) => one.lastUsed && !one.archived).sort((a, b) => b.lastUsed.localeCompare(a.lastUsed))
+  check('before typing, “Used lately” leads with the folder last kept in, at most three', recentIds.length >= 1 && recentIds.length <= 3 && recentIds[0] === lately[0]?.id, JSON.stringify({ recentIds, lately: lately.slice(0, 3).map((one) => `${one.name} ${one.lastUsed}`) }))
+  {
+    const shelf = await c.v('folders')
+    const history = shelf.find((one) => one.name === 'History' && !one.parent && !one.archived)
+    const renaissance = shelf.find((one) => one.name === 'Renaissance' && one.parent === history?.id)
+    const under = () => h.evaluate(([parent, kid]) => {
+      const row = document.querySelector(`[data-folder-picker] [data-folder-pick="${kid}"]`)
+      const host = document.querySelector(`[data-folder-picker] [data-folder-pick="${parent}"]`)?.parentElement
+      return { shown: !!row, under: !!row && !!host?.contains(row) && !!row.closest('[data-branches]') }
+    }, [history?.id, renaissance?.id])
+    const was = await under()
+    await h.locator(`[data-folder-picker] [data-pick-fold="${history?.id}"]`).click().catch(() => {}); await wait(300)
+    const folded = await under()
+    const still = await h.locator('[data-folder-picker]').isVisible()
+    await h.locator(`[data-folder-picker] [data-pick-fold="${history?.id}"]`).click().catch(() => {}); await wait(300)
+    const back = await under()
+    check('“All folders” hangs Renaissance under History on a line, and History\'s chevron folds it away and back, the picker still open',
+      was.under && !folded.shown && still && back.under, JSON.stringify({ was, folded, still, back }))
+  }
   const box = await h.locator('[data-folder-pick-list]').evaluate((one) => ({ shown: one.clientHeight, all: one.scrollHeight, row: one.querySelector('[data-folder-pick]')?.getBoundingClientRect().height ?? 0, fades: one.classList.contains('mf-more') }))
   check('a long picker scrolls under the lists\' fade, the rest of the folders below the first rows', box.fades && box.all > box.shown, JSON.stringify(box))
   if (shots) await c.both(`${shots}/picker-frecency`)
@@ -1787,35 +1819,44 @@ try {
     await kindRow.scrollIntoViewIfNeeded(); await kindRow.click(); await wait(1200)
     const row = (id) => h.locator(`[data-page="folders"] button[data-row][data-id="${id}"]`)
     check('both stand on the folder\'s page', (await row(written).count()) === 1 && (await row(caught).count()) === 1)
-    const pick = async (id, line) => {
+    // Each line by its name alone: a line's hint under it and its keys are not its name.
+    const names = () => h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => { const copy = one.cloneNode(true); copy.querySelectorAll('[data-menu-hint], [data-slot$=shortcut], [data-menu-trail]').forEach((each) => each.remove()); return copy.textContent.replace(/\s+/g, ' ').trim() }))
+    const pick = async (id, line, then) => {
       await row(id).click({ button: 'right' }); await wait(400)
-      const item = h.locator('[role="menu"] [role="menuitem"]', { hasText: line })
-      if (!(await item.count())) {
-        const rows = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+      const rows = await names()
+      const at = rows.findIndex((one) => line.test(one))
+      if (at < 0) {
         await h.keyboard.press('Escape'); await wait(300)
         return rows.join(' / ') || 'no menu'
       }
-      await item.first().click(); await wait(900)
+      const item = h.locator('[role="menu"] [role="menuitem"]').nth(at)
+      if (!then) { await item.click(); await wait(900); return null }
+      // A line that opens more beside it: pointed at, then the line in it.
+      await item.hover(); await wait(500)
+      const inner = h.locator('[role="menu"] [role="menuitem"]').filter({ hasText: then }).last()
+      if (!(await inner.count())) { await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); return `no ${then} under ${rows[at]}` }
+      await inner.click(); await wait(900)
       return null
     }
-    // A gem is the note itself, marked to remember (kept things, 19 Dec): “Remember this” on its row's menu marks it where
+    // A gem is the note itself, marked to remember (kept things, 19 Dec): “Remember” on its row's menu marks it where
     // it is, makes no copy, and the line then reads “Stop remembering”, so it is never made twice.
     const meta = async (id) => (await h.evaluate(() => window.api.captures.list())).find((one) => one.id === id)
     for (const [id, from] of [[written, 'from Writing'], [caught, 'from the Inbox']]) {
       const before = (await h.evaluate(() => window.api.captures.list())).length
-      const missing = await pick(id, /^Remember this/)
+      const missing = await pick(id, /^Remember$/)
       const marked = await until(async () => !!(await meta(id))?.rememberedAt)
       const after = (await h.evaluate(() => window.api.captures.list())).length
-      check(`a note ${from}, kept in a folder: “Remember this” on its menu makes it a gem, the note itself, and it stays in the folder`, !missing && marked && after === before && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ marked, before, after, status: await status(id) }))
+      check(`a note ${from}, kept in a folder: “Remember” on its menu makes it a gem, the note itself, and it stays in the folder`, !missing && marked && after === before && (await status(id)) === 'filed' && (await whereIs(id)) === kind, missing ?? JSON.stringify({ marked, before, after, status: await status(id) }))
       // Asked again, its menu offers to stop remembering it, never to remember it a second time.
       await row(id).click({ button: 'right' }); await wait(400)
-      const lines = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+      const lines = await names()
       await h.keyboard.press('Escape'); await wait(300)
-      check(`asked again, the note ${from} offers “Stop remembering”, no second “Remember this”`, lines.some((one) => one.startsWith('Stop remembering')) && !lines.some((one) => one.startsWith('Remember this')), lines.slice(0, 4).join(' / '))
+      check(`asked again, the note ${from} offers “Stop remembering”, no second “Remember”`, lines.includes('Stop remembering') && !lines.includes('Remember'), lines.slice(0, 6).join(' / '))
     }
     {
-      const missing = await pick(written, /^(A task|Make it a task)/)
-      check('"Make it a task" on a kept note makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
+      // Task is a kind (the owner's menus, 19 Dec): “Kind” › “Task” on a kept note makes a task linked to it.
+      const missing = await pick(written, /^Kind$/, /^Task$/)
+      check('“Kind” › “Task” on a kept note makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
       await h.keyboard.press('Escape'); await wait(300)
     }
     {

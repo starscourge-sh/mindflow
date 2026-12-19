@@ -7,7 +7,6 @@ import { propertySorts } from '@/lib/property-sorts'
 import { ReadsIn } from '@/lib/reads-in'
 import { cloneElement, Fragment, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { menuIcon } from '@/components/ui/menu-icon'
-import { useGroups } from '@/lib/groups'
 import { SECTIONS } from './places'
 import { spring, still } from '@/lib/motion'
 import type { Editor, JSONContent } from '@tiptap/core'
@@ -527,8 +526,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       // A menu that is open takes the keys its own lines show (row-menu.tsx), on what it was opened for: the list
       // under it stands down, or one press took the way out twice, once here and once there, and the second said no.
       if (menuOpen()) return
-      // P, W and D take that way out on the row under the cursor, as the menu says: P remembers it (it stays here), W keeps
-      // it as a permanent note, D (⌫) bins it; ↵ opens it (R, “Done with it”, and H are gone). Shift alone is not an exit:
+      // P, W and D take that way out on the row under the cursor, as the menu says: P remembers a kept note (in the Inbox
+      // it says to move it to Writing first), W moves it to Writing, D (⌫) bins it; ↵ opens it (R, “Done with it”, and H are gone). Shift alone is not an exit:
       // Shift+R is half of G R typed in capitals.
       const one = !event.shiftKey && EXITS.find((e) => e.key === event.key)
       // With rows picked, the key is the selection's, never the cursor's row: every picked capture still in the Inbox
@@ -795,7 +794,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         title={title}
         // What the Inbox holds, waiting only or dealt with too: a filter, so at the line's left, always in the same place, away from Go through and the views on the right.
         lead={inboxPage && !chosen.length ? (
-          <Tip label={everything ? 'Every note and task, dealt with or not. Off: only what waits' : 'What you have dealt with too (kept as permanent notes, made gems or tasks), and every task'}>
+          <Tip label={everything ? 'Every note and task, dealt with or not. Off: only what waits' : 'What you have dealt with too (moved to Writing, made gems or tasks), and every task'}>
             <label data-sorted-too className="-ml-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-control whitespace-nowrap text-foreground/85 hover:bg-accent/60">
               <Switch checked={everything} onCheckedChange={(on) => (setChosen([]), setSortedToo(on))} aria-label={DEALT_TOO} />
               {/* Its words only while the list has the page's width: beside a note (or one looked at, spread out) the switch alone. */}
@@ -1281,11 +1280,10 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
 
 /**
  * Where an open capture is, and where it can go, on the capture itself: “Inbox” beside its place in the list, which
- * opens the same ways out its details list under “Where it goes” (one list, capture-list.tsx), Writing's folders
- * beside “Keep as a permanent note”. One that has left the Inbox says where it went, with the way back.
+ * opens the same ways out its details list under “Where it goes” (one list, capture-list.tsx): “Move to Writing”, and
+ * “Move to folder in Writing…” for the folder picker. One that has left the Inbox says where it went, with the way back.
  */
-export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label'>>; onBack?: (id: string) => void }): React.JSX.Element {
-  const folders = useGroups('writing')
+export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label' | 'rememberedAt'>>; onBack?: (id: string) => void }): React.JSX.Element {
   // Kept in a folder: the chip names it, read live, so a note open in its own tab or window says where it went at once.
   const allFolders = useFolders()
   const folderOf = useCaptureFolderOf()[capture.id]
@@ -1295,7 +1293,7 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
   const inInbox = capture.status === 'open' && !keptIn && !archived
   const Status = archived ? Archive : STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
   // Each line its name alone, as its menus have it (capture-list.tsx `captureMenu`).
-  const ways = captureWays(capture, { onBack, folders }).map(({ hint: _, ...way }) => way)
+  const ways = captureWays(capture, { onBack }).map(({ hint: _, ...way }) => way)
   // What it can become, a rule, then the ways to be done with it; the menu puts the Bin last itself.
   const done = ways.findIndex((way) => way.id === 'resolved')
   return (
@@ -1398,7 +1396,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
         <RemindMe table="captures" id={capture.id} at={capture.remindAt} inbox={inInbox} />
         {/* Out of sight, apart from the exits: whatever became of it, once kept, it can be put away. Not from the Inbox:
             Archive is for kept notes that have served their turn (the owner, 19 Dec). One archived before shows its way back. */}
-        {(!inInbox || !!capture.archivedAt) && <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Kept, out of sight'}>
+        {(!inInbox || !!capture.archivedAt) && <Prop icon={capture.archivedAt ? ArchiveRestore : Archive} active={!!capture.archivedAt} onClick={capture.archivedAt ? bringBackLine('captures', capture.id, capture.label).run : () => void archive('captures', [capture.id], true)} tip={capture.archivedAt ? 'Back where it came from' : 'Out of sight, back any time'}>
           {capture.archivedAt ? 'Bring back' : 'Archive'}
         </Prop>}
       </Island>

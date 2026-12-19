@@ -52,7 +52,7 @@ export const decideDay = (settings: Pick<Settings, 'weeklyDay'> | null): string 
 /** What each way out reads as in the closing count: "6 saved as gems". */
 const SUMMED: Record<string, [string, string]> = {
   Remembered: ['marked to remember', 'marked to remember'],
-  'Kept as a permanent note, in Writing': ['kept as a permanent note', 'kept as permanent notes'],
+  'Moved to Writing': ['moved to Writing', 'moved to Writing'],
   'Moved to the Bin': ['moved to the Bin', 'moved to the Bin'],
   'A task': ['made a task', 'made tasks'],
   'Left open': ['left open', 'left open'],
@@ -271,10 +271,10 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
         done('Left open')
       }))
     }
-    // Marked to remember, it stays in the Inbox until it is kept (kept things, 19 Dec): decided all the same, so on to the next.
+    // P here is refused by exit itself, which says to move the note to Writing first (the owner's menus, 19 Dec): a
+    // note is remembered once it is kept, so it stays, undecided.
     void exit(id, status, undo).then(() => window.api.captures.get(id)).then((now) => {
-      if (status === 'promoted' && now?.rememberedAt) done('Remembered')
-      else if (now?.status !== 'open') done()
+      if (now?.status !== 'open') done()
     })
   }
 
@@ -519,8 +519,9 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
           ) : (
             <>
               <Ways title="Keep">
-                <Action label="Remember" keycap="P" tip={exitWhat('promoted')} tint="purple" run={() => decide('promoted')} />
-                <Action label="Permanent note" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
+                {/* No “Remember”: a note is remembered once it is kept (the owner, 19 Dec: "why would i have the option to
+                    keep an inbox item i may delete, as a gem?"). */}
+                <Action label="Move to Writing" keycap="W" tip={exitWhat('writing')} tint="brown" run={() => decide('writing')} />
                 <Action label="Task" keycap="T" tip="Make it a task: it goes into your tasks, linked to this note. A list makes a task a line" tint="blue" run={() => decide('task')} />
               </Ways>
               <Ways title="Let go">

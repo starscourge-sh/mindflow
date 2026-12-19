@@ -27,15 +27,15 @@ const check = async (name, ok, detail = '') => told(name, ok, ok ? detail : `${d
 const shot = (name) => (process.env.QA_SHOTS ? h.screenshot({ path: join(process.env.QA_SHOTS, `start-fresh-${name}.png`) }) : Promise.resolve())
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
-  // An Inbox note kept in a folder, as a person files one (opened, ⌘K “Keep in folder…”, a folder picked): Start fresh puts it away
+  // An Inbox note kept in a folder, as a person files one (opened, ⌘K “Move to folder in Writing…”, a folder picked): Start fresh puts it away
   // with its folder, and the Calendar's week then shows it nowhere. The example book files none of its Inbox notes.
   const filedBefore = n("select count(*) from captures where status != 'discarded' and folder_id is not null")
   await c.go('inbox'); await wait(800)
   await h.locator('[data-page="inbox"] [data-row][data-type="capture"]').first().click(); await wait(800)
-  await h.keyboard.press('Meta+k'); await wait(450); await h.keyboard.type('Keep in folder', { delay: 10 }); await wait(500); await h.keyboard.press('Enter')
+  await h.keyboard.press('Meta+k'); await wait(450); await h.keyboard.type('Move to folder in Writing', { delay: 10 }); await wait(500); await h.keyboard.press('Enter')
   await h.waitForSelector('[data-folder-picker] [data-folder-pick]', { timeout: 5000 }).catch(() => {})
   await h.locator('[data-folder-picker] [data-folder-pick]').first().click().catch(() => {}); await wait(900)
-  await check('an Inbox note kept in a folder from ⌘K with it open (“Keep in folder…”, a folder picked)', n("select count(*) from captures where status != 'discarded' and folder_id is not null") === filedBefore + 1, await notice())
+  await check('an Inbox note kept in a folder from ⌘K with it open (“Move to folder in Writing…”, a folder picked)', n("select count(*) from captures where status != 'discarded' and folder_id is not null") === filedBefore + 1, await notice())
   // A thought sent from quick capture minutes before the fresh start, as the owner sent "math app for ios and mac" at 02:26
   // and held Start fresh at 02:38 (18 Dec): the week's summary by Hal AI still read it afterwards.
   await h.evaluate(() => window.api.captures.create({ body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'math app for ios and mac' }] }] } }))

@@ -44,7 +44,7 @@ export function MenuIsland({ title, said = true, children }: { title: string; sa
   )
 }
 
-export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode } | { heading: string }
+export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode; /** Said at its end, before the arrow: what it holds now (Kind's “Note”). */ trail?: ReactNode } | { heading: string }
   /** Lines that belong together in a labelled rounded island, as a page's “…” menu and the list's Sort and View menu group theirs (a task's menu: When, Do, Open, Move, Share). */
   | { island: string; rows: RowItem[]; /** False: drawn without its name (a group left with one line, lib/menu-fold.ts). */ said?: boolean }
   /** A line that opens a small tool beside it (a calendar to pick a card's day): it closes the menu itself once used. */
@@ -103,7 +103,7 @@ export const tidy = <T,>(items: (T | 'separator')[]): (T | 'separator')[] =>
  */
 const OPEN_IN = 'Open in…'
 /** The other ways to open a thing, most used first: the order they take inside "Open in…". */
-const WAYS_TO_OPEN = ['open over the page', 'open in a new tab', 'open to the side', 'open in a new window', 'read']
+const WAYS_TO_OPEN = ['open over the page', 'open in a new tab', 'open to the side', 'open in a new window', 'stick on the desktop', 'read']
 const NESTS: [string, RegExp][] = [
   // Every way to open it other than a click, in one place (11 Nov: "Open", "Open in…", "Read" and "Open in a new
   // tab" stood in four places down one menu). No menu has a plain "Open": a click or ↵ opens it (the owner, 19 Dec).
@@ -121,7 +121,7 @@ export function nest(items: RowItem[]): RowItem[] {
 
 /**
  * A line said twice in one menu, or twice in one submenu, is a bug: two builders fed the same menu (the owner, 6 Dec,
- * a gem's menu with “Keep in folder…”, “Copy link” and both window lines twice each). Said as an error, so every probe
+ * a gem's menu with “Move to…”, “Copy link” and both window lines twice each). Said as an error, so every probe
  * that opens a menu fails on it ("no errors on the page"), not only the one that looks.
  */
 function twice(items: RowItem[]): void {
@@ -224,7 +224,7 @@ export const lines = (items: Shown[], run: (go: () => void) => void = (go) => go
       </ContextMenuSub>
     ) : 'items' in item ? (
       <ContextMenuSub key={`${item.label}-${index}`}>
-        <ContextMenuSubTrigger>{item.icon}{item.icon ? <span className={MENU_LINE}>{item.label}</span> : item.label}</ContextMenuSubTrigger>
+        <ContextMenuSubTrigger data-menu-line={item.label}>{item.icon}{item.icon ? <span className={MENU_LINE}>{item.label}</span> : item.label}{item.trail}</ContextMenuSubTrigger>
         {/* Wider where a line carries a hint under its name, so the hint keeps to two lines. */}
         <ContextMenuSubContent className={item.items.some((one) => one && one !== 'separator' && 'hint' in one && one.hint) ? 'w-64' : 'w-52'}>{lines(item.items.filter(Boolean) as Shown[], run)}</ContextMenuSubContent>
       </ContextMenuSub>
