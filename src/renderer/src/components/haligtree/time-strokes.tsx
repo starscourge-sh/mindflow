@@ -8,7 +8,7 @@
  * lib/stroke-places.ts, for everything that asks. Heat maps and day grids draw
  * small squares instead, and the Goals road dots (time-dots.tsx).
  */
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { TIP } from '@/lib/float'
 import type { Places } from '@/lib/stroke-places'
 
@@ -26,6 +26,52 @@ export const STROKE_INK = {
 /** How many of the screen's own pixels make a CSS px here, kept up as the window is zoomed or moved to another screen: the strokes stand on those. */
 const watchScale = (tell: () => void): (() => void) => (window.addEventListener('resize', tell), () => window.removeEventListener('resize', tell))
 export const useScreenScale = (): number => useSyncExternalStore(watchScale, () => window.devicePixelRatio || 1)
+
+/**
+ * Calls `tell` whenever `el` may have moved or changed size: its own size or its page's changed, the window did, or
+ * something it stands in finished gliding into place. Never on every draw. Returns the way to stop.
+ */
+function watchPlace(el: Element, tell: () => void): () => void {
+  const landed = (event: Event): void => void (event.target instanceof Node && event.target.contains(el) && tell())
+  const watch = new ResizeObserver(tell)
+  watch.observe(el)
+  watch.observe(el.closest('[data-page]') ?? document.body)
+  window.addEventListener('resize', tell)
+  document.addEventListener('transitionend', landed)
+  document.addEventListener('animationend', landed)
+  return () => {
+    watch.disconnect()
+    window.removeEventListener('resize', tell)
+    document.removeEventListener('transitionend', landed)
+    document.removeEventListener('animationend', landed)
+  }
+}
+
+/**
+ * The room a row of strokes has in `box`: `width`, its width in whole CSS px (the card a row is drawn in), and `room`,
+ * the part of it on whole screen pixels, where a row is laid out (lib/stroke-places.ts). A box whose left edge falls
+ * between two screen pixels has one pixel fewer: Strokes moves its row right onto the next whole pixel, and a row laid
+ * across the box's full width then ran past its right edge by that fraction (the Journal's year at 900 px, half a px
+ * over its card, week-walk 19 Dec). `atOnce` reads it as the box is first laid out; else the first read waits for the
+ * size watch (a book's strip: read by hand as the reader opened, it laid out the whole window there and then).
+ */
+export function useStrokeRoom(box: RefObject<HTMLElement | null>, atOnce = false): { width: number; room: number } {
+  const [size, setSize] = useState({ width: 0, room: 0 })
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const read = (): void => {
+      const k = window.devicePixelRatio || 1
+      const { left, width: wide } = el.getBoundingClientRect()
+      const width = Math.floor(wide)
+      const room = Math.max(0, (Math.floor((left + width) * k) - Math.ceil(left * k)) / k)
+      setSize((was) => (was.width === width && was.room === room ? was : { width, room }))
+    }
+    if (atOnce) read()
+    return watchPlace(el, read)
+  }, [box, atOnce])
+  return size
+}
 
 /** Each row as it is drawn now: its places (lib/stroke-places.ts), how far along it is drawn from and its first stroke in sight. The swell (year-zoom.ts) asks here, never the drawing. */
 export const drawn = new WeakMap<SVGSVGElement, { row: Places; shift: number; first: number }>()
@@ -46,30 +92,19 @@ export function Strokes({ row, ink, tall, attrs, height = TALL, shift = 0, view,
   const last = row.count ? row.near(shift + width + 2) + 1 : 0
   const svg = useRef<SVGSVGElement>(null)
   useLayoutEffect(() => void (svg.current && drawn.set(svg.current, { row, shift, first })))
-  // The drawing's own left edge is wherever its card puts it, often between two screen pixels: the strokes take up
-  // that fraction, so their edges land on the pixels themselves. Measured when the drawing or its page changes size,
-  // the window does, or something it stands in has finished gliding into place; never on every draw.
+  // The drawing's own left edge is wherever its card puts it, often between two screen pixels: the strokes move right
+  // by that fraction onto the next whole pixel, never left past the card's edge, inside the room useStrokeRoom left
+  // for them. Measured when the drawing or its page changes size, the window does, or something it stands in has
+  // finished gliding into place; never on every draw.
   const scale = row.scale
   useLayoutEffect(() => {
     const el = svg.current
     if (!el) return
     const sit = (): void => {
       const left = el.getBoundingClientRect().left * scale
-      el.firstElementChild?.setAttribute('transform', `translate(${(Math.round(left) - left) / scale} 0)`)
+      el.firstElementChild?.setAttribute('transform', `translate(${(Math.ceil(left) - left) / scale} 0)`)
     }
-    const landed = (event: Event): void => void (event.target instanceof Node && event.target.contains(el) && sit())
-    const watch = new ResizeObserver(sit)
-    watch.observe(el)
-    watch.observe(el.closest('[data-page]') ?? document.body)
-    window.addEventListener('resize', sit)
-    document.addEventListener('transitionend', landed)
-    document.addEventListener('animationend', landed)
-    return () => {
-      watch.disconnect()
-      window.removeEventListener('resize', sit)
-      document.removeEventListener('transitionend', landed)
-      document.removeEventListener('animationend', landed)
-    }
+    return watchPlace(el, sit)
   }, [scale])
   return (
     <svg ref={svg} data-strokes width={width} height={height} className={`block shrink-0 overflow-visible ${className}`} {...rest}>

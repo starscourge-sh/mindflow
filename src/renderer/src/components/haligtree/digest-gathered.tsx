@@ -86,9 +86,12 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
                   const day = dayKey(monday.add(d, 'day'))
                   const out = !monday.add(d, 'day').isSame(month, 'month') || (!!seen?.began && day < seen.began)
                   return (
-                    <span key={day} className="relative px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', outline: `1px solid ${rule}`, outlineOffset: '-0.5px' }}>
+                    // A kept week's name stands on its Sunday's line after the date, at the day's right, and goes under the
+                    // date where the day is too narrow for both: set at a fixed distance from the right, it lay over a
+                    // two-figure date ("Week 51" across "20", digests at 1300 px, 19 Dec).
+                    <span key={day} className="relative flex flex-wrap content-start items-start justify-between gap-x-[0.4em] px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', outline: `1px solid ${rule}`, outlineOffset: '-0.5px' }}>
                       <span className="relative inline-grid place-items-center px-[0.3em]" style={day === today ? ring(day) : undefined}>{monday.add(d, 'day').date()}</span>
-                      {d === 6 && kept && <span className="absolute right-[2.6em] top-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
+                      {d === 6 && kept && <span className="relative whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
                       {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>The book began</span>}
                     </span>
                   )

@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, placeNames, textWidth, useScreenScale } from './time-strokes'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, placeNames, textWidth, useScreenScale, useStrokeRoom } from './time-strokes'
 import { SWELL, shown, useSwell, useYearZoom } from './year-zoom'
 import { bands as bandsOf, zoomed, type Places } from '@/lib/stroke-places'
 import { useStill } from '@/lib/motion'
@@ -512,21 +512,13 @@ export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay
   const all = useMilestones(`${year}-01-01`, `${year}-12-31`)
   useReading(unloaded(all))
   const box = useRef<HTMLDivElement>(null)
-  const [w, setW] = useState(0)
+  // The card's width, and the whole screen pixels in it the strokes are laid on (time-strokes.tsx useStrokeRoom).
+  const { width: w, room } = useStrokeRoom(box, true)
   // Where the pointer is: which band of the year, and how far along it in px from its left edge. The day pointed at is
   // read from this every time the year is drawn: a pinch or a swipe along moves the days under a pointer that has not
   // moved, and the line under the strokes stayed with the day pointed at before (12 Nov; a book's page strip the same).
   const [aim, setAim] = useState<{ band: number; px: number } | null>(null)
   const [aimed, setAimed] = useState<string>(`${year}-01-01`)
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const measure = (): void => setW(el.clientWidth)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
   const start = dayjs(`${year}-01-01`).hour(12)
   const days = start.endOf('year').diff(start.startOf('day'), 'day') + 1
   const today = dayKey()
@@ -546,7 +538,7 @@ export function YearMarks({ year, onOpenDay, months }: { year: string; onOpenDay
   // stands is its `rest` row (lib/stroke-places.ts): whole screen pixels, one pitch for every band, the card's remainder
   // between the months.
   const scale = useScreenScale()
-  const bands = bandsOf(Array.from({ length: 12 }, (_, m) => monthStart(m + 1) - monthStart(m)), w, scale).reduce<{ from: number; to: number; firstMonth: number; months: number; rest: Places }[]>((sofar, rest) => {
+  const bands = bandsOf(Array.from({ length: 12 }, (_, m) => monthStart(m + 1) - monthStart(m)), room, scale).reduce<{ from: number; to: number; firstMonth: number; months: number; rest: Places }[]>((sofar, rest) => {
     const firstMonth = sofar.reduce((sum, one) => sum + one.months, 0)
     return [...sofar, { from: monthStart(firstMonth), to: monthStart(firstMonth + rest.groups.length), firstMonth, months: rest.groups.length, rest }]
   }, [])

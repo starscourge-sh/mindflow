@@ -14,7 +14,7 @@ import { openPdf } from "./pdf-reader"
 import type { Chapter } from "./epub-chapters"
 import { readingFace } from "./epub-reader"
 import { num } from '../../../../main/dates'
-import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, useScreenScale } from "@/components/haligtree/time-strokes"
+import { LOW, STROKE_INK, StrokeAxis, StrokeRule, StrokeTip, Strokes, TALL, useScreenScale, useStrokeRoom } from "@/components/haligtree/time-strokes"
 import { SWELL, useSwell, useYearZoom } from "@/components/haligtree/year-zoom"
 import { GAP, strip as stripOf } from "@/lib/stroke-places"
 import { useStill } from "@/lib/motion"
@@ -213,26 +213,20 @@ function PageStrip({ src, name, pages, page, ribbon, cited, marks, onPage, chapt
   // A place named as the strip names it: a chapter's number, or a page as printed.
   const said = (n: number): string => (chapters ? `ch. ${num(n)}` : `p. ${labelFor(src, n)}`)
   const strip = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  // Its width from the size watch alone, which tells it as soon as the page is laid out: read by hand as the reader
-  // opened, it made the browser lay out the whole window there and then (182 ms of a book's open).
-  useEffect(() => {
-    const el = strip.current
-    if (!el) return
-    const watch = new ResizeObserver(([entry]) => entry && setWidth(Math.floor(entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width)))
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+  // Its width, and the whole screen pixels in it the strokes are laid on, first read when the size watch tells it the
+  // page is laid out: read by hand as the reader opened, it made the browser lay out the whole window there and then
+  // (182 ms of a book's open).
+  const { width, room } = useStrokeRoom(strip)
   // Pinched, the book spreads wider inside the card: each page `base` px apart at the whole book, `PAGE_DEEP` at the closest.
   // Where each stroke stands is lib/stroke-places.ts `strip`: whole screen pixels at one pitch, as many hairlines as fit
   // and never more than the pages, the (pinched) width filled to within one pitch, which stays at the strip's end.
   const scale = useScreenScale()
-  const { view, whole } = useYearZoom(strip, [{ base: (width + GAP) / Math.max(1, pages), wide: (at) => stripOf(pages, width * at, scale).width, clip: width, scale }], PAGE_DEEP)
+  const { view, whole } = useYearZoom(strip, [{ base: (width + GAP) / Math.max(1, pages), wide: (at) => stripOf(pages, room * at, scale).width, clip: width, scale }], PAGE_DEEP)
   const z = view.z
   const zoomed = z > 1.001
   const pan = view.pans[0] ?? 0
   const spread = width * z
-  const row = stripOf(pages, spread, scale)
+  const row = stripOf(pages, room * z, scale)
   const count = row.count
   // Turned off (here, or in the reader's View menu): the strip then only shows, it does not seek (paper.ts), and its
   // strokes no longer stand up under the pointer, a cue that would promise a page it will not open.

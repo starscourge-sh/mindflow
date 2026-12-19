@@ -168,20 +168,36 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
     }
     // The frames between the third word and the fade's start (writing, below): the parts to fade made ready first.
     let rising = 0
+    // The parts that faded stay layers of their own (data-day-ready) until they are back, and only then are let go:
+    // let go as Esc began the way back, each was drawn again on every frame of its fade, five frames of the way back held
+    // 21 to 51 ms (week-walk, 19 Dec). Ended by the fades themselves, read as they start, whatever their length; a fade
+    // cut short (writing again, the page gone) ends it too.
+    let settling = 0
+    let mounted = true
+    const settle = (): void => {
+      cancelAnimationFrame(settling)
+      settling = requestAnimationFrame(() => {
+        settling = 0
+        const fades = document.getAnimations().filter((one) => one instanceof CSSTransition)
+        void Promise.allSettled(fades.map((one) => one.finished)).then(() => {
+          if (mounted && !root.hasAttribute('data-day-writing') && !rising) root.removeAttribute('data-day-ready')
+        })
+      })
+    }
     const back = (): void => {
       words = 0
       scroller?.removeEventListener('scroll', hold)
       scroller = null
       cancelAnimationFrame(rising)
       rising = 0
-      root.removeAttribute('data-day-ready')
-      if (!root.hasAttribute('data-day-writing')) return
+      if (!root.hasAttribute('data-day-writing')) return void root.removeAttribute('data-day-ready')
       // Leaving writing mode hushes its soundscape, whichever way: Esc ("Esc to leave"), a click away, another page.
       // It comes again with the next words (the user, 20 Nov 2026: "pressed escape, it's still playing").
       scapeStop(1)
       root.removeAttribute('data-day-writing')
       stepFade(dom, 'out')
       tellDeskWriting()
+      settle()
     }
     // The caption over the words fades once you type and comes back on an emptied page, while you write alone (main.css).
     const box = dom.closest('[data-day-write]')
@@ -256,6 +272,10 @@ export function useWritingQuiet(editor: Editor | null, day: string): number {
       shown.disconnect()
       off()
       back()
+      // Gone with the page: its way back no longer decides, and data-day-ready goes now.
+      mounted = false
+      cancelAnimationFrame(settling)
+      root.removeAttribute('data-day-ready')
       editor.off('update', emptied)
       box?.removeAttribute('data-day-begun')
       // Run once the page is gone: only the day pages still open keep their way marked.

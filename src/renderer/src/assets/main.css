@@ -4114,8 +4114,9 @@ html:not([data-light]) {
      it: one of 35 ms some 68 ms into the way back, two runs running (19 Dec, week-walk). Told the opacity will change, it
      keeps them drawn, and coming back is only the fade. Told so a frame before the fade begins (data-day-ready,
      day-writing.tsx), as the room's close is split: told in the fade's first frame, each was made a layer of its own and
-     drawn there, and going in held that frame 35 ms (round 7). Nested under the one list of what fades, so both always
-     name the same boxes. */
+     drawn there, and going in held that frame 35 ms (round 7). Let go only once the way back has ended (day-writing.tsx
+     settle): let go as Esc began it, each was drawn again on every frame of its fade (19 Dec). Nested under the one list
+     of what fades, so both always name the same boxes. */
   :root[data-day-ready] & { will-change: opacity; }
 }
 /* The floating "New" (home.tsx) is the one box that cannot be faded by the rules above: its own motion writes opacity and
