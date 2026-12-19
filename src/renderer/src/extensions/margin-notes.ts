@@ -1055,57 +1055,29 @@ function placeAt(view: EditorView, left: number, top: number, from: number, to: 
 }
 
 /**
- * The column ↑ and ↓ keep: the caret's left as a run of them began, and where the last of them put the caret. Any
- * other key, a click or typing moves the caret elsewhere, and the run is over.
- */
-const goals = new WeakMap<EditorView, { x: number; at: number | null; from: number; ours: boolean }>()
-
-/**
- * ↑ or ↓ from the first row of a noted line, at the run's column. There the browser's own move stepped past the note
- * at the start of the words: ↑ went two lines up, past the line above (editor walk, 19 Dec). Everywhere else the move
- * is the browser's own (a folded heading, a callout, a table, code each step as they always do), and the run's column
- * is kept through its moves. One more: once the page has moved the caret, the browser takes its column afresh from
- * where the caret stands, so while that is off the run's column (a short line the column did not reach: a callout's
- * first words stand further in) the page makes the next move too, and hands the run back once the caret is on its
- * column again. The browser's own then carries on from the same place it would have with no note on the page.
+ * ↑ or ↓ from the very start of a noted line, by the browser's own line move, so it keeps its own column as it does
+ * on every other line. At the start the caret stands beside the note (a piece at the start of the line's words that
+ * cannot be written in), and the browser's move from there stepped past it: ↑ went two lines up, past the line above
+ * (editor walk, 19 Dec). So the caret is put on the first letter of the words themselves and the same move made from
+ * there; ProseMirror reads where it lands, as after any key of the browser's own. Anywhere else on a noted line, and
+ * on every other line, ↑ and ↓ are the browser's alone. (The page moving the caret itself lost the browser's column, and
+ * keeping one by hand never quite matched it: 23px off in a table under a callout, 15px down a page.)
  */
 function upDown(view: EditorView, up: boolean, shift: boolean): boolean {
-  const { state } = view
-  const { $head, head } = state.selection
-  const was = goals.get(view)
-  const row = view.coordsAtPos(head, head === $head.start() ? 1 : -1)
-  const live = !!was && was.at === head
-  const x = live ? was.x : row.left
-  // Half a letter: a caret set by the page stands on the letter edge nearest the column.
-  const off = live && was.ours && Math.abs(row.left - x) > 6
-  if (!$head.parent.isTextblock || (!notedFirstRow(view) && !off)) {
-    goals.set(view, { x, at: null, from: head, ours: false })
-    return false
-  }
-  let to: number
-  if (!view.endOfTextblock(up ? "up" : "down")) {
-    // A row of the same line.
-    const y = up ? row.top - (row.bottom - row.top) / 2 : row.bottom + (row.bottom - row.top) / 2
-    to = placeAt(view, x, y, $head.start(), $head.end(), up ? $head.start() : $head.end())
-  } else {
-    // The nearest row drawn above or below this one, at the column: a folded section's lines are not drawn, and a
-    // table's next cell along the same row is not above or below it; in a table, the cell under the column.
-    const near = (from: Selection): boolean => {
-      const dom = view.nodeDOM(from.$head.before()) as HTMLElement | null
-      if (!dom?.getClientRects?.().length) return false
-      const edge = view.coordsAtPos(up ? from.$head.end() : from.$head.start())
-      return up ? edge.bottom <= row.top + 1 : edge.top >= row.bottom - 1
-    }
-    let next = Selection.findFrom(state.doc.resolve(up ? $head.before() : $head.after()), up ? -1 : 1, true)
-    while (next && !near(next)) next = Selection.findFrom(state.doc.resolve(up ? next.$head.before() : next.$head.after()), up ? -1 : 1, true)
-    if (!next) return false
-    const edge = view.coordsAtPos(up ? next.$head.end() : next.$head.start())
-    const found = view.posAtCoords({ left: x, top: (edge.top + edge.bottom) / 2 })
-    const $found = found ? state.doc.resolve(found.pos) : null
-    to = $found && $found.parent.isTextblock && $found.parent !== $head.parent ? $found.pos : up ? next.$head.end() : next.$head.start()
-  }
-  view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, shift ? state.selection.anchor : to, to)).scrollIntoView())
-  goals.set(view, { x, at: to, from: head, ours: true })
+  const { selection } = view.state
+  const { $head } = selection
+  if (!$head.parent.isTextblock || $head.parentOffset !== 0 || !$head.parent.firstChild?.isText || !notedFirstRow(view)) return false
+  const line = view.nodeDOM($head.before()) as HTMLElement | null
+  const doc = view.dom.ownerDocument
+  const walk = line ? doc.createTreeWalker(line, NodeFilter.SHOW_TEXT, { acceptNode: (one) => (one.parentElement?.closest("[data-margin-note]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) }) : null
+  const text = walk?.nextNode()
+  const picked = doc.getSelection()
+  if (!text || !picked?.modify) return false
+  if (shift && !selection.empty) {
+    const from = view.domAtPos(selection.anchor)
+    picked.setBaseAndExtent(from.node, from.offset, text, 0)
+  } else picked.collapse(text, 0)
+  picked.modify(shift ? "extend" : "move", up ? "backward" : "forward", "line")
   return true
 }
 
@@ -1170,14 +1142,8 @@ export const MarginNotes = Extension.create({
           decorations: (state) => key.getState(state)?.set,
           // A click in the empty margin beside a block writes there, as a pencil would (the owner, 13 Dec: "it says the
           // 'margin' is for my own notes but ive never been able to type in it"; it opened only from the “⋮⋮” menu).
-          // Any key but ↑ and ↓ ends a run of them (`upDown`).
-          handleKeyDown: (view, event) => {
-            if (!["ArrowUp", "ArrowDown", "Shift", "Meta", "Alt", "Control"].includes(event.key)) goals.delete(view)
-            return false
-          },
           handleDOMEvents: {
             mousedown: (view, event) => {
-              goals.delete(view)
               if (event.button !== 0) return false
               const found = inMargin(view, event)
               if (!found) return false
@@ -1212,16 +1178,6 @@ export const MarginNotes = Extension.create({
           view.dom.addEventListener("focusout", turned)
           return {
             update: (now, before) => {
-              // The browser's own ↑ or ↓ in a run: the run's column kept for the next (`upDown`).
-              // Its column is where the caret came down, as the browser's own is, unless the line was too short to reach
-              // it (the caret at the line's end, short of it), where the browser keeps it for the next line.
-              const goal = goals.get(now)
-              const { head, $head } = now.state.selection
-              if (goal && goal.at === null && head !== goal.from) {
-                goal.at = head
-                const left = now.coordsAtPos(head, head === $head.start() ? 1 : -1).left
-                if (!(head === $head.end() && left < goal.x)) goal.x = left
-              }
               // Lit after the change is done with, a frame on: run inside the update, it wrote to the notes while the
               // input rules were still at work, and "> " at a line's start stopped making a quote (18 Dec).
               cancelAnimationFrame(litSoon.get(now) ?? 0)
