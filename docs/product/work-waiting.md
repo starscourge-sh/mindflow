@@ -158,6 +158,12 @@ Items:
   - the Inbox and Tasks pages' own menu: "Tidy names…" opens the same preview for that page's long ones;
   - one item: its right-click "Shorten the name" (same engine, one Undo).
   The Settings backfill then points at these or goes (ask). No Apple Intelligence: these rows are not offered. **queued**
+- **Tasks' "New" tab folds into "All"** (the owner, 20 Dec: "why cant 'new' be a tab/filter on 'all'", screenshot of the
+  tab row Today, Upcoming, Later, Routines, All, New, Projects, Goals). "New" (tasks-view.tsx mode 'newtasks') is All's
+  open tasks made in the last two days, newest first: a view of All, not a place. Cut the tab; All gets it as a filter
+  in its own controls ("New" beside its search and Sort: made in the last two days, newest first), kept in the step so
+  Back returns to it. Check every link that opens 'newtasks' (quick box after a task is taken, Home, ⌘K) and send it
+  to All with the filter on. Sweep the other tab rows for a tab that is only another tab filtered. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
