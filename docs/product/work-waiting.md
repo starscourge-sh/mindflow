@@ -253,6 +253,14 @@ Items:
   numbered columns). The year's last page is built to that standard: one large object that is the year's own (its
   cassette or sheet, made of its own pictures and words), filling its half, with the year's figures set beside it as
   the cover sets its contents, not three lines on a small stub. **queued**
+- **Pictures cut to a shape miss the face in the digests** (the owner, 20 Dec: "thought you were able to use apple
+  intelligence to focus on face?", screenshot of "The week in figures": the week's ticket crops a painted portrait
+  through the middle, the person's face out of the frame). The app has the Mac's face and subject finder
+  (native/labels.swift, main/labels.ts "picture:focus", lib/picture-focus.ts), but it only places stored pictures
+  (haligtree://assets/…) drawn as an <img> with object-fit: cover; the digest's tickets, stamps and covers draw their
+  painting another way (painted.ts, a background or a canvas), so they are cut on the middle. One rule for every
+  picture cut to a shape, whatever draws it: read its focus once and place the cut on it. Sweep every surface that
+  crops a picture (digests, Wrapped, covers, stickies, Home, the Files grid). **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
