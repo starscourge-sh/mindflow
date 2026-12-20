@@ -143,8 +143,9 @@ export function useWhole(id: string | undefined, reread: ((id: string) => void) 
   again.current = reread
   useEffect(() => {
     if (!id) return
-    return window.api.captures.onChange((what) => {
-      if (!again.current || !what?.some((one) => one.id === id && one.whole)) return
+    // `named`, not `what`: a plain write told in the same moment makes `what` null, and the whole is still told beside it.
+    return window.api.captures.onChange((_what, named) => {
+      if (!again.current || !named.some((one) => one.id === id && one.whole)) return
       drawing(true)
       again.current(id)
     })
@@ -347,12 +348,12 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
   // Something else wrote: with nothing of yours waiting, show what is there now.
   useEffect(() => {
     if (!id) return
-    return window.api.captures.onChange(async (what) => {
+    return window.api.captures.onChange(async (what, named) => {
       const note = open.current
       // Another note's write (named) is none of this one's: nothing is read or compared for it.
       if (!note || (what && !what.some((one) => one.id === note.id))) return
       // Put in whole by the book: opened again from there by its page (`useWhole`, below), never patched in here.
-      if (again.current && what?.some((one) => one.id === note.id && one.whole)) return
+      if (again.current && named.some((one) => one.id === note.id && one.whole)) return
       const idle = (): boolean => note === open.current && !note.editor.isDestroyed && !running.current && !queue.current.length && sameWords(wordsOf(note.editor, null), note.sent)
       if (!idle()) return
       // Asked of the book where the words lie, "still these?": they are read back (a long note's 4 MB, rebuilt on

@@ -1,6 +1,7 @@
 import type { NotchState, RingWords } from '../main/goal-glance'
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { channels } from './hear'
+import { heardOf, toldMore, toldNone, type Told } from './told'
 import type { Frost, LinkMetadata, LookPicture } from './index.d'
 import type { Capture, CaptureMeta, CapturePatch, Change, SaveResult } from '../main/captures'
 import type { Moment } from '../main/celebrate'
@@ -32,20 +33,21 @@ type PillGap = { left: number; top: number; right: number; bottom: number } | nu
 let pillGap: PillGap = null
 heard.on('pill:gap', (_event, gap: PillGap) => void (pillGap = gap))
 
-const changes = new Map<(what: Change[] | null) => void, Change['kind'][] | undefined>()
+/** A listener: `what` is null for anything, else the notes named; `named` is every note named, even when `what` is null. */
+type Listen = (what: Change[] | null, named: Change[]) => void
+const changes = new Map<Listen, Change['kind'][] | undefined>()
 // A burst of changes, an import or several saves in a row, is told once,
-
-// with every note it touched (null: anything may have changed).
+// with every note it touched (null: anything may have changed), the notes named kept beside a null (told.ts).
 let telling: ReturnType<typeof setTimeout> | undefined
-let told: Change[] | null | undefined
+let told: Told = toldNone
 heard.on('captures:changed', (_event, what: Change[] | null) => {
-  told = told === null || !what ? null : [...(told ?? []), ...what]
+  told = toldMore(told, what)
   clearTimeout(telling)
   telling = setTimeout(() => {
-    const now = told ?? null
-    told = undefined
+    const [now, named] = heardOf(told)
+    told = toldNone
     changes.forEach((kinds, listen) => {
-      if (!now || !kinds || now.some((one) => kinds.includes(one.kind))) listen(now)
+      if (!now || !kinds || now.some((one) => kinds.includes(one.kind))) listen(now, named)
     })
   }, 60)
 })
@@ -881,7 +883,7 @@ const api = {
      * Any window's write, as it happens: told which notes, or null for
      * anything. With `kinds`, only writes that could touch those.
      */
-    onChange: (listen: (what: Change[] | null) => void, kinds?: Change['kind'][]): (() => void) => {
+    onChange: (listen: Listen, kinds?: Change['kind'][]): (() => void) => {
       changes.set(listen, kinds)
       return () => void changes.delete(listen)
     }

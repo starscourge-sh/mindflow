@@ -9,6 +9,7 @@
     "src/preload/hear.ts",
     "src/preload/stand-in-clipboard.ts",
     "src/preload/say-own-copies.ts",
+    "src/preload/told.ts",
     "src/main/**/*.ts"
   ],
   "compilerOptions": {
