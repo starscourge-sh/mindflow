@@ -438,6 +438,11 @@ try {
         // The lit place's own row (a folder's row, not all it holds open under it): the row in the hand is as wide as it.
         hotW: (() => { const lit = document.querySelector('aside [data-queue-hot]'); const row = lit?.querySelector('[data-side-folder]') ?? lit; return row ? Math.round(row.getBoundingClientRect().width) : 0 })(),
         slab: [...document.querySelectorAll('aside [data-side-tab-tree][data-queue-hot]')].length,
+        // A line drawn round a tall part of the sidebar (a border, an outline or a ring of shadow on anything over a third of
+        // its height): none. Writing lit as a whole was boxed from under Favorites to the foot (the owner, 20 Dec).
+        boxed: (() => { const tall = (side?.height ?? innerHeight) / 3; return [...document.querySelectorAll('aside *')].filter((el) => { const at = el.getBoundingClientRect(); if (at.height < tall || !el.checkVisibility()) return false; const css = getComputedStyle(el); return (css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0) || ['Top', 'Left', 'Right', 'Bottom'].some((one) => css[`border${one}Style`] !== 'none' && parseFloat(css[`border${one}Width`]) > 0 && !/rgba\(.*,\s*0\)|transparent/.test(css[`border${one}Color`])) || /inset/.test(css.boxShadow) }).map((el) => `${el.tagName.toLowerCase()}${el.dataset.sideTabTree !== undefined ? '[data-side-tab-tree]' : ''} ${Math.round(el.getBoundingClientRect().height)}px`) })(),
+        // Writing lit as a whole says where the row lands by the one drop line inside it.
+        landLine: !!document.querySelector('aside [data-side-tab-tree][data-queue-hot] [data-drop-line]'),
         w: innerWidth, h: innerHeight
       }
     }, { id: pick.id })
@@ -478,6 +483,7 @@ try {
     // And it stands where those rows stand, the hand in the sidebar's middle: never hanging over the list beside it.
     check('over the sidebar the row in the hand stands within the sidebar, on its rows, never over the list', over.faceL >= over.sideL - 2 && over.faceR <= over.sideR + 2, JSON.stringify({ face: [over.faceL, over.faceR], side: [over.sideL, over.sideR] }))
     // Writing's panel lit under the hand says what letting go there does; no part lights as one slab with nothing said.
+    check('over the sidebar nothing is boxed: no line round a tall part of it, and Writing lit as a whole shows where the row lands by the drop line', !over.boxed.length && (over.slab === 0 || over.landLine), JSON.stringify({ boxed: over.boxed, slab: over.slab, landLine: over.landLine }))
     check('the sidebar stays itself while carrying: Favorites still shows, no panel lit without saying what it does, no dashed edges', (pick.pins === 0 || over.pins > 0) && (over.slab === 0 || over.tags.length > 0) && over.dashed === 0, JSON.stringify({ before: pick.pins, during: over.pins, slab: over.slab, tags: over.tags, dashed: over.dashed }))
     // Over Favorites, it lights as it did before the Bin's paper came in: its own fill, no dashed box round it or round anything else.
     const fav = await h.evaluate(() => { const el = [...document.querySelectorAll('aside [data-side-drop="pinned"]')].find((one) => one.getClientRects().length); const box = el?.getBoundingClientRect(); return box && box.height > 8 ? { x: box.left + box.width / 2, y: box.top + Math.min(18, box.height / 2) } : null })

@@ -5,7 +5,7 @@ import { movedOn } from '@/lib/to-bin'
 import { detailsShown, showDetails } from '@/lib/reading'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
 import { heroBack, heroing } from '@/lib/hero'
-import { CardAt, CarriedCard, DropWell, RoomAt } from '@/components/haligtree/carry'
+import { CardAt, CarriedCard, DropWell, LandsLine, RoomAt } from '@/components/haligtree/carry'
 import { FavoritesPanel, keepPinOrder, PinPlace, usePinRoom } from '@/components/haligtree/side-favorites'
 import { useRemindersInStep } from '@/lib/reminders'
 import { useBackLine } from '@/lib/back-line'
@@ -3196,7 +3196,9 @@ export function Home(): React.JSX.Element {
               if (headless) return (
                 <RowMenu key={section.id} list items={list === 'writing' ? spaceMenu : () => []}>
                   <div data-side-tab-tree={section.id} data-side-view={writingAsList ? 'list' : 'tree'} data-menu-room data-writing-drop={list === 'writing' ? '' : undefined} data-keep-drop="none" data-row-drop={TOP_DROP} aria-label={`${section.label}: its folders and pages`}
-                    className={`mf-drop-place flex min-h-24 flex-1 flex-col rounded-md ${writingAsList ? '' : 'pb-6'}`}>
+                    className={`relative flex min-h-24 flex-1 flex-col ${writingAsList ? '' : 'pb-6'}`}>
+                    {/* Lit as a whole, Writing says where a thing let go here lands by the one thin line, never a box round it all. */}
+                    <LandsLine />
                     {/* Notes first's "List": Gems' own list in the sidebar's place, its rows, groups, Display and filters
                         (items-view.tsx `sidebar`), in a pane of its own so the page's list keeps the keys. Writing's: its
                         folders, then its loose notes as list rows (side-writing.tsx `WritingList`). */}

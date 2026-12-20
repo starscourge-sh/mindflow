@@ -462,6 +462,39 @@ export function DropLine({ how, style, fixed = false, upright = false }: { how: 
   return <span aria-hidden data-drop-line={how} style={style} className={cn('pointer-events-none rounded-full shrink-0 bg-(--tt-brand-color-400) before:absolute before:size-2 before:rounded-full before:border-2 before:border-(--tt-brand-color-400) before:bg-background', upright ? 'w-0.5 -translate-x-1/2 before:-top-2 before:-left-[3px]' : 'h-0.5 -translate-y-1/2 before:-top-[3px] before:-left-2', fixed ? 'fixed z-[70]' : 'absolute right-2')} />
 }
 /**
+ * Where a thing let go on a whole place lands, as the one thin line every list draws: put inside a place that takes
+ * things as a whole (Writing's part of the sidebar), it watches that place light (`data-queue-hot` from split-drop.tsx,
+ * `data-drop-hot` from a list's own carry) and draws the line where the thing will stand, over the first of its loose
+ * rows (folders come first, then the loose notes, newest first), else under its last row. The place itself is never
+ * outlined: a line round the whole of Writing was a box from under Favorites to the sidebar's foot (the owner, 20 Dec:
+ * "didnt you say youll improve and make more subtle the drop area and border?").
+ */
+export function LandsLine(): React.JSX.Element {
+  const anchor = useRef<HTMLSpanElement>(null)
+  const [top, setTop] = useState<number | null>(null)
+  useEffect(() => {
+    const place = anchor.current?.parentElement
+    if (!place) return
+    const read = (): void => {
+      if (place.dataset.queueHot === undefined && place.dataset.dropHot === undefined) return setTop(null)
+      const rows = [...place.querySelectorAll<HTMLElement>('[data-side-thing], [data-list-space] [data-row][data-id]')].filter((one) => !one.closest('[data-folder-group]') && one.getBoundingClientRect().height > 0)
+      const shown = [...place.querySelectorAll<HTMLElement>('[data-side-row], [data-row][data-id]')].filter((one) => one.getBoundingClientRect().height > 0)
+      const box = place.getBoundingClientRect()
+      const at = rows[0] ? rows[0].getBoundingClientRect().top : shown.length ? shown[shown.length - 1].getBoundingClientRect().bottom : box.top + 4
+      setTop(Math.round(at - box.top))
+    }
+    const watch = new MutationObserver(read)
+    watch.observe(place, { attributes: true, attributeFilter: ['data-queue-hot', 'data-drop-hot'] })
+    return () => watch.disconnect()
+  }, [])
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {top !== null && <DropLine how="before" style={{ top, left: 12, zIndex: 20 }} />}
+    </>
+  )
+}
+/**
  * The room among pieces that stay where the page lays them (makeWay): the same quiet band with the one line through its
  * middle, laid over the page where they open it. Over the carried piece's own place, the band alone. It waits for the
  * pieces to make way, as a list's room does. The band is a tint with nothing in it, placed from the page's top (which

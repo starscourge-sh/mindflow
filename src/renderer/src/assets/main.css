@@ -5248,18 +5248,25 @@ aside[data-side-on='window'][data-book-tint] {
    itself is whole in the hand, never a faded copy left behind (the owner, 19 Dec: "i hate that the item loses opacity"). */
 [data-carried-from] { background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important; box-shadow: none !important; color: transparent !important; border-radius: 0.5rem; }
 [data-carried-from] > * { visibility: hidden !important; }
-/* A place under the hand that takes what is carried (a folder, a row, Writing's open space, Favorites, a group's
+/* A place under the hand that takes what is carried (a folder, a row, Favorites, a group's
    heading, a chip) says so by a fine line round it in the ink of where it stands, gliding in and out: never a fill, in
    the sidebar or on a page. Filled, the whole of Writing under Favorites turned one flat block of a colour from outside
    the sidebar's look, a box drawn on top of it (the owner, 19 Dec: "rather just represent it using a border because ...
    too much is happening there"), and the lists on the pages lit as blue or grey blocks with a ring beside it (the
    owner, 19 Dec, said yes to the same line everywhere). Every list's drop target carries this one class (sortable.tsx
    DROP_LIT, the shared list row in carry.tsx, the sidebar's places). The line is unlayered, so it outranks the place's
-   own classes; its glide is in the components layer, so a place with a transition of its own (a chip that grows) keeps it. */
+   own classes; its glide is in the components layer, so a place with a transition of its own (a chip that grows) keeps it.
+   Writing's part of the sidebar as a whole is no such place: a line round it was a box from under Favorites to the sidebar's
+   foot (the owner, 20 Dec), so it shows where the thing lands by the one drop line instead (carry.tsx LandsLine). */
 @layer components {
   .mf-drop-place { transition-property: color, background-color, box-shadow; transition-duration: 180ms; transition-timing-function: var(--mf-ease); }
 }
 .mf-drop-place:is([data-queue-hot], [data-drop-hot], [data-nest-hot]) { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mf-muted-strong) 55%, transparent); }
+/* A folder with its rows open under it takes what is let go on any of them, but the line goes round the folder's own row,
+   never round the folder and all it holds: that was a tall box down the sidebar (the owner, 20 Dec, the same complaint as
+   Writing's). Folders inside it keep their own rows unlit. */
+[data-folder-group].mf-drop-place:is([data-queue-hot], [data-drop-hot]) { box-shadow: none; }
+[data-folder-group]:is([data-queue-hot], [data-drop-hot]) .mf-drop-place[data-keep-drop]:not([data-folder-group]):not([data-folder-group]:is([data-queue-hot], [data-drop-hot]) [data-folder-group] *) { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mf-muted-strong) 55%, transparent); }
 /* The hand is over it, so its pointing fill would show too: the line alone says it. */
 .mf-drop-place:is([data-queue-hot], [data-drop-hot], [data-nest-hot]):hover { background-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .mf-drop-place { transition: none; } }
