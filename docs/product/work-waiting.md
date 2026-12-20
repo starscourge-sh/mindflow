@@ -300,7 +300,8 @@ Items:
   goals dont?"). Two log boxes doing one job: a task's "Add a thought…" (the shared thought box, which takes pictures)
   and the goal's own plain one-line field (goals-view.tsx, "A log: what you did, where it stands, what you think").
   The goal's log becomes the shared thought box, so a log on any kind of thing takes the same words, pictures and
-  keys; one of the second copies the uniformity audit hunts. **queued**
+  keys; one of the second copies the uniformity audit hunts. **Done 20 Dec** (707a10b4e, the owner: "do it now"): the
+  goal's log box takes a pasted, dropped or picked picture, kept with the words as one log; line-tasks checks it.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
