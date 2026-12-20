@@ -18,6 +18,22 @@ try {
   const privateIds = new Set([...gems.filter((one) => one.private).map((one) => one.id), secret?.id].filter(Boolean))
 
   await go('home')
+  // Home's newest card: its "…" opens the note's own grouped menu, the one a right click shows (islands, the kinds as
+  // dots), whole in the window, never 21 bare lines run off its foot (the owner, 20 Dec: "it does not match any of our
+  // recent work").
+  await h.locator('[data-home-feature] [data-row-menu-button]').first().waitFor({ timeout: 8000 }).catch(() => {})
+  await h.locator('[data-home-feature] [data-row-menu-button]').first().click().catch(() => {})
+  await h.waitForTimeout(500)
+  const noteMenu = await h.evaluate(() => {
+    const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)
+    if (!menu) return null
+    const box = menu.getBoundingClientRect()
+    return { groups: menu.querySelectorAll('[data-menu-group]').length, rows: menu.querySelectorAll('[role^="menuitem"]').length, top: Math.round(box.top), bottom: Math.round(box.bottom), tall: innerHeight, scrolls: menu.scrollHeight > menu.clientHeight + 1 }
+  })
+  check('Home\'s newest card: its "…" opens the note\'s grouped menu, whole in the window', !!noteMenu && noteMenu.groups >= 1 && noteMenu.rows <= 12 && noteMenu.top >= 0 && noteMenu.bottom <= noteMenu.tall, JSON.stringify(noteMenu))
+  await h.screenshot({ path: `${SHOTS}/home-card-menu.png` })
+  await h.keyboard.press('Escape')
+  await h.waitForTimeout(400)
   await h.keyboard.press('Meta+k')
   await h.waitForTimeout(500)
   await h.keyboard.type('Feed', { delay: 30 })

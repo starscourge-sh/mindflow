@@ -10,6 +10,8 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, Con
 import { keyFor } from '@/lib/keys'
 import { noteLinkText } from '@/lib/capture-links'
 import { MenuGlyph } from '@/components/ui/menu-icon'
+import { AliveIcon } from '@/components/ui/alive-icon'
+import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { SEG_LIT, SEG_TRACK } from './tab-chips'
 
 /** One line of a right-click menu, a line that opens a few more beside it, or a rule between groups. */
@@ -418,6 +420,22 @@ export function openFromGrip(event: React.MouseEvent<HTMLElement>): void {
   const box = event.currentTarget.getBoundingClientRect()
   const right = window.innerWidth - box.left < 20 * parseFloat(getComputedStyle(document.documentElement).fontSize)
   event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: right ? box.right : box.left, clientY: box.bottom + 4, button: 2 }))
+}
+
+/**
+ * A "…" inside a RowMenu that opens that menu under itself: the same grouped menu a right click shows, its islands and
+ * rows of dots and chips, fitted to the window. Never a second, flat copy of it (Home's newest card ran 21 bare lines
+ * off the window's foot, the owner, 20 Dec: "it does not match any of our recent work").
+ */
+export function RowMenuButton({ label = 'More', className }: { label?: string; className?: string }): React.JSX.Element {
+  return (
+    <Tip label={label}>
+      <button type="button" aria-label={label} data-row-menu-button onClick={openFromGrip}
+        className={cn('flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground', className)}>
+        <AliveIcon icon={DotsHorizontalIcon} size={16} />
+      </button>
+    </Tip>
+  )
 }
 
 /** Put text on the clipboard and say so. */

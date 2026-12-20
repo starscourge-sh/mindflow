@@ -23,7 +23,7 @@ import { splitTags, unloaded, unread, useInboxDays, useLive, haligtree, whenInLi
 import { useKept } from '@/lib/nav'
 import { MenuButton, useTint } from './collection-header'
 import { GrainFill, onPaper, PAPER_INK, useNoteCover } from './grain'
-import { RowMenu, copyLinkItem, flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
+import { RowMenu, RowMenuButton, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
 import { binItem } from '@/lib/to-bin'
 import { tagColour } from './tag-read'
 import { Avatar } from './avatar'
@@ -489,7 +489,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
                 className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-control font-semibold text-primary-foreground shadow-[0_6px_16px_-8px_color-mix(in_oklab,var(--mf-shadow-ink)_50%,transparent)] outline-none transition-transform duration-150 motion-safe:hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97]">
                 Open <ArrowRight className="size-3.5" />
               </button>
-              <MenuButton small items={() => flatMenu(menuFor(card, actions))} />
+              <RowMenuButton />
               <span className="ml-auto hidden text-xs text-muted-foreground @[36rem]/page:inline">{kindLabel(card)}</span>
             </div>
           </div>
@@ -624,7 +624,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
                     </button>
                   </Tip>
                 )}
-                <MenuButton small items={() => flatMenu(menuFor(lead, actions))} />
+                <RowMenuButton />
               </span>
             </div>
           </div>
