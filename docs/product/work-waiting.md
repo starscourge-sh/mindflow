@@ -221,7 +221,9 @@ Items:
   has only a one-line "Why it matters…" and dated logs; a task has its own page body, a note is all body. No reason
   but each grew its own page. Give the goal the same body a task's page has (the one editor, pasting, links, pictures),
   under its title and before the road; "Why it matters" becomes that body's first line or stays as its one-line
-  summary (ask). Logs stay dated entries. Part of the second-copies audit: one page shape for things you keep. **queued**
+  summary (ask). Logs stay dated entries. Part of the second-copies audit: one page shape for things you keep.
+  **Done 20 Dec** (b2303982e, the owner: "do it now", "stay as its own one-line summary"): notes under "Why it
+  matters", searchable; windows-walk checks typing is kept.
 - **Digest: "One word keeps coming back" never says the word big** (the owner, 20 Dec: "what word?", screenshot of the week's
   "You" card): the heading promises a word, and the word sits only in a small capitals label under it ("“DORIAN”, IN 3
   DIFFERENT WEEKS"), read as a caption. The word is the answer: set it large as the card's subject ("Dorian", then "in 3
