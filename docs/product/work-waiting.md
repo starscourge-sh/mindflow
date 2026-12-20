@@ -77,6 +77,16 @@ Items:
   bar reads as none. macOS says it outright: NSScreen's safeAreaInsets.top and auxiliaryTopLeftArea /
   auxiliaryTopRightArea (macOS 12+) give the notch and its width. Read them through the native helper (Mac only, a
   `// Mac only:` note on the source and its wrapper) and size the pill from the real notch width; no threshold. **queued**
+- **Audit: everything hardcoded** (the owner, 20 Dec: "a comprehensive audit of the code to find all spots where things are
+  hardcoded", after the notch was found guessed from the menu bar's height). Read the whole of src/ (main, preload,
+  renderer) and list every place a value stands in for something the app could read or the person could set:
+  guesses from a number (thresholds like the 30-point menu bar), sizes and positions in pixels that should come from
+  the element or the screen, the owner's own things (book names, folder names, paths, their apps, their timezone or
+  language), English words built in code instead of the copy, dates and times, limits and caps (the folder picker's 150,
+  "last 3"), timings with no reason written, colours outside the theme, platform checks, and special cases for one
+  person's data. Each row: file:line, the value, what it stands in for, the real source it should come from, and how
+  much it matters at scale (a ~1,000-note book, another Mac, another person). Read-only, its list sorted most harmful
+  first, in docs/product/hardcoded-audit.md; nothing changed without the owner's yes. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
