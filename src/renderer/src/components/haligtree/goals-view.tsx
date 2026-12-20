@@ -1304,8 +1304,10 @@ function roadSaid(dot: Dot, today: string, days: Map<string, Gloss[]>, milestone
   }
 }
 
-/** Up to a month, a road is one line of days; longer, a column a week, Monday at the top. */
+/** Up to a month, a road is one line of days, where that line fits its room; else a column a week, Monday at the top. */
 const ONE_LINE = 31
+/** A road of days drawn as one line: a month at most, and only where every square fits the line, never split into rows. */
+const oneLine = (road: RoadShape, room: number): boolean => road.by === 'day' && road.dots.length <= ONE_LINE && heatFits(room, false) >= road.dots.length
 
 /**
  * Every marked day on a road, in road order, each once: the milestones, the goal's own days, its steps (at their first
@@ -1345,7 +1347,7 @@ function RoadHeat({ road, today, days, ink, rings, said, picked, onPick, names, 
   /** The desktop card: no key, no names under it. */
   compact?: boolean
 }): React.JSX.Element {
-  const line = road.by === 'day' && road.dots.length <= ONE_LINE
+  const line = oneLine(road, room)
   const spots = useMemo(() => road.dots.map((dot, index) => ({ day: dot.day, last: dot.last, col: line ? index : dot.col, row: line ? 0 : dot.row, ahead: !dot.past && !dot.today })), [road, line])
   const byDay = useMemo(() => new Map(road.dots.map((dot) => [dot.day, dot])), [road])
   const amount = useMemo(() => Object.fromEntries([...days].map(([day, logs]) => [day, logs.length])), [days])
@@ -1375,7 +1377,7 @@ const roadRings = (road: RoadShape, marks: { day: string; ink: string }[], today
  * the top left with small pills beside it, then the road on the shared
  * heatmap, its months over it and its marked days named under it. Days gone
  * are solid, days ahead hollow, today ringed, logged days in the goal's colour.
- * Up to a month it is one line of days; longer, a column a week, Monday on top,
+ * Up to a month it is one line of days where the line fits; else, and longer, a column a week, Monday on top,
  * as a year-of-days calendar is; a year of weeks too wide for the card wraps
  * into two half-years, each its own band of whole weeks. More than a year away
  * it is a square a week, a column a month (journey), and says so; it turns into
@@ -1474,7 +1476,7 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
     return () => watch.disconnect()
   }, [])
   const byDay = journey(from, target, today)
-  const blocks = byDay.by === 'day' && byDay.dots.length > ONE_LINE
+  const blocks = byDay.by === 'day' && !oneLine(byDay, width)
   const tall = blocks && height > 0 && heatHeight(7, heatBands(byDay.cols, heatFits(width, true)).bands) > height
   const road = tall ? journey(from, target, today, true) : byDay
   const marks = roadMarks(road, target, marking, ACCENT)
