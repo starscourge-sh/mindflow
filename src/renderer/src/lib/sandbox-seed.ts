@@ -305,7 +305,7 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
   // the examples go in; the sandbox's own look is set by the caller.
   // One goal's card on the desktop (Dune's, set below), no other: two stickies in all, with Today's.
   // The example book has turned its goals on for Home (off in a new book): the nearest two, where a newcomer looks first.
-  await call('settings:set', { notify: 'quiet', celebrate: false, goalBeacon: 'off', goalsOnHome: 'nearest', bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
+  await call('settings:set', { notify: 'quiet', celebrate: false, goalsOnHome: 'nearest', bio: 'Reads on the bus, cooks on Sundays, and keeps the lines worth keeping.' })
 
   const [tablet, plaque, dot, mona, annunciation, supper, adam, primavera, tabletSticker, plaqueSticker, sprout, rocket, vitruvianPic, erminePic, copernicusPic] = await Promise.all(
     [tabletUrl, plaqueUrl, dotUrl, monaUrl, annunciationUrl, supperUrl, adamUrl, primaveraUrl, tabletStickerUrl, plaqueStickerUrl, sproutUrl, rocketUrl, vitruvianUrl, ermineUrl, copernicusUrl].map(picture))

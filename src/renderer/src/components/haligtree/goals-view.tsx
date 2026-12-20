@@ -980,7 +980,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   const [restored, setRestored] = useState<{ body: unknown; rev: number } | null>(null)
   const reread = (id: string): void => void readAgain(haligtree.item(id), (fresh) => setRestored((was) => ({ body: fresh ? fresh.body : (was ? was.body : item.body), rev: (was?.rev ?? 0) + 1 })))
   const words = useSameWords('nuggets', item.id, restored ? restored.body : item.body, (id, typed, wordsBase) => haligtree.saveItem(id, { words: typed, wordsBase }), reread)
-  const beacon: Beacon = item.beacon ?? settings?.goalBeacon ?? 'sometimes'
+  const beacon: Beacon = item.beacon ?? settings?.goalBeacon ?? 'off'
   const setBeacon = (mode: Beacon): void => {
     if (mode === beacon) return
     const was = item.beacon

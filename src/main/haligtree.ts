@@ -533,8 +533,9 @@ const DEFAULTS = {
   goalNudges: true,
   // A goal's beacon, a small window of its own on every Space: 'always',
   // 'sometimes' (at a few moments a day, then tucked away) or 'off'. Each
-  // goal can say otherwise; in its last week 'sometimes' stays.
-  goalBeacon: 'sometimes' as 'always' | 'sometimes' | 'off',
+  // goal can say otherwise; in its last week 'sometimes' stays. Off to start: a goal goes on the desktop only when you
+  // ask (the owner, 20 Dec: "i dont remember asking for this goal to be on desktop"); Settings' "Goals on screen".
+  goalBeacon: 'off' as 'always' | 'sometimes' | 'off',
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',

@@ -42,12 +42,20 @@ try {
   // The goals of the walk: the book's own Dune goal, a three-digit one, and a long name.
   const make = async (title, target) => { const id = await v('goal:new', title, target, day(-20)); await v('goal:beacon:set', id, 'always'); return id }
   const odyssey = await make('Read the whole Odyssey: 24 books', day(215))
+  // An everyday user makes a goal and asks nothing of the desktop: it never goes on screen, long after it was made (the owner, 20 Dec: "i dont
+  // remember asking for this goal to be on desktop"). Off is the default, and the example book no longer sets it.
+  const quiet = await v('goal:new', 'Learn a trade', day(365), day(0))
   const long = await make('Write the first full draft of the long essay on memory and attention before the spring term', day(40))
   await wait(3500)
   const dune = (await v('items', 'goal')).find((one) => /Dune/.test(one.title))
   check('the book has its Dune goal to walk with', !!dune)
   const notch = electron.windows().find((w) => w.url().includes('view=notch'))
   check('the notch has its one window', !!notch && electron.windows().filter((w) => w.url().includes('view=notch')).length === 1)
+  // On screen are only the goals set to it (Dune, the Odyssey, the long essay): the book's other goals and the one just
+  // made wait nowhere, not even folded into a shared "+N" ring. Under the old default every goal was "Now and then".
+  const gathered = await notch.evaluate(() => window.api.goalsPast())
+  const quietRing = await notch.evaluate((id) => !!document.querySelector(`[data-notch-ring="goal:${id}"]`), quiet)
+  check('goals with nothing asked of the desktop are not on it, nor counted into a shared ring', gathered === 0 && !quietRing, JSON.stringify({ gathered, quietRing }))
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {

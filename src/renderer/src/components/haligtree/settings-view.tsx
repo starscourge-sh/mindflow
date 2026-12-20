@@ -1135,6 +1135,10 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               on={(id) => id === (settings.goalsOnHome ?? 'off')} pick={(goalsOnHome) => set({ goalsOnHome: goalsOnHome as Settings['goalsOnHome'] })} />
           </Setting>
           {settings.goalsOnHome === 'chosen' && <HomeGoalRows settings={settings} />}
+          <Setting title="Goals on screen" note="Whether a goal shows on your desktop, on every Space, until you set it on the goal itself." more="Off to start: a goal goes on screen only when you ask, from its page. “Now and then” brings it out a few times a day, and to stay in its last week. A goal set on its own page keeps what you set there." keywords="goals desktop on screen beacon card ring strip notch">
+            <Chips className="shrink-0" options={[{ id: 'off', label: 'Off' }, { id: 'sometimes', label: 'Now and then' }, { id: 'always', label: 'Always' }]}
+              on={(id) => id === (settings.goalBeacon ?? 'off')} pick={(goalBeacon) => set({ goalBeacon: goalBeacon as Settings['goalBeacon'] })} />
+          </Setting>
           <Setting title="Time as dots" note="How far through the day, week, month and year you are, in the menu bar." more="As beads, or as plain bars." keywords="tempus menu bar day week month year dots bars progress">
             <TempusSample dots={settings.tempusDots === true} />
             <Switch checked={settings.tempusDots === true} onCheckedChange={(tempusDots) => set({ tempusDots })} />
