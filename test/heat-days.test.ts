@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { heatBands, heatGrid, heatModel, heatMonths } from '../src/renderer/src/lib/heat-days.ts'
+import { heatGrid, heatModel, heatMonths } from '../src/renderer/src/lib/heat-days.ts'
 import { journey } from '../src/main/goal-days.ts'
 
 // Every heatmap in the app (Writing, days opened, Review's year, Study's year, a goal's road) is laid out by these rules.
@@ -40,9 +40,6 @@ test('a goal set for a year, on a narrow card: two half-years of whole weeks, th
   assert.equal(level('2027-01-10'), 0)
   // The key counts only the days gone: 5 Nov to 20 Dec is 46 days.
   assert.equal(model.perLevel.reduce((sum, n) => sum + n, 0), 46)
-  // 53 weeks on a line with room for 27: two even bands, never 27 and a stub of 26 cut or one band past the edge.
-  assert.deepEqual(heatBands(model.cols, 27), { bands: 2, per: 27 })
-  assert.deepEqual(heatBands(model.cols, 60), { bands: 1, per: 53 })
   // More than a year off it is a square a week: a week's square holds every log in it.
   const far = journey('2026-11-05', '2027-12-31', '2026-11-05', true)
   const weekly = heatModel(far.dots.map((dot) => ({ day: dot.day, last: dot.last, col: dot.col, row: dot.row, ahead: false })), { '2026-11-09': 1, '2026-11-15': 3 })

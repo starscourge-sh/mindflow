@@ -116,6 +116,10 @@ try {
     check('the sidebar\'s "Review" opens Review on its decks', await waitFor(() => h.evaluate(() => !!document.querySelector('[data-review-page="decks"]'))))
     await wait(1500)
     await shot('review-decks')
+    // The year of squares fills its card to the right edge, more weeks back where there is room, never a fifth left
+    // empty (the owner, 20 Dec: "dont like the waisted space on the right").
+    const heatGap = await h.evaluate(() => { const map = document.querySelector('[data-review-page] [data-activity-heatmap]'); const grid = map?.querySelector('[data-heat-grid]'); return map && grid ? Math.round(map.parentElement.getBoundingClientRect().right - parseFloat(getComputedStyle(map.parentElement).paddingRight) - grid.getBoundingClientRect().right) : null })
+    check(`Decks: the days fill their card to its right edge (${heatGap}px short)`, heatGap !== null && heatGap >= 0 && heatGap < 16, String(heatGap))
     let miss = await noHand('[data-review-page]')
     check('Decks: the hand over everything a click does something to', miss.length === 0, miss.join(' | '))
     // Decks opens on the decks, as Anki's does: the first row of decks whole on the first screen.

@@ -17,6 +17,8 @@
 
 /* A square picked (a goal's day, its logs shown below): the others step back. */
 .grid[data-picking] .cell[data-index]:not([data-picked]) { opacity: 0.3; }
+/* Hovering a square: its month stays, the other months dim, as the month's name lights over them. */
+.grid[data-month-on]:not([data-picking]):not([data-highlight]) .cell[data-index]:not([data-in-month]) { opacity: 0.4; }
 
 /* A level picked in the key: the other squares step back. */
 .grid[data-highlight] .cell[data-index] { opacity: 0.22; }

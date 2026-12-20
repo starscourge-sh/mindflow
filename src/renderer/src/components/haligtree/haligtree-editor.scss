@@ -6357,3 +6357,14 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
     padding-bottom: 1lh;
   }
 }
+
+// Words to read, not write: the empty line kept after a last picture (for the caret) has nothing to hold, so it takes
+// no room; a goal's kept log ended a line under its picture.
+.tiptap.ProseMirror.haligtree-editor[contenteditable='false'] > p:last-child:has(> .ProseMirror-trailingBreak:only-child) {
+  display: none;
+}
+
+// Words to read, not write: a picture there opens big on a click (image-look.tsx), so it shows the hand.
+.tiptap.ProseMirror.haligtree-editor[contenteditable='false'] img:not([data-type='emoji'] img) {
+  cursor: pointer;
+}

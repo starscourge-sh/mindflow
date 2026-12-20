@@ -5135,14 +5135,17 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
    words, never five lines tall (5 Dec: a one-line synced block stood 180px tall).
    A gem's page has its room again (the owner, 7 Dec: "i see all of them as notes ... it would help, e.g. Obsidian, for
    the area available to add to the note to be obvious"; "add the minimum line change now"): its hint line is the
-   first of the five, so the room under it is one line less. */
-.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.mf-canvas):not(.note-embed-body *):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
+   first of the five, so the room under it is one line less.
+   Only where there is writing to do: words to read (a goal's kept log, a clue drawn as its note) are the size of their
+   words, never five lines tall (20 Dec: a three-line log with a picture stood 104px over its picture, "why all that
+   space?"). */
+.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor:not(.mf-canvas):not(.note-embed-body *):not([contenteditable='false']):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
   content: '';
   display: block;
   height: calc(1.75em * var(--mf-short-by, 0));
   pointer-events: none;
 }
-.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor.mf-canvas:not(.note-embed-body *):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
+.note-pane .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content > .tiptap.ProseMirror.haligtree-editor.mf-canvas:not(.note-embed-body *):not([contenteditable='false']):not(:has(> :nth-child(6 of :not(.mf-property-holder, .mf-offer-holder, [contenteditable='false']))))::after {
   content: '';
   display: block;
   height: calc(1.75em * max(0, var(--mf-short-by, 0) - 1));
@@ -5624,9 +5627,10 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
   font-size: inherit !important;
 }
 /* Its pictures under its words, from the row's edge and no taller than a few lines, as a picture kept with a session's
-   log is: a page's centred, column-wide picture stood alone under a one-line log. */
+   log is: a page's centred, column-wide picture stood alone under a one-line log. Small, so a hundred logs with pictures
+   still read as a list; a click opens one big (image-look.tsx). */
 [data-clue-note] .tiptap.ProseMirror.haligtree-editor > img:not([data-type='emoji'] img) {
   width: auto !important;
-  max-height: 12rem;
+  max-height: 8rem;
   margin: 0.375rem 0 0.25rem !important;
 }

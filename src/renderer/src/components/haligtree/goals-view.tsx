@@ -4,7 +4,6 @@ import { TabChips } from './tab-chips'
 import { TasksTabs } from './tasks-view'
 import { OnceHint } from './page-hint'
 import { ActivityHeatmap, heatFits, heatHeight } from './activity-heatmap'
-import { heatBands } from '@/lib/heat-days'
 import { dropLines, keepLines } from '@/lib/clue-lines'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
@@ -60,6 +59,7 @@ import { leftLoud, loud } from '@/lib/loud'
 import { clip, quoted } from '../../../../main/clip'
 import { Check, EyeOff, X } from '@/components/ui/icons'
 import { PICTURE_LOST, Unreadable, linkedPicture, saveClipboardImage, saveImage } from '@/extensions/image-drop'
+import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { ScrubField } from '../pdf/scrub-field'
 
 /**
@@ -1072,7 +1072,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
               // A goal's own words, not a note: no line numbers, as a task's description.
               kind="description"
               toolbar={{ fixed: false }}
-              placeholder="Notes: what you know about it, links, what to keep with it"
+              placeholder="Notes…"
               documentId={`goal-${item.id}`}
               defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
               onReady={words.ready}
@@ -1358,7 +1358,7 @@ function RoadHeat({ road, today, days, ink, rings, said, picked, onPick, names, 
       label={`The road, ${dayMonth(`${first.day}T12:00`)} to ${dayMonth(`${end.last}T12:00`)}, a square a ${road.by}: ${num(road.dots.filter((dot) => dot.past).length)} of ${num(road.dots.length)} gone`}
       spots={spots} today={today} ink={ink} ring={(spot) => rings.get(spot.day)} tip={(spot) => said(byDay.get(spot.day)!)}
       picked={picked?.day ?? null} onPick={onPick && ((spot) => onPick(spot ? byDay.get(spot.day)! : null))}
-      names={compact ? [] : names} room={room} scale={!compact} />
+      names={compact ? [] : names} scale={!compact} />
   )
 }
 
@@ -1396,7 +1396,7 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
   const days = useMemo(() => logDays(item.glosses), [item.glosses])
   const marking = useMarks(item.id, from, target)
   const [width, setWidth] = useState(0)
-  // The room the page gives the card, measured outside it: the card itself is only as wide as its road.
+  // The room the page gives the card, measured outside it: the card spans it, and its road scrolls sideways past it.
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const node = box.current
@@ -1425,7 +1425,7 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
   const leftIn = left > 0 && weeks ? Math.ceil(left / 7) : left
   return (
     <div ref={box} className="w-full">
-    <section data-road-card data-road-by={road.by} aria-label="The road" className="mf-chart w-fit max-w-full">
+    <section data-road-card data-road-by={road.by} aria-label="The road" className="mf-chart w-full">
       {/* The one number, large, and beside it what it means, small. */}
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span data-goal-left className="mf-big-number text-[1.5rem] leading-none tracking-[-0.02em]" style={{ color: iced ? ICE : !item.closedAt && left <= 30 ? warmth(Math.max(left, 0)) : 'var(--foreground)' }}>
@@ -1477,7 +1477,7 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
   }, [])
   const byDay = journey(from, target, today)
   const blocks = byDay.by === 'day' && !oneLine(byDay, width)
-  const tall = blocks && height > 0 && heatHeight(7, heatBands(byDay.cols, heatFits(width, true)).bands) > height
+  const tall = blocks && height > 0 && heatHeight(7) > height
   const road = tall ? journey(from, target, today, true) : byDay
   const marks = roadMarks(road, target, marking, ACCENT)
   return (
@@ -1499,6 +1499,7 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
   // A picture kept for the next log (pasted, dropped or picked), as a task's session log takes one: shown small in the
   // box until the log is kept with it (the owner, 20 Dec: "how come logs on tasks support images but goals dont?").
   const [picture, setPicture] = useState<string | null>(null)
+  const [carried, setCarried] = useState(false)
   const logField = useRef<PlainHandle>(null)
   const picker = useRef<HTMLInputElement>(null)
   const all = [...item.glosses].reverse()
@@ -1550,6 +1551,22 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
     chime('pin')
     logField.current?.focus()
   }
+  // Whether a drag carries a picture: a picture file (from Finder), or a picture carried out of a note, which the note
+  // holds picked while it is dragged (only its HTML can be seen until the drop). Words carried over light nothing.
+  const carries = (data: DataTransfer): boolean =>
+    [...data.items].some((one) => one.kind === 'file' && one.type.startsWith('image/')) ||
+    (data.types.includes('text/html') && !!document.querySelector('img.ProseMirror-selectednode, .ProseMirror-selectednode img'))
+  // A picture handed in by a paste or a drop, taken before the words field sees it (which takes words only, and said so):
+  // a file, or a picture from a note, which comes as its link (its plain text the picture as Markdown, `![](haligtree://…)`,
+  // plain-copy.ts). Words with it stay words, for the field.
+  const takeCarried = (event: React.SyntheticEvent, data: DataTransfer | null, pasted: boolean): void => {
+    const file = pictureIn(data?.files)
+    const linkedOnly = /<img\b/i.test(data?.getData('text/html') ?? '') && !(data?.getData('text/plain') ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()
+    if (!file && !linkedOnly) return
+    event.preventDefault()
+    event.stopPropagation()
+    void (file ? takePicture(file, pasted) : takeLinked(data))
+  }
   const pictureIn = (files: FileList | null | undefined): File | undefined => [...(files ?? [])].find((one) => one.type.startsWith('image/'))
   const keep = (): void => {
     const text = words.trim()
@@ -1583,19 +1600,20 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
     <>
       {/* The page's main act, first under the road: write what you did, Enter keeps it. */}
       {!item.closedAt && (
-        <div data-log-box className="flex items-start gap-2 rounded-lg border bg-accent/30 px-3 py-2 focus-within:border-foreground/25"
-          onPasteCapture={(event) => {
-            const file = pictureIn(event.clipboardData?.files)
-            if (file) return (event.preventDefault(), void takePicture(file, true))
-            // A picture copied alone from a note (no words with it) comes as its link, not a file: kept as the same stored
-            // picture. Words copied with an emoji in them stay words.
-            if (!/<img\b/i.test(event.clipboardData?.getData('text/html') ?? '') || event.clipboardData?.getData('text/plain').trim()) return
-            event.preventDefault()
-            event.stopPropagation()
-            void takeLinked(event.clipboardData)
-          }}
-          onDragOver={(event) => { if ([...event.dataTransfer.items].some((one) => one.type.startsWith('image/'))) event.preventDefault() }}
-          onDrop={(event) => { const file = pictureIn(event.dataTransfer.files); if (file) { event.preventDefault(); event.stopPropagation(); void takePicture(file, false) } }}>
+        <div data-log-box data-carrying={carried ? '' : undefined}
+          className={cn('relative flex items-start gap-2 rounded-lg border bg-accent/30 px-3 py-2 transition-colors duration-150 focus-within:border-foreground/25',
+            // A picture carried over the box: lit as every place that takes a carried thing is (carry.tsx FinderDrop).
+            carried && 'border-[color-mix(in_srgb,var(--tt-brand-color-500)_55%,transparent)]! bg-[color-mix(in_srgb,var(--tt-brand-color-500)_8%,transparent)]')}
+          onPasteCapture={(event) => takeCarried(event, event.clipboardData, true)}
+          onDragEnterCapture={(event) => carries(event.dataTransfer) && (event.preventDefault(), setCarried(true))}
+          onDragOverCapture={(event) => carries(event.dataTransfer) && (event.preventDefault(), (event.dataTransfer.dropEffect = 'copy'), setCarried(true))}
+          onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setCarried(false)}
+          onDropCapture={(event) => (setCarried(false), takeCarried(event, event.dataTransfer, false))}>
+          {carried && (
+            <span aria-hidden data-log-drop-hint className="pointer-events-none absolute inset-0 z-10 flex animate-in items-center justify-center rounded-lg fade-in-0 duration-150">
+              <span className="rounded-md bg-popover px-2.5 py-1 text-meta font-semibold text-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10">Drop to add the picture</span>
+            </span>
+          )}
           <Plus aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
           <PlainField
             data-log-field
@@ -1617,7 +1635,10 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
           />
           {picture && (
             <span data-log-picture className="flex shrink-0 items-center gap-1">
-              <img src={picture} alt="" className="h-7 w-10 rounded-[4px] border object-cover" />
+              {/* Looked at big, as every picture in a note or a task's log is (image-look.tsx). */}
+              <Tip label="Look at it"><button type="button" data-log-picture-look aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))} className={LOOKABLE}>
+                <img src={picture} alt="" className="h-7 w-10 rounded-[4px] border object-cover" />
+              </button></Tip>
               <Tip label="Leave it out">
                 <button type="button" aria-label="Leave it out" onClick={() => (setPicture(null), chime('away'), logField.current?.focus())}
                   className="flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">

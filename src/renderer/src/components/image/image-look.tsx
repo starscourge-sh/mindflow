@@ -193,10 +193,29 @@ export function ImageLook({ editor }: { editor: Editor | null }): React.JSX.Elem
       lookAt(img)
     }
     const onLook = (): void => lookAt(chosen())
+    // Words to read, not write (a kept log, a card's back): a picture opens on one click, as any picture outside a note
+    // does, and is never picked, which drew the yellow ring of a picture being edited (the owner, 20 Dec: "ui bug").
+    // Heard on the way down, before ProseMirror's own press (on this same element) picks the picture.
+    const onPress = (event: MouseEvent): void => {
+      if (editor.isEditable || !picture(event.target)) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const onClick = (event: MouseEvent): void => {
+      const img = editor.isEditable ? null : picture(event.target)
+      if (!img) return
+      event.preventDefault()
+      chime("look")
+      lookAt(img)
+    }
+    dom.addEventListener("mousedown", onPress, true)
+    dom.addEventListener("click", onClick)
     dom.addEventListener("dblclick", onDouble)
     dom.addEventListener("keydown", onKey, true)
     dom.addEventListener(LOOK, onLook)
     return () => {
+      dom.removeEventListener("mousedown", onPress, true)
+      dom.removeEventListener("click", onClick)
       dom.removeEventListener("dblclick", onDouble)
       dom.removeEventListener("keydown", onKey, true)
       dom.removeEventListener(LOOK, onLook)

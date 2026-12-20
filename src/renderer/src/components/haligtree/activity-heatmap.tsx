@@ -10,7 +10,7 @@ import {
 } from 'motion/react'
 
 import { FLOAT } from '@/lib/float'
-import { heatBands, heatGrid, heatModel, heatMonths, inkShade, type HeatSpot } from '@/lib/heat-days'
+import { heatGrid, heatModel, heatMonths, inkShade, type HeatSpot } from '@/lib/heat-days'
 import { dayjs, num } from '../../../../main/dates'
 import { SQUARE as CELL, SQUARE_GAP as GAP } from './time-dots'
 import styles from './activity-heatmap.module.css'
@@ -26,10 +26,9 @@ export type { HeatSpot }
  * there (the owner, 20 Dec: "i want this for the heatmaps on the app … it just feels more polished in terms of styling
  * and interaction").
  *
- * Two shapes. Given no `spots`, the last weeks ending today: as many whole weeks as its line has room for, up to
- * `weeks`, so on a narrow window the oldest go, never the newest. Given `spots` (a goal's road, laid out by goal-days'
- * journey), that range whole: days still to come drawn hollow, never as data, and columns too many for the line
- * wrapped into even bands (a year into two half-years), never cut.
+ * Two shapes. Given no `spots`, the last `weeks` ending today. Given `spots` (a goal's road, laid out by goal-days'
+ * journey), that range whole: days still to come drawn hollow, never as data. Either is one strip, never cut and never
+ * wrapped: wider than its line, it scrolls sideways, opening on today, its hidden end faded.
  *
  * Adapted from uiarc's Activity heatmap (https://uiarc.dev/components/activity-heatmap), MIT License,
  * Copyright (c) uiarc. Permission is hereby granted, free of charge, to any person obtaining a copy of this software
@@ -77,8 +76,7 @@ export function ActivityHeatmap({
   tip: tipSaid,
   picked = null,
   onPick,
-  names = [],
-  room: roomGiven
+  names = []
 }: {
   /** YYYY-MM-DD to how much that day holds. */
   amount: Record<string, number>
@@ -112,8 +110,6 @@ export function ActivityHeatmap({
   onPick?: (spot: HeatSpot | null) => void
   /** Words under the squares they name, first ones first: one that would run into another is left to its tip. */
   names?: { day: string; word: string; ink: string }[]
-  /** The line's width, when its parent is only as wide as the grid itself (measured on the parent otherwise). */
-  room?: number
 }): React.JSX.Element {
   const reduced = !!useReducedMotion()
   const root = useRef<HTMLDivElement>(null)
@@ -121,27 +117,50 @@ export function ActivityHeatmap({
   const measure = useRef<HTMLSpanElement>(null)
   const inView = useInView(gridRef, { once: true, amount: 0.35 })
 
-  // Whole weeks that fit the line it stands on, measured on the parent, which keeps its width whatever this shows.
-  const [measured, setMeasured] = useState(0)
-  useLayoutEffect(() => {
-    const line = root.current?.parentElement
-    if (!line || roomGiven !== undefined) return
-    const read = (): void => setMeasured(line.clientWidth)
-    const watch = new ResizeObserver(read)
-    watch.observe(line)
-    read()
-    return () => watch.disconnect()
-  }, [roomGiven])
-  const room = roomGiven ?? measured
   const today = frozen ?? dayjs().format('YYYY-MM-DD')
-  const weeks = room ? Math.max(8, Math.min(most, heatFits(room, true))) : most
+  // Every grid is one strip of its whole range, never cut to its line nor wrapped into bands: wider than the line, it
+  // scrolls sideways, opening on today, its hidden end faded (the owner, 20 Dec: "dont like the waisted space on the right.
+  // im even fine with allowing it to elgantly overflow", "and all similar instances in the app").
+  // A year at least; on a line wider than a year, as many weeks back as fill it to its right edge (the owner, 20 Dec,
+  // Review's year left a fifth of its card empty). Read from the content box the grid sits in, which a shrink-to-fit
+  // box makes exactly the grid's own width: the count it gives is the count drawn, so it settles at once.
+  const [room, setRoom] = useState(0)
+  useLayoutEffect(() => {
+    const box = root.current?.parentElement
+    if (!box || given) return
+    const watch = new ResizeObserver(([one]) => setRoom(Math.floor(one.contentRect.width)))
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [given])
+  const weeks = given ? most : Math.max(most, heatFits(room, true))
   const model = useMemo(
     () => (given ? heatModel(given, amount) : heatGrid(amount, today, weeks)),
     [given, amount, today, weeks]
   )
   const weekdays = model.rows === 7
-  // A range is wrapped into bands of whole columns; the last weeks were already cut to the line.
-  const { bands, per } = given ? heatBands(model.cols, room ? heatFits(room, weekdays) : model.cols) : { bands: 1, per: model.cols }
+  // One band, its columns the whole range.
+  const bands = 1
+  const per = model.cols
+  // The strip's scroller: which ends hold more than is shown, for the fade on that side.
+  const scroller = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  const readMore = (): void => {
+    const box = scroller.current
+    if (!box) return
+    const next = { left: box.scrollLeft > 1, right: box.scrollLeft + box.clientWidth < box.scrollWidth - 1 }
+    setMore((was) => (was.left === next.left && was.right === next.right ? was : next))
+  }
+  // Opened on today, a third of the way in, so the days behind it show too.
+  useLayoutEffect(() => {
+    const box = scroller.current
+    if (!box) return
+    const now = box.querySelector<HTMLElement>('[data-today]')
+    if (now) box.scrollLeft = Math.max(0, now.offsetLeft - box.clientWidth / 3)
+    readMore()
+    const watch = new ResizeObserver(readMore)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [model])
   const at = useMemo(() => new Map(model.spots.map((one, index) => [`${one.col},${one.row}`, index])), [model])
   const noun = (n: number): string => (n === 1 ? unit[0] : unit[1])
   const isToday = (one: HeatSpot): boolean => one.day <= today && today <= one.last
@@ -186,6 +205,7 @@ export function ActivityHeatmap({
   const hide = useRef(0)
   const tipX = useMotionValue(0)
   const tipY = useMotionValue(0)
+  const [side, setSide] = useState<'left' | 'right'>('right')
   const tipWidth = useMotionValue<number | 'auto'>('auto')
   useEffect(() => () => window.clearTimeout(hide.current), [])
 
@@ -223,11 +243,13 @@ export function ActivityHeatmap({
     const line = box.parentElement?.getBoundingClientRect() ?? frame
     // Never wider than that line, its padding counted: a long log is cut short with an ellipsis instead.
     const fit = Math.min(Math.ceil(width), Math.floor(line.width) - 28)
-    const half = fit / 2 + 14
-    const low = line.left - frame.left + half
-    const high = line.right - frame.left - half
-    const x = Math.max(Math.min(cell.left - frame.left + cell.width / 2, high), low)
-    const y = cell.top - frame.top
+    // Beside the square, never over or under it: over, it hid the month names; under, the rest of the month's squares
+    // (the owner, 20 Dec: "maybe left or right, that way the other blocks of current month arent covered"). On its right
+    // where the line has room, else on its left.
+    const right = cell.right + 8 + fit <= line.right
+    setSide(right ? 'right' : 'left')
+    const x = right ? cell.right - frame.left : cell.left - frame.left
+    const y = cell.top - frame.top + cell.height / 2
     if (open && wasOpen.current && !reduced && !keyed.current) {
       animate(tipX, x, SNAPPY)
       animate(tipY, y, SNAPPY)
@@ -313,6 +335,8 @@ export function ActivityHeatmap({
   const monthName = (month: number): string => dayjs().month(month).format('MMM')
   const onBand = on === null ? -1 : Math.floor(model.spots[on].col / per)
   const onCol = on === null ? -1 : model.spots[on].col % per
+  // The month under the pointer: its squares stay lit and the rest dim, as its name lights over them (the owner, 20 Dec).
+  const onMonthOf = on === null ? null : model.spots[on].day.slice(0, 7)
 
   // Each band: its columns, the first day of each (for the month names), and its squares.
   const shown = Array.from({ length: bands }, (_, band) => {
@@ -351,112 +375,119 @@ export function ActivityHeatmap({
       className={`relative grid w-fit max-w-full gap-y-1.5 text-[0.6471rem] leading-none text-muted-foreground ${className}`}
       style={ink ? ({ '--mf-heat': ink } as CSSProperties) : undefined}
     >
-      <div
-        ref={gridRef}
-        role="grid"
-        aria-label={label}
-        aria-readonly="true"
-        data-heat-grid
-        className={`${styles.grid} grid`}
-        style={{ rowGap: BAND_GAP }}
-        data-reveal={reveal}
-        data-highlight={lit ?? undefined}
-        data-picking={picked ? '' : undefined}
-        onPointerOver={onPointerOver}
-        onPointerLeave={onPointerLeave}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        onKeyDown={onKeyDown}
-        onClick={onClick}
-      >
-        {shown.map(({ band, cols, months }) => {
-          const columns = { gridTemplateColumns: `repeat(${cols}, ${CELL}px)`, columnGap: GAP }
-          const under = names.length ? namesUnder(band, cols) : []
-          const onMonth = band === onBand ? months.filter((one) => one.col <= onCol).at(-1)?.col : undefined
-          return (
-            <div key={band} data-heat-band={band} className={`grid gap-x-1.5 gap-y-1 ${weekdays ? 'grid-cols-[auto_auto]' : ''}`}>
-              {weekdays && <span />}
-              <div aria-hidden data-heat-months className="grid" style={columns}>
-                {Array.from({ length: cols }, (_, col) => {
-                  const named = months.find((one) => one.col === col)
-                  return (
-                    <span
-                      key={col}
-                      className={`overflow-visible whitespace-nowrap transition-colors duration-150 ${named && onMonth === col ? 'text-foreground' : ''}`}
-                    >
-                      {named ? monthName(named.month) : ''}
-                    </span>
-                  )
-                })}
-              </div>
-              {weekdays && (
-                <div aria-hidden className="grid" style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}>
-                  {['Mon', '', 'Wed', '', 'Fri', '', ''].map((name, row) => (
-                    <span
-                      key={row}
-                      className={`flex items-center transition-colors duration-150 ${on !== null && model.spots[on].row === row ? 'text-foreground' : ''}`}
-                    >
-                      {name}
-                    </span>
-                  ))}
+      {/* The one strip, scrolling sideways where it is wider than its line. */}
+      <div ref={scroller} data-heat-scroll onScroll={readMore}
+        className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ maskImage: `linear-gradient(to right, ${more.left ? 'transparent, black 32px' : 'black, black'}, ${more.right ? 'black calc(100% - 48px), transparent' : 'black, black'})` }}>
+        <div
+          ref={gridRef}
+          role="grid"
+          aria-label={label}
+          aria-readonly="true"
+          data-heat-grid
+          className={`${styles.grid} grid`}
+          style={{ rowGap: BAND_GAP }}
+          data-reveal={reveal}
+          data-highlight={lit ?? undefined}
+          data-picking={picked ? '' : undefined}
+          data-month-on={onMonthOf ?? undefined}
+          onPointerOver={onPointerOver}
+          onPointerLeave={onPointerLeave}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          onKeyDown={onKeyDown}
+          onClick={onPick ? onClick : undefined}
+        >
+          {shown.map(({ band, cols, months }) => {
+            const columns = { gridTemplateColumns: `repeat(${cols}, ${CELL}px)`, columnGap: GAP }
+            const under = names.length ? namesUnder(band, cols) : []
+            const onMonth = band === onBand ? months.filter((one) => one.col <= onCol).at(-1)?.col : undefined
+            return (
+              <div key={band} data-heat-band={band} className={`grid gap-x-1.5 gap-y-1 ${weekdays ? 'grid-cols-[auto_auto]' : ''}`}>
+                {weekdays && <span />}
+                <div aria-hidden data-heat-months className="grid" style={columns}>
+                  {Array.from({ length: cols }, (_, col) => {
+                    const named = months.find((one) => one.col === col)
+                    return (
+                      <span
+                        key={col}
+                        className={`overflow-visible whitespace-nowrap transition-colors duration-150 ${named && onMonth === col ? 'text-foreground' : ''}`}
+                      >
+                        {named ? monthName(named.month) : ''}
+                      </span>
+                    )
+                  })}
                 </div>
-              )}
-              <div className="grid" style={{ ...columns, gridTemplateRows: `repeat(${model.rows}, ${CELL}px)`, rowGap: GAP }}>
-                {Array.from({ length: model.rows }, (_, row) => (
-                  <div key={row} role="row" className="contents">
-                    {model.spots.map((one, index) => {
-                      if (one.row !== row || Math.floor(one.col / per) !== band) return null
-                      const col = one.col % per
-                      const now = isToday(one)
-                      const ringed = ring?.(one) ?? (now ? 'var(--primary)' : undefined)
-                      const say = sayOf(one)
-                      return (
-                        <span
-                          key={one.day}
-                          role="gridcell"
-                          data-index={index}
-                          data-day={one.day}
-                          data-n={one.n}
-                          data-level={model.levels[index]}
-                          {...(now ? { 'data-today': '' } : {})}
-                          {...(one.ahead ? { 'data-ahead': '' } : {})}
-                          {...(ringed ? { 'data-ring': '' } : {})}
-                          {...(picked === one.day ? { 'data-picked': '' } : {})}
-                          {...(on === index ? { 'data-on': '' } : {})}
-                          tabIndex={index === tabAt ? 0 : -1}
-                          aria-label={`${say.primary}, ${say.secondary}`}
-                          aria-selected={onPick ? picked === one.day : undefined}
-                          className={styles.cell}
-                          style={{
-                            '--wave': `${Math.round((col + row + band * 3) * step)}ms`,
-                            ...(ringed ? { '--ring': ringed } : {}),
-                            gridColumn: col + 1,
-                            gridRow: row + 1,
-                            width: CELL,
-                            height: CELL,
-                            background: one.ahead ? 'transparent' : inkShade(model.levels[index])
-                          } as CSSProperties}
-                        />
-                      )
-                    })}
-                  </div>
-                ))}
-              </div>
-              {under.length > 0 && (
-                <>
-                  {weekdays && <span />}
-                  <div aria-hidden data-heat-names className="relative h-3 font-medium" style={{ width: cols * STEP - GAP }}>
-                    {under.map((one) => (
-                      <span key={one.word} data-heat-name className="absolute top-0 whitespace-nowrap" style={{ color: one.ink, left: one.left, right: one.right }}>
-                        {one.word}
+                {weekdays && (
+                  <div aria-hidden className="grid" style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}>
+                    {['Mon', '', 'Wed', '', 'Fri', '', ''].map((name, row) => (
+                      <span
+                        key={row}
+                        className={`flex items-center transition-colors duration-150 ${on !== null && model.spots[on].row === row ? 'text-foreground' : ''}`}
+                      >
+                        {name}
                       </span>
                     ))}
                   </div>
-                </>
-              )}
-            </div>
-          )
-        })}
+                )}
+                <div className="grid" style={{ ...columns, gridTemplateRows: `repeat(${model.rows}, ${CELL}px)`, rowGap: GAP }}>
+                  {Array.from({ length: model.rows }, (_, row) => (
+                    <div key={row} role="row" className="contents">
+                      {model.spots.map((one, index) => {
+                        if (one.row !== row || Math.floor(one.col / per) !== band) return null
+                        const col = one.col % per
+                        const now = isToday(one)
+                        const ringed = ring?.(one) ?? (now ? 'var(--primary)' : undefined)
+                        const say = sayOf(one)
+                        return (
+                          <span
+                            key={one.day}
+                            role="gridcell"
+                            data-index={index}
+                            data-day={one.day}
+                            data-n={one.n}
+                            data-level={model.levels[index]}
+                            {...(now ? { 'data-today': '' } : {})}
+                            {...(one.ahead ? { 'data-ahead': '' } : {})}
+                            {...(ringed ? { 'data-ring': '' } : {})}
+                            {...(picked === one.day ? { 'data-picked': '' } : {})}
+                            {...(on === index ? { 'data-on': '' } : {})}
+                            {...(onMonthOf && one.day.slice(0, 7) === onMonthOf ? { 'data-in-month': '' } : {})}
+                            tabIndex={index === tabAt ? 0 : -1}
+                            aria-label={`${say.primary}, ${say.secondary}`}
+                            aria-selected={onPick ? picked === one.day : undefined}
+                            className={styles.cell}
+                            style={{
+                              '--wave': `${Math.round((col + row + band * 3) * step)}ms`,
+                              ...(ringed ? { '--ring': ringed } : {}),
+                              gridColumn: col + 1,
+                              gridRow: row + 1,
+                              width: CELL,
+                              height: CELL,
+                              background: one.ahead ? 'transparent' : inkShade(model.levels[index])
+                            } as CSSProperties}
+                          />
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+                {under.length > 0 && (
+                  <>
+                    {weekdays && <span />}
+                    <div aria-hidden data-heat-names className="relative h-3 font-medium" style={{ width: cols * STEP - GAP }}>
+                      {under.map((one) => (
+                        <span key={one.word} data-heat-name className="absolute top-0 whitespace-nowrap" style={{ color: one.ink, left: one.left, right: one.right }}>
+                          {one.word}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
 
       {/* The key, on the right; what a level holds, said on its left while one is pointed at or picked. */}
@@ -516,15 +547,15 @@ export function ActivityHeatmap({
         <span className="font-medium">{tip?.primary}</span>
         <span>{tip?.secondary}</span>
       </span>
-      {/* The one tip, above the square it is about. */}
+      {/* The one tip, beside the square it is about. */}
       <motion.div
         aria-hidden
         className="pointer-events-none absolute top-0 left-0 z-[60]"
         style={{ x: tipX, y: tipY }}
       >
         <motion.div
-          className={`${FLOAT} absolute bottom-[6px] overflow-hidden rounded-tip px-2.5 py-1.5 text-xs`}
-          style={{ x: '-50%' }}
+          className={`${FLOAT} absolute top-0 overflow-hidden rounded-tip px-2.5 py-1.5 text-xs ${side === 'right' ? 'left-2' : 'right-2'}`}
+          style={{ y: '-50%' }}
           initial={false}
           animate={
             open && tip ? { opacity: 1, scale: 1 } : { opacity: 0, scale: reduced ? 1 : 0.96 }

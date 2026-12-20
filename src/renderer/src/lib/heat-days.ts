@@ -71,17 +71,6 @@ export function heatGrid(amount: Record<string, number>, today: string, weeks: n
 }
 
 /**
- * Columns too many for the room wrap into even bands of whole columns (a year into two half-years), never cut and
- * never a short last row: `fits` is how many columns one line has room for.
- */
-export function heatBands(cols: number, fits: number): { bands: number; per: number } {
-  const room = Math.max(1, fits)
-  if (cols <= room) return { bands: 1, per: Math.max(1, cols) }
-  const bands = Math.ceil(cols / room)
-  return { bands, per: Math.ceil(cols / bands) }
-}
-
-/**
  * A month's name over the first column that starts in it, given each column's first day. A name needs three columns
  * before the next name or the edge, or it is cut ("Ju" for "Jun"): read from the right, so the newest months win.
  */

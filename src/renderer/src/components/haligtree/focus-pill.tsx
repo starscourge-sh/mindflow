@@ -26,6 +26,7 @@ import { still } from '@/lib/motion'
 import { hueVar, type Hue } from '@/lib/books'
 import { said } from '@/lib/host'
 import { PICTURE_LOST, Unreadable, readBytes, saveClipboardImage } from '@/extensions/image-drop'
+import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { PracticeBar, WhatStuck, stageWords, usePracticeGuard } from './practice-pill'
 import { practices, type Ended } from '@/lib/practices'
 import { START_MIN, fillOf } from '../../../../main/practice-rules'
@@ -1292,7 +1293,11 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           </label>
           {attached && (
             <span data-island-attached className="mt-1.5 flex h-7 items-center gap-2 pl-1 text-[0.7059rem] text-muted-foreground">
-              {attached.picture ? <img src={attached.url} alt="" className="h-7 w-10 shrink-0 rounded-[4px] border object-cover" /> : <Paperclip className="size-3.5 shrink-0" />}
+              {attached.picture
+                ? <Tip label="Look at it"><button type="button" aria-label="Look at the picture" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))} className={`shrink-0 ${LOOKABLE}`}>
+                    <img src={attached.url} alt="" className="h-7 w-10 rounded-[4px] border object-cover" />
+                  </button></Tip>
+                : <Paperclip className="size-3.5 shrink-0" />}
               <span className="min-w-0 flex-1 truncate">{attached.name}</span>
               <button type="button" aria-label="Leave it out" onClick={() => (setAttached(null), chime('away'), field.current?.focus())} className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded-full hover:bg-accent hover:text-foreground">
                 <XSmall className="size-3" />

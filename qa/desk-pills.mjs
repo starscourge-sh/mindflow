@@ -31,7 +31,7 @@ const { check, done } = checks()
 const shots = process.env.QA_SHOTS ?? join(import.meta.dirname, 'local.noindex', 'shots', 'desk-pills')
 mkdirSync(shots, { recursive: true })
 const c = await sandbox({ width: 1200, height: 860 })
-const { h, v, electron } = c
+const { h, v, electron, send } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const stickies = () => electron.windows().filter((w) => w.url().includes('view=sticky'))
 const shot = (w, name) => w.screenshot({ path: join(shots, `${name}.png`), omitBackground: true }).catch(() => undefined)
@@ -56,6 +56,23 @@ try {
   const gathered = await notch.evaluate(() => window.api.goalsPast())
   const quietRing = await notch.evaluate((id) => !!document.querySelector(`[data-notch-ring="goal:${id}"]`), quiet)
   check('goals with nothing asked of the desktop are not on it, nor counted into a shared ring', gathered === 0 && !quietRing, JSON.stringify({ gathered, quietRing }))
+  // A year-long goal's page: its days are one strip across the whole card, never wrapped into two half-years with room
+  // left on the right; wider than the card, it scrolls sideways and opens on today (the owner, 20 Dec: "dont like the
+  // waisted space on the right. im even fine with allowing it to elgantly overflow", "and all similar instances").
+  await send('goal', quiet)
+  await wait(1500)
+  const strip = await h.evaluate(() => {
+    const card = document.querySelector('[data-road-card]'); const scroll = card?.querySelector('[data-heat-scroll]')
+    const now = scroll?.querySelector('[data-today]')?.getBoundingClientRect(); const box = scroll?.getBoundingClientRect()
+    return {
+      bands: card?.querySelectorAll('[data-heat-band]').length ?? 0,
+      spans: card ? Math.abs(card.getBoundingClientRect().width - card.parentElement.getBoundingClientRect().width) < 2 : false,
+      todayShown: !!now && !!box && now.left >= box.left && now.right <= box.right,
+      scrolls: scroll ? scroll.scrollWidth > scroll.clientWidth : null
+    }
+  })
+  await h.screenshot({ path: join(shots, 'goal-year-strip.png') }).catch(() => undefined)
+  check('a year-long goal’s days are one strip across the whole card, opening on today', strip.bands === 1 && strip.spans && strip.todayShown, JSON.stringify(strip))
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {

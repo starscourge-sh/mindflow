@@ -238,23 +238,103 @@ if (goal) {
   await wait(1500)
   const kept = ((await v('item', goal.id))?.glosses ?? []).find((one) => one.body === 'The offer came in')
   await shot('goal-log-picture-kept')
+  // A kept log with a picture ends where its picture ends, no room under it, and its picture opens big on a click, never
+  // picked with a ring (the owner, 20 Dec: "why all what space", "ui bug").
+  const keptRow = await h.evaluate(() => {
+    const img = [...document.querySelectorAll('[data-line-id] [data-clue-note] img')].at(-1)
+    const row = img?.closest('[data-line-id]')
+    if (!img || !row) return null
+    return { under: Math.round(row.getBoundingClientRect().bottom - img.getBoundingClientRect().bottom) }
+  })
+  await h.locator('[data-line-id] [data-clue-note] img').last().click()
+  await wait(700)
+  const keptLooked = await h.locator('.mf-look[role="dialog"]').count()
+  await h.keyboard.press('Escape')
+  await wait(800)
+  const ringed = await h.locator('[data-line-id] [data-clue-note] img.ProseMirror-selectednode').count()
+  check('a kept log with a picture ends at its picture, and the picture opens big on a click, never ringed as picked', !!keptRow && keptRow.under < 24 && keptLooked === 1 && !ringed, JSON.stringify({ under: keptRow?.under, keptLooked, ringed }))
   const drawn = await h.evaluate(() => [...document.querySelectorAll('[data-line-id] img')].some((one) => one.getBoundingClientRect().width > 20))
   check('a picture pasted into a goal’s log waits in the box, and is kept with its words as one log, shown in the list',
     waiting === 1 && kept?.body === 'The offer came in' && JSON.stringify(kept?.doc ?? '').includes('"image"') && drawn, JSON.stringify({ waiting, body: kept?.body, doc: !!kept?.doc, drawn }))
-  // The same picture copied from a note (a stored picture copied alone comes as its link, not a file) is taken too,
+  // The same picture copied from a note (its link in the HTML, and itself as Markdown in the plain text, as a real
+  // copy brings it: extensions/plain-copy.ts) is taken too,
   // the same stored picture, never "Only words go here" (the owner, 20 Dec, copying a goal note's picture into its log).
-  const src = JSON.stringify(kept?.doc ?? '').match(/"src":"([^"]+)"/)?.[1] ?? ''
+  // Copied for real: a picture pasted into the goal's notes, clicked, and copied with a copy event of the probe's own
+  // (never the Mac's clipboard), then that same copy pasted into the log.
+  await h.locator('[data-goal-words] .tiptap').click()
+  await h.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 300, height: 180 }); const g = c.getContext('2d')
+    g.fillStyle = '#69c'; g.fillRect(0, 0, 300, 180)
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png'))
+    const data = new DataTransfer(); data.items.add(new File([blob], 'Email.png', { type: 'image/png' }))
+    document.querySelector('[data-goal-words] .tiptap').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await wait(1500)
+  const src = await h.locator('[data-goal-words] img').first().getAttribute('src').catch(() => '')
+  await h.locator('[data-goal-words] img').first().click()
+  await wait(300)
+  await h.evaluate(() => {
+    const data = new DataTransfer()
+    document.querySelector('[data-goal-words] .tiptap').dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }))
+    window.__copied = { html: data.getData('text/html'), text: data.getData('text/plain') }
+  })
   await h.locator('[data-log-field] [contenteditable="true"]').click()
-  await h.evaluate((src) => {
-    const data = new DataTransfer(); data.setData('text/html', `<img src="${src}">`); data.setData('text/plain', '')
+  await h.evaluate(() => {
+    const data = new DataTransfer(); data.setData('text/html', window.__copied.html); data.setData('text/plain', window.__copied.text)
     document.querySelector('[data-log-field] [contenteditable="true"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, src)
+  })
   await wait(1000)
   const copied = await h.locator('[data-log-picture] img').getAttribute('src').catch(() => null)
   const refused = await h.getByText('Only words go here').count()
   await shot('goal-log-picture-copied')
+  // The waiting picture opens big in the picture viewer, as a picture in a note does, and Escape puts it back (the
+  // owner, 20 Dec: "why cant i peak? we already have peak functionliaty on note images").
+  await h.locator('[data-log-picture-look]').click()
+  await wait(700)
+  const looked = await h.locator('.mf-look[role="dialog"]').count()
+  await shot('goal-log-picture-look')
+  await h.keyboard.press('Escape')
+  await wait(800)
+  const putBack = await h.locator('.mf-look[role="dialog"]').count()
+  check('the picture waiting in a goal’s log opens big in the picture viewer, and Escape puts it back', looked === 1 && putBack === 0, JSON.stringify({ looked, putBack }))
+  // A picture carried over the log box lights it and says where it goes, as every place that takes a carried thing
+  // does, and dropped it waits in the box with no "Only words" notice (the owner, 20 Dec: "why does nothing hint to me
+  // being able to drop when i right on top?").
+  await h.locator('[data-log-picture] button[aria-label="Leave it out"]').click().catch(() => {})
+  await wait(300)
+  const dropped = await h.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 200, height: 120 }); const g = c.getContext('2d')
+    g.fillStyle = '#9c6'; g.fillRect(0, 0, 200, 120)
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png'))
+    const data = new DataTransfer(); data.items.add(new File([blob], 'Carried.png', { type: 'image/png' }))
+    const box = document.querySelector('[data-log-box] [contenteditable="true"]')
+    box.dispatchEvent(new DragEvent('dragenter', { dataTransfer: data, bubbles: true, cancelable: true }))
+    box.dispatchEvent(new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }))
+    await new Promise((done) => setTimeout(done, 300))
+    const lit = document.querySelector('[data-log-box]').hasAttribute('data-carrying') && !!document.querySelector('[data-log-drop-hint]')
+    box.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+    return { lit }
+  })
+  await wait(1200)
+  const droppedIn = await h.locator('[data-log-picture] img').count()
+  const droppedRefused = await h.getByText('Only words go here').count()
+  check('a picture carried over a goal’s log lights the box with where it goes, and dropped it waits there, with no refusal',
+    dropped.lit && droppedIn === 1 && !droppedRefused, JSON.stringify({ ...dropped, droppedIn, droppedRefused }))
+  // Hovering a square in the goal's heatmap keeps its month lit and dims the other months, as the month's name lights
+  // over them (the owner, 20 Dec: "while hovering, the other months' blocks dim a bit except current").
+  const cells = h.locator('[data-heat-grid] [data-day]')
+  const first = await cells.first().getAttribute('data-day')
+  const otherDay = await h.evaluate((m) => [...document.querySelectorAll('[data-heat-grid] [data-day]')].map((one) => one.dataset.day).find((day) => day.slice(0, 7) !== m), first?.slice(0, 7))
+  await cells.first().hover()
+  await wait(600)
+  const dim = await h.evaluate(({ first, otherDay }) => {
+    const op = (day) => Number(getComputedStyle(document.querySelector(`[data-heat-grid] [data-day="${day}"]`)).opacity)
+    return { mine: op(first), other: otherDay ? op(otherDay) : null }
+  }, { first, otherDay })
+  await shot('goal-heat-month-hover')
+  check('hovering a square in a goal’s heatmap keeps its month lit and dims the other months', dim.mine === 1 && dim.other !== null && dim.other < 0.6, JSON.stringify(dim))
   check('a picture copied from a note and pasted into a goal’s log waits in the box as the same picture',
-    !!src && copied === src && !refused, JSON.stringify({ src, copied, refused }))
+    !!src && copied === src && !refused, JSON.stringify({ src, copied, refused, clip: await h.evaluate(() => window.__copied) }))
 } else check('a goal to log on', false)
 
 check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))
