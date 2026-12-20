@@ -463,8 +463,13 @@ try {
     // Half a circle standing on the sidebar's bottom edge, a cut circle, never a dome (the owner, 20 Dec: "it should look
     // like a cut off circle not a cut off dome"): its middle on that edge, its arc meeting it inside the sidebar with the
     // same room each side, clear of the side edges and the rounded corners.
-    const room = over.orbit ? [over.orbit.left - over.sideL, over.sideR - over.orbit.right] : []
-    check('the orbit is half a circle standing on the sidebar\'s bottom edge, its middle on that edge, its sides inside the sidebar with the same room each side, drawn behind its rows', !!over.orbit && Math.abs(over.orbit.y - over.sideBottom) <= 1 && Math.abs(over.orbit.x - pick.sideX) <= 2 && room.every((one) => one >= 6) && Math.abs(room[0] - room[1]) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, side: { x: pick.sideX, l: over.sideL, r: over.sideR, bottom: over.sideBottom }, room, inside: over.inside, behind: over.behind }))
+    // Its middle below the edge, so the arc meets the edge at a slant: a circle rising from below it, never an arch standing
+    // straight up at its ends (the owner, 20 Dec: "still waiting for this arc to look like it belongs to a circle"). The
+    // room each side is read where the arc meets the edge.
+    const below = over.orbit ? over.orbit.y - over.sideBottom : 0
+    const chord = over.orbit ? Math.sqrt(Math.max(0, over.orbit.r ** 2 - below ** 2)) : 0
+    const room = over.orbit ? [over.orbit.x - chord - over.sideL, over.sideR - (over.orbit.x + chord)] : []
+    check('the orbit is a circle rising from below the sidebar\'s bottom edge, its middle under that edge, its arc meeting it inside the sidebar with the same room each side, drawn behind its rows', !!over.orbit && below >= 0.3 * over.orbit.r && below <= 0.7 * over.orbit.r && Math.abs(over.orbit.x - pick.sideX) <= 2 && room.every((one) => one >= 6) && Math.abs(room[0] - room[1]) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, below, side: { x: pick.sideX, l: over.sideL, r: over.sideR, bottom: over.sideBottom }, room, inside: over.inside, behind: over.behind }))
     // Over the sidebar the row is as wide as the sidebar's rows (the owner, 19 Dec: "the width of the item needs to
     // correspond to where its about to be dropped"), within 8px.
     // Over a place that takes it, as wide as that place's row (a folder's row is narrower than the sidebar, by its depth).

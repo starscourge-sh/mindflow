@@ -686,9 +686,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       ring.jump(0)
       excite.jump(0)
       wig.jump(0)
-      // Half a circle standing on the sidebar's bottom edge: its middle on that edge, where the sidebar cuts it, and a
-      // little narrower than the sidebar, so its arc comes down to the edge inside it, clear of the sides and of the
-      // rounded corners, with the same room each side. As wide as the sidebar and centred on the Bin's row 30px up, its
+      // A circle cut by the sidebar's bottom edge, its arc coming down to the edge inside the sidebar, clear of the sides
+      // and of the rounded corners, with the same room each side. As wide as the sidebar and centred on the Bin's row 30px up, its
       // sides were cut by the sidebar's edges and corners, a dome, not a cut circle (the owner, 20 Dec: "it should look
       // like a cut off circle not a cut off dome"). The Bin stands where it did, centred across the foot level with its
       // row, inside the half circle just over its middle; the ball falls there.
@@ -696,10 +695,16 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       const inner = { left: side.left + aside.clientLeft, top: side.top + aside.clientTop, right: side.left + aside.clientLeft + aside.clientWidth, bottom: side.top + aside.clientTop + aside.clientHeight }
       const corner = parseFloat(getComputedStyle(aside).borderBottomLeftRadius) || 0
       const air = Math.max(ORBIT_AIR, corner + ORBIT_AIR / 2)
+      // Its middle sits below the edge, half its radius down, so the arc meets the edge at a slant and reads as a circle
+      // rising from below it. Centred on the edge, the arc stood straight up at both ends: an arch, not a circle cut off
+      // (the owner, 20 Dec: "still waiting for this arc to look like it belongs to a circle"). The arc still meets the
+      // edge `air` in from each side: half the chord there is `reach`, so the radius is reach / sin 60°.
+      const reach = Math.max(0, (inner.right - inner.left) / 2 - air)
+      const radius = reach / Math.sin(Math.PI / 3)
       orbit = {
         x: (inner.left + inner.right) / 2,
-        y: inner.bottom,
-        size: Math.max(0, inner.right - inner.left - 2 * air),
+        y: inner.bottom + radius / 2,
+        size: 2 * radius,
         bin: { x: foot.left + foot.width / 2, y: box.top + box.height / 2 },
         place: bin,
         aside,
