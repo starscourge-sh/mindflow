@@ -135,13 +135,19 @@ Items:
   carrying, confirming, searching, naming, sizing, undo) and the same part drawn by hand (rows, chips, menus, empty
   pages, notices) where ui.tsx or a shared part already has it. Each finding ends in one shared piece and the copies
   gone, never a third version. **queued**
-- **Tidy the tabs** (the owner, 20 Dec: "i want a tidy option, similar to arc, where it would clean and rename your tabs").
-  One press in the tab row's menu: open tabs get short names ("Building a Second B…" to "Second Brain"), tabs of the
-  same thing merge into one, and the tabs not visited for a while close (each one back with Undo, one step). Groups
-  tabs that belong together, side by side. Names come from Apple Intelligence only, through the long-names engine the
-  app already has (src/main/long-names.ts, "Name long notes for me"), never a second renamer; no Apple Intelligence,
-  no renaming, the rest still works. Ask the owner first: does a tab's short name rename the note itself (as "Name long
-  notes" does, the long name kept as another name) or only the tab's label; and how old a tab must be to close. **queued**
+- **Tidy names: tabs, the Inbox, Tasks** (the owner, 20 Dec: "i want a tidy option, similar to arc, where it would clean and
+  rename your tabs"; then "im only talking about renaming titles here"; "i think we should have it for the whole (inbox)
+  or per item in inbox. as well as the same for the tasks page, things you capture quickly"). Decided: short names, yes;
+  tabs that belong together side by side, yes; the short name renames the note itself, the long one kept as another
+  name, yes; closing old tabs, no.
+  What exists: src/main/long-names.ts (Apple Intelligence): Settings' "Name long notes for me" (as each is made),
+  "Suggest names for long notes" (an offer on the note), and "Rename the long ones…" (all already kept, a preview with a
+  tick and an edit box per name). Nothing on the Inbox or Tasks pages themselves.
+  Build on that one engine and its one preview, no second renamer:
+  - the tab row's menu: "Tidy tabs" renames the open tabs' long notes and puts tabs that belong together side by side;
+  - the Inbox and Tasks pages' own menu: "Tidy names…" opens the same preview for that page's long ones;
+  - one item: its right-click "Shorten the name" (same engine, one Undo).
+  The Settings backfill then points at these or goes (ask). No Apple Intelligence: these rows are not offered. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
