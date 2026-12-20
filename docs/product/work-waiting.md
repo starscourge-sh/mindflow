@@ -103,6 +103,12 @@ Items:
   - Sweep every other hand-written name finder (the quick box, imports, ⌘K, sources, group names, saidBy's "- Name"
     and "said by X" in quotes) and list them for the owner; saidBy reads a credit the person typed, not a guess, so
     ask before touching it.
+  - Quote credits too (the owner: "wouldnt apple do it better if i just blurt it and then say ... a quote by jon doe"):
+    saidBy's fixed patterns ("- Name", "said by X") go; a quote's credit is read by Apple Intelligence's on-device
+    model (understand's "shaped" op: the words in, {quote, who} out), so any phrasing works. Runs once the note is
+    saved, not on each key. Where the Mac has no Apple Intelligence (off, older Mac, Linux), no credit is read. The
+    credit it found shows on the quote, so a wrong one is fixed in one click. Check first: how long one ask takes on the
+    owner's Mac, and how often it is right on their ~1,000-note book's quotes.
   **queued: owner decided**
 - **A dropped picture is not full width though Settings says it is** (the owner, 20 Dec: "bug / despite settings saying
   full width is the default / when i drop an image its not", screenshots: a tall book cover dropped in a task's page
