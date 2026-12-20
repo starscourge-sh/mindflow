@@ -225,6 +225,11 @@ Items:
 - **Digest: a book's title cut on its cover** (the owner, 20 Dec, screenshot of "The works you drew on"): the front book's
   cover reads "Frankenstei", its title clipped at the cover's edge. A title fits its cover (smaller type or two lines),
   never cut; check every book on the shelf with the longest titles in the sandbox. **queued**
+- **Digest: the card turns while you are writing on it** (the owner, 20 Dec: "the page navigates while im still typing",
+  screenshot of the year's "Write to next year's you" postcard): the digest's cards move on by themselves on a timer
+  even while the caret is in the postcard. The timer stops whenever a field on the card has focus or holds unsent words,
+  and while the pointer is over the card; it starts again only after they leave. Sweep every timed story or carousel in
+  the app (digests, Wrapped, What's new, the welcome) for the same. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
