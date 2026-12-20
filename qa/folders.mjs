@@ -1965,6 +1965,8 @@ try {
     // Kept now, all seven: the everyday lines and Archive, a bulk tidy; never “Kind” (the owner, 20 Dec: "some options
     // should not be this easy to access once an item has moved from inbox", "e.g the conversion").
     check('seven picked, pages and Inbox notes kept together: one menu with “Remember 7”, “Archive 7” and the Bin, and no “Kind”', !/^Kind/m.test(offered) && /Remember [0-9,]+/.test(offered) && /Archive 7/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
+    // The menu put away, then the picks let go, as a person does before opening one of them.
+    await h.keyboard.press('Escape'); await wait(300)
     await h.keyboard.press('Escape')
     await wait(300)
     // A note of the folder opened, as the last run did when the overlap stood: the sidebar unfolds “Seven” to light it.

@@ -1072,7 +1072,11 @@ try {
     const pageSaid = (await pageRow.count()) ? await clueFrom(pageRow, page.id) : 'its row is not on Writing'
     check('clue walk: a Writing page\'s “…” makes it a clue to the question', !pageSaid && (await sources()).includes(page.id), pageSaid || JSON.stringify(await sources()))
     check('clue walk: the Writing page stays in Writing', (await status(page.id)) === 'filed', String(await status(page.id)))
-    if (searched) { await find.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+    // The page was opened for its “…”, over Writing's list: back to Writing, then its search field emptied.
+    if (searched) {
+      await side('Writing')
+      if (await find.click({ timeout: 4000 }).then(() => true, () => false)) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+    }
     reached.add('question:clues-afterwards')
   })
 
