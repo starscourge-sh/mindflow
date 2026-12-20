@@ -2285,8 +2285,9 @@ export default function App(): React.JSX.Element {
   // its own ⌘K lives here: copying it as Markdown, sticking it on the desktop, folding its headings; and a screenshot,
   // which an empty box may take too. A small window has the same menu.
   const hasNote = !reading && (!!editing || started)
-  const noteSection: Section = { label: 'This note', items: reading ? [] : [
-    ...(hasNote ? [
+  // The note's own part, in islands by what each row does: its switches, what to add to it, where it goes, its headings.
+  const noteSections: Section[] = reading ? [] : [
+    { label: 'This note', items: hasNote ? [
       // A kept note's lock, or the draft's own (box-only, never kept with the note it becomes). An Inbox note opened here
       // has none: the lock is for kept notes (the owner, 19 Dec: "inbox items should not have attributes made for
       // permanent notes").
@@ -2296,25 +2297,29 @@ export default function App(): React.JSX.Element {
         if (editing) void haligtree.setPrivate('captures', editing.id, on, true)
       } },
       { label: 'Outline', hint: 'Its headings, beside the note', on: outline, set: setOutline },
-      ...(editing ? [{ label: 'Details', hint: 'Kind, date and where it came from', on: details, keys: '⇧⌘D', set: setDetails }] : []),
-      ...(offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : [])
-    ] : []),
-    { label: 'Attach a screenshot', hint: `The screen as you see it, without ${SMALL ? 'this window' : 'quick capture'}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
-    ...(hasNote ? [
+      ...(editing ? [{ label: 'Details', hint: 'Kind, date and where it came from', on: details, keys: '⇧⌘D', set: setDetails }] : [])
+    ] : [] },
+    { label: 'Add', items: [
+      ...(hasNote && offersHidden > 0 ? [{ label: 'Add to a question or goal…', run: () => setOffersAll(true) }] : []),
+      { label: 'Attach a screenshot', hint: `The screen as you see it, without ${SMALL ? 'this window' : 'quick capture'}`, keys: '⇧⌘2', run: () => setTimeout(() => void attachScreenshot(), 200) },
       // Who and where, out of sight until there is something to say: brought out here.
-      ...(!askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', run: () => {
+      ...(hasNote && !askSource && !medium && !attribution && !lesson ? [{ label: asks.who || !asks.where ? 'Add who and where it’s from' : 'Add where it’s from', hint: 'The person, book or site it came from', run: () => {
         setAskSource(true)
         // After the menu has closed and handed focus back.
         setTimeout(() => document.querySelector<HTMLInputElement>('[data-box-where]')?.focus(), 250)
-      } }] : []),
+      } }] : [])
+    ] },
+    { label: 'Copy and move', items: hasNote ? [
       { label: 'Copy as Markdown', hint: 'Ready to paste anywhere', keys: '⇧⌘C', run: copyMarkdown },
       // Where it lives: the one folder picker, beside this menu's button (folder-picker.tsx), named as the Inbox's menus name it.
       ...(editing ? [{ label: 'Move to folder in Writing…', hint: 'Find a folder, or pick a recent one', run: () => askFolder([{ type: 'capture', id: editing.id }]) }] : []),
-      ...(editing ? [{ label: 'Stick on the desktop', hint: 'Over every window, until you take it off', run: () => stickOnDesktop('capture', editing.id) }] : []),
+      ...(editing ? [{ label: 'Stick on the desktop', hint: 'Over every window, until you take it off', run: () => stickOnDesktop('capture', editing.id) }] : [])
+    ] : [] },
+    { label: 'Headings', items: hasNote ? [
       { label: 'Fold every heading', hint: 'Only its headings show', run: () => void (foldEverything(true) || chime('nope')) },
       { label: 'Unfold every heading', hint: 'Everything under them shows again', run: () => void (foldEverything(false) || chime('nope')) }
-    ] : [])
-  ] }
+    ] : [] }
+  ]
   // What quick capture starts, beside its ⌘N: a voice note kept as a capture of its own, a question.
   const newSection: Section = { label: 'New', items: [
     SMALL ? { label: 'New note', hint: 'In this window: the one here stays where it lives', keys: '⌘N', run: () => startOver() } : { label: 'New capture', keys: '⌘N', run: () => startOver() },
@@ -2540,9 +2545,10 @@ export default function App(): React.JSX.Element {
           side="bottom"
           align="end"
           className="relative size-[1.2941rem] flex-none after:absolute after:-inset-0.5 after:rounded-full rounded-full hover:bg-accent/60"
-          // One menu for every tweak, in four parts: the note, what it starts, quick capture's switches, the window.
+          // One menu for every tweak, in islands: the note's (its switches, what to add, where it goes, its headings), what it
+          // starts, quick capture's switches and theme, the window.
           sections={[
-            noteSection,
+            ...noteSections,
             newSection,
             // Every switch in plain sight, none folded into a submenu: a submenu hides them and runs off the small box's edge.
             { label: SMALL ? 'Small window' : 'Quick capture', items: [
@@ -2616,7 +2622,7 @@ export default function App(): React.JSX.Element {
               // event before the editor hears it, so it is left alone by place,
               // not by whether the editor has taken it yet.
               onContextMenu={(event) => {
-                if (event.defaultPrevented || !noteSection.items.length || (event.target as Element).closest('input, textarea, button, a, .tiptap-excalidraw-canvas, .ProseMirror')) return
+                if (event.defaultPrevented || !noteSections.some((one) => one.items.length) || (event.target as Element).closest('input, textarea, button, a, .tiptap-excalidraw-canvas, .ProseMirror')) return
                 event.preventDefault()
                 setNoteMenuAt({ x: event.clientX, y: event.clientY })
               }}
@@ -2956,7 +2962,7 @@ export default function App(): React.JSX.Element {
             </main>
             )}
           </motion.div>
-          <PointMenu at={noteMenuAt} onClose={() => setNoteMenuAt(null)} sections={[noteSection]} />
+          <PointMenu at={noteMenuAt} onClose={() => setNoteMenuAt(null)} sections={noteSections} />
           {editing && <DetailsDrawer open={details} id={editing.id} captures={captures} onOpenChange={setDetails} onOpen={openAny} />}
           {/* No list in sight (the pill, the box with its panel shut): F, off the writing, still opens the Inbox's Display, as a sheet over the box. */}
           {!panelDrawn && !welcoming && <InboxDisplay captures={captures} onOpen={setSheetUp} />}

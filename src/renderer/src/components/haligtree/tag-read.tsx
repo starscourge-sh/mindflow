@@ -13,11 +13,11 @@ import { openApart } from '@/lib/apart'
 import { statusSaid } from '@/lib/capture-links'
 import { rowBody } from '@/lib/row-body'
 import { taggedBlocks } from '@/lib/tagged-blocks'
-import { cut, quoted } from '../../../../main/clip'
+import { quoted } from '../../../../main/clip'
 import { chime } from '@/lib/sound'
 import { Decoded, Empty, pin, refuse, renameHere, sayNow, toast, useListKeys, whyFailed } from './ui'
 import { Button } from '@/components/ui/button'
-import { RowMenu, Swatch, copy, type MenuItem, type RowItem } from './row-menu'
+import { RowMenu, RowMenuButton, copy, type MenuItem, type RowItem } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpentWords, useTaskTime } from './task-time'
 import { addToQuestion } from './questions-view'
@@ -26,13 +26,10 @@ import { PictureTiles } from './picture-tiles'
 import { NoteList, type Entry as NoteEntry } from './note-list'
 import { age } from '../capture-list'
 import type { Picking } from '@/lib/pick-range'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { AliveIcon } from '@/components/ui/alive-icon'
-import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { glance } from './note-preview'
 import { madeDeck } from './decks'
 import { gatherTag } from '@/lib/folders'
-import { Tip } from './ui'
 import { Display, FilterChips, arrange, useView, type Facet } from './display'
 import { ListSearch } from './note-list'
 import { motion } from 'motion/react'
@@ -92,13 +89,16 @@ export async function renameTag(tag: string, onNow?: (tag: string) => void, type
  * one folder, item 169; an exam date; a deck of its cards), then its copy. `exam`: the line its list offers for the
  * date, picked on its page. `decks`: the decks already made, so one is never offered twice.
  */
-export const tagLines = (tag: string, { onNow, saved, all, color, exam, decks }: {
+export const tagLines = (tag: string, { onNow, saved, all, color, exam, decks, home }: {
   onNow?: (tag: string) => void
   saved: string[] | null | undefined
   all: string[]
   color?: string | null
-  exam: MenuItem
+  /** Left out on the tag's own page, where the exam date is picked in its bar. */
+  exam?: MenuItem
   decks?: string[]
+  /** Its row on Home, shown or hidden: offered on the tag's own page. */
+  home?: MenuItem
 }): RowItem[] => [
   // No plain “Open”: a click or ↵ on the tag opens it (the owner, 19 Dec).
   { island: 'Keep', rows: [
@@ -110,7 +110,8 @@ export const tagLines = (tag: string, { onNow, saved, all, color, exam, decks }:
     // Everything carrying it into one folder, named after it: out of the Inbox, tasks staying in Tasks (lib/folders.ts).
     { label: 'Keep all in a folder…', hint: 'Everything carrying it moves in', run: () => void gatherTag(tag, null) },
     exam,
-    decks && !decks.includes(tag) && { label: 'Make a deck of its cards', run: () => void madeDeck(tag) }
+    decks && !decks.includes(tag) && { label: 'Make a deck of its cards', run: () => void madeDeck(tag) },
+    home
   ] },
   'separator',
   { label: `Copy #${tag}`, run: () => copy(`#${tag}`, `Copied #${tag}`) }
@@ -723,9 +724,9 @@ function StudyMenu({ onStudy }: { onStudy: (how: StudyWay) => void }): React.JSX
 const COLOURS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const
 
 /**
- * Everything else the tag can do, in one menu, every line named:
- * rename or merge, its colour, a deck of its cards, its row
- * on Home, a copy.
+ * The tag page's “⋯”: the tag's one grouped menu, the same islands its row's right click shows (`tagLines`), opened
+ * under the button. A hand-made flat copy of it here drifted from the row's (the owner, 20 Dec: "it does not match any
+ * of our recent work"). Its own line: the tag's row on Home, hidden or shown again.
  */
 function TagMenu({ tag, color, onTag, homeHidden }: {
   tag: string
@@ -734,46 +735,14 @@ function TagMenu({ tag, color, onTag, homeHidden }: {
   homeHidden: boolean
 }): React.JSX.Element {
   const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>).map((one) => one.tag)
-  const side = sideTagLine(tag, useLive(haligtree.settings, null)?.sideTags, all)
+  const saved = useLive(haligtree.settings, null)?.sideTags
   const decks = useLive(haligtree.madeDecks, [] as string[])
-  const more = useRef<HTMLButtonElement>(null)
-  const colourTo = (one: string): void => pickTagColour(tag, color, one)
+  const home: MenuItem = homeHidden
+    ? { label: 'Show its row on Home', run: () => void haligtree.setTag(tag, { homeHidden: false }).then(() => toast(`Home shows #${tag} again`)) }
+    : { label: 'Hide its row from Home', run: () => sayNow(haligtree.setTag(tag, { homeHidden: true }), `Home no longer shows “More from #${tag}”`, () => void haligtree.setTag(tag, { homeHidden: false })) }
   return (
-    <DropdownMenu modal={false}>
-      <Tip label="More for this tag">
-        <DropdownMenuTrigger asChild>
-          <button ref={more} type="button" aria-label="More for this tag" data-tag-more className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.94] data-[state=open]:text-foreground">
-            <AliveIcon icon={DotsHorizontalIcon} size={20} />
-          </button>
-        </DropdownMenuTrigger>
-      </Tip>
-      <DropdownMenuContent align="start" className="w-60">
-        <DropdownMenuItem onSelect={() => void renameTag(tag, onTag)}>Rename or merge…</DropdownMenuItem>
-        <DropdownMenuItem data-tag-side onSelect={side.run}>{side.label}</DropdownMenuItem>
-        {/* Its colour in the menu itself under a small heading, as a book's is (row-menu.tsx lines): a submenu of it was a
-            second step for nothing (the user, 21 Nov: "why did color have to be a submenu"). Picking the one worn takes it off. */}
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel data-tag-colour-menu>Colour of #{cut(tag, 28)}</DropdownMenuLabel>
-        <div role="group" aria-label="Its colour" className="flex items-center gap-1 px-1.5 py-1">
-          {COLOURS.map((one) => (
-            <DropdownMenuItem key={one} aria-label={one[0].toUpperCase() + one.slice(1)} aria-checked={color === one} role="menuitemradio" data-tag-swatch={one} onSelect={(event) => (event.preventDefault(), colourTo(one))}
-              className="flex size-6 min-h-0 items-center justify-center rounded-md p-0 focus:bg-accent">
-              <Swatch color={`var(--tt-color-text-${one})`} on={color === one} />
-            </DropdownMenuItem>
-          ))}
-        </div>
-        <DropdownMenuSeparator />
-        {/* Putting it to work, in the order its row's menu has (`tagLines`): everything carrying it into one folder, named
-            after it (“app ideas”), out of the Inbox, tasks staying in Tasks; a deck; its row on Home. */}
-        <DropdownMenuItem data-tag-gather onSelect={() => void gatherTag(tag, null, more.current)}>Keep all in a folder…</DropdownMenuItem>
-        {!decks.includes(tag) && <DropdownMenuItem data-tag-deck onSelect={() => void madeDeck(tag)}>Make a deck of its cards</DropdownMenuItem>}
-        {/* The way back for a row taken off Home, and the same choice made from here. */}
-        {homeHidden
-          ? <DropdownMenuItem onSelect={() => void haligtree.setTag(tag, { homeHidden: false }).then(() => toast(`Home shows #${tag} again`))}>Show its row on Home</DropdownMenuItem>
-          : <DropdownMenuItem onSelect={() => sayNow(haligtree.setTag(tag, { homeHidden: true }), `Home no longer shows “More from #${tag}”`, () => void haligtree.setTag(tag, { homeHidden: false }))}>Hide its row from Home</DropdownMenuItem>}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => copy(`#${tag}`, `Copied #${tag}`)}>Copy #{tag}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RowMenu items={() => tagLines(tag, { onNow: onTag, saved, all, color, decks, home })}>
+      <span data-tag-more className="flex shrink-0"><RowMenuButton label="More for this tag" className="size-8 rounded-full" /></span>
+    </RowMenu>
   )
 }

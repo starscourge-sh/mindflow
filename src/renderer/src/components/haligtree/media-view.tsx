@@ -42,7 +42,7 @@ import { openedHere } from '@/lib/media-opened'
 import { ListSearch, tileClass } from './note-list'
 import { SoundPlayer, soundTitle } from './sound-player'
 import { RowMenu, type RowItem } from './row-menu'
-import { actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
+import { NOTE_ISLANDS, actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
 import { num, whenInLine } from '../../../../main/dates'
 import type { Media, MediaKind, MediaUse } from '../../../../main/media'
 import { quoted } from '../../../../main/clip'
@@ -591,24 +591,29 @@ export function mediaMenu(these: Media[], { open: onOpen, put: onPut, bin: onBin
   const allKept = keepable.length > 0 && keepable.every((each) => each.how === 'library')
   // What a note holds stays with that note: only a file used nowhere goes.
   const free = these.filter((each) => !each.uses.length).length
+  // In islands, as a note's menu is: its ways in, what to do with it, its copies; picking in the list, then the Bin.
   return [
-    alone && asFile && { label: fileWord, keys: '↵', run: asFile },
-    alone && asFile && used && { label: 'Open note', run: onOpen },
-    alone && !asFile && (used
-      ? { label: 'Open note', keys: '↵', run: onOpen }
-      : { label: fileWord, keys: '↵', run: onOpen }),
-    alone && used && canSplit() && { label: 'Open to the side', keys: '⌥-click', run: () => (openAside(one.type, one.id), headingIn(one.type, one.id, one.src)) },
-    alone && one.uses.length > 1 && { label: 'Used in', items: one.uses.map((use) => ({ label: use.title || 'New note', icon: <FileText className="size-3.5" />, run: () => (window.api.openInHome(use.type, use.id), headingIn(use.type, use.id, one.src)) })) },
-    { label: alone ? 'Put in a note…' : `Put ${num(n)} in a note…`, run: onPut },
-    'separator',
-    alone && { label: 'Copy link', hint: 'Paste it into any note to show it there too', run: () => void copyMedia(one) },
-    alone && picture && { label: 'Copy image', run: () => void window.api.copyImage(one.src).then((done) => (done ? (chime('copy'), toast('Copied the picture')) : refuse('Could not copy it', 'error'))) },
-    // Its words' lines under one, as on a picture in a note.
-    alone && picture && pictureLines(one.src).length > 0 && { label: 'Text in it', items: pictureLines(one.src) },
-    alone && picture && moreLike && { label: 'More like this', hint: 'The pictures that look most like it', run: moreLike },
-    alone && ownApp && { label: 'Open in its app', run: () => void window.api.openFile(one.src, one.name).then((done) => (done ? chime('open') : refuse('No app on this Mac opens it'))) },
-    'separator',
-    keepable.length > 0 && { label: keepable.length === 1 ? 'Keep in Files' : `Keep ${num(keepable.length)} in Files`, hint: allKept ? 'On: stays here without a note' : 'Off: waits under Unlinked without a note', trail: allKept ? <Check className="size-3.5" /> : undefined, run: () => void keepInFiles(keepable.map((each) => each.src), !allKept) },
+    { island: NOTE_ISLANDS.look, rows: [
+      alone && asFile && { label: fileWord, keys: '↵', run: asFile },
+      alone && asFile && used && { label: 'Open note', run: onOpen },
+      alone && !asFile && (used
+        ? { label: 'Open note', keys: '↵', run: onOpen }
+        : { label: fileWord, keys: '↵', run: onOpen }),
+      alone && used && canSplit() && { label: 'Open to the side', keys: '⌥-click', run: () => (openAside(one.type, one.id), headingIn(one.type, one.id, one.src)) },
+      alone && one.uses.length > 1 && { label: 'Used in', items: one.uses.map((use) => ({ label: use.title || 'New note', icon: <FileText className="size-3.5" />, run: () => (window.api.openInHome(use.type, use.id), headingIn(use.type, use.id, one.src)) })) },
+      alone && ownApp && { label: 'Open in its app', run: () => void window.api.openFile(one.src, one.name).then((done) => (done ? chime('open') : refuse('No app on this Mac opens it'))) },
+      // Its words' lines under one, as on a picture in a note.
+      alone && picture && pictureLines(one.src).length > 0 && { label: 'Text in it', items: pictureLines(one.src) },
+      alone && picture && moreLike && { label: 'More like this', hint: 'The pictures that look most like it', run: moreLike }
+    ] },
+    { island: 'Use it', rows: [
+      { label: alone ? 'Put in a note…' : `Put ${num(n)} in a note…`, run: onPut },
+      keepable.length > 0 && { label: keepable.length === 1 ? 'Keep in Files' : `Keep ${num(keepable.length)} in Files`, hint: allKept ? 'On: stays here without a note' : 'Off: waits under Unlinked without a note', trail: allKept ? <Check className="size-3.5" /> : undefined, run: () => void keepInFiles(keepable.map((each) => each.src), !allKept) }
+    ] },
+    { island: NOTE_ISLANDS.copy, rows: [
+      alone && { label: 'Copy link', hint: 'Paste it into any note to show it there too', run: () => void copyMedia(one) },
+      alone && picture && { label: 'Copy image', run: () => void window.api.copyImage(one.src).then((done) => (done ? (chime('copy'), toast('Copied the picture')) : refuse('Could not copy it', 'error'))) }
+    ] },
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
     free > 0 && { label: alone ? 'Move to the Bin' : `Move ${num(free)} to the Bin`, keys: '⌫', danger: true, run: onBin }

@@ -40,6 +40,7 @@ import { Check, ChevronDown, ChevronRight, GripVertical, Search, X } from '@/com
 import { EASING, still } from '@/lib/motion'
 import { markRoom } from '@/extensions/block-room'
 import { followGhost } from '@/extensions/note-link'
+import { ISLANDS } from '@/lib/one-or-many'
 
 /**
  * A note seen as a board: each heading a list, side by side, each item under
@@ -899,24 +900,29 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
     // Closed as Escape closes it, once a day is picked: the calendar is not a line of the menu.
     const shut = (from: EventTarget | null | undefined): void => void (from instanceof Element && from.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     return [
-      { label: 'Edit card', keys: '↵', run: () => (chime('open'), setEditing(cardId(lane, at))) },
-      card.node.type.name === 'taskItem' && { label: card.node.attrs.checked ? 'Not done' : 'Done', keys: 'X', run: () => tick(card.pos) },
-      'separator',
-      { label: 'Make a study card', hint: 'Its first line asks; what is under it answers', run: () => study(lane, at) },
-      { label: 'Make it a note', run: () => void toNote(lane, at) },
-      { label: 'Add a date', panel: <Calendar mode="single" className="bg-transparent" onSelect={(day, _picked, _mods, event) => day && (shut(event?.target), void dated(lane, at, day))} /> },
-      'separator',
-      { label: 'Add a card above', run: () => insert(lane, at) },
-      { label: 'Add a card below', run: () => insert(lane, at + 1) },
-      { label: 'Duplicate', run: () => (chime('copy'), edit(editor, (model) => (model.lanes[lane].cards.splice(at + 1, 0, structuredClone(model.lanes[lane].cards[at])), [lane]))) },
-      'separator',
+      { island: 'This card', rows: [
+        { label: 'Edit card', keys: '↵', run: () => (chime('open'), setEditing(cardId(lane, at))) },
+        card.node.type.name === 'taskItem' && { label: card.node.attrs.checked ? 'Not done' : 'Done', keys: 'X', run: () => tick(card.pos) },
+        { label: 'Duplicate', run: () => (chime('copy'), edit(editor, (model) => (model.lanes[lane].cards.splice(at + 1, 0, structuredClone(model.lanes[lane].cards[at])), [lane]))) }
+      ] },
+      { island: ISLANDS.make, rows: [
+        { label: 'Make a study card', hint: 'Its first line asks; what is under it answers', run: () => study(lane, at) },
+        { label: 'Make it a note', run: () => void toNote(lane, at) },
+        { label: 'Add a date', panel: <Calendar mode="single" className="bg-transparent" onSelect={(day, _picked, _mods, event) => day && (shut(event?.target), void dated(lane, at, day))} /> }
+      ] },
+      { island: 'New', rows: [
+        { label: 'Add a card above', run: () => insert(lane, at) },
+        { label: 'Add a card below', run: () => insert(lane, at + 1) }
+      ] },
       // Only where it would move: a line that cannot run is left out, never shown greyed.
-      at > 0 && { label: 'Move to top', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, 0]))) },
-      at < last && { label: 'Move to bottom', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, last]))) },
-      shape.lanes.length > 1 && {
-        label: 'Move to list',
-        items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
-      },
+      { island: 'Move', rows: [
+        at > 0 && { label: 'Move to top', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, 0]))) },
+        at < last && { label: 'Move to bottom', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, last]))) },
+        shape.lanes.length > 1 && {
+          label: 'Move to list',
+          items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
+        }
+      ] },
       { label: 'Delete card', keys: '⌫', danger: true, run: () => remove(lane, at) }
     ]
   }
@@ -926,13 +932,16 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
     const folded = folds.includes(lane.title)
     const done = lane.cards.filter((card) => card.node.attrs.checked).length
     return [
-      { label: 'Add a card', keys: 'N', run: () => setAdding(at) },
-      { label: 'Rename list', keys: 'R', run: () => (chime('tap'), setRenaming(at)) },
-      { label: folded ? 'Unfold' : 'Fold', keys: 'F', run: () => flipFold(lane.title) },
-      'separator',
-      at > 0 && { label: 'Move left', keys: '⌥⇧←', run: () => moveList(at, -1) },
-      at < shape.lanes.length - 1 && { label: 'Move right', keys: '⌥⇧→', run: () => moveList(at, 1) },
-      !isArchive(lane.title) && done > 0 && { label: `Archive ${num(done)} done`, run: () => archiveDone(at) },
+      { island: 'This list', rows: [
+        { label: 'Add a card', keys: 'N', run: () => setAdding(at) },
+        { label: 'Rename list', keys: 'R', run: () => (chime('tap'), setRenaming(at)) },
+        { label: folded ? 'Unfold' : 'Fold', keys: 'F', run: () => flipFold(lane.title) },
+        !isArchive(lane.title) && done > 0 && { label: `Archive ${num(done)} done`, run: () => archiveDone(at) }
+      ] },
+      { island: 'Move', rows: [
+        at > 0 && { label: 'Move left', keys: '⌥⇧←', run: () => moveList(at, -1) },
+        at < shape.lanes.length - 1 && { label: 'Move right', keys: '⌥⇧→', run: () => moveList(at, 1) }
+      ] },
       { label: 'Delete list', hint: lane.cards.length ? lane.cards.length === 1 ? 'And its card; Undo brings them back' : `And its ${num(lane.cards.length)} cards; Undo brings them back` : 'Undo brings it back', danger: true, run: () => deleteList(at) }
     ]
   }

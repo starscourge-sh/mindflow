@@ -143,6 +143,16 @@ try {
     await wait(300)
     const offered = await h.locator('[data-slot="context-menu-content"]').first().textContent().catch(() => '')
     check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New note/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
+    // Grouped in labelled islands, as every menu is (the owner, 20 Dec: "it does not match any of our recent work"), the
+    // book's colours one row of dots and “Import” one line, the whole menu inside the window: never fourteen loose lines.
+    const spaceShape = await h.evaluate(() => {
+      const menu = document.querySelector('[data-slot="context-menu-content"]')
+      if (!menu) return null
+      const box = menu.getBoundingClientRect()
+      const loose = [...menu.querySelectorAll('[role^="menuitem"]')].filter((one) => !one.closest('[data-menu-group]')).length
+      return { groups: [...menu.querySelectorAll('[data-menu-group]')].map((one) => one.getAttribute('data-menu-group')), loose, top: Math.round(box.top), bottom: Math.round(box.bottom), tall: innerHeight }
+    })
+    check('the sidebar\'s menu is in islands (New, Sidebar, On screen), no line loose, whole in the window', !!spaceShape && ['New', 'Sidebar', 'On screen'].every((one) => spaceShape.groups.includes(one)) && spaceShape.loose === 0 && spaceShape.top >= 0 && spaceShape.bottom <= spaceShape.tall, JSON.stringify(spaceShape))
     await h.keyboard.press('Escape')
     await wait(250)
   }

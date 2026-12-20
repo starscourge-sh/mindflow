@@ -24,7 +24,7 @@ import { liftOnto } from './components/haligtree/blur-edge'
 import { Bookmark, BookOpen, ChevronsDownUp, ChevronsUpDown, File as BlankPage, PanelLeft, PanelRight, PanelsTopLeft, Plus, Settings as SettingsLine, Shapes, Columns2, LayoutPanelLeft, LayoutList, ListTree, NotebookPen } from 'lucide-react'
 import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { MenuGlyph } from '@/components/ui/menu-icon'
 import { SEG_LIT, SEG_TRACK } from '@/components/haligtree/tab-chips'
 import { AnimatePresence, motion } from 'motion/react'
@@ -144,7 +144,7 @@ import { pageTravel } from '@/lib/page-travel'
 import { Branches } from '@/components/haligtree/branches'
 import { Term, WordNotes } from '@/components/haligtree/term'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { copyLinkItem, openFromGrip, RowMenu, Swatch } from '@/components/haligtree/row-menu'
+import { copyLinkItem, MenuIsland, openFromGrip, RowMenu, Swatch } from '@/components/haligtree/row-menu'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { onRemoveKey, pinFromSide, sideMenu, useFullMenu } from '@/components/haligtree/side-menu'
 import { touch as touchOpen } from '@/lib/open-today'
@@ -255,6 +255,16 @@ const roomOnWheel = (event: React.WheelEvent): void => {
   }
 }
 
+/** Every way to bring notes in, one line opening its three beside it: the book's menu at the sidebar's foot and the
+ * sidebar's own right-click share these, in their "This book" island. */
+const IMPORT_FROM = [
+  { label: 'From Apple Notes…', run: () => void window.api.importFrom('apple-notes') },
+  { label: 'From Obsidian or Notion…', run: () => void window.api.importFrom('vault') },
+  { label: 'From highlights and files…', run: () => void window.api.importFrom('files') }
+]
+const importLine = { label: 'Import', items: IMPORT_FROM }
+/** The island of the switches for what shows on screen (Safe mode, Blur private notes, Tidy stickies), in both menus. */
+const ON_SCREEN = 'On screen'
 const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground [&_svg]:size-4'
 // In the tab row: the height of its "+" and "⌄" (tab-row.tsx ROUND), so it keeps the row's own inset from the window's
 // top (a 28px button there sat 11px from the edge, 2px higher than its neighbours).
@@ -2630,50 +2640,46 @@ export function Home(): React.JSX.Element {
   // "Writing as" Tree or List: in the sidebar's right-click, and in the List's own empty room, the way back to the tree.
   const writingAs = (): RowItem => ({ swatches: (['tree', 'list'] as const).map((one) => ({ color: 'transparent', label: one === 'tree' ? 'Writing as a file tree' : 'Writing as its list, with pictures and groups', word: one === 'tree' ? 'Tree' : 'List', on: one === writingView,
     icon: one === 'tree' ? <ListTree className="size-3.5" /> : <LayoutList className="size-3.5" />, run: () => setWritingView(one) })), name: 'Writing as', row: 'Writing as' })
-  // The making rows, and the rest: the List's own menu has its own making island and takes only the rest (by name, never
-  // by place: "New board" put in at the top once let "New folder" through twice, 18 Dec).
+  // The making rows, and the rest: the List's own menu has its own "New" island and takes only the rest (WritingList
+  // `made` and `room`), each a builder of its own, never picked out of one list by name or place (18 and 19 Dec: by place,
+  // "New folder" came twice and “Show Passages” went missing).
   const passages = usePassages()
-  const spaceMenu = (): RowItem[] => [
+  const spaceMade = (): RowItem[] => [
     { label: 'New note', run: () => addPage() },
     { label: 'New board', run: () => addBoard() },
-    { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
-    passagesItem(passages),
-    ...spaceRest()
+    { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) }
   ]
-  // The making rows by their names, the List's own island; the rest (Show Passages among them) under its list's rows.
-  // Taken by place, the first three, “Show Passages” fell between the two and the List's menu never had it (19 Dec).
-  const making = (one: RowItem | false | string | null | undefined): boolean => !!one && typeof one === 'object' && 'label' in one && ['New note', 'New board', 'New folder'].includes(one.label)
+  const spaceMenu = (): RowItem[] => [{ island: 'New', rows: spaceMade() }, ...spaceRest()]
+  // In islands, as the book's menu at the sidebar's foot has the same lines (and every menu groups its rows): the book,
+  // the sidebar, what shows on screen, the sandbox.
   const spaceRest = (): RowItem[] => [
-    'separator',
-    ...(!SANDBOX && openBook ? [
-      { heading: colourHeading(openBook) },
-      { swatches: colourSwatches(openBook), name: 'Its colour' },
-      'separator' as const
-    ] : []),
-    { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
-    // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
-    ...(sideLook === 'notes' ? [writingAs()] : []),
-    // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook). Like
-    // every pick in this menu it keeps the menu open, so the next can be tried at once (the owner, 16 Dec: "why does it
-    // close after making quick edits").
-    { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, on: one.id === sideLook,
-      icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
-    // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
-    { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', on: (style === 'inset') === inset,
-      icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' },
-    { label: 'Import', items: [
-      { label: 'From Apple Notes…', run: () => void window.api.importFrom('apple-notes') },
-      { label: 'From Obsidian or Notion…', run: () => void window.api.importFrom('vault') },
-      { label: 'From highlights and files…', run: () => void window.api.importFrom('files') }
+    { island: 'This book', rows: [
+      ...(!SANDBOX && openBook ? [{ swatches: colourSwatches(openBook), name: colourHeading(openBook) }] : []),
+      importLine
     ] },
-    'separator',
-    { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
-    { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
-    !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() },
+    { island: 'Sidebar', rows: [
+      { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
+      passagesItem(passages),
+      // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
+      ...(sideLook === 'notes' ? [writingAs()] : []),
+      // The two looks, switched in place with Undo, as Settings' "Sidebar look" does (place-homes.tsx pickLook). Like
+      // every pick in this menu it keeps the menu open, so the next can be tried at once (the owner, 16 Dec: "why does it
+      // close after making quick edits").
+      { swatches: LOOKS.map((one) => ({ color: 'transparent', label: one.said, word: one.label, on: one.id === sideLook,
+        icon: one.id === 'haligtree' ? <PanelLeft className="size-3.5" /> : <NotebookPen className="size-3.5" />, run: () => { if (one.id !== sideLook) void pickLook(one.id) } })), name: 'Sidebar look', row: 'Sidebar look' },
+      // Inset or Island beside the side (the owner, 9 Dec, Settings' "Sidebar style" sent with this menu: "add").
+      { swatches: (['inset', 'island'] as const).map((style) => ({ color: 'transparent', label: style === 'inset' ? 'Sidebar flush on the window' : 'Sidebar as a floating panel', word: style === 'inset' ? 'Inset' : 'Island', on: (style === 'inset') === inset,
+        icon: style === 'inset' ? <Columns2 className="size-3.5" /> : <LayoutPanelLeft className="size-3.5" />, run: () => { if ((style === 'inset') !== inset) (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })) } })), name: 'Sidebar style', row: 'Sidebar style' }
+    ] },
+    { island: ON_SCREEN, rows: [
+      { label: 'Safe mode', keys: '⌥⌘S', trail: ticked(!!settings?.safeMode), run: () => safeMode() },
+      { label: 'Blur private notes', trail: ticked(settings?.blur !== false), run: () => blurring() },
+      !settings?.safeMode && stickiesOut > 0 && { label: 'Tidy stickies', run: () => window.api.tidyStickies() }
+    ] },
     // No "New book…", "Rename the book…", "Open the sandbox…", "Keyboard shortcuts" or "Settings" here: they are the
     // app's, not this list's, and live in the book's menu, ⌘K and the app menu (the owner, 18 Dec: "the space menu does
     // not need" them). In the sandbox, its way out stays.
-    ...(SANDBOX ? ['separator' as const, { label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] : [])
+    SANDBOX && { island: 'Sandbox', rows: [{ label: 'Back to my notes', run: () => void leaveSandbox() }, { label: 'Reset the sandbox', run: () => void resetSandbox() }] }
   ]
   const ribbonCol = !narrow && !quiet && (
     <RowMenu list items={spaceMenu}>
@@ -3111,23 +3117,29 @@ export function Home(): React.JSX.Element {
               const on = shown.includes(section.id)
               const stays = section.id === 'home' || (on && shown.length === 1)
               const hidden = ordered.filter((one) => !shown.includes(one.id) && !OFF_SIDEBAR.includes(one.id))
+              // In islands, as a folder's row has them (side-folders.tsx: Elsewhere, Arrange): other ways to go there,
+              // what to make in it, where it stands, and the sidebar's own lines.
               return [
-                ...openItems('view', section.id),
-                // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
-                section.id === 'articles' && { label: 'New note', run: () => addPage() },
-                section.id === 'articles' && { label: 'New board', run: () => addBoard() },
-                section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
-                // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
-                section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) },
-                'separator',
-                ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
-                'separator',
-                // Its other two homes, the ribbon and the top (place-homes.tsx), inline: never a submenu.
-                ...(narrow ? [] : moveItems(settings, section)),
-                !stays && { label: showWords(section, on).label, run: () => void showIt(section, !on) },
-                // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
-                hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
-                { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
+                { island: 'Elsewhere', rows: openItems('view', section.id) },
+                { island: 'New', rows: [
+                  // Writing makes pages, first, then the folders that hold them (Gems keeps only groups).
+                  section.id === 'articles' && { label: 'New note', run: () => addPage() },
+                  section.id === 'articles' && { label: 'New board', run: () => addBoard() },
+                  section.id === 'articles' && { label: 'New folder', keys: '⌃⌘N', run: () => newFolderHere(null) },
+                  // The lists commonplace keepers start with, one press each: a folder of Gems, named, given its emoji and opened.
+                  section.id === 'nuggets' && { label: 'Start a list', items: STARTER_LISTS.map(([icon, name]) => ({ label: name, icon: <span aria-hidden className="flex size-4 items-center justify-center text-[0.9rem] leading-none">{icon}</span>, run: () => void startList(icon, name).then((folder) => setView({ id: 'folders', folder: folder })) })) }
+                ] },
+                { island: 'Arrange', rows: [
+                  ...orderItems({ setting: 'sidebarOrder', usual: sections.map((one) => one.id), id: section.id, among, what: 'The sidebar', name: section.label }, sidebarSaved.length > 0 || Object.keys(settings?.sidebarGroups ?? {}).length > 0),
+                  // Its other two homes, the ribbon and the top (place-homes.tsx), inline: never a submenu.
+                  ...(narrow ? [] : moveItems(settings, section)),
+                  !stays && { label: showWords(section, on).label, run: () => void showIt(section, !on) }
+                ] },
+                { island: 'Sidebar', rows: [
+                  // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
+                  hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
+                  { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
+                ] }
               ]
             }
             // A row glides when moved, but the copy left showing under a folded
@@ -3205,7 +3217,7 @@ export function Home(): React.JSX.Element {
                     {writingAsList && list === 'writing' ? (
                       <PaneContext.Provider value="sidebar">
                         <WritingList pages={keptNotes.filter((one) => !captureHomes[one.id])} lit={noteNow?.id} onOpen={(type, id) => open(type, id)}
-                          made={spaceMenu().filter(making)} room={spaceMenu().filter((one) => !making(one))}
+                          made={spaceMade()} room={spaceRest()}
                           under={<FolderRows side="writing" parent={null} onPlace={(id) => setView({ id: 'folders', folder: id })} onOpenItem={(type, id, folder) => open(type, id, undefined, folder)} lit={noteNow?.id} noteIn={keptFolder} />} />
                       </PaneContext.Provider>
                     ) : writingAsList ? (
@@ -3536,8 +3548,9 @@ export function Home(): React.JSX.Element {
                   // Made as the menu opens (RowMenu), not with every row each time the window draws.
                   const menu = (): RowItem[] => {
                     const lines = fullMenu(pin.type, pin.id, () => open(pin.type, pin.id)) ?? sideMenu(pin.type, pin.id, pin.title, { onOpen: open, pinned: true, kind: pin.kind, status: captures.find((one) => one.id === pin.id)?.status })
-                    lines.splice(lines.lastIndexOf('separator'), 0, 'separator', ...orderItems({ setting: 'pinOrder', usual: pinsUsual.map((one) => `${one.type}:${one.id}`), id: `${pin.type}:${pin.id}`, among: items.map((one) => `${one.type}:${one.id}`), what: 'Favorites', name: pin.title || 'New note' }, pinSaved.length > 0))
-                    return lines
+                    // Its place among Favorites, an island of its own after the thing's own islands, as a task's “Order”
+                    // is: slipped in loose at the last rule, Move up and down stood between the note's islands.
+                    return [...lines, { island: 'Order', rows: orderItems({ setting: 'pinOrder', usual: pinsUsual.map((one) => `${one.type}:${one.id}`), id: `${pin.type}:${pin.id}`, among: items.map((one) => `${one.type}:${one.id}`), what: 'Favorites', name: pin.title || 'New note' }, pinSaved.length > 0) }]
                   }
                   return (
                     <SortableRow key={pin.id} id={`${pin.type}:${pin.id}`} grip={false} glide={`pin-${pin.id}`}>
@@ -3762,14 +3775,15 @@ export function Home(): React.JSX.Element {
                   "remove, only show if user has more than one book"). No “New book…” here: books are made in Settings. */}
               {!!shelfNow && shelfNow.books.length > 1 && <BookShelf books={shelfNow.books} menuFor={spineMenu} onMenu={(event, book) => openBookMenu(event, book, event.currentTarget)}
                 onPick={(book) => (book.current ? setView({ id: 'settings', focus: `book:${book.id}`, nonce: Date.now() }) : void switchBook(book.id))} />}
-              {/* The open book's colour, where a person looks for it first: under the books, the nine in the menu itself
-                  under a small heading, as its right-click menu has them (row-menu.tsx lines). A submenu holding one row of
-                  swatches was a second step for nothing (the user, 21 Nov: "why did color have to be a submenu"). */}
-              {!SANDBOX && openBook && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel data-book-colour>{colourHeading(openBook)}</DropdownMenuLabel>
-                  <div role="group" aria-label="Its colour" className="flex items-center gap-1 px-1.5 py-1">
+              {/* In islands, as the sidebar's own right-click has the same lines (spaceRest) and every menu groups its rows:
+                  the open book, the sidebar, what shows on screen, the app. */}
+              {/* The open book's colour, where a person looks for it first: under the books, the nine in the menu itself,
+                  as its right-click menu has them (row-menu.tsx lines). A submenu holding one row of swatches was a second
+                  step for nothing (the user, 21 Nov: "why did color have to be a submenu"). Its name beside its colour,
+                  worded as its right-click menu words it; and every way to bring notes into it, under one line. */}
+              <MenuIsland title="This book">
+                {!SANDBOX && openBook && (
+                  <div role="group" aria-label={colourHeading(openBook)} data-book-colour className="flex items-center gap-1 px-1.5 py-1">
                     {colourSwatches(openBook).map((one) => (
                       <DropdownMenuItem key={one.label} aria-label={one.label} aria-checked={one.on} role="menuitemradio" onSelect={(event) => (event.preventDefault(), one.run())}
                         className="flex size-6 min-h-0 items-center justify-center rounded-md p-0 focus:bg-accent">
@@ -3777,103 +3791,102 @@ export function Home(): React.JSX.Element {
                       </DropdownMenuItem>
                     ))}
                   </div>
-                  {/* Its name beside its colour: the open book's own two, worded as its right-click menu words them. */}
-                  <DropdownMenuItem data-book-rename onSelect={() => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() })}>Rename the book…</DropdownMenuItem>
-                </>
-              )}
-              <DropdownMenuSeparator />
-              {/* Customize leads (the user's ask, 928); Settings closes the menu, its ⌘, still beside it. */}
-              <DropdownMenuItem data-peek="customize" onSelect={() => setTimeout(() => setCustomizing(true), 0)}>Customize sidebar…</DropdownMenuItem>
-              {/* Which side the sidebar sits on: the same setting as Settings' “Sidebar side”, one row as a Mac menu holds
-                  a two-way choice (never a submenu of one row): its icon and name at the rows' own left edge and height, and
-                  at the right, ending where the shortcuts end (a row's px-2), a small segmented control of the two sides,
-                  drawn as the app's boxed tabs are (tab-chips.tsx SEG_TRACK, SEG_LIT). Inside a menu no tip opens (one
-                  hover, one surface: tooltip.tsx inFloating), so each segment says what it does in the menu's own card
-                  beside it (menu-peeks.tsx side-left, side-right), Settings' own window drawn there. Picking the other
-                  shuts the menu and the sidebar glides across (the row's own effect, `sideRow`). */}
-              <div role="group" aria-label="Sidebar side" data-side-pair className="flex min-h-7 items-center gap-2 px-2">
-                <MenuGlyph label="Sidebar side" small />
-                <span className="flex-1 text-control text-foreground">Sidebar</span>
-                <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
-                  {(['left', 'right'] as const).map((side) => {
-                    const on = (side === 'right') === right
-                    const Icon = side === 'left' ? PanelLeft : PanelRight
-                    return (
-                      <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} aria-label={`Sidebar on the ${side}`} data-side-pick={side} data-peek={`side-${side}`}
-                        onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
-                        className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
-                        <Icon className="size-3.5" />
-                      </DropdownMenuItem>
-                    )
-                  })}
-                </span>
-              </div>
-              {/* The two looks a press apart, made as "Sidebar style" under it, with Undo (place-homes.tsx pickLook; the owner, 16 Dec:
-                  "add a quick switch here to move between notes first and halig"). */}
-              <div role="group" aria-label="Sidebar look" data-look-pair className="flex min-h-7 items-center gap-2 px-2">
-                <MenuGlyph label="Sidebar look" small />
-                <span className="flex-1 text-control text-foreground">Sidebar look</span>
-                <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
-                  {LOOKS.map((one) => {
-                    const on = one.id === sideLook
-                    const Icon = one.id === 'haligtree' ? PanelLeft : NotebookPen
-                    return (
-                      <DropdownMenuItem key={one.id} role="menuitemradio" aria-checked={on} aria-label={`${one.label}: ${one.said}`} data-look-pick={one.id}
-                        onSelect={(event) => (on ? event.preventDefault() : void pickLook(one.id))}
-                        className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
-                        <Icon className="size-3.5" />
-                      </DropdownMenuItem>
-                    )
-                  })}
-                </span>
-              </div>
-              <div role="group" aria-label="Sidebar style" data-style-pair className="flex min-h-7 items-center gap-2 px-2">
-                <MenuGlyph label="Sidebar style" small />
-                <span className="flex-1 text-control text-foreground">Sidebar style</span>
-                <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
-                  {(['inset', 'island'] as const).map((style) => {
-                    const on = (style === 'inset') === inset
-                    const Icon = style === 'inset' ? Columns2 : LayoutPanelLeft
-                    return (
-                      <DropdownMenuItem key={style} role="menuitemradio" aria-checked={on} aria-label={style === 'inset' ? 'Sidebar flush on the window (Inset)' : 'Sidebar as a floating panel (Island)'} data-style-pick={style}
-                        onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })))}
-                        className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
-                        <Icon className="size-3.5" />
-                      </DropdownMenuItem>
-                    )
-                  })}
-                </span>
-              </div>
-              {/* Every way to bring notes in, under one line. */}
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Import</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-56">
-                  <DropdownMenuItem onSelect={() => void window.api.importFrom('apple-notes')}>From Apple Notes…</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void window.api.importFrom('vault')}>From Obsidian or Notion…</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void window.api.importFrom('files')}>From highlights and files…</DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem data-peek="safe" checked={!!settings?.safeMode} onSelect={(event) => event.preventDefault()} onCheckedChange={() => safeMode()}>
-                Safe mode<DropdownMenuShortcut>⌥⌘S</DropdownMenuShortcut>
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem data-peek="blur" checked={settings?.blur !== false} onSelect={(event) => event.preventDefault()} onCheckedChange={() => blurring()}>
-                Blur private notes
-              </DropdownMenuCheckboxItem>
-              {/* Every sticky down the right middle of its screen, clear of other apps' buttons at the top right. Only with one out to tidy. */}
-              {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem data-peek="shortcuts" onSelect={() => window.dispatchEvent(new CustomEvent('haligtree:shortcuts'))}>Keyboard shortcuts<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {/* The sandbox is someone else's book, never one of yours: its own line, not a row among your books. */}
-              {SANDBOX ? (<>
-                <DropdownMenuItem data-peek="back" onSelect={() => void leaveSandbox()}>Back to my notes</DropdownMenuItem>
-                <DropdownMenuItem data-peek="reset" onSelect={() => void resetSandbox()}>Reset the sandbox</DropdownMenuItem>
-              </>) : (
-                <DropdownMenuItem data-peek="sandbox" onSelect={() => void enterSandbox()}>Open the sandbox…</DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem data-peek="settings" onSelect={() => setView({ id: 'settings' })}>Settings<DropdownMenuShortcut>⌘,</DropdownMenuShortcut></DropdownMenuItem>
+                )}
+                {!SANDBOX && openBook && <DropdownMenuItem data-book-rename onSelect={() => setView({ id: 'settings', focus: `book-rename:${openBook.id}`, nonce: Date.now() })}>Rename the book…</DropdownMenuItem>}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>{importLine.label}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-56">
+                    {importLine.items.map((one) => <DropdownMenuItem key={one.label} onSelect={one.run}>{one.label}</DropdownMenuItem>)}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </MenuIsland>
+              <MenuIsland title="Sidebar">
+                {/* Customize leads (the user's ask, 928). */}
+                <DropdownMenuItem data-peek="customize" onSelect={() => setTimeout(() => setCustomizing(true), 0)}>Customize sidebar…</DropdownMenuItem>
+                {/* Which side the sidebar sits on: the same setting as Settings' “Sidebar side”, one row as a Mac menu holds
+                    a two-way choice (never a submenu of one row): its icon and name at the rows' own left edge and height, and
+                    at the right, ending where the shortcuts end (a row's px-2), a small segmented control of the two sides,
+                    drawn as the app's boxed tabs are (tab-chips.tsx SEG_TRACK, SEG_LIT). Inside a menu no tip opens (one
+                    hover, one surface: tooltip.tsx inFloating), so each segment says what it does in the menu's own card
+                    beside it (menu-peeks.tsx side-left, side-right), Settings' own window drawn there. Picking the other
+                    shuts the menu and the sidebar glides across (the row's own effect, `sideRow`). */}
+                <div role="group" aria-label="Sidebar side" data-side-pair className="flex min-h-7 items-center gap-2 px-2">
+                  <MenuGlyph label="Sidebar side" small />
+                  {/* “Side”: in the “Sidebar” island, “Sidebar” again read as a second heading. */}
+                  <span className="flex-1 text-control text-foreground">Side</span>
+                  <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+                    {(['left', 'right'] as const).map((side) => {
+                      const on = (side === 'right') === right
+                      const Icon = side === 'left' ? PanelLeft : PanelRight
+                      return (
+                        <DropdownMenuItem key={side} role="menuitemradio" aria-checked={on} aria-label={`Sidebar on the ${side}`} data-side-pick={side} data-peek={`side-${side}`}
+                          onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarSide: side })))}
+                          className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                          <Icon className="size-3.5" />
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </span>
+                </div>
+                {/* The two looks a press apart, made as "Sidebar style" under it, with Undo (place-homes.tsx pickLook; the owner, 16 Dec:
+                    "add a quick switch here to move between notes first and halig"). */}
+                <div role="group" aria-label="Sidebar look" data-look-pair className="flex min-h-7 items-center gap-2 px-2">
+                  <MenuGlyph label="Sidebar look" small />
+                  <span className="flex-1 text-control text-foreground">Sidebar look</span>
+                  <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+                    {LOOKS.map((one) => {
+                      const on = one.id === sideLook
+                      const Icon = one.id === 'haligtree' ? PanelLeft : NotebookPen
+                      return (
+                        <DropdownMenuItem key={one.id} role="menuitemradio" aria-checked={on} aria-label={`${one.label}: ${one.said}`} data-look-pick={one.id}
+                          onSelect={(event) => (on ? event.preventDefault() : void pickLook(one.id))}
+                          className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                          <Icon className="size-3.5" />
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </span>
+                </div>
+                <div role="group" aria-label="Sidebar style" data-style-pair className="flex min-h-7 items-center gap-2 px-2">
+                  <MenuGlyph label="Sidebar style" small />
+                  <span className="flex-1 text-control text-foreground">Sidebar style</span>
+                  <span className={`flex items-center gap-0.5 ${SEG_TRACK}`}>
+                    {(['inset', 'island'] as const).map((style) => {
+                      const on = (style === 'inset') === inset
+                      const Icon = style === 'inset' ? Columns2 : LayoutPanelLeft
+                      return (
+                        <DropdownMenuItem key={style} role="menuitemradio" aria-checked={on} aria-label={style === 'inset' ? 'Sidebar flush on the window (Inset)' : 'Sidebar as a floating panel (Island)'} data-style-pick={style}
+                          onSelect={(event) => (on ? event.preventDefault() : (chime('slide'), void haligtree.setSettings({ sidebarOnWindow: style === 'inset' })))}
+                          className={`flex h-5 min-h-0 w-7 justify-center rounded-md border p-0 transition-colors duration-[120ms] ${on ? `${SEG_LIT} text-foreground` : 'border-transparent text-muted-foreground focus:bg-foreground/[0.07] focus:text-foreground'}`}>
+                          <Icon className="size-3.5" />
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </span>
+                </div>
+              </MenuIsland>
+              <MenuIsland title={ON_SCREEN}>
+                <DropdownMenuCheckboxItem data-peek="safe" checked={!!settings?.safeMode} onSelect={(event) => event.preventDefault()} onCheckedChange={() => safeMode()}>
+                  Safe mode<DropdownMenuShortcut>⌥⌘S</DropdownMenuShortcut>
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem data-peek="blur" checked={settings?.blur !== false} onSelect={(event) => event.preventDefault()} onCheckedChange={() => blurring()}>
+                  Blur private notes
+                </DropdownMenuCheckboxItem>
+                {/* Every sticky down the right middle of its screen, clear of other apps' buttons at the top right. Only with one out to tidy. */}
+                {!settings?.safeMode && stickiesOut > 0 && <DropdownMenuItem data-peek="tidy" onSelect={() => window.api.tidyStickies()}>Tidy stickies</DropdownMenuItem>}
+              </MenuIsland>
+              <MenuIsland title={APP_NAME}>
+                <DropdownMenuItem data-peek="shortcuts" onSelect={() => window.dispatchEvent(new CustomEvent('haligtree:shortcuts'))}>Keyboard shortcuts<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>
+                {/* The sandbox is someone else's book, never one of yours: its own lines, not a row among your books. */}
+                {SANDBOX ? (<>
+                  <DropdownMenuItem data-peek="back" onSelect={() => void leaveSandbox()}>Back to my notes</DropdownMenuItem>
+                  <DropdownMenuItem data-peek="reset" onSelect={() => void resetSandbox()}>Reset the sandbox</DropdownMenuItem>
+                </>) : (
+                  <DropdownMenuItem data-peek="sandbox" onSelect={() => void enterSandbox()}>Open the sandbox…</DropdownMenuItem>
+                )}
+                {/* Settings closes the menu, its ⌘, still beside it. */}
+                <DropdownMenuItem data-peek="settings" onSelect={() => setView({ id: 'settings' })}>Settings<DropdownMenuShortcut>⌘,</DropdownMenuShortcut></DropdownMenuItem>
+              </MenuIsland>
             </DropdownMenuContent>
           </DropdownMenu>
           {settings?.safeMode && (

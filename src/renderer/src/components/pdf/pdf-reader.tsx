@@ -15,7 +15,8 @@ import { Button } from "@/components/tiptap-ui-primitive/button"
 import { Toolbar, ToolbarGroup } from "@/components/tiptap-ui-primitive/toolbar"
 import { saveAttachment } from "@/extensions/image-drop"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { Swatch } from "@/components/haligtree/row-menu"
+import { MenuIsland, Swatch } from "@/components/haligtree/row-menu"
+import { LayoutIsland, PageColourIsland } from "./view-tiles"
 import { hueName, type Hue } from "@/lib/books"
 import { ChapterCards } from "./chapter-cards"
 import { useStudyAi } from "@/lib/study-ai"
@@ -40,8 +41,8 @@ import { pressAway } from "./reader-select"
 import { FitActions, listEnd, quietly, toast } from "@/components/haligtree/ui"
 import { ribbonHues, ReadOnLine, Ribbon, RibbonMenuRows, keepRibbon, readRibbon, ribbonInk, type RibbonPlace } from "./ribbon"
 
-import { LAYOUTS, LOOKS, useDarkPages, usePageLayout, usePageLook, usePaperPages, type PageLayout, type PageLook } from "./paper"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useDarkPages, usePageLayout, usePageLook, usePaperPages } from "./paper"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrubField } from "./scrub-field"
 import { PageLabel, usePageLabels } from "./pdf-labels"
 import { bookName, sameName } from "@/lib/clean-title"
@@ -1274,31 +1275,17 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
   // A chapter named as the book is not said twice ("Moby-Dick Moby-Dick").
   const chapter = hereAt >= 0 && !sameName(outline[hereAt].title, title) ? outline[hereAt].title : ""
 
-  // How the pages lie and how they look: one set of rows, in the bar's View menu and under "View" in its "…" menu.
+  // How the pages lie and how they look: one set of islands, in the bar's View menu and in its "…" menu. Layouts and
+  // page colours are tiles, one row of each, as the EPUB reader's Reading settings has them (view-tiles.tsx).
   const viewItems = (
     <>
-      <DropdownMenuLabel>Layout</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={layout} onValueChange={(to) => (chime("tap"), setLayout(to as PageLayout))}>
-        {LAYOUTS.map((one) => (
-          <DropdownMenuRadioItem key={one.id} value={one.id} data-layout-choice={one.id}>
-            {one.label}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-      <DropdownMenuSeparator />
-      <DropdownMenuLabel>Page colour</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={look} onValueChange={(to) => (chime("tap"), setLook(to as PageLook))}>
-        {LOOKS.map((one) => (
-          <DropdownMenuRadioItem key={one.id} value={one.id} data-look-choice={one.id} data-dark-pages={one.id === "dark" ? "" : undefined}>
-            {one.label}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-      <DropdownMenuSeparator />
-      <DropdownMenuLabel>Ribbon</DropdownMenuLabel>
-      <DropdownMenuItem data-ribbon-lay disabled={!doc} onSelect={() => ribbonHere()}>Lay the ribbon here<DropdownMenuShortcut>⌘D</DropdownMenuShortcut></DropdownMenuItem>
-      {ribbon && <DropdownMenuItem data-ribbon-go onSelect={goRibbon}>Go to the ribbon, p. {label(ribbon.page)}<DropdownMenuShortcut>⇧⌘D</DropdownMenuShortcut></DropdownMenuItem>}
-      {ribbon && <DropdownMenuItem data-ribbon-out onSelect={() => layRibbon(null)}>Take the ribbon out</DropdownMenuItem>}
+      <LayoutIsland layout={layout} onLayout={setLayout} />
+      <PageColourIsland look={look} onLook={setLook} />
+      <MenuIsland title="Ribbon">
+        <DropdownMenuItem data-ribbon-lay disabled={!doc} onSelect={() => ribbonHere()}>Lay the ribbon here<DropdownMenuShortcut>⌘D</DropdownMenuShortcut></DropdownMenuItem>
+        {ribbon && <DropdownMenuItem data-ribbon-go onSelect={goRibbon}>Go to the ribbon, p. {label(ribbon.page)}<DropdownMenuShortcut>⇧⌘D</DropdownMenuShortcut></DropdownMenuItem>}
+        {ribbon && <DropdownMenuItem data-ribbon-out onSelect={() => layRibbon(null)}>Take the ribbon out</DropdownMenuItem>}
+      </MenuIsland>
     </>
   )
   const zoomWords = sayZoom(zoom)
@@ -1312,13 +1299,17 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     if (root && doc) readFromHere(pdfSource(root, src, doc.numPages), page - 1)
   }
   const readRow = <DropdownMenuItem data-tool="Read to me" disabled={!doc} onSelect={readAloud}><Headphones />{reading ? "Stop reading" : "Read to me"}{reading && <MenuCheck />}</DropdownMenuItem>
+  // In islands as the note's "…" has them: what shows beside the pages, what to study from them, the reading tools,
+  // then the View menu's own islands inline (never a View submenu behind a menu).
   const moreMenu = (
     <>
+      <MenuIsland title="Show">
       <DropdownMenuItem data-tool="Sidebar" onSelect={toggleRail}><PanelLeft />Pages and outline{railShown && <MenuCheck />}</DropdownMenuItem>
       <DropdownMenuItem data-tool="Details" disabled={!detailsFit} onSelect={() => (chaptering && detailsOut ? (chime("slide"), setChaptering(false)) : (setChaptering(false), showDetails(!detailsOut, pane)))}>
         <PanelRight />Details{detailsOut && detailsFit && !chaptering && <MenuCheck />}
       </DropdownMenuItem>
-      <DropdownMenuSeparator />
+      </MenuIsland>
+      <MenuIsland title="Study">
       {marks.some((one) => one.color === "later") && (
         <DropdownMenuItem data-tool="Make your marked cards" onSelect={() => (setWalking(1), walkTo(marks.find((one) => one.color === "later"), 0))}>
           <SquareStack />Make your marked cards<DropdownMenuShortcut>{marks.filter((one) => one.color === "later").length}</DropdownMenuShortcut>
@@ -1326,10 +1317,11 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       )}
       {ai && <DropdownMenuItem data-tool="Five cards from this chapter" data-mac-needs="ai" onSelect={chapterCards}><Sparkles />{outline.length ? "Five cards from this chapter" : "Five cards from these pages"}{chaptering && <MenuCheck />}</DropdownMenuItem>}
       <DropdownMenuItem data-tool="Keep a figure" onSelect={() => (setSnipping(!snipping), setSnip(null), setSnipped(null))}><Scissors />Keep a figure{snipping && <MenuCheck />}</DropdownMenuItem>
+      </MenuIsland>
+      <MenuIsland title="Read">
       <DropdownMenuItem data-tool="Laser pointer" onSelect={toggleLaser}><Presentation />Laser pointer{laser && <MenuCheck />}<DropdownMenuShortcut>L</DropdownMenuShortcut></DropdownMenuItem>
       {readRow}
       <DropdownMenuItem data-tool="Find" onSelect={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}><Search />Find<DropdownMenuShortcut>⌘F</DropdownMenuShortcut></DropdownMenuItem>
-      <DropdownMenuSeparator />
       {/* Not a line that closes the menu: each press steps the size, the menu staying open to step again. */}
       <div data-more-row role="group" aria-label="Zoom" className="flex min-h-7 items-center gap-2 px-2 py-1 text-control">
         <ZoomIn aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -1338,10 +1330,8 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
         <button type="button" aria-label="Fit width" title="Fit width  ⌘0" className="min-w-11 cursor-pointer rounded-sm px-1 text-center tabular-nums hover:bg-accent" data-zoom-readout onClick={() => zoomTo(1)}><Roll text={zoomWords} /></button>
         <button type="button" aria-label="Larger" title="Larger  ⌘+" className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => step(1)}><Plus className="size-3.5" /></button>
       </div>
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger data-tool="View"><BookOpen />View</DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="w-56" data-page-layout-menu>{viewItems}</DropdownMenuSubContent>
-      </DropdownMenuSub>
+      </MenuIsland>
+      <div data-page-layout-menu className="mt-1.5">{viewItems}</div>
     </>
   )
 
@@ -1416,7 +1406,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
                 <BookOpen className="tiptap-button-icon" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56" data-page-layout-menu>
+            <DropdownMenuContent align="end" className="w-64" data-page-layout-menu>
               {viewItems}
             </DropdownMenuContent>
           </DropdownMenu>

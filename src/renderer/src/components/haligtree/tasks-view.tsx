@@ -2517,7 +2517,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             )
           })()}
           <OptionsMenu label="More" side="bottom" align="end" sections={[
-            { items: [
+            { label: 'Show', items: [
               // Today's tasks in four boxes, or All's; from another tab, All's. Not on a project's page, which keeps its own
               // look (`matrixed`): there it did nothing (the owner, 18 Dec: "why show me an eisenhower option that does not work").
               ...(project ? [] : [{ label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on: boolean) => (mode === 'today' || mode === 'alltasks' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : (matrixOnAll(), onOpen?.('view', 'alltasks'))) }]),
@@ -2526,7 +2526,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
             ] },
             // Things to do, apart from the ways to see the list above: never one more tick among them. "Write out my day"
             // is gone (the owner, 1 Dec, item 297): the add box writes a task a line, and a click under Today starts one.
-            { items: [
+            { label: 'Do', items: [
               // How many top tasks the day holds: the heading and its slots change as it is picked (the owner, 9 Dec).
               ...(mode === 'today' ? [{ label: 'Top tasks', field: <TopCountChips value={top} onChange={(topTasks) => void haligtree.setSettings({ topTasks })} /> }] : []),
               // Only while there is an open task to do: with every one in Maybe, these did nothing a person could see.

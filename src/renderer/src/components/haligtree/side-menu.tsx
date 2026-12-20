@@ -57,33 +57,39 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
   const waiting = capture && (status ?? 'open') === 'open'
   if (type === 'task' && task)
     return taskMenu(task, { open: () => onOpen(type, id), now })
+  // In islands, as every menu groups its rows (a task's When, Do, Elsewhere; a folder's Elsewhere, Arrange): what to
+  // do with it, then where else it goes. The Bin is the last line of the last island (lib/menu-fold.ts).
   return [
-    ...openItems(type, id),
-    'separator',
-    waiting && kind === 'todo' && { label: 'Mark it done', run: () => void exit(id, 'resolved') },
-    waiting && kind !== 'todo' && { label: 'Make it a task', run: () => void makeTask({ capture: id }) },
-    // A note (a gem and a question too) is renamed on its page, where its name is written: renamed here, its tab said
-    // the new name while its page still began with the old line (R2, 13 Dec). A card or a goal is renamed here.
-    !capture && type !== 'question' && {
-      label: 'Rename…',
-      // Renamed where its name is, in the row right-clicked.
-      run: () => void renameHere(title, 'New name').then((name) => {
-        const next = name?.trim()
-        if (!next || next === title) return
-        void haligtree.saveItem(id, { title: next }).then(() => (chime('noted'), quietly(() => void haligtree.saveItem(id, { title }))))
-      })
-    },
-    copyLinkItem(capture ? id : `${type}:${id}`, title),
-    // Into another of your books, with its pictures and files (Move to book ▸).
-    moveOneToBookItem(type, id, status),
-    'separator',
-    pinned
-      ? { label: 'Remove from Favorites', run: () => pin(tableOf(type), id, false) }
-      : { label: 'Add to Favorites', run: () => void pinFromSide(type, id) },
-    'separator',
+    { island: 'Do', rows: [
+      waiting && kind === 'todo' && { label: 'Mark it done', run: () => void exit(id, 'resolved') },
+      waiting && kind !== 'todo' && { label: 'Make it a task', run: () => void makeTask({ capture: id }) },
+      // A note (a gem and a question too) is renamed on its page, where its name is written: renamed here, its tab said
+      // the new name while its page still began with the old line (R2, 13 Dec). A card or a goal is renamed here.
+      !capture && type !== 'question' && {
+        label: 'Rename…',
+        // Renamed where its name is, in the row right-clicked.
+        run: () => void renameHere(title, 'New name').then((name) => {
+          const next = name?.trim()
+          if (!next || next === title) return
+          void haligtree.saveItem(id, { title: next }).then(() => (chime('noted'), quietly(() => void haligtree.saveItem(id, { title }))))
+        })
+      },
+      pinned
+        ? { label: 'Remove from Favorites', run: () => pin(tableOf(type), id, false) }
+        : { label: 'Add to Favorites', run: () => void pinFromSide(type, id) }
+    ] },
+    { island: 'Elsewhere', rows: [
+      ...openItems(type, id),
+      copyLinkItem(capture ? id : `${type}:${id}`, title),
+      // Into another of your books, with its pictures and files (Move to book ▸).
+      moveOneToBookItem(type, id, status)
+    ] },
     status !== 'discarded' && binItem([{ type, id, status }])
   ]
 }
+
+/** Every line of a menu, its islands' too: what a key on a row looks a line up in. */
+const linesOf = (items: RowItem[]): RowItem[] => items.flatMap((one) => (one && one !== 'separator' && 'island' in one ? linesOf(one.rows) : [one]))
 
 /**
  * ⌫ or Delete on a sidebar row: the menu line named `label` runs, as Finder's
@@ -91,7 +97,7 @@ export function sideMenu(type: string, id: string, title: string, { onOpen, pinn
  */
 export function onRemoveKey(event: React.KeyboardEvent, items: RowItem[], label: string): void {
   if ((event.key !== 'Backspace' && event.key !== 'Delete') || event.altKey || event.ctrlKey || event.shiftKey) return
-  const line = items.find((one) => !!one && one !== 'separator' && 'run' in one && one.label === label)
+  const line = linesOf(items).find((one) => !!one && one !== 'separator' && 'run' in one && one.label === label)
   if (!line || line === 'separator' || !('run' in line)) return
   event.preventDefault()
   event.stopPropagation()

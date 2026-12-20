@@ -24,11 +24,10 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { MenuIsland } from '@/components/haligtree/row-menu'
 
 // The drawing editor's own styles come with it, the first time a drawing is
 // opened, rather than in the one style file every window reads: they are a
@@ -426,7 +425,9 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
           </Tip>
           {/* Over the drawing made large (its frame stands at z 100, haligtree-editor.scss): at the menus' own 51 it opened underneath. */}
           <DropdownMenuContent align="end" className="z-[101] w-64 text-control" onCloseAutoFocus={(event) => event.preventDefault()}>
-            {/* Here too, where a narrow bar has no room for its button (the menu is not in the bar's container). */}
+            {/* In islands, as every menu groups its rows: seeing the drawing, making and saving it, its paper, and how
+                drawing behaves. Fit is here too, where a narrow bar has no room for its button (the menu is not in the bar's container). */}
+            <MenuIsland title="View">
             <DropdownMenuItem onSelect={fit}>
               <Focus className="size-3.5 text-muted-foreground" />
               Fit the drawing in view
@@ -437,6 +438,8 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
               Find on the canvas
               <DropdownMenuShortcut>⌘F</DropdownMenuShortcut>
             </DropdownMenuItem>
+            </MenuIsland>
+            <MenuIsland title="Make and save">
             {/* Excalidraw's own Mermaid reader, run here on the Mac (no service): a flowchart or sequence written as
                 text becomes shapes you can move. Its AI tab stays off (aiEnabled below). */}
             <DropdownMenuItem onSelect={() => (chime('open'), set({ openDialog: { name: 'ttd', tab: 'mermaid' } }))}>
@@ -448,9 +451,9 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
               Save as a picture
               <DropdownMenuShortcut>⇧⌘E</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-meta font-normal text-muted-foreground">Background</DropdownMenuLabel>
-            <div className="flex gap-1.5 px-2 pb-1.5">
+            </MenuIsland>
+            <MenuIsland title="Background">
+            <div role="group" aria-label="Background" className="flex gap-1.5 px-1.5 py-1">
               {BACKGROUNDS.map(({ label, color }, n) => (
                 <Tip key={color} label={label}>
                   <button type="button" aria-label={label} aria-pressed={seen.background === color}
@@ -461,7 +464,8 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
                 </Tip>
               ))}
             </div>
-            <DropdownMenuSeparator />
+            </MenuIsland>
+            <MenuIsland title="While drawing">
             {[
               { label: 'Snap to the grid', keys: "⌘'", on: seen.grid, flip: () => set({ gridModeEnabled: !seen.grid }) },
               { label: 'Snap to other shapes', keys: '⌥S', on: seen.snap, flip: () => set({ objectsSnapModeEnabled: !seen.snap }) },
@@ -472,6 +476,7 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
                 <DropdownMenuShortcut>{keys}</DropdownMenuShortcut>
               </DropdownMenuCheckboxItem>
             ))}
+            </MenuIsland>
           </DropdownMenuContent>
         </DropdownMenu>
         {end}

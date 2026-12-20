@@ -308,6 +308,15 @@ try {
     await wait(400)
     const one = await menuRows()
     check('Pictures: a picture\'s right-click menu, its own actions first', one.length > 3 && /^(Open note|Look at it)/.test(one[0] ?? ''), one.join(' | '))
+    // Grouped as every menu is: labelled islands (“Open and look”, “Use it”, “Keep a copy”), whole in the window, never
+    // a dozen bare lines in one list (the owner, 20 Dec: "it does not match any of our recent work").
+    const grouped = await h.evaluate(() => {
+      const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)
+      if (!menu) return null
+      const box = menu.getBoundingClientRect()
+      return { islands: [...menu.querySelectorAll('[data-menu-group]')].map((one) => one.getAttribute('data-menu-group')), top: Math.round(box.top), bottom: Math.round(box.bottom), tall: innerHeight }
+    })
+    check('Pictures: the picture\'s menu stands in its islands, whole in the window', !!grouped && grouped.islands.length >= 2 && grouped.islands.includes('Use it') && grouped.top >= 0 && grouped.bottom <= grouped.tall, JSON.stringify(grouped))
     await h.keyboard.press('Escape'); await wait(300)
     // An everyday user ⌘-clicks two pictures and right-clicks the first again: the same menu as the one picture's (the
     // owner, 12 Dec: "why the inconsistency"), the lines that act on both in the same order, said with the count; only

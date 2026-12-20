@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react"
 import { NodeSelection } from "@tiptap/pm/state"
 import { AlignCenter, AlignLeft, AlignRight, ListTree, PanelLeft } from "lucide-react"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { MenuIsland } from "@/components/haligtree/row-menu"
+import { MenuTiles } from "@/components/haligtree/menu-tiles"
+import { PageColourIsland, PagesArt } from "@/components/pdf/view-tiles"
 import { AliveIcon } from "@/components/ui/alive-icon"
 import DownloadIcon from "@/components/ui/download-icon"
 import ExternalLinkIcon from "@/components/ui/external-link-icon"
@@ -420,25 +423,21 @@ function PdfBlock(props: NodeViewProps): React.JSX.Element {
               <span className="tiptap-button-text">View</span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56" data-pdf-block-view>
-            <DropdownMenuLabel>Fit</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={fit} onValueChange={(to) => fitTo(to as "width" | "height")}>
-              <DropdownMenuRadioItem value="width">Fit width</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="height">Fit height: a whole page in view</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Layout</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={spread ? "two" : "one"} onValueChange={(to) => spreadTo(to === "two")}>
-              <DropdownMenuRadioItem value="one">One page</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="two">Two pages side by side</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Page colour</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={dark ? "dark" : paper ? "paper" : "white"} onValueChange={(to) => (chime("tick"), setPaper(to === "paper"), setDark(to === "dark"))}>
-              <DropdownMenuRadioItem value="white">White pages</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="paper">Paper pages</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">Dark pages</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
+          <DropdownMenuContent align="end" className="w-60" data-pdf-block-view>
+            {/* The reader's own choices as tiles in islands (pdf/view-tiles.tsx), the page colour the very island the reader shows. */}
+            <MenuIsland title="Fit">
+              <MenuTiles name="Fit" tiles={[
+                { id: "width", word: "Width", label: "Fit width", on: fit === "width", run: () => fitTo("width"), art: <span aria-hidden className="h-4 w-8 rounded-[2px] border border-current/40" /> },
+                { id: "height", word: "Whole page", label: "Fit height: a whole page in view", on: fit === "height", run: () => fitTo("height"), art: <PagesArt /> }
+              ]} />
+            </MenuIsland>
+            <MenuIsland title="Layout">
+              <MenuTiles name="Layout" tiles={[
+                { id: "one", word: "One page", on: !spread, run: () => spreadTo(false), art: <PagesArt /> },
+                { id: "two", word: "Two pages", label: "Two pages side by side", on: spread, run: () => spreadTo(true), art: <PagesArt n={2} /> }
+              ]} />
+            </MenuIsland>
+            <PageColourIsland look={dark ? "dark" : paper ? "paper" : "white"} sound="tick" onLook={(to) => (setPaper(to === "paper"), setDark(to === "dark"))} />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

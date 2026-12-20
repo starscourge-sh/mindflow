@@ -18,7 +18,7 @@ import { Chips, Display, arrange, useView, type Choice, type Density, type Facet
 import { IslandBox, useIslands } from './islands'
 import { ListSearch } from './note-list'
 import { usePickMixed } from './pick-mixed'
-import { pickLines } from '@/lib/one-or-many'
+import { ISLANDS, NOTE_ISLANDS, pickLines } from '@/lib/one-or-many'
 import { RowMenu, type RowItem } from './row-menu'
 import { WithPictures } from './with-pictures'
 import { PasteCards } from './paste-cards'
@@ -662,17 +662,22 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     const ids = these.map((each) => each.id)
     const paused = these.every((each) => each.paused)
     return [
-      one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
-      one && { label: 'Open', keys: '↩', run: () => onOpen('card', card.id) },
-      one && canSplit() && { label: 'Open to the side', run: () => openAside('card', card.id) },
-      one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) },
-      'separator',
-      one && { label: 'Ask another way', run: () => fix(card, 'another') },
-      one && { label: 'Split in two', run: () => fix(card, 'split') },
-      { label: paused ? (one ? 'Bring back' : `Bring back ${n}`) : one ? 'Pause' : `Pause ${n}`, run: () => pause(ids, !paused) },
-      these.some((each) => each.reviews > 0) && { label: one ? 'Reset progress' : `Reset progress of ${n}`, run: () => reset(ids) },
-      moveItem(these),
-      one && { label: 'Copy', run: () => copy(card) },
+      { island: 'This card', rows: [
+        one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
+        one && { label: 'Open', keys: '↩', run: () => onOpen('card', card.id) },
+        one && canSplit() && { label: 'Open to the side', run: () => openAside('card', card.id) },
+        one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) }
+      ] },
+      { island: 'Fix it', rows: [
+        one && { label: 'Ask another way', run: () => fix(card, 'another') },
+        one && { label: 'Split in two', run: () => fix(card, 'split') }
+      ] },
+      { island: 'In review', rows: [
+        { label: paused ? (one ? 'Bring back' : `Bring back ${n}`) : one ? 'Pause' : `Pause ${n}`, run: () => pause(ids, !paused) },
+        these.some((each) => each.reviews > 0) && { label: one ? 'Reset progress' : `Reset progress of ${n}`, run: () => reset(ids) }
+      ] },
+      { island: ISLANDS.where, rows: [moveItem(these)] },
+      { island: NOTE_ISLANDS.copy, rows: [one && { label: 'Copy', run: () => copy(card) }] },
       ...(one ? several.rowItems({ type: 'card', id: card.id }) : ['separator' as const, ...pickLines(these.length, { picked: true, all: false, toggle: () => several.toggle({ type: 'card', id: card.id }), selectAll: several.selectAll, clear: several.clear })]),
       'separator',
       binItem(ids.map((id) => ({ type: 'card', id })), one ? undefined : several.clear)

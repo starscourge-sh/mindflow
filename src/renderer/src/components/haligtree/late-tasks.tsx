@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Circle } from 'lucide-react'
+import { CalendarArrowUp, Circle, Ellipsis, Sun, Sunrise } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { haligtree, type Task, type TaskWas } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
+import { PriorityRing } from './task-input'
 import { ask, toast } from './ui'
 import { BUCKETS, isLate, lateDay, planKey, taskName, kidsSaid } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../../main/task-words'
@@ -51,18 +52,25 @@ const LISTED = 8
 /** "Pick a date…" asked from a right click: the "N late" button opens its calendar. */
 const PICK = 'haligtree:late-pick'
 
-/** The same moves as lines of a right-click menu, for a day that holds late ones. */
+/**
+ * The days a task can be moved to, as one row of chips with their words, as a task's own menu draws its date
+ * (tasks-view.tsx `quick`): choices of one kind sit in one row, never a submenu of one line each (the owner, 20 Dec).
+ */
+const dayChips = (to: (where: Where) => () => void, pick: () => void): RowItem => ({ name: 'Its date', swatches: [
+  { label: 'Today', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: false, closes: true, run: to('today') },
+  { label: 'Tomorrow', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: false, closes: true, run: to('tomorrow') },
+  { label: 'Next week', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: to('week') },
+  { label: 'Pick a date…', word: 'More…', color: '', icon: <Ellipsis className="size-4 text-muted-foreground" />, on: false, closes: true, run: pick }
+] })
+
+/** The same moves in a right-click menu, for a day that holds late ones: their days as one row of chips, in its island. */
 export function lateItems(list: Task[]): RowItem[] {
   if (!list.length) return []
-  const moves = (of: Task[]): RowItem[] => [
-    { label: 'Today', run: () => void rescheduleAll(of, 'today') },
-    { label: 'Tomorrow', run: () => void rescheduleAll(of, 'tomorrow') },
-    { label: 'Next week', run: () => void rescheduleAll(of, 'week') },
-    { label: 'Pick a date…', run: () => void window.dispatchEvent(new CustomEvent(PICK, { detail: of.map((task) => task.id) })) },
-    { label: 'Spread over the next 3 days', run: () => void rescheduleAll(of, 'spread') }
-  ]
   // A day's menu moves that day's late ones only: every late task at once is the page's "N late · Reschedule all…".
-  return [{ label: `Reschedule this day's ${num(list.length)} late`, items: moves(list) }]
+  return [{ island: `Reschedule this day's ${num(list.length)} late`, rows: [
+    dayChips((where) => () => void rescheduleAll(list, where), () => void window.dispatchEvent(new CustomEvent(PICK, { detail: list.map((task) => task.id) }))),
+    { label: 'Spread over the next 3 days', run: () => void rescheduleAll(list, 'spread') }
+  ] }]
 }
 
 /**
@@ -198,17 +206,17 @@ export function manyTaskItems(ids: string[], { mixed = false, after = () => unde
   const n = plural(ids.length, "task")
   const go = (run: () => unknown) => (): void => void Promise.resolve(run()).then(after)
   const to = (where: Where): (() => void) => go(() => forMany.to(ids, where))
+  // Two islands, each named for what is in it; with notes among them, the names say the lines are for the tasks only.
   return [
-    { label: mixed ? `Reschedule ${n}…` : 'Reschedule', items: [
-      { label: 'Today', run: to('today') },
-      { label: 'Tomorrow', run: to('tomorrow') },
-      { label: 'Next week', run: to('week') },
-      { label: 'Pick a date…', run: () => (after(), forMany.pick(ids)) }
+    { island: mixed ? `Reschedule ${n}` : 'Reschedule', rows: [
+      dayChips(to, () => (after(), forMany.pick(ids))),
+      { label: mixed ? `Clear the date of ${n}` : 'Clear the date', run: go(() => forMany.clearDate(ids)) },
+      { label: mixed ? `Move ${n} to Later` : 'Later', items: (Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: go(() => forMany.later(ids, which)) })) }
     ] },
-    { label: mixed ? `Clear the date of ${n}` : 'Clear the date', run: go(() => forMany.clearDate(ids)) },
-    { label: mixed ? `Priority for ${n}` : 'Priority', items: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], run: go(() => forMany.priority(ids, level)) })) },
-    { label: mixed ? `Add a tag to ${n}…` : 'Add a tag…', run: go(() => forMany.tag(ids)) },
-    { label: mixed ? `Move ${n} to Later` : 'Later', items: (Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: go(() => forMany.later(ids, which)) })) }
+    { island: mixed ? `Priority and tags for ${n}` : 'Priority and tags', rows: [
+      { name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: false, closes: true, run: go(() => forMany.priority(ids, level)) })) },
+      { label: mixed ? `Add a tag to ${n}…` : 'Add a tag…', run: go(() => forMany.tag(ids)) }
+    ] }
   ]
 }
 

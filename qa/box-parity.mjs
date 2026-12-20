@@ -166,6 +166,27 @@ try {
   // private note's is in a list, until pointed at.
   await typed('buy a gift for sam')
   await page.getByRole('button', { name: 'Options' }).first().click()
+  await page.waitForTimeout(400)
+  // The gear menu as every menu now is (the owner, 20 Dec: "it does not match any of our recent work"): its rows in
+  // labelled islands (the note's switches, what to add, where it goes, its headings, New, the box's own, Window), the
+  // theme a grid of swatches inline, never a submenu of radio lines, and the whole menu inside the box's window.
+  const gear = await page.evaluate(() => {
+    const menu = document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]')
+    if (!menu) return null
+    const box = menu.getBoundingClientRect()
+    return {
+      groups: [...menu.querySelectorAll('[data-menu-group]')].filter((one) => one.checkVisibility()).map((one) => one.dataset.menuGroup),
+      themes: menu.querySelectorAll('[data-theme-pick]').length,
+      // The theme grid's island says "Theme" over it: a grid of colour pairs with no name read as nothing.
+      themeSaid: !!menu.querySelector('[data-menu-group="Theme"] > [data-menu-island-label]')?.checkVisibility(),
+      submenus: menu.querySelectorAll('[data-slot="dropdown-menu-sub-trigger"]').length,
+      top: Math.round(box.top), bottom: Math.round(box.bottom), tall: innerHeight
+    }
+  })
+  check('the box\'s Options menu: its rows in labelled islands, the theme a row of swatches, no submenu, whole in the window',
+    !!gear && ['This note', 'New', 'Theme', 'Window'].every((one) => gear.groups.includes(one)) && gear.themes >= 10 && gear.themeSaid && gear.submenus === 0 && gear.top >= 0 && gear.bottom <= gear.tall,
+    JSON.stringify(gear))
+  if (process.env.QA_SHOTS) await page.screenshot({ path: join(process.env.QA_SHOTS, 'box-parity-options-menu.png') })
   await page.getByRole('menuitemcheckbox', { name: /^Private/ }).first().click()
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)

@@ -12,7 +12,8 @@ import { SCRUB, ScrubField } from '../pdf/scrub-field'
 import { Tree, treeOf, withParents } from './branches'
 import { small } from '@/lib/small-picture'
 import { RowMenu, openFromGrip, type RowItem } from './row-menu'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
+import { ISLANDS } from '@/lib/one-or-many'
+import { ArrowDown, ArrowUp, ChevronRight, FolderPlus, GraduationCap, Hourglass, Image, Layers, Link, ListPlus, Pencil, Plus, Share, SlidersHorizontal, Trash2, type LucideIcon } from 'lucide-react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -122,40 +123,41 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
     if (deck.tag === EXAMPLE_TAG) return exampleItems(onStudy)
     const place = tops.indexOf(deck)
     return [
-      // Use it: study it, or see what is in it.
-      deck.cards > 0 && { label: 'Study', keys: 'S', icon: glyph(GraduationCap), run: () => (chime('riffle'), onStudy(deck.tag)) },
-      deck.cards > 0 && { label: 'Show its cards', icon: glyph(Layers), run: () => cardsOf(deck.tag) },
-      'separator',
-      // Fill it.
-      { label: 'Make a card', icon: glyph(Plus), run: () => (chime('open'), onPaste(deck.tag, true)) },
-      { label: 'Add many at once', icon: glyph(ListPlus), run: () => (chime('open'), onPaste(deck.tag)) },
-      { label: 'Cards from a picture', icon: glyph(Image), run: () => onPicture(deck.tag) },
-      'separator',
-      // Arrange it.
-      { label: 'Rename…', icon: glyph(Pencil), run: () => setNaming({ tag: deck.tag }) },
-      { label: 'New deck inside', icon: glyph(FolderPlus), run: () => newDeck(deck.tag) },
-      // Without a mouse: the same move as dragging it, one place at a time, folded into one line.
-      deck.depth === 0 && place >= 0 && tops.length > 1 && { label: 'Move in the list', icon: glyph(ArrowUpDown), items: [
-        place > 0 && { label: 'Earlier', icon: glyph(ArrowUp), run: () => move(deck.tag, -1) },
-        place < tops.length - 1 && { label: 'Later', icon: glyph(ArrowDown), run: () => move(deck.tag, 1) }
+      { island: 'Use it', rows: [
+        deck.cards > 0 && { label: 'Study', keys: 'S', icon: glyph(GraduationCap), run: () => (chime('riffle'), onStudy(deck.tag)) },
+        deck.cards > 0 && { label: 'Show its cards', icon: glyph(Layers), run: () => cardsOf(deck.tag) }
       ] },
-      { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deck.tag, deckName(deck), at()) },
-      'separator',
-      // Take it elsewhere.
-      deck.cards > 0 && { label: 'Export for Anki…', hint: 'An .apkg file to share or open in Anki', icon: glyph(Share), run: () => void shareDeck(deck.tag, deckName(deck)) },
+      { island: 'Fill it', rows: [
+        { label: 'Make a card', icon: glyph(Plus), run: () => (chime('open'), onPaste(deck.tag, true)) },
+        { label: 'Add many at once', icon: glyph(ListPlus), run: () => (chime('open'), onPaste(deck.tag)) },
+        { label: 'Cards from a picture', icon: glyph(Image), run: () => onPicture(deck.tag) }
+      ] },
+      { island: 'Arrange', rows: [
+        { label: 'Rename…', icon: glyph(Pencil), run: () => setNaming({ tag: deck.tag }) },
+        { label: 'New deck inside', icon: glyph(FolderPlus), run: () => newDeck(deck.tag) },
+        // Without a mouse: the same move as dragging it, one place at a time, in place: a submenu of two hid them.
+        deck.depth === 0 && place > 0 && { label: 'Move earlier', icon: glyph(ArrowUp), run: () => move(deck.tag, -1) },
+        deck.depth === 0 && place >= 0 && place < tops.length - 1 && { label: 'Move later', icon: glyph(ArrowDown), run: () => move(deck.tag, 1) },
+        { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deck.tag, deckName(deck), at()) }
+      ] },
+      { island: ISLANDS.share, rows: [
+        deck.cards > 0 && { label: 'Export for Anki…', hint: 'An .apkg file to share or open in Anki', icon: glyph(Share), run: () => void shareDeck(deck.tag, deckName(deck)) }
+      ] },
       { label: 'Delete deck…', hint: 'Its cards stay, in All cards', danger: true, icon: glyph(Trash2), run: () => void deleteDeck(deck.tag, at()) }
     ]
   }
-  // A shared deck's menu, in the same order as one of your own, with what an import adds (held cards, Gems, links).
+  // A shared deck's menu, in the same islands as one of your own, with what an import adds (held cards, Gems, links).
   const sharedItems = (shelf: Shelf, at: () => HTMLElement | null): RowItem[] => [
-    shelf.held < shelf.cards && { label: 'Study', keys: 'S', icon: glyph(GraduationCap), run: () => (chime('riffle'), onStudy(deckTag(shelf.name))) },
-    { label: shelf.held > 0 ? 'Start the held cards' : 'Hold new cards', icon: glyph(Hourglass), run: () => startDeck(shelf.name, shelf.name, shelf.held > 0) },
-    'separator',
-    { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deckTag(shelf.name), shelf.name, at()) },
-    { label: 'Links…', icon: glyph(Link), run: () => (chime('open'), setLinking(shelf.name)) },
-    'separator',
-    shelf.pictures > 0 && { label: gallery === shelf.name ? 'Hide pictures' : 'Pictures', icon: glyph(Image), run: () => (chime('open'), setGallery(gallery === shelf.name ? null : shelf.name)) },
-    { label: 'Show its cards', icon: glyph(Layers), run: () => void call<string[]>('decks:cards', shelf.name).then(onShow) },
+    { island: 'Use it', rows: [
+      shelf.held < shelf.cards && { label: 'Study', keys: 'S', icon: glyph(GraduationCap), run: () => (chime('riffle'), onStudy(deckTag(shelf.name))) },
+      { label: 'Show its cards', icon: glyph(Layers), run: () => void call<string[]>('decks:cards', shelf.name).then(onShow) },
+      shelf.pictures > 0 && { label: gallery === shelf.name ? 'Hide pictures' : 'Pictures', icon: glyph(Image), run: () => (chime('open'), setGallery(gallery === shelf.name ? null : shelf.name)) },
+      { label: shelf.held > 0 ? 'Start the held cards' : 'Hold new cards', icon: glyph(Hourglass), run: () => startDeck(shelf.name, shelf.name, shelf.held > 0) }
+    ] },
+    { island: 'Arrange', rows: [
+      { label: 'Deck settings…', icon: glyph(SlidersHorizontal), run: () => settings(deckTag(shelf.name), shelf.name, at()) },
+      { label: 'Links…', icon: glyph(Link), run: () => (chime('open'), setLinking(shelf.name)) }
+    ] },
     { label: 'Delete deck…', hint: 'Its cards go to the Bin', danger: true, icon: glyph(Trash2), run: () => void removeShared(shelf, at()) }
   ]
   const listMenu = (target: { own: OwnDeck } | { shelf: Shelf }, at: () => HTMLElement | null): RowItem[] => ('own' in target ? ownItems(target.own, at) : sharedItems(target.shelf, at))

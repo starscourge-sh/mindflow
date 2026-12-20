@@ -1,5 +1,5 @@
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { chime, soundOn, step } from '@/lib/sound'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
@@ -10,13 +10,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/lib/theme'
@@ -26,6 +20,7 @@ import { cn } from '@/lib/cn'
 import { Swatch } from '../theme/theme-picker'
 import { keyFor } from '@/lib/keys'
 import { MenuGlyph } from '@/components/ui/menu-icon'
+import { MenuIsland } from './row-menu'
 
 /** One setting the box can have switched on or off. */
 type Option = { label: string; /** What it means, as a tip on the line: the label stays a short name. */ hint?: string; on: boolean; keys?: string; set: (on: boolean) => void; icon?: ComponentProps<typeof AliveIcon>['icon'] }
@@ -38,11 +33,9 @@ let afterClose: (() => void) | null = null
  * switches, drawn where they stand in the list. Defined once, so the gear
  * menu and a right click on the note show the same items in the same words.
  */
-export type Section = { label?: string; items: (Option | Action | More | Field | 'sounds' | 'theme')[] }
+export type Section = { label?: string; items: (Option | Action | Field | 'sounds' | 'theme')[] }
 /** A control that lives in the menu itself (a number to drag or type), on a row with its name. Its keys stay its own. */
 export type Field = { label: string; field: ReactNode }
-/** Rarely changed items folded into one line that opens to the side, so the menu fits a short window. */
-export type More = { label: string; more: (Option | Action)[] }
 
 /** Closed, the keys go back to the writing, not to the button. */
 const backToWriting = (event: Event): void => {
@@ -67,41 +60,48 @@ function SoundsItem(): React.JSX.Element | null {
   )
 }
 
-/** Each theme is worn as you pass it, against your own note; leaving without picking puts back the one that was on. */
-function ThemeItem(): React.JSX.Element {
+/**
+ * The themes as one grid of swatches inline, never a submenu of radio lines: each is worn as you pass it, against your
+ * own note, its name said under the grid; leaving the grid, or the menu shutting, without a pick puts back the one
+ * that was on.
+ */
+function ThemeTiles(): React.JSX.Element {
   // Mounted as the menu opens, so it starts from the theme on now.
   const [theme, setTheme] = useState<Theme>(currentTheme())
+  const [shown, setShown] = useState<Theme>(theme)
+  const kept = useRef(theme)
+  kept.current = theme
+  // Shut while one was being tried: the one picked (or on before) is worn again.
+  useEffect(() => () => applyTheme(kept.current, false), [])
+  const back = (): void => (setShown(kept.current), applyTheme(kept.current, false))
+  const themes = allThemes()
   return (
-    <DropdownMenuSub onOpenChange={(open) => void (!open && applyTheme(theme, false))}>
-      <DropdownMenuSubTrigger>Theme <span className="flex-1 text-right text-muted-foreground">{themeName(theme)}</span></DropdownMenuSubTrigger>
-      {/* Put back only when the pointer is really off the list: while a theme turns the window over (a view transition)
-          the page is a picture over everything, and the list got a leave whenever the pointer moved on it, so the window
-          flickered back to yours mid-pass (the owner, 15 Dec, of the same in Settings' tiles). */}
-      <DropdownMenuSubContent className="text-control" onPointerLeave={(event) => {
-        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
-        if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) applyTheme(theme, false)
-      }}>
-        <DropdownMenuRadioGroup
-          value={theme}
-          onValueChange={(next) => {
-            chime('settled')
-            applyTheme(next as Theme)
-            setTheme(next as Theme)
-          }}
-        >
-          {allThemes().map((one) => (
-            <DropdownMenuRadioItem key={one} value={one} className="gap-2" onFocus={() => {
-              // Each theme has its own note, so passing through them is a scale.
-              step(allThemes().indexOf(one))
-              applyTheme(one, false)
-            }}>
-              <Swatch theme={one} />
-              {themeName(one)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+    // Put back only when the pointer is really off the grid: while a theme turns the window over (a view transition)
+    // the page is a picture over everything, and the grid got a leave whenever the pointer moved on it, so the window
+    // flickered back to yours mid-pass (the owner, 15 Dec, of the same in Settings' tiles).
+    // A group itself, so its island keeps the name "Theme" (row-menu.tsx MenuIsland hides the name over one plain line).
+    <div data-theme-tiles role="group" aria-label="Themes" onPointerLeave={(event) => {
+      const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+      if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) back()
+    }}>
+      <div className="grid grid-cols-7 gap-0.5 p-0.5">
+        {themes.map((one, at) => (
+          <DropdownMenuItem key={one} role="menuitemradio" aria-checked={one === theme} aria-label={themeName(one)} data-theme-pick={one}
+            // Each theme has its own note, so passing through them is a scale.
+            onFocus={() => (step(at), setShown(one), applyTheme(one, false))}
+            onSelect={(event) => {
+              event.preventDefault()
+              chime('settled')
+              applyTheme(one)
+              setTheme(one)
+            }}
+            className={cn('min-h-0 justify-center rounded-md p-0 py-1.5', one === theme ? 'bg-accent' : 'focus:bg-accent/50')}>
+            <Swatch theme={one} />
+          </DropdownMenuItem>
+        ))}
+      </div>
+      <div data-theme-name className="px-2 pt-0.5 pb-1 text-meta text-muted-foreground">{themeName(shown)}{shown !== theme && <span> · {themeName(theme)} now</span>}</div>
+    </div>
   )
 }
 
@@ -129,36 +129,31 @@ function Item({ one }: { one: Option | Action }): React.JSX.Element {
   )
 }
 
-/** The sections, each under its heading, a rule between them. */
+/** The sections, each in its labelled island (row-menu.tsx MenuIsland), as every menu groups its rows; the theme a
+ *  grid of swatches in an island of its own, after the part it is listed in. */
 function MenuSections({ sections }: { sections: Section[] }): React.JSX.Element {
   const shown = sections.filter((one) => one.items.length > 0)
   return (
     <>
-      {shown.map((section, at) => (
-        <div key={section.label ?? at} role="group" aria-label={section.label}>
-          {at > 0 && <DropdownMenuSeparator />}
-          {section.label && <DropdownMenuLabel className="pt-2 pb-1 text-meta font-medium">{section.label}</DropdownMenuLabel>}
-          {section.items.map((one) =>
-            one === 'sounds' ? <SoundsItem key="sounds" />
-            : one === 'theme' ? <ThemeItem key="theme" />
-            : 'field' in one ? (
-              <div key={one.label} data-menu-field className="flex items-center justify-between gap-3 px-2 py-1 text-control" onKeyDown={(event) => event.stopPropagation()}>
-                <span>{one.label}</span>{one.field}
-              </div>
-            )
-            : 'more' in one ? (
-              // How many are switched on, said beside it, so a change made in there is not out of sight.
-              <DropdownMenuSub key={one.label}>
-                <DropdownMenuSubTrigger>{one.label}{one.more.some((item) => 'on' in item && item.on) && <span className="flex-1 text-right text-muted-foreground">{one.more.filter((item) => 'on' in item && item.on).length} on</span>}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-72 text-control">
-                  {one.more.map((item) => <Item key={item.label} one={item} />)}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )
-            : <Item key={one.label} one={one} />
-          )}
-        </div>
-      ))}
+      {shown.map((section, at) => {
+        const rows = section.items.filter((one): one is Exclude<typeof one, 'theme'> => one !== 'theme')
+        return (
+          <Fragment key={section.label ?? at}>
+            <MenuIsland title={section.label ?? ''} said={!!section.label}>
+              {rows.map((one) =>
+                one === 'sounds' ? <SoundsItem key="sounds" />
+                : 'field' in one ? (
+                  <div key={one.label} data-menu-field className="flex items-center justify-between gap-3 px-2 py-1 text-control" onKeyDown={(event) => event.stopPropagation()}>
+                    <span>{one.label}</span>{one.field}
+                  </div>
+                )
+                : <Item key={one.label} one={one} />
+              )}
+            </MenuIsland>
+            {section.items.includes('theme') && <MenuIsland title="Theme"><ThemeTiles /></MenuIsland>}
+          </Fragment>
+        )
+      })}
     </>
   )
 }

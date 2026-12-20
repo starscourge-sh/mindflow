@@ -28,6 +28,7 @@ import { LookUpCard, type LookedUpIn } from "./look-up"
 import { usePdfCover } from "./pdf-cover"
 import type { PdfMark } from "./pdf-pages"
 import { LOOKS, PAGE_COLOURS, usePageLook } from "./paper"
+import { LookArt, PagesArt } from "./view-tiles"
 import { bookPlaces, epubLink, learnTitle, pdfFocus, pdfName } from "./pdf-reader"
 import { num, plural } from "../../../../main/dates"
 import "./pdf.css"
@@ -1174,7 +1175,7 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
             <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
               {LOOKS.map((one) => (
                 <button key={one.id} type="button" aria-pressed={look === one.id} data-reading-look={one.id} className={tile(look === one.id)} onClick={() => pick(() => onLook(one.id))}>
-                  <span aria-hidden className="grid h-7 w-10 place-items-center rounded-sm border text-[0.7647rem] font-medium" style={{ background: PAGE_COLOURS[one.id].background, color: PAGE_COLOURS[one.id].foreground }}>Aa</span>
+                  <LookArt look={one.id} />
                   <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label.replace(" pages", "")}</span>
                 </button>
               ))}
@@ -1210,17 +1211,12 @@ function ReadingSettings({ reading, onReading, look, onLook }: { reading: Readin
           <Island compact title="Layout">
             <div className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
               <button type="button" aria-pressed={reading.scroll} data-reading-scroll="" className={tile(reading.scroll)} onClick={() => pick(() => onReading({ scroll: true }))}>
-                <span aria-hidden className="flex h-6 flex-col items-center gap-0.5 overflow-hidden">
-                  <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
-                  <span className="h-4 w-[18px] shrink-0 rounded-[2px] border border-current/40" />
-                </span>
+                <PagesArt stack />
                 <span className="text-[0.6471rem] leading-none whitespace-nowrap">Scroll</span>
               </button>
               {([1, 2] as const).map((n) => (
                 <button key={n} type="button" aria-pressed={!reading.scroll && reading.pages === n} data-reading-pages={n} className={tile(!reading.scroll && reading.pages === n)} onClick={() => pick(() => onReading({ scroll: false, pages: n }))}>
-                  <span aria-hidden className="flex h-6 items-center gap-0.5">
-                    {Array.from({ length: n }, (_, i) => <span key={i} className="h-6 w-[18px] rounded-[2px] border border-current/40" />)}
-                  </span>
+                  <PagesArt n={n} />
                   <span className="text-[0.6471rem] leading-none whitespace-nowrap">{n === 1 ? "One page" : "Two pages"}</span>
                 </button>
               ))}

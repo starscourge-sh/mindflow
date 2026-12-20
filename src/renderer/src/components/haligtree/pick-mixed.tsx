@@ -6,8 +6,8 @@ import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './late-tasks'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { makeTasks, type TaskNote } from '@/lib/tasks'
-import { enqueue, queueMenu } from '@/lib/reading-queue'
-import { folderLine, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
+import { enqueue, queueItems } from '@/lib/reading-queue'
+import { ISLANDS, folderLine, pickLines, taskLines, type Selecting } from '@/lib/one-or-many'
 import { askFolder, type FolderKind } from '@/lib/folders'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
@@ -51,15 +51,17 @@ export function manyMenu(list: Pickable[], { pick, after, keys = true }: { pick?
   const notFiled = leftOut(list, (each) => FILED.includes(each.type))
   const makeEach = (): void => void makeTasks(tasks.map(noteOf)).then((made) => made && after())
   const keepAll = (): void => askFolder(list.filter((one) => FILED.includes(one.type) || one.type === 'task').map((one) => ({ type: one.type as FolderKind, id: one.id })))
+  // In islands, as one note's and one task's menus are: what to make of them, where they go, then the tasks' own.
   return [
-    ...(tasks.length > 0 ? taskLines(tasks.length, makeEach).map((line) => (line.id === 'task' && notTasks ? { ...line, hint: notTasks } : line)) : []),
-    reads.length > 0 && queueMenu(reads.map((each) => each.id)),
-    filed.length > 0 && { ...folderLine(filed.length, keepAll), keys: keys ? '⇧⌘M' : undefined, ...(notFiled && { hint: `${notFiled}: they stay where they are` }) },
-    'separator',
+    { island: ISLANDS.make, rows: tasks.length > 0 ? taskLines(tasks.length, makeEach).map((line) => (line.id === 'task' && notTasks ? { ...line, hint: notTasks } : line)) : [] },
+    { island: ISLANDS.where, rows: [
+      filed.length > 0 && { ...folderLine(filed.length, keepAll), keys: keys ? '⇧⌘M' : undefined, ...(notFiled && { hint: `${notFiled}: they stay where they are` }) }
+    ] },
+    // Its two lines in place: a submenu of two hid them a step away.
+    { island: 'Reading queue', rows: reads.length > 0 ? queueItems(reads.map((each) => each.id)) : [] },
     // The tasks among them: their day, priority and tags, as one task's menu has them.
     ...manyTaskItems(list.filter((each) => each.type === 'task').map((each) => each.id), { mixed: list.some((each) => each.type !== 'task'), after }),
-    list.some((each) => each.type === 'task') && 'separator',
-    ...(pick ? pickLines(list.length, pick).map((line) => (line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line)) : []),
+    ...(pick ? ['separator' as const, ...pickLines(list.length, pick).map((line) => (line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line))] : []),
     bins.length > 0 && 'separator',
     bins.length > 0 && binItem(bins, after)
   ]
