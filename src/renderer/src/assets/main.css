@@ -5248,6 +5248,8 @@ aside[data-side-on='window'][data-book-tint] {
    itself is whole in the hand, never a faded copy left behind (the owner, 19 Dec: "i hate that the item loses opacity"). */
 [data-carried-from] { background-color: color-mix(in srgb, var(--foreground) 3%, transparent) !important; box-shadow: none !important; color: transparent !important; border-radius: 0.5rem; }
 [data-carried-from] > * { visibility: hidden !important; }
+/* A list's row carried as itself is the row on its page's ground: its own lit or open fill stays in the list (carry.tsx). */
+[data-carried-self] [data-row] { background-color: transparent !important; }
 /* A place under the hand that takes what is carried (a folder, a row, Favorites, a group's
    heading, a chip) says so by a fine line round it in the ink of where it stands, gliding in and out: never a fill, in
    the sidebar or on a page. Filled, the whole of Writing under Favorites turned one flat block of a colour from outside

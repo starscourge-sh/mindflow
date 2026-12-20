@@ -532,6 +532,13 @@ type ListProps<T> = {
    * carried out of them leaves its place standing empty, the room opening only where it lands.
    */
   anchored?: string[]
+  /**
+   * The group each row stands in, where a list is grouped by something the row is (its kind, its day): a row moves only
+   * among its own group's rows. Over another group's rows or heading nothing opens and letting go puts it back, and at
+   * its group's end the line stays close under its last row, never on the next group's heading (the owner, 20 Dec: a
+   * Note carried in the Inbox grouped by kind drew the line through “Quotes 4”).
+   */
+  groupOf?: (id: string) => string | undefined
   children: (items: T[]) => ReactNode
 }
 
@@ -581,7 +588,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNest, nests, nestSays, nestRight, places, parts, anchored, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNest, nests, nestSays, nestRight, places, parts, anchored, groupOf, children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // Nothing to move or nest (several picked, a sort of its own): the same list, with no hand to lift a row. Drawn bare
   // instead, the list was a different tree and was made again from nothing, and its scroll went with it: a ⌘-click that
@@ -715,6 +722,8 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       }
     }
     if (!over || over.id === id || alongIds.includes(over.id)) return (undwell(), targets.dim(), slideHeads(null, 0), point(null, true))
+    // Another group's row: no place for it, as off the list.
+    if (groupOf && groupOf(over.id) !== groupOf(id)) return (undwell(), targets.dim(), slideHeads(null, 0), point(null, true))
     const target = over.id
     const at = (y - over.top) / over.height
     // Aimed at a row's middle: its step (or a folder's inside), or the reason it cannot be, said by the card at once and
@@ -769,7 +778,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       const beside = from < to ? lands : lands + 1
       if (beside === from) return point(null, true)
       const then = keys[lands + 1]
-      return point({ target: keys[beside], how: from < to ? 'after' : 'before', into: null, label: 'Move here', gap: lands, around: [], snug: then === undefined || (!!parts && parts.of(then) !== parts.of(id)) })
+      return point({ target: keys[beside], how: from < to ? 'after' : 'before', into: null, label: 'Move here', gap: lands, around: [], snug: then === undefined || (!!parts && parts.of(then) !== parts.of(id)) || (!!groupOf && groupOf(then) !== groupOf(id)) })
     }
     // Beside a row of another level of a tree: its words say where it goes, or why it cannot, and then nothing opens.
     // How far right of where it was picked up the hand has gone (a tree reads its level from it, as an outline does): the
@@ -793,7 +802,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
     const under = !!says && 'after' in says && !!says.after && from > to
     const lands = under ? to : gap
     const then = keys[lands + 1]
-    point({ target, how: under || from < to ? 'after' : 'before', into: says?.into ?? null, label: label + more, indent: says?.indent, gap: lands, around: [], snug: then === undefined || (!!parts && parts.of(then) !== parts.of(id)) })
+    point({ target, how: under || from < to ? 'after' : 'before', into: says?.into ?? null, label: label + more, indent: says?.indent, gap: lands, around: [], snug: then === undefined || (!!parts && parts.of(then) !== parts.of(id)) || (!!groupOf && groupOf(then) !== groupOf(id)) })
   }
   const end = (): void => {
     restHeads()

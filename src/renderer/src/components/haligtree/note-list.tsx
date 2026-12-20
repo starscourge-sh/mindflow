@@ -628,6 +628,7 @@ export function NoteList({
     ) : menued
   }
   const flat = groups.flatMap(([, list]) => list)
+  const groupOfRow = new Map(groups.flatMap(([name, list]) => list.map((one) => [one.id, name] as const)))
   if (folds && !grid)
     return (
       <div ref={box} {...glide}>
@@ -649,7 +650,9 @@ export function NoteList({
     <div ref={box} {...glide} onKeyDown={step}>
       {light}
       {/* Tiles never drag: your own order is set in the lists. */}
-      <SortableList items={flat} keyOf={(one) => one.id} onMove={grid ? undefined : onMove}>
+      {/* Grouped (by kind, by day), a row moves only among its own group's rows: a Note let go among Quotes was a move the
+          list could not show, its line drawn through the “Quotes” heading (the owner, 20 Dec). */}
+      <SortableList items={flat} keyOf={(one) => one.id} onMove={grid ? undefined : onMove} groupOf={groups.length > 1 ? (id) => groupOfRow.get(id) : undefined}>
         {draw}
       </SortableList>
     </div>

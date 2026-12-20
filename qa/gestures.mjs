@@ -745,6 +745,61 @@ try {
       !!before?.past && !after?.held && after.top > before.top + 50, JSON.stringify({ before, after }))
   }
 
+  // An everyday user carries an Inbox row down its grouped list, past its own group's end, toward the next group's heading
+  // and onto that group's first row (the owner, 20 Dec: a Note carried in the Inbox grouped by kind drew the line through
+  // the “Quotes 4” heading, and the list offered to put a Note among Quotes). The line never lies on a heading's words,
+  // and let go among another group's rows the row stays in its own group.
+  {
+    await main('inbox')
+    await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    const IN = page('inbox')
+    const pair = () => h.evaluate((root) => {
+      const list = document.querySelector(root)
+      if (!list) return null
+      const shown = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top > 90 && r.bottom < innerHeight - 90 }
+      const heads = [...list.querySelectorAll('[data-island-head], [data-group-head]')]
+      const rows = [...list.querySelectorAll('[data-row][data-id]')].filter((one) => one.getBoundingClientRect().height > 0)
+      const groupOf = (row) => { const island = row.closest('[data-island]'); if (island) return island.dataset.island; let name = null; for (const head of heads) if (head.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) name = head.dataset.islandHead ?? head.dataset.groupHead; return name }
+      for (let at = 1; at < heads.length; at++) {
+        const head = heads[at], name = head.dataset.islandHead ?? head.dataset.groupHead
+        const before = rows.filter((one) => head.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_PRECEDING)
+        const after = rows.filter((one) => groupOf(one) === name)
+        const last = before.at(-1), first = after[0]
+        if (!last || !first || groupOf(last) === name) continue
+        const r = last.getBoundingClientRect(), hh = head.getBoundingClientRect(), f = first.getBoundingClientRect()
+        return { id: last.dataset.id, from: groupOf(last), to: name, x: r.left + Math.min(160, r.width / 2), y: r.top + r.height / 2, headY: hh.top + hh.height / 2, firstY: f.top + f.height / 2, seen: shown(last) && shown(first) }
+      }
+      return null
+    }, IN)
+    let at = await pair()
+    for (let turn = 0; turn < 6 && at && !at.seen; turn++) {
+      await h.mouse.move(at.x, 300); await h.mouse.wheel(0, Math.round(at.y - 260)); await h.waitForTimeout(500)
+      at = await pair()
+    }
+    check('Grouped Inbox: a row at the end of one group with the next group under it, both in view', !!at?.seen, JSON.stringify(at))
+    if (at?.seen) {
+      // Every drop line on show, against the words of every heading: none may lie on them.
+      const crossing = () => h.evaluate((root) => {
+        const lines = [...document.querySelectorAll('[data-drop-line]')].map((one) => one.getBoundingClientRect()).filter((r) => r.width > 0)
+        const words = [...(document.querySelector(root)?.querySelectorAll('[data-island-head] span, [data-group-head]') ?? [])].map((one) => one.getBoundingClientRect()).filter((r) => r.height > 0)
+        return lines.filter((l) => words.some((w) => l.bottom > w.top && l.top < w.bottom && l.right > w.left && l.left < w.right)).map((l) => Math.round(l.top))
+      }, IN)
+      await h.mouse.move(at.x, at.y); await h.mouse.down()
+      const through = []
+      for (const [y, rest] of [[at.y + 20, 250], [at.headY, 400], [at.firstY, 400]]) {
+        for (let i = 1; i <= 6; i++) { await h.mouse.move(at.x, at.y + ((y - at.y) * i) / 6); await h.waitForTimeout(30) }
+        at.y = y
+        await h.waitForTimeout(rest)
+        through.push(...(await crossing()))
+      }
+      await h.mouse.up(); await h.waitForTimeout(900)
+      const now = await h.evaluate(([root, id]) => { const row = document.querySelector(`${root} [data-row][data-id="${id}"]`); const island = row?.closest('[data-island]'); if (island) return island.dataset.island; let name = null; for (const head of document.querySelector(root)?.querySelectorAll('[data-island-head], [data-group-head]') ?? []) if (row && head.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) name = head.dataset.islandHead ?? head.dataset.groupHead; return name }, [IN, at.id])
+      check('Grouped Inbox: carried toward the next group, the drop line never lies on a heading\'s words', !through.length, JSON.stringify({ through, from: at.from, to: at.to }))
+      check('Grouped Inbox: let go among the next group\'s rows, the row stays in its own group', now === at.from, JSON.stringify({ now, from: at.from, to: at.to }))
+      await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    }
+  }
+
   // Quick capture's lists: its Inbox, and Saved.
   await boxUp()
   await box.waitForTimeout(900)

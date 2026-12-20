@@ -623,6 +623,11 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
   const grab = isDragging ? carry?.grab ?? null : null
   const itself = grab !== null
   const self = useRef<HTMLDivElement>(null)
+  // In the hand as itself it is the row lifted on its own page's ground and ink, as the sidebar's row in the hand is
+  // (RowFace): read from round the row, past its own lit fill. On the float's popover ground it was a filled block of
+  // another colour over the list (the owner, 20 Dec, an Inbox note carried down the list).
+  const [ground, setGround] = useState<string | undefined>(undefined)
+  useLayoutEffect(() => setGround(itself && outer.current?.parentElement ? groundOf(outer.current.parentElement) : undefined), [itself])
   // Placed from the row's own box as it now stands (its slide to the room included), again as the pointer moves, as the
   // list scrolls under it and as that slide changes, so the row stays where the hand took it. Whole in the hand, never
   // see-through (the owner, 19 Dec: "i hate that the item loses opacity"). While the split has the carry (taken out of
@@ -722,8 +727,8 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
         ref={self}
         // In the hand as itself: lifted off the page in the float material, whole over the rows and the line it passes.
         data-carried-self={itself || undefined}
-        className={cn('transition-[scale,translate,opacity] duration-200 motion-reduce:transition-none', itself && 'relative z-10 rounded-md bg-popover shadow-(--mf-shadow-lift) ring-1 ring-foreground/10')}
-        style={{ transitionTimingFunction: OUT, scale: lifted ? 1.02 : 1, paddingLeft: indent || undefined, ...inner, ...(fade === undefined ? {} : { opacity: fade }) }}
+        className={cn('transition-[scale,translate,opacity] duration-200 motion-reduce:transition-none', itself && 'relative z-10 rounded-lg shadow-[0_14px_32px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent),0_2px_6px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)] ring-1 ring-foreground/10')}
+        style={{ transitionTimingFunction: OUT, scale: lifted ? 1.02 : 1, paddingLeft: indent || undefined, backgroundColor: itself ? ground : undefined, ...inner, ...(fade === undefined ? {} : { opacity: fade }) }}
       >
         {children}
       </div>
