@@ -67,6 +67,16 @@ Items:
      picture: it shows itself, and each place says what it would do with a picture (put it in a note, open it beside). **queued**
      Seen again (two more screenshots): Writing's line lit and "Already in no folder" offered, then on letting go the
      same refusal. A place that will refuse never lights or offers.
+- **The focus pill's notch switch comes back** (the owner, 20 Dec: "what happened to the switch to notch?" then "i want it
+  back"): cut on 15 Dec (22981c137, cut list #54), which made the pill always hang under the notch. Bring back the choice
+  between under the notch and floating free, in the pill's own menu (in the app's own look, see the timer card item),
+  remembered. The preload's dead 'notch' | 'free' answers get used again, or go. **queued**
+- **Finding the notch is a guess** (the owner: "what do you mean 'any mac that has one' i smell hardcoding"): main's
+  notchOf calls a screen notched when it is the built-in display and its menu bar is 30 points or taller. That is a guess
+  from a number: a taller menu bar for another reason (larger text, a scaled display) reads as a notch, and a hidden menu
+  bar reads as none. macOS says it outright: NSScreen's safeAreaInsets.top and auxiliaryTopLeftArea /
+  auxiliaryTopRightArea (macOS 12+) give the notch and its width. Read them through the native helper (Mac only, a
+  `// Mac only:` note on the source and its wrapper) and size the pill from the real notch width; no threshold. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
