@@ -1738,23 +1738,16 @@ html[data-width='full'] .note-pane {
   li > p {
     line-height: 1.7;
   }
-  /* Pictures: inside the column, centred, a soft corner, never taller than
-     the note shows at once (the window less its bars, about 18rem), so a tall
-     one is seen whole, but never shrunk past 10rem in a short window (quick
-     capture at 300 tall left a sliver): the page scrolls instead. One sized
-     by hand keeps its size. */
+  /* Pictures: inside the column, centred, a soft corner. One given no size of its own is as wide as Settings' "Pictures
+     in notes" says, up to its own size (never blown up) (Full width, Medium, Small: haligtree-editor.scss), tall or short: a tall one held to the height a
+     note shows at once stayed narrow under "Full width" (the owner, 20 Dec: "despite settings saying full width is the
+     default, when i drop an image its not"). One sized by hand keeps its size. */
   > img:not([data-type='emoji'] img) {
-    max-height: max(10rem, min(80vh, 100vh - 18rem));
     margin-block: 1.75em;
     border-radius: 0.5rem;
   }
   > img:not([data-type='emoji'] img):not([style*='width']) {
     width: auto;
-  }
-  /* A size picked for it (S, M or L) is that size, however tall the picture: the height limit is only for one left to
-     follow Settings. Held to it, a tall screenshot set to L stayed narrow (the user, 22 Nov). */
-  > img[style*='width']:not([data-type='emoji'] img) {
-    max-height: none;
   }
   > img:not([data-type='emoji'] img):not([data-align='left'], [data-align='right']) {
     margin-inline: auto;

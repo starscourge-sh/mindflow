@@ -755,7 +755,7 @@ try {
   // picture: the pointer finds it, not the line beside it, and its right-click is the picture's menu. ⌘Z takes back one
   // change at a time and never the picture itself.
   {
-    await fresh('A photo of the bust, cut out.')
+  await fresh('A photo of the bust, cut out.')
     const bust = await h.evaluate(async () => {
       // A plain light ground and one dark shape on it, as a phone photo of a thing on a table: Vision has a subject to lift.
       const c = Object.assign(document.createElement('canvas'), { width: 800, height: 600 }); const g = c.getContext('2d')
@@ -1493,6 +1493,20 @@ try {
   await vimKeys(false)
 
   await c.size(1280, 900); await wait(400)
+  // An everyday user pastes a tall picture (a book cover, a phone screenshot) into a plain note: under Settings'
+  // "Pictures in notes: Full width", the default, it is as wide as the note's words, however tall (the owner, 20 Dec:
+  // "despite settings saying full width is the default, when i drop an image its not": a cover sat at 60%).
+  await fresh('A tall cover.')
+  const tall = await h.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 2800 }); const g = c.getContext('2d')
+    g.fillStyle = '#5a7'; g.fillRect(0, 0, 1200, 2800)
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png'))
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  await pasteAs(h, { files: [{ name: 'Cover.png', type: 'image/png', bytes: tall }] }); await wait(1200)
+  const cover = await h.evaluate((sel) => { const ed = document.querySelector(sel); const img = ed?.querySelector(':scope > img, img'); const line = ed?.querySelector(':scope > p'); return img && line ? { img: Math.round(img.getBoundingClientRect().width), words: Math.round(line.getBoundingClientRect().width), size: document.documentElement.dataset.pictureSize } : null }, sel)
+  check('a tall picture pasted into a note is as wide as its words under "Full width"', !!cover && cover.size === 'full' && Math.abs(cover.img - cover.words) <= 2, JSON.stringify(cover))
+  await shot('tall-picture-full-width')
   }
   // On the example book's own sample note, which the walk above never opens.
   if (ONLY.includes('picture')) await pictureCarry()

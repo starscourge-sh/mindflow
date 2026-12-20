@@ -166,19 +166,6 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       tear: (instance?.getAttributes("image").tear ?? "auto") as Tear,
       // Read with the rest, so a change in Settings shows the next time a picture is picked.
       pictureSize: document.documentElement.dataset.pictureSize ?? "full",
-      // Held shorter than its width by the height a note shows at once (a tall screenshot): then it is not at the width
-      // it follows, and that size is not lit as if it were (the user, 22 Nov: "why is this claiming to be L").
-      // Only with a picture picked: looked for on every change (a right-click, a key) in a note of thousands of
-      // blocks, finding the picked place's element cost 37 ms each time, and laid the page out to measure nothing.
-      held: (() => {
-        if (!instance?.isActive("image")) return false
-        const img = instance.view.nodeDOM(instance.state.selection.from)
-        const pic = img instanceof HTMLImageElement ? img : img instanceof HTMLElement ? img.querySelector("img") : null
-        const column = instance?.view.dom.clientWidth ?? 0
-        const share = ({ full: 1, medium: 0.6, small: 0.35 } as Record<string, number>)[document.documentElement.dataset.pictureSize ?? "full"] ?? 1
-        // Narrower than the size it follows (by more than its own rounding): held by its height, so not that size.
-        return !!pic && !!column && pic.getBoundingClientRect().width < column * share - 8
-      })(),
     }),
   })
 
@@ -271,7 +258,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   // Its own step of ⌘Z, never the picture taken out and put back (picture-looks.ts setLook).
   const set = (next: Record<string, string>): boolean => (setLook(editor, editor.state.selection.from, next), true)
   // A picture given no size of its own follows Settings' “Pictures in notes”: the size it shows at is lit, and says so.
-  const following = attrs.width || attrs.held ? null : ({ full: "100%", medium: "60%", small: "35%" } as Record<string, string>)[attrs.pictureSize] ?? "100%"
+  const following = attrs.width ? null : ({ full: "100%", medium: "60%", small: "35%" } as Record<string, string>)[attrs.pictureSize] ?? "100%"
 
   return (
     <BubbleMenu
