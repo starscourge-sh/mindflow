@@ -5277,10 +5277,14 @@ aside:has(> .mf-orbit) { isolation: isolate; }
 /* While something is carried, the sidebar's "More below" arrow is put away: it floated in the glow beside the ball. */
 [data-more-below] { transition: opacity 100ms var(--mf-ease); }
 :root:is([data-split-drag], [data-bin-open]) aside [data-more-below] { opacity: 0; pointer-events: none; }
-.mf-orbit-circle { position: absolute; }
-.mf-orbit-circle > * { position: absolute; inset: 0; border-radius: 9999px; transition: opacity 160ms ease; }
+/* The haze and its grain and motes follow the hand as it moves, with nothing easing behind it (a 160ms fade on top of a
+   value that already follows the hand made it trail the hand: the owner, 20 Dec, "i dont like how slow it is"). The
+   ring's edge, which comes and goes at the ring, and the quiet while a sidebar place has the hand, are one short fade. */
+.mf-orbit-circle { position: absolute; transition: opacity 100ms var(--mf-ease); }
+.mf-orbit-circle > * { position: absolute; inset: 0; border-radius: 9999px; }
+:root[data-bin-hushed] .mf-orbit-circle { opacity: 0.15; }
 .mf-orbit-haze { background: radial-gradient(closest-side, color-mix(in srgb, var(--orbit-red) 38%, transparent), color-mix(in srgb, var(--orbit-red) 16%, transparent) 62%, transparent 100%); }
-.mf-orbit-ring { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-red) 22%, transparent), inset 0 0 18px color-mix(in srgb, var(--orbit-red) 10%, transparent); }
+.mf-orbit-ring { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-red) 22%, transparent), inset 0 0 18px color-mix(in srgb, var(--orbit-red) 10%, transparent);; transition: opacity 100ms var(--mf-ease); }
 .mf-orbit-air { overflow: hidden; -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
 .mf-orbit-grain { position: absolute; inset: 0; mix-blend-mode: screen; opacity: 0.14; }
 .mf-orbit-grain-on { animation: mf-orbit-grain 2.8s ease-in-out infinite; }
@@ -5292,7 +5296,7 @@ aside:has(> .mf-orbit) { isolation: isolate; }
 @keyframes mf-orbit-grain { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.18; } }
 @keyframes mf-mote { 0%, 100% { opacity: 0.12; transform: translate(0, 0) scale(0.8); } 50% { opacity: 0.5; transform: translate(1px, -3px) scale(1.15); } }
 @keyframes mf-mote-lively { 0%, 100% { opacity: 0.25; transform: translate(0, 0) scale(0.9); } 50% { opacity: 0.95; transform: translate(2px, -7px) scale(1.5); } }
-@media (prefers-reduced-motion: reduce) { .mf-orbit-grain-on, .mf-mote-calm, .mf-mote-lively { animation: none; } .mf-orbit-circle > * { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mf-orbit-grain-on, .mf-mote-calm, .mf-mote-lively { animation: none; } .mf-orbit-circle, .mf-orbit-ring { transition: none; } }
 /* While something is carried, no tooltip shows (the Bin's "Bin  G D" sat over the place it was carried to); and while the
    hand is in the Bin's ring, the split's cards step back. */
 :root:is([data-split-drag], [data-bin-open]) [data-slot='tooltip-content'] { display: none; }

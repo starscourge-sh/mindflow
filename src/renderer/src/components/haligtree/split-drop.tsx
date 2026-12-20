@@ -252,15 +252,10 @@ const BIN_OWN = 28
 /** The haze at the ring's edge, as the hand reaches it; whole inside. */
 const EDGE_SEEN = 0.88
 /**
- * While a sidebar place under the hand has it (a folder, Favorites, Writing), the orbit stands down to a soft shadow
- * round the Bin this wide, at this share of its strength (the owner, 19 Dec: "the bin atmosphere lessens dramatically to
- * cover just the immediate area around the bin pill almost like a shadow"); it grows back as the hand leaves the place.
+ * From the landing, the Bin and its haze settle out this quickly, easing in so its wiggle is seen first: seen going,
+ * never simply gone, and never lingering (the owner, 20 Dec: "i dont like how slow it is"; it was 0.5 s).
  */
-const SHADOW = 90
-const SHADOW_SEEN = 0.55
-const STAND_DOWN = { duration: 0.22, ease: EASE }
-/** From the landing, the Bin and its haze settle out this slowly, easing in so its wiggle is seen first: seen going, never simply gone. */
-const SETTLE = { duration: 0.5, ease: [0.55, 0, 0.75, 0.6] as const }
+const SETTLE = { duration: 0.3, ease: [0.55, 0, 0.75, 0.6] as const }
 /** The Bin, as the sidebar's foot draws it (places.tsx). Asked for as it is drawn, never as this file loads: the two files reach each other. */
 const binPlace = (): (typeof SECTIONS)[number] => SECTIONS.find((one) => one.id === 'discarded')!
 
@@ -406,10 +401,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   // How near the Bin the hand is (0 past the haze's reach, rising to the ring's edge, 1 inside): the Bin and its haze are
   // seen only this much, so far off the foot is as it always is (the owner, 19 Dec: "bin should only appear when i am
   // about this close"). The haze's strength (none far off, EDGE_SEEN at the ring, 1 inside it), the ring's edge (shown
-  // only inside), how excited the motes are (0 at the ring, 1 right over the Bin, where they stay), and how far the orbit
-  // has stood down to its shadow for a sidebar place that has the hand (0 not at all, 1 a shadow).
+  // only inside), and how excited the motes are (0 at the ring, 1 right over the Bin, where they stay).
   const near = useMotionValue(0)
-  const standDown = useMotionValue(0)
   const glow = useMotionValue(0)
   const ring = useMotionValue(0)
   const excite = useMotionValue(0)
@@ -675,8 +668,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let inRing = false
     /** The Bin has the hand (it is in the ring): the split's cards take nothing then. */
     let binWins = false
-    /** A sidebar place has the hand, and the orbit has stood down to its shadow round the Bin. */
-    let standingDown = false
+    /** A sidebar place has the hand, and the orbit is quiet (main.css `data-bin-hushed`). */
+    let hushed = false
     /** Something the Bin takes is in hand: the Bin stands centred in the sidebar's foot with its orbit round it (BinOrbit). */
     const openOrbit = (): void => {
       if (orbit || !down || !binRefOf(down.source.carried, down.source.node)) return
@@ -688,8 +681,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // Motion as it is set now: the haze answers before the split has the carry (`begin` reads it again).
       quiet = still()
       near.jump(0)
-      standingDown = false
-      standDown.jump(0)
+      hush(false)
       glow.jump(0)
       ring.jump(0)
       excite.jump(0)
@@ -720,7 +712,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       if (!orbit) return
       orbit = null
       inRing = false
-      standingDown = false
+      hush(false)
       setOrbitAt(null)
       binWins = false
       delete document.documentElement.dataset.binOwns
@@ -753,14 +745,19 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       ring.set(inside ? 1 : 0)
       excite.set(inside ? Math.max(0, Math.min(1, 1 - offBin(px, py) / (edge - 4))) : 0)
     }
-    /** While a sidebar place has the hand, the orbit stands down to its shadow; it grows back as the hand leaves it. */
-    const standFor = (lit: HTMLElement | null): void => {
-      const stand = !!orbit && !!lit && lit.dataset.binDrop === undefined && orbit.aside.contains(lit)
-      if (stand === standingDown) return
-      standingDown = stand
-      if (quiet) standDown.jump(stand ? 1 : 0)
-      else animate(standDown, stand ? 1 : 0, STAND_DOWN)
+    /**
+     * While a sidebar place has the hand, the orbit quiets: its haze, grain and motes fade nearly away (main.css
+     * `data-bin-hushed`, one short fade), at the same size, and come back as the hand leaves the place. It shrank to a
+     * shadow round the Bin and grew back instead, the whole half circle expanding and contracting as the hand went over
+     * Writing (the owner, 20 Dec: "i dont like how slow it is and expanding and contracting to fit the writing sidebar").
+     */
+    const hush = (now: boolean): void => {
+      if (now === hushed) return
+      hushed = now
+      if (now) document.documentElement.dataset.binHushed = ''
+      else delete document.documentElement.dataset.binHushed
     }
+    const standFor = (lit: HTMLElement | null): void => hush(!!orbit && !!lit && lit.dataset.binDrop === undefined && orbit.aside.contains(lit))
     // The card gliding back to where it was taken from (let go where nothing takes it, or Esc), before it goes.
     let backing: { stop: () => void } | null = null
     /** Put back: the card glides onto the thing's own place and only then goes, so it is seen going home, never simply gone. */
@@ -1218,12 +1215,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           if (!inside) void run.then(() => void (active && !inRing && crumple.get() === 0 && follow(hand.x, hand.y)))
         }
       }
-      // Any place in the sidebar that has the hand stands the orbit down to its shadow round the Bin, inside the ring or
+      // Any place in the sidebar that has the hand quiets the orbit, inside the ring or
       // short of it: the hand over Writing a little above the ring lit Writing while the Bin's haze still glowed red across
       // the sidebar's foot, two places on offer at once (the owner, 19 Dec: "a folder should win, and if a folder looks
       // like its about to accept it ... the bin atmosphere lessens dramatically"). Only a place that lights: a folder that
-      // turns it away (a Gems folder for a note) stood the orbit down unlit. And only while the Bin is coming in: far up
-      // nothing of it shows to stand down, and a shrunk circle there was the one a hand coming down then met.
+      // turns it away (a Gems folder for a note) quieted the orbit unlit. And only while the Bin is coming in: far up
+      // nothing of it shows to quiet.
       standFor(queue?.dataset.queueHot !== undefined && near.get() > 0 ? queue : null)
       aimCard(fitFace(px, queue, toX), toY, px, py)
       const take = target || queue ? null : takeAt(px, py)
@@ -1274,7 +1271,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.splitDrag
       delete document.documentElement.dataset.splitPin
       delete document.documentElement.dataset.binOwns
-      // Nothing is carried any more: the ring's edge and the lively motes go (BinOrbit's own 160ms); the Bin and its haze
+      // Nothing is carried any more: the ring's edge and the lively motes go (the ring's edge in a 100ms fade, main.css); the Bin and its haze
       // stay to take it.
       ring.set(0)
       excite.set(0)
@@ -1718,6 +1715,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       delete document.documentElement.dataset.splitRoom
       delete document.documentElement.dataset.splitPin
       delete document.documentElement.dataset.binOpen
+      delete document.documentElement.dataset.binHushed
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1727,7 +1725,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   return createPortal(
     <>
     <AnimatePresence>
-      {orbitAt && <BinOrbit key="bin-orbit" at={orbitAt} near={near} standDown={standDown} glow={glow} ring={ring} excite={excite} wig={wig} />}
+      {orbitAt && <BinOrbit key="bin-orbit" at={orbitAt} near={near} glow={glow} ring={ring} excite={excite} wig={wig} />}
     </AnimatePresence>
     <AnimatePresence>
       {carried && (
@@ -1804,21 +1802,18 @@ const MOTES = Array.from({ length: 40 }, (_, i) => {
  * 19 Dec: "are these apple/dia standards?"). The
  * haze reddens as the hand nears; inside its ring it is whole, with the ring's edge, and the motes cross-fade to a
  * livelier set the nearer the Bin, holding at their liveliest right over it (a cross-fade, never a pace changed while
- * running, which jumps). While a sidebar place has the hand the whole orbit shrinks to a soft shadow round the Bin
- * (`standDown`, SHADOW), and grows back as the hand leaves it. The icon never answers the hand: it only wiggles once on
+ * running, which jumps). While a sidebar place has the hand the orbit quiets at its one size (`data-bin-hushed`), never
+ * shrinking or growing. The icon never answers the hand: it only wiggles once on
  * its base when something lands in it (`wig`). Nothing here takes clicks; the carry reads the orbit's ring itself
  * (`inRingAt`). With Motion off nothing in it moves.
  */
-function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit; near: MotionValue<number>; standDown: MotionValue<number>; glow: MotionValue<number>; ring: MotionValue<number>; excite: MotionValue<number>; wig: MotionValue<number> }): React.JSX.Element {
+function BinOrbit({ at, near, glow, ring, excite, wig }: { at: Orbit; near: MotionValue<number>; glow: MotionValue<number>; ring: MotionValue<number>; excite: MotionValue<number>; wig: MotionValue<number> }): React.JSX.Element {
   const calm = still()
   const half = at.size / 2
   const calmSeen = useTransform(excite, (e) => 1 - 0.85 * e)
   const brighter = useTransform(excite, (e) => `brightness(${1 + 0.9 * e})`)
-  // Stood down, the circle is SHADOW across and fainter, and its ring and motes are not shown.
-  const shrink = useTransform(standDown, (d) => 1 - (1 - Math.min(1, SHADOW / at.size)) * d)
-  const faint = useTransform(standDown, (d) => 1 - (1 - SHADOW_SEEN) * d)
-  const air = useTransform(() => glow.get() * (1 - standDown.get()))
-  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: calm ? 0 : 0.16, ease: EASE } }
+  // There at once on pickup and gone at once after: one short fade (it was 160 ms).
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: calm ? 0 : 0.1, ease: EASE } }
   // Only the motes that can be seen: the circle's lower half lies past the sidebar's foot, where its layer cuts it, and
   // a mote there would run all the while for nothing.
   const seen = (one: (typeof MOTES)[number]): boolean => {
@@ -1836,10 +1831,10 @@ function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit;
           centred on the Bin. */}
       {createPortal(
       <motion.div data-bin-orbit="" aria-hidden {...fade} className="mf-orbit pointer-events-none absolute inset-0 overflow-hidden">
-        <motion.div data-orbit-circle="" className="mf-orbit-circle" style={{ left: at.x - half - box.left, top: at.y - half - box.top, width: at.size, height: at.size, scale: shrink, opacity: faint }}>
+        <motion.div data-orbit-circle="" className="mf-orbit-circle" style={{ left: at.x - half - box.left, top: at.y - half - box.top, width: at.size, height: at.size }}>
           <motion.div data-orbit-haze="" className="mf-orbit-haze" style={{ opacity: glow }} />
           <motion.div data-orbit-ring="" className="mf-orbit-ring" style={{ opacity: ring }} />
-          <motion.div className="mf-orbit-air" style={{ opacity: air }}>
+          <motion.div className="mf-orbit-air" style={{ opacity: glow }}>
             <motion.svg className={cn('mf-orbit-grain', !calm && 'mf-orbit-grain-on')} width={at.size} height={at.size} style={{ filter: brighter }}>
               <filter id="mf-orbit-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={4} /><feColorMatrix values="0 0 0 0 1  0 0 0 0 0.55  0 0 0 0 0.55  0 0 0 0.9 0" /></filter>
               <rect width={at.size} height={at.size} filter="url(#mf-orbit-grain)" />

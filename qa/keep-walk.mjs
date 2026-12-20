@@ -383,7 +383,7 @@ try {
       const drawn = document.querySelector('[data-paper-ball]')
       const dot = drawn && shown(drawn) >= 0.95 ? drawn.getBoundingClientRect() : null
       const orbit = document.querySelector('[data-bin-orbit]')
-      // The circle as drawn (a shadow round the Bin is drawn smaller), and the layer it is cut by.
+      // The circle as drawn, and the layer it is cut by.
       const o = orbit?.querySelector('[data-orbit-circle]')?.getBoundingClientRect()
       const layer = orbit?.getBoundingClientRect()
       const aside = document.querySelector('aside')
@@ -445,11 +445,16 @@ try {
       const [x0, y0] = from ?? [x, y]
       for (let i = 1; i <= steps; i++) { await h.mouse.move(x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps); await wait(40) }
     }
+    // The orbit's layer from the frame it is put in at pickup until it is fully there (the owner, 20 Dec: "i dont like
+    // how slow it is"): one short fade, 100 ms or less. Capped at 3 s of frames.
+    await h.evaluate(() => { const rec = (window.__orbitIn = { first: null, whole: null }); const from = performance.now(); const look = () => { const el = document.querySelector('[data-bin-orbit]'); const t = performance.now(); if (el && rec.first === null) rec.first = t; if (el && rec.whole === null && Number(getComputedStyle(el).opacity) >= 0.99) rec.whole = t; if (rec.whole === null && t - from < 3000) requestAnimationFrame(look) }; requestAnimationFrame(look) })
     await h.mouse.move(pick.x, pick.y); await mark('down'); await h.mouse.down()
     await go(pick.sideX, pick.y, 14, [pick.x, pick.y])
     await wait(250)
     await mark('sidebar')
     const over = await seen()
+    const orbitIn = await h.evaluate(() => window.__orbitIn)
+    check('picked up, the Bin\'s orbit is there within 100 ms (one short fade)', orbitIn?.first != null && orbitIn.whole != null && orbitIn.whole - orbitIn.first <= 117, JSON.stringify(orbitIn && { fadeMs: orbitIn.whole == null || orbitIn.first == null ? null : Math.round(orbitIn.whole - orbitIn.first) }))
     check('over the sidebar, what is in the hand is the row itself, once: its own words, and no chip under it unless over a place that takes it', over.cards === 1 && over.text === pick.text && (over.tags.length === 0 || over.hot > 0), JSON.stringify({ cards: over.cards, text: over.text, row: pick.text, tags: over.tags, hot: over.hot }))
     check('the row in the hand is whole, never see-through, and its place in the list is a quiet empty slot', over.inHand >= 0.98 && over.slot, JSON.stringify({ inHand: over.inHand, slot: over.slot }))
     // Far from the Bin nothing of it shows: the foot is as it always is (the owner, 19 Dec: "bin should only appear when i
@@ -503,7 +508,7 @@ try {
       await go(above.x, above.y, 6, short)
       await wait(400)
       const lit = await seen()
-      if (lit.hot > 0) check('short of the ring over a place that takes the row, the place lights by a line alone and the Bin\'s haze is only a small shadow round the Bin', lit.filled === 0 && !!lit.orbit && lit.orbit.r <= 50 && lit.markSeen > 0.05, JSON.stringify({ hot: lit.hot, filled: lit.filled, orbit: lit.orbit, mark: lit.markSeen, at: above }))
+      if (lit.hot > 0) check('short of the ring over a place that takes the row, the place lights by a line alone and the Bin\'s haze quiets at its one size', lit.filled === 0 && !!lit.orbit && Math.abs(lit.orbit.r - (over.orbit?.r ?? 0)) <= 1 && lit.haze <= 0.2 && lit.markSeen > 0.05, JSON.stringify({ hot: lit.hot, filled: lit.filled, orbit: lit.orbit, mark: lit.markSeen, at: above }))
       else console.log(`note  nothing lit just above the ring at ${JSON.stringify(above)}`)
       await go(...short, 6, [above.x, above.y])
       await wait(250)
@@ -557,7 +562,7 @@ try {
       else check('balled up, the row is a ball a hand closes round (48 to 90px across), never a smudge', inRing.ballW >= 48 && inRing.ballW <= 90, JSON.stringify({ ball: inRing.ballW }))
       bin0 = inRing.bin
     }
-    // A place in the sidebar under the hand wins over the ring, and the orbit stands down to a shadow round the Bin
+    // A place in the sidebar under the hand wins over the ring, and the orbit quiets at its one size
     // (the owner, 19 Dec: "a folder should win, and if a folder looks like its about to accept it ... the bin atmosphere
     // lessens dramatically"): a folder low in the sidebar inside the ring, outside the Bin's own ground.
     const low = await h.evaluate((o) => {
@@ -567,14 +572,18 @@ try {
       return null
     }, o)
     if (low) {
+      // The circle's size on every frame from here, over the folder and back into the ring (the owner, 20 Dec: "i dont
+      // like how slow it is and expanding and contracting to fit the writing sidebar"). Capped at 5 s of frames.
+      await h.evaluate(() => { const rec = (window.__orbitSizes = []); const from = performance.now(); const look = () => { const el = document.querySelector('[data-orbit-circle]'); if (el) rec.push(Math.round(el.getBoundingClientRect().width * 10) / 10); if (!window.__orbitSizesDone && performance.now() - from < 5000) requestAnimationFrame(look) }; window.__orbitSizesDone = false; requestAnimationFrame(look) })
       await go(low.x, low.y, 8, from)
       await wait(400)
       const shadow = await seen()
-      check(`a folder's row low in the sidebar, inside the ring, takes it over the Bin: lit, the row whole in the hand, and the orbit only a small shadow round the Bin`, shadow.hot > 0 && !shadow.ball && shadow.fold === 0 && !!shadow.orbit && shadow.orbit.r <= 50, JSON.stringify({ hot: shadow.hot, ball: shadow.ball, fold: shadow.fold, orbit: shadow.orbit, low: low.low }))
+      check(`a folder's row low in the sidebar, inside the ring, takes it over the Bin: lit, the row whole in the hand, and the orbit quiets at its one size`, shadow.hot > 0 && !shadow.ball && shadow.fold === 0 && !!shadow.orbit && shadow.haze <= 0.2, JSON.stringify({ hot: shadow.hot, ball: shadow.ball, fold: shadow.fold, orbit: shadow.orbit, low: low.low }))
       await go(...spots[0], 8, [low.x, low.y])
       await wait(400)
       const grown = await seen()
-      check('leaving the place, the orbit grows back round the Bin', !!grown.orbit && grown.orbit.r >= (over.orbit?.r ?? 0) - 2, JSON.stringify({ orbit: grown.orbit }))
+      const sizes = await h.evaluate(() => ((window.__orbitSizesDone = true), window.__orbitSizes))
+      check('the orbit never changes size while carrying: over a folder and back into the ring, every frame the same, and whole again on leaving the place', sizes.length > 10 && Math.max(...sizes) - Math.min(...sizes) <= 1 && grown.haze >= 0.9, JSON.stringify({ frames: sizes.length, least: Math.min(...sizes), most: Math.max(...sizes), haze: grown.haze }))
       from = spots[0]
     }
     else console.log('note  no folder row lies inside the Bin\'s ring in this window: the folder-over-Bin step is gestures\' (a smaller window)')
