@@ -373,7 +373,7 @@ function levelsOf(options: Choice[]): Level[] {
  * row is a search, and choices that nest (a deck inside a deck) are drawn as
  * their tree, folded, each name opening on the ones under it.
  */
-function Pick({ options, chosen, many, onPick }: { options: Choice[]; chosen: string[]; many: boolean; onPick: (id: string) => void }): React.JSX.Element {
+export function Pick({ options, chosen, many, onPick }: { options: Choice[]; chosen: string[]; many: boolean; onPick: (id: string) => void }): React.JSX.Element {
   const names = options.filter((one) => chosen.includes(one.id)).map((one) => one.label)
   const shown = !names.length ? 'All' : names.length > 2 ? `${num(names.length)} chosen` : names.join(', ')
   const [typed, setTyped] = useState('')

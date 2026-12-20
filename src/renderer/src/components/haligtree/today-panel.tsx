@@ -42,7 +42,7 @@ type Scope = 'today' | 'upcoming' | 'routines' | keyof typeof BUCKETS | 'backlog
 const EMPTY: Record<Scope, { title: string; text: string }> = {
   today: { title: 'Nothing due today', text: 'A clear day.' },
   upcoming: { title: 'Nothing coming up', text: 'Put a day in the words, “friday” or “in 3 days”, and it waits here until then.' },
-  routines: { title: 'No routines', text: '“bins every week” comes back each week on the same day. “every! 3 days” counts from when you last did it.' },
+  routines: { title: 'No routines', text: '“bins every week” comes back each week on the same day. “every! 3 days” counts from the day you tick it.' },
   month: { title: 'Nothing this month', text: 'Say “this month” in the words for something with no day yet that should still happen soon.' },
   year: { title: 'Nothing this year', text: '“this year” or “next month” keeps a task here, without a day, until you give it one.' },
   next: { title: 'Nothing next year', text: '“next year” keeps a task here, without a day, until the year comes round.' },

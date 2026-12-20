@@ -194,9 +194,11 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                 {/* Its name under the rule, from where it starts in view, and how far through it is. */}
                 {/* Near the strip's right end the words lean back over the days before it, by the square of how far along it
                     starts, so they never run off the edge ("Day 1 of" on a Sunday, the owner, 6 Dec) and a rule that starts
-                    early keeps its words at its start. Width at most 1/(1 + x) of the strip: with that lean it always fits. */}
+                    early keeps its words at its start. Width at most 1/(1 + x) of the strip: with that lean it always fits.
+                    As wide as its words (w-max), never the room left of its start: placed near the right end, a box sized
+                    to what was left there cut "meetups" to "m." before the lean pulled it back (the owner, 20 Dec). */}
                 <button type="button" data-span-name={task.id} onClick={() => (chime('open'), onPick(task.id))}
-                  className={`absolute top-3 flex min-w-0 cursor-pointer items-baseline gap-2 text-left text-[0.7647rem] leading-5 ${still() ? '' : 'transition-[left,transform] duration-200 ease-in-out'}`}
+                  className={`absolute top-3 flex w-max min-w-0 cursor-pointer items-baseline gap-2 text-left text-[0.7647rem] leading-5 ${still() ? '' : 'transition-[left,transform] duration-200 ease-in-out'}`}
                   style={{ left: openStart ? '0%' : `calc(${middle(from)} - 3px)`, transform: `translateX(-${lean(from, openStart) ** 2 * 100}%)`, maxWidth: `${100 / (1 + lean(from, openStart))}%` }}>
                   {/* Under way, so its name shimmers as the app's own waits do (the owner, 4 Dec: "add the text shimmer/thinking
                       animation to the labels of the tasks here"); still with Motion off or Reduce motion. */}

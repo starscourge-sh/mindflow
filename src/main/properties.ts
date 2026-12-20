@@ -116,7 +116,7 @@ export function daysRule(days: number[]): string {
 /**
  * Every practice becomes a repeating task with "Practise it" on: the task
  * keeps its name and its days and time, the practice row stays as the
- * switch's settings (its material, its minutes, its log, its sessions), now
+ * switch's settings (its minutes, its log, its sessions), now
  * pointing at the task. One already moved is left alone.
  */
 export function practicesToTasks(db: DatabaseSync, at = new Date()): number {

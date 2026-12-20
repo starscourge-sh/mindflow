@@ -2,7 +2,7 @@
 // A practice: what its minutes count as, the pill's bar, when it is offered, and the better time.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bestHour, fillOf, honestOf, logLine, nextProblem, offerDue, offerLate, partOfDay, stageOf } from '../src/main/practice-rules.ts'
+import { bestHour, fillOf, honestOf, logLine, offerDue, offerLate, partOfDay, stageOf } from '../src/main/practice-rules.ts'
 
 const MIN = 60_000
 
@@ -50,15 +50,9 @@ test('the better time: the hour you are usually about, not the one skipped', () 
   assert.equal(partOfDay(21), 'Nights')
 })
 
-test('the log line, and the next problem', () => {
+test('the log line', () => {
   assert.equal(logLine('Design patterns', 14.2), 'practice:: design patterns, 14 min')
   assert.equal(logLine('LeetCode', 0.2), 'practice:: LeetCode, 1 min')
-  const list = { type: 'doc', content: [{ type: 'taskList', content: [
-    { type: 'taskItem', attrs: { checked: true }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Two sum' }] }] },
-    { type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Three sum' }] }] }
-  ] }] }
-  assert.deepEqual(nextProblem(list, 0), { text: 'Three sum', index: 1, total: 2 })
-  assert.deepEqual(nextProblem('- Arrays\n- Strings\n- Trees', 4), { text: 'Strings', index: 1, total: 3 })
 })
 
 test('the honest record: real minutes a day over two weeks, only days it was offered or done', () => {

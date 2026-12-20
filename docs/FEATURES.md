@@ -162,7 +162,7 @@ Tasks, timers and goals that check in on you.
 | A project as a board `projectboard` | See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it. | Open a project and choose “Board” at its top. |  |  | wired |
 | Goals with a road there `goals` | Goals opens on the goal that needs you now, its days left large and “Log progress” under it. | Right-click a task and choose “Turn into a goal…”. | G E |  | wired |
 | Routines `routines` | Say every day, every Monday or every 3 days, and the task comes back by itself. | Type a task that ends with every Monday. | G O |  | wired |
-| Practise a routine `practiseit` | Turn on “Practise it” on a repeating task, and at its time it offers five minutes with your material, then asks “What stuck?”. | Open a repeating task and turn on “Practise it”. |  |  | wired |
+| Practise a routine `practiseit` | Turn on “Practise it” on a repeating task, and at its time it offers five minutes on the timer, then asks “What stuck?”. | Open a repeating task and turn on “Practise it”. |  |  | wired |
 | Later, not lost `later` | What has no day yet waits in This month, This year or Someday. | Type a task that ends with someday, then in Later press F and group “By list”. | G Z |  | wired |
 | Eisenhower matrix `matrix` | Your tasks in four boxes, by how soon and how much they matter. | Drag a task to another box, or pick one with J and K and press 1 to 4. | G Q |  | wired |
 | 1-3-5 `135` | Lay Today out as one big thing, three medium and five small, in the order you give them. | In Today, press F and pick “1-3-5” under “Grouping”. |  |  | wired |

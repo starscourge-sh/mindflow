@@ -387,6 +387,42 @@ await wait(1200)
 const opened = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
 check('↓ then ↵ opens the next goal in the table', !!opened && opened === ids[Math.min(from + 1, ids.length - 1)], JSON.stringify({ from, opened, next: ids[from + 1] }))
 
+// An everyday user keeping a habit as a repeating task opens it to see how they are doing (the owner, 20 Dec: "a
+// habit's streak barely shows", then "fix and implement"): the run in a row and every day done on the year's grid of
+// days, as a goal's page shows its logs, not four weeks of squares.
+{
+  // As a person finds it: Tasks in the sidebar, the “Routines” tab at the top of Tasks, then its row. Today held no such
+  // row by the time this step ran (it is done for the day in the example book), so the step never reached the task.
+  await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click()
+  await wait(1300)
+  // Today's week strip: every running task's name reads whole, its words inside the strip, wherever in the week it
+  // starts (the owner, 20 Dec: "meetups", starting on the Sunday at the strip's right end, was cut to "m.").
+  const names = await h.evaluate(() => {
+    const strip = document.querySelector('[data-span-strip]')?.getBoundingClientRect()
+    return [...document.querySelectorAll('[data-span-name]')].map((one) => {
+      const words = one.querySelector('span')
+      const box = one.getBoundingClientRect()
+      return { name: words?.textContent ?? '', cut: !!words && words.scrollWidth > words.clientWidth + 1, out: !!strip && (box.left < strip.left - 1 || box.right > strip.right + 1) }
+    })
+  })
+  check('Today\'s week strip: every running task\'s name reads whole, inside the strip', names.length > 0 && names.every((one) => !one.cut && !one.out), JSON.stringify(names))
+  await h.getByRole('tab', { name: 'Routines', exact: true }).first().click()
+  await wait(900)
+  // Found by its words on the page, as a person finds it.
+  const routine = h.getByText('Read twenty pages before bed', { exact: true }).first()
+  const listed = await routine.waitFor({ timeout: 8000 }).then(() => true, () => false)
+  check('Tasks › Routines lists the habit kept as a repeating task', listed)
+  if (listed) await routine.click()
+  await wait(1500)
+  const habit = await h.evaluate(() => {
+    const box = document.querySelector('[data-routine-numbers]')
+    return box ? { run: box.querySelector('[data-routine-run]')?.textContent ?? '', days: box.querySelectorAll('[data-routine-days] [data-mark], [data-routine-days] [data-day]').length } : null
+  })
+  check('a habit kept as a repeating task shows its run in a row and its days done on the year\'s grid', !!habit && /in a row/.test(habit.run) && habit.days > 28, JSON.stringify(habit))
+  await shot('habit-task')
+  await h.keyboard.press('Escape'); await wait(300)
+}
+
 check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 console.log(`\n${results.filter(Boolean).length}/${results.length} passed`)
 await c.close()

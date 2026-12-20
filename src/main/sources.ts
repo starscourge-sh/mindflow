@@ -515,10 +515,6 @@ export function registerSources(): void {
           }
         }
       }
-      // A practice that loads this person's or source's notes.
-      const practices = db.prepare("select 1 from sqlite_master where type = 'table' and name = 'practices'").get()
-      if (practices) for (const row of db.prepare("select id, load from practices where load_kind = 'source' and load like ?").all(`${field}:%`) as { id: string; load: string }[])
-        if (personKey(row.load.slice(field.length + 1)) === fromKey) set('practices', row.id, 'load', row.load, `${field}:${name}`)
     })
     const token = randomUUID()
     renamed.set(token, { field, keys, puts, pages: pagesBefore, people: peopleBefore })

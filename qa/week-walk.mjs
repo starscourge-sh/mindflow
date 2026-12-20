@@ -355,8 +355,8 @@ try {
   await chapter('Practices', async () => {
     await cmdk('Start practice', 'Start practice')
     await wait(800)
-    const desk = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), lead: document.querySelector('[data-page] header')?.innerText, desk: !!document.querySelector('[data-practice-desk]') }))
-    check('Practices: "Start practice" opens its desk, saying what is being practised', desk.page === 'practices' && /Practising:/.test(desk.lead ?? '') && desk.desk, JSON.stringify(desk))
+    const desk = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), lead: document.querySelector('[data-page] header')?.innerText }))
+    check('Practices: "Start practice" opens its page, saying what is being practised', desk.page === 'practices' && /Practising:/.test(desk.lead ?? ''), JSON.stringify(desk))
     // Named once, in the header line: the desk below said "Now: <the same name>" under "Practising: <the same name>".
     const named = (desk.lead ?? '').match(/Practising: (.+)/)?.[1]?.trim() ?? ''
     const times = await h.evaluate((name) => (document.querySelector('[data-page]')?.innerText ?? '').split(name).length - 1, named)

@@ -102,37 +102,6 @@ export function logLine(name: string, minutes: number): string {
 export const minutesRun = (startedAt: string, endedAt: string, pausedMs: number): number =>
   Math.max(0, (Date.parse(endedAt) - Date.parse(startedAt) - (pausedMs || 0)) / 60_000)
 
-type Node = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Node[] }
-/**
- * A saved problem list: a note whose list items are the problems. With
- * checkboxes, the next is the first not ticked; without, the one after the
- * last done (`at`), going round.
- */
-export function nextProblem(body: unknown, at: number): { text: string; index: number; total: number } | null {
-  const items: { text: string; checked: boolean | null }[] = []
-  const words = (node: Node): string => node.text ?? (node.content ?? []).map(words).join(node.type === 'paragraph' ? '' : ' ')
-  const walk = (node: Node | null | undefined): void => {
-    if (!node || typeof node !== 'object') return
-    if (node.type === 'listItem' || node.type === 'taskItem') {
-      const first = (node.content ?? []).find((one) => one.type === 'paragraph')
-      const text = first ? words(first).trim() : ''
-      if (text) items.push({ text, checked: node.type === 'taskItem' ? node.attrs?.checked === true : null })
-      // Steps under a problem are its own, not more problems.
-      return
-    }
-    node.content?.forEach(walk)
-  }
-  if (typeof body === 'string') for (const line of body.split('\n')) {
-    const item = /^\s*(?:[-*]|\d+\.)\s+(?:\[( |x)\]\s+)?(.+)/i.exec(line)
-    if (item) items.push({ text: item[2].trim(), checked: item[1] === undefined ? null : item[1].toLowerCase() === 'x' })
-  }
-  else walk(body as Node)
-  if (!items.length) return null
-  const ticked = items.some((one) => one.checked !== null)
-  const index = ticked ? items.findIndex((one) => one.checked === false) : ((at % items.length) + items.length) % items.length
-  return index < 0 ? null : { text: items[index].text, index, total: items.length }
-}
-
 /**
  * The honest record: the target against the real minutes a day, over the
  * last two weeks (or since it began), counting only the days it was offered

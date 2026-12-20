@@ -8,6 +8,7 @@ import { streaks, type FocusStats, type Outcome, type TaskFocus } from '../../..
 import { dated, dayjs, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { moment, short } from '@/lib/clock'
 import { Chips } from './display'
+import { ActivityHeatmap } from './activity-heatmap'
 import { Island, Rolling, Tags, Tip } from './ui'
 import { RowMenu } from './row-menu'
 import { taskMenu, useTaskNow } from './tasks-view'
@@ -430,13 +431,46 @@ function SitesKeptOff(): React.JSX.Element | null {
  * times it was done, the run of days (for a daily one), and the last four
  * weeks as a row of squares, a filled one for each day it was done.
  */
+/** Weeks (or months) in a row with at least one tick, the one going and the longest: a habit kept on its days. */
+const runsOf = (days: Set<string>, unit: 'week' | 'month'): { now: number; best: number } => {
+  const keys = new Set([...days].map((day) => dayjs(day).startOf(unit).format('YYYY-MM-DD')))
+  let best = 0
+  for (const key of keys) {
+    if (keys.has(dayjs(key).subtract(1, unit).startOf(unit).format('YYYY-MM-DD'))) continue
+    let run = 1
+    while (keys.has(dayjs(key).add(run, unit).startOf(unit).format('YYYY-MM-DD'))) run++
+    best = Math.max(best, run)
+  }
+  // The run going: this week (or month) counts once ticked, and an untouched one still in progress does not break it.
+  const at = (back: number): string => dayjs().subtract(back, unit).startOf(unit).format('YYYY-MM-DD')
+  let now = 0
+  for (let back = keys.has(at(0)) ? 0 : 1; keys.has(at(back)); back++) now++
+  return { now, best }
+}
+
+/**
+ * A repeating task's record, kept as a habit is (the owner, 20 Dec, "fix and implement": "a habit's streak barely shows";
+ * the last four weeks were a row of 28 squares): how often, the run going in the rule's own unit (days for a daily task,
+ * weeks for one on named days or weekly, months for a monthly one), and every day you did it as the year's grid of days
+ * goals, Review and Writing use (ActivityHeatmap), not a second chart.
+ */
 export function RoutineNumbers({ done, recurrence }: { done: { at: string }[]; recurrence: string | null }): React.JSX.Element | null {
   if (!done.length) return null
-  const days = new Set(done.map((one) => dayjs(one.at).format('YYYY-MM-DD')))
-  const daily = /\b(every!?\s*day|daily|everyday)\b/i.test(recurrence ?? '')
-  const run = streaks(days, dayjs().format('YYYY-MM-DD'))
+  const amount: Record<string, number> = {}
+  for (const one of done) {
+    const day = dayjs(one.at).format('YYYY-MM-DD')
+    amount[day] = (amount[day] ?? 0) + 1
+  }
+  const days = new Set(Object.keys(amount))
+  const rule = recurrence ?? ''
+  // Months before named days ("every month" starts like Monday); a weekday task counts in weeks, since its weekend gap
+  // would break a count of days; "every 2 weeks" or "every 3 days" has no run of its own unit to count.
+  const unit: 'day' | 'week' | 'month' | null = /\bevery!?\s*(month|last\s)\b/i.test(rule) ? 'month'
+    : /\bevery!?\s*day\b|\bdaily\b/i.test(rule) ? 'day'
+    : /\bevery!?\s*(weekday|week|(mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b/i.test(rule) ? 'week' : null
+  const run = unit === 'day' ? streaks(days, dayjs().format('YYYY-MM-DD')) : unit ? runsOf(days, unit) : null
   const month = done.filter((one) => dayjs(one.at).isAfter(dayjs().subtract(30, 'day'))).length
-  const grid = Array.from({ length: 28 }, (_, index) => dayjs().subtract(27 - index, 'day').format('YYYY-MM-DD'))
+  const each: [string, string] = unit === 'week' ? ['week', 'weeks'] : unit === 'month' ? ['month', 'months'] : ['day', 'days']
   return (
     <Island compact title="Done so far">
       <div data-routine-numbers className="space-y-2 px-2 py-2">
@@ -444,20 +478,12 @@ export function RoutineNumbers({ done, recurrence }: { done: { at: string }[]; r
           <span className="text-2xl leading-none font-semibold tracking-tight text-foreground tabular-nums"><Rolling text={done.length === 1 ? 'Once' : `${num(done.length)} times`} /></span>
           <span className="text-control text-muted-foreground">{month && month !== done.length ? `${num(month)} in the last 30 days` : ''}</span>
         </p>
-        {daily && run.best > 1 && (
-          <p className="text-control leading-snug text-foreground">
-            {run.now > 1 ? <><strong className="font-semibold">{num(run.now)} days in a row</strong>{run.best > run.now ? `, the longest run ${num(run.best)}` : ', your longest yet'}</> : <>Longest run: <strong className="font-semibold">{num(run.best)} days</strong></>}
+        {run && run.best > 1 && (
+          <p data-routine-run className="text-control leading-snug text-foreground">
+            {run.now > 1 ? <><strong className="font-semibold">{num(run.now)} {each[1]} in a row</strong>{run.best > run.now ? `, the longest run ${num(run.best)}` : ''}</> : `The longest run: ${num(run.best)} ${each[1]} in a row`}
           </p>
         )}
-        {recurrence && (
-          <div data-chart="kept-up" className="grid w-fit grid-flow-col grid-rows-1 gap-[0.1765rem]" role="img" aria-label="The last four weeks">
-            {grid.map((day) => (
-              <Tip key={day} label={`${dated(day, 'ddd D MMM')} · ${days.has(day) ? 'done' : 'not done'}`}>
-                <div {...(days.has(day) ? { 'data-mark': '' } : {})} className="size-2.5 rounded-[2px]" style={{ background: days.has(day) ? INK : INK_NONE }} />
-              </Tip>
-            ))}
-          </div>
-        )}
+        {recurrence && <div data-routine-days><ActivityHeatmap amount={amount} unit={['time', 'times']} label="Days you did it" /></div>}
       </div>
     </Island>
   )

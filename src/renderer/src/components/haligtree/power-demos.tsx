@@ -760,7 +760,7 @@ const PractiseItDemo: Demo = ({ live }) => {
           <motion.div key="offer" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.slow} className="rounded-xl border bg-popover px-3 py-2 text-meta shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
             {/* The offer as it is asked now: what it is and when, its name, and its length as a mark of its own. */}
             <span className="text-foreground">Practice at 7:30: Spanish</span> <LengthMark>5 min</LengthMark>
-            <span className="ml-2 text-muted-foreground">Opens #spanish, then asks “What stuck?”</span>
+            <span className="ml-2 text-muted-foreground">The timer, then asks “What stuck?”</span>
           </motion.div>
         )}
       </AnimatePresence>

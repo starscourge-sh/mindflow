@@ -1,14 +1,12 @@
 import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
-import { LABEL, changed, database, rememberedNote } from './captures'
+import { changed, database, rememberedNote } from './captures'
 import { dayKey } from './dates'
-import { gate, plain } from './haligtree'
-import { tagged } from './kinds'
-import { tagsKept } from './property-tags'
+import { gate } from './haligtree'
 import { practicesToTasks } from './properties'
 import { isWelcoming, whenWelcoming } from './onboarding'
-import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, nextProblem, offerDue, partOfDay, stageOf, type Stage } from './practice-rules'
+import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, offerDue, partOfDay, stageOf, type Stage } from './practice-rules'
 
 /**
  * Practices: things that repeat with no end (reading, design patterns, a
@@ -19,7 +17,6 @@ import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, 
  * session is. Every channel starts `haligtree:`.
  */
 
-export type LoadKind = 'tag' | 'source' | 'queue' | 'problems'
 export type Practice = {
   id: string
   name: string
@@ -28,9 +25,6 @@ export type Practice = {
   /** "HH:MM", the offer's time. */
   at: string
   targetMin: number
-  /** What it opens with: a tag, a source ("medium:Clean Code"), the reading queue, or a note of problems. */
-  loadKind: LoadKind | null
-  load: string | null
 }
 export type PracticeRow = Practice & {
   runs: number
@@ -39,23 +33,15 @@ export type PracticeRow = Practice & {
   /** Declined again and again at one time: a time that seems to suit you, to move it to. */
   suggest: { from: string; to: string; part: string } | null
   ranToday: boolean
-}
-export type Offer = { id: string; name: string; at: string; later: boolean; suggest: PracticeRow['suggest'] }
-export type Loaded = {
-  tag: string | null
-  gems: { id: string; title: string }[]
-  cards: { id: string; title: string; prompt: string }[]
-  draft: { id: string; title: string } | null
-  source: { field: string; name: string; spot: string | null; recent: { type: string; id: string; label: string; location: string | null }[] } | null
-  queue: { type: string; id: string; title: string } | null
-  problem: { text: string; index: number; total: number; noteType: string; noteId: string; noteTitle: string } | null
+  /** What stuck last time: its "What stuck?" answer, or the last session's recap. */
   lastNote: string | null
 }
+export type Offer = { id: string; name: string; at: string; later: boolean; suggest: PracticeRow['suggest'] }
 export type Ended = { minutes: number; stage: Stage; target: number; name: string; line: string }
 
 const now = (): string => new Date().toISOString()
 const cut = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1)}…` : text)
-type Row = { id: string; name: string; days: string; at: string; target_min: number; load_kind: string | null; load: string | null; created_at: string; skipped_on: string | null; later_at: string | null; problem_at: number; last_note: string | null; kept_time_at: string | null }
+type Row = { id: string; name: string; days: string; at: string; target_min: number; created_at: string; skipped_on: string | null; later_at: string | null; last_note: string | null; kept_time_at: string | null }
 const asPractice = (row: Row): Practice => {
   let days: number[] = []
   try {
@@ -63,7 +49,7 @@ const asPractice = (row: Row): Practice => {
   } catch {
     days = [0, 1, 2, 3, 4, 5, 6]
   }
-  return { id: row.id, name: row.name, days, at: row.at, targetMin: row.target_min, loadKind: (row.load_kind as LoadKind) || null, load: row.load || null }
+  return { id: row.id, name: row.name, days, at: row.at, targetMin: row.target_min }
 }
 
 let told: ((offer: Offer) => void) | null = null
@@ -93,7 +79,7 @@ export function registerPractices(): void {
   create table if not exists practice_declines (practice_id text not null, at text not null, slot text not null);
   create index if not exists practice_declines_by on practice_declines (practice_id, at)`)
   // A practice is a repeating task with "Practise it" on: this row holds the
-  // switch's settings (material, minutes, the offer's answers) for its task.
+  // switch's settings (minutes, the offer's answers) for its task.
   try {
     db.exec('alter table practices add column task_id text')
   } catch {
@@ -166,7 +152,8 @@ export function registerPractices(): void {
     runs: (db.prepare('select count(*) n from sessions where practice_id = ? and ended_at is not null and abandoned_at is null').get(row.id) as { n: number }).n,
     honest: honestFor(row),
     suggest: suggestFor(row),
-    ranToday: ranToday(row.id)
+    ranToday: ranToday(row.id),
+    lastNote: row.last_note ?? (db.prepare("select recap from sessions where practice_id = ? and coalesce(recap, '') != '' order by started_at desc limit 1").get(row.id) as { recap: string } | undefined)?.recap ?? null
   }))
   handle('practices:list', () => listed())
 
@@ -176,30 +163,28 @@ export function registerPractices(): void {
     const days = Array.isArray(raw.days) ? [...new Set(raw.days.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort() : [0, 1, 2, 3, 4, 5, 6]
     const at = /^\d{2}:\d{2}$/.test(String(raw.at ?? '')) ? String(raw.at) : '21:00'
     const target = Math.min(240, Math.max(5, Math.round(Number(raw.targetMin) || 30)))
-    const kind = (['tag', 'source', 'queue', 'problems'] as const).find((one) => one === raw.loadKind) ?? null
-    const load = kind && kind !== 'queue' ? String(raw.load ?? '').trim().replace(kind === 'tag' ? /^#/ : /^$/, '') || null : null
     if (raw.id && one(raw.id)) {
-      db.prepare('update practices set name = ?, days = ?, at = ?, target_min = ?, load_kind = ?, load = ? where id = ?').run(cut(name, 120), JSON.stringify(days), at, target, kind, load, raw.id)
+      db.prepare('update practices set name = ?, days = ?, at = ?, target_min = ? where id = ?').run(cut(name, 120), JSON.stringify(days), at, target, raw.id)
       return write(raw.id)
     }
     const id = randomUUID()
-    db.prepare('insert into practices (id, name, days, at, target_min, load_kind, load, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)').run(id, cut(name, 120), JSON.stringify(days), at, target, kind, load, now())
+    db.prepare('insert into practices (id, name, days, at, target_min, created_at) values (?, ?, ?, ?, ?, ?)').run(id, cut(name, 120), JSON.stringify(days), at, target, now())
     // Made as a repeating task with "Practise it" on, as every practice is now.
     practicesToTasks(db)
     return write(id)
   })
   // --- "Practise it" on a repeating task: its practice's settings, or none.
-  type Switch = { on: boolean; id: string | null; targetMin: number; loadKind: LoadKind | null; load: string | null; runs: number; lastNote: string | null; honest: PracticeRow['honest'] }
+  type Switch = { on: boolean; id: string | null; targetMin: number; runs: number; lastNote: string | null; honest: PracticeRow['honest'] }
   const switchOf = (task: string): Switch => {
     const row = db.prepare('select * from practices where task_id = ? and binned_at is null order by created_at limit 1').get(String(task)) as (Row & { off: number }) | undefined
-    if (!row) return { on: false, id: null, targetMin: 30, loadKind: null, load: null, runs: 0, lastNote: null, honest: null }
+    if (!row) return { on: false, id: null, targetMin: 30, runs: 0, lastNote: null, honest: null }
     const runs = (db.prepare('select count(*) n from sessions where practice_id = ? and ended_at is not null and abandoned_at is null').get(row.id) as { n: number }).n
     const live = !row.off ? one(row.id) : undefined
-    return { on: !row.off, id: row.id, targetMin: row.target_min, loadKind: (row.load_kind as LoadKind) || null, load: row.load || null, runs, lastNote: row.last_note, honest: live ? honestFor(live) : null }
+    return { on: !row.off, id: row.id, targetMin: row.target_min, runs, lastNote: row.last_note, honest: live ? honestFor(live) : null }
   }
   handle('practices:of-task', (task: string) => switchOf(task))
-  // On, off, or its material and minutes changed. Turned off, it keeps everything for when it is on again.
-  handle('practices:set', (task: string, patch: { on?: boolean; targetMin?: number; loadKind?: LoadKind | null; load?: string | null }) => {
+  // On, off, or its minutes changed. Turned off, it keeps everything for when it is on again.
+  handle('practices:set', (task: string, patch: { on?: boolean; targetMin?: number }) => {
     const owner = db.prepare('select title, recurrence from tasks where id = ?').get(String(task)) as { title: string; recurrence: string | null } | undefined
     if (!owner) return write(switchOf(task))
     let id = switchOf(task).id
@@ -209,11 +194,6 @@ export function registerPractices(): void {
     }
     if (patch.on !== undefined) db.prepare('update practices set off = ? where id = ?').run(patch.on ? 0 : 1, id)
     if (patch.targetMin !== undefined) db.prepare('update practices set target_min = ? where id = ?').run(Math.min(240, Math.max(5, Math.round(Number(patch.targetMin) || 30))), id)
-    if (patch.loadKind !== undefined) {
-      const kind = (['tag', 'source', 'queue', 'problems'] as const).find((one) => one === patch.loadKind) ?? null
-      const load = kind && kind !== 'queue' ? String(patch.load ?? '').trim().replace(kind === 'tag' ? /^#/ : /^$/, '') || null : null
-      db.prepare('update practices set load_kind = ?, load = ? where id = ?').run(kind, load, id)
-    }
     lastOffer = null
     return write(switchOf(task))
   })
@@ -303,10 +283,10 @@ export function registerPractices(): void {
     return done
   })
 
-  /** The log line, written once, and the problem list moved on; what it came to. */
+  /** The log line, written once; what it came to. */
   const logEnded = (session: string): Ended | null => {
-    const row = db.prepare('select s.id, s.started_at, s.ended_at, s.paused_ms, s.abandoned_at, s.practice_logged, coalesce(t.title, p.name) as name, p.target_min, p.load_kind, p.id as pid from sessions s join practices p on p.id = s.practice_id left join tasks t on t.id = p.task_id where s.id = ?').get(session) as
-      { id: string; started_at: string; ended_at: string | null; paused_ms: number; abandoned_at: string | null; practice_logged: number | null; name: string; target_min: number; load_kind: string | null; pid: string } | undefined
+    const row = db.prepare('select s.id, s.started_at, s.ended_at, s.paused_ms, s.abandoned_at, s.practice_logged, coalesce(t.title, p.name) as name, p.target_min from sessions s join practices p on p.id = s.practice_id left join tasks t on t.id = p.task_id where s.id = ?').get(session) as
+      { id: string; started_at: string; ended_at: string | null; paused_ms: number; abandoned_at: string | null; practice_logged: number | null; name: string; target_min: number } | undefined
     if (!row?.ended_at) return null
     const minutes = minutesRun(row.started_at, row.ended_at, row.paused_ms)
     const line = logLine(row.name, minutes)
@@ -314,7 +294,6 @@ export function registerPractices(): void {
     if (row.practice_logged || row.abandoned_at) return said
     db.prepare('insert into session_log (id, session_id, at, text, asset, asset_name) values (?, ?, ?, ?, null, null)').run(randomUUID(), row.id, row.ended_at, line)
     db.prepare('update sessions set practice_logged = 1 where id = ?').run(row.id)
-    if (row.load_kind === 'problems' && said.stage !== 'partial') db.prepare('update practices set problem_at = problem_at + 1 where id = ?').run(row.pid)
     return said
   }
   // Stopped from the pill: ended (pauses up to now left out) and logged in one step.
@@ -325,15 +304,14 @@ export function registerPractices(): void {
     changed()
     return ended
   })
-  // "What stuck?": answered, it is a gem (on the practice's tag, so the next session brings it), the session's recap and last time's note.
+  // "What stuck?": answered, it is a gem, the session's recap and last time's note.
   handle('practices:stuck', (session: string, text: string) => {
     const words = String(text ?? '').trim()
     if (!words) return null
-    const row = db.prepare('select p.id, p.load_kind, p.load from sessions s join practices p on p.id = s.practice_id where s.id = ?').get(session) as { id: string; load_kind: string | null; load: string | null } | undefined
+    const row = db.prepare('select p.id from sessions s join practices p on p.id = s.practice_id where s.id = ?').get(session) as { id: string } | undefined
     if (!row) return null
-    const body = row.load_kind === 'tag' && row.load && !tagged(words, row.load) ? `${words} #${row.load}` : words
     // A gem: a note marked to remember (kept-things.ts).
-    const { id } = rememberedNote({ title: cut(words.split('\n')[0], 120), body })
+    const { id } = rememberedNote({ title: cut(words.split('\n')[0], 120), body: words })
     db.prepare('update sessions set recap = ? where id = ?').run(words, session)
     db.prepare('update practices set last_note = ? where id = ?').run(words, row.id)
     changed()
@@ -343,79 +321,6 @@ export function registerPractices(): void {
     // Its Markdown copy goes with the backup's next sweep of copies whose note is gone (backup.ts).
     db.prepare('delete from captures where id = ? and remembered_at is not null').run(gem)
     db.prepare("update sessions set recap = null where id = ?").run(session)
-    changed()
-    return true
-  })
-
-  // --- what a session opens with: your material, so there is nothing to decide.
-  handle('practices:load', (id: string): Loaded | null => {
-    const row = one(id)
-    if (!row) return null
-    const out: Loaded = { tag: null, gems: [], cards: [], draft: null, source: null, queue: null, problem: null, lastNote: row.last_note }
-    if (!out.lastNote) out.lastNote = (db.prepare("select recap from sessions where practice_id = ? and coalesce(recap, '') != '' order by started_at desc limit 1").get(id) as { recap: string } | undefined)?.recap ?? null
-    if (row.load_kind === 'tag' && row.load) {
-      const tag = row.load.toLowerCase()
-      out.tag = tag
-      // Tagged in its words or kept in its Properties: the same tag either way.
-      const on = (r: { title: string | null; body: string | null; prompt?: string | null; fields?: string | null }): boolean => tagged(`${r.title ?? ''} ${r.prompt ?? ''} ${r.body ?? ''}`, tag) || tagged(plain(safe(r.body)), tag) || tagsKept(r.fields).includes(tag)
-      const like = [`%#${tag.replace(/[\\%_]/g, '\\$&')}%`, `%${tag.replace(/[\\%_]/g, '\\$&')}%`]
-      // Gems are notes marked to remember (kept-things.ts); one asked as a card comes as its card, below.
-      const gems = db.prepare(`select id, ${LABEL} as title, body, fields from captures where remembered_at is not null and status != 'discarded' and archived_at is null and superseded_by is null and private = 0
-        and not exists (select 1 from nuggets n where n.tier = 'card' and n.capture_id = captures.id) and (body like ? escape '\\' or fields like ? escape '\\') order by coalesce(edited_at, captured_at) desc`).all(...like) as
-        { id: string; title: string | null; body: string | null; fields: string | null }[]
-      const cards = db.prepare("select id, title, body, prompt, due_at, fields from nuggets where tier = 'card' and coalesce(prompt, '') != '' and binned_at is null and archived_at is null and private = 0 and (body like ? escape '\\' or fields like ? escape '\\' or title like ? escape '\\') order by coalesce(updated_at, created_at) desc").all(...like, like[0]) as
-        { id: string; title: string | null; body: string | null; prompt: string; due_at: string | null; fields: string | null }[]
-      out.gems = gems.filter(on).slice(0, 5).map((one) => ({ id: one.id, title: one.title || cut(plain(safe(one.body)), 80) }))
-      out.cards = cards.filter(on).filter((one) => !one.due_at || Date.parse(one.due_at) <= Date.now()).slice(0, 5).map((one) => ({ id: one.id, title: one.title || '', prompt: one.prompt }))
-      // The draft: the note in Writing with the tag changed last.
-      const notes = db.prepare(`select id, ${LABEL} as title, body from captures where status = 'filed' and archived_at is null and private = 0 and body like ? escape '\\' order by coalesce(edited_at, captured_at) desc`).all(`%#${tag.replace(/[\\%_]/g, '\\$&')}%`) as { id: string; title: string | null; body: string | null }[]
-      const draft = notes.find(on)
-      out.draft = draft ? { id: draft.id, title: draft.title || cut(plain(safe(draft.body)), 80) || 'Untitled' } : null
-    }
-    if (row.load_kind === 'source' && row.load) {
-      const field = row.load.startsWith('attribution:') ? 'attribution' : 'medium'
-      const name = row.load.replace(/^(attribution|medium):/, '')
-      const items = [
-        ...db.prepare(`select 'capture' as type, id, ${LABEL} as label, fields, captured_at as at from captures where status != 'discarded' and superseded_by is null and lower(trim(${field})) = lower(?)`).all(name),
-        ...db.prepare(`select tier as type, id, gem_name(title, body) as label, fields, created_at as at from nuggets where tier = 'goal' and binned_at is null and lower(trim(${field})) = lower(?)`).all(name)
-      ] as { type: string; id: string; label: string; fields: string | null; at: string }[]
-      const spotOf = (fields: string | null): string | null => {
-        try {
-          const kept = JSON.parse(fields ?? '{}') as { location?: unknown }
-          return typeof kept.location === 'string' && kept.location.trim() ? kept.location.trim() : null
-        } catch {
-          return null
-        }
-      }
-      const recent = items.sort((a, b) => b.at.localeCompare(a.at)).map((one) => ({ type: one.type, id: one.id, label: one.label, location: spotOf(one.fields) }))
-      out.source = { field, name, spot: recent.find((one) => one.location)?.location ?? null, recent: recent.slice(0, 4) }
-    }
-    if (row.load_kind === 'queue') {
-      const next = db.prepare('select item_type as type, item_id as id from reading_queue where done_at is null order by position limit 1').get() as { type: string; id: string } | undefined
-      if (next) {
-        const title = next.type === 'capture'
-          ? (db.prepare(`select ${LABEL} as t from captures where id = ?`).get(next.id) as { t: string } | undefined)?.t
-          : (db.prepare("select gem_name(title, body) as t from nuggets where id = ?").get(next.id) as { t: string } | undefined)?.t
-        out.queue = { ...next, title: title || 'Untitled' }
-      }
-    }
-    if (row.load_kind === 'problems' && row.load) {
-      const capture = db.prepare(`select 'capture' as type, body, ${LABEL} as title from captures where id = ?`).get(row.load) as { type: string; body: string | null; title: string } | undefined
-      const note = capture ?? (db.prepare("select tier as type, body, gem_name(title, body) as title from nuggets where id = ?").get(row.load) as { type: string; body: string | null; title: string } | undefined)
-      const next = note ? nextProblem(safe(note.body), row.problem_at) : null
-      if (note && next) out.problem = { ...next, noteType: note.type, noteId: row.load, noteTitle: note.title }
-    }
-    return out
-  })
-  // An excerpt kept from the session's source: where in it, so next time opens at that spot.
-  handle('practices:spot', (capture: string, page: string) => {
-    const spot = String(page ?? '').trim()
-    if (!spot) return false
-    const row = db.prepare('select fields from captures where id = ?').get(capture) as { fields: string | null } | undefined
-    if (!row) return false
-    let kept: Record<string, unknown> = {}
-    try { kept = JSON.parse(row.fields ?? '{}') as Record<string, unknown> } catch { /* Unreadable: written fresh. */ }
-    db.prepare('update captures set fields = ? where id = ?').run(JSON.stringify({ ...kept, location: spot }), capture)
     changed()
     return true
   })
@@ -456,12 +361,4 @@ function ruleDays(rule: string | null, due: Date | null): number[] {
   if (named.length) return named.sort()
   if (/^every\s+(1\s+)?day/.test(said)) return [0, 1, 2, 3, 4, 5, 6]
   return due && !Number.isNaN(due.getTime()) ? [due.getDay()] : [0, 1, 2, 3, 4, 5, 6]
-}
-
-function safe(body: string | null): unknown {
-  try {
-    return JSON.parse(body ?? 'null')
-  } catch {
-    return body
-  }
 }

@@ -126,9 +126,9 @@ test('the conversion loses nothing and running it twice changes nothing', () => 
   assert.equal((db.prepare("select count(*) n from nuggets where tier = 'goal' and capture_id = 'g1'").get() as { n: number }).n, 1)
   assert.equal((db.prepare("select count(*) n from nuggets where tier = 'goal' and capture_id = 'g2'").get() as { n: number }).n, 0, 'one kept long ago is not made twice')
   assert.deepEqual({ ...db.prepare("select kind, kind_was, status from captures where id = 'g1'").get() }, { kind: 'note', kind_was: 'goal', status: 'promoted' })
-  // A practice is a repeating task with Practise it on: name, days, time, material, minutes and sessions kept.
-  const task = db.prepare("select t.title, t.recurrence, t.due_at, p.load_kind, p.load, p.target_min from practices p join tasks t on t.id = p.task_id where p.id = 'p1'").get() as Record<string, string | number>
-  assert.deepEqual({ ...task, due_at: undefined }, { title: 'Spanish', recurrence: 'every mon, wed, fri', due_at: undefined, load_kind: 'tag', load: 'spanish', target_min: 15 })
+  // A practice is a repeating task with Practise it on: name, days, time, minutes and sessions kept.
+  const task = db.prepare("select t.title, t.recurrence, t.due_at, p.target_min from practices p join tasks t on t.id = p.task_id where p.id = 'p1'").get() as Record<string, string | number>
+  assert.deepEqual({ ...task, due_at: undefined }, { title: 'Spanish', recurrence: 'every mon, wed, fri', due_at: undefined, target_min: 15 })
   const due = new Date(String(task.due_at))
   assert.deepEqual([due.getDay(), due.getHours(), due.getMinutes()], [1, 7, 30], 'past 7:30 on a Friday, so next on Monday at 7:30')
   assert.equal((db.prepare("select task_id from practices where id = 'p2'").get() as { task_id: string | null }).task_id, null, 'one in the Bin stays there')

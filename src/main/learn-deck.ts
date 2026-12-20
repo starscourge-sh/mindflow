@@ -13,7 +13,7 @@ export const LEARN_DECK: { question: string; answer: string }[] = [
   { question: 'In quick capture, how do you add a clue to a question you are holding?', answer: 'Start with + and the question’s name, then a colon and the clue: “+Who is the monster?: he reads Paradise Lost”. On a goal it goes in the goal’s progress log instead.' },
   { question: 'How do you start a timer from quick capture?', answer: 'Type a length and a name, like “5m tea”, and press ⌘↵. A bell rings when it is done.' },
   { question: 'Which key turns a note of headings and lists into a board of columns?', answer: '⌥⌘B, and again to turn it back into a note.' },
-  { question: 'What is the difference between “every 3 days” and “every! 3 days” on a task?', answer: '“every” follows the calendar. “every!” counts from when you last did it.' },
+  { question: 'What is the difference between “every 3 days” and “every! 3 days” on a task?', answer: '“every 3 days” keeps to the days it was due. “every! 3 days” counts from the day you tick it.' },
   { question: 'How do you make a fill-in-the-blank card from a gem?', answer: 'Open the gem, select a word or two, and choose “Blank the selected words”. Review asks you to fill them back in.' },
   { question: 'How do you split the page, and move around it?', answer: '⌘\\ splits the page, showing it again on the right; ⌥⌘\\ splits it and asks what to open. Each side has its own tabs. ⌃H and ⌃L move between the sides, ⌃Tab between its tabs; ⌃W closes the tab in front.' },
   { question: 'How do you line up notes to read later, in order?', answer: 'Right-click a note and choose “Queue”, then “Add to queue”, or “Read next” to put it first. G B opens the queue.' },

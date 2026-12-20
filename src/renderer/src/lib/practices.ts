@@ -1,16 +1,16 @@
 import { chime } from '@/lib/sound'
 import { call, useLive } from '@/lib/haligtree'
 import { addBreakSource } from '@/lib/break-moment'
-import type { Ended, LoadKind, Loaded, Offer, Practice, PracticeRow } from '../../../main/practices'
+import type { Ended, Offer, Practice, PracticeRow } from '../../../main/practices'
 import { START_MIN, minutesOf, offerDue, offerLate } from '../../../main/practice-rules'
 import { SANDBOX } from '@/lib/sandbox'
 import { num } from '../../../main/dates'
-export type { Ended, LoadKind, Loaded, Offer, Practice, PracticeRow }
+export type { Ended, Offer, Practice, PracticeRow }
 
 /**
  * Practices in the windows: read and written through main's practices.ts.
- * A practice is offered at its time, starts with 5 minutes, opens loaded with
- * your material, and ends with a log line and "What stuck?".
+ * A practice is offered at its time, starts with 5 minutes (just the timer),
+ * and ends with a log line and "What stuck?".
  */
 export const practices = {
   list: () => call<PracticeRow[]>('practices:list'),
@@ -26,13 +26,11 @@ export const practices = {
   end: (session: string) => call<Ended | null>('practices:end', session),
   stuck: (session: string, text: string) => call<string | null>('practices:stuck', session, text),
   unstuck: (gem: string, session: string) => call<boolean>('practices:unstuck', gem, session),
-  load: (id: string) => call<Loaded | null>('practices:load', id),
-  spot: (capture: string, page: string) => call<boolean>('practices:spot', capture, page),
-  /** A repeating task's "Practise it": on or off, and what it opens with. */
+  /** A repeating task's "Practise it": on or off, and its minutes. */
   ofTask: (task: string) => call<PracticeSwitch>('practices:of-task', task),
-  set: (task: string, patch: { on?: boolean; targetMin?: number; loadKind?: LoadKind | null; load?: string | null }) => call<PracticeSwitch>('practices:set', task, patch)
+  set: (task: string, patch: { on?: boolean; targetMin?: number }) => call<PracticeSwitch>('practices:set', task, patch)
 }
-export type PracticeSwitch = { on: boolean; id: string | null; targetMin: number; loadKind: LoadKind | null; load: string | null; runs: number; lastNote: string | null; honest: PracticeRow['honest'] }
+export type PracticeSwitch = { on: boolean; id: string | null; targetMin: number; runs: number; lastNote: string | null; honest: PracticeRow['honest'] }
 
 /** "HH:MM" said the way the Mac tells the time: 21:00, or 9pm on a 12-hour clock. */
 export function timeSaid(hhmm: string, short = false): string {
@@ -83,17 +81,9 @@ export function whenSaid(practice: Pick<Practice, 'days' | 'at'>): string {
   const names = [1, 2, 3, 4, 5, 6, 0].filter((day) => days.includes(day)).map((day) => DAY_NAMES[day])
   return `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} at ${at}`
 }
-/** What it opens with, said plainly. */
-export const loadSaid = (practice: Pick<Practice, 'loadKind' | 'load'>, problemTitle?: string): string =>
-  practice.loadKind === 'tag' ? `Opens #${practice.load}`
-    : practice.loadKind === 'source' ? `Opens ${practice.load?.replace(/^(attribution|medium):/, '')}`
-      : practice.loadKind === 'queue' ? 'Opens your reading queue'
-        : practice.loadKind === 'problems' ? `Opens the next problem${problemTitle ? ` in ${problemTitle}` : ''}`
-          : 'Opens nothing: just the time'
-
 export const usePractices = (): PracticeRow[] => useLive(practices.list, [] as PracticeRow[], [], ['item'])
 
-/** ↵ on the offer: the session starts, 5 minutes to begin, and the main window opens on what it loads. */
+/** ↵ on the offer: the session starts, 5 minutes to begin, and the main window opens on its page. */
 export async function startPractice(id: string): Promise<string | null> {
   const session = await practices.start(id)
   if (!session) return (chime('nope'), null)

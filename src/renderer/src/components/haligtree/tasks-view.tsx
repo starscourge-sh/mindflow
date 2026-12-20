@@ -3011,7 +3011,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <Empty seed={scene}
             title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : mode === 'newtasks' ? 'Nothing new in two days' : 'Nothing coming up'}>
             {mode === 'routines'
-              ? '“bins every week” comes back each week on the same day. “every! 3 days” counts from when you last did it.'
+              ? '“bins every week” comes back each week on the same day. “every! 3 days” counts from the day you tick it.'
               : mode === 'today'
               ? 'A clear day.'
               : mode === 'tomorrow'
@@ -3520,6 +3520,9 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
             </div>
           )}
         </Island>
+        {/* A repeating task can be practised: offered at its time as 5 minutes on the timer, and asked what stuck. Under
+            When, whose time it keeps, near the top (the owner, 20 Dec: "feel like practice it should be closer to the top"). */}
+        {task.recurrence && task.status === 'open' && <PractiseIt taskId={task.id} />}
         {task.status === 'open' && <ShowAgain kind="task" one={task} />}
         {/* Linear's four, each with its key; important is High or Urgent. */}
         {/* The chosen level said in words beside the heading: the five marks alone are a code to learn. */}
@@ -3574,13 +3577,13 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           <PropInput key={`repeat-${task.recurrence ?? ''}`} icon={Repeat} value={task.recurrence ?? ''} placeholder="Repeats" lead="Repeats" ghost="Repeats: every monday" does="Comes back on its own once you tick it off, and moves to Routines" onSave={(recurrence) => setRepeat(task, recurrence.trim() || null)} />
           {/* A repeating task's last day, set or changed here as well as typed with “until”. */}
           {task.recurrence && <div data-repeat-until><DatePicker lead={task.repeatUntil ? 'Ends' : undefined} value={task.repeatUntil} onChange={(until) => setRepeatEnd(task, until)} placeholder="Repeats with no end date" /></div>}
-          <p className="px-2 py-1.5 text-xs leading-relaxed">
-            “every monday” keeps to the calendar. “every! 3 days” counts from the last time you did it.
+          {/* Said with one example a newcomer can follow (the owner, 20 Dec, on the old line: "have no clue what you are
+              talking about here"). */}
+          <p data-repeat-said className="px-2 py-1.5 text-xs leading-relaxed">
+            “every 3 days” keeps to the days it was due. “every! 3 days” counts from the day you tick it.
           </p>
         </Island>
 
-        {/* A repeating task can be practised: offered at its time, with its material, and asked what stuck. */}
-        {task.recurrence && task.status === 'open' && <PractiseIt taskId={task.id} />}
         {/* Why it exists: the capture it came from, one click away. */}
         <Lineage id={task.id} onOpen={onOpen} />
         {/* A routine's count, run and last four weeks, over the dates themselves. */}
