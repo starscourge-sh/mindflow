@@ -925,7 +925,8 @@ try {
     if (!id) return
     await h.locator(`[data-page="inbox"] [data-row][data-id="${id}"]`).first().click({ button: 'right' }); await wait(500)
     await h.locator('[role="menu"] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await wait(500)
-    await h.locator('[role="menu"] [data-menu-line="Question"]').first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
+    // A row's right-click names its submenus (`data-menu-line`), not their items: the kind is picked by its words.
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Question$/ }).last().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
     const made = await h.evaluate((one) => window.api.captures.get(one), id)
     check('“Kind” › “Question” takes it to Questions, out of the Inbox', made?.kind === 'question' && made?.status === 'asked' && !(await rows('[data-page="inbox"]')).includes(id), JSON.stringify({ kind: made?.kind, status: made?.status }))
     check('…said as a task made is: “Now a question”', /Now a question/.test(await h.locator('[role="status"]').first().innerText().catch(() => '')), await said())

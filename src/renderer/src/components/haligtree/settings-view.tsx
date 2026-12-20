@@ -73,6 +73,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import DownloadIcon from '@/components/ui/download-icon'
 import UploadIcon from '@/components/ui/upload-icon'
 import { ago, dayjs, num, weekdayName, plural, wrapNow } from '../../../../main/dates'
+import { exportLine } from '../../../../main/export-line'
 import { TomorrowPreview } from './tomorrow-lines'
 import { BOX_TABS, SECTIONS as PLACES, ShowList, shownPages, startPageOf } from './places'
 import { SpellLanguages } from './spell-languages'
@@ -2660,7 +2661,7 @@ export function ExportPreview(): React.JSX.Element | null {
       <h2 className="text-title">Export your book</h2>
       {!plan ? <p className="mt-2 text-muted-foreground">Reading the book…</p> : (
         <>
-          <p className="mt-2">{plan.pages} pages, {plan.gems} gems, {plan.questions} questions, {plan.notes} notes, {plan.decks} decks, {plan.highlights} sources with highlights. {plan.files} files.</p>
+          <p className="mt-2">{exportLine(plan)} {plan.files} files.</p>
           <ul className="mt-2 max-h-24 overflow-auto text-meta text-muted-foreground">
             {plan.sample.map((one) => <li key={one.path}>{one.path}</li>)}
           </ul>

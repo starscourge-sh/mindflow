@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { tagsIn } from './tag-words.ts'
 import { isTagsName, tagsKept } from './property-tags.ts'
 import { QUESTIONS } from './journal-words.ts'
+import { exportLine } from './export-line.ts'
 
 /**
  * The export you can open in another app: folders as folders, a gem and the
@@ -111,7 +112,7 @@ const readme = (counts: Omit<ExportPreview, 'sample' | 'files'>): string =>
 
 This folder is a copy of your book, written so you can open it somewhere else.
 
-${counts.pages} pages, ${counts.gems} gems, ${counts.questions} questions, ${counts.notes} notes, ${counts.decks} decks, ${counts.highlights} sources with highlights.
+${exportLine(counts)}
 
 - Writing holds pages, in the same folders they have in the book.
 - Gems holds every note you marked to remember, a folder for each kind (Quotes, Terms, Passages...), and inside it the folders the note lives in. Its first lines say \`gem\`, \`kind\` and \`folder\`, so bringing it back puts it in its place. A passage points at the note it came from.
