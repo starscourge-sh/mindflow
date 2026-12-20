@@ -310,6 +310,15 @@ Items:
   a goal goes on the desktop only when asked ("Off" is the default for new goals), and the default is a row in
   Settings beside the goals' other rows, previewing itself. Check the owner's existing goals keep what they were
   set to by hand. **queued**
+- **⌘. from the browser sometimes lands you on another workspace** (the owner, 20 Dec: "coming from [the browser on
+  workspace 1] when i cmd+. it took me [to Ghostty on workspace 2] / does not happen all the time", AeroSpace).
+  Read so far (main/index.ts toggleWindow, hideWindow): the box is a panel that takes the keys without making
+  Haligtree the active app, and on closing it hands the keys back only to a Haligtree window you came from. Likely
+  cause, not yet proven: now and then the box does make Haligtree the active app (a click in it, a dialog asked from
+  it, or Haligtree already being active), and then hiding its only window makes macOS pass the focus to the next app
+  in its order, here Ghostty, and AeroSpace follows that window to workspace 2. Next: log, for each ⌘. open and close,
+  whether Haligtree was active and which app came forward after; then, at the cause, hand the focus back to the app
+  that was in front when the box opened (read from macOS as it opens), never to whichever is next. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
