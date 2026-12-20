@@ -194,6 +194,18 @@ Items:
   under the title does nothing. Add "Change its day…" to the goal's right-click menu (the same picker), make the page's
   date line open it too, and let the side panel's row look pressable. Sweep: tasks, projects and events, can each one's
   day be changed from every place it shows? **queued**
+- **A goal's page is not clear** (the owner, 20 Dec: "this page is not clear / now how do i update the name of the goal?",
+  screenshot of "1,000 subscribers on YouTube" moved to 20 Dec 2027). Read from the picture:
+  - the name is changed by clicking the big title and typing, but nothing says so (no cursor cue, no "Rename" in the
+    right-click menu); the "1,000" sits in a dark olive box that reads as a highlight, not as editable text;
+  - the day is said three times (the list's card, the line under the title, the panel's "For") and the days left twice;
+  - the squares chart, at a two-year goal, is two blocks of grey squares with a lone "Halfway" at the end of the first
+    row and odd marks (circles at Mar and Nov) that nothing explains;
+  - "Why it matters…" and the log field look like two different kinds of input;
+  - the panel mixes facts ("Started"), actions ("Make it someday", "Made it") and a setting ("Keep this goal on screen").
+  Ask the owner which of these is what reads unclear, then redo the page from docs/DESIGN-LANGUAGE.md beside a note's
+  and a task's page (one title that reads as editable, each fact once, a chart a newcomer reads in 3 seconds). Also add
+  "Rename" to the goal's right-click menu. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
