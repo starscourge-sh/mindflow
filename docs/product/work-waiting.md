@@ -211,6 +211,12 @@ Items:
   left, right and top, so a thin band of the box shows round it, while the rows' dividers run to the edge. The lit fill
   fills its row edge to edge and takes the box's corners on the first and last row, as every other list's rows do.
   Sweep every grouped list (Goals' tabs, Projects, Routines, Inbox, Sources) for the same inset. **queued**
+- **A goal has no page to write on** (the owner, 20 Dec: "is there a reason goals have no note section?", screenshots: the
+  goal "70k/pm salary" beside a recruiter's email about an R70k a month role they want to keep with it). A goal's page
+  has only a one-line "Why it matters…" and dated logs; a task has its own page body, a note is all body. No reason
+  but each grew its own page. Give the goal the same body a task's page has (the one editor, pasting, links, pictures),
+  under its title and before the road; "Why it matters" becomes that body's first line or stays as its one-line
+  summary (ask). Logs stay dated entries. Part of the second-copies audit: one page shape for things you keep. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
