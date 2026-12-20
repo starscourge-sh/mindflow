@@ -1,9 +1,10 @@
 import { haligtree, useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { INK_STEPS, inkShade, Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHover } from './mono-card'
+import { useState } from 'react'
+import { inkShade, Ends, Funnel, MonoCard, PillBars, Spline, Switch, ToneBar, Chip, useHover } from './mono-card'
 import { Later, N, Section } from './stats-view'
-import { DotRule, SQUARE, SQUARE_GAP as GAP } from './time-dots'
+import { ActivityHeatmap } from './activity-heatmap'
+import { DotRule, SQUARE } from './time-dots'
 import { dayMonth, dayjs, num, plural } from '../../../../main/dates'
 
 /** What `study:stats` hands back (haligtree.ts). */
@@ -56,41 +57,24 @@ const HOVER_RING = 'inset 0 0 0 1px color-mix(in oklab, var(--foreground) 85%, t
 const stepOf = (n: number, most: number): number => (n ? Math.min(4, 1 + Math.floor((n / Math.max(1, most)) * 3.999)) : 0)
 const shadeOf = inkShade
 
-/** Days as square cells 3 px apart in the year's five steps of ink, today ringed: the 30 days and the year in Stats, drawn as the year above the decks is. */
-function DayCells({ days, say, onHover, rows, cell, left, right }: { days: { day: string; n: number }[]; say: (day: { day: string; n: number }) => string; onHover: (said: string | null) => void; rows: number; cell: number; /** Said under the first cell and the last. */ left: string; right: string }): React.JSX.Element {
+/** The last 30 days as one row of square cells 3 px apart, in the year's five steps of ink, today the last; a faint tick under each Monday. The year is the app's one heatmap (activity-heatmap.tsx). */
+function DayCells({ days, say, onHover, cell, left, right }: { days: { day: string; n: number }[]; say: (day: { day: string; n: number }) => string; onHover: (said: string | null) => void; cell: number; left: string; right: string }): React.JSX.Element {
   const most = Math.max(1, ...days.map((one) => one.n))
   const today = dayjs().format('YYYY-MM-DD')
   const [on, setOn] = useState<string | null>(null)
-  // One row (the 30 days): oldest on the left, today the last, the cells the year's own size, packed tight (never widened to fill the
-  // well: spaced-out cells read as low effort, memory compact-dots), a faint tick under each Monday; a year in week columns, as the year
-  // above the decks. The same chart at two zooms.
-  const single = rows === 1
-  // The year, on a card too narrow for all its weeks (a 560px window): only the newest whole weeks it holds, today
-  // still the last, never a column cut through at either edge; "a year ago" then says how far back it reaches.
-  const box = useRef<HTMLDivElement>(null)
-  const [room, setRoom] = useState(0)
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el || single) return
-    const watch = new ResizeObserver(() => setRoom(el.clientWidth))
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [single])
-  const weeks = Math.ceil(days.length / rows)
-  const fit = single || !room ? weeks : Math.max(4, Math.min(weeks, Math.floor((room - 8 + 3) / (cell + 3))))
-  const shown = single || fit === weeks ? days : days.slice(days.length - (days.length % rows || rows) - (fit - 1) * rows)
-  const from = single || fit === weeks ? left : `${fit} weeks ago`
-  const flow = single ? { gridTemplateColumns: `repeat(${days.length}, ${cell}px)`, gridTemplateRows: `${cell}px` } : { gridTemplateRows: `repeat(${rows}, ${cell}px)`, gridAutoColumns: `${cell}px`, gridAutoFlow: 'column' as const }
+  // Oldest on the left, today the last, the cells the year's own size, packed tight (never widened to fill the well:
+  // spaced-out cells read as low effort, memory compact-dots).
+  const columns = { gridTemplateColumns: `repeat(${days.length}, ${cell}px)` }
   return (
-    <div ref={box} className={`-m-1 flex ${single ? 'justify-start' : 'justify-center'} overflow-hidden p-1`}>
+    <div className="-m-1 flex justify-start overflow-hidden p-1">
       {/* The labels share the cells' width, so "30 days ago" sits under the first cell and "today" under the last. */}
       <div className="grid shrink-0 gap-1">
-        <div data-day-cells className="grid" style={{ ...flow, gap: 3 }} onPointerLeave={() => (setOn(null), onHover(null))}>
-          {shown.map((one) => <span key={one.day} data-day={one.day} data-n={one.n} {...(on === one.day ? { 'data-day-on': '' } : {})} onPointerEnter={() => (setOn(one.day), onHover(say(one)))}
-            className={`${single ? '' : 'aspect-square'} rounded-[2px] ${on === one.day ? 'transition-none' : 'transition-[box-shadow] duration-[120ms]'}`} style={{ background: shadeOf(stepOf(one.n, most)), boxShadow: ringOf(one.day === today, on === one.day) }} />)}
+        <div data-day-cells className="grid" style={{ ...columns, gridTemplateRows: `${cell}px`, gap: 3 }} onPointerLeave={() => (setOn(null), onHover(null))}>
+          {days.map((one) => <span key={one.day} data-day={one.day} data-n={one.n} {...(on === one.day ? { 'data-day-on': '' } : {})} onPointerEnter={() => (setOn(one.day), onHover(say(one)))}
+            className={`rounded-[2px] ${on === one.day ? 'transition-none' : 'transition-[box-shadow] duration-[120ms]'}`} style={{ background: shadeOf(stepOf(one.n, most)), boxShadow: ringOf(one.day === today, on === one.day) }} />)}
         </div>
-        {single && <div aria-hidden data-day-mondays className="grid h-1" style={{ gridTemplateColumns: `repeat(${days.length}, ${cell}px)`, gap: 3 }}>{days.map((day) => <span key={day.day} className={`mx-auto h-1 w-px ${dayjs(day.day).day() === 1 ? 'bg-foreground/35' : ''}`} />)}</div>}
-        <Ends left={from} right={right} />
+        <div aria-hidden data-day-mondays className="grid h-1" style={{ ...columns, gap: 3 }}>{days.map((day) => <span key={day.day} className={`mx-auto h-1 w-px ${dayjs(day.day).day() === 1 ? 'bg-foreground/35' : ''}`} />)}</div>
+        <Ends left={left} right={right} />
       </div>
     </div>
   )
@@ -134,7 +118,8 @@ function StudyCards({ studied }: { studied: Studied }): React.JSX.Element {
           side={<Switch options={[{ id: 'month', label: '30 days' }, { id: 'year', label: 'Year' }]} value={span} pick={setSpan} />}
           hovered={onReviews} point="A square a day: the bolder, the more cards." enough={reviewDays >= DRAW_DAYS}
           sparse={reviewDays ? `Reviewed on ${plural(reviewDays, 'day', 'days')} so far. Review on ${DRAW_DAYS} days to see each day here.` : `No reviews ${span === 'month' ? 'in 30 days' : 'this year'} yet: a review in Review shows here.`}>
-          <DayCells key={span} days={days} say={reviewsSaid} onHover={sayReviews} rows={span === 'month' ? 1 : 7} cell={SQUARE} left={span === 'month' ? '30 days ago' : 'a year ago'} right="today" />
+          {span === 'month' ? <DayCells days={days} say={reviewsSaid} onHover={sayReviews} cell={SQUARE} left="30 days ago" right="today" />
+            : <ActivityHeatmap amount={Object.fromEntries(days.map((one) => [one.day, one.n]))} unit={['review', 'reviews']} label="Cards reviewed each day" />}
         </MonoCard>
       </div>
       <MonoCard name="minutes" title="Minutes reviewing each day" value={Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0))} unit={`${Math.round(shownMinutes.reduce((sum, one) => sum + one.n, 0)) === 1 ? 'minute' : 'minutes'} in ${range === 'week' ? '7' : '30'} days`} chips={studiedDays ? <Chip>{`${num(studiedDays)} of ${range === 'week' ? '7' : '30'} days studied`}</Chip> : undefined}
@@ -210,37 +195,12 @@ export function KeptCard(): React.JSX.Element | null {
  * Above it the four numbers people quote (Ray's frame), set as a row: the
  * days in a row now (with the rest days in hand, so a day off is never a
  * loss), your longest run, cards on an average day, and the share of days
- * studied. Drawn at once, never grown in, so the page is still when it
- * shows; the day pointed at is said in a line whose room is kept.
+ * studied. The squares are the app's one heatmap (activity-heatmap.tsx).
  */
 export function StudyYear({ compact = false }: { /** Above the decks: the same year, its squares a little smaller. */ compact?: boolean }): React.JSX.Element {
   const studied = useLive(() => window.api.haligtree('study:stats') as Promise<Studied>, null as Studied | null, [], ['item'])
   // Its numbers come with the page, never "0 days" a beat before the real count.
   useReading(!studied)
-  const [on, setOn] = useState<string | null>(null)
-  const [point, setPoint] = useState<number | null>(null)
-  // As many whole weeks as its card has room for, up to a year: on a narrow window the oldest weeks are left out,
-  // not cut through at the card's edge with their month names ("Jan" in half).
-  const box = useRef<HTMLDivElement>(null)
-  const [room, setRoom] = useState(0)
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const watch = new ResizeObserver(() => setRoom(el.clientWidth))
-    watch.observe(el)
-    setRoom(el.clientWidth)
-    return () => watch.disconnect()
-  }, [])
-  // The weekday names' column (about 28px and its gap) comes off the room first.
-  const weeks = room ? Math.max(8, Math.min(53, Math.floor((room - 8 - 34 + GAP) / (SQUARE + GAP)))) : 53
-  // Kept small and tight at any width (the owner's rule: dots 7 to 9px, squares 10, 2 to 3px apart; spread or grown
-  // to fill a card, they read as filler): the grid ends where its weeks end.
-  const cell = SQUARE
-  // Whole weeks, Monday at the top, ending on this week: today sits in the last column.
-  const start = dayjs().startOf('day').subtract((dayjs().day() + 6) % 7, 'day').subtract(weeks - 1, 'week')
-  const todayKey = dayjs().format('YYYY-MM-DD')
-  const days = Array.from({ length: weeks * 7 }, (_, at) => start.add(at, 'day')).map((at) => ({ day: at.format('YYYY-MM-DD'), later: at.isAfter(dayjs(), 'day') }))
-  const most = Math.max(1, ...Object.values(studied?.year ?? {}))
   const share = studied && studied.days.of ? Math.round((studied.days.reviewed / studied.days.of) * 100) : 0
   // A book reviewed for under two weeks: a run, an average and a share of days are figures of one or two days, and the
   // year is a field of empty squares (3 Dec critique: "1 day in a row · 1 day longest run · 50%"). It says what there is
@@ -259,34 +219,7 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
     // square filled read as a wrong number (3 Dec, a book whose first review was yesterday).
     [`${share}%`, 'of days since you began']
   ]
-  // Five steps of ink, as GitHub's and Anki's heatmaps have: none, then four by share of the busiest day.
-  const INK = INK_STEPS
-  const level = (n: number): number => (n ? Math.min(4, 1 + Math.floor((n / most) * 3.999)) : 0)
-  const shade = inkShade
-  // A month's name over the first week that starts in it; the year's first column only when its month has room before the next.
-  const months = Array.from({ length: weeks }, (_, week) => {
-    const first = start.add(week, 'week')
-    if (week === 0) return start.add(3, 'week').month() === first.month() ? first.format('MMM') : ''
-    // A month begun in the last two weeks has no room for its name: it would be cut at the edge ("No"), so it waits.
-    if (week > weeks - 3) return ''
-    return first.month() !== first.subtract(1, 'week').month() ? first.format('MMM') : ''
-  })
-  const cells = days.map((one, at) => {
-    const n = studied?.year[one.day] ?? 0
-    const pointed = point === at
-    return (
-      <span key={one.day} data-day={one.day} data-n={n} {...(one.day === todayKey ? { 'data-today': '' } : {})} {...(pointed ? { 'data-day-on': '' } : {})}
-        onPointerEnter={() => one.later ? (setPoint(null), setOn(null)) : (setPoint(at), setOn(`${plural(n, 'review', 'reviews')}, ${dayWords(one.day)}${one.day === todayKey ? ' (today)' : ''}`))}
-        className={`rounded-[2px] ${pointed ? 'transition-none' : 'transition-[box-shadow] duration-[120ms]'}`}
-        style={{ width: cell, height: cell, background: one.later ? 'transparent' : shade(level(n)), boxShadow: ringOf(one.day === todayKey, pointed) }} />
-    )
-  })
-  // The month over the pointed week and the weekday of its row brighten, as GitHub's graph does.
-  const pointWeek = point === null ? -1 : Math.floor(point / 7)
-  const pointMonth = pointWeek < 0 ? -1 : months.slice(0, pointWeek + 1).map((name, at) => (name ? at : -1)).filter((at) => at >= 0).at(-1) ?? -1
-  const pointRow = point === null ? -1 : point % 7
   const total = plural(Object.values(studied?.year ?? {}).reduce((sum, n) => sum + n, 0), 'review', 'reviews')
-  const grid = { gridTemplateColumns: `repeat(${weeks}, ${cell}px)`, columnGap: GAP }
   return (
     <section data-study-year-map {...(compact ? { 'data-compact': '' } : {})} aria-label="A year of study" className="grid gap-3 rounded-[6px] mf-metal px-4 py-3">
       {/* Four across when they fit, else two and two: never three and one left alone. */}
@@ -301,21 +234,11 @@ export function StudyYear({ compact = false }: { /** Above the decks: the same y
       {young ? (
         <p data-year-said className="text-sm text-muted-foreground">Your year of review squares starts after two weeks.</p>
       ) : <>
-      {/* What a square is, in one line, its key drawn as the squares themselves. */}
-      <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the bolder the more cards you reviewed
-        <span aria-hidden data-year-key className="inline-flex items-center gap-[0.1765rem]">{INK.map((_, step) => <span key={step} className="rounded-[2px]" style={{ width: cell, height: cell, background: shade(step) }} />)}</span>
-      </DotRule>
-      {/* The latest weeks always show: on a narrow window the oldest are cut on the left. The months under the squares. */}
-      <div ref={box} className="-mx-1 -mt-2 -mb-1 flex overflow-hidden p-1">
-        <div className="grid shrink-0 grid-cols-[auto_auto] gap-x-1.5 gap-y-1 text-[0.6471rem] leading-none text-muted-foreground">
-          <div aria-hidden className="grid" style={{ gridTemplateRows: `repeat(7, ${cell}px)`, rowGap: GAP }}>{['Mon', '', 'Wed', '', 'Fri', '', ''].map((name, at) => <span key={at} className={`${at === pointRow ? 'text-foreground transition-none' : 'transition-colors duration-[120ms]'} flex items-center`}>{name}</span>)}</div>
-          <div data-year-grid className="grid" style={{ ...grid, gridTemplateRows: `repeat(7, ${cell}px)`, rowGap: GAP, gridAutoFlow: 'column' }} onPointerLeave={() => (setOn(null), setPoint(null))}>{cells}</div>
-          <span />
-          <div aria-hidden data-year-months className="grid" style={grid}>{months.map((name, week) => <span key={week} className={`overflow-visible whitespace-nowrap ${week === pointMonth ? 'text-foreground transition-none' : 'transition-colors duration-[120ms]'}`}>{name}</span>)}</div>
-        </div>
-      </div>
+      {/* What a square is, in one line; the key under the squares says which ink is more. */}
+      <DotRule>Each square is a day, the bolder the more cards you reviewed</DotRule>
+      <div data-year-grid-line><ActivityHeatmap amount={studied?.year ?? {}} unit={['review', 'reviews']} label="Cards reviewed each day" /></div>
       <p data-year-said className="flex h-5 items-center gap-3 text-sm text-muted-foreground tabular-nums">
-        <span className="min-w-0 truncate">{on ?? `${total} this year`}</span>
+        <span className="min-w-0 truncate">{`${total} this year`}</span>
       </p>
       </>}
     </section>

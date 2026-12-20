@@ -4,7 +4,7 @@ import { Children, useEffect, useState, type ReactNode } from 'react'
 import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
 import { useFocusTools, useLive, haligtree, type Counts, type Stats } from '@/lib/haligtree'
 import { nonZero, strongest } from '@/lib/nonzero'
-import { DaysHeatmap } from './days-heatmap'
+import { ActivityHeatmap } from './activity-heatmap'
 import { INK_FLOOR } from './mono-card'
 import { KeptCard, StudySection } from './study-stats'
 import { WritingSection } from './writing-stats'
@@ -279,7 +279,7 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
         {opened.size > 0 && (
           <Section title="Days you opened it" big={{ value: opened.size, label: 'of the last 84 days' }}>
             {/* Drawn once three days are in; before then the number and the sentence say it all. */}
-            {opened.size >= 3 && <div data-chart="opened"><DaysHeatmap opened={opened} /></div>}
+            {opened.size >= 3 && <div data-chart="opened"><ActivityHeatmap amount={Object.fromEntries([...opened].map((day) => [day, 1]))} unit={['day', 'days']} label="Days you opened Haligtree" weeks={12} said={(n) => (n ? 'Opened' : 'Not opened')} scale={false} /></div>}
             <p>
               The one number that notices if the app stops being opened at all, so it is the one to watch.
             </p>

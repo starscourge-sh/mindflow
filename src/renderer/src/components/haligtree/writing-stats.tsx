@@ -1,8 +1,7 @@
 import { useLive } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
-import { DaysHeatmap } from './days-heatmap'
+import { ActivityHeatmap } from './activity-heatmap'
 import { DotRule } from './time-dots'
-import { inkShade } from './mono-card'
 import { Fact, Later, Section } from './stats-view'
 import { num, plural } from '../../../../main/dates'
 
@@ -53,11 +52,9 @@ export function WritingSection({ onOpen }: { onOpen?: (type: string, id: string)
         </ul>
       )}
       {/* The newest weeks always in view: in a narrow window the year shows the weeks that fit whole, the oldest left out. */}
-      {/* What a square is, in one line, its key drawn as the squares themselves, as Review's year of study says it. */}
-      <DotRule className="flex flex-wrap items-center gap-x-1.5">Each square is a day, the bolder the more words you wrote
-        <span aria-hidden className="inline-flex items-center gap-[0.1765rem]">{[0, 1, 2, 3, 4].map((step) => <span key={step} className="size-[0.5294rem] rounded-[2px]" style={{ background: inkShade(step) }} />)}</span>
-      </DotRule>
-      <div data-words-year className="overflow-hidden"><DaysHeatmap amount={amount} weeks={52} className="min-w-0" /></div>
+      {/* What a square is, in one line; the key under the squares says which ink is more. */}
+      <DotRule>Each square is a day, the bolder the more words you wrote</DotRule>
+      <div data-words-year><ActivityHeatmap amount={amount} unit={['word', 'words']} label="Words written each day" weeks={52} /></div>
       <p className="text-control">Counted as you write: words you add to a note, a gem, a page or a day's page. Words taken out never count against you.</p>
     </Section>
   )
