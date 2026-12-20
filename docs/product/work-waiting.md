@@ -319,6 +319,13 @@ Items:
   in its order, here Ghostty, and AeroSpace follows that window to workspace 2. Next: log, for each ⌘. open and close,
   whether Haligtree was active and which app came forward after; then, at the cause, hand the focus back to the app
   that was in front when the box opened (read from macOS as it opens), never to whichever is next. **queued**
+- **"Stop showing these" drawn unlike "Stop suggesting names"** (the owner, 20 Dec: "'stop showing these' here is not
+  styled like the other 'stop suggesting' from where tags and names are suggested, i want uniformity, i think also
+  there should be an underline", screenshot: a word's meaning in the box, "Stop showing these" as a grey pill-hover
+  button on its own line). The two: word-define.tsx `data-define-stop` (rounded pill, hover fill, no underline) and
+  note-offers.tsx `data-offer-stop-names` (muted words with a faint underline that darkens on hover, set at the end
+  of the offer's line). One shared "stop offering this" link in ui.tsx, the underlined one, used by both and by every
+  other offer's stop (sweep for "Stop …" buttons), set on the same line as the offer's keys. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
