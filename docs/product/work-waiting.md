@@ -302,6 +302,14 @@ Items:
   The goal's log becomes the shared thought box, so a log on any kind of thing takes the same words, pictures and
   keys; one of the second copies the uniformity audit hunts. **Done 20 Dec** (707a10b4e, the owner: "do it now"): the
   goal's log box takes a pasted, dropped or picked picture, kept with the words as one log; line-tasks checks it.
+- **Goals go on the desktop unasked** (the owner, 20 Dec: "i dont remember asking for this goal to be on desktop",
+  screenshot: "learn trade, 365 days left" beside three 365 rings on the desktop's goal strip). Cause read: a goal
+  never set otherwise takes the app's default for "Keep this goal on screen", which is "Now and then"
+  (main/haligtree.ts `goalBeacon: 'sometimes'`), and Settings has no row for that default, so it was never the
+  owner's choice. A "Now and then" goal always has its ring in the strip; only its card waits for its moment. Fix:
+  a goal goes on the desktop only when asked ("Off" is the default for new goals), and the default is a row in
+  Settings beside the goals' other rows, previewing itself. Check the owner's existing goals keep what they were
+  set to by hand. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
