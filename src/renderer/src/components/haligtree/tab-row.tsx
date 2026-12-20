@@ -221,9 +221,12 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
         // The open one may also grow past the others' cap, to 18rem, where the row has room: a book's name read
         // "Computer Systems: A Pr" with the bar half empty (1 Dec, item 295).
         style={{ minWidth: pinned ? undefined : least ?? `${Math.min(3.2 + [...tab.label].length * 0.45, on ? 11.25 : 7.25)}rem`, transform: shift ? `translateX(${shift}px)` : undefined, ...(width === undefined || pinned ? {} : { flex: '0 0 auto', width }) }}
+        // One width for every tab, 11rem (the open one 12.5rem), never stretched to fill the bar: they stood 13rem and 18rem
+        // with "Tags" in one (the owner, 20 Dec: "why are your tabs so long"), and sized to their words, "Map" was a stub
+        // ("now its too short"). A full bar shrinks them alike, down to what their names need.
         // The open tab stands on the page, 4px under the bar's top (its shape joins the page); the others are pills the
         // arrows' and "+"'s height, on the bar's middle line with them, never low against the page (20 Nov).
-        className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'max-w-72' : 'max-w-52'} flex-[1000_1_0]`} ${on ? 'z-10 mt-1 py-[0.1765rem]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
+        className={`group/tab relative mx-0.5 flex items-stretch ${pinned ? 'w-10 shrink-0' : `${on ? 'basis-50' : 'basis-44'} grow-0 shrink`} ${on ? 'z-10 mt-1 py-[0.1765rem]' : 'h-6 self-center'} ${lifted ? 'opacity-0' : ''} ${
           // Carrying: no hover lights, and the row makes way together (Chrome's and Safari's tabs).
           shift === undefined ? '' : 'pointer-events-none transition-transform duration-[160ms] ease-[cubic-bezier(0.42, 0, 0.58, 1)] motion-reduce:transition-none'}`}>
         {on && <TabShape />}

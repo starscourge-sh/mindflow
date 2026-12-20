@@ -116,6 +116,10 @@ try {
     check('the sidebar\'s "Review" opens Review on its decks', await waitFor(() => h.evaluate(() => !!document.querySelector('[data-review-page="decks"]'))))
     await wait(1500)
     await shot('review-decks')
+    // One width for every tab with room to spare, never stretched to fill the bar and never a stub (the owner, 20 Dec:
+    // "why are your tabs so long", then "now its too short"): 160 to 216px each, the open one a little wider.
+    const tabWidths = await h.evaluate(() => [...document.querySelectorAll('[data-tab]:not([data-tab-pinned])')].map((tab) => ({ name: tab.querySelector('[data-tab-name]')?.textContent.trim(), on: tab.hasAttribute('data-tab-on'), w: Math.round(tab.getBoundingClientRect().width) })))
+    check('tabs stand one even width, neither stretched nor stubs', tabWidths.length > 0 && tabWidths.every((one) => one.w >= 160 && one.w <= 216), JSON.stringify(tabWidths))
     // The year of squares fills its card to the right edge, more weeks back where there is room, never a fifth left
     // empty (the owner, 20 Dec: "dont like the waisted space on the right").
     const heatGap = await h.evaluate(() => { const map = document.querySelector('[data-review-page] [data-activity-heatmap]'); const grid = map?.querySelector('[data-heat-grid]'); return map && grid ? Math.round(map.parentElement.getBoundingClientRect().right - parseFloat(getComputedStyle(map.parentElement).paddingRight) - grid.getBoundingClientRect().right) : null })
