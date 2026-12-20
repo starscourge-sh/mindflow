@@ -390,11 +390,10 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   // feed no digest; its notes, words, hours and reviews count for nothing (the owner, 18 Dec: "ive just started afresh...?").
   const from = sinceFresh(db, asked)
   const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
-  const notes = db.prepare(`select id, title, body, case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, status, captured_at as at, fields from captures
+  const notes = db.prepare(`select id, title, body, kind, private, status, captured_at as at, fields from captures
     where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string; fields: string | null }[]
-  // Gems: notes marked to remember in the span (kept-things.ts), a passage by the kind it had before it was lifted and
-  // opened at the note it came from. A gem is a note too: it is written once below, never as a note and again as a gem.
-  const gems = db.prepare(`select id, coalesce(origin_id, id) as note, title, body, case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, attribution, medium, remembered_at as at, fields,
+  // Gems: notes marked to remember in the span (kept-things.ts), a passage opened at the note it came from. A gem is a note too: it is written once below, never as a note and again as a gem.
+  const gems = db.prepare(`select id, coalesce(origin_id, id) as note, title, body, kind, private, attribution, medium, remembered_at as at, fields,
       coalesce(nullif(page_url, ''), ${LINK_ADDRESS}, (select page_url from captures c where c.id = captures.origin_id)) as url from captures
     where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null and superseded_by is null`).all(since, until) as { id: string; fields: string | null; note: string | null; title: string | null; body: string | null; kind: string; private: number; attribution: string | null; medium: string | null; at: string; url: string | null }[]
   const inNotes = new Set(notes.map((one) => one.id))

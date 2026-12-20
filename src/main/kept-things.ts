@@ -191,8 +191,20 @@ export const WITH_NOTE = '{"with":"note"}'
  */
 export function keptThingsStart(db: DatabaseSync, options: Parameters<typeof keptThings>[1]): KeptThingsResult {
   const told = keptThings(db, options)
+  liftedQuotes(db)
   keptTriggers(db)
   return told
+}
+
+/**
+ * A quote lifted out of a note, a PDF or a web page is a quote, kept in Passages (kind is the only difference, kept
+ * things): the move of 19 Dec made each a 'passage' saying it was a quote (`kind_was`), so Quotes, the Feed's voices and
+ * a quote's source line never saw it. Each such note is made a true quote, its words, who said it, links, marks and
+ * Remember as they were (the owner, 20 Dec: "yes"). Run at every start; a book with none left changes nothing.
+ * Gives back how many it made quotes.
+ */
+export function liftedQuotes(db: DatabaseSync): number {
+  return Number(db.prepare("update captures set kind = 'quote', kind_was = null where kind = 'passage' and kind_was = 'quote'").run().changes)
 }
 
 /**
@@ -434,7 +446,9 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         moved.set(gem.id, id)
         merged++
       } else {
-        const kind = isQuestion ? 'question' : passage ? 'passage' : gem.kind
+        // Lifted words are a passage, saying what they were; a lifted quote stays a quote (rememberedNote, captures.ts).
+        const lifted = passage && gem.kind !== 'quote'
+        const kind = isQuestion ? 'question' : lifted ? 'passage' : gem.kind
         // A question is held in Questions, its own section, never in the Inbox or a folder (questions-apart.ts).
         const status = binned ? 'discarded' : isQuestion ? 'asked' : gem.unsorted ? 'open' : 'filed'
         const folder = isQuestion ? null : passage ? passagePlace() : writingFolder(gem)
@@ -444,7 +458,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         insertNote.run(gem.id, title, kind, status, isQuestion ? questionBody(gem) : gem.body ?? 'null', String(gem.created_at), String(gem.source ?? ''),
           !isQuestion && title && title !== 'Untitled' ? 1 : 0, gem.source ? String(gem.created_at) : null, str(gem.updated_at), Number(gem.private ?? 0),
           str(gem.pinned_at), str(gem.remind_at), str(gem.attribution), str(gem.medium), binned ? str(gem.binned_at) : null, Number(gem.surfacing_weight ?? 1),
-          gem.capture_id ?? null, passage ? (str(gem.kind_was) ?? gem.kind) : str(gem.kind_was), str(gem.archived_at), str(gem.archived_was), str(gem.fields),
+          gem.capture_id ?? null, lifted ? (str(gem.kind_was) ?? gem.kind) : str(gem.kind_was), str(gem.archived_at), str(gem.archived_was), str(gem.fields),
           str(gem.aliases), binned ? binnedWas(gem, isQuestion ? 'asked' : gem.unsorted ? 'open' : 'filed') : str(gem.binned_was), str(gem.page_name), str(gem.page_url), folder, str(gem.last_visited_at), str(gem.origins),
           str(gem.written_from), str(gem.source_at), Number(gem.revisions ?? 0), str(gem.starred_at), isQuestion ? null : String(gem.created_at),
           isQuestion ? null : str(gem.mode) ?? 'encounter', str(gem.passage), str(gem.closed_at), str(gem.closed_how), str(gem.answer),

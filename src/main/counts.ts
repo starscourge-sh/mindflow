@@ -73,7 +73,6 @@ export const bookOf = (medium: string | null): string | null => medium?.split(/,
 
 /** Where the quotes kept in a span came from: the person most quoted, the site whose pages gave most, and the lines from works. */
 export type KeptFrom = { who: { name: string; n: number } | null; site: { name: string; n: number } | null; books: number }
-/** `kind`: a passage's kind before it was lifted (its `kind_was`), else the note's own. */
 type KeptGem = { private: number; kind: string; attribution: string | null; medium: string | null; url: string | null }
 /**
  * Where a span's kept gems came from, only from what was really kept (item 55, the owner 8 Dec: "You kept 4 quotes from
@@ -215,7 +214,7 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
     focusMinutes: Math.round(focus.minutes), sessions: focus.n,
     people: met('attribution'),
     sources: met('medium'),
-    keptFrom: keptFrom(all<KeptGem>(`select case when kind = 'passage' then coalesce(kind_was, 'note') else kind end as kind, private, attribution, medium,
+    keptFrom: keptFrom(all<KeptGem>(`select kind, private, attribution, medium,
       coalesce(nullif(page_url, ''), ${LINK_ADDRESS}, (select page_url from captures c where c.id = captures.origin_id)) as url from captures
       where remembered_at >= ? and remembered_at <= ? and status != 'discarded' and archived_at is null and superseded_by is null`, from, to))
   }
