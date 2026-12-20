@@ -3510,11 +3510,8 @@ export function registerHaligtree(): void {
     const kept = readKept(row.body)
     return kept && typeof kept === 'object' ? (kept as Doc) : { type: 'doc', content: typeof kept === 'string' && kept.trim() ? kept.split(/\n{2,}/).map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) : [] }
   }
-  // Its words put in whole, behind any editor open on it: that editor opens it again from here (useWhole), or it held
-  // the words it was opened on and a clue or an answer kept as a note never showed under "Clues" (keep-walk, 20 Dec).
   const putQuestionWords = (id: string, doc: Doc): void => {
     db.prepare('update captures set body = ?, edited_at = ? where id = ?').run(JSON.stringify(doc), now(), id)
-    changed(changeOf({ table: 'captures', id }, true))
   }
   // A goal's log (goals stay rows of their own, kept things): a dated row of its own, as it always was, the note it came
   // from taken out of the Inbox into it. Its key is the row's id.

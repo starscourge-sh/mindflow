@@ -490,6 +490,9 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   const asked = askedBy(item)
   const named = !!item.named
   // The notes its words link to, as they are written: read from the open words, so a link typed shows its note at once.
+  // Read on every change to the words, not only on typing ('update'): words written elsewhere (a clue added, an answer
+  // kept as a note, the other window) are patched into the editor without an 'update' (same-words.ts `showIn`), and
+  // read on 'update' alone, the note they linked never showed under "Clues" (keep-walk, 20 Dec).
   const [linked, setLinked] = useState<string[]>(() => linkedIn(item.body))
   useEffect(() => {
     setLinked(linkedIn(restored ? restored.body : item.body))
@@ -498,12 +501,11 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
       const now = linkedIn(editor.getJSON()).filter((id) => id !== item.id)
       return now.join() === was.join() ? was : now
     })
+    const changedWords = ({ transaction }: { transaction: { docChanged: boolean } }): void => void (transaction.docChanged && read())
     read()
-    editor.on('update', read)
-    return () => void editor.off('update', read)
-    // `restored`: words the book put in whole (a clue added, an answer kept as a note) are shown without an 'update'
-    // from the editor, so the list reads them again then too.
-  }, [editor, item.id, restored]) // eslint-disable-line react-hooks/exhaustive-deps
+    editor.on('transaction', changedWords)
+    return () => void editor.off('transaction', changedWords)
+  }, [editor, item.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
   const { gotIt, letGo, holdAgain } = questionEndings({ ...item, title: asked })
   // Clues kept before a question's clues were its words still show, under the notes it links to.
