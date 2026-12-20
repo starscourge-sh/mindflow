@@ -230,6 +230,16 @@ Items:
   even while the caret is in the postcard. The timer stops whenever a field on the card has focus or holds unsent words,
   and while the pointer is over the card; it starts again only after they leave. Sweep every timed story or carousel in
   the app (digests, Wrapped, What's new, the welcome) for the same. **queued**
+- **The year's digest ends on a small month ticket** (the owner, 20 Dec: "a pretty dry sparse ending to an entire year, a
+  little ticket? / are you sure we used the right ticket for this?", screenshot of "The year in figures": one small LUCK
+  N-198 style ticket, a Turner, "2026", three lines of counts, in a wide empty page). Wrong object: the digest references'
+  own rule (Studio/research/digest-refs-29nov/NOTES.md, "What this means for the digest") gives each period its format:
+  a stamp for the week, a ticket for the month, a cassette or a sheet for the year, "so the year's is the collectable
+  whole". The year's ending is the cassette (the refs' cassettes: NCT sheet, red 3D Side 01, Stone Temple Pilots with
+  turning reels, Starboy Side B: a label packed with the year's own tracklist of what was kept, read and written) or a
+  sheet of the year's twelve month tickets, and it fills the page as the end of a year should. Read the refs whole
+  before drawing; side by side with them in a picture before calling it done. Check the month's ending uses the
+  ticket and the week's the stamp, as the rule says. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
