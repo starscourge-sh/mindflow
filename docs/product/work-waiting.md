@@ -124,7 +124,13 @@ Items:
   Found so far: the note's # menu in the editor (note-link.ts, drawn by note-link-menu.tsx), the field under a task's or
   note's title (property-strip.tsx `data-tag-input`, its own list), the study card form's plain "More tags" box
   (card-form.tsx), and the tidy pass's "add a tag" (pass.tsx). One picker, one look, one reader of what is typed, used in
-  all four; the others deleted. **queued**
+  all four; the others deleted.
+  Its look (the owner, 20 Dec, screenshot of the task's tag list: "this does not feel like it matches our design language
+  and other places we've had similar popover to search. neither does the one on notes"): both lists are bare dark boxes
+  of coloured rows. The one picker is drawn as the app's other search popovers are (the folder picker, "Move to…"):
+  the search field inside the popover at its top, rows grouped in labelled islands (ui.tsx Island, PanelRow) such as
+  "Used here" / "All tags", a "New tag “…”" row when nothing matches, keys shown. Start from docs/DESIGN-LANGUAGE.md and
+  put it beside the folder picker in a picture before calling it done. **queued**
 - **Audit: second copies** (same message). Today alone found four things done twice: drags, name finding, task line
   reading (Tasks' row vs the quick box), and tag pickers. Read all of src/ for every job done in two or more places
   (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
