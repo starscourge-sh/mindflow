@@ -125,7 +125,9 @@ export function BarCustomize({ words, setWords }: { words: boolean; setWords: (w
   )
 }
 
-/** The real bar's right-click: every button with a checkmark when it shows, as a macOS toolbar's menu has. */
+/** The real bar's right-click: every button with a checkmark when it shows, as a macOS toolbar's menu has. A hint under
+ * its name stays whole on one line and the menu widens to it, never broken mid-phrase (the owner, 20 Dec, "weve talked
+ * about this": "On one to three words or / a question" in a menu fixed at 14rem; the 12 Dec line-break rule). */
 function BarChecks({ hidden, order }: { hidden: string[]; order: string[] }): React.JSX.Element {
   return (
     <div data-bar-choices className="flex flex-col p-1">
@@ -136,7 +138,7 @@ function BarChecks({ hidden, order }: { hidden: string[]; order: string[] }): Re
             className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pr-2 pl-1.5 text-left text-control text-foreground hover:bg-accent">
             <Check className={`size-3.5 shrink-0 ${shown ? '' : 'invisible'}`} />
             <part.icon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">{part.label}{part.when && <span className="block text-meta text-muted-foreground">{part.when}</span>}</span>
+            <span className="min-w-0 flex-1">{part.label}{part.when && <span className="block whitespace-nowrap text-meta text-muted-foreground">{part.when}</span>}</span>
           </button>
         )
       })}
@@ -195,7 +197,7 @@ function MorePanel({ hidden, order, close, bar }: { editor: Editor; hidden: stri
   }
   if (choosing)
     return (
-      <div data-bar-customize className="flex max-h-[min(70vh,560px)] w-56 flex-col overflow-y-auto p-1">
+      <div data-bar-customize className="flex max-h-[min(70vh,560px)] w-max min-w-56 flex-col overflow-y-auto p-1">
         <span className="px-2 pt-1 pb-0.5 text-meta font-medium text-muted-foreground">Show on the bar</span>
         <BarChecks hidden={hidden} order={order} />
       </div>

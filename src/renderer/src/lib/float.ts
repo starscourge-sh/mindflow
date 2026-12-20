@@ -30,8 +30,9 @@ export const LIFT = 'drop-shadow(0 1px 1px color-mix(in oklab, var(--mf-shadow-i
 
 /** A menu line's words, cut where they run long: a note's whole title in a line ("Open …") blew the menu out across the window. */
 export const MENU_LINE = 'max-w-80 min-w-0 truncate'
-/** A line's quiet second line, as macOS Settings draws it: smaller (11px against the name's 13px) and grey, grey still on a lit row. The row puts its drawing on the name's line (main.css, [data-menu-hint]). */
-export const MENU_HINT = 'max-w-64 text-[0.6875rem] leading-[0.9375rem] whitespace-normal text-muted-foreground!'
+/** A line's quiet second line, as macOS Settings draws it: smaller (11px against the name's 13px) and grey, grey still on a lit row. The row puts its drawing on the name's line (main.css, [data-menu-hint]).
+ * Whole on one line, the menu as wide as it needs: wrapped at 16rem it broke mid-phrase (the owner, 20 Dec, "weve talked about this"; the 12 Dec line-break rule). Hints are written short to fit. */
+export const MENU_HINT = 'text-[0.6875rem] leading-[0.9375rem] whitespace-nowrap text-muted-foreground!'
 
 /**
  * A menu line's keys, at its right: the glyphs (⇧⌘M, ⌫) spaced a little apart, as the Mac's menus set them; a key named

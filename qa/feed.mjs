@@ -28,9 +28,9 @@ try {
     const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)
     if (!menu) return null
     const box = menu.getBoundingClientRect()
-    return { groups: menu.querySelectorAll('[data-menu-group]').length, rows: menu.querySelectorAll('[role^="menuitem"]').length, top: Math.round(box.top), bottom: Math.round(box.bottom), tall: innerHeight, scrolls: menu.scrollHeight > menu.clientHeight + 1 }
+    return { groups: menu.querySelectorAll('[data-menu-group]').length, rows: menu.querySelectorAll('[role^="menuitem"]').length, top: Math.round(box.top), bottom: Math.round(box.bottom), tall: innerHeight, broken: [...menu.querySelectorAll('[data-menu-hint]')].filter((one) => one.getClientRects().length > 1 || one.getBoundingClientRect().height > parseFloat(getComputedStyle(one).lineHeight) * 1.5).map((one) => one.textContent), scrolls: menu.scrollHeight > menu.clientHeight + 1 }
   })
-  check('Home\'s newest card: its "…" opens the note\'s grouped menu, whole in the window', !!noteMenu && noteMenu.groups >= 1 && noteMenu.rows <= 12 && noteMenu.top >= 0 && noteMenu.bottom <= noteMenu.tall, JSON.stringify(noteMenu))
+  check('Home\'s newest card: its "…" opens the note\'s grouped menu, whole in the window, every hint under a row on one line (the owner, 20 Dec, "weve talked about this")', !!noteMenu && noteMenu.groups >= 1 && noteMenu.rows <= 12 && noteMenu.top >= 0 && noteMenu.bottom <= noteMenu.tall && noteMenu.broken.length === 0, JSON.stringify(noteMenu))
   await h.screenshot({ path: `${SHOTS}/home-card-menu.png` })
   await h.keyboard.press('Escape')
   await h.waitForTimeout(400)

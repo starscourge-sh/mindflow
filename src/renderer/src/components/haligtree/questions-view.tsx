@@ -501,7 +501,9 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
     read()
     editor.on('update', read)
     return () => void editor.off('update', read)
-  }, [editor, item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    // `restored`: words the book put in whole (a clue added, an answer kept as a note) are shown without an 'update'
+    // from the editor, so the list reads them again then too.
+  }, [editor, item.id, restored]) // eslint-disable-line react-hooks/exhaustive-deps
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
   const { gotIt, letGo, holdAgain } = questionEndings({ ...item, title: asked })
   // Clues kept before a question's clues were its words still show, under the notes it links to.

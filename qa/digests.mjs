@@ -764,6 +764,32 @@ try {
   await shot('home')
   const corner = await h.evaluate(() => ({ ticket: document.querySelectorAll('[data-wrap-open]').length, corner: document.querySelectorAll('[data-wrap-corner]').length }))
   console.log('home digest:', JSON.stringify(corner), 'told:', JSON.stringify(await v('wrap:told').catch(() => null)))
+  // The corner card's “Not now” ✕, shown on hover, reads on the sidebar's frame in every look: its disc and its ✕ apart
+  // in lightness (the owner, 20 Dec, "look at the x": a blank pale disc, its ✕ drawn in the same pale ink).
+  // Home shows the digest in "Start here" and hides the corner's card: the card is read from Writing, as a person
+  // sees it while writing, then back Home for the walk.
+  await h.locator('aside [data-side-row]', { hasText: /^Writing/ }).first().click().catch(() => {}); await wait(1500)
+  const cornerCard = await h.locator('[data-wrap-corner]').count()
+  // A narrow window folds the sidebar to its icons, which carry no corner card.
+  const wideSide = ((await h.locator('aside').first().boundingBox().catch(() => null))?.width ?? 0) > 160
+  if (wideSide) check(`${LOOK}: away from Home, the sidebar shows the digest's corner card`, cornerCard > 0, await h.locator('aside').first().innerText().catch(() => ''))
+  if (cornerCard) {
+    await h.locator('[data-wrap-corner]').first().hover(); await wait(400)
+    const away = await h.evaluate(() => {
+      const button = document.querySelector('[data-wrap-away]')
+      const mark = button?.querySelector('svg')
+      if (!button || !mark) return null
+      const paint = (color) => {
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+        c.fillStyle = '#808080'; c.fillRect(0, 0, 1, 1); c.fillStyle = color; c.fillRect(0, 0, 1, 1)
+        const [r, g, b] = c.getImageData(0, 0, 1, 1).data
+        return Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b)
+      }
+      return { disc: paint(getComputedStyle(button).backgroundColor), ink: paint(getComputedStyle(mark).color) }
+    })
+    check(`${LOOK}: the digest corner's “Not now” ✕ stands out from its disc`, !!away && Math.abs(away.disc - away.ink) >= 70, JSON.stringify(away))
+  }
+  await h.locator('aside [data-side-row]', { hasText: /^Home/ }).first().click().catch(() => {}); await wait(1500)
   for (const period of ONLY) {
     // A person who clicks through the arrival at once: the cover is set down a moment after the page is up, never held
     // back for the whole arrival's length (18 Dec: the week's stamp stood as a bare blue sheet, the year's film unwound

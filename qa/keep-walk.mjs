@@ -1537,18 +1537,17 @@ try {
     }
     await h.locator('[data-page="inbox"] [data-filter-chips] button[aria-pressed]', { hasText: /^Note/ }).first().click().catch(() => {}); await wait(500)
     await keys('g', 'h')
+    // A question is filed in no folder (80c5947ff, the owner, 20 Dec: "treat questions like tasks in that they are not
+    // notes"): its right-click offers no folder to move into.
     const question = await move('questions')
-    check('a question\'s right-click moves it into a folder', question.moved, question.menu)
+    check('a question\'s right-click offers no folder to move it into', !question.moved, question.menu)
     // A click on a folder's row in the sidebar folds it; ⌘-click opens its page (side-folder-section.tsx).
     await h.locator(`aside [data-side-folder="${folder.id}"]`).first().click({ modifiers: ['Meta'], timeout: 8000 }).catch(() => {}); await wait(1500)
     check('⌘-click on the folder in the sidebar opens its page', (await page()) === 'folders', await said())
-    // A folder holds notes, a question among them (a question is a note, kept things, 19 Dec): one list, no tab per
-    // kind. Both moved in are listed there.
+    // The note moved in is listed on the folder's page.
     const inFolder = await rows()
-    for (const [what, id] of [['note', note.id], ['question', question.id]]) check(`Writing › the folder: the ${what} moved in is listed`, inFolder.includes(id), id)
+    check('Writing › the folder: the note moved in is listed', inFolder.includes(note.id), note.id)
     reached.add('writing:folder')
-    // ⌘Z puts the question back where it was.
-    await h.keyboard.press('Meta+z'); await wait(1200)
     // Carried from under its folder in the sidebar onto Writing's top, the note does what the card says, "Move to
     // Writing": a page there. It only left the folder, back to the Inbox and out of the sidebar (the owner, 14 Dec:
     // "moving pages out of a folder and onto the top level is buggy"). Since every page became a note (4435e4ca3, 18 Dec), a

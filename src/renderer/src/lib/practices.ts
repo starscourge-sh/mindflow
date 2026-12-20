@@ -55,8 +55,13 @@ export function offerLead(offer: Pick<Offer, 'at' | 'later'>, now = new Date()):
 }
 /** How long it starts with, as a mark of its own beside the name, never run into it: “5 min”. */
 export const OFFER_LENGTH = `${START_MIN} min`
-/** The whole offer in one line, for a screen reader and the window's notice: “Practice at 21:00: Design patterns, 5 min to start”. */
-export const offerSaid = (offer: Pick<Offer, 'name' | 'at' | 'later'>, now = new Date()): string => `${offerLead(offer, now)}: ${offer.name}, ${OFFER_LENGTH} to start`
+/**
+ * The whole offer in one line, for a screen reader and the window's notice, the task named first: “Design patterns:
+ * practice at 21:00. Start with 5 minutes”. Before, “Practice at 21:00, 1 hour ago: Read twenty pages, 5 min to start”
+ * read as a reminder starting in 5 minutes, and did not say it was a task's (the owner, 20 Dec: "is this a task?").
+ */
+export const offerSaid = (offer: Pick<Offer, 'name' | 'at' | 'later'>, now = new Date()): string =>
+  `${offer.name}: ${offerLead(offer, now).replace(/^./, (one) => one.toLowerCase())}. Start with ${START_MIN} minutes`
 /** Moving it: "You keep skipping 9pm. Mornings at 7 seem to work for you." */
 export const suggestSaid = (suggest: NonNullable<PracticeRow['suggest']>): string =>
   `You keep skipping ${timeSaid(suggest.from, true)}. ${suggest.part} at ${timeSaid(suggest.to, true).replace(/:00$/, '')} seem to work for you.`
