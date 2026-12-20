@@ -266,6 +266,10 @@ Items:
   time each part of laying the sandbox down (notes, decks, PDFs, pictures, their reads) on a quiet Mac, then make the
   first screen come before the slow parts, the rest filling in behind. Note: at that moment the Mac was also running
   the lead's test builds (load 25), which slows everything; measure without them. **queued**
+- **A chart card's chip is cut under its switch** (the owner, 20 Dec, screenshot of Study's "Minutes reviewing each day":
+  the chip "29 of 30 days" cut to "29 of 30 da" under the "7 days / 30 days" switch). A card's header never overlaps:
+  the chip wraps under the number, or the switch moves to its own line, when the card is narrow. Check every MonoCard
+  (mono-card.tsx) at its narrowest with its longest chip. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
