@@ -129,7 +129,12 @@ Items:
   reading (Tasks' row vs the quick box), and tag pickers. Read all of src/ for every job done in two or more places
   (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
   should stay, sorted by how often a person meets it. Read-only beside the hardcoded audit, in
-  docs/product/second-copies-audit.md; nothing changed without the owner's yes. **queued**
+  docs/product/second-copies-audit.md; nothing changed without the owner's yes.
+  The owner's goal for it (20 Dec): "we need to hunt down areas of the app with the same functionality done in custom
+  ways, we want uniformity we want sharing". So the hunt covers behaviour and look alike: the same job (picking,
+  carrying, confirming, searching, naming, sizing, undo) and the same part drawn by hand (rows, chips, menus, empty
+  pages, notices) where ui.tsx or a shared part already has it. Each finding ends in one shared piece and the copies
+  gone, never a third version. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
