@@ -327,6 +327,16 @@ Items:
   note-offers.tsx `data-offer-stop-names` (muted words with a faint underline that darkens on hover, set at the end
   of the offer's line). One shared "stop offering this" link in ui.tsx, the underlined one, used by both and by every
   other offer's stop (sweep for "Stop …" buttons), set on the same line as the offer's keys. **queued**
+- **A picture in a goal's notes ignores "Left" and its menu sits on the line above** (the owner, 20 Dec, two
+  screenshots of "70k/pm salary": a pasted email screenshot sits to the right, then centred, while the align menu shows
+  "Left" chosen; the picture menu floats up over the dashed rule under "Why it matters…"). The goal notes editor
+  (`kind="description"`) likely lacks the note pane's align rules for pictures; check every small editor (goal notes,
+  log docs, card faces) against a note, and keep the menu inside the editor's box. **queued**
+- **Goals: a Table view and colour from the list** (the owner, 20 Dec: "similar to how review has a table view of
+  cards/decks, that is more compact and easier to work with at scale. i want that for the goals page too", then
+  "made to look more premium dia/arc like", and "why do i have to open the goal to see its color setting"). Mockup:
+  claude.ai/artifact/5HCMSwDbHSHhRS76cFsHby. A Cards/Table switch like Review's; rows of goal, day, days left, time
+  gone, last log; the colour dot opens "Its colour" and "On screen" in place. **mockup, waiting on the owner**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
