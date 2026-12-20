@@ -87,6 +87,11 @@ Items:
   person's data. Each row: file:line, the value, what it stands in for, the real source it should come from, and how
   much it matters at scale (a ~1,000-note book, another Mac, another person). Read-only, its list sorted most harmful
   first, in docs/product/hardcoded-audit.md; nothing changed without the owner's yes. **queued**
+- **No tag lit in a task typed in Tasks' list** (the owner, 20 Dec: "why no tag detection?", screenshot): the task row being
+  typed, "Tiny Experiments: How to Live Freely in a Goal-Obsessed World #book", shows #book as plain words, while the
+  quick box lights tags as they are typed. Read how the quick box reads a task line (lib/box-tokens.ts) and have the
+  task row use the same reader, not a second one: #tags, dates, times, priority and >project lit as typed, and kept as
+  a tag on save. Sweep every place a task is typed (“Add a task”, subtasks, Today's three, a task's name on its page). **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
