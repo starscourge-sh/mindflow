@@ -98,6 +98,10 @@ Items:
   book still link when written as the app's own way to name one (@ or [[ ]], whichever the app uses; check), never from
   capital letters. Sweep every other place that guesses a person from words (the quick box, notes, imports, ⌘K) and list
   them for the owner before cutting those. **queued: cut, owner said so**
+  Why it guessed by capitals (the owner: "why wasnt it using apple intelligence?"): the app already has Apple's own name
+  reader, native/understand.swift's "read" (NLTagger .nameType: person, place, organisation, on the Mac, offline), used
+  elsewhere through src/main/understand.ts; task-people.ts never called it and kept a hand-written rule beside it. The
+  sweep above names every second reader like it; any name reading the owner keeps goes through understand's one.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
