@@ -55,6 +55,11 @@ Items:
   2. A picture carried out of Files (its own drag picture, bottom right) was refused with "That capture was already dealt
      with. Put it back in the Inbox first": old words ("dealt with", "capture"), and a picture is not an Inbox item. Belongs
      to the one carry rule above (Files is one more page that starts a carry). **queued**
+  3. (four more screenshots) Carrying a picture: what is in the hand is the title of the note it sits in ("In any value in
+     coupling the dictionary search wit…"), not the picture; over the window's sides, two big dashed boxes "Open on the
+     left / right" (boxes, against the thin-line rule); over Writing, "Already in no folder" with Writing's line lit; and
+     the refusal notice "That capture was already dealt with…" stays up through the whole carry. A picture carried is a
+     picture: it shows itself, and each place says what it would do with a picture (put it in a note, open it beside). **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
