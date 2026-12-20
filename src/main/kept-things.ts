@@ -191,7 +191,7 @@ export const WITH_NOTE = '{"with":"note"}'
  */
 export function keptThingsStart(db: DatabaseSync, options: Parameters<typeof keptThings>[1]): KeptThingsResult {
   const told = keptThings(db, options)
-  liftedQuotes(db)
+  liftedKinds(db)
   keptTriggers(db)
   return told
 }
@@ -200,11 +200,35 @@ export function keptThingsStart(db: DatabaseSync, options: Parameters<typeof kep
  * A quote lifted out of a note, a PDF or a web page is a quote, kept in Passages (kind is the only difference, kept
  * things): the move of 19 Dec made each a 'passage' saying it was a quote (`kind_was`), so Quotes, the Feed's voices and
  * a quote's source line never saw it. Each such note is made a true quote, its words, who said it, links, marks and
- * Remember as they were (the owner, 20 Dec: "yes"). Run at every start; a book with none left changes nothing.
- * Gives back how many it made quotes.
+ * Remember as they were (the owner, 20 Dec: "yes"); a lifted term likewise a term. Run at every start; a book with
+ * none left changes nothing. Gives back how many it changed.
  */
-export function liftedQuotes(db: DatabaseSync): number {
-  return Number(db.prepare("update captures set kind = 'quote', kind_was = null where kind = 'passage' and kind_was = 'quote'").run().changes)
+export function liftedKinds(db: DatabaseSync): number {
+  const quotes = Number(db.prepare("update captures set kind = 'quote', kind_was = null where kind = 'passage' and kind_was = 'quote'").run().changes)
+  // Terms the same (the owner, 20 Dec: "yes"): each a term again, its meaning in its "Meaning or answer" and, marked, its
+  // card, as the move makes every term.
+  const terms = (db.prepare("select id from captures where kind = 'passage' and kind_was = 'word'").all() as { id: string }[]).map((one) => one.id)
+  for (const id of terms) {
+    db.prepare("update captures set kind = 'word', kind_was = null where id = ?").run(id)
+    meaningOut(db, id)
+    termCard(db, id)
+  }
+  return quotes + terms.length
+}
+
+/**
+ * A term's meaning out of its words into its "Meaning or answer" (`definition`), as a term caught with its meaning under
+ * it is kept (captures.ts `insert`, `termOut`), when it has none there yet. Says whether it moved one.
+ */
+function meaningOut(db: DatabaseSync, id: string): boolean {
+  const row = db.prepare("select body, fields from captures where id = ? and kind = 'word'").get(id) as { body: string | null; fields: string | null } | undefined
+  if (!row) return false
+  const fields = (parse(row.fields) ?? {}) as Record<string, unknown>
+  if (String(fields.definition ?? '').trim()) return false
+  const { body, meaning } = termOut(parse(row.body))
+  if (!meaning) return false
+  db.prepare('update captures set body = ?, fields = ? where id = ?').run(JSON.stringify(body), JSON.stringify({ ...fields, definition: meaning }), id)
+  return true
 }
 
 /**
@@ -446,8 +470,8 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         moved.set(gem.id, id)
         merged++
       } else {
-        // Lifted words are a passage, saying what they were; a lifted quote stays a quote (rememberedNote, captures.ts).
-        const lifted = passage && gem.kind !== 'quote'
+        // Lifted words are a passage, saying what they were; a lifted quote or term stays one (rememberedNote, captures.ts).
+        const lifted = passage && gem.kind !== 'quote' && gem.kind !== 'word'
         const kind = isQuestion ? 'question' : lifted ? 'passage' : gem.kind
         // A question is held in Questions, its own section, never in the Inbox or a folder (questions-apart.ts).
         const status = binned ? 'discarded' : isQuestion ? 'asked' : gem.unsorted ? 'open' : 'filed'
@@ -554,16 +578,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
     // its words the term. A term that was always a note is left as it was: its property was already where its meaning is.
     let meanings = 0
     const termNotes = [...new Set(gems.filter((gem) => gem.tier !== 'question' && gem.kind === 'word').map((gem) => moved.get(gem.id)).filter((id): id is string => !!id))]
-    for (const row of termNotes.map((id) => db.prepare("select id, body, fields from captures where id = ? and kind = 'word'").get(id) as { id: string; body: string | null; fields: string | null } | undefined)) {
-      if (!row) continue
-      const fields = (parse(row.fields) ?? {}) as Record<string, unknown>
-      if (String(fields.definition ?? '').trim()) continue
-      // As a term caught with its meaning under it is kept (captures.ts `insert`): one reading of it.
-      const { body, meaning } = termOut(parse(row.body))
-      if (!meaning) continue
-      db.prepare('update captures set body = ?, fields = ? where id = ?').run(JSON.stringify(body), JSON.stringify({ ...fields, definition: meaning }), row.id)
-      meanings++
-    }
+    for (const id of termNotes) if (meaningOut(db, id)) meanings++
 
     // A note's one "last seen" is `surfaced_at` (the Feed's and the hints'): a gem's last visit carried over is folded in.
     db.prepare("update captures set surfaced_at = last_visited_at where last_visited_at > coalesce(surfaced_at, '')").run()

@@ -292,7 +292,7 @@ test('a brand-new book opens, and a note’s cards then go to the Bin with it', 
   }
 })
 
-test('a book moved before lifted quotes stayed quotes opens with each one a quote in Passages, once', () => {
+test('a book moved before lifted quotes and terms stayed so opens with each a quote or a term in Passages, once', () => {
   // A reader whose book was moved on 19 Dec: a line from a PDF, kept to remember, stored as a passage that was a quote.
   const db = book()
   for (const { name } of db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all() as { name: string }[]) db.exec(`delete from ${name}`)
@@ -302,6 +302,8 @@ test('a book moved before lifted quotes stayed quotes opens with each one a quot
     insert into captures (id, number, kind, kind_was, status, body, captured_at, attribution, medium, origin_id, passage, folder_id, remembered_at, mode)
       values ('q', 1, 'passage', 'quote', 'filed', '${doc('Call me Ishmael.')}', '${OLD}', 'Melville', 'Moby-Dick', 'c-book', 'p. 1', 'passages', '${OLD}', 'encounter');
     insert into captures (id, number, kind, kind_was, status, body, captured_at, origin_id, folder_id) values ('p', 2, 'passage', 'note', 'filed', '${doc('A line of mine.')}', '${OLD}', 'c-mine', 'passages');
+    insert into captures (id, number, kind, kind_was, status, body, captured_at, origin_id, passage, folder_id, remembered_at, mode)
+      values ('t', 3, 'passage', 'word', 'filed', '${doc('Petrichor', 'The smell of rain on dry earth.')}', '${OLD}', 'c-mine', 'Petrichor', 'passages', '${OLD}', 'encounter');
     insert into pdf_highlights (id, src, page, quote, start, end, gem_id, created_at) values ('h', 'book.pdf', 1, 'Call me Ishmael.', 0, 16, 'q', '${OLD}')`)
   try {
     keptThingsStart(db, { backupDir: null, versionTriggers })
@@ -310,9 +312,16 @@ test('a book moved before lifted quotes stayed quotes opens with each one a quot
       ['quote', null, 'Melville', 'Moby-Dick', 'c-book', 'passages', OLD, 'Call me Ishmael.'])
     assert.equal(one<{ gem_id: string }>(db, "select gem_id from pdf_highlights where id = 'h'").gem_id, 'q', 'its mark on the PDF still opens it')
     assert.deepEqual([...Object.values(one<Record<string, string>>(db, "select kind, kind_was from captures where id = 'p'"))], ['passage', 'note'], 'a line that was no quote stays a passage')
+    // The term: a term again, in Passages, its meaning in its "Meaning or answer", and, remembered, asked as a card.
+    const term = one<Record<string, string | null>>(db, "select * from captures where id = 't'")
+    assert.deepEqual([term.kind, term.kind_was, term.folder_id, term.origin_id, term.remembered_at, plainOf(term.body), JSON.parse(term.fields ?? '{}').definition],
+      ['word', null, 'passages', 'c-mine', OLD, 'Petrichor', 'The smell of rain on dry earth.'])
+    assert.equal(n(db, "select count(*) as n from nuggets where tier = 'card' and capture_id = 't'"), 1, 'its card is made')
     const before = all(db, 'select * from captures order by id')
+    const cardsBefore = all(db, 'select * from nuggets order by id')
     keptThingsStart(db, { backupDir: null, versionTriggers })
     assert.deepEqual(all(db, 'select * from captures order by id'), before, 'opened again, nothing changes')
+    assert.deepEqual(all(db, 'select * from nuggets order by id'), cardsBefore, 'nor its cards')
   } finally {
     db.close()
   }
