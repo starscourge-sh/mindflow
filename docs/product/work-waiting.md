@@ -284,6 +284,11 @@ Items:
   Goals inside Tasks keeps Tasks' one row and its own views become chips or a filter in it, never a second bar; and a
   scrolled tab row never cuts a tab's word. Also in the shot: each goal card's progress line is a near-empty hairline
   with a small sparkle at its start, which reads as broken at 0%. **queued**
+- **"New goal" at the foot of the list when a goal is open** (the owner, 20 Dec: "i think at this view, we need to move
+  'new goal' to here … at the bottom", screenshots: a goal open beside the Goals list, the floating pill at the window's
+  bottom right says "New note", and the list's foot under the tip is empty). With a goal open beside the list, the
+  make-new button sits at the foot of the list column and says "New goal"; the window's corner pill never offers a note
+  on a page of goals. Check the same for every list shown beside an open page (Tasks, People, Projects). **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
