@@ -4,12 +4,12 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
  * wears (the Bin, Review › All cards in List and Table). One line a row, 40px
  * tall, 8px in from the list's edge; a quiet first column (what kind it is),
  * the name in ink, then the quiet columns, the last one flush right. Pointed
- * at, a row lights faintly; the keyboard's row a little more; picked rows wear
+ * at, a row lights faintly, square, as a hairline row is (the owner, 20 Dec: table rows "no border radius"); the keyboard's row a little more; picked rows wear
  * the picked tint every list uses. A table that names its columns heads them
  * in the same columns, in the first column's quiet type.
  */
 export const TABLE_ROWS = 'divide-y divide-border/60'
-export const TABLE_ROW = 'flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-2 outline-none transition-colors duration-100 [&:not([data-picked]):hover]:bg-accent/40 [&:not([data-picked]):focus-visible]:bg-accent/40'
+export const TABLE_ROW = 'flex min-h-10 cursor-pointer items-center gap-3 px-2 py-2 outline-none transition-colors duration-100 [&:not([data-picked]):hover]:bg-accent/40 [&:not([data-picked]):focus-visible]:bg-accent/40'
 /** The keyboard's row. */
 export const TABLE_CURSOR = 'bg-accent/40'
 /**

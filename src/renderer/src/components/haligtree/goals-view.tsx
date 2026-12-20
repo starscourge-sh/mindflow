@@ -29,7 +29,7 @@ import { ShowMore, useShowMore } from './show-more'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { Chips } from './display'
+import { Chips, Display, useView, type Density } from './display'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import type { Bundle } from './kept-groups'
 import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
@@ -37,7 +37,9 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { TABLE_CURSOR, TABLE_ROW, TableHead } from './table-look'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
 import { privateMany, useOwnOrder } from '@/lib/notes'
@@ -534,6 +536,127 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
 }
 
 /**
+ * Goals' Table, Review's table (table-look.tsx) for goals: one hairline row a goal, a column for each fact, so a long
+ * list reads down at a glance (the owner, 20 Dec, from its mockup). Its columns, the head over each part in the rows'
+ * own boxes; narrower, the day and then the time gone step aside so the name keeps its room.
+ */
+// The goal's name keeps the room: its Day steps aside until the table is wide enough for both, since Days left already
+// says how near it is (20 Dec: at 50rem the names read "Finish Dune before f…" beside a full date).
+const GOAL_COLUMNS = {
+  name: 'min-w-0 flex-1',
+  day: 'hidden w-28 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground @[56rem]/goals:block',
+  left: 'w-16 shrink-0 text-right',
+  gone: 'hidden w-28 shrink-0 items-center gap-2.5 @[38rem]/goals:flex',
+  last: 'w-52 shrink-0'
+}
+/** "Fri 1 Jan", its year said only when it is not this one: "Fri 23 Jul 2027". */
+const dayShort = (day: string, today: string): string => noon(day).format(day.slice(0, 4) === today.slice(0, 4) ? 'ddd D MMM' : 'ddd D MMM YYYY')
+/** "Yesterday · 3 logs", "No log yet". */
+const lastSaid = (item: Item): string => {
+  if (!item.lastLog) return 'No log yet'
+  const when = ago(item.lastLog)
+  return [when[0].toUpperCase() + when.slice(1), logsSaid(item.clues)].filter(Boolean).join(' · ')
+}
+
+function GoalTable({ needs, rest, today, beacon, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; /** Settings' On screen, for goals with none of their own. */ beacon?: Beacon; open?: string; cursor?: string; chosen: string[]
+  onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => MenuItem[] }): React.JSX.Element {
+  const head = (
+    <TableHead columns={[{ label: 'Goal', className: GOAL_COLUMNS.name }, { label: 'Day', className: GOAL_COLUMNS.day }, { label: 'Days left', className: `${GOAL_COLUMNS.left} text-xs` },
+      { label: 'Time gone', className: GOAL_COLUMNS.gone }, { label: 'Last log', className: GOAL_COLUMNS.last }]} />
+  )
+  const part = (list: Item[]): React.JSX.Element => (
+    <div role="list" className="flex flex-col">
+      {list.map((one, at) => <GoalRow key={one.id} item={one} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
+        run={runAt(list, at, (each) => chosen.includes(each.id))} beacon={beacon} onRow={onRow} onLog={onLog} menu={menuFor(one)} />)}
+    </div>
+  )
+  // Only Goals has a part that needs you now; searched, or under another tab, the table is one part with no heads.
+  if (!needs.length) return <div data-goals-table className="@container/goals list-edge mt-3 mb-2">{head}{part(rest)}</div>
+  const late = needs.some((one) => daysLeft(one.goalAt!, today) < 0)
+  return (
+    <div data-goals-table className="@container/goals list-edge mt-3 mb-2 flex flex-col gap-8">
+      <section data-need-you aria-label="Needs you now" className="flex flex-col gap-3">
+        <SectionHead chip="Needs you now" n={1} size="sm" className="px-2"
+          title={needs.length > 1 ? 'The nearest day, and the one left quiet longest' : late ? 'One goal is past its day' : 'The goal with the nearest day'} />
+        <div>{head}{part(needs)}</div>
+      </section>
+      {rest.length > 0 && (
+        <section data-goals-rest aria-label="Your other goals" className="flex flex-col gap-3">
+          <SectionHead chip="Your other goals" n={2} size="sm" className="px-2" title={`${num(rest.length)} more, nearest day first`} />
+          <div>{head}{part(rest)}</div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** One goal in Goals' Table: its colour (pressed, its colour and whether it stays on screen, in place), name, day, days left, time gone and last log. */
+function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog, menu }: { item: Item; today: string; open: boolean; cursor: boolean; picked: boolean; run?: string; beacon?: Beacon
+  onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
+  const [colours, setColours] = useState(false)
+  const dated = !!item.goalAt
+  const live = !item.closedAt
+  const left = dated ? daysLeft(item.goalAt!, today) : null
+  const way = dated ? wayThrough(item.goalFrom ?? dayKey(item.createdAt), item.goalAt!) : 0
+  const ink = goalInk(item)
+  // Its days left as a quiet figure; only a goal coming due speaks up (red in its last week, the accent in its last
+  // month), never a column of loud numbers (the owner: "too loud?").
+  const leftWords = !live ? (onIce(item) ? 'On ice' : HOW[item.closedHow ?? ''] ?? 'Ended') : left === null ? '' : left === 0 ? 'Today' : left < 0 ? `−${num(-left)}` : num(left)
+  // Nothing in its popover reaches the row: a swatch picked is not the row pressed, nor a right-click its menu.
+  const held = { onClick: (event: React.MouseEvent) => event.stopPropagation(), onContextMenu: (event: React.MouseEvent) => event.stopPropagation(), onKeyDown: (event: React.KeyboardEvent) => event.stopPropagation() }
+  return (
+    <RowMenu items={menu}>
+      <div role="listitem" tabIndex={0} data-goal-row={item.id} data-id={item.id} data-open={open ? '' : undefined} data-picked={picked || undefined} data-run={run} data-cursor={cursor || undefined}
+        onClick={(event) => onRow(event, item.id)}
+        className={`group/goalrow ${TABLE_ROW} min-h-11 border-b border-border/60 ${picked ? PICKED : open ? '' : cursor ? TABLE_CURSOR : ''}`}
+        style={open && !picked ? { background: `color-mix(in oklab, ${ACCENT} 9%, transparent)` } : undefined}>
+        <span className={`${GOAL_COLUMNS.name} flex items-center gap-3`}>
+          <Popover open={colours} onOpenChange={setColours}>
+            <Tip label="Its colour">
+              <PopoverTrigger asChild>
+                <button type="button" data-goal-dot={item.goalColor ?? GOAL_COLORS[0]} aria-label="Its colour" aria-expanded={colours} onClick={(event) => event.stopPropagation()}
+                  className="size-3 shrink-0 cursor-pointer rounded-full outline-none transition-transform duration-150 hover:scale-125 focus-visible:scale-125 active:scale-95"
+                  style={{ background: ink, boxShadow: `0 0 0 ${colours ? 4 : 3}px color-mix(in oklab, ${ink} ${colours ? 40 : 18}%, transparent)` }} />
+              </PopoverTrigger>
+            </Tip>
+            <PopoverContent align="start" data-goal-colours className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} {...held}
+              onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+              <Island compact title="Its colour"><GoalColor item={item} named={false} /></Island>
+              {/* On screen is a countdown kept in sight: a someday goal, or one ended, has none to keep (as on its page). */}
+              {live && dated && <Island compact title="On screen"><BeaconPick item={item} fallback={beacon} /></Island>}
+            </PopoverContent>
+          </Popover>
+          <span data-goal-name className={`private-text min-w-0 truncate text-body font-medium ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
+          {live && left !== null && left < 0 && (
+            <span data-goal-past className="shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium tracking-[0.08em] whitespace-nowrap uppercase"
+              style={{ color: 'var(--tt-color-text-red)', background: 'color-mix(in oklab, var(--tt-color-text-red) 10%, transparent)' }}>{leftSaid(left)}</span>
+          )}
+        </span>
+        <span data-goal-day className={GOAL_COLUMNS.day}>{dated ? dayShort(item.goalAt!, today) : 'Someday'}</span>
+        <span data-goal-left {...loud(live && left !== null ? leftLoud(left) : undefined,
+          `${GOAL_COLUMNS.left} text-[0.8125rem] tabular-nums whitespace-nowrap ${live ? 'text-(--mf-muted-strong)' : 'text-xs text-muted-foreground'}`)}>{leftWords}</span>
+        <span data-goal-gone className={GOAL_COLUMNS.gone}>
+          {live && dated && <>
+            <ProgressBar value={way} label={`${percent(way)} of the time gone`} square thick={3} ink={ink} fill={ink} className="min-w-0 flex-1" />
+            <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{percent(way)}</span>
+          </>}
+        </span>
+        <span className={`${GOAL_COLUMNS.last} flex items-center justify-between gap-2`}>
+          <span data-goal-last className={`min-w-0 truncate text-xs whitespace-nowrap ${item.lastLog ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'}`}>{lastSaid(item)}</span>
+          {/* Its room kept while hidden, so nothing moves as the pointer comes onto the row. */}
+          {live && (
+            <button type="button" data-goal-row-log {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
+              className="h-6 shrink-0 cursor-pointer rounded-full border border-border px-2.5 text-xs whitespace-nowrap text-foreground opacity-0 transition-opacity duration-150 group-hover/goalrow:opacity-100 focus-visible:opacity-100 hover:bg-accent">
+              <span className="flex items-center gap-1"><Plus className="size-3" />Log</span>
+            </button>
+          )}
+        </span>
+      </div>
+    </RowMenu>
+  )
+}
+
+/**
  * What a goal's card says, one set of parts for the Goals page's “Needs you now” and the goal's card on the desktop
  * (goal-beacon.tsx), so the two are one object with one look: its flag and name, the days left large, the fine bar of
  * its time with its day and last log, and “Log progress” beside the share of time gone. `corner`: what stands at the
@@ -707,6 +830,12 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   const items = listOf(show).filter((one) => !typed.trim() || one.title.toLowerCase().includes(typed.trim().toLowerCase()))
   // Under Goals, unsearched: the one or two that need you now stand as cards over the list, and the list is the rest.
   const needs = show === 'open' && !typed.trim() ? needingYou(items, today) : []
+  // Cards (the cards over the list, as ever) or Table (one hairline row a goal, its day, days left, time gone and last
+  // log in columns), chosen in Display as Review's cards are and kept the same way (the owner, 20 Dec: "similar to how
+  // review has a table view of cards/decks ... i want that for the goals page too").
+  const [view, setView] = useView('goals', { sort: 'day', group: 'none' })
+  const density: Density = view.density === 'compact' ? 'compact' : 'list'
+  const table = density === 'compact'
   const listed = needs.length ? items.filter((one) => !needs.includes(one)) : items
   // Goals grouped by area of life ("Health", "Travel"), the way Writing groups its pages, with the same groups code
   // (items-view's useFolding): ⌘G, ⇧⌘G, drag in and out, a name, a fold and tree lines. A group spans the kinds and
@@ -714,7 +843,8 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   // own order (a drag only joins or leaves a group).
   const own = useOwnOrder('goal')
   // Home's choice of goals, for each row's “Show on Home”.
-  useHomeGoals(useLive(haligtree.settings, null as Settings | null))
+  const settings = useLive(haligtree.settings, null as Settings | null)
+  useHomeGoals(settings)
   const letGo = useRef<() => void>(() => undefined)
   // The part of the list a goal stands in, as Tasks has parts (carry.tsx's useTargets). Under Goals, its day, the far
   // ones together under their heading: goals of one part take your own order, and the day still decides the part. The
@@ -763,6 +893,8 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   const rows = folding.rows ?? listed
   // The goals in the order they show, the cards first: what the open goal's arrows step through.
   const stepped = [...needs, ...rows]
+  // What ↑ ↓ ↵ walk: the list's rows, or in Table every row, the part that needs you now first, as the table draws them.
+  const walked = table ? stepped : rows
   // Only the last pick lands: a late answer for the goal before is dropped.
   const asked = useLastAsked()
   const pick = (id: string): void => {
@@ -793,11 +925,11 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     const off = window.api.captures.onChange(() => open && void haligtree.item(open.id).then((found) => void (gone || setOpen(rowOnly(found)))))
     return () => void ((gone = true), off())
   }, [open?.id])
-  const [cursor, setCursor] = useListKeys(rows.length, { onOpen: (index) => pick(rows[index].id), opened: rows.findIndex((one) => one.id === (coming ?? open?.id)), onExtend: (from, to) => several.picking.extend(rows[from]?.id, rows[to].id) })
+  const [cursor, setCursor] = useListKeys(walked.length, { onOpen: (index) => pick(walked[index].id), opened: walked.findIndex((one) => one.id === (coming ?? open?.id)), onExtend: (from, to) => several.picking.extend(walked[from]?.id, walked[to].id) })
   const go = (type: string, id: string): void => (type === 'goal' ? pick(id) : onOpen?.(type, id))
   // x, ⇧-click and ⌘A pick several, for the queue or the archive together.
   const here = useHere()
-  const several = usePickNotes(rows.map((one) => one.id), cursor, { here, noun: ['goal', 'goals'], tier: 'goal', titleOf: (id) => items.find((one) => one.id === id)?.title,
+  const several = usePickNotes(walked.map((one) => one.id), cursor, { here, noun: ['goal', 'goals'], tier: 'goal', titleOf: (id) => items.find((one) => one.id === id)?.title,
     put: show === 'open' || show === 'someday' ? { label: 'Put on ice', hint: 'Paused: their countdowns stop', run: iceAll } : show === 'iced' ? { label: 'Take off ice', hint: 'Open again, each day moved out by the days it waited', run: thawAll } : undefined })
   // Sent here for one goal: the goal is drawn first and the list beside it
   // the frame after, whole (Page's `apart`), so its words never wait behind the list.
@@ -832,12 +964,30 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     wantGoalLog(id)
   }
   const entryOf = (one: Item): Entry => goalEntry(one, today, menuFor(one), logOn)
+  // In Table, L logs progress on the keyboard's row, as its row's “+ Log” does.
+  const logKey = useRef<() => boolean>(() => false)
+  logKey.current = () => {
+    const one = table ? walked[cursor] : undefined
+    if (!one || one.closedAt) return false
+    chime('open')
+    logOn(one.id)
+    return true
+  }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.code !== 'KeyL' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.defaultPrevented || !here() || typing()) return
+      if ((event.target as Element | null)?.closest?.('[data-slot="popover-content"], [role="menu"], [role="dialog"]')) return
+      if (logKey.current()) event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const entries = !listShown ? [] : islanded([{ entries: listed.map(entryOf) }])[0].entries
   const islandFolds = <T extends { bundles: Bundle[] }>(folds: T): T => ({ ...folds, bundles: islanded(folds.bundles) })
   // ⌘G groups the picked goals (or the one under the cursor), ⇧⌘G lets their group go; ⌘K's "Group" too.
   const keyed = useRef<(ungroup: boolean) => void>(() => undefined)
   keyed.current = (ungroup) => {
-    const these = several.chosen.length ? several.chosen : rows[cursor] ? [rows[cursor].id] : []
+    const these = several.chosen.length ? several.chosen : walked[cursor] ? [walked[cursor].id] : []
     return ungroup ? folding.ungroup(these) : folding.groupNew(these)
   }
   useEffect(() => {
@@ -866,6 +1016,8 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {/* Always here, whichever chip is on: nothing in the bar comes or goes as you switch. */}
+            {!unloaded(all) && all.length > 0 && <Display view={view} onChange={setView} facets={[]} sorts={[]} count={items.length}
+              density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'compact']} names={{ list: 'Cards', compact: 'Table' }} />}
             <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>
             <MenuRows>
               <FoldItem icon={Plus} label="New goal" onSelect={() => void startGoal(go)} />
@@ -875,7 +1027,10 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
       >
         {/* In Tasks, Tasks' row floats at the foot, the same on every Tasks tab; Goals' lists are at the line's left (lead). */}
         {inTasks ? <TasksTabs mode="taskgoals" onOpen={onOpen} /> : !several.bar && <div data-list-tabs className="contents"><FloatingSwitch>{goalTabs}</FloatingSwitch></div>}
-        {!listShown ? null : items.length ? (
+        {!listShown ? null : items.length && table ? (
+          <GoalTable needs={needs} rest={rows} today={today} beacon={settings?.goalBeacon} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
+            onRow={(event, id) => several.picking.click(event, id) || (chime('open'), pick(id))} onLog={logOn} menuFor={menuFor} />
+        ) : items.length ? (
           <div data-goals-column>
           {needs.length > 0 && (
             <section data-need-you aria-label="Needs you now" className="@container/needs list-edge mt-3 mb-1">
@@ -980,15 +1135,6 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   const [restored, setRestored] = useState<{ body: unknown; rev: number } | null>(null)
   const reread = (id: string): void => void readAgain(haligtree.item(id), (fresh) => setRestored((was) => ({ body: fresh ? fresh.body : (was ? was.body : item.body), rev: (was?.rev ?? 0) + 1 })))
   const words = useSameWords('nuggets', item.id, restored ? restored.body : item.body, (id, typed, wordsBase) => haligtree.saveItem(id, { words: typed, wordsBase }), reread)
-  const beacon: Beacon = item.beacon ?? settings?.goalBeacon ?? 'off'
-  const setBeacon = (mode: Beacon): void => {
-    if (mode === beacon) return
-    const was = item.beacon
-    chime(mode === 'off' ? 'unstick' : 'stick')
-    void haligtree.setBeacon(item.id, mode).then(() =>
-      toast(mode === 'always' ? 'On screen, on every Space' : mode === 'sometimes' ? 'On screen now and then: it comes out a few times a day' : 'Off screen: the menu bar and Home still show it',
-        () => void haligtree.setBeacon(item.id, was)))
-  }
   const setDay = (day: string | null): void => giveDay(item, day, from)
   const moveDates = (dates: { target?: string; from?: string }): void => {
     const was = { target, from }
@@ -1128,14 +1274,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
         {/* On screen is a countdown kept in sight: a someday goal has none to keep. */}
         {!item.closedAt && !dateless && (
           <Island compact title="On screen">
-            <div className="flex flex-col gap-1.5 px-2 py-1.5">
-              <span className="text-control">Keep this goal on screen</span>
-              <Chips options={[{ id: 'always', label: 'Always' }, { id: 'sometimes', label: 'Now and then' }, { id: 'off', label: 'Off' }]}
-                on={(id) => id === beacon} pick={(id) => setBeacon(id as Beacon)} />
-              <span className="text-meta leading-snug text-muted-foreground">
-                {beacon === 'always' ? 'On every Space, whenever sticky notes are out.' : beacon === 'sometimes' ? 'Out a few times a day, then tucked away. In the last week it stays.' : 'The menu bar and Home still show it.'}
-              </span>
-            </div>
+            <BeaconPick item={item} fallback={settings?.goalBeacon} />
             <Prop icon={ICON(ACT.home(onHome(item)))} active={onHome(item)} onClick={() => setOnHome(item, !onHome(item))} tip={onHome(item) ? 'Shown at the top of Home' : 'Home then shows only the goals you choose, in the order you chose them'}>
               <span data-goal-home={onHome(item) ? 'on' : 'off'}>{ACT.home(onHome(item))}</span>
             </Prop>
@@ -1181,8 +1320,34 @@ function CrossedOff({ id, day }: { id: string; day: string }): React.JSX.Element
   )
 }
 
-/** A goal's colour, picked from its swatches: what its items wear where goals are shown together. Undoable. */
-function GoalColor({ item }: { item: ItemFull }): React.JSX.Element {
+/**
+ * Whether a goal is kept on screen (its beacon): always, now and then, or off, with what that means under it. One
+ * control on the goal's page and in its row's popover in Goals' table, so the two are one setting said one way.
+ */
+function BeaconPick({ item, fallback }: { item: Pick<Item, 'id' | 'beacon'>; /** Settings' choice for goals that have none of their own. */ fallback?: Beacon }): React.JSX.Element {
+  const beacon: Beacon = item.beacon ?? fallback ?? 'off'
+  const setBeacon = (mode: Beacon): void => {
+    if (mode === beacon) return
+    const was = item.beacon
+    chime(mode === 'off' ? 'unstick' : 'stick')
+    void haligtree.setBeacon(item.id, mode).then(() =>
+      toast(mode === 'always' ? 'On screen, on every Space' : mode === 'sometimes' ? 'On screen now and then: it comes out a few times a day' : 'Off screen: the menu bar and Home still show it',
+        () => void haligtree.setBeacon(item.id, was)))
+  }
+  return (
+    <div data-goal-beacon className="flex flex-col gap-1.5 px-2 py-1.5">
+      <span className="text-control">Keep this goal on screen</span>
+      <Chips options={[{ id: 'always', label: 'Always' }, { id: 'sometimes', label: 'Now and then' }, { id: 'off', label: 'Off' }]}
+        on={(id) => id === beacon} pick={(id) => setBeacon(id as Beacon)} />
+      <span className="text-meta leading-snug text-muted-foreground">
+        {beacon === 'always' ? 'On every Space, whenever sticky notes are out.' : beacon === 'sometimes' ? 'Out a few times a day, then tucked away. In the last week it stays.' : 'The menu bar and Home still show it.'}
+      </span>
+    </div>
+  )
+}
+
+/** A goal's colour, picked from its swatches: what its items wear where goals are shown together. Undoable. `named`: its own "Its colour" line, left off where its island already says so. */
+function GoalColor({ item, named = true }: { item: Pick<Item, 'id' | 'goalColor'>; named?: boolean }): React.JSX.Element {
   const now = item.goalColor ?? GOAL_COLORS[0]
   const pick = (color: string): void => {
     if (color === now) return
@@ -1191,7 +1356,7 @@ function GoalColor({ item }: { item: ItemFull }): React.JSX.Element {
   }
   return (
     <div data-goal-color className="flex flex-col gap-1.5 px-2 py-1.5">
-      <span className="text-control">Its colour</span>
+      {named && <span className="text-control">Its colour</span>}
       <span className="flex flex-wrap items-center gap-0.5">
         {GOAL_COLORS.map((one) => (
           <Tip key={one} label={one[0].toUpperCase() + one.slice(1)}>

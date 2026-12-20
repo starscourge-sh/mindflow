@@ -337,6 +337,56 @@ if (goal) {
     !!src && copied === src && !refused, JSON.stringify({ src, copied, refused, clip: await h.evaluate(() => window.__copied) }))
 } else check('a goal to log on', false)
 
+// Goals as a Table, as Review's cards are (the owner, 20 Dec): an everyday user switches the view in Display, reads both
+// parts, changes a goal's colour from its row's dot without opening it, then a power user walks the rows on keys.
+// Goals from the sidebar, as a person goes there from Home: its list (the goal logged on above was opened on a page of its own).
+await c.go('home')
+await wait(1000)
+await h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Goals/ }).first().click()
+await wait(1500)
+// With a goal open beside the list (as the owner keeps it) the line is narrow and Display sits behind ⋯ as "Display…".
+for (let i = 0; i < 40 && !(await h.locator('[data-display]:visible, [data-fit-more]:visible').count()); i++) await wait(250)
+if (await h.locator('[data-display]:visible').count()) await h.locator('[data-display]:visible').first().click()
+else {
+  await h.locator('[data-fit-more]:visible').first().click()
+  await wait(300)
+  await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
+}
+await wait(400)
+await h.locator('[data-slot="popover-content"] button', { hasText: 'Table' }).first().click()
+await wait(300)
+await h.keyboard.press('Escape')
+await wait(500)
+const needRows = await h.locator('[data-goals-table] [data-need-you] [data-goal-row]').count()
+const restRows = await h.locator('[data-goals-table] [data-goals-rest] [data-goal-row]').count()
+check('Goals switched to Table shows both parts as rows', needRows > 0 && restRows > 0, JSON.stringify({ needRows, restRows }))
+const row = h.locator('[data-goals-rest] [data-goal-row]').first()
+const rowId = await row.getAttribute('data-goal-row')
+const openBefore = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
+await row.locator('[data-goal-dot]').click()
+await wait(500)
+const swatch = h.locator('[data-goal-colours] [data-goal-swatch]:not([aria-pressed="true"])').first()
+const colour = await swatch.getAttribute('data-goal-swatch').catch(() => null)
+const beaconShown = await h.locator('[data-goal-colours] [data-goal-beacon]').count()
+await shot('goals-table-colours')
+await swatch.click().catch(() => {})
+await wait(1000)
+const coloured = (await v('item', rowId))?.goalColor
+const openAfter = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
+check('a row’s dot changes its colour in place, with On screen beside it, the goal left unopened',
+  !!colour && coloured === colour && beaconShown === 1 && openAfter === openBefore, JSON.stringify({ colour, coloured, beaconShown, openBefore, openAfter }))
+await h.keyboard.press('Escape')
+await wait(400)
+await shot('goals-table')
+const ids = await h.locator('[data-goals-table] [data-goal-row]').evaluateAll((rows) => rows.map((one) => one.getAttribute('data-goal-row')))
+const from = ids.indexOf(await h.locator('[data-goal-row][data-cursor]').getAttribute('data-goal-row').catch(() => null))
+await h.keyboard.press('ArrowDown')
+await wait(300)
+await h.keyboard.press('Enter')
+await wait(1200)
+const opened = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
+check('↓ then ↵ opens the next goal in the table', !!opened && opened === ids[Math.min(from + 1, ids.length - 1)], JSON.stringify({ from, opened, next: ids[from + 1] }))
+
 check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 console.log(`\n${results.filter(Boolean).length}/${results.length} passed`)
 await c.close()
