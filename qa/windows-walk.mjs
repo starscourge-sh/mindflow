@@ -830,6 +830,14 @@ try {
         check(`…its "…" in ${small ? 'the small window' : 'the new window'} is the goal's own: a link to copy and the Bin, none of a note's rows (Stick on the desktop, Archive, Read, Up next, Save as, Publish)`,
           rows.some((one) => /Copy link/.test(one)) && !rows.some((one) => /Stick on the desktop|^Archive|^Read$|Up next|Save as|Publish/.test(one)), JSON.stringify(rows))
       }
+      // An everyday user keeps what goes with a goal on its page (the owner, 20 Dec: "is there a reason goals have no note
+      // section?", a recruiter's email for a salary goal): typed under "Why it matters", it is kept with the goal.
+      if (win && !small) {
+        const field = win.locator('[data-goal-words] [contenteditable="true"]').first()
+        await field.click().catch(() => {}); await win.keyboard.type('Recruiter offered R70k a month, onsite', { delay: 15 }); await win.waitForTimeout(1800)
+        const body = JSON.stringify((await v('item', goalId).catch(() => null))?.body ?? null)
+        check('…its page has its own words to write in, under why it matters, and what is typed there is kept with the goal', body.includes('Recruiter offered R70k'), body.slice(0, 200))
+      }
       // A power user on keys: ⌘K in the small window holding the goal offers nothing that acts on a note hidden behind it
       // (it offered "Copy as Markdown", "Lock this note" and "Make it private", which acted on the box's own draft).
       if (win && small) {

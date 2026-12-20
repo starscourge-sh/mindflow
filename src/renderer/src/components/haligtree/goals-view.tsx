@@ -13,6 +13,9 @@ import { useToday } from '@/lib/use-today'
 import { CalendarDays, CalendarPlus, Flag, Plus, Snowflake, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { menuIcon } from '@/components/ui/menu-icon'
+import type { JSONContent } from '@tiptap/react'
+import { readAgain, useSameWords } from '@/lib/same-words'
+import { HaligtreeEditor } from '../haligtree'
 
 import { EASE, still } from '@/lib/motion'
 import { chime, stamp } from '@/lib/sound'
@@ -970,6 +973,12 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   const trail = useLive(() => haligtree.goalTrail(item.id), [] as GoalTrail[], [item.id])
   const lit = useMemo(() => (trail.length ? { ...item, glosses: [...item.glosses, ...trail.map(trailGloss)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : item), [item, trail])
   const why = useRef<PlainHandle>(null)
+  // Its own page to write on, under the one line of why (the owner, 20 Dec: "is there a reason goals have no note
+  // section?", a recruiter's email to keep with a salary goal): the body a task's page has, saved as every editor of
+  // writing is, so another window's words are never written over; written elsewhere meanwhile, it is read again.
+  const [restored, setRestored] = useState<{ body: unknown; rev: number } | null>(null)
+  const reread = (id: string): void => void readAgain(haligtree.item(id), (fresh) => setRestored((was) => ({ body: fresh ? fresh.body : (was ? was.body : item.body), rev: (was?.rev ?? 0) + 1 })))
+  const words = useSameWords('nuggets', item.id, restored ? restored.body : item.body, (id, typed, wordsBase) => haligtree.saveItem(id, { words: typed, wordsBase }), reread)
   const beacon: Beacon = item.beacon ?? settings?.goalBeacon ?? 'sometimes'
   const setBeacon = (mode: Beacon): void => {
     if (mode === beacon) return
@@ -1056,6 +1065,19 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
             onSave={(text) => void haligtree.saveItem(item.id, { why: text || null }).then(() => chime('noted'))}
             className="mf-ruled private-text block w-full text-body leading-relaxed text-foreground/85 italic"
           />
+          <div data-goal-words className="[&_.tiptap.ProseMirror.haligtree-editor]:![--mf-padding:0.25rem_0_0.5rem_0]">
+            <HaligtreeEditor
+              key={restored?.rev ?? 0}
+              // A goal's own words, not a note: no line numbers, as a task's description.
+              kind="description"
+              toolbar={{ fixed: false }}
+              placeholder="Notes: what you know about it, links, what to keep with it"
+              documentId={`goal-${item.id}`}
+              defaultContent={((restored ? restored.body : item.body) as JSONContent | string | null) ?? ''}
+              onReady={words.ready}
+              onChange={(body, editor) => words.save(body, editor)}
+            />
+          </div>
           {!dateless && !item.closedAt && left < 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-accent/25 px-4 py-3">
               <span className="mr-auto min-w-0">

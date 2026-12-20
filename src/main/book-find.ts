@@ -66,9 +66,9 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   // as names after the place ("Cafe Riva with Sam, Ada"), never the list as it is stored, which showed in ⌘K's line.
   const EVENT_PEOPLE = "(select group_concat(value, ', ') from json_each(case when json_valid(people) then people else '[]' end))"
   const EVENT_WORDS = `(title || ' ' || coalesce(place, '') || coalesce(' with ' || ${EVENT_PEOPLE}, '') || ' ' || coalesce(notes, ''))`
-  // A goal's page shows no body, so a goal is found by the "Why it matters" its page does show. (Gems and questions are
-  // notes since kept things, 19 Dec: found by their words with every note, a question's clues being links in its body.)
-  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') else words(id, body) end)"
+  // A goal is found by its "Why it matters" and by the words on its page (20 Dec: a goal has a body to write on). (Gems
+  // and questions are notes since kept things, 19 Dec: found by their words with every note.)
+  const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') || ' ' || words(id, body) else words(id, body) end)"
   // Everything search can find, newest first, each with its words in lower case: read once and
   // kept until the book changes, so a letter typed is a pass over memory, not over the book.
   let everything: { at: number; rows: Searchable[] } | null = null
