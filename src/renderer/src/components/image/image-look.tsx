@@ -59,11 +59,24 @@ const pictureOf = (img: HTMLImageElement): Picture => {
  * out of `from` when given, else simply appears. Mounts a viewer of its own.
  */
 export async function openLook(src: string, from?: Element | null, caption = ""): Promise<void> {
-  const probe = new Image()
-  probe.src = src
-  await probe.decode().catch(() => undefined)
-  if (!probe.naturalWidth) return
-  mountLook([{ src, width: probe.naturalWidth, height: probe.naturalHeight, caption, el: from ?? null }], 0)
+  await openLooks([{ src, from, caption }], 0)
+}
+
+/**
+ * Several pictures shown small outside a note (a goal's log pictures, a row of tiles), opened at one: the arrows step
+ * through the rest. Each lifts from its own tile where it has one. Pictures that will not read are left out.
+ */
+export async function openLooks(list: { src: string; from?: Element | null; caption?: string }[], start: number): Promise<void> {
+  const read = await Promise.all(list.map(async (one) => {
+    const probe = new Image()
+    probe.src = one.src
+    await probe.decode().catch(() => undefined)
+    return probe.naturalWidth ? { src: one.src, width: probe.naturalWidth, height: probe.naturalHeight, caption: one.caption ?? "", el: one.from ?? null } : null
+  }))
+  const at = read[start]
+  const pictures = read.filter((one): one is Picture => !!one)
+  if (!at) return
+  mountLook(pictures, pictures.indexOf(at))
 }
 
 /** The viewer on a window of its own, over everything, gone once closed. */

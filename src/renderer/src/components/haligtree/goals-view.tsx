@@ -9,7 +9,7 @@ import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { useToday } from '@/lib/use-today'
-import { CalendarDays, CalendarPlus, Flag, ImagePlus, Plus, Snowflake, Telescope } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Flag, Image as PictureMark, ImagePlus, Plus, Snowflake, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import type { JSONContent } from '@tiptap/react'
@@ -47,7 +47,8 @@ import { bringBackLine } from '@/lib/archive'
 import { actsOn, privateLine } from '@/lib/one-or-many'
 import { ClueWords, reword } from './questions-view'
 import { Term } from './term'
-import { CollectionHeader, MenuButton } from './collection-header'
+import { CollectionHeader, MenuButton, pictureIn as firstPicture } from './collection-header'
+import { PictureTiles } from './picture-tiles'
 import { DatePicker } from './date-picker'
 import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
 import { taskName } from '@/lib/tasks'
@@ -61,7 +62,7 @@ import { leftLoud, loud } from '@/lib/loud'
 import { clip, quoted } from '../../../../main/clip'
 import { Check, EyeOff, X } from '@/components/ui/icons'
 import { PICTURE_LOST, Unreadable, linkedPicture, saveClipboardImage, saveImage } from '@/extensions/image-drop'
-import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
+import { LOOKABLE, lookAtPicture, openLooks } from '@/components/image/image-look'
 import { ScrubField } from '../pdf/scrub-field'
 
 /**
@@ -1670,6 +1671,9 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
   const all = [...item.glosses].reverse()
   const within = (at: string): boolean => !picked || (dayKey(at) >= picked.day && dayKey(at) <= picked.last)
   const logs = all.filter((log) => within(log.createdAt))
+  // Each log's picture, newest first as the list reads, for the row above it.
+  const shots = logs.flatMap((log) => { const src = log.doc ? firstPicture(log.doc) : null; return src ? [{ key: log.id, src, caption: dayMonth(log.createdAt) }] : [] })
+  const shotOf = new Set(shots.map((one) => one.key))
   // Its own logs and its steps' work in one dated list, newest first: a step's line is the task's, opened from here.
   const steps = trail.filter((one) => within(one.at))
   const merged: ({ log: Gloss; at: string } | { step: GoalTrail; at: string })[] = [...logs.map((log) => ({ log, at: log.createdAt })), ...steps.map((step) => ({ step, at: step.at }))]
@@ -1833,6 +1837,9 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
           </button>
         )}
       </h3>
+      {/* The logs' pictures gathered into one row above them, each with its day, as a tag's page gathers its notes'
+          (the owner, 20 Dec: "at scale ... like the tags page, where it becomes its own row"); the logs keep their words. */}
+      <PictureTiles className="-mt-1 mb-2" moreOpens pictures={shots} onOpen={(key, tile) => void openLooks(shots.map((one) => ({ src: one.src, caption: one.caption, from: one.key === key ? tile : null })), shots.findIndex((one) => one.key === key))} />
       {merged.length ? (
         <ol ref={list} className="-mx-2 flex flex-col">
           <AnimatePresence initial={false}>
@@ -1874,9 +1881,20 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
                     <Tip label={dayName(log.createdAt)}>
                       <span className="pt-px text-xs text-muted-foreground tabular-nums">{dayMonth(log.createdAt)}</span>
                     </Tip>
-                    <div className="min-w-0">
-                      <ClueWords gloss={log} />
-                      {log.sourceKey && <span className="block text-xs text-muted-foreground">from {log.sourceKey}</span>}
+                    <div data-goal-log className="flex min-w-0 items-start gap-1.5">
+                      <div className="min-w-0">
+                        <ClueWords gloss={log} />
+                        {log.sourceKey && <span className="block text-xs text-muted-foreground">from {log.sourceKey}</span>}
+                      </div>
+                      {/* Its picture is in the row above; a mark here says it has one, and opens it. */}
+                      {shotOf.has(log.id) && (
+                        <Tip label="Look at it">
+                          <button type="button" data-log-picture-mark aria-label="Look at the picture" onClick={(event) => { const at = shots.findIndex((one) => one.key === log.id); void openLooks(shots.map((one, i) => ({ src: one.src, caption: one.caption, from: i === at ? event.currentTarget : null })), at) }}
+                            className="mt-1 flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground">
+                            <PictureMark className="size-3.5" />
+                          </button>
+                        </Tip>
+                      )}
                     </div>
                     <span className="absolute top-0.5 right-1 opacity-0 group-focus-within/track:opacity-100 group-hover/track:opacity-100 has-[[data-state=open]]:opacity-100"><MenuButton small items={menu} /></span>
                   </motion.li>

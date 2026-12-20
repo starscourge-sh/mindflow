@@ -1,5 +1,4 @@
 import { Orb } from './orb'
-import { small } from '@/lib/small-picture'
 import { sideTagLine } from '@/lib/side-tags'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { still } from '@/lib/motion'
@@ -23,6 +22,7 @@ import { taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpentWords, useTaskTime } from './task-time'
 import { addToQuestion } from './questions-view'
 import { ViewSwitch, pictureIn } from './collection-header'
+import { PictureTiles } from './picture-tiles'
 import { NoteList, type Entry as NoteEntry } from './note-list'
 import { age } from '../capture-list'
 import type { Picking } from '@/lib/pick-range'
@@ -451,7 +451,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
         </span>
       </div>
       </TagBand>
-      <TagPictures pictures={facts.pictures} onOpen={(id) => byId(id) && open(byId(id)!)} />
+      <PictureTiles pictures={facts.pictures.map((one) => ({ key: one.id, src: one.src, caption: one.title }))} onOpen={(key) => byId(key) && open(byId(key)!)} />
       {/* What is picked, and what can be done with it all: held at the top while you scroll, opaque. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-(--tag-band) z-10 mt-1 w-full border-y bg-background">
@@ -604,41 +604,6 @@ function TagBand({ children }: { children: React.ReactNode }): React.JSX.Element
     <div ref={band} data-tag-band
       className="sticky z-20 bg-background transition-shadow duration-200 ease-in-out data-stuck:shadow-[0_1px_0_var(--border),0_8px_16px_-12px_color-mix(in_oklab,var(--mf-shadow-ink)_40%,transparent)]">
       {children}
-    </div>
-  )
-}
-
-/** How many pictures a tag's row shows before the last tile says how many more. */
-const PICTURES_SHOWN = 4
-
-/**
- * The pictures found in a tag's notes, as a row under its head (a TV app's "Continue watching" row): the first few, each
- * with the name of the note it was found in, then a last tile that only says "+N" for the rest. Pressed, a tile opens
- * its note. Not held with the band: it scrolls away with the page, so the held band stays one line tall.
- */
-function TagPictures({ pictures, onOpen }: { pictures: { id: string; src: string; title: string }[]; onOpen: (id: string) => void }): React.JSX.Element | null {
-  const [broken, setBroken] = useState<string[]>([])
-  const all = pictures.filter((one) => !broken.includes(one.src))
-  if (!all.length) return null
-  // All of them when they fit the row (the 5th tile is the "+N" only when there are more than five).
-  const more = all.length > PICTURES_SHOWN + 1 ? all.length - PICTURES_SHOWN : 0
-  const shown = more ? all.slice(0, PICTURES_SHOWN) : all
-  const TILE = 'w-[clamp(5.5rem,18%,9.5rem)] shrink-0'
-  return (
-    <div data-tag-pictures className="list-words flex items-start gap-3 pt-3 pb-1">
-      {shown.map((one) => (
-        <button key={one.src} type="button" data-tag-picture={one.id} title={one.title} onClick={() => (chime('open'), onOpen(one.id))} className={`${TILE} group/pic flex cursor-pointer flex-col gap-1.5 text-left`}>
-          <span className="block aspect-[16/10] w-full overflow-hidden rounded-md bg-foreground/[0.05] ring-1 ring-foreground/10 transition-[filter] duration-150 ease-in-out group-hover/pic:brightness-110">
-            <Decoded src={small(one.src, 320)} onError={() => setBroken((list) => [...list, one.src])} className="size-full object-cover" />
-          </span>
-          <span className="private-text truncate text-meta text-muted-foreground">{one.title}</span>
-        </button>
-      ))}
-      {more > 0 && (
-        <span data-tag-picture-more className={TILE}>
-          <span className="flex aspect-[16/10] w-full items-center justify-center rounded-md bg-foreground/[0.05] text-lead font-semibold text-muted-foreground tabular-nums ring-1 ring-foreground/10">+{num(more)}</span>
-        </span>
-      )}
     </div>
   )
 }

@@ -5634,3 +5634,12 @@ html[data-split-pin] [data-pin-coming] { visibility: visible; }
   max-height: 8rem;
   margin: 0.375rem 0 0.25rem !important;
 }
+/* A goal's log keeps its words only: its pictures are gathered into one row above the logs, each with its day, and a
+   mark by the words says one is there (goals-view.tsx; the owner, 20 Dec, "like the tags page"). */
+[data-goal-log] [data-clue-note] .tiptap.ProseMirror.haligtree-editor img:not([data-type='emoji'] img) {
+  display: none !important;
+}
+/* And the block that held it, so no empty frame is left where it was. */
+[data-goal-log] [data-clue-note] .tiptap.ProseMirror.haligtree-editor > :not(p, h1, h2, h3, h4, ul, ol, blockquote, pre):has(img:not([data-type='emoji'] img)) {
+  display: none !important;
+}
