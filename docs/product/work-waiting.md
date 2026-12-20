@@ -206,6 +206,11 @@ Items:
   Ask the owner which of these is what reads unclear, then redo the page from docs/DESIGN-LANGUAGE.md beside a note's
   and a task's page (one title that reads as editable, each fact once, a chart a newcomer reads in 3 seconds). Also add
   "Rename" to the goal's right-click menu. **queued**
+- **Someday goals: the lit row stands off the list's edge** (the owner, 20 Dec: "notice the gap", two screenshots of Tasks ›
+  Goals › Someday): the pointed or picked row's lighter fill stops a few pixels inside the list's rounded box on the
+  left, right and top, so a thin band of the box shows round it, while the rows' dividers run to the edge. The lit fill
+  fills its row edge to edge and takes the box's corners on the first and last row, as every other list's rows do.
+  Sweep every grouped list (Goals' tabs, Projects, Routines, Inbox, Sources) for the same inset. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
