@@ -135,6 +135,13 @@ Items:
   carrying, confirming, searching, naming, sizing, undo) and the same part drawn by hand (rows, chips, menus, empty
   pages, notices) where ui.tsx or a shared part already has it. Each finding ends in one shared piece and the copies
   gone, never a third version. **queued**
+- **Tidy the tabs** (the owner, 20 Dec: "i want a tidy option, similar to arc, where it would clean and rename your tabs").
+  One press in the tab row's menu: open tabs get short names ("Building a Second B…" to "Second Brain"), tabs of the
+  same thing merge into one, and the tabs not visited for a while close (each one back with Undo, one step). Groups
+  tabs that belong together, side by side. Names come from Apple Intelligence only, through the long-names engine the
+  app already has (src/main/long-names.ts, "Name long notes for me"), never a second renamer; no Apple Intelligence,
+  no renaming, the rest still works. Ask the owner first: does a tab's short name rename the note itself (as "Name long
+  notes" does, the long name kept as another name) or only the tab's label; and how old a tab must be to close. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
