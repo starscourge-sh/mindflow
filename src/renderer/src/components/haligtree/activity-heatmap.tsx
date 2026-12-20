@@ -10,9 +10,8 @@ import {
 } from 'motion/react'
 
 import { FLOAT } from '@/lib/float'
-import { heatBands, heatGrid, heatModel, heatMonths, type HeatSpot } from '@/lib/heat-days'
+import { heatBands, heatGrid, heatModel, heatMonths, inkShade, type HeatSpot } from '@/lib/heat-days'
 import { dayjs, num } from '../../../../main/dates'
-import { inkShade } from './mono-card'
 import { SQUARE as CELL, SQUARE_GAP as GAP } from './time-dots'
 import styles from './activity-heatmap.module.css'
 

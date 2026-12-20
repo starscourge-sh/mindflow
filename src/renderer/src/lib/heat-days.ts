@@ -99,3 +99,15 @@ export function heatMonths(firstDays: string[]): { col: number; month: number }[
   }
   return kept
 }
+
+// The five steps of ink, here outside any component so every chart and the notch read them with no loop between
+// files: through mono-card, the notch read inkShade before mono-card had run (the dev app, 20 Dec).
+/**
+ * A heatmap's five steps of ink, as GitHub's and Anki's have: none (faint, not data), then four by share of the busiest
+ * day, the lightest still 3:1 against its card on every theme and finish. Every day grid in the app shades from these.
+ */
+export const INK_STEPS = [9, 62, 75, 88, 100]
+/** A day grid's square: none is a faint ink, a day with something in it the theme's own accent, by the same four steps. */
+// The theme's heat colour (its accent, unless it names one: GitHub's green) for the lightest, then drawn toward the ink
+// for busier days. In a dark theme the lightest is lifted a little toward the ink, to keep 3:1 on the card (main.css).
+export const inkShade = (step: number): string => (step ? `color-mix(in oklab, var(--mf-heat, var(--primary)), var(--foreground) calc(var(--mf-heat-lift, 0%) + ${(step - 1) * 15}%))` : `color-mix(in oklab, var(--foreground) ${INK_STEPS[0]}%, transparent)`)
