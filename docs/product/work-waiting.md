@@ -246,7 +246,13 @@ Items:
   Then (the owner: "shouldnt we just be sharing the ticket here?", screenshot of "Share as picture" showing the whole
   page, headline, quote and margin, with the ticket small in the middle): the shared picture is the object itself (the
   week's stamp, the month's ticket, the year's cassette), cut out on its own ground, at the shape picked (Spread, Square,
-  Story), never a photo of the page round it. Same for every digest card that has one object. **queued**
+  Story), never a photo of the page round it. Same for every digest card that has one object.
+  The bar for the ending (the owner: "ironically of all your pages, this seems like the most save worthy to cap of a
+  year", screenshot of the week's cover: a big perforated stamp of the week's own painted picture, "WEEK FIFTY ONE /
+  KEPT IN SANDBOX 14 TO 20 DECEMBER / 2026 DIGEST NO. 51", its caption, and beside it the issue's contents in two
+  numbered columns). The year's last page is built to that standard: one large object that is the year's own (its
+  cassette or sheet, made of its own pictures and words), filling its half, with the year's figures set beside it as
+  the cover sets its contents, not three lines on a small stub. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
