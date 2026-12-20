@@ -92,16 +92,18 @@ Items:
   quick box lights tags as they are typed. Read how the quick box reads a task line (lib/box-tokens.ts) and have the
   task row use the same reader, not a second one: #tags, dates, times, priority and >project lit as typed, and kept as
   a tag on save. Sweep every place a task is typed (“Add a task”, subtasks, Today's three, a task's name on its page). **queued**
-- **No guessing names** (the owner, 20 Dec: "what is this" of "+ Proven Method" / "+ Digital Life" offered as people from a
-  book title in a task, then "i dont want the app guessing names"). Cut the guess whole: main/task-people.ts reading
-  capitalised words as names, and lib/task-people.tsx's "+ Name" offers and their turned-down list. People known to the
-  book still link when written as the app's own way to name one (@ or [[ ]], whichever the app uses; check), never from
-  capital letters. Sweep every other place that guesses a person from words (the quick box, notes, imports, ⌘K) and list
-  them for the owner before cutting those. **queued: cut, owner said so**
-  Why it guessed by capitals (the owner: "why wasnt it using apple intelligence?"): the app already has Apple's own name
-  reader, native/understand.swift's "read" (NLTagger .nameType: person, place, organisation, on the Mac, offline), used
-  elsewhere through src/main/understand.ts; task-people.ts never called it and kept a hand-written rule beside it. The
-  sweep above names every second reader like it; any name reading the owner keeps goes through understand's one.
+- **Names only from Apple, never from code** (the owner, 20 Dec: "+ Proven Method" / "+ Digital Life" offered as people
+  from a book title in a task; then "i dont want the app guessing names"; then, made clear: "dont do it in code. either
+  have apple intelligence do it or dont do it at all"). The rule: no hand-written name finding anywhere (capital
+  letters, word lists, patterns). Every place that finds people in words asks the Mac's own reader
+  (native/understand.swift "read", through src/main/understand.ts, as note offers in book-offers.ts already do); where
+  the Mac cannot answer (Linux, the helper missing), no names are found, never a fallback rule.
+  - Tasks: main/task-people.ts namesInTask's capital-letter rule goes; task names go through understand's reader.
+    Why it was so: task-people.ts never called the reader and kept its own rule beside it.
+  - Sweep every other hand-written name finder (the quick box, imports, ⌘K, sources, group names, saidBy's "- Name"
+    and "said by X" in quotes) and list them for the owner; saidBy reads a credit the person typed, not a guess, so
+    ask before touching it.
+  **queued: owner decided**
 - **A dropped picture is not full width though Settings says it is** (the owner, 20 Dec: "bug / despite settings saying
   full width is the default / when i drop an image its not", screenshots: a tall book cover dropped in a task's page
   sits at about 60% of the column, its size menu lights nothing; picking L makes it full width). Cause read: a picture
