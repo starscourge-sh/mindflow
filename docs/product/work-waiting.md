@@ -292,6 +292,11 @@ Items:
   It must not collide with the list's "more below" arrow (the owner: "must not colide with this though. we've solved
   that issue before", screenshot: the round ↓ under the Goals tip). Use the way already solved, MoreBelow's own room
   for a button at the foot (ui.tsx, its `overSwitch` and `foot`), not a new offset. **queued**
+- **A goal's log takes no pictures; a task's does** (the owner, 20 Dec: "how come logs on tasks support images but
+  goals dont?"). Two log boxes doing one job: a task's "Add a thought…" (the shared thought box, which takes pictures)
+  and the goal's own plain one-line field (goals-view.tsx, "A log: what you did, where it stands, what you think").
+  The goal's log becomes the shared thought box, so a log on any kind of thing takes the same words, pictures and
+  keys; one of the second copies the uniformity audit hunts. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
