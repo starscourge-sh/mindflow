@@ -170,6 +170,16 @@ Items:
   setting all picked at once, one Undo. At the cause: the many menu is its own copy of the one-task menu, so rows go
   missing; build both from one list of rows, each marked whether it works on many (part of the second-copies audit).
   Then check what else the one-task menu has that the many menu lacks (Repeat, project, goal, reminder) and list it. **queued**
+- **The timer's "Time's up" card and pill, and the "New note +" edge tab, read as a first-draft mockup** (the owner, 20 Dec:
+  "hard to explain it but this reads as your usual a.i generated taste ui / so did the stickies and goals notch before
+  you improved it massively / im not saying the problem is the pill or notch version, its just the styling that reads
+  as the first draft of claude making a mockup"; screenshots: the open card, olive fill, yellow rim, big yellow "Time's
+  up", a yellow "Done" pill beside plain "+10 min" and "Again"; the shut pill, same fill and rim, a grey "+10 min" chip,
+  yellow "Time's up"; and the "New note +" tab at a window's edge on a purple line). Keep the shapes, redo the styling.
+  The bar is the stickies and the goals notch after their rework, which the owner liked: real material, light and
+  depth, type set with care, one quiet accent, motion that arrives (realism, never more decoration). Draw it while
+  looking at those two and the Studio's ui references, put old and new side by side in a picture, and sweep the other
+  small windows (focus pill while running, break, quick box) for the same first-draft look. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
