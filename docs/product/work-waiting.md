@@ -41,6 +41,9 @@ Items:
   "Start a 10 min timer for run", but the kind chip says “Task” and the line adds "from Ghostty: “herdr”", the window
   behind. A timer is neither a task nor something kept from an app; what is made, and what each part of that line means,
   needs one reading. **queued: ask what was wrong first**
+- **Pick a sound from the running timer** (the owner, 20 Dec, on the timer card "cleanup 43:51 of 45 min, Pause, +10 min,
+  Stop": "would be convenient if i could select sounds from here too"): choose the session's background sound in place,
+  without going to Settings. Read first which sounds a focus session already has and where they are chosen. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
