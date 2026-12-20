@@ -102,6 +102,15 @@ Items:
   reader, native/understand.swift's "read" (NLTagger .nameType: person, place, organisation, on the Mac, offline), used
   elsewhere through src/main/understand.ts; task-people.ts never called it and kept a hand-written rule beside it. The
   sweep above names every second reader like it; any name reading the owner keeps goes through understand's one.
+- **A dropped picture is not full width though Settings says it is** (the owner, 20 Dec: "bug / despite settings saying
+  full width is the default / when i drop an image its not", screenshots: a tall book cover dropped in a task's page
+  sits at about 60% of the column, its size menu lights nothing; picking L makes it full width). Cause read: a picture
+  with no size of its own is held to the height a note shows at once (image-menu.tsx `held`, the owner's 22 Nov ask
+  "why is this claiming to be L"), so every tall picture silently ignores "Pictures in notes". Settings promises one
+  thing and the page does another. Also the two places use different words: Settings says Full width / Medium / Small,
+  the picture's menu says S / M / L. Fix at the cause: one size rule, said the same in both places, and Settings says
+  plainly what happens to a tall picture (ask the owner then: full width always, or held to the screen's height and
+  Settings says so). **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
