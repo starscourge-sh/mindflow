@@ -12,7 +12,7 @@ import type { Checked } from './copy-worker'
 
 import { atomically, changed, database } from './captures'
 import { deleteNoteForGood, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
-import { passagesFolder } from './kept-things'
+import { LIFTED_NOTE, isLifted, passagesFolder } from './kept-things'
 import { dayKey } from './dates'
 import { BOOK, SANDBOX, bookRoot, dataRoot, isBookId, readShelf, realRoot, relaunch, sandboxRoot, writeShelf } from './sandbox'
 import { cut } from './clip'
@@ -140,7 +140,7 @@ async function parcelInto(refs: unknown, id: BookId): Promise<{ count: number; f
     items.push({ table, row, glosses, reviews, ...(carried ? { carried } : {}) })
     if (table !== 'captures') return
     for (const card of db.prepare("select id from nuggets where capture_id = ? and tier = 'card' and binned_at is null").all(thing) as { id: string }[]) add(card.id, 'nuggets', true)
-    for (const passage of db.prepare("select id from captures where origin_id = ? and kind = 'passage' and status != 'discarded'").all(thing) as { id: string }[]) add(passage.id, 'captures', true)
+    for (const passage of db.prepare(`select id from captures where origin_id = ? and ${LIFTED_NOTE} and status != 'discarded'`).all(thing) as { id: string }[]) add(passage.id, 'captures', true)
   }
   for (const ref of refs as { table?: unknown; id?: unknown }[]) add(String(ref?.id), ref?.table === 'nuggets' ? 'nuggets' : 'captures', false)
   if (!items.length) return null
@@ -218,7 +218,7 @@ async function takeArrivals(): Promise<number> {
         // Writing's top (still kept) and a gem loose on Gems, never in a place nothing shows. A passage goes into this
         // book's own Passages folder (kept-things.ts `passagesFolder`).
         const here = (id: unknown): boolean => typeof id === 'string' && !!db.prepare('select 1 from note_groups where id = ?').get(id)
-        if (table === 'captures' && copy.kind === 'passage') copy.folder_id = passagesFolder(db)
+        if (table === 'captures' && isLifted(copy)) copy.folder_id = passagesFolder(db)
         else if ('folder_id' in copy && !here(copy.folder_id)) copy.folder_id = null
         if ('group_id' in copy && !here(copy.group_id)) (copy.group_id = null, copy.group_order = null)
         if ('gem_group_id' in copy && !here(copy.gem_group_id)) (copy.gem_group_id = null, copy.gem_group_order = null)

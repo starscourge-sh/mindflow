@@ -4,6 +4,7 @@ import { mkdir } from 'fs/promises'
 import { join } from 'path'
 
 import { atomically, changed, database, setting } from './captures'
+import { LIFTED_NOTE } from './kept-things'
 import { backupDir } from './backup'
 import { copyBook } from './books'
 import { dayKey } from './dates'
@@ -438,7 +439,7 @@ export function registerFolders(): void {
   // Passages folder above all: made again by the next passage kept, kept-things.ts `passagesFolder`).
   handle('folders:passages', (id: string) => {
     const inside = subtree(db, id)
-    return (db.prepare(`select id from captures where kind = 'passage' and status != 'discarded' and folder_id in (${inside.map(() => '?').join(', ')})`).all(...inside) as { id: string }[]).map((one) => one.id)
+    return (db.prepare(`select id from captures where ${LIFTED_NOTE} and status != 'discarded' and folder_id in (${inside.map(() => '?').join(', ')})`).all(...inside) as { id: string }[]).map((one) => one.id)
   })
   handle('folders:restore', (was: FolderGone) => {
     atomically(() => restoreFolder(db, was))

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import { Bold, Check, FileOutput, Italic, Link, MoreHorizontal, Search, Sparkles, Type } from 'lucide-react'
 // The bar's own icons (selection-actions.tsx), so each choice wears the face its button wears on the bar.
-import { Bookmark as BookmarkLine, Camera, Gem, ListTodo } from '@/components/ui/icons'
+import { Bookmark as BookmarkLine, Camera, HardDrive as Save, ListTodo } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { BAR_BUTTONS, wearBarHidden } from '@/lib/bar-hidden'
@@ -21,7 +21,7 @@ import { Island, POP_ISLANDS, Tip, toast } from './ui'
  * changes the moment a choice is made.
  */
 
-type Part = { id: string; label: string; icon: React.ComponentType<{ className?: string }>; /** Keeps its word on the real bar, as “Keep as…” does. */ word?: boolean; /** Shown on the bar only for some words: when. */ when?: string }
+type Part = { id: string; label: string; icon: React.ComponentType<{ className?: string }>; /** Keeps its word on the real bar, as “Keep” does. */ word?: boolean; /** Shown on the bar only for some words: when. */ when?: string }
 /** Its button (or buttons) on the bar. */
 const on = (part: Part): string => BAR_BUTTONS[part.id]
 
@@ -34,7 +34,7 @@ const PARTS: Part[] = [
   { id: 'bookmark', label: 'Link as a card', icon: BookmarkLine, when: 'On a link' },
   // One button on the bar since Capture and Gem became its rows (15 Dec): listed as two, their checkmarks hid nothing
   // and the list named buttons the bar did not have (the owner, 17 Dec: "something is off here").
-  { id: 'keep', label: 'Keep as…', icon: Gem, word: true },
+  { id: 'keep', label: 'Keep', icon: Save, word: true },
   { id: 'task', label: 'Task', icon: ListTodo },
   { id: 'lines', label: 'Look up', icon: Search, when: 'On one to three words or a question' },
   { id: 'move', label: 'Move out', icon: FileOutput },

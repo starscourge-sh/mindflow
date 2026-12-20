@@ -878,7 +878,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     setMarks((all) => [...all, made])
     if (gemId) setWhyFor({ id: gemId, x: now.x, y: now.y, bottom: now.bottom })
     done()
-    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "capture", id: gemId, title: now.quote } : undefined, {
+    said(gem ? "Kept as a quote in Passages, marked to remember" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "capture", id: gemId, title: now.quote } : undefined, {
       cue: "saved",
       undo: () => void call("pdf:unhighlight", id).then(() => (setMarks((all) => all.filter((one) => one.id !== id)), chime("undo"))),
     })
@@ -941,7 +941,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     if (!one.cfi) return
     const gemId = await gemOf({ id: one.id, quote: one.quote, cfi: one.cfi, page: one.page })
     await change(one, { gemId })
-    said("Kept as a gem", true, { type: "capture", id: gemId, title: one.quote }, { cue: "saved" })
+    said("Kept as a quote in Passages, marked to remember", true, { type: "capture", id: gemId, title: one.quote }, { cue: "saved" })
   }
   /** Every highlight gathered into one new note, in reading order, each with a link back to its place. */
   const gather = async (): Promise<void> => {

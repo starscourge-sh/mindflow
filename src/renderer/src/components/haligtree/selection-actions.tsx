@@ -10,31 +10,31 @@ import { makeLineCaptures } from '@/lib/line-captures'
 import { lookUpIn } from '@/components/turn-into/clicked'
 import { PHRASE, TERM } from '@/components/pdf/look-up'
 import { haligtree } from '@/lib/haligtree'
-import { host, keepPicked, once, type Origin } from './keep-as'
+import { host, keepPicked, once, remembers, setRemembers, type Origin } from './keep-as'
 import { markKept } from '@/extensions/kept'
-import { Bookmark, Camera, Gem, Inbox, ListTodo } from '@/components/ui/icons'
-import { Copy, FileOutput, Quote, Sparkles } from 'lucide-react'
+import { Bookmark, Camera, HardDrive as Save, Inbox, ListTodo } from '@/components/ui/icons'
+import { Copy, FileOutput, Sparkles } from 'lucide-react'
 import { pickedBlocks, sharePicture } from '@/lib/note-picture'
 import { WritingHelp, helpWith } from './writing-help'
 import { BarMore } from './bar-choice'
 import { BarMenu } from './sub-menu'
-import { saidBy } from '../../../../main/import'
-import { call } from '@/lib/haligtree'
-import { writeMeaning } from '@/lib/notes'
 import { useHas } from '@/lib/needs'
 import { chime } from '@/lib/sound'
-import { toast } from './ui'
+import { Island, POP_ISLANDS, toast } from './ui'
+import { Switch } from '@/components/ui/switch'
+import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { REMEMBER_HINT } from '@/lib/one-or-many'
 
 
 /**
- * Select-to-anything: highlight words in a note and make them a capture, a
- * gem or a task without leaving the note. A capture is for words too raw
+ * Select-to-anything: highlight words in a note and keep them as a note, a
+ * quote or a term, send them to the Inbox, or make them a task without leaving the note. A capture is for words too raw
  * to keep yet: they go to the inbox to be worked on. The new thing remembers
  * where it came from (`from`, the note it was lifted out of), and the note's
  * source is inherited, never invented at the point of selection.
  *
- * Capture and Gem keep the words at once, as they are (keep-as.tsx); ⌘↵ with
- * the words selected keeps them as a capture.
+ * “Keep” keeps the words at once, as they are (keep-as.tsx); ⌘↵ with the
+ * words selected sends them to the Inbox.
  */
 export function selectionActions(origin: Origin, { reading = false }: { reading?: boolean } = {}) {
   return (editor: Editor): React.JSX.Element => {
@@ -49,9 +49,9 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
       <>
         <ToolbarSeparator />
         <ToolbarGroup>
-          {/* One "Keep as…" with the kinds named inside (owner 28 Nov: the bar's lookalike buttons; "how exactly a
-              note becomes a quote or term"): a capture or a gem, kept at once (no card to reword them first: the
-              owner, 17 Dec, "Cut it"), or the words exact as a quote, or a word into Lookups. Each points back to this note. */}
+          {/* One “Keep” with the kinds named inside (owner 28 Nov: the bar's lookalike buttons; "how exactly a note
+              becomes a quote or term"; 20 Dec: kinds only, Remember a switch, the Inbox set apart), kept at once (no
+              card to reword them first: the owner, 17 Dec, "Cut it"). Each points back to this note. */}
           <KeepAs editor={editor} origin={origin} />
           {/* Locked for reading, words are kept, never changed: no tasks or pages made out of its lines. */}
           {!reading && <>
@@ -82,67 +82,47 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
   }
 }
 
-/** The kinds picked words can be kept as, each named, each with what it does. */
+/**
+ * “Keep”: what the picked words are kept as, and where, each row meaning one thing (the owner, 20 Dec, kept things: a
+ * kind is one choice, Remember a mark, the Inbox a place). Note, Quote and Term each keep them as a note of that kind
+ * in Passages, linked back here; the Remember switch under them marks what is kept, as P does, and stays as last set.
+ * Set apart, the Inbox, to sort later, and with several lines picked, a capture each.
+ */
 function KeepAs({ editor, origin }: { editor: Editor; origin: Origin }): React.JSX.Element {
-  const picked = (): { text: string; from: number; to: number } => {
-    const { from, to } = editor.state.selection
-    return { text: editor.state.doc.textBetween(from, to, '\n').trim(), from, to }
-  }
-  const line = (label: string, does: string, Icon: React.ComponentType<{ className?: string }>, run: (event: React.MouseEvent) => void, data: string): React.JSX.Element => (
+  const [remember, setRemember] = useState(remembers)
+  const line = (label: string, does: string, Icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>, run: () => void, data: string, tint?: string): React.JSX.Element => (
     <button key={label} type="button" role="menuitem" tabIndex={-1} data-keep-as={data} data-keep-word
-      className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-control hover:bg-accent [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+      className="flex w-full cursor-pointer items-start gap-2 px-2 py-1.5 text-left text-control transition-colors hover:bg-accent [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0"
       onClick={run}>
-      <Icon />
+      <Icon style={{ color: tint ?? 'var(--muted-foreground)' }} />
       <span className="min-w-0"><span className="block text-foreground">{label}</span><span className="block text-meta text-muted-foreground">{does}</span></span>
     </button>
   )
+  const kind = (id: 'note' | 'quote' | 'word'): (typeof CAPTURE_TYPES)[number] => CAPTURE_TYPES.find((one) => one.id === id)!
+  const { from, to } = editor.state.selection
   return (
-    <BarMenu label="Keep as" text="Keep as…" icon={Gem} lit={false} column
-      tip="Keep these words as a capture, a gem, a quote or a term">
-      {(close) => <>
-        {line('Capture', 'To the Inbox, to work on later', Inbox, () => (close(), keepPicked('capture', editor, origin)), 'capture')}
-        {line('Gem', 'An idea to keep, back in the Feed and Home', Gem, () => (close(), keepPicked('gem', editor, origin)), 'gem')}
-        {line('Quote', 'The words exact, with who said them', Quote, () => (close(), void keepQuote(editor, origin, picked())), 'quote')}
-        {line('Term', 'A word to learn, with its meaning', Bookmark, () => (close(), void keepTerm(editor, origin, picked())), 'term')}
-        {/* Several lines picked: each its own capture, its kind and tags read from its words (lib/line-captures.ts). */}
-        {linesIn(editor, editor.state.selection.from, editor.state.selection.to).length > 1 && line('Each line a capture', 'One capture a line, each with its own kind and tags', Inbox, () => (close(), void makeLineCaptures(editor, editor.state.selection.from, editor.state.selection.to, origin.captureId, origin.takeOut)), 'lines')}
-      </>}
+    <BarMenu label="Keep" text="Keep" icon={Save} lit={false} column
+      tip="Keep these words as a note, a quote or a term, or send them to the Inbox">
+      {(close) => <div className={`w-72 p-1 ${POP_ISLANDS}`}>
+        <Island compact title="Keep as">
+          {line('Note', 'In Passages, linked back here', kind('note').icon, () => (close(), keepPicked('note', editor, origin, remember)), 'note', kind('note').tint)}
+          {line('Quote', 'With who said it, in Passages', kind('quote').icon, () => (close(), keepPicked('quote', editor, origin, remember)), 'quote', kind('quote').tint)}
+          {line('Term', 'Its meaning looked up, in Passages', kind('word').icon, () => (close(), keepPicked('term', editor, origin, remember)), 'term', kind('word').tint)}
+          {/* A mark on whichever kind is picked, never a kind of its own: a remembered quote is one pick, not two. */}
+          <label data-keep-remember className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-control">
+            <span className="min-w-0 flex-1"><span className="block text-foreground">Remember</span><span className="block text-meta text-muted-foreground">{REMEMBER_HINT}</span></span>
+            <Switch size="sm" checked={remember} onCheckedChange={(on) => (setRemembers(on), setRemember(on))} aria-label="Remember what is kept" />
+          </label>
+        </Island>
+        {/* A place, not a kind: set apart, last. */}
+        <Island compact>
+          {line('To the Inbox', 'Sort later', Inbox, () => (close(), keepPicked('capture', editor, origin)), 'inbox')}
+          {/* Several lines picked: each its own capture, its kind and tags read from its words (lib/line-captures.ts). */}
+          {linesIn(editor, from, to).length > 1 && line('Each line a capture', 'To the Inbox, a capture a line, each with its own kind and tags', Inbox, () => (close(), void makeLineCaptures(editor, from, to, origin.captureId, origin.takeOut)), 'lines')}
+        </Island>
+      </div>}
     </BarMenu>
   )
-}
-
-/**
- * The picked words kept exact as a Quote: who said it read from the line ("— Marcus Aurelius", "said Tom"), else the
- * note's own source, and linked back to the note. The words stay in the note, marked as kept, as a capture's are.
- */
-async function keepQuote(editor: Editor, origin: Origin, { text, from, to }: { text: string; from: number; to: number }): Promise<void> {
-  if (!text || !once('capture', `quote:${text}`)) return
-  const said = saidBy(text)
-  const words = said.said ? text.slice(0, said.from).trim() : text
-  const who = said.said ? said.who : origin.attribution ?? ''
-  const kept = words.replace(/^[“"']|[”"']$/g, '').trim()
-  // Named by its own words, as a quote from quick capture is; who said it kept as given (main's create no longer lets
-  // the note's own source overwrite it).
-  const id = await window.api.captures.create({ kind: 'quote', title: kept, body: kept, ...(who ? { attribution: who } : {}), ...(said.where ? { medium: said.where } : {}), ...(origin.from ? { origin: origin.from } : {}) })
-  chime('promote')
-  const unmark = markKept({ editor, from, to }, 'capture', id)
-  toast(who ? `Kept as a quote by ${who}` : 'Kept as a quote; add who said it on its page', () => (unmark?.(), void haligtree.unlift('capture', id)),
-    'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
-}
-
-/** The picked word kept as a Term: its meaning from the dictionary when it has one, else asked on its page. */
-async function keepTerm(editor: Editor, origin: Origin, { text, from, to }: { text: string; from: number; to: number }): Promise<void> {
-  const word = text.replace(/\s+/g, ' ').trim()
-  if (!word || word.length > 80 || !once('capture', `term:${word}`)) return
-  const id = await window.api.captures.create({ kind: 'word', title: word, body: word, ...(origin.from ? { origin: origin.from } : {}) })
-  chime('promote')
-  const unmark = markKept({ editor, from, to }, 'capture', id)
-  const answer = await call<{ found?: { definition: string; example?: string } } | null>('define', word).catch(() => null)
-  const meaning = answer && 'found' in answer ? answer.found : null
-  // Its "Meaning or answer", where every term's meaning lives.
-  if (meaning) await writeMeaning(id, meaning.definition, null)
-  toast(meaning ? `Kept “${word}” in Lookups, with its meaning` : `Kept “${word}” in Lookups; write its meaning on its page`, () => (unmark?.(), void haligtree.unlift('capture', id)),
-    'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) })
 }
 
 const BUTTON = 'flex h-8 items-center gap-1.5 rounded-md px-2 text-control text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-4'
@@ -253,7 +233,7 @@ function LinesButton({ editor, origin, button }: { editor: Editor; origin: Origi
     void haligtree.defineWord(words).then((entry) => live && setPhrase(entry?.senses.length ? words : null), () => undefined)
     return () => void (live = false)
   }, [words, lines])
-  // Several lines: nothing here; "Keep as…" › "Each line a capture" makes one a line (cut list #86).
+  // Several lines: nothing here; “Keep” › “Each line a capture” makes one a line (cut list #86).
   if (lines > 1) return null
   // A term of one to three words (the owner, 19 Dec, of "Ebbinghaus bug": "why is there no way to retroactively retrieve
   // the definition?"), a phrase WordNet holds, or a question: what is looked up. Other words keep the bar as it was.

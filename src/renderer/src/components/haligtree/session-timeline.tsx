@@ -66,12 +66,12 @@ export function SessionTimeline({ entries: every, className }: { entries: LogEnt
               {entry.text && <p className="private-text min-w-0 flex-1 text-control whitespace-pre-line text-foreground wrap-break-word">{entry.text}</p>}
               {entry.text && (
                 <span className="flex shrink-0 opacity-0 transition-opacity duration-150 group-hover/entry:opacity-100 focus-within:opacity-100">
-                  <Tip label="Keep as a capture">
-                    <button type="button" aria-label="Keep as a capture" onClick={(event) => void keep('capture', entry.text, { said: 'In your Inbox' }, event.currentTarget)}
+                  <Tip label="To the Inbox, to sort later">
+                    <button type="button" aria-label="To the Inbox" onClick={(event) => void keep('capture', entry.text, { said: 'In your Inbox' }, event.currentTarget)}
                       className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><Inbox /></button>
                   </Tip>
-                  <Tip label="Keep as a gem">
-                    <button type="button" aria-label="Keep as a gem" onClick={(event) => void keep('gem', entry.text, {}, event.currentTarget)}
+                  <Tip label="Keep as a note in Passages, marked to remember">
+                    <button type="button" aria-label="Keep to remember" onClick={(event) => void keep('note', entry.text, {}, event.currentTarget, null, true)}
                       className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"><Gem /></button>
                   </Tip>
                 </span>

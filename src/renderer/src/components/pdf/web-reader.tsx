@@ -348,7 +348,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     // true here, on one line: listed under the bar's highlighter (where "Gather into a note" is). Said in full it ran to two.
     const first = !gem && color !== 'later' && !localStorage.getItem(TOLD)
     if (first) localStorage.setItem(TOLD, '1')
-    const words = gem ? 'Kept as a gem' : color === 'later' ? 'Marked for a card' : first ? 'Highlighted: the highlighter in the bar lists them all' : 'Highlighted'
+    const words = gem ? 'Kept as a quote in Passages, marked to remember' : color === 'later' ? 'Marked for a card' : first ? 'Highlighted: the highlighter in the bar lists them all' : 'Highlighted'
     said(words, true, gemId ? { type: 'capture', id: gemId, title: picked.quote } : undefined, {
       cue: 'saved',
       undo: () => void call('pdf:unhighlight', id).then(() => (setMarks((all) => all.filter((one) => one.id !== id)), chime('undo')))
@@ -477,7 +477,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const band = drawn.current.find((each) => each.mark.id === one.id)?.range.getBoundingClientRect()
     const frame = scroller.current?.getBoundingClientRect()
     if (band && frame && scroller.current) setWhyFor({ id: gemId, x: band.left + band.width / 2 - frame.left, y: band.top - frame.top + scroller.current.scrollTop, bottom: band.bottom - frame.top + scroller.current.scrollTop })
-    said('Kept as a gem', true, { type: 'capture', id: gemId, title: one.quote }, { cue: 'saved' })
+    said('Kept as a quote in Passages, marked to remember', true, { type: 'capture', id: gemId, title: one.quote }, { cue: 'saved' })
   }
   // Every highlight in the article, in reading order: a click brings it into view, lit.
   const [showMarks, setShowMarks] = useState(false)

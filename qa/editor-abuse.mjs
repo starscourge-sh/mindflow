@@ -298,7 +298,7 @@ try {
   const left = await read()
   check('delete takes that block', (left.text.match(/Alpha/g) ?? []).length === 1 && left.text.includes('Beta'), left.tree)
 
-  await open(doc(para('Paint')))
+  const paintNote = await open(doc(para('Paint')))
   const box = await h.locator('[data-open] .ProseMirror').locator('text=Paint').boundingBox()
   await h.mouse.move(box.x + 2, box.y + box.height / 2)
   await h.mouse.down()
@@ -325,37 +325,59 @@ try {
   check('the selection bar bolds and italicizes', marks.includes('bold') && marks.includes('italic'), marks.join(','))
 
   // A power user right-clicks the bar to choose its buttons: every choice is a button the bar has, and unticking
-  // "Keep as…" takes it off the bar (the owner, 17 Dec: the list named Capture and Gem, which the bar no longer had,
+  // “Keep” takes it off the bar (the owner, 17 Dec: the list named Capture and Gem, which the bar no longer had,
   // and their ticks hid nothing: "something is off here").
   {
-    const keep = h.locator('[data-selection-bar] button[aria-label="Keep as"]')
+    const keep = h.locator('[data-selection-bar] button[aria-label="Keep"]')
     await h.locator('[data-selection-bar]').first().click({ button: 'right', position: { x: 6, y: 6 } }); await wait(500)
     const listed = await h.evaluate(() => [...document.querySelectorAll('[data-bar-choice]')].map((one) => one.getAttribute('data-bar-choice')))
     const wasShown = await keep.isVisible()
     await h.locator('[data-bar-choice="keep"]').click(); await wait(300)
     const hidden = !(await keep.isVisible())
     await h.locator('[data-bar-choice="keep"]').click(); await wait(300)
-    check('the bar\'s right-click lists only buttons it has, and unticking "Keep as…" takes it off the bar and back',
+    check('the bar\'s right-click lists only buttons it has, and unticking “Keep” takes it off the bar and back',
       listed.includes('keep') && !listed.includes('capture') && !listed.includes('gem') && wasShown && hidden && (await keep.isVisible()),
       JSON.stringify({ listed, wasShown, hidden }))
     await h.keyboard.press('Escape'); await wait(200)
   }
 
-  // A first-timer keeps the picked words as a gem from “Keep as…”: kept at once, no card asking for them in other
-  // words first (the owner, 17 Dec, on the rewording card: "Cut it"), and the words stay in the note, marked.
+  // An everyday user keeps a line as a quote to remember (the owner, 20 Dec, "fix", on the old “Keep as…” that mixed a
+  // place, a mark and two kinds): “Keep” offers the kinds (Note, Quote, Term), a Remember switch under them and, set
+  // apart, “To the Inbox”; no “Capture” or “Gem” row. Remember switched on, “Quote” keeps the words at once (no card to
+  // reword them first: the owner, 17 Dec, "Cut it") as one note of kind quote in Passages, marked to remember, linked
+  // back to this note, the words still in the note; and the switch is still on the next time the menu opens.
   {
-    const gemsBefore = (await v('gems')).filter((one) => /^Paint/.test(one.title ?? '')).length
+    const isPaint = (one) => /^Paint/.test(one.title ?? '') && one.id !== paintNote
+    const before = new Set((await h.evaluate(() => window.api.captures.list())).filter(isPaint).map((one) => one.id))
     await h.mouse.move(box.x + 2, box.y + box.height / 2)
     await h.mouse.down()
     await h.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
     await h.mouse.up()
     await wait(300)
-    await h.locator('[data-selection-bar] button[aria-label="Keep as"]').first().click(); await wait(400)
-    await h.locator('[data-keep-as="gem"]').first().click(); await wait(1200)
+    await h.locator('[data-selection-bar] button[aria-label="Keep"]').first().click(); await wait(400)
+    const rows = await h.evaluate(() => [...document.querySelectorAll('[data-keep-as]')].map((one) => one.getAttribute('data-keep-as')))
+    const remember = h.locator('[data-keep-remember] [role="switch"]').first()
+    if ((await remember.getAttribute('aria-checked')) !== 'true') await remember.click()
+    await wait(200)
+    await h.locator('[data-keep-as="quote"]').first().click(); await wait(1500)
     const cards = await h.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((one) => one.getClientRects().length).map((one) => one.getAttribute('aria-label')))
-    const gemsAfter = (await v('gems')).filter((one) => /^Paint/.test(one.title ?? '')).length
-    check('“Keep as…” › “Gem” keeps the words at once, with no card to reword them first', !cards.length && gemsAfter === gemsBefore + 1 && (await read()).text.includes('Paint'),
-      JSON.stringify({ cards, gemsBefore, gemsAfter }))
+    const kept = (await h.evaluate(() => window.api.captures.list())).filter(isPaint).filter((one) => !before.has(one.id))
+    const quote = kept[0] ? await h.evaluate((id) => window.api.captures.get(id), kept[0].id) : null
+    const folder = (await v('settings')).passagesFolder
+    const inPassages = folder ? await v('folders:passages', folder) : []
+    check('“Keep” offers Note, Quote, Term, then To the Inbox; no Capture or Gem row', ['note', 'quote', 'term', 'inbox'].every((one) => rows.includes(one)) && !rows.includes('gem') && !rows.includes('capture')
+      && rows.indexOf('term') < rows.indexOf('inbox'), JSON.stringify(rows))
+    check('“Keep” › “Quote” with Remember on: one quote in Passages, remembered, linked back here, at once, the words still in the note',
+      !cards.length && kept.length === 1 && quote?.kind === 'quote' && !!quote?.rememberedAt && quote?.originId === paintNote && inPassages.includes(quote?.id) && (await read()).text.includes('Paint'),
+      JSON.stringify({ cards, kept: kept.length, kind: quote?.kind, rememberedAt: quote?.rememberedAt, originId: quote?.originId, paintNote, inPassages: inPassages.includes(quote?.id) }))
+    await h.mouse.move(box.x + 2, box.y + box.height / 2)
+    await h.mouse.down()
+    await h.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
+    await h.mouse.up()
+    await wait(300)
+    await h.locator('[data-selection-bar] button[aria-label="Keep"]').first().click(); await wait(400)
+    check('the Remember switch is still on when “Keep” opens again', (await h.locator('[data-keep-remember] [role="switch"]').first().getAttribute('aria-checked')) === 'true')
+    await h.keyboard.press('Escape'); await wait(200)
   }
 
   // An everyday reader picks a word's name, whole, and opens Writing help to find what it means (the owner, 19 Dec: on

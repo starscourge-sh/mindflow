@@ -11,7 +11,7 @@
 // Ways in covered, per part (light, then dark; the run's window, then 900x700, then wide):
 //   pages-reader   Books by ⌘K, a PDF found by the shelf's search and opened from its panel; scrolled fast by the wheel,
 //                  zoomed by ⌘+ ⌘− and by a pinch (⌃ and the wheel), words picked by the mouse within a page and across
-//                  a page break, highlighted from the right-click, a note added to a highlight ("Keep as a gem", then
+//                  a page break, highlighted from the right-click, a note added to a highlight ("Keep as a quote", then
 //                  "Why keep this?"), a highlight removed and taken back, the highlights list (Details) and a jump from
 //                  it, a note opened by ⌘K mid-selection and ⌘[ back, the window narrow and wide, dark, the book
 //                  left and opened again
@@ -394,22 +394,22 @@ async function partReader() {
     return [!(picked.includes(a) && picked.includes(z)) && `picked “${picked.slice(0, 80)}…”, which lacks “${a}” (p. 1) or “${z}” (p. 2)`]
   }, { scope })
 
-  // 8. A note on a highlight: “Keep as a gem” on its right-click, then "Why keep this?" answered.
+  // 8. A note on a highlight: “Keep as a quote” on its right-click, then "Why keep this?" answered.
   const markAt = (id) => h.evaluate((id) => { const one = document.querySelector(`.pdf-reader .pdf-mark[data-mark=${JSON.stringify(id)}]`); if (!one) return null; one.scrollIntoView({ block: 'center' }); const r = one.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }, id)
   const toMark = async (one) => { if (!(await markAt(one.id))) await goToPage(one.page); await wait(500); return markAt(one.id) }
-  await step('8. a note added to a highlight (“Keep as a gem”, then “Why keep this?”) is kept on its gem', async () => {
+  await step('8. a note added to a highlight (“Keep as a quote”, then “Why keep this?”) is kept on its gem', async () => {
     if (!first) return ['no highlight from step 5 to write on']
     const at = await toMark(first)
     if (!at) return [`the highlight “${first.quote}” is not drawn on p. ${first.page}`]
     await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(450)
-    await menuRow(/^Keep as a gem/).click({ timeout: 3000 }); await wait(900)
+    await menuRow(/^Keep as a quote/).click({ timeout: 3000 }); await wait(900)
     const asked = await waitFor(() => h.evaluate(() => document.activeElement?.classList.contains('pdf-why-field') ?? false), 3000)
     if (asked) { await type('Breaking the reader, a note on this line'); await h.keyboard.press('Enter'); await wait(800) }
     const now = (await highlights(src)).find((one) => one.id === first.id)
     const notes = now?.gemId ? ((await v('glosses', now.gemId).catch(() => [])) ?? []).map((one) => one.body) : []
     return [
-      !asked && '“Why keep this?” did not come up, focused, after “Keep as a gem”',
-      !now?.gemId && 'the highlight has no gem after “Keep as a gem”',
+      !asked && '“Why keep this?” did not come up, focused, after “Keep as a quote”',
+      !now?.gemId && 'the highlight has no gem after “Keep as a quote”',
       asked && !notes.some((one) => String(one).includes('Breaking the reader')) && `the note is not on the gem (it holds ${JSON.stringify(notes).slice(0, 120)})`
     ]
   }, { scope })

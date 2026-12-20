@@ -592,7 +592,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     if (gemId) setWhyFor({ id: gemId, x: picked.x, y: picked.y, bottom: picked.bottom })
     getSelection()?.removeAllRanges()
     setPicked(null)
-    said(gem ? "Kept as a gem" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "capture", id: gemId, title: picked.quote } : undefined, { cue: "saved" })
+    said(gem ? "Kept as a quote in Passages, marked to remember" : color === "later" ? "Marked for a card" : "Highlighted", true, gemId ? { type: "capture", id: gemId, title: picked.quote } : undefined, { cue: "saved" })
   }
   const copyCited = async (quote: string, page: number): Promise<void> => {
     const { author, where } = await whereFrom(page)
@@ -748,7 +748,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     // Named for what it is, a figure from this page: its first line is the picture, which no list can show as a name.
     await call("item:save", gem, { title: `Figure from ${where}` })
     setSnipped(null)
-    said("Kept as a gem", true, { type: "capture", id: gem, title: `Figure from ${where}` }, { cue: "saved" })
+    said("Kept in Passages, marked to remember", true, { type: "capture", id: gem, title: `Figure from ${where}` }, { cue: "saved" })
   }
   // Esc leaves snipping, and drops a snip not yet used.
   useEffect(() => {
@@ -860,7 +860,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     const band = scroller.current?.querySelector<HTMLElement>(`.pdf-mark[data-mark="${one.id}"]`)?.getBoundingClientRect()
     const frame = scroller.current?.getBoundingClientRect()
     if (band && frame && scroller.current) setWhyFor({ id: gemId, x: band.left + band.width / 2 - frame.left, y: band.top - frame.top + scroller.current.scrollTop, bottom: band.bottom - frame.top + scroller.current.scrollTop })
-    said("Kept as a gem", true, { type: "capture", id: gemId, title: one.quote }, { cue: "saved" })
+    said("Kept as a quote in Passages, marked to remember", true, { type: "capture", id: gemId, title: one.quote }, { cue: "saved" })
   }
 
   /**
@@ -1589,7 +1589,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
                       <SquareStack className="tiptap-button-icon" />
                       <span className="tiptap-button-text">Card</span>
                     </Button>
-                    <Button data-style="ghost" aria-label="Keep" title="Keep the snip as a gem  K" onClick={() => void keepSnip(snipped)}>
+                    <Button data-style="ghost" aria-label="Keep" title="Keep the snip in Passages, marked to remember  K" onClick={() => void keepSnip(snipped)}>
                       <Gem className="tiptap-button-icon" />
                       <span className="tiptap-button-text">Keep</span>
                     </Button>

@@ -474,12 +474,12 @@ try {
     getSelection().addRange(range)
   })
   await wait(400)
-  // No bar pops over the page: right-click on the words offers "Keep as a gem", with its key.
+  // No bar pops over the page: right-click on the words offers "Keep as a quote", with its key.
   check('picking words shows no bar over the page', await h.evaluate(() => !document.querySelector('.pdf-reader .pdf-keep-bar')), '')
   const keepAt = await h.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
   await h.mouse.click(keepAt.x, keepAt.y, { button: 'right' }); await wait(500)
-  check('picked words offer Keep as a gem on right-click', await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent.trim().startsWith('Keep as a gem'))), '')
-  await h.click('[role="menuitem"]:has-text("Keep as a gem")'); await wait(900)
+  check('picked words offer Keep as a quote on right-click', await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent.trim().startsWith('Keep as a quote'))), '')
+  await h.click('[role="menuitem"]:has-text("Keep as a quote")'); await wait(900)
   const kept = await h.evaluate(async () => {
     const one = document.querySelector('.pdf-reader .pdf-mark')
     return { band: !!one, page: one?.closest('.pdf-page')?.dataset.page }
@@ -500,7 +500,7 @@ try {
   const gemWhy = (await v('glosses', marks[0]?.gemId)).map((one) => one.body)
   check('the reason is kept as the gem\'s thought', gemWhy.includes('the line for chapter two'), JSON.stringify(gemWhy))
   // The book is the gem's source and the page its place, never a person called "The Probe Book, p. 3"; it is a passage, the words kept from the book.
-  check('the gem names the book as its source and the page as its place', gem?.medium === 'The Probe Book' && gem?.passage === 'p. 3' && !gem?.attribution && gem?.kind === 'passage', JSON.stringify({ medium: gem?.medium, passage: gem?.passage, attribution: gem?.attribution, kind: gem?.kind }))
+  check('the gem names the book as its source and the page as its place', gem?.medium === 'The Probe Book' && gem?.passage === 'p. 3' && !gem?.attribution && gem?.kind === 'quote', JSON.stringify({ medium: gem?.medium, passage: gem?.passage, attribution: gem?.attribution, kind: gem?.kind }))
   check('the gem links back to the page and mark', body.includes(`#page=3&mark=${marks[0]?.id}`), body.slice(0, 300))
   // Zoomed in, the mark is drawn again over the same words.
   await tool('Larger'); await wait(1200)
@@ -516,11 +516,11 @@ try {
   const at = await h.evaluate(() => { const r = document.querySelector('.pdf-reader .pdf-mark').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
   await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(500)
   const menu = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.trim()))
-  check('right-click on a mark offers its gem and removing it', menu.includes('In a gem: Open') && menu.includes('Remove highlight'), JSON.stringify(menu))
-  // "In a gem: Open" opens the gem Keep made, in place of the reader; Back returns to the PDF.
-  await h.click('[role="menuitem"]:has-text("In a gem: Open")'); await wait(1200)
+  check('right-click on a mark offers its gem and removing it', menu.includes('Kept as a quote: Open') && menu.includes('Remove highlight'), JSON.stringify(menu))
+  // "Kept as a quote: Open" opens the gem Keep made, in place of the reader; Back returns to the PDF.
+  await h.click('[role="menuitem"]:has-text("Kept as a quote: Open")'); await wait(1200)
   const gemShown = await h.evaluate((gemId) => ({ open: !!document.querySelector(`[data-open="${gemId}"]`), reader: !!document.querySelector('.pdf-reader'), words: document.querySelector(`[data-open="${gemId}"]`)?.textContent.includes('quiet sentence worth keeping') ?? false }), marks[0]?.gemId)
-  check('"In a gem: Open" opens the gem with its quote', gemShown.open && gemShown.words && !gemShown.reader, JSON.stringify(gemShown))
+  check('"Kept as a quote: Open" opens the gem with its quote', gemShown.open && gemShown.words && !gemShown.reader, JSON.stringify(gemShown))
   // Its page under the quote says the page its link names, never an empty "Page number" over "The Probe Book, p. 3".
   const gemPage = await h.evaluate((gemId) => [...document.querySelectorAll(`[data-open="${gemId}"] [data-page-number] input`)].map((one) => one.value), marks[0]?.gemId)
   check('the gem\'s page under its quote is the page it was kept from', gemPage.length > 0 && gemPage.every((one) => one === '3'), JSON.stringify(gemPage))
@@ -554,7 +554,7 @@ try {
   const headAt = await h.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
   await h.mouse.click(headAt.x, headAt.y, { button: 'right' }); await wait(500)
   const bar = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((one) => one.getAttribute('aria-label') || one.textContent.trim()))
-  check('the menu offers Highlight, the colours, Keep and Copy with citation', ['Highlight', 'Yellow', 'Green', 'Blue', 'Pink'].every((one) => bar.some((row) => row.startsWith(one))) && ['Keep as a gem', 'Copy with citation'].every((one) => bar.some((row) => row.startsWith(one))), JSON.stringify(bar))
+  check('the menu offers Highlight, the colours, Keep and Copy with citation', ['Highlight', 'Yellow', 'Green', 'Blue', 'Pink'].every((one) => bar.some((row) => row.startsWith(one))) && ['Keep as a quote', 'Copy with citation'].every((one) => bar.some((row) => row.startsWith(one))), JSON.stringify(bar))
   check('every row of the menu shows the hand', await h.evaluate(() => [...document.querySelectorAll('[role="menu"] :is([role="menuitem"], [role="menuitemradio"])')].every((one) => getComputedStyle(one).cursor === 'pointer')), '')
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-read-bar.png` })
   await h.click('[role="menu"] [role="menuitemradio"][aria-label="Green"]'); await wait(700)
@@ -572,27 +572,27 @@ try {
   all = await v('pdf:highlights', pdfSrc)
   const byKey = all.find((one) => one.quote === 'of')
   check('H highlights in the colour last used', byKey?.color === 'green' && !byKey.gemId, JSON.stringify(byKey))
-  // Right-click a highlight: its colour, "Keep as a gem" (it has none yet), copy, remove.
+  // Right-click a highlight: its colour, "Keep as a quote" (it has none yet), copy, remove.
   const greenAt = await h.evaluate((id) => { const r = document.querySelector(`.pdf-mark[data-mark="${id}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } }, green?.id)
   await h.mouse.click(greenAt.x, greenAt.y, { button: 'right' }); await wait(500)
   const rows = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].map((one) => one.getAttribute('aria-label') ?? one.textContent.trim()))
-  check('right-click on a highlight offers its colours, Keep as a gem, Copy with citation and Remove', ['Blue', 'Keep as a gem', 'Copy with citation', 'Remove highlight'].every((one) => rows.includes(one)), JSON.stringify(rows))
+  check('right-click on a highlight offers its colours, Keep as a quote, Copy with citation and Remove', ['Blue', 'Keep as a quote', 'Copy with citation', 'Remove highlight'].every((one) => rows.includes(one)), JSON.stringify(rows))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-mark-menu.png` })
   await h.click('[role="menuitemradio"][aria-label="Blue"]'); await wait(600)
   all = await v('pdf:highlights', pdfSrc)
   check('a colour from the menu recolours the highlight', all.find((one) => one.id === green?.id)?.color === 'blue', JSON.stringify(all))
   await h.mouse.click(greenAt.x, greenAt.y, { button: 'right' }); await wait(500)
-  await h.click('[role="menuitem"]:has-text("Keep as a gem")'); await wait(900)
+  await h.click('[role="menuitem"]:has-text("Keep as a quote")'); await wait(900)
   all = await v('pdf:highlights', pdfSrc)
   const madeGem = all.find((one) => one.id === green?.id)?.gemId
   const greenGem = madeGem ? await v('item', madeGem) : null
-  check('"Keep as a gem" on a highlight makes its gem, the book and page as on Keep', greenGem?.medium === 'The Probe Book' && greenGem?.passage === 'p. 3' && greenGem?.kind === 'passage' && JSON.stringify(greenGem?.body).includes(`mark=${green?.id}`), JSON.stringify({ medium: greenGem?.medium, passage: greenGem?.passage }))
+  check('"Keep as a quote" on a highlight makes its gem, the book and page as on Keep', greenGem?.medium === 'The Probe Book' && greenGem?.passage === 'p. 3' && greenGem?.kind === 'quote' && JSON.stringify(greenGem?.body).includes(`mark=${green?.id}`), JSON.stringify({ medium: greenGem?.medium, passage: greenGem?.passage }))
   // Right-click on picked words: the bar's own actions.
   await pickHeading(10, 13); await wait(400)
   const pickedAt = await h.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
   await h.mouse.click(pickedAt.x, pickedAt.y, { button: 'right' }); await wait(500)
   const pickedRows = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.trim()))
-  check('right-click on picked words offers Highlight, Keep as a gem and Copy with citation', ['Highlight', 'Keep as a gem', 'Copy with citation'].every((one) => pickedRows.some((row) => row.startsWith(one))), JSON.stringify(pickedRows))
+  check('right-click on picked words offers Highlight, Keep as a quote and Copy with citation', ['Highlight', 'Keep as a quote', 'Copy with citation'].every((one) => pickedRows.some((row) => row.startsWith(one))), JSON.stringify(pickedRows))
   await h.keyboard.press('Escape'); await wait(300)
   await h.evaluate(() => getSelection().removeAllRanges())
   // L looks the words up where they sit: the dictionary's meaning and Wikipedia's summary, each kept as a Lookup with why and where.

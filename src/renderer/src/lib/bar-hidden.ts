@@ -9,7 +9,7 @@ export const BAR_BUTTONS: Record<string, string> = {
   link: ':is([data-make-link], [data-edit-link], [data-remove-link], [data-read-link])',
   styles: 'button[aria-label="More text styles"]',
   bookmark: 'button[aria-label="Turn this link into a card"]',
-  keep: 'button[aria-label="Keep as"]',
+  keep: 'button[aria-label="Keep"]',
   task: ':is(button[aria-label="Task"], [data-make-tasks])',
   lines: '[data-look-up]',
   move: '[data-turn-into-page]',

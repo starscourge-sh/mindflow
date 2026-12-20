@@ -170,16 +170,16 @@ try {
   check('picking words shows no bar over the article', await h.evaluate(() => !document.querySelector('.web-reader .pdf-keep-bar')), '')
   const keepAt = await h.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
   await h.mouse.click(keepAt.x, keepAt.y, { button: 'right' }); await wait(500)
-  check('picked words offer Keep as a gem on right-click', await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent.trim().startsWith('Keep as a gem'))), '')
+  check('picked words offer Keep as a quote on right-click', await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].some((one) => one.textContent.trim().startsWith('Keep as a quote'))), '')
   await h.screenshot({ path: `${shots}/web-keep.png` })
-  await h.click('[role="menuitem"]:has-text("Keep as a gem")'); await wait(900)
+  await h.click('[role="menuitem"]:has-text("Keep as a quote")'); await wait(900)
   const marks = await v('pdf:highlights', `${SITE}/article`)
   check('Keep saves a highlight with the words around it', marks.length === 1 && marks[0].quote === 'quiet sentence worth keeping' && marks[0].prefix.endsWith('A ') && marks[0].suffix.startsWith(' sits'), JSON.stringify(marks))
   const gem = marks[0]?.gemId ? await v('item', marks[0].gemId) : null
   const body = JSON.stringify(gem?.body ?? '')
   check('the gem holds the quote', /quiet sentence worth keeping/.test(body), body.slice(0, 200))
   // The article is the gem's source and its byline who said it; it is a quote.
-  check('its source is "Article title, Site", by its author', gem?.medium === 'The Garden Essay, Probe Times' && gem?.attribution === 'Ada Probe' && gem?.kind === 'passage', JSON.stringify({ medium: gem?.medium, attribution: gem?.attribution, kind: gem?.kind }))
+  check('its source is "Article title, Site", by its author', gem?.medium === 'The Garden Essay, Probe Times' && gem?.attribution === 'Ada Probe' && gem?.kind === 'quote', JSON.stringify({ medium: gem?.medium, attribution: gem?.attribution, kind: gem?.kind }))
   check('it links back to the article and mark', body.includes(`haligtree://article?href=${encodeURIComponent(`${SITE}/article`)}&mark=${marks[0]?.id}`), body.slice(0, 400))
   check('the highlight is drawn', (await drawnIn()).join() === '1', JSON.stringify(await drawnIn()))
   check('Keep left the words as they were drawn (nothing rebuilt them)', await h.evaluate(() => window.__firstWords === document.querySelector('.web-reader-body p')?.firstChild), '')
@@ -193,10 +193,10 @@ try {
   })
   await h.mouse.click(at.x, at.y, { button: 'right' }); await wait(500)
   const menu = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.trim()))
-  check('right-click on the highlight offers its gem and removing it', menu.includes('In a gem: Open') && menu.includes('Remove highlight'), JSON.stringify(menu))
+  check('right-click on the highlight offers its gem and removing it', menu.includes('Kept as a quote: Open') && menu.includes('Remove highlight'), JSON.stringify(menu))
   await h.keyboard.press('Escape'); await wait(300)
 
-  // A colour on the bar highlights without a gem, drawn in that colour; its menu offers "Keep as a gem" and its colours.
+  // A colour on the bar highlights without a gem, drawn in that colour; its menu offers "Keep as a quote" and its colours.
   const pickSits = () => h.evaluate(() => {
     const text = [...document.querySelectorAll('.web-reader-body p')].find((one) => /quiet sentence/.test(one.textContent)).firstChild
     const from = text.data.indexOf('sits here')
@@ -210,7 +210,7 @@ try {
   const sitsAt = await h.evaluate(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
   await h.mouse.click(sitsAt.x, sitsAt.y, { button: 'right' }); await wait(500)
   const webBar = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] :is([role="menuitem"], [role="menuitemradio"])')].map((one) => one.getAttribute('aria-label') || one.textContent.trim()))
-  check('the menu offers Highlight, its colours, Keep and Copy with citation', ['Highlight', 'Blue', 'Keep as a gem', 'Copy with citation'].every((one) => webBar.some((row) => row.startsWith(one))), JSON.stringify(webBar))
+  check('the menu offers Highlight, its colours, Keep and Copy with citation', ['Highlight', 'Blue', 'Keep as a quote', 'Copy with citation'].every((one) => webBar.some((row) => row.startsWith(one))), JSON.stringify(webBar))
   await h.screenshot({ path: `${shots}/web-read-bar.png` })
   await h.keyboard.press('Escape'); await wait(300)
   await h.keyboard.press('Meta+Shift+c'); await wait(400)
@@ -230,12 +230,12 @@ try {
   })
   await h.mouse.click(blueAt.x, blueAt.y, { button: 'right' }); await wait(500)
   const blueMenu = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].map((one) => one.getAttribute('aria-label') ?? one.textContent.trim()))
-  check('its menu offers its colours and Keep as a gem', ['Pink', 'Keep as a gem', 'Copy with citation', 'Remove highlight'].every((one) => blueMenu.includes(one)), JSON.stringify(blueMenu))
+  check('its menu offers its colours and Keep as a quote', ['Pink', 'Keep as a quote', 'Copy with citation', 'Remove highlight'].every((one) => blueMenu.includes(one)), JSON.stringify(blueMenu))
   await h.click('[role="menuitemradio"][aria-label="Pink"]'); await wait(600)
   webMarks = await v('pdf:highlights', `${SITE}/article`)
   check('a colour from the menu recolours it', webMarks.find((one) => one.id === blue?.id)?.color === 'pink' && (await drawnIn('mark-pink')).join() === '1', JSON.stringify(webMarks.map((one) => one.color)))
   await h.mouse.click(blueAt.x, blueAt.y, { button: 'right' }); await wait(500)
-  await h.click('[role="menuitem"]:has-text("Keep as a gem")'); await wait(900)
+  await h.click('[role="menuitem"]:has-text("Keep as a quote")'); await wait(900)
   webMarks = await v('pdf:highlights', `${SITE}/article`)
   const sitsGem = webMarks.find((one) => one.id === blue?.id)?.gemId ? await v('item', webMarks.find((one) => one.id === blue?.id).gemId) : null
   await h.click('.web-reader button[aria-label="Highlights"]'); await wait(400)
@@ -244,7 +244,7 @@ try {
   await h.click('.web-reader .pdf-marks-list .pdf-outline-row:has-text("sits here")'); await wait(500)
   check('a row lights its highlight', (await drawnIn('flash')).join() === '1', JSON.stringify(await drawnIn('flash')))
   await h.click('.web-reader button[aria-label="Highlights"]'); await wait(300)
-  check('"Keep as a gem" makes its gem, sourced as Keep does', sitsGem?.medium === 'The Garden Essay, Probe Times' && sitsGem?.attribution === 'Ada Probe' && JSON.stringify(sitsGem?.body).includes('sits here'), JSON.stringify({ medium: sitsGem?.medium, attribution: sitsGem?.attribution }))
+  check('"Keep as a quote" makes its gem, sourced as Keep does', sitsGem?.medium === 'The Garden Essay, Probe Times' && sitsGem?.attribution === 'Ada Probe' && JSON.stringify(sitsGem?.body).includes('sits here'), JSON.stringify({ medium: sitsGem?.medium, attribution: sitsGem?.attribution }))
 
   // ⌘K finds the article by its title.
   const found = await h.evaluate(() => window.api.captures.find('garden essay'))

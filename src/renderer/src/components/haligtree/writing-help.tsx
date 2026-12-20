@@ -40,7 +40,7 @@ export const HELPS: Row[] = [
   { id: 'fix', label: 'Fix it', does: 'Spelling, grammar and punctuation, as few of your words changed as it can', working: 'Fixing it on this Mac…', edits: true },
   { id: 'card', label: 'Make it a card', does: 'A question and its answer, for Review', working: 'Writing a card on this Mac…' },
   { id: 'ask', label: 'Make a question from it', does: 'The question these words raise, held in Questions with them as its first clue', working: 'Finding its question on this Mac…' },
-  { id: 'quote', label: 'Pull the quote', does: 'The line worth keeping, as a gem', working: 'Finding the line worth keeping on this Mac…' }
+  { id: 'quote', label: 'Pull the quote', does: 'The line worth keeping, as a note in Passages', working: 'Finding the line worth keeping on this Mac…' }
 ]
 
 /**
@@ -267,9 +267,10 @@ async function use(): Promise<void> {
   }
   if (!editor || editor.isDestroyed) return
   if (help.id === 'quote') {
-    // Kept as a gem, as the bar's Gem keeps words: the line marked in the note, with where it came from.
+    // Kept as a Note, as the bar's “Keep” › “Note” keeps words (Remember as its switch is set): the line marked in the
+    // note, with where it came from.
     const line = now.line ?? { from, to }
-    return void keep('gem', said.text, origin, null, { editor, from: line.from, to: line.to })
+    return void keep('note', said.text, origin, null, { editor, from: line.from, to: line.to })
   }
   // The new words in place of yours, in one change: one ⌘Z puts yours back, and typing after it is a change of its own.
   const marks = shared(editor, from, to).map((mark) => mark.toJSON())
@@ -450,7 +451,7 @@ export function placeBy(anchor: { editor: Editor; from: number; to: number } | n
 }
 
 
-const PRIMARY: Partial<Record<Help, string>> = { card: 'Make the card', ask: 'Hold this question', quote: 'Keep as a gem' }
+const PRIMARY: Partial<Record<Help, string>> = { card: 'Make the card', ask: 'Hold this question', quote: 'Keep the line' }
 
 /** By words picked in a reader: under them, or over them when there is no room below, always inside the window. */
 function under(rect: Away['rect'], height: number): { left: number; top: number; origin: string } {

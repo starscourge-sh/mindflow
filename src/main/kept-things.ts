@@ -39,6 +39,12 @@ export const KEPT_COLUMNS = ['remembered_at text', 'mode text', 'passage text', 
 export const remembered = (alias = ''): string => `${alias}remembered_at is not null`
 /** A gem as Gems, the Feed and Home list it: marked, not in the Bin. */
 export const GEM_NOTE = "remembered_at is not null and status != 'discarded'"
+/** Words lifted out of a note, a PDF or a web page, kept in the Passages folder: a passage, or a quote or term picked
+ *  as one (kind is the only difference: it stays a quote or a term, saying where it came from as a passage does).
+ *  What goes with the folder, and with its note to another book. */
+export const LIFTED_NOTE = "(kind = 'passage' or (kind in ('quote', 'word') and coalesce(passage, origin_id, page_url) is not null))"
+export const isLifted = (row: { kind?: unknown; passage?: unknown; origin_id?: unknown; page_url?: unknown }): boolean =>
+  row.kind === 'passage' || ((row.kind === 'quote' || row.kind === 'word') && (row.passage ?? row.origin_id ?? row.page_url) != null)
 /** A question as the Questions view lists it. */
 export const QUESTION_NOTE = "kind = 'question' and status != 'discarded'"
 

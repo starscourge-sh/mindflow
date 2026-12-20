@@ -90,7 +90,7 @@ function Swatch({ color, on, later = false }: { color: string; on: boolean; /** 
 
 /**
  * Over the picked words, as the note editor's own selection bar: "Highlight"
- * in the colour last used, the other colours beside it, then "Keep" as a gem
+ * in the colour last used, the other colours beside it, then "Keep as a quote" (a quote in Passages, marked to remember)
  * and "Copy" with the book and page. Each shows its key.
  */
 /**
@@ -143,7 +143,7 @@ function usePlaced(box: React.RefObject<HTMLDivElement | null>, at: { x: number;
 
 /**
  * The keys for picked words in this reader (shown as keycaps on their right-click menu): H
- * highlights in the last colour, 1 to 6 in each colour (6 is "Mark for a card"), K keeps a gem, ⇧⌘C
+ * highlights in the last colour, 1 to 6 in each colour (6 is "Mark for a card"), K keeps a quote, ⇧⌘C
  * copies with the citation. Says whether the key was one.
  */
 export function readKey(event: KeyboardEvent, actions: ReadActions): boolean {
@@ -206,7 +206,7 @@ function readPeeks(picked: Picked, keyed = true): Record<string, MenuPeekEntry> 
   const all: Record<string, MenuPeekEntry> = {
     ...colours,
     highlight: { text: "**The words get a colour that stays on the page.** H uses the last colour; 1 to 5 pick one.", whole: true, fit: true, art: () => (<><Before>{before}{words}{after}</Before><Arrow /><Words picked={picked} style={lit(markCss(lastColor()))} /></>) },
-    keep: { text: "**The words become a gem, with where they came from.** It comes back in Home and the Feed.", keys: "K", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{quoted(words, 80)}</p><p className="mt-1 text-[0.5588rem] text-muted-foreground">{picked.where}</p></MCard>) },
+    keep: { text: "**The words become a quote in Passages, with where they came from, marked to remember.** It comes back in Home and the Feed.", keys: "K", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{quoted(words, 80)}</p><p className="mt-1 text-[0.5588rem] text-muted-foreground">{picked.where}</p></MCard>) },
     later: { text: "**Mark words to turn into cards later, all at once.** “Make your marked cards” asks for each.", keys: "6", whole: true, fit: true, art: () => <Words picked={picked} className="border-b border-dashed" style={{ borderColor: "var(--tt-brand-color-500, #c08a2e)" }} /> },
     cite: { text: "**Copied with where they came from,** ready to paste into an essay.", keys: "⇧⌘C", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{quoted(words, 80)} ({where})</p></MCard>) },
     copy: { text: "**Just the words, copied as they are.**", keys: "⌘C", whole: true, fit: true, art: () => (<MCard><p className="font-serif text-[0.6471rem] leading-snug">{words}</p></MCard>) },
@@ -232,7 +232,7 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
       <ContextMenuSeparator />
       <ContextMenuItem data-peek="keep" onSelect={actions.keep}>
         <Gem />
-        Keep as a gem
+        Keep as a quote
         <ContextMenuShortcut>K</ContextMenuShortcut>
       </ContextMenuItem>
       {/* One line for making a card (the user, 18 Nov: four lines did it): a press makes the card, as C does; its other
@@ -291,7 +291,7 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
       )}
       {/* Apple Intelligence on this Mac: the question these words raise, kept as a question you hold (writing-help.tsx).
           One plain row: a "Writing help" menu on words you did not write said the wrong thing, and its "Pull the quote"
-          ended where "Keep as a gem" does (cut list #110). */}
+          ended where "Keep as a quote" does (cut list #110). */}
       {actions.written && meets(capsNow(), "ai") && (
         <ContextMenuItem data-help="ask" data-mac-needs="ai" onSelect={() => {
           const range = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0).getBoundingClientRect() : null
@@ -343,12 +343,12 @@ export function MarkMenu({ color, gem, about, onColor, onKeep, onOpenGem, onCopy
       {gem ? (
         <ContextMenuItem onSelect={onOpenGem}>
           <Gem />
-          In a gem: Open
+          Kept as a quote: Open
         </ContextMenuItem>
       ) : (
         <ContextMenuItem onSelect={onKeep}>
           <Gem />
-          Keep as a gem
+          Keep as a quote
         </ContextMenuItem>
       )}
       <ContextMenuItem onSelect={onCopy}>

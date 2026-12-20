@@ -63,7 +63,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -2665,8 +2665,8 @@ export function registerHaligtree(): void {
     const counted = countSpan(db, from, to)
     // Kept in one go, not over the week: ten or more gems lifted out of notes in the same minute (a pass over saved
     // links, each quoted passage a gem), said apart as what it was, never as a week of keeping (the owner, 29 Nov).
-    const lifted = db.prepare(`select count(*) passages, count(distinct origin_id) notes from captures where remembered_at >= ? and remembered_at <= ? and kind = 'passage' and status != 'discarded' and archived_at is null and origin_id is not null
-      and substr(remembered_at, 1, 16) in (select substr(remembered_at, 1, 16) from captures where remembered_at >= ? and remembered_at <= ? and kind = 'passage' and origin_id is not null group by 1 having count(*) >= 10)`).get(from, to, from, to) as { passages: number; notes: number }
+    const lifted = db.prepare(`select count(*) passages, count(distinct origin_id) notes from captures where remembered_at >= ? and remembered_at <= ? and ${LIFTED_NOTE} and status != 'discarded' and archived_at is null and origin_id is not null
+      and substr(remembered_at, 1, 16) in (select substr(remembered_at, 1, 16) from captures where remembered_at >= ? and remembered_at <= ? and ${LIFTED_NOTE} and origin_id is not null group by 1 having count(*) >= 10)`).get(from, to, from, to) as { passages: number; notes: number }
     return { lifted, caught: counted.captures, kept: counted.gems + counted.pages, pages: counted.pages, reviewed: counted.reviews, finished: counted.tasksDone, from }
   }
   // A week's figures, Monday to Sunday: this week's to now, or a past one's whole.
@@ -3125,7 +3125,8 @@ export function registerHaligtree(): void {
   // Words picked out of a note, a PDF or a web page and remembered: a passage, a note of its own in the Passages
   // folder, marked, pointing back at where it came from (kept things, 19 Dec). Made as a study card while reading
   // instead (Settings, or no ⌥), it is a card and no note.
-  handle('gem:from', (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote'; /** Made as a card while reading; `gem`: ⌥ held, kept as a gem too. */ card?: { gem?: boolean } }) => {
+  // `kind`: what the words are kept as (the selection bar's Note, Quote or Term); `remember`: false keeps it unmarked.
+  handle('gem:from', (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote' | 'word'; remember?: boolean; /** Made as a card while reading; `gem`: ⌥ held, kept as a gem too. */ card?: { gem?: boolean } }) => {
     // Who said it and where it is from, the note's own when the caller names none: a card or passage made from a note keeps its source, as `askedOn` does.
     const said = origin.captureId ? db.prepare('select attribution, medium from captures where id = ?').get(origin.captureId) as { attribution: string | null; medium: string | null } | undefined : undefined
     const attribution = origin.attribution !== undefined ? origin.attribution : said?.attribution ?? null
@@ -3133,7 +3134,7 @@ export function registerHaligtree(): void {
     // The page it was lifted from, exactly: the reader's own address, else the last web link in the words (item 51).
     const address = addressInWords(text)
     const from = origin.captureId && db.prepare('select 1 from captures where id = ?').get(origin.captureId) ? origin.captureId : null
-    const passageOf = (): string => rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' ? 'quote' : 'note', body: text, attribution, medium,
+    const passageOf = (): string => rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' || origin.kind === 'word' ? origin.kind : 'note', body: text, attribution, medium, remember: origin.remember !== false,
       private: !!from && !!(db.prepare('select private from captures where id = ?').get(from) as { private: number }).private,
       passage: { from, key: origin.passage, pageUrl: address || null, pageName: (address && nameInWords(text)) || null } }).id
     // A card made while reading is a card; ⌥ held (or Settings' "Cards made while reading: a passage") keeps its words
@@ -3194,17 +3195,16 @@ export function registerHaligtree(): void {
   // Taken back straight after: words lifted out of a note as a capture or a passage (Undo on its toast). Called only
   // with what that lift just made; a passage must still be only a passage to go.
   handle('lifted:undo', (type: 'capture' | 'card', id: string) => {
-    const passage = db.prepare("select origin_id from captures where id = ? and kind = 'passage'").get(id) as { origin_id: string | null } | undefined
-    if (type === 'capture' && !passage) db.prepare('delete from captures where id = ?').run(id)
-    // A passage goes as a note deleted for good does, the mark it put on a PDF with it (before-bin.ts).
-    else if (passage) deleteNoteForGood(db, id)
+    // A capture or a passage goes as a note deleted for good does: the mark it put on a PDF and a term's card with it
+    // (before-bin.ts).
+    if (type === 'capture') deleteNoteForGood(db, id)
     else {
       const row = db.prepare("select id, capture_id as note, origins from nuggets where id = ? and tier = 'card' and line_of is null and state is null").get(id) as { id: string; note: string | null; origins: string | null } | undefined
       if (!row) return write(false)
       db.prepare('delete from glosses where item_id = ?').run(id)
       db.prepare('delete from nuggets where id = ?').run(id)
       // Made with a passage of its words (gem:from, ⌥): the passage goes with it.
-      if (row.note && row.origins === JSON.stringify([row.note]) && db.prepare("select 1 from captures where id = ? and kind = 'passage'").get(row.note)) deleteNoteForGood(db, row.note)
+      if (row.note && row.origins === JSON.stringify([row.note]) && db.prepare(`select 1 from captures where id = ? and ${LIFTED_NOTE}`).get(row.note)) deleteNoteForGood(db, row.note)
     }
     return write(true)
   })
@@ -4324,7 +4324,7 @@ export function registerHaligtree(): void {
     const out: { src: string; title: string; id: string | null }[] = []
     const seen = new Set<string>()
     const add = (src: string | undefined, title: string, id: string | null): void => void (src && !seen.has(src) && out.length < 60 && (seen.add(src), out.push({ src, title, id })))
-    for (const row of db.prepare("select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, title, medium, passage, body, captured_at from captures where kind = 'passage' and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc limit 40").all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
+    for (const row of db.prepare(`select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, title, medium, passage, body, captured_at from captures where ${LIFTED_NOTE} and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc limit 40`).all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
       add(PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
     for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
       for (const match of withoutStickers(row.body).matchAll(new RegExp(PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)

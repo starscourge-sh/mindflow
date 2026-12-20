@@ -966,8 +966,9 @@ function insert(patch: CapturePatch & { source?: string }, capturedAt: string, p
 
 /**
  * A note kept to remember (a gem, kept-things.ts): marked as it is made, kept in Writing (never the Inbox). Given
- * `passage`, it is words lifted out of a note (`from`), a PDF or a web page (`pageUrl`): kind 'passage', in the book's
- * Passages folder, saying what it was (`kind_was`) and where it came from. Its Markdown copy is written as any note's is.
+ * `passage`, it is words lifted out of a note (`from`), a PDF or a web page (`pageUrl`), in the book's Passages folder,
+ * saying where it came from: a quote or a term keeps its kind, other words are kind 'passage' saying what they were
+ * (`kind_was`). Its Markdown copy is written as any note's is.
  * `remember: false` keeps it without the mark (a passage kept, a card's note). Gives back its id and number.
  */
 export function rememberedNote(note: { title?: string; kind?: string; body: unknown; at?: string; attribution?: string | null; medium?: string | null;
@@ -977,11 +978,15 @@ export function rememberedNote(note: { title?: string; kind?: string; body: unkn
   const title = (note.title ?? '').trim()
   const passage = note.passage ?? null
   const folder = passage ? passagesFolder(db, at) : note.folder ?? null
-  const made = insert({ title, kind: (passage ? 'passage' : note.kind ?? 'note') as never, body: note.body as never, source: note.source }, at, { status: 'filed', folder })
+  // Lifted words are a passage, saying what they were (`kind_was`); a quote or a term stays a quote or a term wherever
+  // it was picked (kind is the only difference, kept things), so Quotes, the Feed's voices, Lookups, a term's meaning and
+  // its card all find it. Either way it lives in Passages, saying where it came from (kept-things.ts `LIFTED_NOTE`).
+  const lifted = !!passage && note.kind !== 'word' && note.kind !== 'quote'
+  const made = insert({ title, kind: (lifted ? 'passage' : note.kind ?? 'note') as never, body: note.body as never, source: note.source }, at, { status: 'filed', folder })
   db.prepare(`update captures set named = ?, remembered_at = ?, mode = ?, attribution = ?, medium = ?, private = max(private, ?), fields = ?, kind_was = ?,
     origin_id = ?, passage = ?, page_url = ?, window_title = ? where id = ?`).run(title && title !== 'Untitled' ? 1 : 0, note.remember === false ? null : at,
     note.remember === false ? null : (note.mode ?? 'encounter'), note.attribution?.trim() || null, note.medium?.trim() || null, note.private ? 1 : 0,
-    note.fields ?? (db.prepare('select fields from captures where id = ?').get(made.id) as { fields: string | null }).fields, passage ? (note.kind ?? 'note') : null, passage?.from ?? null, passage?.key?.trim() || null, passage?.pageUrl || null,
+    note.fields ?? (db.prepare('select fields from captures where id = ?').get(made.id) as { fields: string | null }).fields, lifted ? (note.kind ?? 'note') : null, passage?.from ?? null, passage?.key?.trim() || null, passage?.pageUrl || null,
     passage?.pageName || null, made.id)
   void writeMarkdown(made.number, typeof note.body === 'string' ? note.body : markdown(note.body as never))
   return made
