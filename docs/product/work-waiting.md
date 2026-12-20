@@ -139,12 +139,16 @@ Items:
   rename your tabs"; then "im only talking about renaming titles here"; "i think we should have it for the whole (inbox)
   or per item in inbox. as well as the same for the tasks page, things you capture quickly"). Decided: short names, yes;
   tabs that belong together side by side, yes; the short name renames the note itself, the long one kept as another
-  name, yes; closing old tabs, no.
+  name, yes. Old tabs (the owner, after: "no, im talking about clearing or hiding older stuff", "dont we already have an
+  option like this in inbox?"): yes, the Inbox already does it, Settings' days (1, 7, 30…) keep only recent captures in
+  the list and the older ones wait apart behind their own line. Tidying tabs uses that same rule and setting, no new
+  age to pick: tabs not visited within those days close (one Undo brings them all back).
   What exists: src/main/long-names.ts (Apple Intelligence): Settings' "Name long notes for me" (as each is made),
   "Suggest names for long notes" (an offer on the note), and "Rename the long ones…" (all already kept, a preview with a
   tick and an edit box per name). Nothing on the Inbox or Tasks pages themselves.
   Build on that one engine and its one preview, no second renamer:
-  - the tab row's menu: "Tidy tabs" renames the open tabs' long notes and puts tabs that belong together side by side;
+  - the tab row's menu: "Tidy tabs" renames the open tabs' long notes, puts tabs that belong together side by side, and
+    closes the ones older than the Inbox's days;
   - the Inbox and Tasks pages' own menu: "Tidy names…" opens the same preview for that page's long ones;
   - one item: its right-click "Shorten the name" (same engine, one Undo).
   The Settings backfill then points at these or goes (ask). No Apple Intelligence: these rows are not offered. **queued**
