@@ -52,6 +52,18 @@ function linked(data: DataTransfer | null): string {
 }
 
 /**
+ * The picture a paste or a drop brings as a link and not a file, ready to keep: a picture copied from a note is the
+ * book's own stored picture (`haligtree://assets/…`) and is used as it is; one from a web page is fetched and stored.
+ * Null where none came. Used by boxes that are not notes (a goal's log), which ProseMirror's own paste never reaches.
+ */
+export async function linkedPicture(data: DataTransfer | null): Promise<string | null> {
+  const src = /<img\b[^>]*?\ssrc="([^"]*)"/i.exec(data?.getData("text/html") ?? "")?.[1] ?? ""
+  if (/^(haligtree|mindflow):\/\//i.test(src)) return src
+  const href = linked(data)
+  return href ? saveLinkedImage(href) : null
+}
+
+/**
  * Said when a file on a drop or a paste is only a pointer that cannot be
  * followed: Apple Notes, Photos and Mail hand over a picture as a reference
  * into their own private folder, and reading it fails with the browser's long

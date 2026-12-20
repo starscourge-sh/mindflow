@@ -59,7 +59,7 @@ import { daysBetween, daysLeft, farOff, journey, leftSaid, percent, wayThrough, 
 import { leftLoud, loud } from '@/lib/loud'
 import { clip, quoted } from '../../../../main/clip'
 import { Check, EyeOff, X } from '@/components/ui/icons'
-import { PICTURE_LOST, Unreadable, saveClipboardImage, saveImage } from '@/extensions/image-drop'
+import { PICTURE_LOST, Unreadable, linkedPicture, saveClipboardImage, saveImage } from '@/extensions/image-drop'
 import { ScrubField } from '../pdf/scrub-field'
 
 /**
@@ -1543,6 +1543,13 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
     chime('pin')
     logField.current?.focus()
   }
+  const takeLinked = async (data: DataTransfer | null): Promise<void> => {
+    const url = await linkedPicture(data).catch(() => null)
+    if (!url) return (chime('nope'), toast(PICTURE_LOST))
+    setPicture(url)
+    chime('pin')
+    logField.current?.focus()
+  }
   const pictureIn = (files: FileList | null | undefined): File | undefined => [...(files ?? [])].find((one) => one.type.startsWith('image/'))
   const keep = (): void => {
     const text = words.trim()
@@ -1577,7 +1584,16 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
       {/* The page's main act, first under the road: write what you did, Enter keeps it. */}
       {!item.closedAt && (
         <div data-log-box className="flex items-start gap-2 rounded-lg border bg-accent/30 px-3 py-2 focus-within:border-foreground/25"
-          onPasteCapture={(event) => { const file = pictureIn(event.clipboardData?.files); if (file) { event.preventDefault(); void takePicture(file, true) } }}
+          onPasteCapture={(event) => {
+            const file = pictureIn(event.clipboardData?.files)
+            if (file) return (event.preventDefault(), void takePicture(file, true))
+            // A picture copied alone from a note (no words with it) comes as its link, not a file: kept as the same stored
+            // picture. Words copied with an emoji in them stay words.
+            if (!/<img\b/i.test(event.clipboardData?.getData('text/html') ?? '') || event.clipboardData?.getData('text/plain').trim()) return
+            event.preventDefault()
+            event.stopPropagation()
+            void takeLinked(event.clipboardData)
+          }}
           onDragOver={(event) => { if ([...event.dataTransfer.items].some((one) => one.type.startsWith('image/'))) event.preventDefault() }}
           onDrop={(event) => { const file = pictureIn(event.dataTransfer.files); if (file) { event.preventDefault(); event.stopPropagation(); void takePicture(file, false) } }}>
           <Plus aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />

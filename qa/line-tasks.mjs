@@ -241,6 +241,20 @@ if (goal) {
   const drawn = await h.evaluate(() => [...document.querySelectorAll('[data-line-id] img')].some((one) => one.getBoundingClientRect().width > 20))
   check('a picture pasted into a goal’s log waits in the box, and is kept with its words as one log, shown in the list',
     waiting === 1 && kept?.body === 'The offer came in' && JSON.stringify(kept?.doc ?? '').includes('"image"') && drawn, JSON.stringify({ waiting, body: kept?.body, doc: !!kept?.doc, drawn }))
+  // The same picture copied from a note (a stored picture copied alone comes as its link, not a file) is taken too,
+  // the same stored picture, never "Only words go here" (the owner, 20 Dec, copying a goal note's picture into its log).
+  const src = JSON.stringify(kept?.doc ?? '').match(/"src":"([^"]+)"/)?.[1] ?? ''
+  await h.locator('[data-log-field] [contenteditable="true"]').click()
+  await h.evaluate((src) => {
+    const data = new DataTransfer(); data.setData('text/html', `<img src="${src}">`); data.setData('text/plain', '')
+    document.querySelector('[data-log-field] [contenteditable="true"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, src)
+  await wait(1000)
+  const copied = await h.locator('[data-log-picture] img').getAttribute('src').catch(() => null)
+  const refused = await h.getByText('Only words go here').count()
+  await shot('goal-log-picture-copied')
+  check('a picture copied from a note and pasted into a goal’s log waits in the box as the same picture',
+    !!src && copied === src && !refused, JSON.stringify({ src, copied, refused }))
 } else check('a goal to log on', false)
 
 check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))
