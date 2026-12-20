@@ -5,6 +5,40 @@ This file is the source of truth: keep it current (see AGENTS.md, "Keep the hand
 Status words: **done** (date, commit) · **working** (who) · **queued** · **ask first** (plan with the owner before any
 work) · **needs your OK** · **on ice**.
 
+## 20 Dec: queued until the owner has more tokens ("add all of this to the work queue, you work on it when i get more tokens")
+
+Main is 6abd4e55c + defeeeab8. Nothing below is in flight; the drag helper was stopped mid-way (its unfinished carry rule is in
+worktree agent-a0a81ccc1270e2fc6, uncommitted, unreviewed: read before reuse).
+
+The approach, the owner's words: "i want the best practice and efficeitn approach, that also works at scale".
+- One rule, not per-page fixes: a thing's real kind and status × a place → an action with its words, or a refusal. One pure
+  function, one unit test over every pair. **queued**
+- Measure before fixing speed: profile the drop with readable code locations (qa/zz-drop-profile, ZZ_PLAIN=1) on a copy
+  of the owner's ~1,000-note book (+owner), then fix only what it names. **queued**
+- Look before saying done: every shape or look change gets a real picture (QA_SHOTS) read by the lead first. **standing**
+- Tests check what a person sees (words, places), not inner tags; fewer steps. **standing**
+
+Items:
+- **Carrying from any page into the sidebar** (the owner: "we've opened a can of worms"; 5 screenshots): a Home drag showed
+  the browser's own drag picture ("Upgrade to Pro"); an Inbox item said "Already in no folder"; a task from Home said
+  "Already in no folder"; Tasks refused ("tasks go in projects") yet drew the landing line, and Today's three kept a hole;
+  "Move to the top of Writing" offered for a note already there; Home's "Your newest in Writing" showed Passages' app-made
+  "About this folder". Fix with the one rule above; a refusal draws no line; carry.tsx only. **queued**
+- **The Bin's orbit** (the owner: "still waiting for this arc to look like it belongs to a circle"): now a circle rising
+  from below the sidebar's edge (0ac32ccb2), geometry checked (room 24/25 px); its picture not yet read by eye. **queued: look**
+- **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **queued: measure first**
+- **Week digest card's opening** drops frames (up to 133 ms, limit 34). **queued**
+- **Reds from out-q2**: a lit folder shows no line (since 953b689dc); Feed › Liked pill glide; gestures lists card step
+  67 px; Undo puts the tree row back off its place. **queued**
+- **Kind › Question in keep-walk**: probe fixed (defeeeab8), not yet run. **queued: run**
+- **The questions update on the owner's book**: runs on the next dev restart; check the question leaves Writing. **owner: restart**
+- **Floating controls over words** (the ↓ "more below" mark on row words, "New note", the Journal and Feed switches): asked
+  "should every list leave an empty strip at the bottom so nothing floating sits on words?"; no answer yet. **ask first**
+- **End key**: moves to the line's end only on lines with a margin note, scrolls elsewhere. **ask first**
+- **Habits cut side changes**: a sample gem and the welcome's "habit that carries over" were reworded; can be put back. **ask first**
+- **Frame findings not yet confirmed** (found-19dec #22, #26, #27, and Gems "44" vs sidebar "51"): need pictures from a current build. **queued**
+- **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
+
 ## Audit, 14 Dec: the true state of every item not marked done below
 
 Read-only check of docs/product/work-waiting.md items not marked done. Verdicts: FIXED (code evidence), PARTLY, OPEN (with size), OWNER (quoted).
