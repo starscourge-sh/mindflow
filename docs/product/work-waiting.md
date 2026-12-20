@@ -60,6 +60,8 @@ Items:
      left / right" (boxes, against the thin-line rule); over Writing, "Already in no folder" with Writing's line lit; and
      the refusal notice "That capture was already dealt with…" stays up through the whole carry. A picture carried is a
      picture: it shows itself, and each place says what it would do with a picture (put it in a note, open it beside). **queued**
+     Seen again (two more screenshots): Writing's line lit and "Already in no folder" offered, then on letting go the
+     same refusal. A place that will refuse never lights or offers.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
