@@ -270,6 +270,10 @@ Items:
   the chip "29 of 30 days" cut to "29 of 30 da" under the "7 days / 30 days" switch). A card's header never overlaps:
   the chip wraps under the number, or the switch moves to its own line, when the card is narrow. Check every MonoCard
   (mono-card.tsx) at its narrowest with its longest chip. **queued**
+- **Goals' tab row cut at its right edge** (the owner, 20 Dec, screenshot: a goal open in a narrow window, "Goals 2,
+  Someday 4, On ice 5, Ended 2", then a grey pill sliced by the edge before "…"). A row of tabs that doesn't fit never
+  slices one: the ones that don't fit move into the "…" menu, or the row scrolls with a fade. Check every page's tab
+  row at its narrowest. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
