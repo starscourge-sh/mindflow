@@ -49,6 +49,12 @@ Items:
   page draws the big empty card under them with the Inbox's words, "Press ⌘ . in any app to catch a thought. It shows here
   once it is sent." Writing is not empty when it has folders, and a capture never lands in Writing. The empty card shows
   only when Writing has no folders and no notes, with Writing's own words. Sweep every page with folders over its list. **queued**
+- **Files (Pictures)** (the owner's two screenshots, 20 Dec, no words):
+  1. A picture's tile was named after the note it sits in ("cards look tacky as hell"), and acting on it gave "Closed “cards
+     look tacky as hell”, and its split": what was done to a picture closed a note's split instead.
+  2. A picture carried out of Files (its own drag picture, bottom right) was refused with "That capture was already dealt
+     with. Put it back in the Inbox first": old words ("dealt with", "capture"), and a picture is not an Inbox item. Belongs
+     to the one carry rule above (Files is one more page that starts a carry). **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
