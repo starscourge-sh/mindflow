@@ -370,11 +370,10 @@ try {
     check('“Keep” › “Quote” with Remember on: one quote in Passages, remembered, linked back here, at once, the words still in the note',
       !cards.length && kept.length === 1 && quote?.kind === 'quote' && !!quote?.rememberedAt && quote?.originId === paintNote && inPassages.includes(quote?.id) && (await read()).text.includes('Paint'),
       JSON.stringify({ cards, kept: kept.length, kind: quote?.kind, rememberedAt: quote?.rememberedAt, originId: quote?.originId, paintNote, inPassages: inPassages.includes(quote?.id) }))
-    await h.mouse.move(box.x + 2, box.y + box.height / 2)
-    await h.mouse.down()
-    await h.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
-    await h.mouse.up()
-    await wait(300)
+    // "Paint" is marked as kept now (a drag over it opens the mark, not the bar): fresh words on a new line, picked by keys.
+    await h.mouse.click(box.x + box.width - 2, box.y + box.height / 2); await wait(150)
+    await h.keyboard.press('End'); await h.keyboard.press('Enter'); await h.keyboard.type('Brush strokes', { delay: 20 })
+    await h.keyboard.press('Shift+Home'); await wait(400)
     await h.locator('[data-selection-bar] button[aria-label="Keep"]').first().click(); await wait(400)
     check('the Remember switch is still on when “Keep” opens again', (await h.locator('[data-keep-remember] [role="switch"]').first().getAttribute('aria-checked')) === 'true')
     await h.keyboard.press('Escape'); await wait(200)
