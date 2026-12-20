@@ -28,6 +28,10 @@ Items:
   sidebar's notes folder "agentic-work" offers "Move into “agentic-work”"; a goal is not a note and has no place in a
   notes folder, so the folder must not light or offer. The goal's own row leaves an empty dark slot in the list while
   carried. Both go in the one carry rule's table (a goal × a notes folder → refused, no line, no words).
+  Then (screenshot): letting go inside Ended's own list gives a warning, "Ended goals stand the latest first: they are
+  not arranged by hand". The list let the goal be picked up and showed a gap for it, then refused. Same rule: a list
+  that cannot be reordered does not lift its rows for reordering (no gap, no warning after); a drag from it only
+  carries out to places that take it ("Goals", "Someday", another goal).
 - **The Bin's orbit** (the owner: "still waiting for this arc to look like it belongs to a circle"): now a circle rising
   from below the sidebar's edge (0ac32ccb2), geometry checked (room 24/25 px); its picture not yet read by eye. **queued: look**
 - **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **queued: measure first**
