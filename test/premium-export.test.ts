@@ -65,8 +65,9 @@ test('a book exports as folders, with gems, a deck, highlights and a readme', ()
 })
 
 // A reader asked a question, answered it, and kept two clues on the way: one a line typed into it, one a note from the
-// Inbox given to it. The question is one file saying it is a question and what it concluded; its own thinking, then its
-// clues as dated lines in the order they came, the second beside a link to the note it came from. No clue is a file.
+// Inbox given to it. The question is one file in Questions/, its own section (questions-apart.ts), saying it is a question
+// and what it concluded; its own thinking, then its clues as dated lines in the order they came, the second beside a link
+// to the note it came from. No clue is a file.
 test('a question exports as one file: its kind and answer, its thinking, then its clues in order', () => {
   const db = new DatabaseSync(':memory:')
   db.exec(`
@@ -74,16 +75,16 @@ test('a question exports as one file: its kind and answer, its thinking, then it
     create table glosses (id text primary key, item_id text not null, body text not null, author text not null default 'user', created_at text not null, source_id text);
   `)
   const add = db.prepare('insert into captures values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-  add.run('q', 'Why do cities grow?', 'My own guess: jobs first.', 'question', 'open', 0, '2026-12-01', null, null, null, null, null, null, 'answered', 'Mostly for work.')
+  add.run('q', 'Why do cities grow?', 'My own guess: jobs first.', 'question', 'asked', 0, '2026-12-01', null, null, null, null, null, null, 'answered', 'Mostly for work.')
   add.run('src', 'A census table', 'Numbers from 1900.', 'note', 'open', 0, '2026-12-02', null, null, null, null, null, null, null, null)
   const clue = db.prepare('insert into glosses (id, item_id, body, created_at, source_id) values (?, ?, ?, ?, ?)')
   clue.run('c2', 'q', 'Numbers from 1900.', '2026-12-05T09:00:00Z', 'src')
   clue.run('c1', 'q', 'Rents rose\nwhere factories opened.', '2026-12-03T09:00:00Z', null)
   const { files } = layoutBook(db, render)
   const [path, file] = [...files].find(([, text]) => /kind: "question"/.test(text)) ?? ['', '']
-  assert.ok(path.startsWith('Notes/Why do cities grow'), path)
+  assert.ok(path.startsWith('Questions/Why do cities grow'), path)
   assert.match(file, /^---\nkind: "question"\nanswer: "Mostly for work\."\n/)
   assert.match(file, /My own guess: jobs first\.\n\n## Clues\n\n- 2026-12-03: Rents rose where factories opened\.\n- 2026-12-05: Numbers from 1900\. \(\[\[A census table\]\]\)\n/)
-  assert.equal([...files.keys()].filter((one) => one.startsWith('Notes/')).length, 2, 'the question and the note, no file for a clue')
+  assert.deepEqual([...files.keys()].filter((one) => one.startsWith('Notes/') || one.startsWith('Questions/')).length, 2, 'the question and the note, no file for a clue')
   db.close()
 })

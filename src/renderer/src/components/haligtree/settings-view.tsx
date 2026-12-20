@@ -2660,7 +2660,7 @@ export function ExportPreview(): React.JSX.Element | null {
       <h2 className="text-title">Export your book</h2>
       {!plan ? <p className="mt-2 text-muted-foreground">Reading the book…</p> : (
         <>
-          <p className="mt-2">{plan.pages} pages, {plan.gems} gems, {plan.notes} notes, {plan.decks} decks, {plan.highlights} sources with highlights. {plan.files} files.</p>
+          <p className="mt-2">{plan.pages} pages, {plan.gems} gems, {plan.questions} questions, {plan.notes} notes, {plan.decks} decks, {plan.highlights} sources with highlights. {plan.files} files.</p>
           <ul className="mt-2 max-h-24 overflow-auto text-meta text-muted-foreground">
             {plan.sample.map((one) => <li key={one.path}>{one.path}</li>)}
           </ul>

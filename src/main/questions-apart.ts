@@ -20,9 +20,10 @@ const today = (): string => new Date().toLocaleDateString('sv')
 export function questionsApart(db: DatabaseSync, { backupDir }: { backupDir: string | null }): QuestionsApartResult {
   if (db.prepare('select 1 from settings where key = ?').get(QUESTIONS_APART)) return { moved: 0, why: 'already moved' }
   const loose = "kind = 'question' and status in ('filed', 'open')"
-  // One in the Bin comes back from it asked: whatever it was to go back to (Writing, the Inbox, or a gem's old marks
-  // that are no status at all, from kept things' move) is 'asked' now.
-  const binned = "kind = 'question' and status = 'discarded' and coalesce(binned_was, '') != 'asked'"
+  // One in the Bin comes back from it asked: the status it was to go back to (Writing, the Inbox) is 'asked' now; a
+  // question moved from a gem keeps its marks there and gains the status (before-bin.ts reads both).
+  const marks = "json_valid(binned_was) and json_type(binned_was) = 'object'"
+  const binned = `kind = 'question' and status = 'discarded' and (binned_was in ('filed', 'open') or (${marks} and coalesce(json_extract(binned_was, '$.status'), '') != 'asked'))`
   const waiting = (db.prepare(`select count(*) as n from captures where (${loose}) or (${binned})`).get() as { n: number }).n
 
   let backup: string | null = null
@@ -45,7 +46,7 @@ export function questionsApart(db: DatabaseSync, { backupDir }: { backupDir: str
   db.exec('begin')
   try {
     const moved = Number(db.prepare(`update captures set ${was('status')}, status = 'asked', folder_id = null, group_id = null, group_order = null where ${loose}`).run().changes)
-    db.prepare(`update captures set ${was('binned_was')}, binned_was = 'asked', folder_id = null, group_id = null, group_order = null where ${binned}`).run()
+    db.prepare(`update captures set ${was(`case when ${marks} then coalesce(json_extract(binned_was, '$.status'), 'filed') else binned_was end`)}, binned_was = case when ${marks} then json_set(binned_was, '$.status', 'asked') else 'asked' end, folder_id = null, group_id = null, group_order = null where ${binned}`).run()
     db.prepare('insert or replace into settings (key, value) values (?, ?)').run(QUESTIONS_APART, 'true')
     db.exec('commit')
     return { moved, backup }
@@ -94,8 +95,10 @@ export function unaskIt(db: DatabaseSync, id: string, { kind, name = false }: { 
   const still = (group: string | null | undefined): string | null => (group && db.prepare('select 1 from note_groups where id = ?').get(group) ? group : null)
   const group = back === 'open' ? null : still(was?.group)
   const place = { folder: back === 'open' ? null : still(was?.folder), group, order: group ? was?.order ?? null : null }
-  db.prepare(`update captures set kind = ?, kind_was = null, question_was = null, ${inBin ? 'binned_was' : 'status'} = ?, folder_id = ?, group_id = ?, group_order = ? where id = ?`)
-    .run(kind ?? row.kind_was ?? 'note', back, place.folder, place.group, place.order, id)
+  // In the Bin, the status it comes back to is what changes: a moved gem's marks stay in its record (before-bin.ts).
+  const status = inBin ? "binned_was = case when json_valid(binned_was) and json_type(binned_was) = 'object' then json_set(binned_was, '$.status', ?1) else ?1 end" : 'status = ?1'
+  db.prepare(`update captures set kind = ?2, kind_was = null, question_was = null, ${status}, folder_id = ?3, group_id = ?4, group_order = ?5 where id = ?6`)
+    .run(back, kind ?? row.kind_was ?? 'note', place.folder, place.group, place.order, id)
   if (name && was) db.prepare('update captures set named = coalesce(?, named), title = coalesce(?, title) where id = ?').run(was.named ?? null, was.title ?? null, id)
   return true
 }

@@ -643,7 +643,7 @@ export const haligtree = {
   defineWord: (word: string) => call<{ word: string; senses: { pos: string; gloss: string; synonyms: string[]; broader: string[]; narrower: string[] }[] } | null>('wordnet:define', word),
   /** `checked`: what was counted in the folder before it was given its name (main/haligtree.ts 'export'). */
   exportAll: () => call<{ folder: string; pictures?: false; checked: { files: number; pictures: number; notes: number; pages: number; gems: number; decks: number } } | { stopped: true } | { failed: string } | null>('export'),
-  exportPreview: () => call<{ pages: number; gems: number; notes: number; decks: number; highlights: number; files: number; sample: { path: string; text: string }[] }>('export:preview'),
+  exportPreview: () => call<{ pages: number; gems: number; questions: number; notes: number; decks: number; highlights: number; files: number; sample: { path: string; text: string }[] }>('export:preview'),
   /** Stored pictures and files no note points at; `extra` is text only a window holds, like the box's draft. Null when stopped, or overtaken by a newer look. */
   unusedFind: (extra: string[]) => call<{ name: string; size: number; image: boolean; at: number }[] | { error: string } | null>('unused:find', extra),
   unusedStop: () => call('unused:stop'),

@@ -13,7 +13,7 @@ const book = (): DatabaseSync => {
   const db = new DatabaseSync(':memory:')
   db.exec(`
     create table tasks (id text primary key, title text, status text not null default 'open', completed_at text, step_of text, folder_id text, binned_was text);
-    create table captures (id text primary key, status text not null default 'open', folder_id text, binned_was text);
+    create table captures (id text primary key, status text not null default 'open', folder_id text, binned_was text, pinned_at text, archived_at text);
     create table nuggets (id text primary key, tier text not null, folder_id text, binned_at text, archived_at text, pinned_at text, superseded_by text, binned_was text);
     create table calendars (id text primary key, folder_id text);
     create table note_groups (id text primary key, list text not null, name text not null, icon text, color text, folded integer not null default 0,
@@ -52,7 +52,9 @@ test('first-timer bins a task twice in a row by mistake: it still comes back as 
   assert.deepEqual({ ...task(db, 'milk') }, { status: 'done', done: '2026-12-11T09:00:00.000Z', parent: null })
 })
 
-test('a pinned gem and a filed note go to the Bin and come back pinned and filed', () => {
+// A gem binned before kept things made every gem a note (19 Dec) carries the gem's record of its marks, not a status: it
+// comes back kept in Writing, pinned as it was, never with that record as its status.
+test('a pinned gem and a filed note go to the Bin and come back pinned and filed, a gem binned before it became a note too', () => {
   const db = book()
   db.prepare("insert into nuggets (id, tier, pinned_at) values ('gem', 'nugget', '2026-12-01T00:00:00.000Z')").run()
   db.prepare("insert into captures (id, status, folder_id) values ('note', 'filed', 'f1')").run()
@@ -63,6 +65,10 @@ test('a pinned gem and a filed note go to the Bin and come back pinned and filed
   putBackFromBin(db, 'capture', 'note')
   assert.deepEqual({ ...db.prepare("select binned_at, archived_at, pinned_at from nuggets where id = 'gem'").get() }, { binned_at: null, archived_at: null, pinned_at: '2026-12-01T00:00:00.000Z' })
   assert.equal((db.prepare("select status from captures where id = 'note'").get() as { status: string }).status, 'filed')
+  db.prepare(`insert into captures (id, status, binned_was) values ('moved', 'discarded', '{"pinned_at":"2026-11-02T00:00:00.000Z","archived_at":null}')`).run()
+  assert.equal(putBackFromBin(db, 'capture', 'moved'), true)
+  assert.deepEqual({ ...db.prepare("select status, pinned_at, archived_at, binned_was from captures where id = 'moved'").get() },
+    { status: 'filed', pinned_at: '2026-11-02T00:00:00.000Z', archived_at: null, binned_was: null })
 })
 
 test('everyday user deletes a folder keeping what it held, then Undo: the same folder, in its place, holding every kind of thing again', () => {

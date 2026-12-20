@@ -13,6 +13,7 @@ import { QUESTIONS } from './journal-words.ts'
 export type ExportPreview = {
   pages: number
   gems: number
+  questions: number
   notes: number
   decks: number
   highlights: number
@@ -23,7 +24,7 @@ export type ExportPreview = {
 type Folder = { id: string; name: string; parent: string | null }
 type Row = {
   id: string
-  kind: 'page' | 'gem' | 'note' | 'card'
+  kind: 'page' | 'gem' | 'question' | 'note' | 'card'
   /** A gem's kind's own folder under Gems: Quotes, Terms, Passages. */
   shelf?: string
   title: string
@@ -110,10 +111,11 @@ const readme = (counts: Omit<ExportPreview, 'sample' | 'files'>): string =>
 
 This folder is a copy of your book, written so you can open it somewhere else.
 
-${counts.pages} pages, ${counts.gems} gems, ${counts.notes} notes, ${counts.decks} decks, ${counts.highlights} sources with highlights.
+${counts.pages} pages, ${counts.gems} gems, ${counts.questions} questions, ${counts.notes} notes, ${counts.decks} decks, ${counts.highlights} sources with highlights.
 
 - Writing holds pages, in the same folders they have in the book.
 - Gems holds every note you marked to remember, a folder for each kind (Quotes, Terms, Passages...), and inside it the folders the note lives in. Its first lines say \`gem\`, \`kind\` and \`folder\`, so bringing it back puts it in its place. A passage points at the note it came from.
+- Questions holds the questions you are holding or have answered, each with its clues.
 - Notes holds a capture that is not in a folder.
 - Decks holds one file for each deck. A card's question is the title of a folded callout, and the answer is inside it.
 - Library holds the highlights from a source, with the page they were on.
@@ -130,6 +132,7 @@ This folder is kept up to date by the app as you write. The book itself stays th
 
 - Your pages sit at the top, in the same folders they have in the book.
 - Notes holds a capture that is not in a folder.
+- Questions holds the questions you are holding or have answered, each with its clues.
 - Gems holds every note you marked to remember, a folder for each kind, and inside it the folders the note lives in. Its first lines say \`gem\`, \`kind\` and \`folder\`.
 - Journal holds what you wrote on Close the day, one file a day, by year.
 - People holds one file for each person a note is by, listing those notes.
@@ -186,7 +189,7 @@ export function layoutBook(
         ? { gem: true, kind: row.kind, answer: row.answer, folder: folderPath(folder, folders) || null, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
         : { kind: row.kind, answer: row.answer, private: row.private ? true : null, captured: row.at, who: row.attribution, where: row.medium, tags: keptTags(row.fields) }
       rows.push({
-        id: String(row.id), kind: gem ? 'gem' : row.status === 'filed' ? 'page' : 'note', shelf: gem ? shelfOf(String(row.kind)) : undefined, title: title || 'Note',
+        id: String(row.id), kind: gem ? 'gem' : row.status === 'filed' ? 'page' : row.status === 'asked' ? 'question' : 'note', shelf: gem ? shelfOf(String(row.kind)) : undefined, title: title || 'Note',
         body: row.body, folder, source: row.source ? String(row.source) : null, deck: null,
         front: said, fields: row.fields
       })
@@ -204,7 +207,7 @@ export function layoutBook(
   }
   if (asFolder) rows.splice(0, rows.length, ...rows.filter((row) => !row.front.private))
   // The readme and the made folders' names are never a page's own file name at the top.
-  const taken = new Set<string>(asFolder ? ['readme', 'notes', 'gems', 'journal', 'people', 'library', 'decks', 'attachments'] : [])
+  const taken = new Set<string>(asFolder ? ['readme', 'notes', 'gems', 'questions', 'journal', 'people', 'library', 'decks', 'attachments'] : [])
   const stem = new Map<string, string>()
   for (const row of rows) if (row.kind !== 'card') stem.set(row.id, stemOf(row.title, row.id, taken))
   const nameOf = (id: string): string | undefined => stem.get(id.replace(/^[a-z]+:/, ''))
@@ -218,9 +221,11 @@ export function layoutBook(
       return `Gems/${row.shelf}/${within ? `${within}/` : ''}${stem.get(row.id)}.md`
     }
     if (asFolder) {
-      const dir = place || (row.kind === 'note' ? 'Notes' : '')
+      const dir = row.kind === 'question' ? 'Questions' : place || (row.kind === 'note' ? 'Notes' : '')
       return `${dir ? `${dir}/` : ''}${stem.get(row.id)}.md`
     }
+    // A question is held in Questions, its own section (questions-apart.ts), in no folder.
+    if (row.kind === 'question') return `Questions/${stem.get(row.id)}.md`
     const home = row.kind === 'page' ? 'Writing' : 'Notes'
     const dir = place ? `${home}/${place}` : home
     return `${dir}/${stem.get(row.id)}.md`
@@ -255,7 +260,7 @@ export function layoutBook(
   const files = new Map<string, string>()
   // Which note each file is: the book's folder renames a note's file when its title or folder changes.
   const owners = new Map<string, string>()
-  const counts = { pages: 0, gems: 0, notes: 0, decks: 0, highlights: 0 }
+  const counts = { pages: 0, gems: 0, questions: 0, notes: 0, decks: 0, highlights: 0 }
   // A question's clues kept as rows of their own (glosses; GLOSSARY "Clue"), in the order they came, each a dated line
   // under its words, beside the note it came from where that note is a file too. Never a file each.
   const cluesOf = has('glosses') && !!db.prepare("select 1 from pragma_table_info('glosses') where name = 'source_id'").get()
@@ -271,7 +276,7 @@ export function layoutBook(
   }
   for (const row of rows) {
     if (row.kind === 'card') continue
-    counts[row.kind === 'page' ? 'pages' : row.kind === 'gem' ? 'gems' : 'notes'] += 1
+    counts[row.kind === 'page' ? 'pages' : row.kind === 'gem' ? 'gems' : row.kind === 'question' ? 'questions' : 'notes'] += 1
     const mine = stem.get(row.id)!
     const back = (pointed.get(row.id) ?? []).filter((one) => one !== mine)
     const tail = back.length ? `\n\n## Backlinks\n\n${back.map((one) => `- [[${one}]]`).join('\n')}\n` : ''
@@ -344,7 +349,7 @@ export function layoutBook(
   const sample = [{ path: 'README.md', text: about.slice(0, 700) }]
   for (const [path, body] of files) {
     if (sample.length >= 4 || path === 'README.md') continue
-    if (/^(Writing|Decks|Gems|Notes|Library)\//.test(path)) sample.push({ path, text: body.slice(0, 700) })
+    if (/^(Writing|Decks|Gems|Questions|Notes|Library)\//.test(path)) sample.push({ path, text: body.slice(0, 700) })
   }
   return { files, owners, preview: { ...counts, files: files.size, sample } }
 }

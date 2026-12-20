@@ -199,6 +199,7 @@ test("a reader's book opens after the update with every gem a marked note, every
     // Made in Gems, and binned: notes of their own, marked; the binned one in the Bin.
     assert.deepEqual([note('g-alone').status, !!note('g-alone').remembered_at, note('g-alone').folder_id], ['filed', true, null])
     assert.deepEqual([note('g-binned').status, note('g-binned').exited_at, !!note('g-binned').remembered_at], ['discarded', '2026-11-20T00:00:00.000Z', true])
+    assert.equal(JSON.parse(String(note('g-binned').binned_was)).status, 'filed', 'the Bin brings it back kept in Writing (before-bin.ts)')
     assert.equal(n(db, 'select count(*) as n from captures where remembered_at is not null'), 7, 'seven gems, seven marked notes')
 
     // The question: a note held in Questions, answered, its clues links to the notes themselves, the typed clue its own lines.

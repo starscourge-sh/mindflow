@@ -368,6 +368,12 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
       closed_how, answer, question_pinned_at, superseded_by, context, why, kept_at, gem_group_id, gem_group_order)
       values (?, (select coalesce(max(number), 0) + 1 from captures), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     const str = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value))
+    // A binned gem's record, as the Bin keeps it (before-bin.ts): its marks as they were, and the status it goes back to.
+    const binnedWas = (gem: Gem, status: string): string => {
+      let marks: unknown = null
+      try { marks = gem.binned_was ? JSON.parse(String(gem.binned_was)) : null } catch { marks = null }
+      return JSON.stringify({ ...(marks && typeof marks === 'object' ? marks : {}), status })
+    }
     const groupOf = (gem: Gem): string | null => str(gem.group_id) ?? (gem.folder_id && gemFolders.has(String(gem.folder_id)) ? String(gem.folder_id) : null)
     const writingFolder = (gem: Gem): string | null => (gem.folder_id && !gemFolders.has(String(gem.folder_id)) ? String(gem.folder_id) : null)
 
@@ -433,7 +439,7 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
           !isQuestion && title && title !== 'Untitled' ? 1 : 0, gem.source ? String(gem.created_at) : null, str(gem.updated_at), Number(gem.private ?? 0),
           str(gem.pinned_at), str(gem.remind_at), str(gem.attribution), str(gem.medium), binned ? str(gem.binned_at) : null, Number(gem.surfacing_weight ?? 1),
           gem.capture_id ?? null, passage ? (str(gem.kind_was) ?? gem.kind) : str(gem.kind_was), str(gem.archived_at), str(gem.archived_was), str(gem.fields),
-          str(gem.aliases), str(gem.binned_was), str(gem.page_name), str(gem.page_url), folder, str(gem.last_visited_at), str(gem.origins),
+          str(gem.aliases), binned ? binnedWas(gem, isQuestion ? 'asked' : gem.unsorted ? 'open' : 'filed') : str(gem.binned_was), str(gem.page_name), str(gem.page_url), folder, str(gem.last_visited_at), str(gem.origins),
           str(gem.written_from), str(gem.source_at), Number(gem.revisions ?? 0), str(gem.starred_at), isQuestion ? null : String(gem.created_at),
           isQuestion ? null : str(gem.mode) ?? 'encounter', str(gem.passage), str(gem.closed_at), str(gem.closed_how), str(gem.answer),
           str(gem.question_pinned_at), str(gem.superseded_by), str(gem.context), str(gem.why), str(gem.kept_at), groupOf(gem),

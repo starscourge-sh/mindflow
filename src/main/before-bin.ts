@@ -35,8 +35,18 @@ export function itemIntoBin(db: DatabaseSync, id: string, at = new Date().toISOS
  * kept while binned; its task deleted for good meanwhile, it stands as a task of its own. True when it was in the Bin.
  */
 export function putBackFromBin(db: DatabaseSync, kind: Binnable, id: string): boolean {
-  if (kind === 'capture')
-    return Number(db.prepare("update captures set status = coalesce(binned_was, 'open'), binned_was = null where id = ? and status = 'discarded'").run(id).changes) > 0
+  // A note's record is the status it had. A gem moved into a note (kept things, 19 Dec) kept the record a gem had: its
+  // marks as they were (pinned, archived), and since 20 Dec the status it was going back to; it comes back with its marks,
+  // kept in Writing unless its record says otherwise, never with that record as its status.
+  if (kind === 'capture') {
+    const marks = "json_valid(binned_was) and json_type(binned_was) = 'object'"
+    return Number(db.prepare(`update captures set
+        status = case when ${marks} then coalesce(json_extract(binned_was, '$.status'), 'filed') else coalesce(binned_was, 'open') end,
+        pinned_at = case when ${marks} then coalesce(pinned_at, json_extract(binned_was, '$.pinned_at')) else pinned_at end,
+        archived_at = case when ${marks} then coalesce(archived_at, json_extract(binned_was, '$.archived_at')) else archived_at end,
+        binned_was = null
+      where id = ? and status = 'discarded'`).run(id).changes) > 0
+  }
   if (kind === 'task') {
     freeOrphan(db, id)
     return Number(db.prepare(`update tasks set status = coalesce(json_extract(binned_was, '$.status'), 'open'), completed_at = json_extract(binned_was, '$.completed_at'), binned_was = null

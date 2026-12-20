@@ -45,10 +45,14 @@ try {
   const kept = count(book, "select count(*) as n from nuggets where binned_at is null and superseded_by is null and tier not in ('goal', 'deck', 'card')")
   const cards = count(book, "select count(*) as n from nuggets where binned_at is null and superseded_by is null and tier = 'card'")
   // A note, page or gem in a folder sits in Writing/, Gems/ or Notes/ under that folder's path.
-  check(under('Notes') + under('Writing') + under('Gems') === notes + kept, 'every note, page and gem in the book is a file', { files: under('Notes') + under('Writing') + under('Gems'), book: notes + kept })
+  const shelved = under('Notes') + under('Writing') + under('Gems') + under('Questions')
+  check(shelved === notes + kept, 'every note, page, question and gem in the book is a file', { files: shelved, book: notes + kept })
+  // A question is held in Questions, its own section: one of Questions/' files, never in Writing/ or Notes/.
+  const questions = count(book, "select count(*) as n from captures where status = 'asked' and remembered_at is null")
+  check(under('Questions') === questions, 'every question is under Questions/', { files: under('Questions'), book: questions })
   // Every note kept in Writing (at its top or in a folder) is one of Writing's files, as the sidebar shows it: one kind
-  // of note, never sent to Notes/ for having begun in the Inbox (a question is a Writing page too).
-  // A gem (a note marked to remember) is one of Gems' files instead, written once; a question is a note, a page like any.
+  // of note, never sent to Notes/ for having begun in the Inbox.
+  // A gem (a note marked to remember) is one of Gems' files instead, written once.
   const writing = count(book, "select count(*) as n from captures where status = 'filed' and remembered_at is null")
   check(under('Writing') === writing, 'every note kept in Writing is under Writing/', { files: under('Writing'), book: writing })
   const callouts = md.filter((name) => name.startsWith('Decks/')).reduce((sum, name) => sum + (readFileSync(join(out, name), 'utf8').match(/^> \[!card\]- /gm) ?? []).length, 0)
