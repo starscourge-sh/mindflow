@@ -2672,16 +2672,6 @@ input[type='number']::-webkit-outer-spin-button {
 @media (prefers-reduced-motion: reduce) { .mf-glint::before { animation: none; display: none; } }
 @media (prefers-reduced-motion: reduce) { .mf-shimmer::before { animation: none; } }
 
-/* A goal's today, on its road: a slow breath, so the eye finds where you are.
-   Still with Motion off or Reduce motion on. */
-.mf-goal-today { animation: mf-goal-today 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes mf-goal-today {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.55; transform: scale(0.82); }
-}
-:root[data-motion='off'] .mf-goal-today { animation: none; }
-@media (prefers-reduced-motion: reduce) { .mf-goal-today { animation: none; } }
-
 /* Read: the page first. The furniture around the words (the pager and its
    keys, the word count, the field for a new thought) is there while the
    pointer moves or rests on it, and settles away while you read. Quick to
@@ -3352,8 +3342,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
 :root:not([data-awake]) .pb-core::after,
 :root:not([data-awake]) .pb-core::before,
 :root:not([data-awake]) .pb-bloom { animation-play-state: paused; }
-/* A goal's today breathing and the tape's glint hold too: a card left on the desk draws nothing. */
-:root:not([data-awake]) .mf-goal-today,
+/* The tape's glint holds too: a card left on the desk draws nothing. */
 :root:not([data-awake]) .mf-tape::after { animation-play-state: paused; }
 /* Motion off or Reduce motion: the blade lit and still, the dinosaur standing. */
 :root[data-motion='off'] :is(.pb-run, .pb-dust, .pb-hop, .pb-scroll, .pb-bloom) { animation: none; }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent } from 'react'
+import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import {
   AnimatePresence,
   animate,
@@ -10,21 +10,27 @@ import {
 } from 'motion/react'
 
 import { FLOAT } from '@/lib/float'
-import { heatGrid } from '@/lib/heat-days'
+import { heatBands, heatGrid, heatModel, heatMonths, type HeatSpot } from '@/lib/heat-days'
 import { dayjs, num } from '../../../../main/dates'
 import { inkShade } from './mono-card'
 import { SQUARE as CELL, SQUARE_GAP as GAP } from './time-dots'
 import styles from './activity-heatmap.module.css'
 
+export type { HeatSpot }
+
 /**
- * Every year-of-days heatmap in the app (Stats › Writing, Stats' days opened, Review's year, Stats › Study's year): a
- * square a day, weeks as columns, Monday at the top, the newest week last and today ringed, in the five steps of ink
- * every chart uses (mono-card's inkShade). The squares wave in once when they come into view; one tip glides from
- * square to square under the pointer or the arrow keys; the key under it (Less … More) lights the days at a level while
- * pointed at, and keeps them lit when clicked, saying how many days sit there (the owner, 20 Dec: "i want this for the
- * heatmaps on the app … it just feels more polished in terms of styling and interaction").
+ * Every heatmap of days in the app (Stats › Writing, Stats' days opened, Review's year, Stats › Study's year, and a
+ * goal's road on its page and its desktop card): a square a day (or a week), weeks as columns, Monday at the top,
+ * today ringed, in the five steps of ink every chart uses (mono-card's inkShade). The squares wave in once when they
+ * come into view; one tip glides from square to square under the pointer or the arrow keys; the key under it
+ * (Less … More) lights the squares at a level while pointed at, and keeps them lit when clicked, saying how many sit
+ * there (the owner, 20 Dec: "i want this for the heatmaps on the app … it just feels more polished in terms of styling
+ * and interaction").
  *
- * As many whole weeks as its line has room for, up to `weeks`: on a narrow window the oldest go, never the newest.
+ * Two shapes. Given no `spots`, the last weeks ending today: as many whole weeks as its line has room for, up to
+ * `weeks`, so on a narrow window the oldest go, never the newest. Given `spots` (a goal's road, laid out by goal-days'
+ * journey), that range whole: days still to come drawn hollow, never as data, and columns too many for the line
+ * wrapped into even bands (a year into two half-years), never cut.
  *
  * Adapted from uiarc's Activity heatmap (https://uiarc.dev/components/activity-heatmap), MIT License,
  * Copyright (c) uiarc. Permission is hereby granted, free of charge, to any person obtaining a copy of this software
@@ -33,14 +39,27 @@ import styles from './activity-heatmap.module.css'
  * "AS IS", WITHOUT WARRANTY OF ANY KIND.
  */
 
-type Tip = { key: string; primary: string; secondary: string; n: number; anchor: HTMLElement }
+type Said = { primary: string; secondary: string }
+type Tip = Said & { key: string; anchor: HTMLElement }
+type Spot = HeatSpot & { n: number }
 const LEVELS = [0, 1, 2, 3, 4] as const
 const EASE = [0.22, 1, 0.36, 1] as const
 const SNAPPY = { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 } as const
+const STEP = CELL + GAP
 /** The whole wave, corner to corner, however many weeks: kept short so the page is still soon. */
 const WAVE = 420
 /** The weekdays' column and its gap, taken off the line's width before weeks are fitted. */
 const SIDE = 28
+/** A band's month names over it, and the room between two bands. */
+const MONTHS_ROW = 14
+const BAND_GAP = 12
+
+/** How tall a grid of `rows` squares stands in `bands` bands, months over each: for a caller fitting it to a box. */
+export const heatHeight = (rows: number, bands = 1): number =>
+  bands * (rows * STEP - GAP + MONTHS_ROW) + (bands - 1) * BAND_GAP
+/** How many columns a line of `room` pixels has room for, beside the weekday names when the rows are days. */
+export const heatFits = (room: number, weekdays: boolean): number =>
+  Math.max(1, Math.floor((room - (weekdays ? SIDE : 0) + GAP) / STEP))
 
 export function ActivityHeatmap({
   amount,
@@ -50,7 +69,17 @@ export function ActivityHeatmap({
   said,
   scale = true,
   onHover,
-  className = ''
+  className = '',
+  spots: given,
+  each = ['day', 'days'],
+  today: frozen,
+  ink,
+  ring,
+  tip: tipSaid,
+  picked = null,
+  onPick,
+  names = [],
+  room: roomGiven
 }: {
   /** YYYY-MM-DD to how much that day holds. */
   amount: Record<string, number>
@@ -66,6 +95,26 @@ export function ActivityHeatmap({
   /** The day pointed at, said for a readout line beside the chart, or null when the pointer leaves. */
   onHover?: (said: string | null) => void
   className?: string
+  /** A range of its own, laid out by the caller (a goal's road), instead of the last weeks ending today. */
+  spots?: HeatSpot[]
+  /** What a square is, for the key's count: ['week', 'weeks'] on a road of weeks. */
+  each?: [string, string]
+  /** The day the grid stands on, when not the calendar's: a goal on ice stops on the day it went on ice. */
+  today?: string
+  /** The ink of its lit squares, when not the app's: a goal's own colour. */
+  ink?: string
+  /** A square's ring, in a colour: a goal's day, its milestones and its marked days. Today is ringed by itself. */
+  ring?: (spot: HeatSpot) => string | undefined
+  /** A square's tip, when not its count and its date. */
+  tip?: (spot: Spot) => Said
+  /** The square picked (its first day): the others step back. */
+  picked?: string | null
+  /** Clicking a square, or Return on it, picks it; again, or Esc, lets it go. */
+  onPick?: (spot: HeatSpot | null) => void
+  /** Words under the squares they name, first ones first: one that would run into another is left to its tip. */
+  names?: { day: string; word: string; ink: string }[]
+  /** The line's width, when its parent is only as wide as the grid itself (measured on the parent otherwise). */
+  room?: number
 }): React.JSX.Element {
   const reduced = !!useReducedMotion()
   const root = useRef<HTMLDivElement>(null)
@@ -74,22 +123,29 @@ export function ActivityHeatmap({
   const inView = useInView(gridRef, { once: true, amount: 0.35 })
 
   // Whole weeks that fit the line it stands on, measured on the parent, which keeps its width whatever this shows.
-  const [room, setRoom] = useState(0)
+  const [measured, setMeasured] = useState(0)
   useLayoutEffect(() => {
     const line = root.current?.parentElement
-    if (!line) return
-    const read = (): void => setRoom(line.clientWidth)
+    if (!line || roomGiven !== undefined) return
+    const read = (): void => setMeasured(line.clientWidth)
     const watch = new ResizeObserver(read)
     watch.observe(line)
     read()
     return () => watch.disconnect()
-  }, [])
-  const weeks = room
-    ? Math.max(8, Math.min(most, Math.floor((room - SIDE + GAP) / (CELL + GAP))))
-    : most
-  const today = dayjs().format('YYYY-MM-DD')
-  const model = useMemo(() => heatGrid(amount, today, weeks), [amount, today, weeks])
+  }, [roomGiven])
+  const room = roomGiven ?? measured
+  const today = frozen ?? dayjs().format('YYYY-MM-DD')
+  const weeks = room ? Math.max(8, Math.min(most, heatFits(room, true))) : most
+  const model = useMemo(
+    () => (given ? heatModel(given, amount) : heatGrid(amount, today, weeks)),
+    [given, amount, today, weeks]
+  )
+  const weekdays = model.rows === 7
+  // A range is wrapped into bands of whole columns; the last weeks were already cut to the line.
+  const { bands, per } = given ? heatBands(model.cols, room ? heatFits(room, weekdays) : model.cols) : { bands: 1, per: model.cols }
+  const at = useMemo(() => new Map(model.spots.map((one, index) => [`${one.col},${one.row}`, index])), [model])
   const noun = (n: number): string => (n === 1 ? unit[0] : unit[1])
+  const isToday = (one: HeatSpot): boolean => one.day <= today && today <= one.last
 
   const [reveal, setReveal] = useState<'hidden' | 'revealing' | 'done'>('hidden')
   useEffect(() => {
@@ -103,7 +159,7 @@ export function ActivityHeatmap({
     return () => window.clearTimeout(done)
   }, [reveal])
 
-  // The key: pointed at, a level lights its days; clicked, it stays lit until clicked again.
+  // The key: pointed at, a level lights its squares; clicked, it stays lit until clicked again.
   const [preview, setPreview] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
   const lit = preview ?? pinned
@@ -118,7 +174,7 @@ export function ActivityHeatmap({
   const caption =
     lit === null
       ? ''
-      : `${num(model.perLevel[lit])} ${model.perLevel[lit] === 1 ? 'day' : 'days'} with ${ranges[lit]}`
+      : `${num(model.perLevel[lit])} ${model.perLevel[lit] === 1 ? each[0] : each[1]} with ${ranges[lit]}`
 
   // One tip for the whole grid: it opens where it is, then glides on a spring from square to square.
   const [tip, setTip] = useState<Tip | null>(null)
@@ -134,19 +190,17 @@ export function ActivityHeatmap({
   const tipWidth = useMotionValue<number | 'auto'>('auto')
   useEffect(() => () => window.clearTimeout(hide.current), [])
 
-  const tipFor = (index: number, anchor: HTMLElement): Tip => {
-    const one = model.days[index]
-    return {
-      key: one.day,
-      primary: said ? said(one.n) : one.n ? `${num(one.n)} ${noun(one.n)}` : `No ${unit[1]}`,
-      secondary: `${dayjs(one.day).format('ddd D MMM YYYY')}${one.day === today ? ', today' : ''}`,
-      n: one.n,
-      anchor
-    }
-  }
+  const sayOf = (one: Spot): Said =>
+    tipSaid
+      ? tipSaid(one)
+      : {
+          primary: said ? said(one.n) : one.n ? `${num(one.n)} ${noun(one.n)}` : `No ${unit[1]}`,
+          secondary: `${dayjs(one.day).format('ddd D MMM YYYY')}${one.day === today ? ', today' : ''}`
+        }
   const show = (index: number, anchor: HTMLElement): void => {
     window.clearTimeout(hide.current)
-    const next = tipFor(index, anchor)
+    const one = model.spots[index]
+    const next = { ...sayOf(one), key: one.day, anchor }
     setFresh(!open)
     setTip(next)
     setOpen(true)
@@ -164,17 +218,25 @@ export function ActivityHeatmap({
     if (!tip || !box || !width) return
     const frame = box.getBoundingClientRect()
     const cell = tip.anchor.getBoundingClientRect()
-    const half = width / 2 + 10
-    const x = Math.min(Math.max(cell.left - frame.left + cell.width / 2, half), frame.width - half)
+    // Kept inside the line the grid stands on (a card's face, a page's column), not only the grid, which can be
+    // narrower than the tip: on a small card the tip hung out past the card's edge. Wider than the line, it starts at
+    // the line's left edge.
+    const line = box.parentElement?.getBoundingClientRect() ?? frame
+    // Never wider than that line, its padding counted: a long log is cut short with an ellipsis instead.
+    const fit = Math.min(Math.ceil(width), Math.floor(line.width) - 28)
+    const half = fit / 2 + 14
+    const low = line.left - frame.left + half
+    const high = line.right - frame.left - half
+    const x = Math.max(Math.min(cell.left - frame.left + cell.width / 2, high), low)
     const y = cell.top - frame.top
     if (open && wasOpen.current && !reduced && !keyed.current) {
       animate(tipX, x, SNAPPY)
       animate(tipY, y, SNAPPY)
-      animate(tipWidth, Math.ceil(width), SNAPPY)
+      animate(tipWidth, fit, SNAPPY)
     } else {
       tipX.jump(x)
       tipY.jump(y)
-      tipWidth.jump(Math.ceil(width))
+      tipWidth.jump(fit)
     }
     wasOpen.current = open
   }, [tip, open, reduced, tipX, tipY, tipWidth])
@@ -185,14 +247,20 @@ export function ActivityHeatmap({
       ? { cell, index: Number(cell.dataset.index) }
       : null
   }
-  const last = model.days.findLastIndex((one) => !one.later)
+  // Keys start on today's square, else the last one.
+  const last = model.spots.length - 1
+  const todayAt = model.spots.findIndex(isToday)
   const [focusAt, setFocusAt] = useState<number | null>(null)
-  const tabAt = focusAt !== null && focusAt <= last ? focusAt : last
+  const tabAt = focusAt !== null && focusAt <= last ? focusAt : todayAt >= 0 ? todayAt : last
+  const pick = (index: number): void => {
+    const one = model.spots[index]
+    onPick?.(picked === one.day ? null : one)
+  }
 
   const onPointerOver = (event: PointerEvent<HTMLDivElement>): void => {
-    const at = hit(event.target)
+    const hitAt = hit(event.target)
     keyed.current = false
-    if (at) show(at.index, at.cell)
+    if (hitAt) show(hitAt.index, hitAt.cell)
   }
   const onPointerLeave = (): void => {
     const focused = hit(document.activeElement)
@@ -200,130 +268,196 @@ export function ActivityHeatmap({
     else hideSoon()
   }
   const onFocus = (event: FocusEvent<HTMLDivElement>): void => {
-    const at = hit(event.target)
-    if (!at) return
-    setFocusAt(at.index)
-    show(at.index, at.cell)
+    const hitAt = hit(event.target)
+    if (!hitAt) return
+    setFocusAt(hitAt.index)
+    show(hitAt.index, hitAt.cell)
   }
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
     if (!gridRef.current?.contains(event.relatedTarget as Node | null)) hideSoon(0)
   }
-  // Up and down a day, left and right a week, Home and End to the ends; Esc puts the tip away.
+  const onClick = (event: MouseEvent<HTMLDivElement>): void => {
+    const hitAt = hit(event.target)
+    if (hitAt && onPick) pick(hitAt.index)
+  }
+  // Up and down a row, left and right a column, Home and End to the ends, Return picks; Esc puts the tip away, then
+  // lets the picked square go.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const at = hit(event.target)
-    if (!at) return
-    const moves: Record<string, number> = {
-      ArrowUp: at.index - 1,
-      ArrowDown: at.index + 1,
-      ArrowLeft: at.index - 7,
-      ArrowRight: at.index + 7,
+    const hitAt = hit(event.target)
+    if (!hitAt) return
+    const { col, row } = model.spots[hitAt.index]
+    const moves: Record<string, number | undefined> = {
+      ArrowUp: at.get(`${col},${row - 1}`),
+      ArrowDown: at.get(`${col},${row + 1}`),
+      ArrowLeft: at.get(`${col - 1},${row}`),
+      ArrowRight: at.get(`${col + 1},${row}`),
       Home: 0,
       End: last
     }
     if (event.key in moves) {
       event.preventDefault()
+      const to = moves[event.key]
+      if (to === undefined) return
       keyed.current = true
-      gridRef.current
-        ?.querySelector<HTMLElement>(
-          `[data-index="${Math.min(Math.max(moves[event.key], 0), last)}"]`
-        )
-        ?.focus()
-    } else if (event.key === 'Escape' && open) {
+      gridRef.current?.querySelector<HTMLElement>(`[data-index="${to}"]`)?.focus()
+    } else if ((event.key === 'Enter' || event.key === ' ') && onPick) {
       event.preventDefault()
-      setOpen(false)
+      pick(hitAt.index)
+    } else if (event.key === 'Escape' && (open || picked)) {
+      event.preventDefault()
+      if (open) setOpen(false)
+      else onPick?.(null)
     }
   }
 
-  const step = Math.min(12, WAVE / Math.max(1, weeks + 5))
-  const cells = Array.from({ length: 7 }, (_, row) =>
-    Array.from({ length: weeks }, (_, week) => {
-      const index = week * 7 + row
-      const one = model.days[index]
-      const wave = {
-        '--wave': `${Math.round((week + row) * step)}ms`,
-        width: CELL,
-        height: CELL
-      } as CSSProperties
-      if (one.later) return <span key={week} className={styles.cell} style={wave} aria-hidden />
-      return (
-        <span
-          key={week}
-          role="gridcell"
-          data-index={index}
-          data-day={one.day}
-          data-n={one.n}
-          data-level={model.levels[index]}
-          {...(one.day === today ? { 'data-today': '' } : {})}
-          {...(on === index ? { 'data-on': '' } : {})}
-          tabIndex={index === tabAt ? 0 : -1}
-          aria-label={`${said ? said(one.n) : `${one.n ? num(one.n) : 'No'} ${noun(one.n)}`}, ${dayjs(one.day).format('dddd D MMMM YYYY')}`}
-          className={styles.cell}
-          style={{ ...wave, background: inkShade(model.levels[index]) }}
-        />
-      )
-    })
-  )
-  const columns = { gridTemplateColumns: `repeat(${weeks}, ${CELL}px)`, columnGap: GAP }
+  const step = Math.min(12, WAVE / Math.max(1, per + 5))
   const monthName = (month: number): string => dayjs().month(month).format('MMM')
+  const onBand = on === null ? -1 : Math.floor(model.spots[on].col / per)
+  const onCol = on === null ? -1 : model.spots[on].col % per
+
+  // Each band: its columns, the first day of each (for the month names), and its squares.
+  const shown = Array.from({ length: bands }, (_, band) => {
+    const cols = Math.min(per, model.cols - band * per)
+    const firstDays: string[] = []
+    model.spots.forEach((one) => {
+      const col = one.col - band * per
+      if (col >= 0 && col < cols && (!firstDays[col] || one.day < firstDays[col])) firstDays[col] = one.day
+    })
+    // A heatGrid column always has its Monday; a road's first column may start mid-week, so fill any gap forward.
+    for (let col = 0; col < cols; col++) firstDays[col] ??= firstDays[col - 1] ?? ''
+    return { band, cols, months: heatMonths(firstDays) }
+  })
+  // The names under each band, where they fit: right-aligned to their square at the band's right edge.
+  const namesUnder = (band: number, cols: number): { left?: number; right?: number; word: string; ink: string }[] => {
+    const width = cols * STEP - GAP
+    const placed: { from: number; to: number; left?: number; right?: number; word: string; ink: string }[] = []
+    for (const one of names) {
+      const spot = model.spots.find((s) => s.day <= one.day && one.day <= s.last)
+      if (!spot || Math.floor(spot.col / per) !== band) continue
+      const x = (spot.col % per) * STEP
+      const wide = one.word.length * 6.2 + 4
+      const end = x + wide > width
+      const from = end ? x + CELL - wide : x
+      if (from < 0 || placed.some((was) => from < was.to + 8 && from + wide > was.from - 8)) continue
+      placed.push({ from, to: from + wide, word: one.word, ink: one.ink, ...(end ? { right: width - x - CELL } : { left: x }) })
+    }
+    return placed
+  }
 
   return (
     <div
       ref={root}
       data-activity-heatmap
-      data-weeks={weeks}
+      data-weeks={model.cols}
       className={`relative grid w-fit max-w-full gap-y-1.5 text-[0.6471rem] leading-none text-muted-foreground ${className}`}
+      style={ink ? ({ '--mf-heat': ink } as CSSProperties) : undefined}
     >
-      <div className="grid grid-cols-[auto_auto] gap-x-1.5 gap-y-1">
-        <span />
-        <div aria-hidden data-heat-months className="grid" style={columns}>
-          {Array.from({ length: weeks }, (_, week) => {
-            const named = model.months.find((one) => one.week === week)
-            return (
-              <span
-                key={week}
-                className={`overflow-visible whitespace-nowrap transition-colors duration-150 ${on !== null && Math.floor(on / 7) >= week && named && !model.months.some((one) => one.week > week && one.week <= Math.floor(on / 7)) ? 'text-foreground' : ''}`}
-              >
-                {named ? monthName(named.month) : ''}
-              </span>
-            )
-          })}
-        </div>
-        <div
-          aria-hidden
-          className="grid"
-          style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}
-        >
-          {['Mon', '', 'Wed', '', 'Fri', '', ''].map((name, row) => (
-            <span
-              key={row}
-              className={`flex items-center transition-colors duration-150 ${on !== null && on % 7 === row ? 'text-foreground' : ''}`}
-            >
-              {name}
-            </span>
-          ))}
-        </div>
-        <div
-          ref={gridRef}
-          role="grid"
-          aria-label={label}
-          aria-readonly="true"
-          data-heat-grid
-          className={`${styles.grid} grid`}
-          data-reveal={reveal}
-          data-highlight={lit ?? undefined}
-          style={{ ...columns, gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}
-          onPointerOver={onPointerOver}
-          onPointerLeave={onPointerLeave}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
-        >
-          {cells.map((row, at) => (
-            <div key={at} role="row" className="contents">
-              {row}
+      <div
+        ref={gridRef}
+        role="grid"
+        aria-label={label}
+        aria-readonly="true"
+        data-heat-grid
+        className={`${styles.grid} grid`}
+        style={{ rowGap: BAND_GAP }}
+        data-reveal={reveal}
+        data-highlight={lit ?? undefined}
+        data-picking={picked ? '' : undefined}
+        onPointerOver={onPointerOver}
+        onPointerLeave={onPointerLeave}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+        onClick={onClick}
+      >
+        {shown.map(({ band, cols, months }) => {
+          const columns = { gridTemplateColumns: `repeat(${cols}, ${CELL}px)`, columnGap: GAP }
+          const under = names.length ? namesUnder(band, cols) : []
+          const onMonth = band === onBand ? months.filter((one) => one.col <= onCol).at(-1)?.col : undefined
+          return (
+            <div key={band} data-heat-band={band} className={`grid gap-x-1.5 gap-y-1 ${weekdays ? 'grid-cols-[auto_auto]' : ''}`}>
+              {weekdays && <span />}
+              <div aria-hidden data-heat-months className="grid" style={columns}>
+                {Array.from({ length: cols }, (_, col) => {
+                  const named = months.find((one) => one.col === col)
+                  return (
+                    <span
+                      key={col}
+                      className={`overflow-visible whitespace-nowrap transition-colors duration-150 ${named && onMonth === col ? 'text-foreground' : ''}`}
+                    >
+                      {named ? monthName(named.month) : ''}
+                    </span>
+                  )
+                })}
+              </div>
+              {weekdays && (
+                <div aria-hidden className="grid" style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}>
+                  {['Mon', '', 'Wed', '', 'Fri', '', ''].map((name, row) => (
+                    <span
+                      key={row}
+                      className={`flex items-center transition-colors duration-150 ${on !== null && model.spots[on].row === row ? 'text-foreground' : ''}`}
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="grid" style={{ ...columns, gridTemplateRows: `repeat(${model.rows}, ${CELL}px)`, rowGap: GAP }}>
+                {Array.from({ length: model.rows }, (_, row) => (
+                  <div key={row} role="row" className="contents">
+                    {model.spots.map((one, index) => {
+                      if (one.row !== row || Math.floor(one.col / per) !== band) return null
+                      const col = one.col % per
+                      const now = isToday(one)
+                      const ringed = ring?.(one) ?? (now ? 'var(--primary)' : undefined)
+                      const say = sayOf(one)
+                      return (
+                        <span
+                          key={one.day}
+                          role="gridcell"
+                          data-index={index}
+                          data-day={one.day}
+                          data-n={one.n}
+                          data-level={model.levels[index]}
+                          {...(now ? { 'data-today': '' } : {})}
+                          {...(one.ahead ? { 'data-ahead': '' } : {})}
+                          {...(ringed ? { 'data-ring': '' } : {})}
+                          {...(picked === one.day ? { 'data-picked': '' } : {})}
+                          {...(on === index ? { 'data-on': '' } : {})}
+                          tabIndex={index === tabAt ? 0 : -1}
+                          aria-label={`${say.primary}, ${say.secondary}`}
+                          aria-selected={onPick ? picked === one.day : undefined}
+                          className={styles.cell}
+                          style={{
+                            '--wave': `${Math.round((col + row + band * 3) * step)}ms`,
+                            ...(ringed ? { '--ring': ringed } : {}),
+                            gridColumn: col + 1,
+                            gridRow: row + 1,
+                            width: CELL,
+                            height: CELL,
+                            background: one.ahead ? 'transparent' : inkShade(model.levels[index])
+                          } as CSSProperties}
+                        />
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+              {under.length > 0 && (
+                <>
+                  {weekdays && <span />}
+                  <div aria-hidden data-heat-names className="relative h-3 font-medium" style={{ width: cols * STEP - GAP }}>
+                    {under.map((one) => (
+                      <span key={one.word} data-heat-name className="absolute top-0 whitespace-nowrap" style={{ color: one.ink, left: one.left, right: one.right }}>
+                        {one.word}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
-          ))}
-        </div>
+          )
+        })}
       </div>
 
       {/* The key, on the right; what a level holds, said on its left while one is pointed at or picked. */}
@@ -353,7 +487,7 @@ export function ActivityHeatmap({
             <span aria-hidden>Less</span>
             <span
               role="group"
-              aria-label="Light the days at a level"
+              aria-label="Light the squares at a level"
               className="flex items-center gap-[3px]"
             >
               {LEVELS.map((level) => (
@@ -362,7 +496,7 @@ export function ActivityHeatmap({
                   type="button"
                   data-heat-level={level}
                   aria-pressed={pinned === level}
-                  aria-label={`Light the days with ${ranges[level]}`}
+                  aria-label={`Light the ${each[1]} with ${ranges[level]}`}
                   className={styles.swatch}
                   style={{ width: CELL, height: CELL, background: inkShade(level) }}
                   onClick={() => setPinned((was) => (was === level ? null : level))}
@@ -401,14 +535,14 @@ export function ActivityHeatmap({
           }
         >
           <motion.span
-            className="relative grid overflow-hidden whitespace-nowrap"
+            className="relative grid grid-cols-[minmax(0,1fr)] overflow-hidden whitespace-nowrap"
             style={{ width: tipWidth }}
           >
             <AnimatePresence mode="popLayout" initial={false}>
               {tip && (
                 <motion.span
                   key={tip.key}
-                  className="grid gap-0.5"
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5"
                   initial={
                     reduced || fresh ? { opacity: 1 } : { opacity: 0, y: 3, filter: 'blur(2px)' }
                   }
@@ -420,8 +554,8 @@ export function ActivityHeatmap({
                   }
                   transition={{ duration: 0.18, ease: EASE }}
                 >
-                  <span className="font-medium text-foreground">{tip.primary}</span>
-                  <span className="text-muted-foreground">{tip.secondary}</span>
+                  <span className="truncate font-medium text-foreground">{tip.primary}</span>
+                  <span className="truncate text-muted-foreground">{tip.secondary}</span>
                 </motion.span>
               )}
             </AnimatePresence>

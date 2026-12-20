@@ -3,9 +3,9 @@ import { PlainField, type PlainHandle } from './presets'
 import { TabChips } from './tab-chips'
 import { TasksTabs } from './tasks-view'
 import { OnceHint } from './page-hint'
-import { DOT as SHARED_DOT, GAP as SHARED_GAP } from './time-dots'
+import { ActivityHeatmap, heatFits, heatHeight } from './activity-heatmap'
+import { heatBands } from '@/lib/heat-days'
 import { dropLines, keepLines } from '@/lib/clue-lines'
-import { TIP } from '@/lib/float'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
@@ -55,7 +55,7 @@ import { inkOf, useMilestones, type Milestone } from '@/lib/milestones'
 import { usePickNotes } from './pick-notes'
 import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
-import { daysBetween, daysLeft, farOff, journey, leftSaid, percent, wayThrough, type Dot } from '../../../../main/goal-days'
+import { daysBetween, daysLeft, farOff, journey, leftSaid, percent, wayThrough, type Dot, type Journey as RoadShape } from '../../../../main/goal-days'
 import { leftLoud, loud } from '@/lib/loud'
 import { clip, quoted } from '../../../../main/clip'
 import { Check, EyeOff, X } from '@/components/ui/icons'
@@ -1266,10 +1266,9 @@ type RoadProps = {
 }
 
 /**
- * The road from the day a goal was set to its day, a dot a day. On its page
- * (Road) every marked dot is named in words and a long road wraps into rows;
- * `compact` is the beacon's dense field (Field), where only the marked dots
- * say what they are when pointed at.
+ * The road from the day a goal was set to its day, on the shared heatmap: the
+ * desktop card's (Field). The goal's page draws its own, with its number, its
+ * key and its names (RoadCard).
  */
 export function Journey(props: RoadProps): React.JSX.Element {
   return <Field {...props} />
@@ -1293,76 +1292,98 @@ function useMarks(goal: string, from: string, target: string): { milestoneIn: (d
   }
 }
 
-/** A road's day as a small square with soft corners, as every mark in the app is (never a dot): drawn from its centre and half-size. */
-const Sq = ({ cx, cy, r, ...rest }: { cx: number; cy: number; r: number } & Omit<React.SVGProps<SVGRectElement>, 'x' | 'y' | 'r'>): React.JSX.Element => (
-  <rect x={cx - r} y={cy - r} width={2 * r} height={2 * r} rx={r * 0.45} {...rest} />
-)
-
-/** One dot of a road: gone days dim, logged days in the accent, today breathing, the day itself ringed. */
-function RoadDot({ dot, x, y, cell, logged, marker, mark, on, compact, onEnter, onClick }: {
-  dot: Dot; x: number; y: number; cell: number; logged: boolean; marker?: string; mark?: Milestone; on: boolean; compact: boolean
-  onEnter?: () => void; onClick?: () => void
-}): React.JSX.Element {
-  const colour = logged ? ACCENT : 'currentColor'
-  // Quiet by default: days gone are dim, a logged day bright, and only
-  // today and the day itself at full strength, so the eye goes to where you are.
-  // On the page the plain days are a little stronger: there they are read one by one, not as a field.
-  const opacity = dot.today ? 1 : logged ? (dot.past && compact ? 0.7 : 1) : marker ? 0.5 : dot.past ? (compact ? 0.24 : 0.3) : compact ? 0.12 : 0.16
-  return (
-    <g data-road-day={dot.day} data-road-logged={logged || undefined} onMouseEnter={onEnter} onClick={onClick} className={compact ? undefined : 'cursor-pointer'}>
-      {/* A bigger, unseen target, so the pointer finds each one. */}
-      {!compact && <rect x={x - cell / 2} y={y - cell / 2} width={cell} height={cell} fill="transparent" />}
-      {dot.target && <Sq cx={x} cy={y} r={0.56 * cell} fill="none" stroke={ACCENT} strokeWidth={0.14 * cell} />}
-      {dot.today && <Sq cx={x} cy={y} r={0.56 * cell} fill="none" stroke={ACCENT} strokeWidth={0.1 * cell} className="mf-goal-today" />}
-      {marker && !dot.target && !dot.today && <Sq cx={x} cy={y} r={0.52 * cell} fill="none" stroke="currentColor" strokeWidth={0.08 * cell} style={{ opacity: 0.6 }} />}
-      {mark && !dot.target && <Sq data-road-marked={mark.id} cx={x} cy={y} r={0.56 * cell} fill="none" stroke={inkOf(mark)} strokeWidth={0.12 * cell} />}
-      {on && <Sq cx={x} cy={y} r={0.6 * cell} fill="none" stroke="currentColor" strokeWidth={0.08 * cell} />}
-      <Sq cx={x} cy={y} r={(dot.target ? 0.32 : dot.today ? 0.4 : 0.34) * cell} fill={dot.target && !logged ? ACCENT : colour} style={{ opacity: dot.target ? 1 : opacity }} />
-    </g>
-  )
-}
-
-/** A dot pointed at on the page: its day, what it marks, and its last log or how far off it is. */
-function DotTip({ dot, today, days, milestoneIn, markIn }: { dot: Dot; today: string; days: Map<string, Gloss[]>; milestoneIn: (dot: Dot) => string | undefined; markIn: (dot: Dot) => Milestone | undefined }): React.JSX.Element {
+/** A road's square pointed at: its day, what it marks, and its last log or how far off it is. */
+function roadSaid(dot: Dot, today: string, days: Map<string, Gloss[]>, milestone: string | undefined, mark: Milestone | undefined): { primary: string; secondary: string } {
   const shown = logsIn(days, dot)
-  const mark = markIn(dot)
-  return (
-    <>
-      <span className="block font-medium">
-        {dot.day === dot.last ? dayName(`${dot.day}T12:00`) : `${dayMonth(`${dot.day}T12:00`)} to ${dayMonth(`${dot.last}T12:00`)}`}
-        {dot.today ? ' · today' : dot.target ? ' · the day' : milestoneIn(dot) ? ` · ${milestoneIn(dot)}` : ''}
-        {mark ? ` · ${mark.icon ? `${mark.icon} ` : ''}${mark.title}` : ''}
-      </span>
-      <span className="block text-muted-foreground">{shown.length ? `${logsSaid(shown.length)}: ${clip(shown[shown.length - 1].body.replace(/\s+/g, ' '), 81)}` : dot.past || dot.today ? 'No log' : leftSaid(daysLeft(dot.day, today)).toLowerCase()}</span>
-    </>
-  )
+  const when = dot.day === dot.last ? dayName(`${dot.day}T12:00`) : `${dayMonth(`${dot.day}T12:00`)} to ${dayMonth(`${dot.last}T12:00`)}`
+  const what = dot.today ? ' · today' : dot.target ? ' · the day' : milestone ? ` · ${milestone}` : ''
+  return {
+    primary: `${when}${what}${mark ? ` · ${mark.icon ? `${mark.icon} ` : ''}${mark.title}` : ''}`,
+    // One line: the tip stands on one line, so the log is cut sooner than a wrapped one would be.
+    secondary: shown.length ? `${logsSaid(shown.length)}: ${clip(shown[shown.length - 1].body.replace(/\s+/g, ' '), 56)}` : dot.past || dot.today ? 'No log' : leftSaid(daysLeft(dot.day, today)).toLowerCase()
+  }
 }
 
-/** A road's dot, its gap, and so its step: small and tight, as Mono's charts are (memory: compact-dots). */
-const DOT = SHARED_DOT
-const GAP = SHARED_GAP
-const STEP = DOT + GAP
-/** The tightest a road packs to fit a narrow card: 7px dots, a little over 2px apart. */
-const TIGHT = 9.3
 /** Up to a month, a road is one line of days; longer, a column a week, Monday at the top. */
 const ONE_LINE = 31
-/** "Nov" for "2026-11-05", "Jan 2027" where a year turns. */
-const monthOf = (day: string, year = false): string => { const [, m] = dayMonth(`${day}T12:00`, 'never').split(' '); return year ? `${m} ${day.slice(0, 4)}` : m }
+
+/**
+ * Every marked day on a road, in road order, each once: the milestones, the goal's own days, its steps (at their first
+ * day), the day itself. `day` is the square it marks, `on` the day it names (a week's square names the day inside it).
+ */
+function roadMarks(road: RoadShape, target: string, marks: ReturnType<typeof useMarks>, lit: string, steps: Step[] = []): { day: string; on: string; word: string; ink: string }[] {
+  const weeks = road.by === 'week'
+  return road.dots.flatMap((dot) => {
+    const out: { day: string; on: string; word: string; ink: string }[] = []
+    const milestone = marks.milestoneIn(dot)
+    // A road of weeks has no room for "a month to go" and "a week to go" beside the day itself: they come with the days, within a year.
+    const near = weeks && daysBetween(marks.milestoneDay(dot) ?? dot.day, target) < 45
+    if (milestone && !dot.target && !near) out.push({ day: dot.day, on: marks.milestoneDay(dot) ?? dot.day, word: milestone[0].toUpperCase() + milestone.slice(1), ink: 'var(--muted-foreground)' })
+    for (const one of marks.marksIn(dot)) out.push({ day: dot.day, on: one.day, word: clip(one.title, 28), ink: inkOf(one) })
+    for (const one of steps) {
+      const first = one.dueAt ? dayKey(one.dueAt) : null
+      if (first && first >= dot.day && first <= dot.last && !dot.target) out.push({ day: dot.day, on: first, word: clip(taskName(one.title).text, 28), ink: lit })
+    }
+    return out
+  })
+}
+
+/**
+ * A goal's road on the shared heatmap (activity-heatmap.tsx), one family with every other year of days in the app: a
+ * square a day (a week, more than a year off), logged days lit in the goal's colour by how many logs, days still to
+ * come hollow, today and the day itself ringed in the accent, its marked days in theirs. Pointed at, a square says its
+ * day and its logs; clicked, the logs below show only that day.
+ */
+function RoadHeat({ road, today, days, ink, rings, said, picked, onPick, names, room, compact }: {
+  road: RoadShape; today: string; days: Map<string, Gloss[]>; ink: string
+  /** A square's ring, by its first day. */
+  rings: Map<string, string>
+  said: (dot: Dot) => { primary: string; secondary: string }
+  picked?: Dot | null; onPick?: (dot: Dot | null) => void
+  names?: { day: string; word: string; ink: string }[]
+  room: number
+  /** The desktop card: no key, no names under it. */
+  compact?: boolean
+}): React.JSX.Element {
+  const line = road.by === 'day' && road.dots.length <= ONE_LINE
+  const spots = useMemo(() => road.dots.map((dot, index) => ({ day: dot.day, last: dot.last, col: line ? index : dot.col, row: line ? 0 : dot.row, ahead: !dot.past && !dot.today })), [road, line])
+  const byDay = useMemo(() => new Map(road.dots.map((dot) => [dot.day, dot])), [road])
+  const amount = useMemo(() => Object.fromEntries([...days].map(([day, logs]) => [day, logs.length])), [days])
+  const first = road.dots[0]
+  const end = road.dots[road.dots.length - 1]
+  return (
+    <ActivityHeatmap amount={amount} unit={['log', 'logs']} each={road.by === 'week' ? ['week', 'weeks'] : ['day', 'days']}
+      label={`The road, ${dayMonth(`${first.day}T12:00`)} to ${dayMonth(`${end.last}T12:00`)}, a square a ${road.by}: ${num(road.dots.filter((dot) => dot.past).length)} of ${num(road.dots.length)} gone`}
+      spots={spots} today={today} ink={ink} ring={(spot) => rings.get(spot.day)} tip={(spot) => said(byDay.get(spot.day)!)}
+      picked={picked?.day ?? null} onPick={onPick && ((spot) => onPick(spot ? byDay.get(spot.day)! : null))}
+      names={compact ? [] : names} room={room} scale={!compact} />
+  )
+}
+
+/** The rings on a road: the day itself and today in the accent (today cool on ice), its marked days in theirs. */
+const roadRings = (road: RoadShape, marks: { day: string; ink: string }[], todayInk: string): Map<string, string> => {
+  const rings = new Map(marks.map((one) => [one.day, one.ink]))
+  for (const dot of road.dots) {
+    if (dot.today) rings.set(dot.day, todayInk)
+    if (dot.target) rings.set(dot.day, ACCENT)
+  }
+  return rings
+}
 
 /**
  * A goal's road as one compact card, after Mono's charts: one big number at
- * the top left with small pills beside it, then the road, small dots packed
- * tight, the months named under it. Days gone are solid ink, days ahead barely
- * there, today the brightest dot, logged days in the goal's colour. Up to a
- * month it is one line of days; longer, a column a week, Monday on top, as a
- * year-of-days calendar is; a year of weeks too wide for the card wraps into
- * two half-years, each its own row of whole weeks. More than a year away it is
- * a dot a week, a column a month (journey), and says so; it turns into days
- * by itself once the day is within a year. Marked days (Halfway, A month to
- * go, the goal's own) are ticks over a line or rings round their dot, named in
- * a key under the card. On ice, the road stops on the day it went on ice, in a
- * cool ink; ended, on the day it ended. Pointed at, a dot says its day and its
- * logs; clicked, the logs below show only that day.
+ * the top left with small pills beside it, then the road on the shared
+ * heatmap, its months over it and its marked days named under it. Days gone
+ * are solid, days ahead hollow, today ringed, logged days in the goal's colour.
+ * Up to a month it is one line of days; longer, a column a week, Monday on top,
+ * as a year-of-days calendar is; a year of weeks too wide for the card wraps
+ * into two half-years, each its own band of whole weeks. More than a year away
+ * it is a square a week, a column a month (journey), and says so; it turns into
+ * days by itself once the day is within a year. Marked days (Halfway, A month
+ * to go, the goal's own, its steps) are rings round their square, named under
+ * it. On ice, the road stops on the day it went on ice, in a cool ink; ended,
+ * on the day it ended. Pointed at, a square says its day and its logs;
+ * clicked, the logs below show only that day.
  */
 function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }: { item: ItemFull; from: string; target: string; today: string; picked: Dot | null; onPick: (dot: Dot | null) => void; /** Tasks toward it: each named on the road at its first day. */ steps?: Step[] }): React.JSX.Element {
   const iced = onIce(item)
@@ -1371,8 +1392,7 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
   const road = journey(from, target, today)
   const weeks = road.by === 'week'
   const days = useMemo(() => logDays(item.glosses), [item.glosses])
-  const { milestoneIn, milestoneDay, marksIn } = useMarks(item.id, from, target)
-  const [hover, setHover] = useState<Dot | null>(null)
+  const marking = useMarks(item.id, from, target)
   const [width, setWidth] = useState(0)
   // The room the page gives the card, measured outside it: the card itself is only as wide as its road.
   const box = useRef<HTMLDivElement>(null)
@@ -1384,96 +1404,26 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
     setWidth(node.clientWidth)
     return () => watch.disconnect()
   }, [])
-  const line = !weeks && road.dots.length <= ONE_LINE
-  // Longer than a line, the calendar shape journey lays out: a column a week (Monday on top), or a column a month of weeks.
-  const across = line ? road.dots.length : road.cols
-  const rows = line ? 1 : road.rows
-  const room = (width || 640) - 26
-  // One map while every column fits at 7px dots. Wider (a year of weeks beside the list), whole columns wrap into even
-  // bands, two half-years for a year, each with its own months under it: never a gap in the middle of a row.
-  const bands = Math.max(1, Math.ceil((across * TIGHT - (TIGHT - 7)) / room))
-  const per = Math.ceil(across / bands)
-  const step = Math.min(STEP, Math.max(TIGHT, room / per))
-  const dot = step >= STEP ? DOT : Math.max(7, Math.min(DOT, step - 2.3))
-  const placed = road.dots.map((one, index) => {
-    const col = line ? index : one.col
-    return { dot: one, band: Math.floor(col / per), x: (col % per) * step + dot / 2, y: (line ? 0 : one.row) * step + dot / 2 }
-  })
-  const mapWidth = per * step - (step - dot)
-  const mapHeight = rows * step - (step - dot)
-  // The time before the goal was set, very faint and silent, so the road's field reaches across the card: only room filled,
-  // never a date to read. As the desktop card's field does. A road of days, or one that wraps into bands, stands as it is on a line.
-  // No field of faint days before the road: it filled most of the card with nothing to read and pushed the road to its edge.
-  const ghost = 0
-  const ghostWidth = ghost * step
   const left = daysLeft(target, today)
-  const ink = iced ? ICE : 'var(--foreground)'
   const lit = goalInk(item)
-  // Every marked day, named once in the key, in road order: today, the milestones, the goal's own days, the day itself.
-  const marks = placed.flatMap(({ dot }) => {
-    // `day` is the dot it marks, `on` the day it names (a week's dot names the day inside it).
-    const out: { day: string; on: string; word: string; ink: string }[] = []
-    const milestone = milestoneIn(dot)
-    // A road of weeks has no room for "a month to go" and "a week to go" beside the day itself: they come with the days, within a year.
-    const near = weeks && daysBetween(milestoneDay(dot) ?? dot.day, target) < 45
-    if (milestone && !dot.target && !near) out.push({ day: dot.day, on: milestoneDay(dot) ?? dot.day, word: milestone[0].toUpperCase() + milestone.slice(1), ink: 'var(--foreground)' })
-    for (const one of marksIn(dot)) out.push({ day: dot.day, on: one.day, word: clip(one.title, 28), ink: inkOf(one) })
-    for (const one of steps) {
-      const first = one.dueAt ? dayKey(one.dueAt) : null
-      if (first && first >= dot.day && first <= dot.last && !dot.target) out.push({ day: dot.day, on: first, word: clip(taskName(one.title).text, 28), ink: lit })
-    }
-    if (dot.target) out.push({ day: dot.day, on: target, word: 'The day', ink: ACCENT })
-    return out
-  })
-  const ticked = new Map(marks.map((one) => [one.day, one.ink]))
-  const shownHover = hover && placed.find((one) => one.dot.day === hover.day)
-  // The months under a band, a name where a month starts (the year where it turns, or on a band's first name when it is not this year), never two touching.
-  const monthsUnder = (here: typeof placed): { x: number; label: string }[] => {
-    const under: { x: number; label: string }[] = []
-    const columns = new Map<number, string>()
-    for (const { dot: one, x } of here) if (!columns.has(x)) columns.set(x, one.day)
-    let before = ''
-    for (const [x, day] of columns) {
-      const month = day.slice(0, 7)
-      if (month !== before) {
-        // The first name carries its year when the band reaches into another year, so "Apr" never sits beside "Jan 2027" bare.
-        const label = monthOf(day, !under.length ? day.slice(0, 4) !== now.slice(0, 4) || here.at(-1)!.dot.last.slice(0, 4) !== day.slice(0, 4) : day.slice(5, 7) === '01')
-        const at = x - dot / 2
-        const was = under.at(-1)
-        if (!was || was.x + was.label.length * 6.4 + 6 <= at) under.push({ x: at, label })
-      }
-      before = month
-    }
-    return under
-  }
-  const unit = weeks ? 'weeks' : 'days'
+  const nowInk = iced ? ICE : ACCENT
+  const marks = roadMarks(road, target, marking, lit, steps)
+  // The days named under the road: the day, now, then the marked days, each where it is; one that would run into a
+  // name already placed is left to its square's tip.
+  const nowWord = iced ? 'Went on ice' : item.closedAt ? 'Ended' : weeks ? 'This week' : 'Today'
+  const names = [
+    ...road.dots.filter((one) => one.target).map((one) => ({ day: one.day, word: 'The day', ink: ACCENT })),
+    ...road.dots.filter((one) => one.today).map((one) => ({ day: one.day, word: nowWord, ink: nowInk })),
+    ...marks.map((one) => ({ day: one.day, word: one.word, ink: one.ink }))
+  ]
   // One unit throughout: a road of weeks counts in weeks, a road of days in days.
   const each = weeks ? 'week' : 'day'
-  const gonePlaced = placed.filter(({ dot: one }) => one.past || one.today)
-  const loggedDots = gonePlaced.filter(({ dot: one }) => logsIn(days, one).length > 0).length
+  const gone = road.dots.filter((one) => one.past || one.today)
+  const loggedDots = gone.filter((one) => logsIn(days, one).length > 0).length
   const leftIn = left > 0 && weeks ? Math.ceil(left / 7) : left
-  // The marks named on the road itself, under their dots: the day, now, your own days, then the milestones,
-  // each where it is; one that would run into a name already placed is left to its dot's tip.
-  const nowWord = iced ? 'Went on ice' : item.closedAt ? 'Ended' : weeks ? 'This week' : 'Today'
-  const named = [
-    ...placed.filter(({ dot: one }) => one.target).map((one) => ({ ...one, word: 'The day', ink: ACCENT, rank: 0 })),
-    ...placed.filter(({ dot: one }) => one.today).map((one) => ({ ...one, word: nowWord, ink: iced ? ICE : ACCENT, rank: 1 })),
-    ...marks.filter((one) => one.word !== 'The day').map((one) => ({ ...placed.find((at) => at.dot.day === one.day)!, word: one.word, ink: one.ink === 'var(--foreground)' ? 'var(--muted-foreground)' : one.ink, rank: 2 }))
-  ].filter((one) => one.dot)
-  const wordsUnder = (band: number): { x: number; word: string; ink: string; end: boolean }[] => {
-    const out: { from: number; to: number; x: number; word: string; ink: string; end: boolean }[] = []
-    for (const one of named.filter((at) => at.band === band).sort((a, b) => a.rank - b.rank)) {
-      const wide = one.word.length * 6.2 + 4
-      const end = one.x - dot / 2 + wide > mapWidth
-      const from = end ? one.x + dot / 2 - wide : one.x - dot / 2
-      if (from < 0 || out.some((was) => from < was.to + 8 && from + wide > was.from - 8)) continue
-      out.push({ from, to: from + wide, x: one.x, word: one.word, ink: one.ink, end })
-    }
-    return out
-  }
   return (
     <div ref={box} className="w-full">
-    <section data-road-card data-road-by={road.by} aria-label="The road" className="mf-chart w-fit max-w-full" style={{ minWidth: mapWidth + 26 }}>
+    <section data-road-card data-road-by={road.by} aria-label="The road" className="mf-chart w-fit max-w-full">
       {/* The one number, large, and beside it what it means, small. */}
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span data-goal-left className="mf-big-number text-[1.5rem] leading-none tracking-[-0.02em]" style={{ color: iced ? ICE : !item.closedAt && left <= 30 ? warmth(Math.max(left, 0)) : 'var(--foreground)' }}>
@@ -1483,69 +1433,18 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
         <span className="flex flex-wrap gap-1 self-center">
           <span data-road-pill className="rounded-sm bg-foreground/[0.07] px-1.5 py-px text-meta text-foreground tabular-nums">{percent(wayThrough(from, target, new Date(`${today}T${today === now ? new Date().toTimeString().slice(0, 8) : '23:59:59'}`)))} gone</span>
           {/* Nothing logged yet says nothing: the count turns up with the first log. */}
-          {loggedDots > 0 && <span data-road-pill data-road-logged-count className="rounded-sm bg-foreground/[0.07] px-1.5 py-px text-meta text-foreground tabular-nums">{num(loggedDots)} of {plural(gonePlaced.length, each)} logged</span>}
+          {loggedDots > 0 && <span data-road-pill data-road-logged-count className="rounded-sm bg-foreground/[0.07] px-1.5 py-px text-meta text-foreground tabular-nums">{num(loggedDots)} of {plural(gone.length, each)} logged</span>}
           {iced && <span data-road-pill className="rounded-sm px-1.5 py-px text-meta" style={{ color: ICE, background: `color-mix(in oklab, ${ICE} 14%, transparent)` }}>Frozen {dayMonth(`${today}T12:00`)}</span>}
         </span>
       </div>
-      {/* How to read it, in one line: what a dot is, and which have gone. */}
-      <p data-road-rule className="mt-1.5 text-meta text-(--mf-muted-strong)">Each square is a {each}, the solid ones gone</p>
-      <div className="mt-3" onMouseLeave={() => setHover(null)}>
-        {width > 0 && Array.from({ length: bands }, (_, band) => {
-          const here = placed.filter((one) => one.band === band)
-          if (!here.length) return null
-          const under = monthsUnder(here)
-          return (
-            <div key={band} data-road-band={band} className={`relative ${band ? 'mt-2.5' : ''}`} style={ghost ? { marginLeft: ghostWidth } : undefined}>
-              {/* 5 down: the road's own drawing keeps 5 above its dots, for the ticks. */}
-              {ghost > 0 && (
-                <svg aria-hidden data-road-ghost width={ghostWidth} height={mapHeight} className="pointer-events-none absolute" style={{ left: -ghostWidth, top: 5 }}>
-                  {Array.from({ length: ghost }, (_, col) => Array.from({ length: rows }, (_, row) => (
-                    // A road of weeks has four weeks to most months: its last row is sparse, as the road's own is.
-                    weeks && row === rows - 1 && col % 3 !== 1 ? null : <rect key={`${col}-${row}`} x={col * step} y={row * step} width={dot} height={dot} rx={2} fill="var(--foreground)" opacity={0.05} />
-                  )))}
-                </svg>
-              )}
-              <svg role="img" aria-label={`${dayMonth(`${here[0].dot.day}T12:00`)} to ${dayMonth(`${here.at(-1)!.dot.last}T12:00`)}, a dot a ${road.by}: ${num(here.filter((one) => one.dot.past).length)} of ${num(here.length)} ${unit} gone`}
-                width={mapWidth} height={mapHeight + 5} viewBox={`0 -5 ${mapWidth} ${mapHeight + 5}`} className="block overflow-visible">
-                {here.map(({ dot: one, x, y }) => {
-                  const has = logsIn(days, one).length > 0
-                  const tick = ticked.get(one.day) ?? (one.target ? ACCENT : undefined)
-                  return (
-                    <g key={one.day} data-road-day={one.day} data-road-now={one.today || undefined} data-road-logged={has || undefined} className="cursor-pointer"
-                      onMouseEnter={() => setHover(one)} onClick={() => (chime('tap'), onPick(picked?.day === one.day ? null : one))}>
-                      {/* The whole cell is its target, gap and all. */}
-                      <rect x={x - step / 2} y={y - step / 2} width={step} height={step} fill="transparent" />
-                      {/* A marked day: a tick over a line of days, a ring round its dot in a block; named in the key below. */}
-                      {tick && line && <rect data-road-tick x={x - 0.75} y={y - dot / 2 - 5} width={1.5} height={3.5} rx={0.75} fill={tick} />}
-                      {tick && !line && <rect data-road-tick x={x - dot / 2 - 1.2} y={y - dot / 2 - 1.2} width={dot + 2.4} height={dot + 2.4} rx={3} fill="none" stroke={tick} strokeWidth={1} />}
-                      <rect data-dot x={x - dot / 2} y={y - dot / 2} width={dot} height={dot} rx={2}
-                        fill={one.today ? (iced ? ICE : ACCENT) : has ? lit : ink}
-                        opacity={one.today || has ? 1 : one.past ? (iced ? 0.55 : 0.82) : 0.13} />
-                      {picked?.day === one.day && <rect x={x - dot / 2 - 1.25} y={y - dot / 2 - 1.25} width={dot + 2.5} height={dot + 2.5} rx={3} fill="none" stroke="var(--foreground)" strokeWidth={1} />}
-                    </g>
-                  )
-                })}
-              </svg>
-              <div aria-hidden className="relative mt-1 h-3.5 text-[0.6471rem] leading-none text-muted-foreground" style={{ width: mapWidth }}>
-                {under.map((month) => <span key={month.x} className="absolute top-0 whitespace-nowrap" style={month.x + month.label.length * 6.5 + 2 > mapWidth ? { right: 0 } : { left: month.x }}>{month.label}</span>)}
-              </div>
-              {/* The marks named where they are, under their dots. */}
-              {wordsUnder(band).length > 0 && (
-                <div data-road-names className="relative mt-1 h-3.5 text-[0.6471rem] leading-none font-medium" style={{ width: mapWidth }}>
-                  {wordsUnder(band).map((one) => (
-                    <span key={one.word} data-road-label className="absolute top-0 whitespace-nowrap" style={{ color: one.ink, ...(one.end ? { right: mapWidth - one.x - dot / 2 } : { left: one.x - dot / 2 }) }}>{one.word}</span>
-                  ))}
-                </div>
-              )}
-              {shownHover && shownHover.band === band && (
-                <div data-road-tip className={`pointer-events-none absolute z-10 w-max max-w-64 ${TIP} ${shownHover.x < mapWidth / 3 ? '-translate-x-3' : shownHover.x > (mapWidth * 2) / 3 ? '-translate-x-[calc(100%-0.75rem)]' : '-translate-x-1/2'}`}
-                  style={{ left: shownHover.x, top: shownHover.y + step + 4 }}>
-                  <DotTip dot={shownHover.dot} today={today} days={days} milestoneIn={milestoneIn} markIn={(one) => marksIn(one)[0]} />
-                </div>
-              )}
-            </div>
-          )
-        })}
+      {/* How to read it, in one line: what a square is, and which are still to come. */}
+      <p data-road-rule className="mt-1.5 text-meta text-(--mf-muted-strong)">Each square is a {each}, the hollow ones still to come</p>
+      <div className="mt-3">
+        {width > 0 && (
+          <RoadHeat road={road} today={today} days={days} ink={iced ? ICE : lit} rings={roadRings(road, marks, nowInk)} names={names} room={width - 26}
+            said={(dot) => roadSaid(dot, today, days, marking.milestoneIn(dot), marking.markIn(dot))}
+            picked={picked} onPick={(dot) => (chime('tap'), onPick(dot))} />
+        )}
       </div>
     </section>
     </div>
@@ -1553,20 +1452,15 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
 }
 
 /**
- * The beacon's road: a dense field, like a phone's dot widget: small dots,
- * day after day, left to right, from the day the goal was set to the day
- * itself, last. Only the goal's own days: the days before it was set filled
- * the rows ahead of it as faint squares, up to a year of blank squares on the
- * desktop card with nothing to read (the page's road dropped the same field).
- * The card is dragged by its whole face, so the marked dots get a spot each to
- * point at.
+ * The desktop card's road: the same heatmap as the goal's page, in the room
+ * left between the card's bar and its foot. Its days, in bands of whole weeks,
+ * where they stand in that room; a square a week where they do not, as a road
+ * more than a year off is drawn. Only the goal's own days: never a field of
+ * blank squares before the day it was set.
  */
 function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Element {
-  const road = journey(from, target, today)
   const days = useMemo(() => logDays(logs), [logs])
-  const { milestoneIn, markIn } = useMarks(goal, from, target)
-  const [hover, setHover] = useState<Dot | null>(null)
-  const most = 12
+  const marking = useMarks(goal, from, target)
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(0)
   const box = useRef<HTMLDivElement>(null)
@@ -1579,54 +1473,17 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
     measure()
     return () => watch.disconnect()
   }, [])
-  const flow = width > 0
-  // A long road (a goal a year away) packs its dots smaller until it fits the card.
-  let across = flow ? Math.max(7, Math.floor(width / 9)) : road.cols
-  while (flow && height > 0 && across < width / 3 && Math.ceil(road.dots.length / across) * (width / across) > height) across += 1
-  const down = flow ? Math.ceil(road.dots.length / across) : road.rows
-  const place = (dot: Dot, index: number): Dot => (flow ? { ...dot, col: index % across, row: Math.floor(index / across) } : dot)
-  const step = width ? width / across : most
-  const cell = flow ? step : Math.min(step, most)
-  const at = (dot: Dot): { x: number; y: number } => ({ x: (dot.col + 0.5) * step, y: (dot.row + 0.5) * cell })
+  const byDay = journey(from, target, today)
+  const blocks = byDay.by === 'day' && byDay.dots.length > ONE_LINE
+  const tall = blocks && height > 0 && heatHeight(7, heatBands(byDay.cols, heatFits(width, true)).bands) > height
+  const road = tall ? journey(from, target, today, true) : byDay
+  const marks = roadMarks(road, target, marking, ACCENT)
   return (
     <div ref={box} className="relative h-full w-full">
-      <svg
-        role="img"
-        aria-label={`${num(road.dots.length)} ${road.by === 'day' ? 'days' : 'weeks'} from ${dayMonth(`${from}T12:00`)} to ${dayMonth(`${target}T12:00`)}, ${num(road.dots.filter((dot) => dot.past).length)} gone`}
-        viewBox={`0 0 ${across * step} ${down * cell}`}
-        className="block h-auto w-full overflow-visible"
-        onMouseLeave={() => setHover(null)}
-      >
-        {road.dots.map((given, index) => {
-          const dot = place(given, index)
-          return <RoadDot key={dot.day} dot={dot} x={at(dot).x} y={at(dot).y} cell={cell} logged={logsIn(days, dot).length > 0} marker={milestoneIn(dot)} mark={markIn(dot)} on={false} compact />
-        })}
-      </svg>
-      {road.dots.map((given, index) => {
-        const dot = place(given, index)
-        if (!dot.today && !dot.target && !milestoneIn(dot) && !markIn(dot) && !logsIn(days, dot).length) return null
-        const { x, y } = at(dot)
-        return <span key={dot.day} aria-hidden data-road-mark onMouseEnter={() => setHover(dot)} onMouseLeave={() => setHover(null)}
-          className="absolute rounded-full" style={{ left: x - cell * 0.6, top: y - cell * 0.6, width: cell * 1.2, height: cell * 1.2, WebkitAppRegion: 'no-drag' } as React.CSSProperties} />
-      })}
-      {hover && (() => {
-        const { x, y } = at(hover)
-        const date = dayMonth(`${hover.day}T12:00`)
-        const marker = milestoneIn(hover)
-        const head = hover.today ? `Today · ${leftSaid(daysLeft(target, today)).toLowerCase()}` : hover.target ? `${date} · the day` : marker ? `${marker[0].toUpperCase()}${marker.slice(1)} · ${date}` : date
-        const named = markIn(hover)
-        const said = logsIn(days, hover)
-        // Inside the little window: under the dot in the top half, over it in the bottom; from the nearer side.
-        const below = y < height / 2
-        const side = x < width / 3 ? { left: 0 } : x > (width * 2) / 3 ? { right: 0 } : { left: x, transform: 'translateX(-50%)' }
-        return (
-          <div className={`pointer-events-none absolute z-10 w-max max-w-full ${TIP}`}
-            style={{ ...side, ...(below ? { top: y + cell * 0.8 } : { bottom: height - y + cell * 0.8 }) }}>
-            <span className="block font-medium">{head}{named ? ` · ${named.title}` : ''}</span>
-            {said.length > 0 && <span className="block max-w-56 truncate text-muted-foreground">{logsSaid(said.length)}: {said[said.length - 1].body.replace(/\s+/g, ' ')}</span>}
-          </div>
-        )
-      })()}
+      {width > 0 && (
+        <RoadHeat compact road={road} today={today} days={days} ink={ACCENT} rings={roadRings(road, marks, ACCENT)} room={width}
+          said={(dot) => roadSaid(dot, today, days, marking.milestoneIn(dot), marking.markIn(dot))} />
+      )}
     </div>
   )
 }

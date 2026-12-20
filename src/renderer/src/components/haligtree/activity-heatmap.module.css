@@ -15,18 +15,29 @@
 .grid[data-reveal='hidden'] .cell { opacity: 0; transform: scale(0.55); }
 .grid[data-reveal='revealing'] .cell { transition-delay: var(--wave), var(--wave), 0ms; }
 
-/* A level picked in the key: the other days step back. */
+/* A square picked (a goal's day, its logs shown below): the others step back. */
+.grid[data-picking] .cell[data-index]:not([data-picked]) { opacity: 0.3; }
+
+/* A level picked in the key: the other squares step back. */
 .grid[data-highlight] .cell[data-index] { opacity: 0.22; }
 .grid[data-highlight='0'] .cell[data-level='0'],
 .grid[data-highlight='1'] .cell[data-level='1'],
 .grid[data-highlight='2'] .cell[data-level='2'],
 .grid[data-highlight='3'] .cell[data-level='3'],
 .grid[data-highlight='4'] .cell[data-level='4'] { opacity: 1; }
+.grid[data-highlight] .cell[data-ahead] { opacity: 0.22; }
 
-/* The day pointed at or reached by keys: one hairline of ink inside the square. Today: the accent, inside the page. */
-.cell[data-today] { box-shadow: inset 0 0 0 1.5px var(--primary), inset 0 0 0 2.5px var(--background); }
+/* A day still to come: hollow, one hairline of faint ink inside the square, never read as a day with nothing. */
+.cell[data-ahead] { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 16%, transparent); }
+/* The day pointed at or reached by keys: one hairline of ink inside the square. A ringed square (today in the accent,
+   a goal's day, its milestones and marked days in theirs): the ring inside, then a hair of the page. */
 .cell[data-on] { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 85%, transparent); }
-.cell[data-today][data-on] { box-shadow: inset 0 0 0 1.5px var(--primary), inset 0 0 0 2.5px var(--background), 0 0 0 1px color-mix(in oklab, var(--foreground) 85%, transparent); }
+.cell[data-ring] { box-shadow: inset 0 0 0 1.5px var(--ring), inset 0 0 0 2.5px var(--background); }
+.cell[data-ring][data-on] { box-shadow: inset 0 0 0 1.5px var(--ring), inset 0 0 0 2.5px var(--background), 0 0 0 1px color-mix(in oklab, var(--foreground) 85%, transparent); }
+.cell[data-ring][data-ahead] { box-shadow: inset 0 0 0 1.5px var(--ring); }
+/* The picked square: the pointer's hairline kept on it. */
+.cell[data-picked] { box-shadow: inset 0 0 0 1px var(--foreground); }
+.cell[data-ring][data-picked] { box-shadow: inset 0 0 0 1.5px var(--ring), inset 0 0 0 2.5px var(--background), 0 0 0 1px var(--foreground); }
 
 .swatch {
   border-radius: 2px;

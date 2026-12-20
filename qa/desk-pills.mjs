@@ -148,8 +148,9 @@ try {
   check('ring and card say one number, and the card keeps every fact, none cut', says.days === numberOf(dune.id) && /of the time gone/.test(says.gone) && /Dune film night/.test(says.next) && says.grid && says.log && says.over <= 1, JSON.stringify(says))
   // Every square in its grid is one of the goal's own days: the days before it was set were drawn ahead of them as faint
   // squares with nothing to say, up to a year of blank squares on the card (the lead, 17 Dec).
-  const blank = await notch.evaluate(() => { const svg = document.querySelector('[data-goal-card] [data-goal-grid] svg'); return { loose: svg ? svg.querySelectorAll(':scope > rect').length : -1, days: svg?.querySelectorAll('[data-road-day]').length ?? 0 } })
-  check('the card’s grid holds only the goal’s own days, no blank squares before them', blank.loose === 0 && blank.days > 0, JSON.stringify(blank))
+  // The grid is the app's one heatmap (activity-heatmap.tsx), as on the goal's page and in Stats (the owner, 20 Dec).
+  const blank = await notch.evaluate((from) => { const grid = document.querySelector('[data-goal-card] [data-goal-grid] [data-heat-grid]'); const days = [...(grid?.querySelectorAll('[data-day]') ?? [])].map((one) => one.dataset.day); return { heat: !!grid, days: days.length, before: days.filter((day) => day < from).length } }, dune.goalFrom ?? '')
+  check('the card’s grid is the shared heatmap and holds only the goal’s own days, no blank squares before them', blank.heat && blank.before === 0 && blank.days > 0, JSON.stringify(blank))
   await shot(notch, '4-card')
   // The card's foot: the share of time gone and the logs on a line of their own, above “Log progress”, no “·” left hanging.
   const foot = await notch.evaluate(() => {
