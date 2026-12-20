@@ -126,7 +126,9 @@ Items:
   thing and the page does another. Also the two places use different words: Settings says Full width / Medium / Small,
   the picture's menu says S / M / L. Fix at the cause: one size rule, said the same in both places, and Settings says
   plainly what happens to a tall picture (ask the owner then: full width always, or held to the screen's height and
-  Settings says so). **queued**
+  Settings says so). **The width: done 20 Dec** (7f2798feb, the owner: "fix the bug"): the height hold is gone, a
+  picture with no size of its own follows the setting up to its own size; editor-walk checks a pasted tall cover.
+  Still open: the two sets of words (Full width / Medium / Small against S / M / L). **queued**
 - **One tag picker** (the owner, 20 Dec: "why do i feel like tags interface is not consistent with that of notes", screenshot
   of a task's "#add a tag" list; then "is there a reason things arent shared?"). No reason: each screen grew its own.
   Found so far: the note's # menu in the editor (note-link.ts, drawn by note-link-menu.tsx), the field under a task's or
