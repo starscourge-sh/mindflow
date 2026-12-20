@@ -24,6 +24,10 @@ Items:
   "Already in no folder"; Tasks refused ("tasks go in projects") yet drew the landing line, and Today's three kept a hole;
   "Move to the top of Writing" offered for a note already there; Home's "Your newest in Writing" showed Passages' app-made
   "About this folder". Fix with the one rule above; a refusal draws no line; carry.tsx only. **queued**
+  Seen again (20 Dec, screenshot, Tasks › Goals › Ended): an ended goal, "1,000 subscribers on YouTube", carried over the
+  sidebar's notes folder "agentic-work" offers "Move into “agentic-work”"; a goal is not a note and has no place in a
+  notes folder, so the folder must not light or offer. The goal's own row leaves an empty dark slot in the list while
+  carried. Both go in the one carry rule's table (a goal × a notes folder → refused, no line, no words).
 - **The Bin's orbit** (the owner: "still waiting for this arc to look like it belongs to a circle"): now a circle rising
   from below the sidebar's edge (0ac32ccb2), geometry checked (room 24/25 px); its picture not yet read by eye. **queued: look**
 - **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **queued: measure first**
