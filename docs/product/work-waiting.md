@@ -337,6 +337,7 @@ Items:
   "made to look more premium dia/arc like", and "why do i have to open the goal to see its color setting"). Mockup:
   claude.ai/artifact/5HCMSwDbHSHhRS76cFsHby. A Cards/Table switch like Review's; rows of goal, day, days left, time
   gone, last log; the colour dot opens "Its colour" and "On screen" in place. **mockup, waiting on the owner**
+- **The "…" menu on Home's "Your newest in Writing" card runs off the window** (the owner, 20 Dec, screenshot 6449): 21 bare rows in one flat list (queue, the six kinds, Remember, Favorites, lock, private, move, folder, four days, Archive), no islands, and its last row ("Archive") cut off at the window's foot. One note menu for every place a note's "…" opens: grouped in labelled islands as the list's Sort/View menu is (kind as one row of dots, the four days as one row of chips), and it fits the window, opening upward or scrolling inside, never cut off. Sweep every other "…" that opens this menu. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
