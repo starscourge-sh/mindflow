@@ -56,7 +56,8 @@ const inAFolder = (source?: { node: HTMLElement; carried: { open?: string } }): 
  * there goes to another box, and across its two columns it left its own.
  *
  * The Bin, at the sidebar's foot (BinOrbit, below): the moment something it takes is picked up, a plain bin icon stands
- * centred in the foot with a faint red haze round it, its orbit, as wide as the sidebar and a little past each side. The
+ * centred in the foot with a faint red haze round it, its orbit: half a circle standing on the sidebar's bottom edge,
+ * a little narrower than the sidebar. The
  * haze reddens as the hand nears; across its ring the row balls up into paper at once, under the hand, with one tap of
  * the trackpad; let go anywhere in the ring, the ball drops into the Bin and the Bin wiggles once to say it took it. The
  * Bin itself never answers the hand (the owner, 19 Dec: "why does the bin react in any way?").
@@ -240,6 +241,8 @@ const WIGGLE_DEG = [0, -12, 10, -6, 3, 0]
 const DESIGN_ORBIT = 300
 const DESIGN_NEAR = 220
 const ICON_REACH = 12
+/** The least room the half circle keeps from each side of the sidebar (more past a rounded corner). */
+const ORBIT_AIR = 10
 /**
  * The Bin's own ground, which nothing in the sidebar takes from it: this far round its icon (past the icon's reach), and
  * everything below the sidebar's last row. A folder row inside the ring had the whole ring, and a page let go right over
@@ -654,17 +657,20 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       setRowFace(null)
       dropPaper()
     }
-    // The Bin's orbit, while something the Bin takes is in hand: its middle (the Bin's icon, centred in the sidebar's
-    // foot), how wide it is, and the Bin's own button at the foot, which stands for it as a place (`queueAt`).
+    // The Bin's orbit, while something the Bin takes is in hand: its circle's middle (on the sidebar's bottom edge), how
+    // wide it is, where the Bin stands in it, and the Bin's own button at the foot, which stands for it as a place
+    // (`queueAt`).
     let orbit: Orbit | null = null
-    /** How far the hand is from the Bin, from the icon's own reach out (0 on it), as the design counts it. */
-    const offBin = (px: number, py: number): number => (orbit ? Math.max(0, Math.hypot(px - orbit.x, py - orbit.y) - ICON_REACH) : Infinity)
-    /** The ring, as far from the Bin as `offBin` counts: inside it, letting go puts the thing in the Bin. */
+    /** How far the hand is from the Bin's icon, from the icon's own reach out (0 on it): its own ground, and the motes. */
+    const offBin = (px: number, py: number): number => (orbit ? Math.max(0, Math.hypot(px - orbit.bin.x, py - orbit.bin.y) - ICON_REACH) : Infinity)
+    /** How far the hand is from the circle's middle, counted as the ring is (`ringOf`): the ring and the haze's reach. */
+    const offMiddle = (px: number, py: number): number => (orbit ? Math.max(0, Math.hypot(px - orbit.x, py - orbit.y) - ICON_REACH) : Infinity)
+    /** The ring, as far from the middle as `offMiddle` counts: inside it, letting go puts the thing in the Bin. */
     const ringOf = (at: Orbit): number => at.size / 2 - ICON_REACH
     /** How far out the haze starts to redden. */
     const nearOf = (at: Orbit): number => (DESIGN_NEAR * at.size) / DESIGN_ORBIT
     /** Inside the ring, and inside the sidebar: the orbit is drawn only within the sidebar's box, and it takes only there. */
-    const inRingAt = (px: number, py: number): boolean => !!orbit && px >= orbit.box.left && px <= orbit.box.right && py >= orbit.box.top && offBin(px, py) <= ringOf(orbit)
+    const inRingAt = (px: number, py: number): boolean => !!orbit && px >= orbit.box.left && px <= orbit.box.right && py >= orbit.box.top && offMiddle(px, py) <= ringOf(orbit)
     /** Whether the hand was in the ring at the last move: crossing it balls the row up, or opens it out. */
     let inRing = false
     /** The Bin has the hand (it is in the ring): the split's cards take nothing then. */
@@ -688,10 +694,25 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       ring.jump(0)
       excite.jump(0)
       wig.jump(0)
-      // Centred across the foot, level with its row; a circle as wide as the sidebar, drawn only inside the sidebar's own
-      // box with its own rounded corners, so nothing of it lies over the list or past the window's sidebar.
+      // Half a circle standing on the sidebar's bottom edge: its middle on that edge, where the sidebar cuts it, and a
+      // little narrower than the sidebar, so its arc comes down to the edge inside it, clear of the sides and of the
+      // rounded corners, with the same room each side. As wide as the sidebar and centred on the Bin's row 30px up, its
+      // sides were cut by the sidebar's edges and corners, a dome, not a cut circle (the owner, 20 Dec: "it should look
+      // like a cut off circle not a cut off dome"). The Bin stands where it did, centred across the foot level with its
+      // row, inside the half circle just over its middle; the ball falls there.
       const aside = bin.closest('aside')!
-      orbit = { x: foot.left + foot.width / 2, y: box.top + box.height / 2, size: side.width, bin, aside, box: { left: side.left + aside.clientLeft, top: side.top + aside.clientTop, right: side.right, bottom: side.bottom } }
+      const inner = { left: side.left + aside.clientLeft, top: side.top + aside.clientTop, right: side.left + aside.clientLeft + aside.clientWidth, bottom: side.top + aside.clientTop + aside.clientHeight }
+      const corner = parseFloat(getComputedStyle(aside).borderBottomLeftRadius) || 0
+      const air = Math.max(ORBIT_AIR, corner + ORBIT_AIR / 2)
+      orbit = {
+        x: (inner.left + inner.right) / 2,
+        y: inner.bottom,
+        size: Math.max(0, inner.right - inner.left - 2 * air),
+        bin: { x: foot.left + foot.width / 2, y: box.top + box.height / 2 },
+        place: bin,
+        aside,
+        box: inner,
+      }
       setOrbitAt(orbit)
     }
     const closeOrbit = (): void => {
@@ -713,7 +734,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
      */
     const orbitHand = (px: number, py: number): void => {
       if (!orbit) return
-      const off = offBin(px, py)
+      const off = offMiddle(px, py)
       const edge = ringOf(orbit)
       // A sidebar row under the hand that takes the thing has it, even inside the ring (`beatsBin`).
       const inSide = px >= orbit.box.left && px <= orbit.box.right
@@ -730,7 +751,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       else delete document.documentElement.dataset.binOpen
       glow.set(inside ? 1 : EDGE_SEEN * nearer)
       ring.set(inside ? 1 : 0)
-      excite.set(inside ? Math.max(0, Math.min(1, 1 - off / (edge - 4))) : 0)
+      excite.set(inside ? Math.max(0, Math.min(1, 1 - offBin(px, py) / (edge - 4))) : 0)
     }
     /** While a sidebar place has the hand, the orbit stands down to its shadow; it grows back as the hand leaves it. */
     const standFor = (lit: HTMLElement | null): void => {
@@ -885,7 +906,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // While the orbit is up, the whole of it is the Bin: anywhere inside its ring, never only the small icon (the owner,
       // 19 Dec: "the whole bin item should be the area available"), unless a place of its own is under the hand. The
       // foot's own Bin button stands for it as the place.
-      if (orbit && inRingAt(px, py) && !beatsBin(place, px, py)) return orbit.bin
+      if (orbit && inRingAt(px, py) && !beatsBin(place, px, py)) return orbit.place
       return place ?? rowAt(px, py)
     }
     // The panes' pages: the rows of tabs over them are places of their own.
@@ -1259,8 +1280,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       excite.set(0)
       const fall = { duration: FALL_MS / 1000, ease: [0.11, 0, 0.5, 0] as const }
       // The paper, or the drawn ball, falls from under the hand into the Bin, gathering speed as a thing that falls does.
-      if (paper && crumple.get() > 0) paper.fall(to.x, to.y, FALL_MS, () => {})
-      const run = [animate(x, to.x, { duration: FALL_MS / 1000, ease: EASE }), animate(y, to.y, fall), animate(ballIn, 1, fall)]
+      if (paper && crumple.get() > 0) paper.fall(to.bin.x, to.bin.y, FALL_MS, () => {})
+      const run = [animate(x, to.bin.x, { duration: FALL_MS / 1000, ease: EASE }), animate(y, to.bin.y, fall), animate(ballIn, 1, fall)]
       let landed = false
       const land = (): void => void (landed || ((landed = true), shut()))
       backing = { stop: () => (run.forEach((one) => one.stop()), land()) }
@@ -1394,7 +1415,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
         // (qa/groups.mjs sweep). Read across only: for a list's row the column is the row the press began on, as wide as its
         // list but one row tall.
         const inColumn = px >= down.column.left - OUTSIDE && px <= down.column.right + OUTSIDE
-        const nearBin = !inColumn && !!orbit && px >= orbit.box.left && px <= orbit.box.right && offBin(px, event.clientY) <= nearOf(orbit)
+        const nearBin = !inColumn && !!orbit && px >= orbit.box.left && px <= orbit.box.right && offMiddle(px, event.clientY) <= nearOf(orbit)
         const elsewhere = (!!side && !side.contains(down.source.node)) || nearBin
         // Into another pane: the list it came from has nothing there, so the carry is the split's from the moment it
         // crosses, the cards up and a project, folder or tab there taking it. Before, only a project row there brought
@@ -1747,7 +1768,18 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 }
 
 /** Where the Bin's orbit stands: its middle (the Bin's icon, centred in the sidebar's foot), how wide it is, the foot's own Bin button (the place it stands for), and the sidebar it is drawn in, with its box inside its border. */
-type Orbit = { x: number; y: number; size: number; bin: HTMLElement; aside: HTMLElement; box: { left: number; top: number; right: number; bottom: number } }
+type Orbit = {
+  /** The circle's middle, on the sidebar's bottom edge, and how wide it is. */
+  x: number
+  y: number
+  size: number
+  /** Where the Bin stands in it, and where the ball falls. */
+  bin: { x: number; y: number }
+  /** The foot's own Bin button: the place the orbit stands for. */
+  place: HTMLElement
+  aside: HTMLElement
+  box: { left: number; top: number; right: number; bottom: number }
+}
 
 /**
  * The orbit's motes, as the approved design lays them: forty, spread by the golden angle within the circle (as a share of
@@ -1763,7 +1795,8 @@ const MOTES = Array.from({ length: 40 }, (_, i) => {
 /**
  * The Bin while something it takes is carried (the owner, 19 Dec, from "the region around the pill has no ring or reddish
  * atmosphere indicating that is the orbit" to "great, this is it, implement"): a plain bin icon, centred in the sidebar's
- * foot, and round it a faint red haze with fine grain and slow motes, a circle as wide as the sidebar (main.css
+ * foot, and round it a faint red haze with fine grain and slow motes, half a circle standing on the sidebar's bottom
+ * edge, a little narrower than the sidebar (main.css
  * `.mf-orbit`). Both come only as the hand comes near (`near`): far off nothing shows and the foot is as it always is.
  * The haze is drawn in the sidebar itself, behind its rows: cut by its own edges and corners, never over the list or past
  * the window's sidebar (the owner, 19 Dec: "this is not circle shaped and why is it overflowing OUT of the sidebar"),
@@ -1786,8 +1819,8 @@ function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit;
   const faint = useTransform(standDown, (d) => 1 - (1 - SHADOW_SEEN) * d)
   const air = useTransform(() => glow.get() * (1 - standDown.get()))
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: calm ? 0 : 0.16, ease: EASE } }
-  // Only the motes that can be seen: the circle runs past the sidebar's foot and the window's, where its layer cuts it,
-  // and a mote there would run all the while for nothing (a fifth of them, zz-animations 19 Dec).
+  // Only the motes that can be seen: the circle's lower half lies past the sidebar's foot, where its layer cuts it, and
+  // a mote there would run all the while for nothing.
   const seen = (one: (typeof MOTES)[number]): boolean => {
     const [x, y] = [at.x + one.x * half, at.y + one.y * half]
     return x >= at.box.left && x <= at.box.right && y >= at.box.top && y <= Math.min(at.box.bottom, window.innerHeight)
@@ -1820,7 +1853,7 @@ function BinOrbit({ at, near, standDown, glow, ring, excite, wig }: { at: Orbit;
           `data-bin-open`), seen as near as the hand is. It wiggles on its base, never round its middle. Drawn over the
           ball (its paper's stage, paper-crumple-flight.ts, and the drawn ball), which goes into it from behind: under
           them, a ball held or landing over the Bin hid it whole, and the Bin was never seen (the lead's frames, 19 Dec). */}
-      <motion.div {...fade} className="pointer-events-none fixed z-[83]" style={{ left: at.x, top: at.y }}>
+      <motion.div {...fade} className="pointer-events-none fixed z-[83]" style={{ left: at.bin.x, top: at.bin.y }}>
         <motion.div data-bin-mark="" aria-hidden className="flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center text-(--mf-muted-strong)" style={{ opacity: near }}>
           <motion.span className="flex" style={{ rotate: wig, transformOrigin: '50% 90%' }}><BinDrawing /></motion.span>
         </motion.div>

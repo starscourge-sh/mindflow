@@ -403,7 +403,10 @@ try {
         fold: sheet,
         ball: box ? { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, kind: 'paper' } : dot ? { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2, kind: 'drawn' } : null,
         haze: orbit ? Math.round(shown(orbit.querySelector('[data-orbit-haze]')) * 100) / 100 : 0,
-        orbit: o && o.width ? { x: o.left + o.width / 2, y: o.top + o.height / 2, r: o.width / 2 } : null,
+        orbit: o && o.width ? { x: o.left + o.width / 2, y: o.top + o.height / 2, r: o.width / 2, left: o.left, right: o.right } : null,
+        // Where the Bin stands in it (its icon's middle), and the sidebar's bottom edge, where the circle is cut.
+        markAt: mark ? (({ left, top, width, height }) => ({ x: left + width / 2, y: top + height / 2 }))(mark.getBoundingClientRect()) : null,
+        sideBottom: side ? side.bottom : 0,
         // Nothing of it outside the sidebar: its layer is the sidebar's own box, inside its border, cutting the circle.
         inside: !!layer && !!side && layer.left >= side.left - 0.5 && layer.right <= side.right + 0.5 && layer.top >= side.top - 0.5 && layer.bottom <= side.bottom + 0.5 && getComputedStyle(orbit).overflow === 'hidden' && orbit.parentElement === aside,
         // Behind the sidebar's rows: below them in the sidebar's own layer, so no word or icon is drawn under the glow.
@@ -452,7 +455,11 @@ try {
     // Far from the Bin nothing of it shows: the foot is as it always is (the owner, 19 Dec: "bin should only appear when i
     // am about this close").
     check('far from the Bin, no Bin and no haze show yet', over.haze <= 0.02 && over.markSeen <= 0.02, JSON.stringify({ haze: over.haze, mark: over.markSeen }))
-    check('the orbit is a circle as wide as the sidebar, centred on its foot, drawn inside the sidebar behind its rows, nothing of it outside', !!over.orbit && Math.abs(over.orbit.x - pick.sideX) <= 2 && Math.abs(over.orbit.r * 2 - over.sideW) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, side: { x: pick.sideX, w: over.sideW }, inside: over.inside, behind: over.behind }))
+    // Half a circle standing on the sidebar's bottom edge, a cut circle, never a dome (the owner, 20 Dec: "it should look
+    // like a cut off circle not a cut off dome"): its middle on that edge, its arc meeting it inside the sidebar with the
+    // same room each side, clear of the side edges and the rounded corners.
+    const room = over.orbit ? [over.orbit.left - over.sideL, over.sideR - over.orbit.right] : []
+    check('the orbit is half a circle standing on the sidebar\'s bottom edge, its middle on that edge, its sides inside the sidebar with the same room each side, drawn behind its rows', !!over.orbit && Math.abs(over.orbit.y - over.sideBottom) <= 1 && Math.abs(over.orbit.x - pick.sideX) <= 2 && room.every((one) => one >= 6) && Math.abs(room[0] - room[1]) <= 2 && over.inside && over.behind, JSON.stringify({ orbit: over.orbit, side: { x: pick.sideX, l: over.sideL, r: over.sideR, bottom: over.sideBottom }, room, inside: over.inside, behind: over.behind }))
     // Over the sidebar the row is as wide as the sidebar's rows (the owner, 19 Dec: "the width of the item needs to
     // correspond to where its about to be dropped"), within 8px.
     // Over a place that takes it, as wide as that place's row (a folder's row is narrower than the sidebar, by its depth).
@@ -532,7 +539,9 @@ try {
     check('the crumple is heard as the row crosses the ring', heard, JSON.stringify(await h.evaluate(() => [...(window.haligtreeHeard ?? [])])))
     // Anywhere in the ring the ball stays under the hand, within 2px: once far out from the Bin, once right over it.
     let bin0 = null
-    const spots = [[o.x + o.r * 0.55, o.y - o.r * 0.55], [o.x + 6, o.y - 8]]
+    // Far out in the ring, and right over the Bin (it stands inside the half circle, just over its middle).
+    const binAt = over.markAt ?? { x: o.x, y: o.y - 30 }
+    const spots = [[o.x + o.r * 0.55, o.y - o.r * 0.55], [binAt.x + 6, binAt.y - 8]]
     let from = [o.x, o.y - o.r + 30]
     for (const [at, [px, py]] of spots.entries()) {
       await go(px, py, 8, from)
@@ -565,7 +574,7 @@ try {
       await go(...spots[0], 8, [low.x, low.y])
       await wait(400)
       const grown = await seen()
-      check('leaving the place, the orbit grows back round the Bin', !!grown.orbit && grown.orbit.r * 2 >= grown.sideW - 4, JSON.stringify({ orbit: grown.orbit }))
+      check('leaving the place, the orbit grows back round the Bin', !!grown.orbit && grown.orbit.r >= (over.orbit?.r ?? 0) - 2, JSON.stringify({ orbit: grown.orbit }))
       from = spots[0]
     }
     else console.log('note  no folder row lies inside the Bin\'s ring in this window: the folder-over-Bin step is gestures\' (a smaller window)')
