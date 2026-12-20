@@ -140,29 +140,6 @@ export function useHover(): [string | null, (said: string | null) => void] {
   return useState<string | null>(null)
 }
 
-/**
- * Day squares: one small square per day in columns, the darker the more.
- * The squares fill in, oldest first; the one pointed at grows to 1.35.
- */
-export function DotMatrix({ days, say, onHover, columns = 7, dot = 14 }: { days: { day: string; n: number }[]; say: (day: { day: string; n: number }) => string; onHover: (said: string | null) => void; /** Rows: 7 for a year of weeks, fewer for a month in one wide band. */ columns?: number; /** The widest a dot may grow, in px. */ dot?: number }): React.JSX.Element {
-  const still = useStillness()
-  const arrived = useArrived()
-  const most = Math.max(1, ...days.map((one) => one.n))
-  const tone = (n: number): number => (n === 0 ? 0.1 : INK_FLOOR + (1 - INK_FLOOR) * Math.min(1, n / most))
-  const across = Math.ceil(days.length / columns)
-  return (
-    // Packed tight at their own size, never spread to fill the stage (memory compact-dots: spaced-out dots read as low effort).
-    <div data-mono-dots className="mx-auto grid w-fit max-w-full" style={{ gridTemplateColumns: `repeat(${across}, ${dot}px)`, gridTemplateRows: `repeat(${columns}, auto)`, gridAutoFlow: 'column', gap: Math.max(2, Math.min(3, dot / 4)) }} onPointerLeave={() => onHover(null)}>
-      {days.map((one, at) => (
-        <motion.span key={one.day} data-day={one.day} data-n={one.n} data-say={say(one)}
-          onPointerEnter={() => onHover(say(one))}
-          initial={still ? false : { opacity: 0, scale: 0.4 }} animate={arrived ? { opacity: tone(one.n), scale: 1 } : { opacity: 0, scale: 0.4 }} whileHover={still ? undefined : { scale: 1.35, zIndex: 10 }}
-          transition={{ duration: 0.25, ease: EASE, delay: still ? 0 : Math.min(0.6, at * 0.008) }}
-          className="aspect-square w-full rounded-[2px]" style={{ background: INK }} />
-      ))}
-    </div>
-  )
-}
 
 /**
  * Bars, one per value, the same width in every chart (6 px pills, round at both
