@@ -140,8 +140,8 @@ Items:
   or per item in inbox. as well as the same for the tasks page, things you capture quickly"). Decided: short names, yes;
   tabs that belong together side by side, yes; the short name renames the note itself, the long one kept as another
   name, yes. Old tabs (the owner, after: "no, im talking about clearing or hiding older stuff", "dont we already have an
-  option like this in inbox?"): yes, the Inbox already does it, Settings' days (1, 7, 30…) keep only recent captures in
-  the list and the older ones wait apart behind their own line. Tidying tabs uses that same rule and setting, no new
+  option like this in inbox?"): yes, Settings' "Put away captures I haven't sorted after" (1 day, 7 days, 30 days,
+  Never) moves untouched captures to a folder in Archive. Tidying tabs uses that same rule and setting, no new
   age to pick: tabs not visited within those days close (one Undo brings them all back).
   What exists: src/main/long-names.ts (Apple Intelligence): Settings' "Name long notes for me" (as each is made),
   "Suggest names for long notes" (an offer on the note), and "Rename the long ones…" (all already kept, a preview with a
