@@ -309,7 +309,8 @@ Items:
   owner's choice. A "Now and then" goal always has its ring in the strip; only its card waits for its moment. Fix:
   a goal goes on the desktop only when asked ("Off" is the default for new goals), and the default is a row in
   Settings beside the goals' other rows, previewing itself. Check the owner's existing goals keep what they were
-  set to by hand. **queued**
+  set to by hand. **Done 20 Dec** (030bcae36, the owner: "fix now"): Off to start, Settings' "Goals on screen"; desk-pills
+  checks it.
 - **⌘. from the browser sometimes lands you on another workspace** (the owner, 20 Dec: "coming from [the browser on
   workspace 1] when i cmd+. it took me [to Ghostty on workspace 2] / does not happen all the time", AeroSpace).
   Read so far (main/index.ts toggleWindow, hideWindow): the box is a panel that takes the keys without making
