@@ -138,7 +138,10 @@ Items:
   of coloured rows. The one picker is drawn as the app's other search popovers are (the folder picker, "Move to…"):
   the search field inside the popover at its top, rows grouped in labelled islands (ui.tsx Island, PanelRow) such as
   "Used here" / "All tags", a "New tag “…”" row when nothing matches, keys shown. Start from docs/DESIGN-LANGUAGE.md and
-  put it beside the folder picker in a picture before calling it done. **queued**
+  put it beside the folder picker in a picture before calling it done.
+  Its caret (the owner, 20 Dec: "dont like the thick cursor there", screenshot of the "#tag" field with a wide block
+  caret): a field you type a name into has the thin caret every other field has; find what draws the block there (Vim
+  mode's block caret reaching past the editor, or the app's own caret) and keep it to where it belongs. **queued**
 - **Audit: second copies** (same message). Today alone found four things done twice: drags, name finding, task line
   reading (Tasks' row vs the quick box), and tag pickers. Read all of src/ for every job done in two or more places
   (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
