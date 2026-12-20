@@ -217,6 +217,14 @@ Items:
   but each grew its own page. Give the goal the same body a task's page has (the one editor, pasting, links, pictures),
   under its title and before the road; "Why it matters" becomes that body's first line or stays as its one-line
   summary (ask). Logs stay dated entries. Part of the second-copies audit: one page shape for things you keep. **queued**
+- **Digest: "One word keeps coming back" never says the word big** (the owner, 20 Dec: "what word?", screenshot of the week's
+  "You" card): the heading promises a word, and the word sits only in a small capitals label under it ("“DORIAN”, IN 3
+  DIFFERENT WEEKS"), read as a caption. The word is the answer: set it large as the card's subject ("Dorian", then "in 3
+  different weeks"), with the line it came from under it. Sweep the other digest cards for a heading that promises
+  something its body only whispers. **queued**
+- **Digest: a book's title cut on its cover** (the owner, 20 Dec, screenshot of "The works you drew on"): the front book's
+  cover reads "Frankenstei", its title clipped at the cover's edge. A title fits its cover (smaller type or two lines),
+  never cut; check every book on the shelf with the longest titles in the sandbox. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
