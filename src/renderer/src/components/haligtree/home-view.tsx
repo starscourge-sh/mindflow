@@ -180,13 +180,9 @@ const menuFor = (card: Card, { menu, task, note }: Actions, pinned?: boolean): R
   // A task: the same menu as on Today and the Tasks page, a focus session first.
   const asTask = card.type === 'task' ? task?.(card) : null
   if (asTask) return menu ? menu(card, asTask) : asTask
-  // A note: the sidebar's menu (done, a task, pin, link, the Bin), with the queue after its first line, among its ways in.
+  // A note: its one menu, as every list gives it (side-menu.tsx `useFullMenu`), its reading queue among its ways in.
   const asNote = card.type !== 'task' ? note?.(card) : null
-  if (asNote) {
-    const [first, ...rest] = asNote
-    const own: RowItem[] = [first, ...queueItems(card.id), ...rest]
-    return menu ? menu(card, own) : own
-  }
+  if (asNote) return menu ? menu(card, asNote) : asNote
   // A note or a gem can be pinned and linked to from here, as from its own list.
   const table = card.type === 'capture' ? 'captures' : card.type === 'goal' || card.type === 'card' ? 'nuggets' : null
   // No plain “Open”: a click on the card opens it (the owner, 19 Dec). Its other ways in lead.
@@ -200,6 +196,16 @@ const menuFor = (card: Card, { menu, task, note }: Actions, pinned?: boolean): R
     binItem([{ type: card.type, id: card.id }])
   ]
   return menu ? menu(card, own) : own
+}
+
+/**
+ * Anything else the sidebar's menu speaks for (a card, a goal: side-menu.tsx `sideMenu`), with the queue after its first
+ * line, among its ways in. A note's own menu has its reading queue already: given it again, Home's card said “Queue” and
+ * “Reading queue” both (the owner, 20 Dec).
+ */
+const queued = (card: Card, lines: RowItem[]): RowItem[] => {
+  const [first, ...rest] = lines
+  return [first, ...queueItems(card.id), ...rest]
 }
 
 /** One quick tile: its picture or kind at the left, the name in bold, a pin at the right when in Favorites. */
@@ -721,7 +727,7 @@ export function WeekCaught({ onOpen }: { onOpen?: (type: string, id: string) => 
     open: (card, event) => (turns(card.type) ? heroOpen(event, () => onOpen?.(card.type, card.id)) : opening(card)),
     note: (card) => {
       const capture = card.type === 'capture' ? captures.find((one) => one.id === card.id) : null
-      return fullMenu(card.type, card.id, () => opening(card)) ?? sideMenu(card.type, card.id, nameOf(card), { onOpen: () => opening(card), pinned: pins.some((pin) => pin.id === card.id), kind: capture?.kind, status: capture?.status })
+      return fullMenu(card.type, card.id, () => opening(card)) ?? queued(card, sideMenu(card.type, card.id, nameOf(card), { onOpen: () => opening(card), pinned: pins.some((pin) => pin.id === card.id), kind: capture?.kind, status: capture?.status }))
     }
   }
   // On the Week's page each says its day of the week, as the days under it are named, never "today" on every card.
@@ -803,7 +809,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
     menu: (card, own) => several.menu(card) ?? [...own, ...several.rowItems(card)],
     note: (card) => {
       const capture = card.type === 'capture' ? captures.find((one) => one.id === card.id) : null
-      return fullMenu(card.type, card.id, () => (chime('open'), onOpen(card.type, card.id))) ?? sideMenu(card.type, card.id, nameOf(card), { onOpen: () => (chime('open'), onOpen(card.type, card.id)), pinned: pinned.has(card.id), kind: capture?.kind, status: capture?.status })
+      return fullMenu(card.type, card.id, () => (chime('open'), onOpen(card.type, card.id))) ?? queued(card, sideMenu(card.type, card.id, nameOf(card), { onOpen: () => (chime('open'), onOpen(card.type, card.id)), pinned: pinned.has(card.id), kind: capture?.kind, status: capture?.status }))
     },
     task: (card) => {
       const one = tasks.find((task) => task.id === card.id)

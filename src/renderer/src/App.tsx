@@ -3652,7 +3652,6 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab 
                   // One builder for one note and for several picked, the same as the main window's Inbox (capture-list.tsx
                   // `captureMenu`): right-clicked among several picked, the same islands and lines speak for all of them.
                   menu={(capture) => captureMenu(actsOn(capture.id, chosen).flatMap((id) => captures.find((one) => one.id === id) ?? []), {
-                    onPick: (id) => onOpen(id, true),
                     after: () => setChosen([]),
                     pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => choose(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) }
                   })} />}

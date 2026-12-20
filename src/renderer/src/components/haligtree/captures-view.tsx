@@ -58,7 +58,7 @@ import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
 import { RemindMe, SourceRow, sourceField, useFolding, wordHead } from './items-view'
 import { OneAtATime } from './one-at-a-time'
-import { fromCapture, placeLines } from './inside-folders'
+import { copiesOf, fromCapture } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
 import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
@@ -91,7 +91,7 @@ import { Example } from './example'
 import { LIFECYCLE } from './page-hint'
 import { exampleArchived, exampleDiscarded, exampleInbox } from '@/lib/examples'
 import { headword, letterOf } from '@/lib/headword'
-import { flat as flatMenu, type MenuItem, type RowItem } from './row-menu'
+import { pageMenu, type MenuItem, type RowItem } from './row-menu'
 import { Board, useBoard } from './board-view'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
 import { Signed } from './signature'
@@ -152,8 +152,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   onOpen?: (type: string, id: string) => void
 }): React.JSX.Element {
   const all = useCaptures(true)
-  const folderOfNote = useCaptureFolderOf()
-  const everyFolder = useFolders()
   // Imported notes still in the Inbox, not yet sorted: the Inbox's “N to sort” (they waited in Writing until 18 Dec).
   const toSort = useMemo(() => (inboxPage && !unloaded(all) ? all.filter((one) => one.status === 'open' && !!one.importedAt && !one.archivedAt).map((one) => one.id) : []), [all, inboxPage])
   const [sorting, setSorting] = useState<string[] | null>(null)
@@ -668,7 +666,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     if (!became.length) return undefined
     // In place of a plain "Resolved": what it became, then who said it and where it came from, as usual.
     const rest = [one.attribution, whereFrom(one.source, one.label)].filter(Boolean).join(' · ')
-    return { ...captureEntry(one, pick), sub: withCue(<MadeCue way="became" said={becameSaid(became.length)} kin={became.map((id) => ({ id, title: titleOf(id) }))} onOpen={pick} />, rest) }
+    return { ...captureEntry(one), sub: withCue(<MadeCue way="became" said={becameSaid(became.length)} kin={became.map((id) => ({ id, title: titleOf(id) }))} onOpen={pick} />, rest) }
   } : undefined
   // Opening one, or putting it away, is a step Back returns from.
   useOpened(open?.id ?? task?.id, focus, pick, () => (asked(), setComing(null), setOpen(null), setTask(null)), { shown: shown.map((one) => one.id), kind: task ? 'task' : 'capture' })
@@ -753,16 +751,13 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const rowMenu = (capture: CaptureMeta): RowItem[] => {
       const on = actsOn(capture.id, chosen)
       const rows = on.flatMap((id) => all.find((one) => one.id === id) ?? [])
-      // Where each is kept: "Take out of Thesis", as a gem's menu has it (inside-folders.tsx `placeLines`), read from the
-      // notes' own folders. With Writing's groups on, only the group lines come after (items-view.tsx `useFolding` `menu`,
-      // `groupsOnly`): its own place lines read the gems' folders, and gave Duplicate and links twice with no "Take out".
-      const keep = placeLines(rows.map((one) => ({ type: 'capture' as const, id: one.id })), folderOfNote, everyFolder)
       const madeTasks = on.flatMap((id) => taskOf(id) ?? [])
       const waiting = madeTasks.filter((one) => one.status === 'open')
       const lines = captureMenu(rows, {
-        onPick: pickRow,
         after: () => setChosen([]),
-        keep,
+        // Writing's group lines with where they go, as Gems' rows have them (items-view.tsx `useFolding` `menu`).
+        keep: folding.rows ? folding.menu(on, true) : [],
+        copy: copiesOf(rows.map((one) => ({ id: one.id }))),
         pick: { picked: chosen.includes(capture.id), all: allPicked, toggle: () => picking.toggle(capture.id), selectAll, clear: () => (chime('off'), setChosen([])) },
         also: madeTasks.length ? { rows: [
           waiting.length > 0 && { label: waiting.length === 1 ? 'Mark the task done' : `Mark ${num(waiting.length)} tasks done`, keys: 'E', run: doneEach },
@@ -770,8 +765,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           'separator'
         ], refs: madeTasks.map((one) => ({ type: 'task', id: one.id, status: one.status })) } : undefined
       })
-    // Writing's group lines after the rest, as Gems' rows have them (items-view.tsx `useFolding` `menu`).
-    return folding.rows ? [...lines, 'separator', ...folding.menu(on, true)] : lines
+    return lines
   }
   // What stands beside the open note: the list, its rail, or nothing. The note's pane glides only when this changes. Left
   // to measure itself on every change under it, it read the whole window's layout before each one was drawn (Motion's
@@ -785,7 +779,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           folder's list beside it, a page in the next folder without (the owner, 15 Dec: "why it is that clicking some
           notes, shows another side bar but others dont?"). */}
       {beside && (open || coming) ? null : open && (boardShown ? !listOut : pane === 'rail') ? (
-        <NoteRail entries={shown.map((one) => entryOf?.(one) ?? captureEntry(one, pick))} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boardShown ? setListOut(true) : setPane('list'))} />
+        <NoteRail entries={shown.map((one) => entryOf?.(one) ?? captureEntry(one))} cursor={cursor} selected={open.id} onPick={pickRow} onShow={() => (boardShown ? setListOut(true) : setPane('list'))} />
       ) : (
       <Page aside={!!open || !!task || !!coming}
         // Its count and Display come with the list: for Everything, with its tasks and which captures became them too.
@@ -920,7 +914,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // Writing's groups as panels, each row the note's own, with its own menu (items-view.tsx `useFolding` `folds`).
             folds={folding.rows ? { ...folding.folds((item) => (rowById.get(item.id) ? rowMenu(rowById.get(item.id) as CaptureMeta) : []), (item) => {
               const row = rowById.get(item.id) as CaptureMeta
-              const entry = entryOf?.(row) ?? captureEntry(row, pickRow)
+              const entry = entryOf?.(row) ?? captureEntry(row)
               return { ...entry, menu: rowMenu(row) }
             }), onNewNote: pickRow } : undefined}
             // One builder for one note and for several picked (capture-list.tsx `captureMenu`): right-clicked among several
@@ -1030,7 +1024,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
                   { label: propsOut ? 'Hide properties' : 'Show properties', run: () => (chime('tap'), setPropsOut(!propsOut)) },
                   'separator' as const
                 ] : []),
-                ...captureDots(meta, placeLines([{ type: 'capture', id: meta.id }], folderOfNote, everyFolder))
+                ...captureDots(meta)
               ]}
               tools={boardShown ? <span ref={setTools} className="contents" /> : undefined}
               looking={first !== null ? (
@@ -1267,13 +1261,9 @@ export function GoThrough({ compact, className = '' }: { compact: boolean; class
   )
 }
 
-/** A capture's row menu in its note's dots, less what the row over it already shows: opening, the star, the link; and hiding it, which its details have. */
-// The row's menu, the same lines (Hide until… opening beside it). The header says Pin and Copy link itself.
-// `keep`: where it is kept ("Take out of Thesis", inside-folders.tsx `placeLines`), as its row's menu has it.
-export const captureDots = (capture: CaptureMeta, keep: RowItem[] = []): (MenuItem | { label: string; items: RowItem[] })[] =>
-  // Its islands laid out as runs of lines between rules, their submenus (“Hide until…”) kept as submenus; the note's “…”
-  // groups them again by name (note-extras.tsx).
-  captureMenu(capture, { keep }).flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flatMenu([item])))
+/** A capture's whole menu, every line (the owner, 20 Dec: the rare ones "only on note page"), in its note's “⋯”. */
+export const captureDots = (capture: CaptureMeta): (MenuItem | { label: string; items: RowItem[] })[] =>
+  pageMenu(captureMenu(capture, { stage: 'page', copy: copiesOf([{ id: capture.id }]) }))
 
 /** The Inbox as the sidebar lists it: its mark and its colour. */
 const INBOX = SECTIONS.find((one) => one.id === 'inbox')!

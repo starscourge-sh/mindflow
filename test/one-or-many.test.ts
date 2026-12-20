@@ -6,7 +6,7 @@
 // acts on (lib/one-or-many.ts `actsOn`), and the lines every list shares come from one place.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NOTE_ISLANDS, actsOn, markLines, noteIslands, pickLines, splitAtRule, taskLines, whereLines, type Keeping } from '../src/renderer/src/lib/one-or-many.ts'
+import { NOTE_ISLANDS, actsOn, markLines, noteIslands, pickLines, taskLines, whereLines, type Keeping } from '../src/renderer/src/lib/one-or-many.ts'
 
 const run = (): void => undefined
 const off = { on: false, run }
@@ -53,12 +53,6 @@ test('several already in Favorites, private and archived say the way back, with 
   assert.equal(whereLines(4, { archive: on })[0].hint, 'Back where it came from')
 })
 
-test('a note’s copies leave where it is kept', () => {
-  // inside-folders.tsx placeLines: where it is kept, a rule, then its copies.
-  assert.deepEqual(splitAtRule(['Take out of Thesis', 'separator', 'Duplicate', 'Copy its web links']), [['Take out of Thesis'], ['Duplicate', 'Copy its web links']])
-  assert.deepEqual(splitAtRule(['Mark as sorted']), [['Mark as sorted'], []])
-})
-
 test('right-clicking a picked row acts on every picked row; a row outside the picks acts on itself alone, as in Finder', () => {
   assert.deepEqual(actsOn('b', ['a', 'b', 'c']), ['a', 'b', 'c'])
   assert.deepEqual(actsOn('z', ['a', 'b', 'c']), ['z'])
@@ -87,7 +81,7 @@ const named = (islands: { island: string; rows: unknown[] }[]): [string, string[
   islands.map((one) => [one.island, one.rows.filter((row): row is { label: string } => !!row && typeof row === 'object' && 'label' in row).map((row) => row.label)])
 
 test('a first-timer right-clicks an Inbox item: what it is and where it goes, and no way to remember, favour, lock or export it', () => {
-  const inbox = noteIslands('inbox', 1, { kind: line('Kind'), remember: line('Remember'), pin: off, lock: off, toWriting: run, move: run, clue: run, archive: off, study: line('Make study cards from it'), look: [line('Open to the side')], copies: [line('Export')] })
+  const inbox = noteIslands('inbox', 1, { kind: line('Kind'), remember: line('Remember'), pin: off, lock: off, toWriting: run, move: run, clue: run, archive: off, study: line('Make study cards from it'), open: [line('Open to the side')], copies: [line('Export')] })
   assert.deepEqual(named(inbox), [
     [NOTE_ISLANDS.what, ['Kind']],
     [NOTE_ISLANDS.where, ['Move to Writing', 'Move to folder in Writing…', 'Add to a question as a clue…']]
@@ -98,20 +92,34 @@ test('a first-timer right-clicks an Inbox item: what it is and where it goes, an
   assert.equal(where[1].hint, 'Find a folder, or pick a recent one')
 })
 
-test('an everyday user opens a Writing note’s menu: the note, where it goes, study and questions, ways in, copies; never "Make it"', () => {
-  const kept = noteIslands('kept', 1, { kind: line('Kind'), remember: line('Remember'), pin: off, lock: off, toWriting: run, move: run, snooze: line('Hide until…'), archive: off, clue: run, study: line('Make study cards from it'), look: [line('Open in…'), line('Read'), line('Look')], copies: [line('Version history'), line('Export')] })
-  assert.deepEqual(named(kept), [
-    ['This note', ['Kind', 'Remember', 'Add to Favorites', 'Lock this note']],
-    ['Where it goes', ['Move to…', 'Hide until…', 'Archive']],
-    ['Study and questions', ['Make study cards from it', 'Add to a question as a clue…']],
-    ['Open and look', ['Open in…', 'Read', 'Look']],
-    ['Keep a copy', ['Version history', 'Export']]
+// The owner, 20 Dec: "some options should not be this easy to access once an item has moved from inbox", "e.g the
+// conversion ... or lock etc"; the rare lines "only on note page"; "Take out of its folder": "why the heck does an
+// obsidian user need this...?".
+const copy = { duplicate: run, links: run }
+const every = { kind: line('Kind'), remember: line('Remember'), pin: off, lock: off, private: off, toWriting: run, move: run, archive: off, clue: run, study: line('Make study cards from it'), open: [line('Open in…')], queue: line('Reading queue'), copy, copies: [line('Export')] }
+
+test('an everyday user right-clicks a Writing note: only the everyday lines; no kind, lock, private, Archive or clue', () => {
+  assert.deepEqual(named(noteIslands('row', 1, every)), [
+    ['This note', ['Remember', 'Add to Favorites', 'Duplicate']],
+    ['Where it goes', ['Move to…']],
+    ['Study and questions', []],
+    ['Open and look', ['Open in…', 'Reading queue']]
   ])
-  const hinted = (islands: typeof kept): Record<string, string | undefined> => Object.fromEntries(islands.flatMap((one) => one.rows as { label: string; hint?: string }[]).filter((row) => row && 'label' in row).map((row) => [row.label, row.hint]))
-  assert.equal(hinted(kept)['Lock this note'], 'Read only until you unlock it')
-  assert.equal(hinted(kept).Archive, 'Out of sight, back any time')
-  assert.equal(hinted(kept)['Add to a question as a clue…'], 'Stays a note, linked under the question')
-  // Several picked: the same islands, each line with the count.
-  const many = noteIslands('kept', 4, { pin: off, lock: off, move: run, archive: off, clue: run })
-  assert.deepEqual(named(many).map(([, rows]) => rows).flat(), ['Add 4 to Favorites', 'Lock 4', 'Move 4 to…', 'Archive 4', 'Add 4 to a question as clues…'])
+  // Several picked: the same, each line with the count, and Archive, tidying many at once.
+  assert.deepEqual(named(noteIslands('row', 4, every)).map(([, rows]) => rows).flat(), ['Remember', 'Add 4 to Favorites', 'Duplicate 4 notes', 'Move 4 to…', 'Archive 4', 'Open in…', 'Reading queue'])
+})
+
+test('the same note’s page “…” has every line: its kind, the lock, private, Archive, study and clue, its web links and Export', () => {
+  const page = noteIslands('page', 1, every)
+  assert.deepEqual(named(page), [
+    ['This note', ['Kind', 'Remember', 'Add to Favorites', 'Lock this note', 'Make it private']],
+    ['Where it goes', ['Move to…', 'Archive']],
+    ['Study and questions', ['Make study cards from it', 'Add to a question as a clue…']],
+    ['Open and look', ['Open in…', 'Reading queue']],
+    ['Keep a copy', ['Duplicate', 'Copy its web links', 'Export']]
+  ])
+  const hinted = Object.fromEntries(page.flatMap((one) => one.rows as { label: string; hint?: string }[]).filter((row) => row && 'label' in row).map((row) => [row.label, row.hint]))
+  assert.equal(hinted['Lock this note'], 'Read only until you unlock it')
+  assert.equal(hinted.Archive, 'Out of sight, back any time')
+  assert.equal(hinted['Add to a question as a clue…'], 'Stays a note, linked under the question')
 })

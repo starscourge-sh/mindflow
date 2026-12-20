@@ -1112,15 +1112,31 @@ try {
     await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(400)
     const writing = await menuNow(h)
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
-    // “Make study cards from it” is offered only for the note open in front, so on a row the clue stands alone after
-    // Archive, a group of one line with no heading.
-    const KEPT = ['This note', 'Where it goes', 'Open and look', 'Keep a copy']
-    check('Writing: a kept note\'s right-click has the islands This note, Where it goes, Open and look and Keep a copy in that order, the clue right after Archive, with Kind, Remember, Favorites, “Lock this note” (its hint under it), “Move to…”, Archive and “Add to a question as a clue…”, and no “Make it”, task row or “A gem of each quoted passage”',
-      JSON.stringify(writing.groups.filter((one) => KEPT.includes(one) || /^(Make it|Mark it|Edit|Share)$/.test(one))) === JSON.stringify(KEPT)
-        && ['Kind', 'Lock this note', 'Move to…', 'Archive', 'Add to a question as a clue…'].every((one) => writing.rows.includes(one)) && writing.rows.indexOf('Add to a question as a clue…') === writing.rows.indexOf('Archive') + 1
+    // An everyday user right-clicks a kept note in Writing: only the everyday lines (the owner, 20 Dec: "some options
+    // should not be this easy to access once an item has moved from inbox", "e.g the conversion ... or lock etc"; the rare
+    // ones "only on note page"; "Take out of its folder": "why the heck does an obsidian user need this...?"). The note
+    // itself (Remember, Favorites, Duplicate), where it goes (“Move to…”, folded in with it when it is alone, never a group
+    // of one line), its other ways in and one reading-queue line; none of its kind, the lock, private, hiding it, taking it
+    // out of a folder, Archive, a clue, its web links or Export.
+    const RARE = /^(Kind|Lock this note|Unlock this note|Make it (not )?private|Hide until|Hidden until|Take out of|Archive|Add to a question as a clue|Make study cards|Copy its web links|Export|Queue)$|^(Hide until|Take out of)/
+    check('Writing: a kept note\'s right-click has its islands “This note” then “Open and look”, with Remember, Favorites, Duplicate, “Move to…”, “Open in…” and one “Reading queue”, and none of Kind, the lock, private, “Hide until…”, “Take out of”, Archive, a clue or Export',
+      writing.groups.indexOf('This note') === 0 && writing.groups.includes('Open and look')
+        && ['Duplicate', 'Move to…', 'Open in…', 'Reading queue'].every((one) => writing.rows.includes(one)) && writing.rows.filter((one) => /queue/i.test(one)).length === 1
         && writing.rows.some((one) => /^(Remember|Stop remembering)$/.test(one)) && writing.rows.some((one) => /^(Add to|Remove from) Favorites$/.test(one))
-        && writing.hinted.includes('Lock this note') && !writing.rows.some((one) => /^(Make it a task|A task|A gem of each|Keep in folder|Keep as a permanent note)/.test(one)),
-      JSON.stringify({ groups: writing.groups, rows: writing.rows, hinted: writing.hinted }))
+        && !writing.rows.some((one) => RARE.test(one)) && !writing.rows.some((one) => /^(Make it a task|A task|A gem of each|Keep in folder|Keep as a permanent note)/.test(one)),
+      JSON.stringify({ groups: writing.groups, rows: writing.rows }))
+    // The same note's own page “…” has every line: its kind, the lock, private and Archive among them.
+    {
+      const keptId = await kept.getAttribute('data-id')
+      await kept.click({ position: { x: 140, y: 10 } }).catch(() => {}); await h.waitForTimeout(900)
+      await h.locator(`[data-open="${keptId}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {})
+      await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(400)
+      const more = await h.evaluate(() => [...document.querySelectorAll('[role=menu] [data-menu-line]')].map((one) => one.dataset.menuLine))
+      await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
+      check('…and the same note\'s page “…” has “Kind”, “Lock this note”, “Make it private” and “Archive”, and no “Hide until…” or “Take out of”',
+        ['Kind', 'Make it private', 'Archive'].every((one) => more.includes(one)) && more.some((one) => /^(Lock|Unlock) this note$/.test(one)) && !more.some((one) => /^(Hide until|Take out of)/.test(one)), JSON.stringify(more))
+      await main('articles')
+    }
     // The owner, 19 Dec, of an Inbox menu whose “Make it” began with “Open ↵”: "why would 'open' be under make it? ... the
     // most basic open (via enter) is too obvious to take up space". In both lists no line is plainly “Open” and no group
     // is headed “Open”; a kept note's other ways in (“Open in…”) are still there.
@@ -1146,12 +1162,18 @@ try {
       }
       const now = async () => (await h.evaluate(() => window.api.captures.list())).find((one) => one.id === id)
       const locked = (one) => /"_locked":\s*true/.test(one?.fields ?? '')
+      // The lock is on the note's own page's “…” (the owner, 20 Dec: "only on note page").
+      const lockOnPage = async (label) => {
+        await h.locator(`[data-open="${id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(400)
+        await h.getByRole('menuitem', { name: label }).first().click({ timeout: 3000 }).catch(() => h.keyboard.press('Escape'))
+        await h.waitForTimeout(600)
+      }
       const was = await now()
       if (!was?.pinnedAt) await choose(/^Add to Favorites$/)
-      if (!locked(was)) await choose(/^Lock this note/)
-      const marked = await now()
       // “Back to the Inbox” is no line of a kept note's menu (the owner's menus, 19 Dec); ⌘K has it, with the note open.
       await rowOf().click({ position: { x: 140, y: 10 } }).catch(() => {}); await h.waitForTimeout(800)
+      if (!locked(was)) await lockOnPage(/^Lock this note/)
+      const marked = await now()
       await h.keyboard.press('Meta+k'); await h.waitForSelector('[role="dialog"] input', { timeout: 5000 }).catch(() => {})
       await h.keyboard.type('Back to the Inbox', { delay: 15 }); await h.waitForTimeout(700)
       await h.locator('div[aria-label="Search"] button', { hasText: 'Back to the Inbox' }).first().click({ timeout: 4000 }).catch(() => {})
@@ -1173,7 +1195,11 @@ try {
       await h.mouse.move(400, 300)
       await main('articles')
       if (!was?.pinnedAt) await choose(/^Remove from Favorites$/)
-      if (!locked(was)) await choose(/^Unlock this note$/)
+      if (!locked(was)) {
+        await rowOf().click({ position: { x: 140, y: 10 } }).catch(() => {}); await h.waitForTimeout(800)
+        await lockOnPage(/^Unlock this note$/)
+        await main('articles')
+      }
     }
     // An Inbox note's reminder comes due: it is never a favourite (the owner, 19 Dec: "cannot be an inbox and a
     // favourite"), so it comes back to the top of the Inbox marked as back, and Favorites stays as it was. The reminder is

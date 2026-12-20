@@ -1,7 +1,7 @@
 import { chime } from '@/lib/sound'
 import { CAPTURES, landing, liveAll, useLive, haligtree, type Landing, type Pin, type Task } from '@/lib/haligtree'
 import { type CaptureMeta } from '../capture-list'
-import { listOfKept, noteMenu, placeLines, useKept } from './inside-folders'
+import { noteMenu, useKept } from './inside-folders'
 import { taskMenu, type TaskNow } from './tasks-view'
 import { copyLinkItem, type RowItem } from './row-menu'
 import { pin, quietly, renameHere } from './ui'
@@ -21,7 +21,7 @@ import { showBook } from '@/lib/reading-shelf'
  * else, which keeps the shorter `sideMenu`. A book's is book-menu.tsx `bookMenu`.
  */
 export function useFullMenu(): (type: string, id: string, open: () => void, shown?: () => void) => RowItem[] | null {
-  const { byId, homes, folders, inView } = useKept()
+  const { byId, inView } = useKept()
   const library = useLive(readLibrary, [] as Book[])
   const bookMenu = useBookMenu()
   return (type, id, open, shown) => {
@@ -31,7 +31,7 @@ export function useFullMenu(): (type: string, id: string, open: () => void, show
     if (book) return bookMenu(book, shown ? { details: () => (chime('open'), shown(), showBook(book.src)) } : undefined)
     // A gem and a question are notes ('question' names the Questions page a question opens on).
     const note = type === 'capture' || type === 'question' ? byId.get(id) : undefined
-    return note ? noteMenu([note], { open, shown: inView.has(id), keep: placeLines([{ type: 'capture', id, list: listOfKept(note) }], homes, folders) }) : null
+    return note ? noteMenu([note], { open, shown: inView.has(id) }) : null
   }
 }
 

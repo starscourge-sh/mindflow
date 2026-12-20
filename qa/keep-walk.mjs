@@ -1029,9 +1029,13 @@ try {
     const question = await h.locator('[data-open]:not([data-open=""])').first().getAttribute('data-open').catch(() => null)
     check('clue walk: a question is held to add clues to', !!question, await said())
     if (!question) return
-    // Picked from the menu, then the question by its words in the picker, Enter.
-    const clueFrom = async (row) => {
-      await row.click({ button: 'right' }); await wait(500)
+    // Picked from the menu, then the question by its words in the picker, Enter. A kept note's clue line is on its page's
+    // “…” (`kept`: its id), opened from its row (the owner, 20 Dec: the rare lines "only on note page").
+    const clueFrom = async (row, kept) => {
+      if (kept) {
+        await row.click(); await wait(1000)
+        await h.locator(`[data-open="${kept}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(500)
+      } else { await row.click({ button: 'right' }); await wait(500) }
       const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Add to a question as a clue/ }).first()
       if (!(await line.count())) { const menu = await h.locator('[role="menu"]').last().innerText().catch(() => ''); await h.keyboard.press('Escape'); return menu.replace(/\s+/g, ' ').slice(0, 200) }
       await line.click(); await wait(600)
@@ -1065,8 +1069,8 @@ try {
     const searched = (await find.count()) > 0
     if (searched) { await find.click(); await wait(300); await h.keyboard.type(String(page.title).replace(/#\S+/g, '').trim().split(/\s+/).slice(0, 3).join(' '), { delay: 15 }); await wait(1000) }
     const pageRow = h.locator(`[data-page="articles"] [data-row][data-id="${page.id}"]`).first()
-    const pageSaid = (await pageRow.count()) ? await clueFrom(pageRow) : 'its row is not on Writing'
-    check('clue walk: a Writing page\'s right-click makes it a clue to the question', !pageSaid && (await sources()).includes(page.id), pageSaid || JSON.stringify(await sources()))
+    const pageSaid = (await pageRow.count()) ? await clueFrom(pageRow, page.id) : 'its row is not on Writing'
+    check('clue walk: a Writing page\'s “…” makes it a clue to the question', !pageSaid && (await sources()).includes(page.id), pageSaid || JSON.stringify(await sources()))
     check('clue walk: the Writing page stays in Writing', (await status(page.id)) === 'filed', String(await status(page.id)))
     if (searched) { await find.click(); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
     reached.add('question:clues-afterwards')
@@ -1155,7 +1159,8 @@ try {
       await h.keyboard.press('Escape'); await wait(300)
       return there
     }
-    // Archived from Gems: found by its words, right-clicked, “Archive”.
+    // Archived from Gems: found by its words, opened, its page's “…” › “Archive” (a kept note's Archive is on its page,
+    // the owner, 20 Dec: the rare lines "only on note page").
     await side('Gems')
     await findIn('nuggets', person.words)
     const row = h.locator(`[data-page="nuggets"] [data-id="${person.id}"]`).first()
@@ -1165,10 +1170,9 @@ try {
     // A gem still in the Inbox (the example book marks some there) is moved to Writing first: an Inbox item is not
     // archived (the owner's menus, 19 Dec). Then “Archive”, as on any kept note.
     const moveFirst = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Move to Writing/ }).first()
-    if (await moveFirst.count()) {
-      await moveFirst.click(); await wait(1200)
-      await row.click({ button: 'right' }); await wait(500)
-    }
+    if (await moveFirst.count()) { await moveFirst.click(); await wait(1200) } else { await h.keyboard.press('Escape'); await wait(300) }
+    await row.click(); await wait(1000)
+    await h.locator(`[data-open="${person.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(400)
     await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first().click({ timeout: 6000 }); await wait(1200)
     await h.keyboard.press('Escape'); await wait(300)
     check(`${person.name}, their one gem archived, is off Sources`, !(await onSources()), person.name)
@@ -1266,14 +1270,17 @@ try {
       const there = (await row.count()) === 1
       check(`archive walk: ${thing.name} is listed in ${where} before it is archived`, there, `${thing.words}: ${await said()}`)
       if (!there) return false
-      await row.click({ button: 'right' }); await wait(500)
+      // Opened, its page's “…” offers “Archive” (the owner, 20 Dec: a kept note's rare lines "only on note page").
+      await row.click(); await wait(1000)
+      await h.locator(`[data-open="${thing.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(400)
       const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first()
       const offered = (await line.count()) === 1
-      check(`archive walk: ${thing.name}'s right-click offers “Archive”`, offered, (await h.locator('[role="menu"]').last().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200))
+      check(`archive walk: ${thing.name}'s page “…” offers “Archive”`, offered, (await h.locator('[role="menu"]').last().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200))
       if (offered) await line.click()
       else await h.keyboard.press('Escape')
       await wait(1200)
-      if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
+      // The note was opened, so the search field is clicked again before its words are taken out, never the note's.
+      if (searched && await search(where)) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
       return offered
     }
     const tagPage = async () => {

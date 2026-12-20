@@ -592,19 +592,20 @@ function WidthRow({ width, pick }: { width: PageWidth; pick: (next: PageWidth) =
  * under them (7 Dec); in a pane too narrow for the word and the tools (under 21rem) the chip folds to its mark, as
  * “Details” folds to its icon.
  */
-export function PlaceChip({ icon, label, tip, items }: { icon: React.ReactNode; /** Where it is now: “Inbox”, a folder's name, “Writing”. */ label: string; /** What the chip is for, as its menu's heading says it. */ tip: string; items: RowItem[] }): React.JSX.Element {
-  return (
-    <RowMenu items={items}>
-      <Tip label={tip}>
-        <button type="button" data-place-chip aria-label={`${label}. ${tip}`} aria-haspopup="menu" onClick={openFromGrip}
-          className={`${CHIP} ${CHIP_QUIET} max-w-[14rem] min-w-0 !shrink !rounded-full text-control @max-[21rem]/head:w-7 @max-[21rem]/head:!shrink-0 @max-[21rem]/head:justify-center @max-[21rem]/head:px-0`}>
-          {icon}
-          <span data-place-name className="min-w-0 truncate @max-[21rem]/head:hidden">{label}</span>
-          <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60 @max-[21rem]/head:hidden" />
-        </button>
-      </Tip>
-    </RowMenu>
+export function PlaceChip({ icon, label, tip, items, run }: { icon: React.ReactNode; /** Where it is now: “Inbox”, a folder's name, “Writing”. */ label: string; /** What the chip is for, as its menu's heading says it. */ tip: string
+  /** Its menu; or, with one thing to do (“Move to…”), `run`, which a click does at once: never a menu of one line. */
+  items?: RowItem[]; run?: (at: Element) => void }): React.JSX.Element {
+  const chip = (
+    <Tip label={tip}>
+      <button type="button" data-place-chip aria-label={`${label}. ${tip}`} aria-haspopup={items ? 'menu' : 'dialog'} onClick={items ? openFromGrip : (event) => run?.(event.currentTarget)}
+        className={`${CHIP} ${CHIP_QUIET} max-w-[14rem] min-w-0 !shrink !rounded-full text-control @max-[21rem]/head:w-7 @max-[21rem]/head:!shrink-0 @max-[21rem]/head:justify-center @max-[21rem]/head:px-0`}>
+        {icon}
+        <span data-place-name className="min-w-0 truncate @max-[21rem]/head:hidden">{label}</span>
+        <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60 @max-[21rem]/head:hidden" />
+      </button>
+    </Tip>
   )
+  return items ? <RowMenu items={items}>{chip}</RowMenu> : chip
 }
 
 /** A note's header button, the same in every surface a note is shown in (its page, its window, a board). */
@@ -642,7 +643,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   onPin?: () => void
   /** A link to this note, as `noteLinkText` writes it. */
   copyKey?: string
-  /** Its lines; one with `items` opens them beside it (Hide until…), as the row's menu does. */
+  /** Its lines; one with `items` opens them beside it (Kind, Export), as the row's menu does. */
   menu: (MenuItem | { label: string; items: RowItem[] })[]
   looking?: React.ReactNode
   /** The switch between the note and its board; on a note that does not read as one, it says how to make it one. */
@@ -694,12 +695,13 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const LOOK = /^(Quiet room|Leave the quiet room|(Show|Hide) the list|(Show|Hide) properties|(Show|Hide) details)/
   // The same islands, in the same order, as a row's right-click menu (capture-list.tsx `captureMenu`, lib/one-or-many.ts
   // `noteIslands`, the owner's menus of 19 Dec): in the Inbox, what it is and where it goes, the Bin last, nothing else;
-  // kept, the note itself (its kind, remembering it, Favorites, the lock), where it goes, study and questions, opening
-  // and looking at it, its copies, the Bin. A question's ending is its own group. A line is placed by its name, whichever
+  // kept, every line, the rare ones a row leaves out included (the owner, 20 Dec: "only on note page"): the note itself
+  // (its kind, remembering it, Favorites, the lock, private), where it goes, study and questions, opening and looking at
+  // it, its copies, the Bin. A question's ending is its own group. A line is placed by its name, whichever
   // list gave it (a capture's, a gem's, a question's).
   const ENDS = /^(Answered…|Stop asking|Open it again)$/
   const NOTE = /^(Kind|Remember|Stop remembering|(Show in|Hide from) quick capture|Make it private|Make it not private|Start a note in Writing)$/
-  const WHERE = /^(Move to Writing|Move to folder in Writing…|Move to…|Take out of |Back to the Inbox|Bring back$|Hide until…|Hidden until |Archive|Mark as sorted)/
+  const WHERE = /^(Move to Writing|Move to folder in Writing…|Move to…|Back to the Inbox|Bring back$|Archive|Mark as sorted)/
   const STUDY_LINES = /^(Make study cards from it|Add to a question as a clue…)$/
   const CHANGE = /^(Proofread|See the original|Give it a title|Writing tools)/
   const says = (item: Line | Nest): Line | Nest => ('run' in item && VIEW_SAYS[item.label] ? { ...item, hint: VIEW_SAYS[item.label] } : item)

@@ -55,7 +55,7 @@ import { AskKey, Empty, NewButton, NoMatch, news, focusField, Grows, listEnd, pi
 import { DictionaryEntry, useNoteLocked, usePageLooks } from './page-looks'
 import { Term } from './term'
 import { AGES, COLUMNS_OR_LIST, Chips, Display, columnsOrList, everySort, FilterChips, arrange, inAge, period, useView, type Choice, type Density, type Facet, type View } from './display'
-import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
+import { RowMenu, copy, copyLinkItem, pageMenu, type MenuItem, type RowItem } from './row-menu'
 import { stickOnDesktop } from './sticky-note'
 import { Lineage } from './lineage'
 import { ReviewHistory } from './review-view'
@@ -78,7 +78,7 @@ import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from
 import { archive, changeKind, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
 import { lockedIn } from '@/lib/page-look-keys'
-import { NOTE_ISLANDS, REMEMBER_HINT, actsOn, noteIslands, pickLines, privateLine, splitAtRule, type Selecting } from '@/lib/one-or-many'
+import { REMEMBER_HINT, actsOn, noteIslands, pickLines, type Copies, type Selecting } from '@/lib/one-or-many'
 import { moveToBookItem } from '@/lib/books'
 import { useOpened } from '@/lib/nav'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -97,7 +97,7 @@ import type { Cue } from '@/lib/sound'
 import { SECTIONS } from './places'
 import { FolderIcon, GroupIcon, SectionHeads, type Bundle, type Folds, type GroupView, type Part as KeptPart } from './kept-groups'
 import { useListHere } from '@/lib/split'
-import { RoundRowsContext, idsIn, keptEntry, listOfKept, noteMenu, placeLines, useKept, type Grouped, type Kept, type KeptList, type RoundRows } from './inside-folders'
+import { RoundRowsContext, copiesOf, copyLines, idsIn, keptEntry, listOfKept, noteMenu, useKept, type Grouped, type Kept, type KeptList, type RoundRows } from './inside-folders'
 import { openItems } from '@/lib/open-ways'
 import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
@@ -639,7 +639,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     const focused = document.activeElement?.closest<HTMLElement>('[data-side-list] button, [data-folder-rows] button')
     return focused ? (focused.matches('[data-row][data-id]') ? focused.dataset.id : undefined) : items[at.current]?.id
   }
-  // Where a row stays, said by the list it is drawn in (inside-folders.tsx `placeLines`): this list's own, or Writing's.
+  // Where a row stays, said by the list it is drawn in: this list's own, or Writing's.
   const thing = (id: string): { type: FolderKind; id: string; list: ReturnType<typeof listOfKept> } => {
     const one = byId.get(id)
     return { type: 'capture', id, list: one ? listOfKept(one) : gems ? 'gem' : 'question' }
@@ -789,7 +789,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
       open,
       shown: inView.has(item.id) || kept.inView.has(item.id),
       onOpen: (type, id) => (type === 'capture' && byId.has(id) ? pick(id) : onOpen?.(type, id)),
-      keep: [unsorted.length > 0 && { label: unsorted.length === 1 ? 'Mark as sorted' : `Mark ${num(unsorted.length)} as sorted`, hint: 'Kept where it is', run: () => (markSorted(unsorted, true), these.length > 1 && after()) }, ...(nested && !these.every((one) => listOfKept(one) === (gems ? 'gem' : 'question')) ? placeLines(on.map(thing), kept.homes, kept.folders, after) : folding.menu(on))],
+      keep: [unsorted.length > 0 && { label: unsorted.length === 1 ? 'Mark as sorted' : `Mark ${num(unsorted.length)} as sorted`, hint: 'Kept where it is', run: () => (markSorted(unsorted, true), these.length > 1 && after()) }, ...(nested && !these.every((one) => listOfKept(one) === (gems ? 'gem' : 'question')) ? [] : folding.menu(on, true))],
       pick: selecting,
       after,
       page: () => startPage(these.map((one) => one.id))
@@ -815,8 +815,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     folds: folding.marks
   }
 
-  // Where the open page lives, said over it: its folder in Folders, or the list's own name, with the lines its row's
-  // menu has ("Move to…", "Take out of …"), so the move, its notice and its Undo are the one way (lib/folders.ts).
+  // Where the open page lives, said over it: its folder in Folders, or the list's own name. A click opens the one folder
+  // picker, as “Move to…” does, Writing's top among its choices: no “Take out of” (the owner, 20 Dec).
   const placeOf = (one: KeptWhole): React.ReactNode => {
     // A card or a deck is kept in no folder.
     if (!isNote(one)) return null
@@ -830,13 +830,9 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     return (
       // The chip names the list ↓ ↑ step through: the folder on its own page, else Writing or Gems; where it is kept is said
       // in its menu (one chip naming a folder while stepping through all of Writing read as a contradiction, 20 Nov).
-      <PlaceChip label={ownPage && folder ? folder.name : section.label} tip={folder ? `In ${folder.name}` : 'Move to…'}
+      <PlaceChip label={ownPage && folder ? folder.name : section.label} tip={folder ? `Kept in ${folder.name}. Move to…` : 'Move to…'}
         icon={ownPage && folder ? <FolderIcon folder={folder} /> : <section.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${section.tint})` }} />}
-        items={[
-          folder && !ownPage && { heading: `Kept in ${folder.name}` },
-          { label: 'Move to…', keys: '⇧⌘M', run: () => askFolder([thing]) },
-          folder && { label: `Take out of ${folder.name}`, hint: question ? 'Stays in Questions' : 'Stays in Gems', run: () => void keepIn([thing], null) }
-        ]} />
+        run={(at) => askFolder([thing], at)} />
     )
   }
   const thingOfPick = useRef(thing)
@@ -1074,18 +1070,16 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
 const itemOpens = (item: KeptWhole | KeptNote): (MenuItem | { label: string; items: MenuItem[] })[] => [
   ...openItems(keptType(item), item.id, true),
   // A goal sticks as its own card, with its countdown; anything else as a note's.
-  { label: 'Stick on the desktop', run: () => stickOnDesktop(keptType(item) === 'goal' ? 'goal' : 'capture', item.id) },
-  item.kind !== 'word' && queueMenu(item.id)
+  { label: 'Stick on the desktop', run: () => stickOnDesktop(keptType(item) === 'goal' ? 'goal' : 'capture', item.id) }
 ]
 
 /**
- * What a gem or an article offers besides opening and pinning, for its note's dots, which group the lines by name into
- * the islands its row's menu has (lib/one-or-many.ts `noteIslands`): its kind under “Kind ›” (Task among them), Archive,
- * its ways in, its copies.
+ * What a card or a deck offers besides opening and pinning, for its page's dots. A note's (a gem's) is its whole note
+ * menu (`gemMenu`, stage 'page').
  */
 const itemMenu = (item: KeptWhole | KeptNote): (MenuItem | { label: string; items: RowItem[] })[] => [
   ...itemOpens(item),
-  ...(isNote(item) && item.kind !== 'question' ? [kindItem([{ id: item.id, kind: item.kind ?? 'note', title: item.title, private: item.private, status: item.status }]) as { label: string; items: RowItem[] }] : []),
+  item.kind !== 'word' && queueMenu(item.id),
   // Archived, its way back is the Archive's own “Bring back”, where it came from, its folder with it.
   item.archivedAt ? bringBackLine(keptTable(item), item.id, item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive(keptTable(item), [item.id], true) },
   itemExport(item)
@@ -1114,10 +1108,12 @@ const itemExport = (item: KeptWhole | KeptNote): { label: string; items: RowItem
  * opening it, sharing it, the Bin last. One builder for one and
  * for several picked together (the owner, 12 Dec: "the same job written twice, and the copies disagree"): with several,
  * each line acts on all of them and says how many; what only makes sense for one (Open, its kind, its link) is left
- * out. `keep`: the list's own lines for them (grouping, marking sorted), with keeping them; `pick`: picking in the list;
- * `after`: with several, lets the picks go once something is done to them.
+ * out. On a row only the everyday lines, on its page (`stage` 'page', its “⋯”) every line (lib/one-or-many.ts
+ * `noteIslands`). `keep`: the list's own lines for where they are (grouping, marking sorted); `copy`: their copy and web
+ * links (inside-folders.tsx `copiesOf`); `pick`: picking in the list; `after`: with several, lets the picks go once
+ * something is done to them.
  */
-export const gemMenu = (picked: KeptNote | KeptNote[], { keep = [], turn = [], pick, after = () => undefined, page }: { keep?: RowItem[]; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void } = {}): RowItem[] => {
+export const gemMenu = (picked: KeptNote | KeptNote[], { keep = [], copy: copies, turn = [], pick, after = () => undefined, page, stage = 'row' }: { keep?: RowItem[]; copy?: Copies; /** The list's own lines for making something of them (a thought, a test). */ turn?: RowItem[]; pick?: Selecting; after?: () => void; /** Gems: a new page from them. */ page?: () => void; stage?: 'row' | 'page' } = {}): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -1128,31 +1124,32 @@ export const gemMenu = (picked: KeptNote | KeptNote[], { keep = [], turn = [], p
   // Several picked: done to all of them at once, then the picks let go.
   const then = (work: () => unknown): (() => void) => (): void => void Promise.resolve(work()).then(() => one || after())
   const words = every((each) => each.kind === 'word')
-  const [placed, copies] = splitAtRule(keep)
   const inbox = every((each) => each.status === 'open')
   // A gem is a note marked to remember (kept things, 19 Dec): the same islands as any note's (capture-list.tsx
   // `captureMenu`), its mark taken off with “Stop remembering”.
   const marked = all.filter((each) => !!each.rememberedAt)
-  const islands = noteIslands<RowItem>(inbox ? 'inbox' : 'kept', n, {
+  const islands = noteIslands<RowItem>(inbox ? 'inbox' : stage, n, {
     kind: every((each) => each.kind !== 'question') && kindItem(all.map((each) => ({ id: each.id, kind: each.kind ?? 'note', title: each.title, private: each.private, status: each.status })), after),
     remember: marked.length === n ? (one ? rememberLine(item.id, true) : { id: 'forget', label: `Stop remembering ${num(n)}`, keys: 'P', run: then(() => Promise.all(ids.map((id) => forget(id)))) })
       : { id: 'promoted', label: one ? 'Remember' : `Remember ${num(n - marked.length)}`, hint: REMEMBER_HINT, keys: 'P', run: () => void exitMany(all.filter((each) => !each.rememberedAt).map((each) => each.id), 'promoted').then((went) => went && !one && after()) },
     pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },
     lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) },
+    private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
     move: () => askFolder(things),
+    placed: keep,
     toWriting: () => void exitMany(ids, 'writing').then((went) => went && !one && after()),
     archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) },
     clue: every((each) => each.kind !== 'question') ? then(() => addToQuestion(ids, undefined, { kept: !inbox })) : undefined,
-    look: one ? itemOpens(item) : [!words && queueMenu(ids)],
-    copies: [...copies, !!page && every((each) => each.kind !== 'question') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page }, one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), things)]
+    turn,
+    open: one ? itemOpens(item) : [],
+    queue: !words && queueMenu(ids),
+    copy: copies,
+    copies: [!!page && every((each) => each.kind !== 'question') && { label: 'Start a note in Writing', hint: one ? 'From this gem' : 'From all of them', run: page }, one && itemExport(item), moveToBookItem(ids.map((id) => ({ table: 'captures' as const, id })), things)]
   })
   return [
     // No plain “Open”: a click or ↵ on its row opens it (the owner, 19 Dec: "the most basic open (via enter) is too
     // obvious to take up space").
-    // Private after the lock; “Take out of …” after “Move to…”, as a note's row menu has them (capture-list.tsx).
-    ...islands.map((island) => (island.island === NOTE_ISLANDS.where ? { ...island, rows: inbox ? [...island.rows, ...placed] : [...island.rows.slice(0, 1), ...placed, ...island.rows.slice(1)] }
-      : island.island === NOTE_ISLANDS.note ? { ...island, rows: [...island.rows, privateLine(n, { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) })] }
-        : island.island === NOTE_ISLANDS.study ? { ...island, rows: [...turn, ...island.rows] } : island)),
+    ...islands,
     ...(pick ? ['separator' as const, ...pickLines(n, pick)] : []),
     'separator',
     binItem(all.map((each) => ({ type: 'capture', id: each.id })), one ? undefined : after)
@@ -1357,12 +1354,13 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
             ] : []),
             // Proofread when asked, on any page, in its “Writing tools” as a piece of Writing has it above: never a line of its own too.
             { label: 'Writing tools', items: writerMenu(ready, (text) => toast(text, undefined, 'info'), false) },
-            // Where it lives: the one folder picker, beside this menu's button.
-            ...(isNote(item) ? [{ label: 'Move to…', keys: '⇧⌘M', run: () => askFolder([{ type: 'capture', id: item.id }]) }] : []),
-            moveToBookItem([{ table: keptTable(item), id: item.id }], [{ type: keptType(item), id: item.id }]),
-            ...itemMenu(item),
-            // Housekeeping last, as on every card's menu.
-            'separator', binItem([{ type: keptType(item), id: item.id }])
+            // A note's whole menu, every line, as its row's has the everyday ones (the owner, 20 Dec: "only on note page").
+            ...(isNote(item) ? pageMenu(gemMenu(item, { stage: 'page', copy: copiesOf([{ id: item.id, list: 'gem' }]) })) : [
+              moveToBookItem([{ table: keptTable(item), id: item.id }], [{ type: keptType(item), id: item.id }]),
+              ...itemMenu(item),
+              // Housekeeping last, as on every card's menu.
+              'separator' as const, binItem([{ type: keptType(item), id: item.id }])
+            ])
           ]} />
         {/* Any page can be proofread when asked; only Writing offers checking as you write. */}
         <Proofread editor={ready} ask />
@@ -2189,9 +2187,8 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
 } {
   const list = useGroups(tier)
   const folderOf = useCaptureFolderOf()
-  const everyFolder = useFolders()
-  // What a row is, as Folders files it: every row a folder holds is a note (a gem and a question too), and where it
-  // stays when taken out of one is this list's own page.
+  // What a row is, as Folders files it: every row a folder holds is a note (a gem and a question too), and its copy is
+  // made in this list's own page.
   const thingOf = (id: string): { type: FolderKind; id: string; list: KeptList } => ({ type: 'capture', id, list: tier === GEM_LIST ? 'gem' : tier === 'question' ? 'question' : 'writing' })
   const [held, setHeld] = useState<Layout | null>(null)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
@@ -2512,7 +2509,8 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       ...groupLines,
       // The row's menu (gemMenu) has “Move to…”, “Archive” and “Move to book”, for one or for several, said with
       // the count: not again here (13 Dec, four picked pages offered each of them twice).
-      ...placeLines(these.map(thingOf), folderOf, everyFolder, done)
+      'separator',
+      ...copyLines(these.map(thingOf), done)
     ]
   }
   // Between rows, a list with parts (or of another kind) takes one move only: a row among the rows of its own part.

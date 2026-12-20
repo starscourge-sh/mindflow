@@ -8,7 +8,7 @@ import { chime } from '@/lib/sound'
 import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, forget, rememberLine, statusSaid } from '@/lib/capture-links'
 import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
-import { backSaid, makeTasks, oneTask, snoozeItems } from '@/lib/tasks'
+import { backSaid, makeTasks, oneTask } from '@/lib/tasks'
 import { Tip, ask, refuse, toast, quietly } from './haligtree/ui'
 import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
@@ -16,7 +16,7 @@ import { NoteList, type Entry } from './haligtree/note-list'
 import type { Density } from './haligtree/display'
 import { archive, changeKind, changeKinds, notes, notes as noteFields, openNoteIn, pinMany, lockMany, privateMany, publishSite, saveAttachments } from '@/lib/notes'
 import { LOOK_FIELD, lockedIn } from '@/lib/page-look-keys'
-import { type Selecting, NOTE_ISLANDS, REMEMBER_HINT, STUDY, clueLine, inboxFolderLine, noteIslands, pickLines, privateLine, splitAtRule, toWritingLine } from '@/lib/one-or-many'
+import { type Copies, type Selecting, NOTE_ISLANDS, REMEMBER_HINT, STUDY, clueLine, inboxFolderLine, noteIslands, pickLines, toWritingLine } from '@/lib/one-or-many'
 import { makeQuestions, questionsFit } from './haligtree/note-questions'
 import { frontPane } from '@/lib/split'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
@@ -299,20 +299,22 @@ export const selectionWays = (ids: string[], after?: () => void, gems: string[] 
 /**
  * A capture's right-click menu: the same on a row in the list and on a card, and one builder for one capture and for
  * several picked together, so both read alike (the owner, 12 Dec: "the same job written twice, and the copies
- * disagree"; tasks-view.tsx `taskMenu` is its twin). Its islands are the owner's (19 Dec, lib/one-or-many.ts
- * `noteIslands`): in the Inbox, what it is and where it goes; kept, the note itself, where it goes, study and
- * questions, its other ways in, its copies. With several, each line acts on all of them with one notice and one Undo and
- * says how many ("Archive 3"). The note's “⋯” reads the same lines (note-extras.tsx). `after`: with several, lets the
- * picks go once something is done to them. `pick`: the list's own picking lines, last before the Bin. `also`: other
- * things picked with them (tasks, in the Inbox showing everything): their own lines at the head, and the Bin takes them
- * too. `keep`: the list's own lines for it (inside-folders.tsx `placeLines`): its copies are kept, under “Keep a copy”.
+ * disagree"; tasks-view.tsx `taskMenu` is its twin). Its islands are the owner's (lib/one-or-many.ts `noteIslands`):
+ * in the Inbox, what it is and where it goes; kept, on a row only the everyday lines, and on the note's page (`stage`
+ * 'page', its “⋯”, note-extras.tsx) every line (the owner, 20 Dec: the rare ones "only on note page"). With several,
+ * each line acts on all of them with one notice and one Undo and says how many ("Archive 3"). `after`: with several,
+ * lets the picks go once something is done to them. `pick`: the list's own picking lines, last before the Bin. `also`:
+ * other things picked with them (tasks, in the Inbox showing everything): their own lines at the head, and the Bin takes
+ * them too. `keep`: the list's own lines for where they are (Writing's groups). `copy`: their copy and web links
+ * (inside-folders.tsx `copiesOf`).
  */
-export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after = () => undefined, pick, also, keep = [] }: {
-  onPick?: (id: string) => void
+export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { after = () => undefined, pick, also, keep = [], copy: copies, stage = 'row' }: {
   after?: () => void
   pick?: Selecting
   also?: { rows: RowItem[]; refs: BinRef[] }
   keep?: RowItem[]
+  copy?: Copies
+  stage?: 'row' | 'page'
 } = {}): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const capture = all[0]
@@ -336,8 +338,6 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   const head: RowItem[] = [...(also?.rows ?? []), !one && mixed.length > 1 && { heading: mixed.join(', ') }]
   // Another book is rare: inside Export, never among everyday lines.
   const book = live.length > 0 && moveToBookItem(live.map((each) => ({ table: 'captures' as const, id: each.id })), live.map((each) => ({ type: 'capture', id: each.id, status: each.status })))
-  // The list's own lines: taking it out of its folder (where it goes), then its copies.
-  const [placed, copies] = splitAtRule(keep)
   // No plain “Open” line: a click or ↵ on the row opens it (the owner, 19 Dec: "the most basic open (via enter) is too
   // obvious to take up space"). Archived, it is put away: its menu brings it back (where it came from) or bins it, and
   // opens or copies it to read it (the owner, 19 Dec: "why am i getting such options on an archived item?").
@@ -379,20 +379,26 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
   const study: RowItem = one && { id: 'study', ...STUDY, can: () => questionsFit() && openNoteIn(frontPane() ?? '')?.id === capture.id, run: () => makeQuestions() }
   // Into the reading queue: any note but a term.
   const queue = one ? capture.kind !== 'word' && queueMenu(capture.id) : !every((each) => each.kind === 'word') && queueMenu(ids)
-  const islands = noteIslands<RowItem>('kept', kept.length, {
+  // Some picked are out of the Inbox some other way (done with, given to a task): their way back, with where it goes.
+  const backs = one && capture.status !== 'filed' ? captureWays(capture).filter((way) => way.id === 'back').map(({ hint: _, ...way }) => way) : []
+  const keptAll = kept.every((each) => !!each.private)
+  const islands = noteIslands<RowItem>(stage, kept.length, {
     kind,
     remember,
     pin: kept.length ? { on: pinnedAll, run: then(() => pinMany('captures', keptIds, !pinnedAll)) } : undefined,
     lock: kept.length ? { on: lockedAll, run: then(() => lockMany('captures', keptIds, !lockedAll)) } : undefined,
+    private: kept.length ? { on: keptAll, run: then(() => privateMany('captures', keptIds, !keptAll)) } : undefined,
     move: () => askFolder(things),
-    snooze: one && snoozeItems('capture', capture, () => onPick?.(capture.id)),
+    back: backs,
+    placed: keep,
     archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) },
     study,
     clue: every((each) => each.status === 'open' || each.status === 'filed') ? then(() => addToQuestion(ids, undefined, { kept: every((each) => each.status === 'filed') })) : undefined,
-    // Its other ways in, as the “⋯” has them under “Open in…”: a click opens it.
-    look: one ? [...openItems('capture', capture.id, true), { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) }, queue] : [queue],
+    // Its other ways in, folded under “Open in…” (row-menu.tsx `nest`): a click opens it.
+    open: one ? [...openItems('capture', capture.id, true), { label: 'Stick on the desktop', run: () => stickOnDesktop('capture', capture.id) }] : [],
+    queue,
+    copy: copies,
     copies: [
-      ...copies,
       { label: 'Export', items: [
         one && copyLinkItem(capture.id, capture.label),
         one && { label: 'Copy text', run: () => copy(capture.label) },
@@ -406,14 +412,9 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { onPick, after
       ] }
     ]
   })
-  // Some picked are out of the Inbox some other way (done with, given to a task): their way back, with where it goes.
-  const backs = one && capture.status !== 'filed' ? captureWays(capture).filter((way) => way.id === 'back').map(({ hint: _, ...way }) => way) : []
-  // Private stays with the note's own marks, after the lock; “Take out of …” after “Move to…”, where a list gives it.
-  const privately = kept.length > 0 && privateLine(kept.length, { on: kept.every((each) => !!each.private), run: then(() => privateMany('captures', keptIds, !kept.every((each) => !!each.private))) })
   return plain([
     ...head,
-    ...islands.map((island) => (island.island === NOTE_ISLANDS.where ? { ...island, rows: [...backs, ...island.rows.slice(0, 1), ...placed, ...island.rows.slice(1)] }
-      : island.island === NOTE_ISLANDS.note ? { ...island, rows: [...island.rows, privately] } : island)),
+    ...islands,
     // Picking in the list, then the Bin last, as on every card's menu.
     ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : []),
     ...bin
@@ -436,7 +437,7 @@ const plain = (rows: RowItem[]): RowItem[] => rows.map((row): RowItem => {
 })
 
 /** A capture as any list draws it: its kind, its words, when and where from, and its menu. */
-export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void): Entry => {
+export const captureEntry = (capture: CaptureMeta): Entry => {
   const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
   const { text, tags } = splitTags(capture.label, capture.tagLine)
   return {
@@ -481,7 +482,7 @@ export const captureEntry = (capture: CaptureMeta, onPick?: (id: string) => void
     private: !!capture.private,
     // A Lookup, as a dictionary sets it: the word, then its meaning (lib/headword.ts; the title itself is never changed).
     head: capture.kind === 'word' ? { ...headword(text, capture.meaning), asked: capture.lookup === 'asked', where: capture.medium || undefined } : undefined,
-    menu: captureMenu(capture, { onPick })
+    menu: captureMenu(capture)
   }
 }
 
@@ -519,7 +520,7 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
   return (
     <NoteList
       groups={groups.map(([name, list]) => [name, list.map((one) => {
-        const entry = entryOf?.(one) ?? captureEntry(one, onPick)
+        const entry = entryOf?.(one) ?? captureEntry(one)
         return menu ? { ...entry, menu: menu(one, entry.menu ?? []) } : entry
       })])}
       density={density}

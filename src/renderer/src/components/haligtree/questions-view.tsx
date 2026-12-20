@@ -16,13 +16,12 @@ import { chime } from '@/lib/sound'
 import { backOf } from '../../../../main/come-back'
 import { useLive, haligtree, when, shownName, splitTags, withTagsOf, type Gloss, type KeptFull, type KeptNote, type Settings } from '@/lib/haligtree'
 import { flying, follow, noteLinkText } from '@/lib/capture-links'
-import { archive, lockMany, privateMany, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
+import { archive, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
-import { lockedIn } from '@/lib/page-look-keys'
-import { ISLANDS, markLines, pickLines, splitAtRule, taskLines, whereLines, type Selecting } from '@/lib/one-or-many'
+import { ISLANDS, duplicateLine, pickLines, taskLines, whereLines, type Copies, type Selecting } from '@/lib/one-or-many'
 import { makeTasks } from '@/lib/tasks'
 import { openItems } from '@/lib/open-ways'
-import { queueItems } from '@/lib/reading-queue'
+import { queueMenu } from '@/lib/reading-queue'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,6 +34,7 @@ import { NoteFoot } from './note-foot'
 import { Aliases, LocalGraph, NoteHeader, WritingSpent } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
+import { copyLines } from './inside-folders'
 import { moveToBookItem } from '@/lib/books'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
@@ -400,10 +400,12 @@ export const questionEnds = (item: KeptNote): MenuItem[] => {
  * A question's right-click menu, in the islands a capture's has (capture-list.tsx `captureMenu`, item 183): how it
  * ends, what it becomes, where it goes, marks on it, opening it, sharing it, the Bin last. One builder for one question and for
  * several picked together, so both read alike (the owner, 12 Dec): with several, each line acts on all of them and says
- * how many; how one ends, its place in quick capture and its link are for one. `keep`: the list's own lines for them
- * (grouping); `pick`: picking in the list; `after`: with several, lets the picks go once something is done to them.
+ * how many; how one ends, its place in quick capture and its link are for one. Its lock, private and Archive are on its
+ * page's “⋯” only (the owner, 20 Dec: the rare lines "only on note page"); several picked are archived together here.
+ * `keep`: the list's own lines for them (grouping); `copy`: a copy of each (inside-folders.tsx `copiesOf`); `pick`:
+ * picking in the list; `after`: with several, lets the picks go once something is done to them.
  */
-export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, { keep = [], pick, after = () => undefined }: { /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; pick?: Selecting; after?: () => void }): RowItem[] => {
+export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, { keep = [], copy: copies, pick, after = () => undefined }: { /** Taken for its callers' sake: nothing it does opens another page now. */ onOpen?: (type: string, id: string) => void; keep?: RowItem[]; copy?: Copies; pick?: Selecting; after?: () => void }): RowItem[] => {
   const all = Array.isArray(picked) ? picked : [picked]
   const item = all[0]
   const one = all.length === 1
@@ -419,25 +421,19 @@ export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, {
     // one task line keeps its whole name: a group of one joins its neighbour (lib/menu-fold.ts), where "A task" says nothing.
     { island: ISLANDS.make, rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
     { island: ISLANDS.where, rows: [
-      ...whereLines(n, {
-        // No folder: a question is held in Questions, its own section, never in Writing's tree (the owner, 20 Dec).
-        archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
-      }),
-      ...splitAtRule(keep)[0]
+      // No folder: a question is held in Questions, its own section, never in Writing's tree (the owner, 20 Dec).
+      ...(n > 1 ? whereLines(n, { archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) } }) : []),
+      ...keep
     ] },
     { island: ISLANDS.mark, rows: [
-      one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) },
-      ...markLines(n, {
-        private: { on: every((each) => !!each.private), run: then(() => privateMany('captures', ids, !every((each) => !!each.private))) },
-        lock: { on: every((each) => lockedIn(each.fields)), run: then(() => lockMany('captures', ids, !every((each) => lockedIn(each.fields)))) }
-      })
+      one && !item.closedAt && { label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }
     ] },
     // Where else it opens, as Tasks' menu names it.
     { island: 'Elsewhere', rows: [
       ...(one ? openItems('question', item.id, true) : []),
-      ...queueItems(ids)
+      queueMenu(ids)
     ] },
-    { island: ISLANDS.own, said: false, rows: splitAtRule(keep)[1] },
+    { island: ISLANDS.own, said: false, rows: [copies && duplicateLine(n, copies.duplicate)] },
     { island: ISLANDS.share, rows: [
       one && copyLinkItem(`question:${item.id}`, item.title),
       one && { label: 'Copy the question', run: () => copy(item.title) },
@@ -450,9 +446,9 @@ export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, {
 }
 
 /** What a question offers besides opening it and how it ends, for its note's dots, which group the lines by name. */
-export const questionMenu = (item: KeptNote, shown: boolean): MenuItem[] => [
+export const questionMenu = (item: KeptNote, shown: boolean): (MenuItem | { label: string; items: MenuItem[] })[] => [
   ...openItems('question', item.id, true),
-  ...queueItems(item.id),
+  queueMenu(item.id),
   'separator',
   ...(item.closedAt ? [] : [{ label: shown ? 'Hide from quick capture' : 'Show in quick capture', run: () => void pinQuestion(item.id, item.title, !shown) }]),
   { label: item.private ? 'Make it not private' : 'Make it private', run: () => void haligtree.setPrivate('captures', item.id, !item.private) },
@@ -460,7 +456,9 @@ export const questionMenu = (item: KeptNote, shown: boolean): MenuItem[] => [
   item.archivedAt ? bringBackLine('captures', item.id, item.title) : { label: 'Archive', hint: 'Out of sight, back any time', run: () => void archive('captures', [item.id], true) },
   'separator',
   copyLinkItem(`question:${item.id}`, item.title),
-  { label: 'Copy the question', run: () => copy(item.title) }
+  { label: 'Copy the question', run: () => copy(item.title) },
+  // Its copy and web links, as a note's page has them (the row has only the copy).
+  ...copyLines([{ id: item.id, list: 'question' }])
 ]
 
 /** The notes a question's words link to, in the order they are written, each once: its clues (kept things, 19 Dec). */

@@ -167,6 +167,13 @@ export const flat = (items: RowItem[]): MenuItem[] => {
   return all.filter((item) => typeof item !== 'object' || !item?.label || (!said.has(item.label) && !!said.add(item.label)))
 }
 
+/**
+ * A note's menu for its page's “⋯” (note-extras.tsx `NoteHeader`): its islands laid out as runs of lines between rules,
+ * their submenus (“Kind”, “Export”) kept as submenus; the “⋯” groups them again by name.
+ */
+export const pageMenu = (items: RowItem[]): (MenuItem | { label: string; items: RowItem[] })[] =>
+  items.flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flat([item])))
+
 /** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
 /** `own`: no colour of its own, the theme's: a ring of the theme's colour, never a round filled with it. Filled, a book's
  * "No colour" stood beside "Blue" as a second blue dot in a blue theme (the owner, 18 Dec). */

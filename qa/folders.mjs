@@ -388,9 +388,11 @@ try {
   check('what it holds is counted in its list\'s header, with no sentence saying it again', counted === '2' && (await h.locator('[data-folder-fact]').count()) === 0, `count ${counted}, fact lines ${await h.locator('[data-folder-fact]').count()}`)
   check('its sidebar row is marked as the page you are on', (await h.locator(`[data-side-folder="${thesis.id}"]`).getAttribute('aria-current')) === 'page')
   await shot('folder-page')
-  // Its row's own menu takes a page out of the folder, as in Writing; Undo puts it back.
-  await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`), 'Take out of Thesis')
-  check('"Take out of Thesis" on its row takes it off this page', await until(async () => !(await c.v('folders:of', 'captures'))[page] && !(await ids()).includes(page)), JSON.stringify(await ids()))
+  // Its row's “Move to…” takes a page out of the folder, to Writing's top, the folder picker's first choice; Undo puts it
+  // back. No “Take out of Thesis” line any more (the owner, 20 Dec: "why the heck does an obsidian user need this...?").
+  await menu(h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`), /^Move to…/)
+  await h.locator('[data-folder-top]').first().click({ timeout: 4000 }).catch(() => {}); await wait(500)
+  check('"Move to…" › "Writing, at the top" on its row takes it off this page', await until(async () => !(await c.v('folders:of', 'captures'))[page] && !(await ids()).includes(page)), JSON.stringify(await ids()))
   await h.keyboard.press('Meta+z')
   check('⌘Z puts it back on the folder\'s page', await until(async () => (await ids()).includes(page)), JSON.stringify(await ids()))
   // An everyday user right-clicks one page in the folder's group, then ⌘-clicks both and right-clicks the same page again:
@@ -430,30 +432,15 @@ try {
     })
     check('every line of the two-picked menu is in a group, at one left edge', shape.loose.length === 0 && shape.lefts.length === 1, JSON.stringify(shape))
     check('"Clear the selection" shows its key as Esc, not spread out', !!shape.esc && shape.esc.text === 'Esc' && (shape.esc.spacing === 'normal' || parseFloat(shape.esc.spacing) <= 0.5), JSON.stringify(shape.esc))
-    // Two pages kept in a folder, made tasks from the menu: tasks are made and the pages stay in the folder (18 Dec,
-    // the owner: "Make 7 tasks" on seven notes in a folder said "Nothing to make: all 7 are out of the Inbox"). Task is a
-    // kind (the owner's menus, 19 Dec): “Kind” › “Task”, a task for each.
-    const kindLine = h.locator('[role="menu"] [data-menu-line="Kind"]').first()
-    if (await kindLine.count()) await kindLine.hover().then(() => wait(500), () => {})
-    const make = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Task$/ })
-    if (await make.count()) {
-      await make.last().click(); await wait(900)
-      const said = await h.evaluate(() => [...document.querySelectorAll('[role=status][aria-live]')].map((one) => one.textContent.trim()).join(' | '))
-      const stay = await h.locator(`[data-page="folders"] button[data-row][data-id="${page}"]`).count()
-      check('two pages in a folder, “Kind” › “Task”: tasks are made and both pages stay in the folder', /tasks made|Now a task|Made /.test(said) && !/Nothing to make|None of those/.test(said) && stay === 1, JSON.stringify({ said, stay }))
-      await h.keyboard.press('Meta+z'); await wait(600)
-    } else {
-      check('two pages in a folder, “Kind” › “Task”: tasks are made and both pages stay in the folder', false, 'no “Kind” › “Task” in the menu: ' + both.join(' / '))
-      await h.keyboard.press('Escape'); await wait(300)
-    }
     await h.keyboard.press('Escape'); await wait(400)
-    const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Move (2 )?to…/, 'folder'], [/^Make (it|2) (not )?private/, 'private'],
-      [/^(Un)?[Aa]rchive(?![a-z])/, 'archive'], [/^Take out of /, 'take-out'], [/^Remove from group/, 'leave-group'], [/^Ungroup/, 'ungroup'],
-      [/^Kind/, 'kind'], [/^Duplicate/, 'duplicate'], [/^Copy (its web links|web links from 2)/, 'links']]
+    // A row's menu has the everyday lines only (the owner, 20 Dec); with several picked, Archive too, a bulk tidy.
+    const shared = [[/^(Add|Remove) (2 )?(to|from) Favorites/, 'favorites'], [/^Duplicate/, 'duplicate'], [/^Move (2 )?to…/, 'folder'],
+      [/^Remove from group/, 'leave-group'], [/^Ungroup/, 'ungroup']]
     const lines = (rows) => rows.flatMap((row) => shared.filter(([test]) => test.test(row)).map(([, name]) => name))
-    const counted = both.some((row) => /^Duplicate 2/.test(row)) && both.some((row) => /^Copy web links from 2/.test(row))
-    check('a page in a group: two picked and right-clicked give the same lines as one page\'s, in the same order, with the count',
-      counted && lines(one).length === shared.length && JSON.stringify(lines(both)) === JSON.stringify(lines(one)), JSON.stringify({ one: lines(one), both: lines(both), counted, rows: both }))
+    const counted = both.some((row) => /^Duplicate 2/.test(row)) && both.some((row) => /^Archive 2/.test(row)) && !one.some((row) => /^Archive/.test(row))
+    const rare = [...one, ...both].filter((row) => /^(Kind|Lock|Unlock|Make (it|2) (not )?private|Take out of|Hide until|Copy (its )?web links|Export)/.test(row))
+    check('a page in a group: two picked and right-clicked give the same everyday lines as one page\'s, in the same order, with the count, Archive only for the two, and none of the rare lines',
+      counted && !rare.length && lines(one).length === shared.length && JSON.stringify(lines(both)) === JSON.stringify(lines(one)), JSON.stringify({ one: lines(one), both: lines(both), counted, rare, rows: both }))
   }
   // A row opens its page beside the list, as Writing does; ↓ goes on to the next of the folder's.
   const first = (await ids())[0]
@@ -1266,7 +1253,8 @@ try {
       }
       const [ofLoose, ofNested] = [await lines(looseRow), await lines(nested)]
       const missing = ofLoose.filter((one) => !ofNested.includes(one))
-      check('in the List a page in a folder has every line of a loose page\'s menu, and “Take out of” its folder', ofLoose.length > 10 && !missing.length && ofNested.some((one) => /^Take out of/.test(one)), JSON.stringify({ ofLoose, ofNested, missing }))
+      // No “Take out of” its folder: “Move to…” offers Writing's top (the owner, 20 Dec).
+      check('in the List a page in a folder has every line of a loose page\'s menu, and no “Take out of” its folder', ofLoose.length > 5 && !missing.length && !ofNested.some((one) => /^Take out of/.test(one)), JSON.stringify({ ofLoose, ofNested, missing }))
       // ⌘-click picks both, across the folder's edge; ⌫ would take both, Esc lets both go.
       const tabs = () => h.locator('[data-tab-key], [role="tab"]').count()
       const tabsBefore = await tabs()
@@ -1286,8 +1274,13 @@ try {
       // Private: its name blurred as a loose one's is.
       const other = await h.evaluate((id) => [...document.querySelectorAll('aside [data-side-list] [data-folder-page-in] button[data-row][data-type="capture"]')].find((one) => one.dataset.id !== id && !one.hasAttribute('data-open') && !one.hasAttribute('aria-current'))?.dataset.id, nestedId)
       const closed = h.locator(`aside [data-side-list] [data-folder-page-in] button[data-row][data-id="${other}"]`).first()
-      await closed.scrollIntoViewIfNeeded(); await closed.click({ button: 'right' }); await wait(300)
-      await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click(); await wait(800)
+      // Private is the note's own page's line, in its “…” (the owner, 20 Dec: the rare lines "only on note page"): opened,
+      // made private there, then another opened so this one's name is no longer the open page's.
+      const more = (id) => h.locator(`[data-open="${id}"] [data-note-head] [aria-label="More"]`).first()
+      await closed.scrollIntoViewIfNeeded(); await closed.click(); await wait(900)
+      await more(other).click({ timeout: 4000 }).catch(() => {}); await wait(400)
+      await h.locator('[role="menuitem"]', { hasText: 'Make it private' }).last().click({ timeout: 4000 }).catch(() => {}); await wait(800)
+      await nested.click(); await wait(900)
       // The keys gone on to the next row: the one they are on shows its name too.
       await h.mouse.move(900, 500); await h.keyboard.press('ArrowDown'); await wait(400)
       // One not open: the open page's name is plain by design (main.css `[data-private][data-open]`).
@@ -1297,8 +1290,9 @@ try {
       await shot('list-private-in-folder')
       const veilSaid = veiled || await closed.evaluate((row) => ({ html: row.outerHTML.slice(0, 260), focus: row.contains(document.activeElement), at: document.activeElement?.outerHTML.slice(0, 140), hover: row.matches(':hover'), menu: document.querySelectorAll('[role="menu"]').length, names: [...row.querySelectorAll('.private-text')].map((one) => getComputedStyle(one).filter), settings: document.documentElement.outerHTML.slice(0, 300) })).catch((error) => String(error))
       check('…made private, its name is blurred there (plain, if “Blur private notes” is off)', veiled, JSON.stringify(veilSaid))
-      await closed.click({ button: 'right' }); await wait(300)
-      await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click(); await wait(600)
+      await closed.click(); await wait(900)
+      await more(other).click({ timeout: 4000 }).catch(() => {}); await wait(400)
+      await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click({ timeout: 4000 }).catch(() => {}); await wait(600)
       // Search, asked for from far down the list: the field takes the words, and only what matches stands, in folders too.
       const name = (await nested.locator('.private-text:not([data-row-mark]):not([data-row-mark] *)').first().innerText()).trim().slice(0, 12)
       await looseRow.click({ button: 'right' }).catch(() => {}); await h.keyboard.press('Escape'); await wait(200)
@@ -1808,8 +1802,8 @@ try {
   // One kind of note (the owner, 18 Dec: "there still seems to be some artificial seperateion between notes in inbox and
   // notes in writing and sometimes both coexistin in writing folders", then "fix all and consequeneces"). An everyday
   // user keeps a note from Writing's top and one from the Inbox in one folder: both are kept notes, and each takes every
-  // exit from its own row's menu there: a gem (once), a task, the Bin and back with ⌘Z, and "Take out of" leaves it at
-  // Writing's top, never back in the Inbox.
+  // exit from its own row's menu there: a gem (once), the Bin and back with ⌘Z, and “Move to…” › “Writing, at the top”
+  // leaves it there, never back in the Inbox; a task from its page's “…” (“Kind” › “Task”).
   {
     await c.size(1180, 800); await wait(400)
     const notes = await h.evaluate(() => window.api.captures.list())
@@ -1867,10 +1861,21 @@ try {
       check(`asked again, the note ${from} offers “Stop remembering”, no second “Remember”`, lines.includes('Stop remembering') && !lines.includes('Remember'), lines.slice(0, 6).join(' / '))
     }
     {
-      // Task is a kind (the owner's menus, 19 Dec): “Kind” › “Task” on a kept note makes a task linked to it.
-      const missing = await pick(written, /^Kind$/, /^Task$/)
+      // Task is a kind (the owner's menus, 19 Dec): “Kind” › “Task” on a kept note makes a task linked to it. A kept note's
+      // kind is changed on its page's “…” only (the owner, 20 Dec: "e.g the conversion ... or lock etc", "only on note page").
+      await row(written).click({ button: 'right' }); await wait(400)
+      const offered = await names()
+      await h.keyboard.press('Escape'); await wait(300)
+      check('a kept note\'s right-click offers no “Kind”', !offered.some((one) => /^Kind/.test(one)), offered.join(' / '))
+      await row(written).click(); await wait(1000)
+      await h.locator(`[data-open="${written}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(400)
+      const kindLine = h.locator('[role="menu"] [data-menu-line="Kind"]').first()
+      const task = h.locator('[role="menu"] [role="menuitem"]').filter({ hasText: /^Task$/ }).last()
+      const missing = (await kindLine.count()) ? (await kindLine.hover(), await wait(500), (await task.count()) ? (await task.click(), await wait(900), null) : 'no Task under Kind') : 'no Kind in the page’s “…”'
       check('“Kind” › “Task” on a kept note makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
       await h.keyboard.press('Escape'); await wait(300)
+      // Back to the folder's page, its rows to right-click, as a person goes back to it from the sidebar.
+      await kindRow.scrollIntoViewIfNeeded(); await kindRow.click(); await wait(1200)
     }
     {
       const missing = await pick(caught, /^Move to the Bin/)
@@ -1879,11 +1884,13 @@ try {
       check('⌘Z brings it back kept in its folder, not in the Inbox', (await until(async () => (await status(caught)) === 'filed')) && (await whereIs(caught)) === kind, String(await status(caught)))
     }
     {
-      const missing = await pick(caught, /^Take out of One kind/)
+      // “Move to…” › “Writing, at the top”: no “Take out of One kind” (the owner, 20 Dec).
+      let missing = await pick(caught, /^Move to…/)
+      if (!missing) missing = await h.locator('[data-folder-top]').first().click({ timeout: 4000 }).then(() => wait(900)).then(() => null, () => 'no “Writing, at the top” in the folder picker')
       // Remembered above, it is a gem: out of its folder it stands on Gems' page, which keeps the gems in no folder (the
       // owner, 17 Dec: "shouldnt we keep gems and writing seperate"), kept, never back in the Inbox.
       const onGems = async () => (await c.v('gems')).some((one) => one.id === caught)
-      check('"Take out of One kind" leaves the note kept, a gem in no folder on Gems\' page, never back in the Inbox', !missing && (await until(async () => !(await whereIs(caught)))) && (await status(caught)) === 'filed' &&
+      check('"Move to…" › "Writing, at the top" leaves the note kept, a gem in no folder on Gems\' page, never back in the Inbox', !missing && (await until(async () => !(await whereIs(caught)))) && (await status(caught)) === 'filed' &&
         (await onGems()) && !(await c.v('folders:items', 'unfiled')).some((one) => one.id === caught), missing ?? JSON.stringify({ status: await status(caught), folder: await whereIs(caught), onGems: await onGems() }))
     }
     await shot('one-kind')
@@ -1955,11 +1962,9 @@ try {
     await rows.nth(3).click({ button: 'right' })
     await wait(300)
     const offered = (await h.locator('[role="menu"]').last().innerText().catch(() => '')) ?? ''
-    check('seven picked, pages and Inbox notes together: one menu with “Kind”, “Remember 7” and the Bin', /^Kind/m.test(offered) && /Remember [0-9,]+/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
-    const tasksBefore = (await c.v('tasks')).length
-    await h.locator('[role="menu"] [data-menu-line="Kind"]').first().hover().catch(() => {}); await wait(500)
-    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Task$/ }).last().click().catch(() => {})
-    check('“Kind” › “Task” on seven makes seven tasks', await until(async () => (await c.v('tasks')).length === tasksBefore + 7), String((await c.v('tasks')).length - tasksBefore))
+    // Kept now, all seven: the everyday lines and Archive, a bulk tidy; never “Kind” (the owner, 20 Dec: "some options
+    // should not be this easy to access once an item has moved from inbox", "e.g the conversion").
+    check('seven picked, pages and Inbox notes kept together: one menu with “Remember 7”, “Archive 7” and the Bin, and no “Kind”', !/^Kind/m.test(offered) && /Remember [0-9,]+/.test(offered) && /Archive 7/.test(offered) && /Bin/.test(offered), offered.replace(/\s+/g, ' ').slice(0, 600))
     await h.keyboard.press('Escape')
     await wait(300)
     // A note of the folder opened, as the last run did when the overlap stood: the sidebar unfolds “Seven” to light it.
