@@ -37,6 +37,10 @@ Items:
 - **End key**: moves to the line's end only on lines with a margin note, scrolls elsewhere. **ask first**
 - **Habits cut side changes**: a sample gem and the welcome's "habit that carries over" were reworded; can be put back. **ask first**
 - **Frame findings not yet confirmed** (found-19dec #22, #26, #27, and Gems "44" vs sidebar "51"): need pictures from a current build. **queued**
+- **A timer in the quick box** (the owner's screenshot, 20 Dec, no words): "start 10min run" lights the timer and says
+  "Start a 10 min timer for run", but the kind chip says “Task” and the line adds "from Ghostty: “herdr”", the window
+  behind. A timer is neither a task nor something kept from an app; what is made, and what each part of that line means,
+  needs one reading. **queued: ask what was wrong first**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
