@@ -92,13 +92,12 @@ Items:
   quick box lights tags as they are typed. Read how the quick box reads a task line (lib/box-tokens.ts) and have the
   task row use the same reader, not a second one: #tags, dates, times, priority and >project lit as typed, and kept as
   a tag on save. Sweep every place a task is typed (“Add a task”, subtasks, Today's three, a task's name on its page). **queued**
-- **Book titles read as people** (the owner, 20 Dec: "what is this", screenshots): the task "Building a Second Brain: A Proven
-  Method to Organize Your Digital Life and Unlock Your Creative Potential" offers "+ Proven Method" and "+ Digital Life"
-  as new people to add (main/task-people.ts namesInTask, offered by lib/task-people.tsx). It takes two capitalised words
-  in a row for a name, which every Title Case book or article title breaks. The same task already links its source
-  (the "Building a Second Brain" chip), so the title is known to be a work's name. Fix at the cause: no name offers
-  inside a known source's title or a Title Case run; offer only words that read as a person (a known first name, "with
-  X", "call X", "X's"). Part of the hardcoded audit too: a guess from capital letters. **queued**
+- **No guessing names** (the owner, 20 Dec: "what is this" of "+ Proven Method" / "+ Digital Life" offered as people from a
+  book title in a task, then "i dont want the app guessing names"). Cut the guess whole: main/task-people.ts reading
+  capitalised words as names, and lib/task-people.tsx's "+ Name" offers and their turned-down list. People known to the
+  book still link when written as the app's own way to name one (@ or [[ ]], whichever the app uses; check), never from
+  capital letters. Sweep every other place that guesses a person from words (the quick box, notes, imports, ⌘K) and list
+  them for the owner before cutting those. **queued: cut, owner said so**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
