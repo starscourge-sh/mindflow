@@ -239,7 +239,11 @@ Items:
   turning reels, Starboy Side B: a label packed with the year's own tracklist of what was kept, read and written) or a
   sheet of the year's twelve month tickets, and it fills the page as the end of a year should. Read the refs whole
   before drawing; side by side with them in a picture before calling it done. Check the month's ending uses the
-  ticket and the week's the stamp, as the rule says. **queued**
+  ticket and the week's the stamp, as the rule says.
+  Then (the owner: "shouldnt we just be sharing the ticket here?", screenshot of "Share as picture" showing the whole
+  page, headline, quote and margin, with the ticket small in the middle): the shared picture is the object itself (the
+  week's stamp, the month's ticket, the year's cassette), cut out on its own ground, at the shape picked (Spread, Square,
+  Story), never a photo of the page round it. Same for every digest card that has one object. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
