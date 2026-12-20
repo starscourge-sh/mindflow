@@ -44,6 +44,11 @@ Items:
 - **Pick a sound from the running timer** (the owner, 20 Dec, on the timer card "cleanup 43:51 of 45 min, Pause, +10 min,
   Stop": "would be convenient if i could select sounds from here too"): choose the session's background sound in place,
   without going to Settings. Read first which sounds a focus session already has and where they are chosen. **queued**
+  Then (the owner, "wtf?", screenshot): right-clicking the timer card opens a stock macOS menu, not the app's own, over the
+  card's own buttons, holding "Add 10 minutes ⌃⌥⌘=" (the card's "+10 min" again) and "Ticking clock sound" (the one sound
+  choice, hidden where no one looks). Fold both into this item: the sound is chosen on the card in the app's own look, the
+  menu repeats nothing on the card, and it is the app's own menu. Sweep the other small windows (quick box, menu bar) for
+  stock menus.
 - **Writing says "Nothing here yet" under its own folders** (the owner's screenshot, 20 Dec, after the questions moved
   out): Writing's top holds "app ideas" (10 notes, 1 folder) and "agentic-work" (12 notes) but no loose notes, and the
   page draws the big empty card under them with the Inbox's words, "Press ⌘ . in any app to catch a thought. It shows here
