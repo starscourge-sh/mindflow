@@ -261,6 +261,11 @@ Items:
   painting another way (painted.ts, a background or a canvas), so they are cut on the middle. One rule for every
   picture cut to a shape, whatever draws it: read its focus once and place the cut on it. Sweep every surface that
   crops a picture (digests, Wrapped, covers, stickies, Home, the Files grid). **queued**
+- **The example book takes long to set out** (the owner, 20 Dec: "is there a reason this takes so long?", screenshot: a
+  blank window with "Setting out the examples…" while a goal's card already floats on screen). Measure before fixing:
+  time each part of laying the sandbox down (notes, decks, PDFs, pictures, their reads) on a quiet Mac, then make the
+  first screen come before the slow parts, the rest filling in behind. Note: at that moment the Mac was also running
+  the lead's test builds (load 25), which slows everything; measure without them. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
