@@ -10,7 +10,7 @@ import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { useToday } from '@/lib/use-today'
-import { CalendarDays, CalendarPlus, Flag, Plus, Snowflake, Telescope } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Flag, ImagePlus, Plus, Snowflake, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { menuIcon } from '@/components/ui/menu-icon'
 import type { JSONContent } from '@tiptap/react'
@@ -59,6 +59,7 @@ import { daysBetween, daysLeft, farOff, journey, leftSaid, percent, wayThrough, 
 import { leftLoud, loud } from '@/lib/loud'
 import { clip, quoted } from '../../../../main/clip'
 import { Check, EyeOff, X } from '@/components/ui/icons'
+import { PICTURE_LOST, Unreadable, saveClipboardImage, saveImage } from '@/extensions/image-drop'
 import { ScrubField } from '../pdf/scrub-field'
 
 /**
@@ -1636,7 +1637,11 @@ function Field({ goal, from, target, today, logs }: RoadProps): React.JSX.Elemen
  */
 function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its steps' own work, newest first: listed among its logs, each named by its task. */ trail?: GoalTrail[]; picked: Dot | null; onClear: () => void }): React.JSX.Element {
   const [words, setWords] = useState('')
+  // A picture kept for the next log (pasted, dropped or picked), as a task's session log takes one: shown small in the
+  // box until the log is kept with it (the owner, 20 Dec: "how come logs on tasks support images but goals dont?").
+  const [picture, setPicture] = useState<string | null>(null)
   const logField = useRef<PlainHandle>(null)
+  const picker = useRef<HTMLInputElement>(null)
   const all = [...item.glosses].reverse()
   const within = (at: string): boolean => !picked || (dayKey(at) >= picked.day && dayKey(at) <= picked.last)
   const logs = all.filter((log) => within(log.createdAt))
@@ -1662,8 +1667,38 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
     window.addEventListener(LOG_WANTED, onWanted)
     return () => window.removeEventListener(LOG_WANTED, onWanted)
   }, [item.id, item.closedAt])
+  // The picture handed in: stored as every picture in a note is (extensions/image-drop.ts). A paste from an app whose
+  // file will not open (Apple Notes) takes the clipboard's own picture instead, as the session log does.
+  const takePicture = async (file: File, pasted: boolean): Promise<void> => {
+    try {
+      setPicture(await saveImage(file))
+    } catch (cause) {
+      const url = pasted && cause instanceof Unreadable ? await saveClipboardImage() : null
+      if (!url) {
+        chime('nope')
+        toast(cause instanceof Unreadable ? PICTURE_LOST : (cause as Error).message)
+        return
+      }
+      setPicture(url)
+    }
+    chime('pin')
+    logField.current?.focus()
+  }
+  const pictureIn = (files: FileList | null | undefined): File | undefined => [...(files ?? [])].find((one) => one.type.startsWith('image/'))
   const keep = (): void => {
     const text = words.trim()
+    if (picture) {
+      // With a picture, one log: its words and the picture under them, kept as the log's own page (a log made from a
+      // note is kept the same way, and drawn by ClueWords).
+      const doc = { type: 'doc', content: [...text.split(/\n+/).filter(Boolean).map((line) => ({ type: 'paragraph', content: [{ type: 'text', text: line }] })), { type: 'image', attrs: { src: picture } }] }
+      const was = picture
+      setWords(''); setPicture(null)
+      void haligtree.addClue(item.id, text, undefined, doc).then((log) => {
+        chime('mark')
+        quietly(log ? () => (void haligtree.dropClue(log), setWords((now) => (now.trim() ? `${text}\n${now}` : text)), setPicture(was)) : undefined)
+      })
+      return
+    }
     if (!text) return
     setWords('')
     // Written as a list: a log a line, with one Undo.
@@ -1682,7 +1717,10 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
     <>
       {/* The page's main act, first under the road: write what you did, Enter keeps it. */}
       {!item.closedAt && (
-        <div data-log-box className="flex items-start gap-2 rounded-lg border bg-accent/30 px-3 py-2 focus-within:border-foreground/25">
+        <div data-log-box className="flex items-start gap-2 rounded-lg border bg-accent/30 px-3 py-2 focus-within:border-foreground/25"
+          onPasteCapture={(event) => { const file = pictureIn(event.clipboardData?.files); if (file) { event.preventDefault(); void takePicture(file, true) } }}
+          onDragOver={(event) => { if ([...event.dataTransfer.items].some((one) => one.type.startsWith('image/'))) event.preventDefault() }}
+          onDrop={(event) => { const file = pictureIn(event.dataTransfer.files); if (file) { event.preventDefault(); event.stopPropagation(); void takePicture(file, false) } }}>
           <Plus aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
           <PlainField
             data-log-field
@@ -1702,7 +1740,27 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
             placeholder={someday(item) ? 'A step: what you did toward it, what you found out' : 'A log: what you did, where it stands, what you think'}
             className="min-w-0 flex-1 text-control"
           />
-          {words.trim() && <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Kbd>↵</Kbd></span>}
+          {picture && (
+            <span data-log-picture className="flex shrink-0 items-center gap-1">
+              <img src={picture} alt="" className="h-7 w-10 rounded-[4px] border object-cover" />
+              <Tip label="Leave it out">
+                <button type="button" aria-label="Leave it out" onClick={() => (setPicture(null), chime('away'), logField.current?.focus())}
+                  className="flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <X className="size-3" />
+                </button>
+              </Tip>
+            </span>
+          )}
+          {!picture && (
+            <Tip label="Add a picture (or paste or drop one)">
+              <button type="button" data-log-add-picture aria-label="Add a picture" onClick={() => (chime('tap'), picker.current?.click())}
+                className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+                <ImagePlus className="size-3.5" />
+              </button>
+            </Tip>
+          )}
+          <input ref={picker} type="file" accept="image/*" hidden onChange={(event) => { const file = pictureIn(event.target.files); event.target.value = ''; if (file) void takePicture(file, false) }} />
+          {(words.trim() || picture) && <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Kbd>↵</Kbd></span>}
         </div>
       )}
     <section data-chrome className="w-full border-t pt-4 text-body">

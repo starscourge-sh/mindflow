@@ -219,6 +219,28 @@ if (goal) {
   await h.locator('[data-log-field] [contenteditable="true"]').press('Enter')
   await wait(1200)
   check('a list in a goal’s log is a log a line', (await v('glosses', goal.id)).length === before + 2)
+  // A picture pasted into the goal's log (a screenshot of a recruiter's email, say) waits small in the box, and Enter
+  // keeps it with the words as one log, drawn in the log list: a task's session log takes pictures, so a goal's does
+  // too (the owner, 20 Dec: "how come logs on tasks support images but goals dont?").
+  await h.locator('[data-log-field] [contenteditable="true"]').click()
+  await h.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 320, height: 200 }); const g = c.getContext('2d')
+    g.fillStyle = '#c96'; g.fillRect(0, 0, 320, 200)
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png'))
+    const data = new DataTransfer(); data.items.add(new File([blob], 'Offer.png', { type: 'image/png' }))
+    document.querySelector('[data-log-field] [contenteditable="true"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await wait(1200)
+  const waiting = await h.locator('[data-log-picture] img').count()
+  await shot('goal-log-picture-waiting')
+  await h.locator('[data-log-field] [contenteditable="true"]').fill('The offer came in')
+  await h.locator('[data-log-field] [contenteditable="true"]').press('Enter')
+  await wait(1500)
+  const kept = ((await v('item', goal.id))?.glosses ?? []).find((one) => one.body === 'The offer came in')
+  await shot('goal-log-picture-kept')
+  const drawn = await h.evaluate(() => [...document.querySelectorAll('[data-line-id] img')].some((one) => one.getBoundingClientRect().width > 20))
+  check('a picture pasted into a goal’s log waits in the box, and is kept with its words as one log, shown in the list',
+    waiting === 1 && kept?.body === 'The offer came in' && JSON.stringify(kept?.doc ?? '').includes('"image"') && drawn, JSON.stringify({ waiting, body: kept?.body, doc: !!kept?.doc, drawn }))
 } else check('a goal to log on', false)
 
 check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))
