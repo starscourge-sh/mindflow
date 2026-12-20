@@ -31,7 +31,7 @@ Items:
 - **Reds from out-q2**: a lit folder shows no line (since 953b689dc); Feed › Liked pill glide; gestures lists card step
   67 px; Undo puts the tree row back off its place. **queued**
 - **Kind › Question in keep-walk**: probe fixed (defeeeab8), not yet run. **queued: run**
-- **The questions update on the owner's book**: runs on the next dev restart; check the question leaves Writing. **owner: restart**
+- **The questions update on the owner's book**: ran; the question left Writing (the owner's screenshot, 20 Dec 09:46). **done**
 - **Floating controls over words** (the ↓ "more below" mark on row words, "New note", the Journal and Feed switches): asked
   "should every list leave an empty strip at the bottom so nothing floating sits on words?"; no answer yet. **ask first**
 - **End key**: moves to the line's end only on lines with a margin note, scrolls elsewhere. **ask first**
@@ -44,6 +44,11 @@ Items:
 - **Pick a sound from the running timer** (the owner, 20 Dec, on the timer card "cleanup 43:51 of 45 min, Pause, +10 min,
   Stop": "would be convenient if i could select sounds from here too"): choose the session's background sound in place,
   without going to Settings. Read first which sounds a focus session already has and where they are chosen. **queued**
+- **Writing says "Nothing here yet" under its own folders** (the owner's screenshot, 20 Dec, after the questions moved
+  out): Writing's top holds "app ideas" (10 notes, 1 folder) and "agentic-work" (12 notes) but no loose notes, and the
+  page draws the big empty card under them with the Inbox's words, "Press ⌘ . in any app to catch a thought. It shows here
+  once it is sent." Writing is not empty when it has folders, and a capture never lands in Writing. The empty card shows
+  only when Writing has no folders and no notes, with Writing's own words. Sweep every page with folders over its list. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
