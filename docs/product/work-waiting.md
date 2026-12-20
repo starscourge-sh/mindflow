@@ -119,6 +119,17 @@ Items:
   the picture's menu says S / M / L. Fix at the cause: one size rule, said the same in both places, and Settings says
   plainly what happens to a tall picture (ask the owner then: full width always, or held to the screen's height and
   Settings says so). **queued**
+- **One tag picker** (the owner, 20 Dec: "why do i feel like tags interface is not consistent with that of notes", screenshot
+  of a task's "#add a tag" list; then "is there a reason things arent shared?"). No reason: each screen grew its own.
+  Found so far: the note's # menu in the editor (note-link.ts, drawn by note-link-menu.tsx), the field under a task's or
+  note's title (property-strip.tsx `data-tag-input`, its own list), the study card form's plain "More tags" box
+  (card-form.tsx), and the tidy pass's "add a tag" (pass.tsx). One picker, one look, one reader of what is typed, used in
+  all four; the others deleted. **queued**
+- **Audit: second copies** (same message). Today alone found four things done twice: drags, name finding, task line
+  reading (Tasks' row vs the quick box), and tag pickers. Read all of src/ for every job done in two or more places
+  (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
+  should stay, sorted by how often a person meets it. Read-only beside the hardcoded audit, in
+  docs/product/second-copies-audit.md; nothing changed without the owner's yes. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
