@@ -164,6 +164,12 @@ Items:
   in its own controls ("New" beside its search and Sort: made in the last two days, newest first), kept in the step so
   Back returns to it. Check every link that opens 'newtasks' (quick box after a task is taken, Home, ⌘K) and send it
   to All with the filter on. Sweep the other tab rows for a tab that is only another tab filtered. **queued**
+- **"How long it takes" for many tasks at once** (the owner, 20 Dec: "id like a short cut to bulk", screenshots: the
+  right-click menu of 7 picked subtasks has When, Priority, done, tag, move, private, Bin, but not "How long it takes",
+  which one task's menu has, with its In one go / Spread over days list). Add it to the many menu, the same list,
+  setting all picked at once, one Undo. At the cause: the many menu is its own copy of the one-task menu, so rows go
+  missing; build both from one list of rows, each marked whether it works on many (part of the second-copies audit).
+  Then check what else the one-task menu has that the many menu lacks (Repeat, project, goal, reminder) and list it. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
