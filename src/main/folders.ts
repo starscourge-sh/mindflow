@@ -178,7 +178,8 @@ export function fileThings(things: Thing[], folder: string | null): Was[] {
       if (thing.type === 'task' && folder) continue
       const table = tableOf(thing.type)
       const row = db.prepare(`select folder_id as folder${table === 'captures' ? ', status' : ''} from ${table} where id = ?`).get(thing.id) as { folder: string | null; status?: string } | undefined
-      if (!row) continue
+      // A question is held in Questions, its own section, never in a folder (questions-apart.ts), as a task in Tasks is not.
+      if (!row || row.status === 'asked') continue
       was.push({ ...thing, folder: row.folder, ...(row.status !== undefined ? { status: row.status } : {}) })
       db.prepare(`update ${table} set folder_id = ? where id = ?`).run(folder, thing.id)
       // Out of the Inbox once it has a place: a folder, or Writing's top (null). Taken out of a folder, it stays kept,

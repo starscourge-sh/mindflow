@@ -64,6 +64,7 @@ import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstD
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
 import { GEM_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
 import { LEARN_DECK, LEARN_EARLIER, LEARN_TAG } from './learn-deck'
@@ -3436,24 +3437,21 @@ export function registerHaligtree(): void {
     }
     db.prepare("insert or replace into settings (key, value) values ('questionOriginNamesOnce', 'true')").run()
   }
-  // A question is a note of the kind 'question' (kept things, 19 Dec): "Make it a question" only changes a note's kind,
-  // and a new one is a note whose first line asks it. Kept in Writing like every note.
+  // A question is a note of the kind 'question', held in Questions, its own section as Tasks is (the owner, 20 Dec):
+  // status 'asked', never in the Inbox or Writing's tree. "Make it a question" takes a note there, as "Make it a task"
+  // takes one to Tasks; a new one is a note whose first line asks it (questions-apart.ts).
   handle('question:new', (title: string, captureId?: string) => {
     if (captureId) {
-      const note = db.prepare('select kind, status, named, title from captures where id = ?').get(captureId) as { kind: string; status: string; named: number; title: string | null } | undefined
-      if (!note || note.status === 'discarded' || note.kind === 'question') return null
-      // Only its kind changes (a kind is a property): it stays where it is, in the Inbox until it is kept. How it was is
-      // kept on it (`question_was`), so taking it back puts it back however long after.
-      db.prepare("update captures set kind = 'question', kind_was = ?, question_was = ?, edited_at = ? where id = ?")
-        .run(note.kind, JSON.stringify({ status: note.status, named: note.named, title: note.title }), now(), captureId)
+      const named = (db.prepare('select named from captures where id = ?').get(captureId) as { named: number } | undefined)?.named
+      if (!askIt(db, captureId, now())) return null
       // Named by what it asks, unless you named it already.
-      if (title?.trim() && !note.named) db.prepare('update captures set title = ?, named = 1 where id = ?').run(cut(title.trim(), 300), captureId)
+      if (title?.trim() && !named) db.prepare('update captures set title = ?, named = 1 where id = ?').run(cut(title.trim(), 300), captureId)
       return write(captureId, { kind: 'capture', id: captureId })
     }
     const asked = cut((title || 'Untitled').trim(), 300)
     const { id } = keptNote({ title: asked, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: asked }] }] } })
     // Named by its first line, as a note is: the question is the first line of its words, changed where it is written.
-    db.prepare("update captures set kind = 'question', named = 0 where id = ?").run(id)
+    db.prepare("update captures set kind = 'question', status = 'asked', named = 0 where id = ?").run(id)
     resolveWaiting(id)
     return write(id)
   })
@@ -3493,14 +3491,11 @@ export function registerHaligtree(): void {
     })
     return write(true)
   })
-  // Taken back: a note made a question is the kind it was; a question made from nothing goes.
+  // Taken back: a note made a question is the note it was, where it was, named as it was; a question made from nothing goes.
   handle('question:drop', (id: string) => {
-    const row = db.prepare("select kind_was, question_was from captures where id = ? and kind = 'question'").get(id) as { kind_was: string | null; question_was: string | null } | undefined
+    const row = db.prepare("select kind_was from captures where id = ? and kind = 'question'").get(id) as { kind_was: string | null } | undefined
     if (!row) return write(false)
-    // A note made a question is the note it was: its kind, the Inbox if it came from there, and no name it was not given.
-    const was = row.question_was ? JSON.parse(row.question_was) as { status: string; named: number; title: string | null } : null
-    if (row.kind_was) db.prepare('update captures set kind = ?, kind_was = null, question_was = null, status = coalesce(?, status), named = coalesce(?, named), title = case when ? then ? else title end where id = ?')
-      .run(row.kind_was, was?.status ?? null, was?.named ?? null, was ? 1 : 0, was?.title ?? null, id)
+    if (row.kind_was) unaskIt(db, id, { name: true })
     else db.prepare('delete from captures where id = ?').run(id)
     return write(true)
   })
@@ -3605,6 +3600,33 @@ export function registerHaligtree(): void {
     if (!db.prepare("select 1 from captures where id = ? and kind = 'question'").get(id)) return write(false)
     db.prepare('update captures set closed_at = ?, closed_how = ? where id = ?').run(again && at ? at : now(), how, id)
     if (how === 'answered' && !again) db.prepare('update captures set answer = ? where id = ?').run(String(answer ?? '').replace(/\s+/g, ' ').trim() || null, id)
+    return write(true)
+  })
+  // Answered, the answer kept as a note too: a note in Writing whose words are the line, linked from the question as its
+  // clues are, so the question's page lists it with them. Gives back what the Undo takes away (the note and its link).
+  handle('question:answer:note', (id: string, answer: string) => {
+    const line = String(answer ?? '').replace(/\s+/g, ' ').trim()
+    const words = questionWords(id)
+    if (!line || !words) return write(null)
+    let made: { note: string; clue: string } | null = null
+    atomically(() => {
+      db.prepare('update captures set closed_at = ?, closed_how = ?, answer = ? where id = ?').run(now(), 'answered', line, id)
+      const { id: note, number } = keptNote({ title: line, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: line }] }] } })
+      // Named by its first line, as a note is.
+      db.prepare('update captures set named = 0 where id = ?').run(note)
+      const blocks: Block[] = [{ type: 'paragraph', content: [{ type: 'noteLink', attrs: { id: note, label: cut(line, 300), key: `${NOTE_KEY}-${number}` } }] }]
+      putQuestionWords(id, { ...words, content: [...(words.content ?? []), ...blocks] })
+      made = { note, clue: JSON.stringify({ q: id, blocks: JSON.stringify(blocks) }) }
+    })
+    return write(made)
+  })
+  // Its Undo: the question open again, the link out of its words, the note gone.
+  handle('question:answer:note:undo', (id: string, made: { note: string; clue: string }) => {
+    atomically(() => {
+      cutClue(made.clue)
+      db.prepare('delete from captures where id = ?').run(made.note)
+      db.prepare("update captures set closed_at = null, closed_how = null where id = ? and kind = 'question'").run(id)
+    })
     return write(true)
   })
   // Held again: open once more. Its answer's line is kept, unseen while it is open, for an undo to put back.

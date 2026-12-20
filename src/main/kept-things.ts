@@ -423,8 +423,9 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         merged++
       } else {
         const kind = isQuestion ? 'question' : passage ? 'passage' : gem.kind
-        const status = binned ? 'discarded' : gem.unsorted ? 'open' : 'filed'
-        const folder = passage ? passagePlace() : writingFolder(gem)
+        // A question is held in Questions, its own section, never in the Inbox or a folder (questions-apart.ts).
+        const status = binned ? 'discarded' : isQuestion ? 'asked' : gem.unsorted ? 'open' : 'filed'
+        const folder = isQuestion ? null : passage ? passagePlace() : writingFolder(gem)
         // A source note's "promoted" (it left the Inbox for this gem) is "kept in Writing" now.
         if (source && source.status === 'promoted') db.prepare("update captures set status = 'filed', exited_at = ? where id = ?").run(source.exited_at, source.id)
         const title = String(gem.title ?? '').trim()

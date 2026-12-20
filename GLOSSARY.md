@@ -151,8 +151,13 @@ _Avoid_: article, essay, post, document (in the UI)
 
 **Question**:
 Something you are still working out and are not ready to answer; you hold it open and add clues as they turn up.
-“Answered” settles it with one line of what you concluded, its Answer, kept on the question above its clues (never a page of its own).
-Code: tier `question`; its Answer is `answer`, settled by `closed_at` and `closed_how`.
+Questions are their own section, as Tasks are (the owner, 20 Dec): a question is held in Questions, never in the Inbox
+or Writing's tree. “Kind” › “Question” (or “Make it a question”) takes a note there, said “Now a question”, with Undo; a
+note made a question and turned back goes where it was. Clue notes stay in Writing.
+“Answered” settles it with one line of what you concluded, its Answer, kept on the question above its clues. “Keep the
+answer as a note” keeps that line as a note in Writing too, listed with the question's clues.
+Code: a note of `kind` `question` with status `asked` (`src/main/questions-apart.ts`); how it stood before is
+`question_was`. Its Answer is `answer`, settled by `closed_at` and `closed_how`.
 _Avoid_: open question, problem, inquiry
 
 **Clue**:

@@ -496,6 +496,9 @@ export const haligtree = {
   /** Answered, with its one line (`answer`, '' for none), or let go; `reopenQuestion` holds it again. */
   closeQuestion: (id: string, how: 'answered' | 'let go', again = false, at?: string | null, answer?: string) => call<boolean>('question:close', id, how, again, at, answer),
   reopenQuestion: (id: string) => call('question:reopen', id),
+  /** Answered, the line kept as a note in Writing too, linked from the question; `unanswerNote` takes both back. */
+  answerAsNote: (id: string, answer: string) => call<{ note: string; clue: string } | null>('question:answer:note', id, answer),
+  unanswerNote: (id: string, made: { note: string; clue: string }) => call<boolean>('question:answer:note:undo', id, made),
   /** A goal: its name, the day it is for, the day it was set (today if not said) and why it matters. `dropGoal` takes it back. */
   /** The tasks that are steps toward a goal, by their first day. */
   /** What a goal's steps came to, newest first: each ticked done, each thought in its Log, each focus session (main's `goal:trail`). */

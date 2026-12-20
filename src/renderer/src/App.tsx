@@ -1129,14 +1129,14 @@ export default function App(): React.JSX.Element {
 
   // A line ending in "?" kept as a question of its own (box-offers.tsx): a note of the kind Question (kept things,
   // 19 Dec), that line asking it and the rest of the note its words under it, pictures and all. A capture open in the
-  // box becomes the question itself, only its kind changed, as “Make it a question” does anywhere. Undoable.
+  // box becomes the question itself, held in Questions, as “Make it a question” does anywhere. Undoable.
   const keepAsQuestion = (line: string): void => {
     if (editing) {
       const id = editing.id
       void haligtree.newQuestion(line, id).then((question) => {
         if (!question) return refuse('That note is already a question, or in the Bin')
         chime('hold')
-        toast('Now a question: it stays where it was, and shows in Questions', () => void haligtree.dropQuestion(question).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question, title: line })
+        toast('Now a question', () => void haligtree.dropQuestion(question).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question, title: line })
       })
       return
     }

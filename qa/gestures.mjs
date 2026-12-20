@@ -913,7 +913,8 @@ try {
     await h.locator('[role=menu] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
     await h.locator('[role=menu] [data-menu-line="Question"]').first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1200)
     const made = await h.evaluate((id) => window.api.captures.get(id), note?.id)
-    check('Inbox: “Kind” › “Question” changes only its kind: still in the Inbox, its words whole', made?.kind === 'question' && made?.status === 'open' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
+    // Questions are their own section, as Tasks are (the owner, 20 Dec): it leaves the Inbox for Questions, its words whole.
+    check('Inbox: “Kind” › “Question” takes it to Questions, its words whole', made?.kind === 'question' && made?.status === 'asked' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
     await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).first().click({ timeout: 4000 }).catch(() => {})
     await h.locator('[data-question-head]').first().waitFor({ timeout: 8000 }).catch(() => {})
     await h.waitForFunction((id) => [...document.querySelectorAll(`[data-open="${id}"] .ProseMirror img`)].some((one) => one.complete && one.naturalWidth > 0), note?.id, { timeout: 8000 }).catch(() => {})

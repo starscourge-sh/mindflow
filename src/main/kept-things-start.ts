@@ -5,6 +5,7 @@ import { markdown } from './haligtree'
 import { readKept } from './kept-words'
 import { versionTriggers } from './version-rule'
 import { keptThingsStart } from './kept-things'
+import { questionsApart } from './questions-apart'
 import { plural } from './dates'
 
 /**
@@ -28,4 +29,18 @@ export function keptThingsAtStart(): void {
   }
   changed()
   console.log(`Kept things: ${plural(touched.size, 'gem and question', 'gems and questions')} are notes now (${told.done.merged} folded into their notes, ${told.done.passages} passages, ${told.done.questions} questions, ${told.done.own ?? 0} notes of their own); the book before is ${told.done.backup}`)
+}
+
+/**
+ * Questions apart, at start (questions-apart.ts): once a book, after kept things, every question kept in Writing or
+ * waiting in the Inbox is held in Questions instead. Not moved, it is logged and the next start tries again.
+ */
+export function questionsApartAtStart(): void {
+  const told = questionsApart(database(), { backupDir: join(backupDir(), 'database') })
+  if ('why' in told) {
+    if (told.why !== 'already moved') console.error('Questions apart: not moved.', told.why)
+    return
+  }
+  changed()
+  if (told.moved) console.log(`Questions apart: ${plural(told.moved, 'question is', 'questions are')} in Questions now, out of Writing and the Inbox; the book before is ${told.backup}`)
 }

@@ -107,7 +107,7 @@ Books and the questions you are holding open.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. | Open a question and add a clue. |  |  | wired |
+| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. Questions are their own section, as Tasks are: “Kind” › “Question” takes a note out of the Inbox or Writing to Questions, and “Answered” can keep the answer as a note in Writing, listed with the clues. | Open a question and add a clue. |  |  | wired |
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
 | Your books `books` | Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them. | Open Books and right-click a cover. | G ; |  | wired |

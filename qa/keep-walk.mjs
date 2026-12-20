@@ -890,28 +890,46 @@ try {
     check('Esc on a list stays on Questions', (await page()) === 'questions')
   })
 
-  // ---------- 10a. A question clicked in Writing ----------
-  // An everyday user scans Writing's Edited and clicks a question: it opens there, in Writing (nothing moves between
-  // tabs), drawn as a question's page with its clues, never sent off to Questions (the owner's continuity rule, 19 Dec).
-  await chapter('A question clicked in Writing', async () => {
-    const asked = (await v('questions')).find((one) => !one.closedAt && !one.archivedAt && one.clues > 0)
-    check('the book has an open question with clues', !!asked)
-    if (!asked) return
+  // ---------- 10a. An Inbox note made a question, answered as a note ----------
+  // Questions are their own section, as Tasks are (the owner, 20 Dec: "treat questions like tasks in that they are not
+  // notes"). An everyday user right-clicks an Inbox note, “Kind” › “Question”: it goes to Questions, out of the Inbox,
+  // and never shows in Writing. Answered there with “Keep the answer as a note”, the answer is a note in Writing that
+  // the question lists with its clues; the notice's Undo takes the note and the answer back.
+  await chapter('An Inbox note made a question', async () => {
+    await side('Inbox')
+    const id = await h.evaluate(() => window.api.captures.list().then((all) => {
+      const notes = new Set(all.filter((one) => one.status === 'open' && !one.archivedAt && one.kind === 'note').map((one) => one.id))
+      return [...document.querySelectorAll('[data-page="inbox"] [data-row][data-id]')].filter((one) => one.getClientRects().length).map((one) => one.getAttribute('data-id')).find((one) => notes.has(one)) ?? null
+    }))
+    check('the Inbox shows a note to make a question of', !!id, await said())
+    if (!id) return
+    await h.locator(`[data-page="inbox"] [data-row][data-id="${id}"]`).first().click({ button: 'right' }); await wait(500)
+    await h.locator('[role="menu"] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await wait(500)
+    await h.locator('[role="menu"] [data-menu-line="Question"]').first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
+    const made = await h.evaluate((one) => window.api.captures.get(one), id)
+    check('“Kind” › “Question” takes it to Questions, out of the Inbox', made?.kind === 'question' && made?.status === 'asked' && !(await rows('[data-page="inbox"]')).includes(id), JSON.stringify({ kind: made?.kind, status: made?.status }))
+    check('…said as a task made is: “Now a question”', /Now a question/.test(await h.locator('[role="status"]').first().innerText().catch(() => '')), await said())
     await side('Writing')
-    await h.locator('[data-folder-kinds] [data-chip]', { hasText: /^Edited/ }).first().click({ timeout: 3000 }).catch(() => {}); await wait(800)
-    const row = h.locator(`[data-page="articles"] [data-recent] [data-id="${asked.id}"]`).first()
-    for (let i = 0; i < 40 && !(await row.count()); i++) {
-      await h.evaluate(() => {
-        let box = document.querySelector('[data-recent] [data-row]')?.parentElement
-        while (box && !(box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement
-        if (box) box.scrollTop += box.clientHeight * 0.8
-      })
-      await wait(80)
-    }
-    await row.click({ timeout: 5000 }); await wait(1500)
-    check('a question clicked in Writing\'s Edited stays in Writing', ['articles', 'folders'].includes(await page()), await said())
-    check('…and shows its page there, its clues under it', await h.locator(`[data-open="${asked.id}"] [data-question-clues]`).first().isVisible().catch(() => false), await said())
-    reached.add('writing:question')
+    check('the question is not in Writing', !(await c.writing()).some((one) => one.id === id) && !(await rows('[data-page="articles"]')).includes(id), await said())
+    await keys('g', 'h')
+    const on = `[data-page="questions"] [data-open="${id}"]`
+    await h.locator(`[data-page="questions"] [data-id="${id}"]`).first().click({ timeout: 5000 }).catch(() => {}); await wait(1200)
+    check('Questions lists it, and it opens there', (await page()) === 'questions' && await h.locator(`${on} [data-question-head]`).first().isVisible().catch(() => false), await said())
+    // “Answered”, the line typed, then “Keep the answer as a note” in place of Enter.
+    await h.locator(`${on} [data-question-answered]`).first().click(); await wait(600)
+    await h.locator('[data-ask] [data-ask-field]').first().waitFor({ timeout: 3000 }).catch(() => {})
+    await h.keyboard.type('Gravity is a game to them.', { delay: 15 })
+    await h.locator('[data-ask] [data-ask-also]').first().click({ timeout: 3000 }).catch(() => {}); await wait(1500)
+    const kept = (await c.writing()).find((one) => /Gravity is a game to them/.test(String(one.title ?? '')))
+    const asked = await v('item', id)
+    check('“Keep the answer as a note”: the question is answered, and the answer is a note in Writing', !!kept && !!asked?.closedAt && /Gravity is a game/.test(asked?.answer ?? ''), JSON.stringify({ kept: kept?.id, closedAt: asked?.closedAt, answer: asked?.answer }))
+    const clues = (await h.locator(`${on} [data-question-clues]`).first().innerText().catch(() => '')).replace(/\s+/g, ' ')
+    check('…and the question\'s page lists the note with its clues', /Gravity is a game to them/.test(clues), clues.slice(0, 300) || await said())
+    // A first-timer who meant only “Answered”: the notice's Undo takes the note and the answer back.
+    await h.locator('[role="status"]').getByRole('button', { name: /^Undo/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
+    const after = await v('item', id)
+    check('Undo: the note is gone from Writing and the question is open again', !(await c.writing()).some((one) => one.id === kept?.id) && !after?.closedAt, JSON.stringify({ closedAt: after?.closedAt }))
+    reached.add('question:answer-note')
   })
 
   // ---------- 10b. A question held, a clue, then “Answered” ----------

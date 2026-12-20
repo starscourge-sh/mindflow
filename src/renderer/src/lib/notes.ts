@@ -318,13 +318,21 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
   // A note picked to be a task is made one, as "Make it a task" makes it, with its notice and Undo: a task is kept in
   // Tasks, never left in the Inbox as a note of the task kind (the owner, 19 Dec: "not even sure why i tasks in inbox").
   if (kind === 'todo' && table === 'captures') return void (await makeTask({ capture: id }))
+  // A note picked to be a question goes to Questions, as one made a task goes to Tasks, with the same notice and Undo:
+  // a question is held in its own section, never in the Inbox or Writing's tree (the owner, 20 Dec).
+  if (kind === 'question' && table === 'captures') return askQuestion(id)
   const was = await call<{ kind: string; fields: string | null; body?: string | null } | null>('notes:kind', table, id, kind)
   if (!was) return refuse('That note no longer exists, so its kind was not changed')
   chime('retag')
-  const undo = (): void => void call('notes:kind:undo', table, id, was)
-  // Made a question, it is listed in Questions too, where it was not: said once, with the way there.
-  if (kind === 'question') return toast('Now a question: it is in Questions too, and stays where it was', undo, 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', id) })
-  quietly(undo)
+  quietly((): void => void call('notes:kind:undo', table, id, was))
+}
+
+/** A note made a question, said as a note made a task is: “Now a question”, with Open and Undo. */
+async function askQuestion(id: string): Promise<void> {
+  const question = await haligtree.newQuestion('', id)
+  if (!question) return refuse('That note is already a question, or in the Bin')
+  chime('hold')
+  toast('Now a question', () => void haligtree.dropQuestion(question).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question })
 }
 
 /**
@@ -335,8 +343,8 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
 export const kindLines = (table: NoteTable, id: string, kind: string): { label: string; hint: string; run: () => void }[] =>
   ([['note', 'Your own words'], ['todo', 'A task linked to it; from the Inbox it becomes the task'], ['quote', 'Someone’s words, kept exact'], ['word', 'Its first line the term, its meaning in Properties'],
     ['link', 'Kept as a card, its address in Properties'],
-    // A question is a note too (kept things, 19 Dec): only its kind changes, and it stays where it is.
-    ...(table === 'captures' ? [['question', 'Its first line asks; the notes it links to are its clues']] as const : [])] as const)
+    // A question goes to Questions, its own section, as a task goes to Tasks (the owner, 20 Dec).
+    ...(table === 'captures' ? [['question', 'Held in Questions; its first line asks, the notes it links to are its clues']] as const : [])] as const)
     .filter(([one]) => one !== kind).map(([one, hint]) => ({ label: `Make it a ${kindOf(one).label.toLowerCase()}`, hint, run: () => void changeKind(table, id, kind, one) }))
 
 /**

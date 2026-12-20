@@ -35,7 +35,6 @@ import { NoteFoot } from './note-foot'
 import { Aliases, LocalGraph, NoteHeader, WritingSpent } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
-import { askFolder } from '@/lib/folders'
 import { moveToBookItem } from '@/lib/books'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
@@ -347,16 +346,23 @@ export const questionEntry = (item: KeptNote, inView = false, menu?: MenuItem[],
 const QUICK_TIP = 'Shows this question in quick capture, so you can add a clue the moment one comes to you.'
 
 /**
- * “Answered” asks for one line first, what you concluded, kept on the question above its clues; no page is made (the
- * owner, 17 Dec: "since when are answers notes and since when do we store answers in general?"). Enter keeps it, an
- * empty line too (answered, with none); Esc leaves the question open.
+ * “Answered” asks for one line first, what you concluded, kept on the question above its clues (the owner, 17 Dec:
+ * "since when are answers notes"). Enter keeps it, an empty line too (answered, with none); Esc leaves the question
+ * open. “Keep the answer as a note” keeps the line as a note in Writing as well, listed with the question's clues.
  */
 const ANSWER_ASK = 'What did you conclude? One line, kept on the question above its clues.'
 const ANSWER_EG = 'e.g. Sleep, more than any method'
 
 /** A question's three endings, each with its sound, its notice and its Undo: its page's buttons and its menus share them. */
 const questionEndings = (item: KeptNote): { gotIt: () => void; letGo: () => void; holdAgain: () => void } => {
-  const gotIt = (): void => void ask(ANSWER_ASK, ANSWER_EG, { action: 'Answered', skip: 'Without a line' }).then((line) => {
+  // The line kept as a note in Writing too, linked from the question: its Undo takes the note and the answer back.
+  const asNote = (line: string): void => void haligtree.answerAsNote(item.id, line).then((made) => {
+    if (!made) return refuse('That question no longer exists, so nothing was kept')
+    chime('answered')
+    toast('Answered: your answer is a note in Writing, listed with its clues', () => void haligtree.unanswerNote(item.id, made).then(() => chime('undo')), 'success',
+      { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', made.note) }, { type: 'capture', id: made.note })
+  })
+  const gotIt = (): void => void ask(ANSWER_ASK, ANSWER_EG, { action: 'Answered', skip: 'Without a line', also: { label: 'Keep the answer as a note', run: (line) => asNote(line) } }).then((line) => {
     if (line === null) return
     void haligtree.closeQuestion(item.id, 'answered', false, null, line).then((done) => {
       if (!done) return
@@ -414,8 +420,7 @@ export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, {
     { island: ISLANDS.make, rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
     { island: ISLANDS.where, rows: [
       ...whereLines(n, {
-        // A question is a note (kept things, 19 Dec): kept in a folder as every note is.
-        folder: () => askFolder(ids.map((id) => ({ type: 'capture' as const, id }))),
+        // No folder: a question is held in Questions, its own section, never in Writing's tree (the owner, 20 Dec).
         archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) }
       }),
       ...splitAtRule(keep)[0]

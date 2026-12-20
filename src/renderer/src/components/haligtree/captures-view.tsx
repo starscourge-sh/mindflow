@@ -1632,7 +1632,7 @@ async function bulkUndoable(ids: string[], change: { tag?: string; capturedAt?: 
   })))
 }
 
-/** A question opened in Writing: its own page (questions-view.tsx QuestionDetail), read as Questions reads it. */
+/** A question opened in Everything: its own page (questions-view.tsx QuestionDetail), read as Questions reads it. */
 function QuestionHere({ id, title, onOpen, top }: { id: string; title: string; onOpen?: (type: string, id: string) => void; top?: React.ReactNode }): React.JSX.Element {
   const item = useLive(() => haligtree.item(id), null as KeptWhole | null, [id], ['capture', 'item'], `question-here:${id}`)
   return item && isNote(item) ? <QuestionDetail key={id} item={item} onOpen={onOpen} top={top} /> : <NoteComing id={id} title={title} />

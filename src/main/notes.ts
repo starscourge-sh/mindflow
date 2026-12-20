@@ -19,6 +19,7 @@ import { centredOn, glide, stillNow } from './glide'
 const RISE = 14
 import { cut } from './clip'
 import { termCard } from './kept-things'
+import { askIt, unaskIt } from './questions-apart'
 import { keepLinkFacts } from './link-facts'
 import { NOTE_KEY } from './name'
 import { fileLink } from './pdf-highlights'
@@ -276,12 +277,20 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     }
     return fields
   })
+  // A note made a question goes to Questions, and a question made another kind comes back where it stood
+  // (questions-apart.ts): a question is held in its own section, as a task is, never in the Inbox or Writing's tree.
+  const setKind = (name: string, id: string, from: string, kind: string): void => {
+    const notes = table(name) === 'captures'
+    if (notes && kind === 'question' && from !== 'question' && askIt(db, id, new Date().toISOString())) return
+    if (notes && from === 'question' && kind !== 'question' && unaskIt(db, id, { kind })) return
+    db.prepare(`update ${table(name)} set kind = ? where id = ?`).run(kind, id)
+  }
   // A new kind loses nothing: every property stays the note's own and shows
   // (a field of the old kind is a plain property now). What was there is handed back whole for the undo.
   handle('notes:kind', (name: string, id: string, kind: string) => {
     const row = db.prepare(`select kind, fields, body from ${table(name)} where id = ?`).get(id) as { kind: string; fields: string | null; body: string | null } | undefined
     if (!row) return null
-    db.prepare(`update ${table(name)} set kind = ? where id = ?`).run(kind, id)
+    setKind(name, id, row.kind, kind)
     // Made a link: its address goes out of its words into its properties (link-facts.ts); Undo puts its words back too.
     const moved = kind === 'link' && table(name) === 'captures' ? keepLinkFacts(db, id) : undefined
     changed()
@@ -338,7 +347,9 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     return true
   })
   handle('notes:kind:undo', (name: string, id: string, was: { kind: string; fields: string | null; body?: string | null }) => {
-    db.prepare(`update ${table(name)} set kind = ?, fields = ? where id = ?`).run(was.kind, was.fields, id)
+    const now = db.prepare(`select kind from ${table(name)} where id = ?`).get(id) as { kind: string } | undefined
+    if (now) setKind(name, id, now.kind, was.kind)
+    db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(was.fields, id)
     if (was.body !== undefined) db.prepare(`update ${table(name)} set body = ? where id = ?`).run(was.body, id)
     changed()
     return true

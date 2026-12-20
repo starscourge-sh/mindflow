@@ -1473,6 +1473,8 @@ export type AskOptions = {
   skip?: string
   /** One more way out ("Not a quote"): it runs, and the question resolves to null. */
   instead?: { label: string; run: () => void }
+  /** One more way on with the words written ("Keep the answer as a note"): it runs with them, and the question resolves to null. */
+  also?: { label: string; run: (words: string) => void }
   /** The primary button, naming what it does: "Make deck", "Tag 3", "Rename". */
   action: string
   /** What opened it, when the caller knows better than the last press (a row, a button). */
@@ -1658,6 +1660,7 @@ function Asker(): React.JSX.Element | null {
       <AskFoot go={asked.action} ready={!!words.trim() || !!asked.skip} onGo={go} onCancel={() => done(null)}>
         {asked.skip && <Button type="button" variant="ghost" size="sm" data-ask-skip className="-ml-1 cursor-pointer text-muted-foreground" onClick={() => done('')}>{asked.skip}</Button>}
         {asked.instead && <Button type="button" variant="ghost" size="sm" data-ask-instead className="cursor-pointer text-muted-foreground" onClick={() => { const run = asked.instead!.run; done(null); run() }}>{asked.instead.label}</Button>}
+        {asked.also && <Button type="button" variant="ghost" size="sm" data-ask-also disabled={!words.trim()} className="cursor-pointer text-muted-foreground" onClick={() => { const run = asked.also!.run; const said = words.trim(); done(null); run(said) }}>{asked.also.label}</Button>}
       </AskFoot>
     </AskSheet>
   )

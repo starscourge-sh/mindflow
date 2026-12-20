@@ -78,8 +78,8 @@ export function bookHome(db: DatabaseSync) {
     // Unseen means old too: marked over three weeks ago and not opened for as long, so nothing new reads "not seen in a while".
     const unseen = blackout ? [] : (db.prepare(`select id from captures where ${GEM_NOTE} and kind != 'question' and archived_at is null and superseded_by is null and private = 0 and remembered_at < ? and coalesce(${VISITED}, '') < ? and id not in (select id from note_opens where at >= ?) order by coalesce(${VISITED}, '') limit 8`).all(ago(21), ago(21), ago(21)) as { id: string }[])
       .flatMap(({ id }) => { const row = byId.get(id); return row && !due.some((one) => one.id === id) ? [strip(row)] : [] })
-    // The newest note kept in Writing: a page, never a passage or a question, which live there too.
-    const article = all.filter((row) => row.filed && row.kind !== 'passage' && row.kind !== 'question' && offered(row)).sort((a, b) => b.made.localeCompare(a.made))[0]
+    // The newest note kept in Writing: a page, never a passage, which lives there too (a question is in Questions).
+    const article = all.filter((row) => row.filed && row.kind !== 'passage' && offered(row)).sort((a, b) => b.made.localeCompare(a.made))[0]
 
     // Questions still held, the last written to first, each with its newest clue: the last note its words link to.
     const questions = (db.prepare(`select id from captures where ${QUESTION_NOTE} and closed_at is null and archived_at is null and superseded_by is null order by coalesce(edited_at, captured_at) desc limit 12`).all() as { id: string }[])

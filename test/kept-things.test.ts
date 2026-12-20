@@ -201,10 +201,10 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.deepEqual([note('g-binned').status, note('g-binned').exited_at, !!note('g-binned').remembered_at], ['discarded', '2026-11-20T00:00:00.000Z', true])
     assert.equal(n(db, 'select count(*) as n from captures where remembered_at is not null'), 7, 'seven gems, seven marked notes')
 
-    // The question: a note, answered, its clues links to the notes themselves, the typed clue its own lines.
+    // The question: a note held in Questions, answered, its clues links to the notes themselves, the typed clue its own lines.
     const question = note('q1')
-    assert.deepEqual([question.kind, question.status, question.remembered_at, question.closed_how, question.answer, question.origin_id],
-      ['question', 'filed', null, 'answered', 'Petrichor', 'c-asked'])
+    assert.deepEqual([question.kind, question.status, question.folder_id, question.remembered_at, question.closed_how, question.answer, question.origin_id],
+      ['question', 'asked', null, null, 'answered', 'Petrichor', 'c-asked'])
     assert.equal(plainOf(question.body as string).split('\n')[0], 'Why does rain smell?')
     assert.deepEqual([...mentionsIn(question.body as string).keys()], ['c-asked', 'c-clue'])
     assert.match(plainOf(question.body as string), /Ask a chemist\nabout geosmin/)

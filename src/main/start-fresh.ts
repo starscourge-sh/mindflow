@@ -116,10 +116,12 @@ export type Plan = { away: Line[]; gone: Line[]; stay: number; backup: string; d
 const line = (key: string, n: number, one: string, many: string, after: string): Line => ({ key, n, words: `${n === 1 ? one : many} ${after}` })
 
 /**
- * A note kept in Writing (its top or a folder), or marked to remember wherever it is, and not yet put away: what
- * Start fresh archives; the rest of the Inbox stays.
+ * A note kept in Writing (its top or a folder), a question held in Questions, or a note marked to remember wherever it
+ * is, and not yet put away: what Start fresh archives; the rest of the Inbox stays.
  */
-const KEPT = "status != 'discarded' and archived_at is null and (status = 'filed' or folder_id is not null or remembered_at is not null)"
+const KEPT = "status != 'discarded' and archived_at is null and (status in ('filed', 'asked') or folder_id is not null or remembered_at is not null)"
+/** Of those, a question (held in Questions, never in Writing) is counted on its own line. */
+const ASKED = "status = 'asked'"
 /** Of those, a gem (a note marked to remember, a question among them) is counted on its own line. */
 const GEM = 'remembered_at is not null'
 
@@ -133,7 +135,8 @@ export function freshPlan(): Plan {
   const away = [
     line('folders', count(db, "select count(*) as n from note_groups where list = 'folders' and archived_at is null"), 'folder', 'folders', 'archived where they are, with what they hold'),
     // Every note kept in Writing: those at its top here, those in a folder on their own line below.
-    line('pages', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and folder_id is null`), 'page', 'pages', 'archived'),
+    line('pages', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and not ${ASKED} and folder_id is null`), 'page', 'pages', 'archived'),
+    line('questions', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and ${ASKED}`), 'question', 'questions', 'archived'),
     line('gems', count(db, `select count(*) as n from captures where ${KEPT} and ${GEM}`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and folder_id is not null`), 'note filed in a folder', 'notes filed in folders', 'archived'),

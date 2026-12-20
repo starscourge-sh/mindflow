@@ -516,8 +516,7 @@ function useNewest<T extends Record<string, (...args: never[]) => unknown>>(now:
 
 /** What a pane's page asks of the window: each is the window's newest (useNewest), so a page kept as drawn is never behind. */
 type PageDoes = {
-  /** `inWriting`: clicked in Writing's own lists, where it opens in place whatever its kind. */
-  open: (type: string, id: string, key?: string, folder?: string, inWriting?: boolean) => void
+  open: (type: string, id: string, key?: string, folder?: string) => void
   toScale: (scale: Scale, key?: string) => void
   setView: (asked: View, key?: string) => void
   setTrail: (key: string, change: (trail: Trail) => Trail, tab?: string) => void
@@ -635,7 +634,7 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         <CalendarView focus={view.focus} onOpen={go} />
       ) : view.id === 'articles' || view.id === 'folders' ? (
         // Writing: its top level (folders, then the pages and gems in none, and Recent) or one folder's page, one place.
-        <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder, true)}
+        <FoldersView focus={view.id === 'folders' ? view.folder : undefined} note={view.focus} tab={view.tab} onTab={(tab) => does.setView({ id: view.id, folder: view.folder, tab }, key)} onOpen={(type, id, folder) => does.open(type, id, key, folder)}
           onPlace={(id) => does.setView(id ? { id: 'folders', folder: id } : { id: 'articles' }, key)} sideTree={sideTree} />
       ) : view.id === 'nuggets' || view.id === 'questions' ? (
         // Gems, or Questions: the same list, of its own kind.
@@ -1664,7 +1663,6 @@ export function Home(): React.JSX.Element {
   const keptNotes = useMemo(() => captures.filter((one) => one.status === 'filed' && !one.archivedAt), [captures])
   const captureHomes = useCaptureFolderOf()
   const questions = useLive(() => haligtree.questions(), [] as KeptNote[], ['questions'], ['item'], KEPT_NOTES)
-  // A folder in the sidebar counts what its list shows: notes not archived, and in Writing the open questions too.
   // A folder counts what its page lists: pages (or gems) on show, never a question, which lives in Questions.
   const shownIn = (_list: string, notes: { id: string; archivedAt: string | null }[]): Set<string> => new Set(notes.filter((one) => !one.archivedAt).map((one) => one.id))
   const goals = useLive(() => haligtree.items('goal'), [] as Item[], [], ['item'])
@@ -2094,16 +2092,15 @@ export function Home(): React.JSX.Element {
   }, [view.focus])
   // Where a thing opens: by a click, ⌘K, a link, or carried to a pane of its own (carriedStep), the same place: a note
   // carried from under its folder in the sidebar opened in Everything, read as come by the Inbox (the owner, 14 Dec).
-  const whereOpens = (type: string, id: string, folder?: string, inWriting = false): View => {
+  const whereOpens = (type: string, id: string, folder?: string): View => {
     if (folder) return { id: 'folders', folder, focus: id, tab: tabOfKind(type) }
     // A note kept in Writing, opened from anywhere else (⌘K, a link), opens in Writing where it lives: its folder's
     // page, or the top. A gem the same: Gems' own page kept a second list of the folder's notes beside the note, beside
     // the sidebar's tree (the owner, 12 Dec, a gem in reading-list).
     const kept = type === 'capture' ? keptCaptures[id] : undefined
     if (kept) return { id: 'folders', folder: kept, focus: id, tab: tabOfKind(type) }
-    // A question arriving from outside Writing (⌘K, a link, Home) opens on Questions. Clicked in Writing's own lists it
-    // opens there, in place (nothing moves between tabs), its page drawn as a question's wherever it opens.
-    if (type === 'capture' && !inWriting && (questions.some((one) => one.id === id) || (known.get(id)?.capture ?? peekRead<{ kind?: string }>('capture', id))?.kind === 'question')) return { id: 'questions', focus: id }
+    // A question opens on Questions, its own section (the owner, 20 Dec), from wherever it is reached.
+    if (type === 'capture' && (questions.some((one) => one.id === id) || (known.get(id)?.capture ?? peekRead<{ kind?: string }>('capture', id))?.kind === 'question')) return { id: 'questions', focus: id }
     // Its standing read from the note itself as well as the lists: a note made a moment ago (Writing's "New note", a page
     // sent from another window) is read before it opens, while the lists, and the lists this was made with when it was
     // sent from another window, have not heard of it yet; it opened in the Inbox's list then, not in Writing.
@@ -2115,7 +2112,7 @@ export function Home(): React.JSX.Element {
     const list = !task || task.status !== 'open' ? null : onToday(task) ? 'today' : task.recurrence ? 'routines' : bucket(task) && !task.deadline ? 'later' : null
     return list ? { id: list, focus: id } : stepOf(type, id)
   }
-  const open = (type: string, id: string, key = frontRef.current, folder?: string, inWriting = false): void => {
+  const open = (type: string, id: string, key = frontRef.current, folder?: string): void => {
     // A PDF's or a page's highlight found in ⌘K (item 114): its book in the reader, at its page, the mark shown.
     if (type === 'highlight') return void call<string | null>('feed:highlight', id).then((href) => href && followPdfLink(href))
     // Reached by a link followed in a note: a step of "How I got here" (came-by.tsx).
@@ -2131,7 +2128,7 @@ export function Home(): React.JSX.Element {
     // A task opens in the list that holds it (Today, Routines, Later), so its row is there beside it; Upcoming when it is not known yet.
     // Opened from under its folder in the sidebar: in that folder's page, so ↓↑ step through what it holds, as a press
     // on its row there does (a gem went to Gems and stepped through all 122).
-    const step = (): View => whereOpens(type, id, folder, inWriting)
+    const step = (): View => whereOpens(type, id, folder)
     const go = (): void => placed(link ? { ...step(), link: true } : step(), how, key)
     // A note's page turns on the click, not once it has loaded (the page then
     // turns no second time), and waits the moment it takes to read its words
