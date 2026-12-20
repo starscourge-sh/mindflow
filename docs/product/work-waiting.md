@@ -278,6 +278,12 @@ Items:
   screenshots: a task open beside Tasks shows "1 / 9 ↓ ↑ … ×" over it; a goal open beside Goals shows "2 / 2 ↓ ↑ …"
   and no ×). One header for every page opened beside its list: the same steps, "…" and ×, from one shared part, so
   Goals, Tasks, notes, people and the rest cannot differ. **queued**
+- **Goals shows two rows of tabs** (the owner, 20 Dec, screenshot without words: Goals open as Tasks' "Goals" tab shows
+  Goals' own row, "Goals 3, Someday 4, On ice 5, Ended 2, Find…", and under it Tasks' row, "Upcoming, Later, Routines,
+  All, New, Projects, Goals", scrolled so "Upcoming" is cut to "oming"). One tab bar per page (the continuity rule):
+  Goals inside Tasks keeps Tasks' one row and its own views become chips or a filter in it, never a second bar; and a
+  scrolled tab row never cuts a tab's word. Also in the shot: each goal card's progress line is a near-empty hairline
+  with a small sparkle at its start, which reads as broken at 0%. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
