@@ -274,6 +274,10 @@ Items:
   Someday 4, On ice 5, Ended 2", then a grey pill sliced by the edge before "…"). A row of tabs that doesn't fit never
   slices one: the ones that don't fit move into the "…" menu, or the row scrolls with a fade. Check every page's tab
   row at its narrowest. **queued**
+- **A goal open beside Goals has no close ×** (the owner, 20 Dec: "does not have an x for close like" a task, two
+  screenshots: a task open beside Tasks shows "1 / 9 ↓ ↑ … ×" over it; a goal open beside Goals shows "2 / 2 ↓ ↑ …"
+  and no ×). One header for every page opened beside its list: the same steps, "…" and ×, from one shared part, so
+  Goals, Tasks, notes, people and the rest cannot differ. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
