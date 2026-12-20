@@ -288,7 +288,10 @@ Items:
   'new goal' to here … at the bottom", screenshots: a goal open beside the Goals list, the floating pill at the window's
   bottom right says "New note", and the list's foot under the tip is empty). With a goal open beside the list, the
   make-new button sits at the foot of the list column and says "New goal"; the window's corner pill never offers a note
-  on a page of goals. Check the same for every list shown beside an open page (Tasks, People, Projects). **queued**
+  on a page of goals. Check the same for every list shown beside an open page (Tasks, People, Projects).
+  It must not collide with the list's "more below" arrow (the owner: "must not colide with this though. we've solved
+  that issue before", screenshot: the round ↓ under the Goals tip). Use the way already solved, MoreBelow's own room
+  for a button at the foot (ui.tsx, its `overSwitch` and `foot`), not a new offset. **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
