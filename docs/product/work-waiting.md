@@ -188,6 +188,12 @@ Items:
   depth, type set with care, one quiet accent, motion that arrives (realism, never more decoration). Draw it while
   looking at those two and the Studio's ui references, put old and new side by side in a picture, and sweep the other
   small windows (focus pill while running, break, quick box) for the same first-draft look. **queued**
+- **A goal's day is hard to find** (the owner, 20 Dec: "how do i update the date of a goal?", screenshot of a goal's
+  right-click menu and page). The only way is the side panel's "For 31 Dec 2026" row (goals-view.tsx, a DatePicker that
+  looks like a plain fact). The right-click menu has no day row, and the page's own "For 31 Dec 2026 · set 13 Jun" line
+  under the title does nothing. Add "Change its day…" to the goal's right-click menu (the same picker), make the page's
+  date line open it too, and let the side panel's row look pressable. Sweep: tasks, projects and events, can each one's
+  day be changed from every place it shows? **queued**
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
