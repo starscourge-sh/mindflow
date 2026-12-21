@@ -240,10 +240,11 @@ function InAnotherBook({ focus, now, notch }: { focus: Elsewhere; now: number; n
 /** The bubble's one surface, whatever the stage: solid in every theme, so nothing behind shows through (lib/float.ts, the desk's pills wear it too). */
 export { SOLID }
 export const SHADOW = 'shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_3px_8px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent)]'
-/** The time-up wash laid over the solid. */
-const TIMEUP_WASH = 'linear-gradient(color-mix(in oklab, var(--tt-brand-color-400) 14%, transparent), color-mix(in oklab, var(--tt-brand-color-400) 14%, transparent))'
-/** What the island last was, so the stage after it starts from the same shape and colour. */
-const lastShape = { height: 44, over: false }
+/** Time up is said as a goal's days left are on its card (goals-view.tsx NeedBody): the heading face, the accent held
+ *  towards the ink, a band of light over it as it comes. It is the one thing in the accent, so it says it alone. */
+const DUE = 'mf-glint font-heading font-semibold text-[color-mix(in_oklab,var(--tt-brand-color-400)_80%,var(--foreground))]'
+/** How tall the island last was, so the stage after it starts from there. */
+const lastShape = { height: 44 }
 
 /** A planned length as said under the time: "25 min", or "30 sec" for one under a minute. */
 export const lengthSaid = (ms: number): string => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} sec` : timerSaid(Math.round(ms / 60_000) * 60_000))
@@ -799,6 +800,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     void haligtree.nextRound(focus.id, { round: next.round, phase: next.phase, ms: stretchMs(next) })
   }
   overBy.current = over ? -(left ?? 0) : 0
+  // Its time is up: the beam goes once round, with the bell.
+  useEffect(() => void (over && setGleam((n) => n + 1)), [over])
   useEffect(() => {
     if (!over || paused || nudged >= NUDGES.length || (rounds && nextStretch(rounds) && !held)) return
     // A QA run can set window.haligtreeNudges to shorter minutes.
@@ -976,7 +979,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   const newest = [...entries].reverse().slice(0, 3)
   const more = entries.length - newest.length
 
-  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-full px-2 text-[0.7059rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)] [&_svg]:size-3'
+  const upSaid = onBreak ? "Break's over" : "Time's up"
+  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-full px-2 text-[0.7059rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground [&_svg]:size-3'
   // Past the end: how it went, and how long ago, once that is a minute or more. A session you keep working in says
   // instead how many minutes you have worked past it, counted only while the Mac is in use (main/overrun.ts).
   const overMin = over ? Math.floor(-(left ?? 0) / 60_000) : 0
@@ -1033,14 +1037,13 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   })
   const shown = stage === 'capsule' || stage === 'above'
   const spring = calm ? { duration: 0 } : SPRING
-  // Kept for the stage after it, which starts from this shape and colour.
+  // Kept for the stage after it, which starts from this shape.
   lastShape.height = shown ? CAPSULE.height : height
-  lastShape.over = over
   // Where it starts: dropped in as the capsule, grown from the band (Go again), or, still, at rest.
   const [startShape] = useState<Shape>(() => calm ? { w: wideOf(notchWidth), h: restH } : morph ? { w: wideOf(notchWidth), h: Math.max(restH, lastShape.height) } : tucked ? { w: notchWidth, h: notch } : { w: CAPSULE.width, h: CAPSULE.height })
   const shape = useShape(startShape, shown ? { w: CAPSULE.width, h: CAPSULE.height } : { w: wideOf(notchWidth), h: height }, { w: calm ? { duration: 0 } : SPRING, h: spring }, tucked)
   const shell = useRef<HTMLDivElement>(null)
-  const edgeInk = over && !tucked ? 'color-mix(in oklab, var(--tt-brand-color-400) 55%, var(--border))' : tucked && onBreak && !over ? 'color-mix(in oklab, var(--mf-mint-brand-dark) 50%, transparent)' : 'var(--border)'
+  const edgeInk = tucked && onBreak && !over ? 'color-mix(in oklab, var(--mf-mint-brand-dark) 50%, transparent)' : 'var(--border)'
 
   // Open: what the island shows. Kept drawn at rest (clipped away and
   // unreachable), so its height is known before it opens; and kept as it was
@@ -1083,7 +1086,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
         <div data-notch-head className="flex items-center gap-3 pt-1 pb-3">
           <span className="min-w-0 flex-1">
             <span data-timeup={over || undefined} className="flex min-w-0 text-[0.8824rem] leading-5 font-semibold">
-              {over ? <span className="truncate">{onBreak ? "Break's over" : "Time's up"}</span> : onBreak ? <span className="min-w-0 truncate"><BreakLine first={resting && rounds!.phase === 'long' ? 'Long break' : 'Off the clock for a bit'} still={calm || paused} /></span> : goalLine(focus.goal || (timer ? 'Timer' : 'Focus'), '')}
+              {over ? <span data-text={upSaid} className={`${DUE} text-[1.0588rem]`}>{upSaid}</span> : onBreak ? <span className="min-w-0 truncate"><BreakLine first={resting && rounds!.phase === 'long' ? 'Long break' : 'Off the clock for a bit'} still={calm || paused} /></span> : goalLine(focus.goal || (timer ? 'Timer' : 'Focus'), '')}
             </span>
             <span className="block truncate text-[0.7059rem] leading-4 text-muted-foreground">
               {over ? (onBreak ? overSaid : <span data-over-counting={counting ? overWorked : undefined}>{`${focus.goal || 'Timer'}${pastSaid}`}</span>) : count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}
@@ -1092,7 +1095,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
           {span}
           {soundButton}
           {over && focus.plannedMs !== null && (
-            <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className="flex h-7 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] px-3 text-[0.7059rem] font-semibold text-foreground tabular-nums transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)]">
+            <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className={`${button} tabular-nums`}>
               +10 min
             </button></Tip>
           )}
@@ -1100,7 +1103,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
       ) : (
       <div className="flex items-end justify-between gap-2 pt-0.5 pb-2">
         <span className={`flex items-baseline gap-2 ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}>
-          {over ? <span data-timeup className="text-[1.1765rem] leading-[1.4118rem] font-semibold">{onBreak ? "Break's over" : "Time's up"}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
+          {over ? <span data-timeup data-text={upSaid} className={`${DUE} text-[1.5rem] leading-[1.4118rem]`}>{upSaid}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
           <span data-over-counting={counting ? overWorked : undefined} className={`text-[0.7059rem] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
         </span>
         <span className="mb-px flex items-center gap-0.5">{span}{!tucked && soundButton}</span>
@@ -1396,9 +1399,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
         }}
         // Solid, whatever the theme: a glass theme's see-through colours let the
         // window behind show through the pill, lines and text and all.
-        // Time up: an accent wash over the solid, so the pill says so from across the room.
-        style={{ backgroundImage: `${over && !tucked ? `${TIMEUP_WASH}, ` : ''}${SOLID}`, backgroundColor: 'Canvas' }}
-        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[0.7647rem] text-foreground ${over && !tucked ? 'mf-timeup' : ''}`}
+        style={{ backgroundImage: SOLID, backgroundColor: 'Canvas' }}
+        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[0.7647rem] text-foreground ${tucked ? '' : 'mf-pill-lit'}`}
       >
         {onBreak && <style>{BREAK_CSS}</style>}
         {/* Under the notch the pill stays the notch's black; a break glows mint from its lower edge, breathing. */}
@@ -1423,7 +1425,6 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
             <motion.span key="break" aria-hidden className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit' }}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0.15 : 0.6, ease: [0.42, 0, 0.58, 1] as const }}>
               <BreakSurface light={light} style={style} moving={alive && !paused} />
-              {over && <span className="absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} />}
             </motion.span>
           )}
         </AnimatePresence>
@@ -1473,11 +1474,11 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
             {/* Nearly up, or up: the answer most wanted sits right on the pill, no need to open it.
                 A break over offers to go again; a session or a timer, ten more minutes. */}
             {chipShown && (over && held ? (
-              <Tip label="Start the next round"><button type="button" data-rounds-on-chip onClick={roundOn} className={CHIP_PRIMARY}>Go again</button></Tip>
+              <Tip label="Start the next round"><button type="button" data-rounds-on-chip onClick={roundOn} className={CHIP_KEY}>Go again</button></Tip>
             ) : over && focus.kind === 'break' && lastKept ? (
-              <Tip label={`Start ${quoted(lastKept.goal, 80)} again`}><button type="button" data-again-chip onClick={again} className={CHIP_PRIMARY}>Go again</button></Tip>
+              <Tip label={`Start ${quoted(lastKept.goal, 80)} again`}><button type="button" data-again-chip onClick={again} className={CHIP_KEY}>Go again</button></Tip>
             ) : (last || over) && focus.plannedMs !== null ? (
-              <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={extend} className={CHIP}>+10 min</button></Tip>
+              <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more-chip onClick={extend} className={CHIP_KEY}>+10 min</button></Tip>
             ) : null)}
             <span
               aria-live="off"
@@ -1485,7 +1486,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
               className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[0.7647rem] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}
             >
               {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
-              {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? (onBreak ? '' : "Time's up") : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}
+              {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? !onBreak && <span data-text={upSaid} className={`${DUE} text-[0.9412rem]`}>{upSaid}</span> : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}
             </span>
           </div>}
 
@@ -1555,7 +1556,6 @@ function After({ stage, id, notch, notchWidth, onDone, away = null, early = fals
   const from = useRef({ ...lastShape }).current
   // And what the next pill grows from, if Go again starts one from this band.
   lastShape.height = band
-  lastShape.over = false
   const [leaving, setLeaving] = useState(stage === 'bye')
   useEffect(() => void setLeaving(stage === 'bye'), [stage])
   // Leaving: the fold plays, then the window goes.
@@ -1591,10 +1591,8 @@ function After({ stage, id, notch, notchWidth, onDone, away = null, early = fals
         data-island-frame
         data-after={leaving ? 'leaving' : stage}
         style={{ clipPath: shape.clip, backgroundImage: SOLID, backgroundColor: 'Canvas' }}
-        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'rounded-[22px]'} font-sans text-[0.7647rem] text-foreground`}
+        className={`absolute inset-0 overflow-hidden ${tucked ? 'rounded-t-none rounded-b-[18px]' : 'mf-pill-lit rounded-[22px]'} font-sans text-[0.7647rem] text-foreground`}
       >
-        {/* Time's up was an accent wash: it fades off rather than snapping. */}
-        {from.over && <motion.span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TIMEUP_WASH }} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.5, ease: [0.42, 0, 0.58, 1] as const }} />}
         {/* Folding up, it goes back to the capsule's black, as it dropped in. */}
         {!calm && !tucked && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 1 : 0 }} transition={{ duration: 0.26, ease: [0.42, 0, 0.58, 1] as const }} />}
         <AnimatePresence initial={!calm}>
@@ -1623,13 +1621,14 @@ const EARLY_SHOWN = 8000
 /** The band's height when it says what the Mac's sleep did: two lines. */
 const SLEPT_BAND = 92
 
-/** A small answer on the pill at rest: “+10 min”, or “Go again” filled. */
-const CHIP = 'flex h-6 shrink-0 items-center rounded-full bg-accent px-2 text-[0.7059rem] font-semibold text-foreground tabular-nums transition-[filter,background-color] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
-const CHIP_PRIMARY = 'flex h-6 shrink-0 items-center rounded-full bg-[var(--tt-brand-color-400)] px-2.5 text-[0.7059rem] font-semibold mf-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-brand-color-400)]'
-/** The one answer a band or Time's up hopes for: filled with the accent. */
-const PRIMARY = 'flex h-7 shrink-0 items-center rounded-full bg-[var(--tt-brand-color-400)] px-3 text-[0.7059rem] font-semibold mf-on-accent transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-brand-color-400)]'
-const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
-const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--tt-brand-color-400)]'
+/** The answer a band or Time's up hopes for: a key of the pill's own material, raised a hair by the light on its top edge.
+ *  Never filled with the accent: that is kept for what the pill says (the owner, 20 Dec: "your usual a.i generated taste ui"). */
+const KEY = 'flex shrink-0 cursor-pointer items-center rounded-full text-[0.7059rem] font-semibold whitespace-nowrap text-foreground tabular-nums outline-none transition-[background-color] duration-150 mf-pill-key'
+const PRIMARY = `${KEY} h-7 px-3`
+/** The same on the pill at rest: “+10 min”, “Go again”. */
+const CHIP_KEY = `${KEY} h-6 px-2.5`
+const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
+const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
 /** A second answer that must read as a button, never as words: outlined (Keep going). */
 const OUTLINED = `${WORD_BUTTON} border border-[color-mix(in_oklab,var(--foreground)_32%,transparent)] text-foreground hover:border-[color-mix(in_oklab,var(--foreground)_50%,transparent)]`
 

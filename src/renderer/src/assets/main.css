@@ -2530,26 +2530,16 @@ input[type='number']::-webkit-outer-spin-button {
   filter: drop-shadow(0 0 1px var(--tt-brand-color-500)) drop-shadow(0 0 6px color-mix(in oklab, var(--tt-brand-color-500) 55%, transparent)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.22)) var(--mf-grey,);
 }
 
-/* The focus pill at time up: the accent washes in from its edge twice, with
-   the screen glow and the bell, then it holds still and waits for you. Drawn
-   inside the pill: a ring spreading outside it was cut square by the pill's
-   own window and read as a second box around it. */
-/* The inset wash is drawn once on a layer of its own; only its opacity moves. */
-.mf-timeup::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tt-brand-color-400) 60%, transparent), inset 0 0 14px 2px color-mix(in oklab, var(--tt-brand-color-400) 45%, transparent);
-  opacity: 0;
-  animation: mf-timeup 1.1s cubic-bezier(0.42, 0, 0.58, 1) 2;
+/* The session bubble: the light a goal's card has inside its top edge (.mf-glance), over the bubble's own solid. */
+.mf-pill-lit::after { content: ''; position: absolute; inset: 0; z-index: 6; border-radius: inherit; pointer-events: none; box-shadow: var(--glance-light); }
+/* Its keys: a shade of the ink, a hairline, and the same light on the top edge; pointed at or reached by key, a shade more. */
+.mf-pill-key {
+  background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.16), 0 0 0 0.5px color-mix(in oklab, var(--foreground) 24%, transparent);
 }
-@keyframes mf-timeup {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) { .mf-timeup::before { animation: none; } }
+.mf-pill-key:is(:hover, :focus-visible) { background-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
+/* Said once as it comes (its light passes twice), then it holds still and waits for you. */
+[data-island] .mf-glint::before { animation-iteration-count: 2; }
 
 /* An island is a tray, not a printed box: a hair of light along its top
    inside edge, as on a machined part. Every theme wears `dark`, so the light
@@ -4358,14 +4348,15 @@ html:not([data-light]) {
 
 /* A goal's card on the desktop (goal-beacon.tsx): the float colour, whole, a hairline in the ink, a hairline of light
    inside its top edge, and one soft shadow. No tape, lean or grain: those are a note's. */
+.mf-glance, .mf-pill-lit { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.6); }
 .mf-glance {
   --glance-edge: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent);
-  --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.6);
   --glance-depth: 0 6px 16px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent);
   background-color: var(--mf-float, var(--popover));
   box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth);
 }
-:root.dark .mf-glance { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); --glance-depth: 0 6px 16px -6px rgb(0 0 0 / 0.55); }
+:root.dark :is(.mf-glance, .mf-pill-lit) { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); }
+:root.dark .mf-glance { --glance-depth: 0 6px 16px -6px rgb(0 0 0 / 0.55); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */
 .mf-glance[data-flat] { box-shadow: var(--glance-edge); }
 /* The notch (notch.tsx): frosted glass flush with the screen's edge, the Mac's blur under its very shape (lib/glass.ts).

@@ -182,6 +182,13 @@ try {
   // In its own look: the small muted line under Time's up, never larger or in the accent.
   const ink = await pill.evaluate(() => { const one = document.querySelector('[data-over-counting]'); const s = getComputedStyle(one); return { size: Math.round(parseFloat(s.fontSize)), muted: !!one.closest('.text-muted-foreground') || one.classList.contains('text-muted-foreground') } })
   check('in the pill’s own small, muted words', ink.size === 12 && ink.muted, JSON.stringify(ink))
+  // One quiet accent: the words and the ring say it; no button is filled with it (the owner, 20 Dec: "first draft of claude").
+  const filledLoud = await pill.evaluate(() => {
+    const swatch = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--tt-brand-color-400)' }))
+    const accent = getComputedStyle(swatch).backgroundColor; swatch.remove()
+    return [...document.querySelectorAll('[data-island] button')].filter((one) => getComputedStyle(one).backgroundColor === accent).map((one) => one.textContent.trim())
+  })
+  check('at time up only its words and ring are in the accent, no button', filledLoud.length === 0, filledLoud.join(' | '))
   await both('1-pill-over', (path) => pill.screenshot({ path }))
 
   // Done, from the open pill.
