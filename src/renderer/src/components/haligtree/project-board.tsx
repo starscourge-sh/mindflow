@@ -22,6 +22,7 @@ import { Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
 import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
 import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { openItems } from '@/lib/open-ways'
+import { TaskInput, keptIn, useKept } from './task-input'
 import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { openNote, sectionMenu, useFolderNotes, useSectionNaming } from '@/lib/sections'
@@ -252,10 +253,12 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
 
   // --- a task typed in at a column's foot lands in that section, last
   const [adding, setAdding] = useState<string | null>(empty ? NONE : null)
-  const add = async (key: string, text: string): Promise<void> => {
-    const made = await haligtree.addTask(text).catch((error: unknown) => (refuse(`The task couldn't be added: ${whyFailed(error)}.`, 'error'), null))
+  const add = async (key: string, text: string, plain: { from: number; to: number }[]): Promise<void> => {
+    const made = await haligtree.addTask(text, undefined, false, plain).catch((error: unknown) => (refuse(`The task couldn't be added: ${whyFailed(error)}.`, 'error'), null))
     if (!made) return
     if (made.existed) return void (chime('nope'), toast('Already on your list, so it was not added twice', undefined, 'info'))
+    // ">other" in its words: it went to that project, not this one.
+    if (made.filed && made.filed.id !== id) return void (chime('noted'), toast(`Task added to ${made.filed.name}`, () => void haligtree.unmakeTask(made.id, false, [], [])))
     const section = key === NONE ? null : key
     const at = lanes.findIndex((lane) => lane.key === key)
     const ids = openOrder(base.map((list, n) => (n === at ? [...list, made.id] : list)))
@@ -399,7 +402,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                       </button>
                     )}
                     {lane.key !== DONE && (adding === lane.key ? (
-                      <AddTask key={lane.key} onAdd={(text) => void add(lane.key, text)} onClose={() => (setAdding(null), root.current?.focus({ preventScroll: true }))} />
+                      <AddTask key={lane.key} onAdd={(text, plain) => void add(lane.key, text, plain)} onClose={() => (setAdding(null), root.current?.focus({ preventScroll: true }))} />
                     ) : (
                       <button type="button" data-add-task={lane.key} onClick={() => (chime('tap'), setAdding(lane.key))}
                         className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-2 text-control text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]">
@@ -462,16 +465,18 @@ function TaskCard({ task, lane, home, here, menu, children }: { task: Task; lane
 }
 
 /** The line a task is typed into at a column's foot, at a card's size: ↵ adds and stays for the next, Esc or a click away with nothing typed closes it. */
-function AddTask({ onAdd, onClose }: { onAdd: (text: string) => void; onClose: () => void }): React.JSX.Element {
+function AddTask({ onAdd, onClose }: { onAdd: (text: string, plain: { from: number; to: number }[]) => void; onClose: () => void }): React.JSX.Element {
   const [text, setText] = useState('')
+  const kept = useKept()
   return (
     <div data-add-task-line="" className="flex shrink-0 items-center rounded-[6px] bg-(--board-card) px-2.5 py-2 ring-2 ring-ring/60">
-      <input autoFocus value={text} onChange={(event) => setText(event.target.value)} aria-label="A new task" placeholder="A task, then ↵"
+      {/* Its words lit as every task line lights them; a column is too narrow for their chips too. */}
+      <TaskInput autoFocus value={text} onChange={setText} kept={kept} label="A new task" placeholder="A task, then ↵" teach={false} trail={() => null}
         onKeyDown={(event) => {
           event.stopPropagation()
           if (event.key === 'Enter' && text.trim()) {
             event.preventDefault()
-            onAdd(text.trim())
+            onAdd(text.trim(), keptIn(kept.list, text.trim()))
             setText('')
           } else if (event.key === 'Enter' || event.key === 'Escape') {
             event.preventDefault()

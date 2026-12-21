@@ -8,7 +8,7 @@ import { TAGS, tokensInText } from '@/extensions/tokens'
 import { findCaptures } from '@/lib/capture-links'
 import { readTask } from '../../../../main/task-words'
 import { HaligtreeEditor } from './haligtree-editor'
-import { TINT, tintOf } from './task-input'
+import { TINT, keptIn, ownWords, tintOf } from './task-input'
 import { vimPluginKey } from '@/extensions/vim-mode'
 import type { AtLink } from './at-notes'
 import { asFolders, useProjects } from '@/lib/projects'
@@ -78,11 +78,11 @@ const placeMarks = (text: string): { from: number; to: number; look: React.CSSPr
 
 /** A task's words lit where they stand: the day, the deadline, how much it matters. */
 const KEY = new PluginKey<DecorationSet>('taskWords')
-const lit = (doc: PMNode): DecorationSet => {
+const lit = (doc: PMNode, own: ReturnType<typeof ownWords> = []): DecorationSet => {
   const { text, link, at } = lineOf(doc)
   if (!text.trim()) return DecorationSet.empty
   const marks: Decoration[] = []
-  for (const span of readTask(text, new Date(), link?.plain ?? []).spans) {
+  for (const span of readTask(text, new Date(), [...(link?.plain ?? []), ...keptIn(own, text)]).spans) {
     const from = at[span.from]
     const to = at[span.to - 1]
     if (from === undefined || to === undefined || from < 0 || to < 0) continue
@@ -97,14 +97,16 @@ const lit = (doc: PMNode): DecorationSet => {
   }
   return DecorationSet.create(doc, marks)
 }
-const TaskWords = Extension.create({
-  name: 'taskWords',
-  addProseMirrorPlugins: () => [new Plugin({
-    key: KEY,
-    state: { init: (_, state) => lit(state.doc), apply: (tr, was) => (tr.docChanged ? lit(tr.doc) : was) },
-    props: { decorations: (state) => KEY.getState(state) }
-  })]
+const taskWords = (own: ReturnType<typeof ownWords> = []): Plugin<DecorationSet> => new Plugin({
+  key: KEY,
+  state: { init: (_, state) => lit(state.doc, own), apply: (tr, was) => (tr.docChanged ? lit(tr.doc, own) : was) },
+  props: { decorations: (state) => KEY.getState(state) }
 })
+const TaskWords = Extension.create({ name: 'taskWords', addProseMirrorPlugins: () => [taskWords()] })
+/** The same lighting in a saved task's name (its page's title): the words it already had stay words, what is typed new is lit. */
+export const lightTaskWords = (editor: Editor, name: string): void => {
+  if (!KEY.getState(editor.state)) editor.registerPlugin(taskWords(ownWords(name)))
+}
 
 /** What a list asks of one of its lines. */
 export type LineHandle = {

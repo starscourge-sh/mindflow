@@ -13,6 +13,7 @@ import { speakOrStop, talkInto, useTalkingInto } from './talk'
 import { Mic } from 'lucide-react'
 import { num, plural } from '../../../../main/dates'
 import { shiftTo } from './tasks-view'
+import { LitWords } from './task-input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AskKey, Island, PANEL_FIELD, POP_ISLANDS, Tip, toast } from './ui'
 import { ChevronDown, Undo2, X } from 'lucide-react'
@@ -34,6 +35,8 @@ const KINDS: { id: Sort; label: string; said: [string, string] }[] = [
   { id: 'note', label: 'Note', said: ['note', 'notes'] },
   { id: 'skip', label: 'Leave', said: ['left out', 'left out'] }
 ]
+/** No words of a line are kept plain here: every one is read when its task is made. */
+const NONE_KEPT: [] = []
 const TINT: Record<Sort, string> = {
   task: 'var(--tt-color-text-orange)', link: 'var(--tt-color-text-blue)', word: 'var(--tt-color-text-green)',
   saying: 'var(--tt-color-text-purple)', note: 'var(--muted-foreground)', skip: 'var(--muted-foreground)'
@@ -263,14 +266,19 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      <input value={row.text}
-                        // ⌥↑ ⌥↓ change what it is kept as from the words themselves.
-                        onKeyDown={(event) => {
-                          if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
-                          event.preventDefault()
-                          cycle(row, event.key === 'ArrowDown' ? 1 : -1)
-                        }} onChange={(event) => set(row.id, { text: event.target.value, suggest: suggestedTag(event.target.value) })} aria-label="Its words"
-                        className={`min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-0.5 text-body outline-none focus:bg-accent/50 ${row.kind === 'skip' ? 'text-muted-foreground line-through' : 'text-foreground'}`} />
+                      {/* A task's words lit as every task line lights them (task-input.tsx `LitWords`): the day, the #tag it will be made with. */}
+                      <span className="relative min-w-0 flex-1 rounded-md focus-within:bg-accent/50">
+                        {row.kind === 'task' && <span aria-hidden data-mirror className="pointer-events-none absolute inset-0 overflow-hidden px-1.5 py-0.5 text-body whitespace-pre text-foreground"><LitWords value={row.text} plain={NONE_KEPT} /></span>}
+                        <input value={row.text}
+                          // ⌥↑ ⌥↓ change what it is kept as from the words themselves.
+                          onKeyDown={(event) => {
+                            if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+                            event.preventDefault()
+                            cycle(row, event.key === 'ArrowDown' ? 1 : -1)
+                          }} onChange={(event) => set(row.id, { text: event.target.value, suggest: suggestedTag(event.target.value) })} aria-label="Its words"
+                          onScroll={(event) => void (event.currentTarget.previousElementSibling && (event.currentTarget.previousElementSibling.scrollLeft = event.currentTarget.scrollLeft))}
+                          className={`relative block w-full bg-transparent px-1.5 py-0.5 text-body outline-none ${row.kind === 'skip' ? 'text-muted-foreground line-through' : row.kind === 'task' ? 'text-transparent caret-foreground' : 'text-foreground'}`} />
+                      </span>
                       {row.suggest && row.kind !== 'skip' && (
                         <button type="button" aria-pressed={!!tagged[row.id]} onClick={() => (chime(tagged[row.id] ? 'untag' : 'tag'), setTagged((all) => ({ ...all, [row.id]: !all[row.id] })))}
                           className={`shrink-0 rounded-md px-1.5 py-0.5 text-control transition-colors ${tagged[row.id] ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>

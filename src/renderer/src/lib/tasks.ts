@@ -696,6 +696,17 @@ export const atOn = (iso: string, day: string): string => dayjs(day).hour(dayjs(
  */
 export async function renameTask(task: Pick<Task, 'id' | 'title' | 'priority' | 'estimate' | 'dueAt' | 'allDay' | 'deadline' | 'deadlineTimed' | 'recurrence' | 'repeatUntil' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, words: string, plain: { from: number; to: number }[] = [], on?: string): Promise<{ said: string; undo: () => void } | null> {
   if (!words || words === task.title) return null
+  // ">admin" written into it: moved to that project, its mark out of the name, as in every line a task is typed in.
+  const mark = /(^|\s)>[\p{L}\p{N}]/u.test(words) ? await import('./place-rows').then(({ fileMark }) => fileMark(words, plain)) : null
+  if (mark) {
+    const { projects } = await import('./projects')
+    const was = await projects.file([task.id], mark.filed.id)
+    const rest = await renameTask(task, mark.words.trim() || task.title, mark.plain ?? [], on)
+    return {
+      said: `${rest ? `${rest.said}, in` : 'Moved to'} ${mark.filed.name}`,
+      undo: () => void projects.unfile(was).then(() => (rest ? rest.undo() : void haligtree.saveTask(task.id, { title: task.title })))
+    }
+  }
   const read = readTask(words, new Date(), plain)
   // A line for a later day (tomorrow's list): a time with no day of its own is on that day, as a line made there is, and
   // so is a repeat that names no day ("every week"): it starts there, never today.

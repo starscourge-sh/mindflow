@@ -11,7 +11,7 @@ import { readTask } from '../../../../main/task-words'
 import { sameTask } from '@/lib/calendar'
 import { haligtree, whenInLine, type Task, type TaskFull } from '@/lib/haligtree'
 import { clock, dayjs, dayKey, plural } from '../../../../main/dates'
-import { TaskInput, keptIn, useKept } from './task-input'
+import { TaskInput, keptIn, ownWords, useKept } from './task-input'
 import { TaskDetail } from './tasks-view'
 import { Kbd, MoreBelow, Tip, refuse, toast, untoast } from './ui'
 import { useOnShow } from './page-swap'
@@ -208,7 +208,8 @@ export function NewTask({ ask, first, held, onMade, onBack, words, onName, onPla
 }): React.JSX.Element {
   const own = useState(first)
   const [text, setText] = words ?? own
-  const kept = useKept()
+  // A saved name's own words stay words: only what is typed new is read as a day or a priority.
+  const kept = useKept(() => (task ? ownWords(taskName(task.title).text) : []))
   const read = useMemo(() => readTask(text, new Date(), keptIn(kept.list, text)), [text, kept.list])
   const name = taskName(read.title).text.trim()
   useEffect(() => onName?.(name), [name]) // eslint-disable-line react-hooks/exhaustive-deps

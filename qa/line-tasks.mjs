@@ -115,6 +115,13 @@ check('× leaves a line out', (await h.locator('[data-sort-row]').nth(6).getAttr
 await h.locator('[data-sort-row]').nth(6).locator('[data-leave]').click()
 await wait(200)
 check('and puts it back as it was', (await h.locator('[data-sort-row]').nth(6).getAttribute('data-kind')) === 'note')
+// A #tag typed at a task line's end lights there, as in every other field a task is typed in; a note's line stays plain.
+await h.locator('[data-sort-row]').nth(2).getByRole('textbox', { name: 'Its words' }).click()
+await h.keyboard.press('End')
+await h.keyboard.type(' #party', { delay: 20 })
+await wait(300)
+const lit = await h.locator('[data-sort-row]').evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll('mark')].map((one) => one.textContent).join(' ')))
+check('a #tag typed in a task line lights there, and no note line is lit', lit[2] === '#party' && lit[6] === '', JSON.stringify(lit))
 // The filled button's words stand out from its fill, in every look.
 const contrast = async () => h.evaluate(() => {
   const button = [...document.querySelectorAll('[data-sort-out] button')].find((one) => /Sort them/.test(one.textContent ?? ''))
@@ -135,6 +142,7 @@ const beforeCaptures = (await h.evaluate(() => window.api.captures.list())).leng
 await h.getByRole('button', { name: /Sort them/ }).click()
 await wait(2000)
 all = await tasks()
+check('the tag typed in its line is the task’s own', all.some((one) => one.title === 'Choose the music #party'), JSON.stringify(all.filter((one) => /music/.test(one.title)).map((one) => one.title)))
 check('tasks made, the ticked one done', all.some((one) => one.title === 'Write the toast for Sam' && one.status === 'open') && all.some((one) => one.title === 'Book the hall' && one.status === 'done'))
 const after = await h.evaluate(() => window.api.captures.list())
 check('four kept as notes of their kinds', after.length - beforeCaptures === 4, `${after.length - beforeCaptures}`)

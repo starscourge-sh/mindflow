@@ -4,6 +4,7 @@ import { NoteList } from '@/components/note-link/note-link-menu'
 import type { SuggestionListHandle } from '@/components/suggestion/suggestion-renderer'
 import type { NoteSuggestion } from '@/extensions/note-link'
 import { asFolders, useProjects } from '@/lib/projects'
+import type { Folder } from '@/lib/folders'
 import { FOLDER_MARK } from '@/lib/box-tokens'
 import { makePlace, markOf, placeFor, placeRows, placeTint } from '@/lib/place-rows'
 import { NameChips, turnDown, turnUp, useTaskNames, type Named } from '@/lib/task-people'
@@ -98,10 +99,16 @@ export const tintOf = (span: Pick<Span, 'kind' | 'from' | 'to'>, text: string): 
  * by the line that adds the task (`useKept`), and sent with it (lib/tasks.ts makeTask's `plain`).
  */
 export type Kept = { list: { from: number; to: number; text: string }[]; set: (list: Kept['list']) => void }
-export const useKept = (): Kept => {
-  const [list, set] = useState<Kept['list']>([])
+export const useKept = (first: () => Kept['list'] = () => []): Kept => {
+  const [list, set] = useState<Kept['list']>(first)
   return { list, set }
 }
+/**
+ * A saved name's own words that would read as a day or a priority ("Read Friday Night Lights"): they are its name
+ * already, so they stay words while it is renamed, and only what is typed new is read.
+ */
+export const ownWords = (name: string): Kept['list'] =>
+  name.trim() ? readTask(name).spans.map(({ from, to }) => ({ from, to, text: name.slice(from, to) })) : []
 /** The kept words where they stand in `value` now: found again by their words, nearest where they were; gone with them. */
 export const keptIn = (list: Kept['list'], value: string): Kept['list'] =>
   list.flatMap((one) => {
@@ -193,6 +200,49 @@ export const submitOnEnter = (event: React.KeyboardEvent<HTMLTextAreaElement | H
 }
 
 /**
+ * A task's words read and drawn, each lit where it stands: its day, its priority, its repeat, a #tag, a >project, a name
+ * the book knows. The one reading for every field a task is typed in: the add line and subtasks (`TaskInput`) and a name
+ * renamed where it stands (`LitWords`; the owner, 20 Dec: "why no tag detection?").
+ */
+function useLit(value: string, plain: Kept['list']): { read: ReadTask | null; names: Named[]; places: Folder[]; filing: boolean; pieces: React.ReactNode[] } {
+  const read = useMemo(() => (value.trim() ? readTask(value, new Date(), plain) : null), [value, plain])
+  // People and sources it names (lib/task-people.tsx): a known one lit and a chip, as a date is; an unknown one offered.
+  const names = useTaskNames(value, [...plain, ...(read?.spans ?? [])])
+  const everyProject = useProjects()
+  const places = useMemo(() => asFolders(everyProject), [everyProject])
+  const spans: { from: number; to: number; tint: string; guess?: boolean; name?: Named }[] = (read?.spans ?? []).map((span) => ({ from: span.from, to: span.to, tint: tintOf(span, value), guess: !!span.guess }))
+  // ">admin": lit in its project's own colour, as a tag is in its own; one that fits none is grey, so it never looks filed.
+  for (const match of value.matchAll(FOLDER_MARK)) {
+    const from = (match.index ?? 0) + match[0].length - match[1].length
+    const best = placeFor(places, match[2])
+    spans.push({ from, to: from + match[1].length, tint: best ? placeTint(best.one) : 'gray' })
+  }
+  for (const one of names) if (one.known) spans.push({ from: one.from, to: one.to, tint: 'pink', name: one })
+  const filing = spans.some((one) => one.tint !== 'gray' && value[one.from] === '>')
+  for (const match of value.matchAll(TAGS)) {
+    const from = match.index + match[1].length
+    const to = from + match[2].length
+    if (!spans.some((span) => span.from < to && from < span.to)) spans.push({ from, to, tint: TAG_TINT })
+  }
+  spans.sort((a, b) => a.from - b.from)
+  const pieces: React.ReactNode[] = []
+  let cut = 0
+  for (const span of spans) {
+    if (span.from < cut) continue
+    pieces.push(value.slice(cut, span.from))
+    pieces.push(<mark key={span.from} data-name-tint={span.name?.name} data-name-field={span.name?.field} className="rounded-sm text-inherit" style={{ background: `var(--mf-chip-bg-${span.tint})`, color: `var(--mf-chip-ink-${span.tint})`, ...(span.guess && { outline: '1px dashed currentColor', outlineOffset: -1 }) }}>{value.slice(span.from, span.to)}</mark>)
+    cut = span.to
+  }
+  pieces.push(value.slice(cut))
+  return { read, names, places, filing, pieces }
+}
+
+/** The words alone, lit, for a field that stands over them (tasks-view.tsx `TaskRename`). */
+export function LitWords({ value, plain }: { value: string; plain: Kept['list'] }): React.JSX.Element {
+  return <>{useLit(value, plain).pieces}</>
+}
+
+/**
  * The line a task is typed into, Todoist's way: the words it read as a date,
  * a deadline, a repeat or a priority light up where they stand, #tags too,
  * and chips at the end say what it understood. A "#" offers the tags in use,
@@ -200,8 +250,10 @@ export const submitOnEnter = (event: React.KeyboardEvent<HTMLTextAreaElement | H
  * input over a copy of its own text, so the typing is the browser's and only
  * the colour is drawn: every key, ⌥3's "#" with it, types as it does anywhere.
  */
-export function TaskInput({ value, onChange, inputRef, placeholder, className = '', onKeyDown, onBlur, autoFocus, label, kept, attrs, trail, grows = false, fits = false }: {
+export function TaskInput({ value, onChange, inputRef, placeholder, className = '', onKeyDown, onBlur, autoFocus, label, kept, attrs, trail, grows = false, fits = false, teach = true }: {
   value: string
+  /** False where the task has its project already (a project's board): no ">project to file it" after the placeholder. */
+  teach?: boolean
   /** As wide as its words, not the row: what follows (a subtask's length chip) stands right after the name, as on its row in the list. */
   fits?: boolean
   /** A name field that grows to a second line rather than cut the name (`NAME_FIELD`): ↵ still sends its form. */
@@ -222,9 +274,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   label?: string
 }): React.JSX.Element {
   const plain = useMemo(() => (kept ? keptIn(kept.list, value) : []), [kept, value])
-  const read = useMemo(() => (value.trim() ? readTask(value, new Date(), plain) : null), [value, plain])
-  // People and sources it names (lib/task-people.tsx): a known one lit and a chip, as a date is; an unknown one offered.
-  const names = useTaskNames(value, [...plain, ...(read?.spans ?? [])])
+  const { read, names, places, filing, pieces } = useLit(value, plain)
   // Kept words deleted are let go, not held for later: typed again ("!!!" after ⌫ and a fresh start), they are read
   // again (the user, 23 Nov: "if i backspace sometimes then start again ... it stop inferring?").
   useEffect(() => {
@@ -271,8 +321,6 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   const [shut, setShut] = useState<string | null>(null)
   const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
   // ">admin": the projects, as "#" offers tags (lib/place-rows.tsx); picked, the task goes there as it is added.
-  const everyProject = useProjects()
-  const places = useMemo(() => asFolders(everyProject), [everyProject])
   const placing = caret === null ? null : PLACE_AT.exec(value.slice(0, caret))
   const typed = placing ?? (caret === null ? null : TAG_AT.exec(value.slice(0, caret)))
   const part = typed ? (placing ? typed[1] : typed[1].toLowerCase()) : null
@@ -308,31 +356,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
     el.setSelectionRange(landing.current, landing.current)
     landing.current = null
   }, [value])
-  const spans: { from: number; to: number; tint: string; guess?: boolean; name?: Named }[] = (read?.spans ?? []).map((span) => ({ from: span.from, to: span.to, tint: tintOf(span, value), guess: !!span.guess }))
-  // ">admin": lit in its project's own colour, as a tag is in its own; one that fits none is grey, so it never looks filed.
-  for (const match of value.matchAll(FOLDER_MARK)) {
-    const from = (match.index ?? 0) + match[0].length - match[1].length
-    const best = placeFor(places, match[2])
-    spans.push({ from, to: from + match[1].length, tint: best ? placeTint(best.one) : 'gray' })
-  }
-  for (const one of names) if (one.known) spans.push({ from: one.from, to: one.to, tint: 'pink', name: one })
-  const filing = spans.some((one) => one.tint !== 'gray' && value[one.from] === '>')
-  for (const match of value.matchAll(TAGS)) {
-    const from = match.index + match[1].length
-    const to = from + match[2].length
-    if (!spans.some((span) => span.from < to && from < span.to)) spans.push({ from, to, tint: TAG_TINT })
-  }
-  spans.sort((a, b) => a.from - b.from)
   useEffect(() => void (filing && !taught && (localStorage.setItem(TAUGHT, '1'), setTaught(true))), [filing, taught])
-  const pieces: React.ReactNode[] = []
-  let cut = 0
-  for (const span of spans) {
-    if (span.from < cut) continue
-    pieces.push(value.slice(cut, span.from))
-    pieces.push(<mark key={span.from} data-name-tint={span.name?.name} data-name-field={span.name?.field} className="rounded-sm text-inherit" style={{ background: `var(--mf-chip-bg-${span.tint})`, color: `var(--mf-chip-ink-${span.tint})`, ...(span.guess && { outline: '1px dashed currentColor', outlineOffset: -1 }) }}>{value.slice(span.from, span.to)}</mark>)
-    cut = span.to
-  }
-  pieces.push(value.slice(cut))
   const where = (event: React.SyntheticEvent<HTMLInputElement>): void => {
     const el = event.currentTarget
     setCaret(el.selectionStart === el.selectionEnd ? el.selectionStart : null)
@@ -371,7 +395,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
       onKeyDown?.(event)
       if (grows) submitOnEnter(event)
     },
-    placeholder: placeholder && !taught ? `${placeholder} · >project to file it` : placeholder
+    placeholder: placeholder && teach && !taught ? `${placeholder} · >project to file it` : placeholder
   }
   return (
     <span className={`flex min-w-0 items-center gap-2 ${fits ? 'flex-initial' : 'flex-1'} ${className}`}>

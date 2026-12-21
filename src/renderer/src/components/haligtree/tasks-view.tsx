@@ -46,7 +46,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
 import { NameInPlace } from './name-in-place'
 import { short, useMinute } from '@/lib/clock'
-import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
+import { LitWords, PriorityRing, PriorityWord, TaskInput, keptIn, ownWords, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './tag-picker'
@@ -56,7 +56,7 @@ import { OverDraft } from './over-draft'
 import { Chip, Display, arrange, fadeSides, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
 import { ThreeMark, saveThree } from './day-list'
-import { DayLine, type LineHandle } from './day-line'
+import { DayLine, lightTaskWords, type LineHandle } from './day-line'
 import { type AtLink } from './at-notes'
 import { MatrixView, matrixOnAll } from './matrix-view'
 import { readLines, tasksOf, tasksSaid } from '../../../../main/day-lines'
@@ -3015,8 +3015,13 @@ const Sought = createContext('')
  * box of its own; only the app's selection says it is picked. A filled box round a one-line field read loud, and shrank
  * a two-line row to one (the owner, 18 Dec). Today's panel, where a name stands on one line, keeps a one-line field.
  */
-const RENAME_TEXT = 'm-0 min-w-0 resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [font:inherit] [letter-spacing:inherit] [overflow-wrap:anywhere]'
-const RENAME_FIELD = `${RENAME_TEXT} block max-w-full flex-[0_1_auto] [field-sizing:content]`
+const RENAME_TEXT = 'm-0 min-w-0 resize-none overflow-hidden border-0 bg-transparent p-0 text-transparent caret-foreground outline-none placeholder:text-muted-foreground [font:inherit] [letter-spacing:inherit] [overflow-wrap:anywhere]'
+/** A task's words as typed over its old name, its #tags kept: a day, a priority or a >project comes only from words typed new. */
+const renameTyped = (task: Task, said: string): ReturnType<typeof renameTask> => {
+  const named = splitTags(task.title)
+  const words = said.trim()
+  return renameTask(task, [words, ...[...new Set(named.tags)].map((tag) => `#${tag}`)].filter(Boolean).join(' '), keptIn(ownWords(named.text), words))
+}
 /**
  * A task's name turned into a field where it stands (a double-click on it), as Finder renames: the app's one in-place
  * name field (name-in-place.tsx NameInPlace), its words picked. ↵ or a click away keeps them, read as a task's name is
@@ -3033,22 +3038,23 @@ export function TaskRename({ task, onDone, wrap = true }: { task: Task; onDone: 
   wrap?: boolean }): React.JSX.Element {
   const named = splitTags(task.title)
   const [words, setWords] = useState(named.text)
-  const field = (
-    <NameInPlace wrap={wrap} dir="auto" initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id}
-      className={wrap ? `${RENAME_TEXT} absolute inset-0 block h-full w-full` : RENAME_FIELD}
-      onInput={wrap ? (event) => setWords(event.currentTarget.value) : undefined}
-      onDone={(said) => {
-        onDone()
-        if (!said || said === named.text) return
-        void renameTask(task, [said, ...[...new Set(named.tags)].map((tag) => `#${tag}`)].join(' ')).then((set) => set && (chime('tap'), toast(set.said, set.undo)))
-      }} />
-  )
-  if (!wrap) return field
+  const own = useMemo(() => ownWords(named.text), [named.text])
+  const plain = useMemo(() => keptIn(own, words), [own, words])
+  const drawn = useRef<HTMLSpanElement>(null)
   return (
-    <span data-task-rename-box className="relative block min-w-0 max-w-full [overflow-wrap:anywhere]">
-      {/* The words as the field holds them, unseen: a line break kept, and a last empty line given its height. */}
-      <span aria-hidden className="invisible block whitespace-pre-wrap">{words || 'Task name'}{'\u200b'}</span>
-      {field}
+    <span data-task-rename-box className={wrap ? 'relative block min-w-0 max-w-full [overflow-wrap:anywhere]' : 'relative block min-w-0 max-w-full flex-[0_1_auto]'}>
+      {/* The words as the field holds them, lit as every task line lights them (task-input.tsx), under a field whose own
+          letters are clear: a line break kept, and a last empty line given its height. */}
+      <span ref={drawn} aria-hidden data-mirror className={wrap ? 'block whitespace-pre-wrap' : 'pointer-events-none absolute inset-0 overflow-hidden whitespace-pre'}>{words ? <LitWords value={words} plain={plain} /> : wrap && <span className="invisible">Task name</span>}{'\u200b'}</span>
+      <NameInPlace wrap={wrap} dir="auto" initial={named.text} placeholder="Task name" label="Rename the task" data-task-rename={task.id}
+        className={`${RENAME_TEXT} ${wrap ? 'absolute inset-0 block h-full w-full' : 'relative block max-w-full [field-sizing:content]'}`}
+        onInput={(event) => setWords(event.currentTarget.value)}
+        onScroll={(event) => void (drawn.current && (drawn.current.scrollLeft = event.currentTarget.scrollLeft))}
+        onDone={(said) => {
+          onDone()
+          if (!said || said === named.text) return
+          void renameTyped(task, said).then((set) => set && (chime('tap'), toast(set.said, set.undo)))
+        }} />
     </span>
   )
 }
@@ -3308,7 +3314,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
     haligtree.saveTask(task.id, { title: [text.trim(), ...[...new Set(tags)].map((tag) => `#${tag}`)].filter(Boolean).join(' ') || task.title })
   // A day, a time or a priority written into the name is read as everywhere else a task is typed, and said with Undo.
   const rename = (text: string): Promise<unknown> =>
-    renameTask(task, [text.trim(), ...[...new Set(named.tags)].map((tag) => `#${tag}`)].filter(Boolean).join(' ')).then((set) => {
+    renameTyped(task, text).then((set) => {
       if (!set) return
       chime('tap')
       toast(set.said, set.undo)
@@ -3371,6 +3377,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           key={task.title}
           value={named.text}
           placeholder=""
+          // A day, a priority or a >project typed into the name is lit, as it is taken when the name is saved.
+          onEditor={(editor) => lightTaskWords(editor, named.text)}
           // Every row of this task follows the words as they are typed (lib/tasks.ts typeName), until they are saved.
           onChange={(text) => (setTyping({ title: task.title, text }), typeName(task.id, text.trim() === named.text ? null : text))}
           onLeave={() => (title.current?.value ?? named.text).trim() === named.text && typeName(task.id, null)}

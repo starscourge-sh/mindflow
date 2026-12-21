@@ -790,6 +790,17 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(500)
     check('a double-click on a two-line name beside a task’s page: no other page opens, the name is a field on the same lines, all of it seen and picked, the row the same height',
       after.open === crop.id && after.whole && after.picked && after.lines === before.lines && before.lines >= 2 && !before.cut && Math.abs(after.row - before.row) <= 2, JSON.stringify({ before, ...after, crop: crop.id }))
+    // Renamed with a #tag, a day and a priority in the words: each lit as it is typed, as the add line and quick capture
+    // light it (the owner, 20 Dec, of "… #book" typed in a row: "why no tag detection?"), and kept as what it is.
+    await name.dblclick(); await h.waitForTimeout(700)
+    await h.keyboard.type('Rig the drip line #garden friday !!'); await h.waitForTimeout(500)
+    const litNow = await h.evaluate((id) => [...(document.querySelector(`[data-task-rename="${id}"]`)?.closest('[data-task-rename-box]')?.querySelectorAll('[data-mirror] mark') ?? [])].map((one) => one.textContent), other.id)
+    await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+    const renamedTo = (await s.v('tasks')).find((t) => t.id === other.id)
+    await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+    const nameBack = (await s.v('tasks')).find((t) => t.id === other.id)
+    check('a name typed over in its row lights its #tag, day and priority, and keeps them as the tag, day and priority; ⌘Z puts the old name back',
+      ['#garden', 'friday', '!!'].every((one) => litNow.includes(one)) && /^Rig the drip line #garden$/.test(renamedTo?.title ?? '') && !!renamedTo.dueAt && renamedTo.priority > 0 && nameBack?.title === other.title, JSON.stringify({ litNow, title: renamedTo?.title, due: renamedTo?.dueAt, priority: renamedTo?.priority, back: nameBack?.title, was: other.title }))
   }
   }
 
