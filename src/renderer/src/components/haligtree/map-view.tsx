@@ -24,6 +24,7 @@ import './sound-player.css'
 import { openSource, sources, type SourceGraph } from '@/lib/sources'
 import { dayMonth, num } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
+import { InkDot } from './dot'
 
 /**
  * Every note that links to another, as a dot, and every link as a line: the
@@ -171,9 +172,9 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
         <div className="grid grid-cols-2 gap-x-4 gap-y-1">{items}</div>
       </div>
     )
-    const tagItems = now.groups ? now.groups.filter((one) => one.query.trim()).slice(0, 6).map((one, n) => <span key={n} className="flex min-w-0 items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: hueTint(one.colour) }} /><span className="truncate">{one.query}</span></span>) : [
-      ...tags.map(([tag, { tint }]) => <span key={tag} className="flex min-w-0 items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: tint }} /><span className="truncate">{tag}</span></span>),
-      ...(untagged ? [<span key=" none" className="flex items-center gap-1.5"><span className="size-2 shrink-0 rounded-full" style={{ background: NOTE_TINT }} />No tag or folder</span>] : [])
+    const tagItems = now.groups ? now.groups.filter((one) => one.query.trim()).slice(0, 6).map((one, n) => <span key={n} className="flex min-w-0 items-center gap-1.5"><InkDot ink={hueTint(one.colour)} size={2} /><span className="truncate">{one.query}</span></span>) : [
+      ...tags.map(([tag, { tint }]) => <span key={tag} className="flex min-w-0 items-center gap-1.5"><InkDot ink={tint} size={2} /><span className="truncate">{tag}</span></span>),
+      ...(untagged ? [<span key=" none" className="flex items-center gap-1.5"><InkDot ink={NOTE_TINT} size={2} />No tag or folder</span>] : [])
     ]
     const kindItems = kinds.map((type) => {
       const Icon = type.icon
@@ -539,7 +540,7 @@ function FindOnMap({ nodes, onPick }: { nodes: NoteMap['nodes']; onPick: (id: st
               <li key={node.id}>
                 <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => pick(node.id)} onMouseMove={(event) => realMove(event) && setAt(n)}
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${n === at ? 'bg-accent' : ''}`}>
-                  <span className="size-2 shrink-0 rounded-full" style={{ background: tintOf(node) }} />
+                  <InkDot ink={tintOf(node)} size={2} />
                   <span className="min-w-0 flex-1 truncate">{node.title || 'New note'}</span>
                   <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                 </button>

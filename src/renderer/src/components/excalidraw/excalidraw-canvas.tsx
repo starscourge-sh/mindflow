@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { MenuIsland } from '@/components/haligtree/row-menu'
+import { Swatch } from '@/components/haligtree/dot'
 
 // The drawing editor's own styles come with it, the first time a drawing is
 // opened, rather than in the one style file every window reads: they are a
@@ -458,9 +459,11 @@ export default function ExcalidrawCanvas({ scene, onChange, start, end, header =
                 <Tip key={color} label={label}>
                   <button type="button" aria-label={label} aria-pressed={seen.background === color}
                     onClick={() => (step(n), set({ viewBackgroundColor: color }))}
-                    className={`size-6 rounded-full border transition-shadow ${seen.background === color ? 'ring-2 ring-foreground/60 ring-offset-1 ring-offset-popover' : 'hover:ring-1 hover:ring-foreground/30'}`}
+                    className="grid size-6 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent"
                     // On a dark canvas a colour is drawn inverted; the swatch shows it as it will look.
-                    style={{ background: color === 'transparent' ? 'var(--background)' : color, filter: light || color === 'transparent' ? undefined : 'invert(93%) hue-rotate(180deg)' }} />
+                    style={{ filter: light || color === 'transparent' ? undefined : 'invert(93%) hue-rotate(180deg)' }}>
+                    <Swatch color={color === 'transparent' ? 'var(--foreground)' : color} own={color === 'transparent'} on={seen.background === color} paper />
+                  </button>
                 </Tip>
               ))}
             </div>

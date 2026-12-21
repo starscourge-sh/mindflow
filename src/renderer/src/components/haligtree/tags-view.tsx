@@ -54,6 +54,7 @@ import { tagFound } from '../../../../main/tag-words'
 import { Example } from './example'
 import { ArrowLeft, Gem, ListTodo } from '@/components/ui/icons'
 import { quoted } from '../../../../main/clip'
+import { Swatch } from './dot'
 
 const ICON = { nugget: Gem, task: ListTodo }
 
@@ -292,7 +293,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-3">
             {/* A colour, and whether writing this tag makes a task, the way
                 #bug does. Labels, not kinds: a colour and one behaviour. */}
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-0.5">
               {COLORS.map((one, index) => (
                 <Tip key={one} label={one}>
                 <button
@@ -302,9 +303,10 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                   onMouseEnter={() => step(index)}
                   // Picked again, the colour comes off: a tag can go back to plain.
                   onClick={() => { const was = current?.color ?? null; const next = was === one ? null : one; void haligtree.setTag(chosen, { color: next }).then(() => (chime('settled'), quietly(() => void haligtree.setTag(chosen, { color: was })))) }}
-                  className={`size-3.5 rounded-full ${current?.color === one ? 'ring-2 ring-foreground/60 ring-offset-1 ring-offset-background' : ''}`}
-                  style={{ background: `var(--tt-color-text-${one})` }}
-                />
+                  className="grid size-6 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent"
+                >
+                  <Swatch color={`var(--tt-color-text-${one})`} on={current?.color === one} />
+                </button>
                 </Tip>
               ))}
             </span>

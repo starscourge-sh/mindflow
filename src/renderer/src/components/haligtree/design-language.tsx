@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { InkDot, Swatch } from './dot'
 import { askSure, CloseBeside, Empty, Island, IslandRow, Kbd, Page, PanelAction, PanelRow, POP_ISLANDS, PropInput, SectionHead, Tip, toast, Typed, VirtualList } from './ui'
 import { Chips } from './display'
 import { Choices } from './settings-show'
@@ -188,6 +189,11 @@ export function DesignLanguage(): React.JSX.Element {
 
         <Part name="Close button" file="components/haligtree/ui.tsx">
           <Row label="CloseBeside" note="✕ only ever means gone; its tip says “Close  Esc”"><CloseBeside onClose={told('Closed')} /></Row>
+        </Part>
+
+        <Part name="Colour circles" file="components/haligtree/dot.tsx">
+          <Row label="InkDot" note="A thing's own colour"><span className="flex gap-3">{(['red', 'yellow', 'green', 'blue', 'purple'] as const).map((one) => <InkDot key={one} ink={`var(--tt-color-text-${one})`} size={3} />)}</span></Row>
+          <Row label="Swatch" note="One to pick: a tick and a stronger halo, never a ring"><span className="flex gap-2">{(['red', 'yellow', 'green', 'blue', 'purple'] as const).map((one) => <Swatch key={one} color={`var(--tt-color-text-${one})`} on={one === 'green'} />)}</span></Row>
         </Part>
 
         <Part name="Page tabs" file="components/haligtree/tab-chips.tsx">

@@ -18,7 +18,7 @@ import {
   PopoverContent,
 } from "@/components/tiptap-ui-primitive/popover"
 import { Island, POP_ISLANDS } from "@/components/haligtree/ui"
-import { Swatch } from "@/components/haligtree/row-menu"
+import { Swatch } from "@/components/haligtree/dot"
 
 // --- Tiptap UI ---
 import type {

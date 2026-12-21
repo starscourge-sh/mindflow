@@ -75,9 +75,17 @@ screen in the app, use its parts, and add the new part here in the same change.
   a bare Button.
 - Don't: put text and a count in a button that changes width (reserve the widest); wrap or cut a button's label.
 
-### Close button (`ui.tsx:704`, `CloseBeside`)
+### A page's main button (`ui.tsx`, `NewButton`)
+- One filled button on a page, the thing it is for (“New goal”, “New gem”, “Study now”); every other one beside it is
+  `quiet`, outlined. Beside something open, it stands at the foot of the list (`ListFoot`), clear of the round ↓.
+
+### The head over what is open beside its list (`ui.tsx`, `OpenHead`; a note's, `NoteHeader`)
+- Its place in the list and ↓ ↑ on the left; its “…”, the menu its row's right click opens, and the ✕ on the right. The
+  ✕ comes from the page the list is on (`BesideContext`, `lib/show-in-list.ts`), so no head goes without one.
+
+### Close button (`ui.tsx`, `CloseBeside`)
 - A square of `size-7` (29.75px), `rounded-md`, a 14px ✕ drawn by `AliveIcon`, quiet ink that turns to full ink with an
-  accent wash on hover. Its tip says "Close  Esc". It plays the fold sound. ✕ only ever means gone; "hide for now" is −.
+  accent wash on hover. Its tip says "Close  Esc" (only "Close" on a note, where Esc is the editor's). It plays the fold sound. ✕ only ever means gone; "hide for now" is −.
 
 ### Page tabs (`components/haligtree/tab-chips.tsx`, `TabChips`)
 - One switch for every page's own tabs (Review, Stats, Goals, Tasks, Questions, the Feed). Fixed at the left of the page's
@@ -100,6 +108,12 @@ screen in the app, use its parts, and add the new part here in the same change.
   and keep the same width on or off (the tick takes the mark's place). Single-choice rows are one row of round choices
   with one highlight that glides between them. `Choices` takes a `label`, `options`, `on`, `pick`, and a `min` width.
 - Don't: show 100 or more tags or groups as a wrap of chips; put a chip row where a tab row is expected.
+
+### A colour circle (`components/haligtree/dot.tsx`, `InkDot` and `Swatch`)
+- One small round of the colour in a soft halo of itself: a quarter of its size more on each side, at 18%. `InkDot` marks a
+  thing's own colour (a calendar, a tag, a group on the map, a goal); `Swatch` is one to pick, 14px in a 24px press.
+- The one picked has a tick and a wider, stronger halo. Never a ring round it.
+- Don't: draw a plain coloured round by hand (`test/round-dots.test.ts` finds it).
 
 ### Switch (`components/ui/switch.tsx`)
 - 28 x 16.6px (24 x 14px small), round, the thumb 3.5 (3) units. Off is `bg-input`, on is `bg-primary`. It plays an "on" or

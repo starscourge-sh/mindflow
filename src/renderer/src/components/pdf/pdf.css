@@ -511,22 +511,6 @@
   cursor: pointer;
 }
 
-.pdf-swatch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: round(0.875rem, 1px);
-  height: round(0.875rem, 1px);
-  border-radius: 999px;
-  color: #fff;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 12%, transparent);
-}
-
-.pdf-swatch svg {
-  width: 0.625rem;
-  height: 0.625rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .pdf-mark.is-flash { animation: none; background: color-mix(in srgb, var(--tt-brand-color-500, #c08a2e) 50%, transparent); }
 }
@@ -622,15 +606,9 @@
   background: var(--tt-brand-color-500, #c08a2e);
 }
 
-.pdf-swatch.is-later {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.pdf-swatch.is-later svg {
+.pdf-later-mark,
+.pdf-later-mark svg {
+  display: inline-flex;
   width: 1rem;
   height: 1rem;
 }
@@ -1109,10 +1087,6 @@
 /* The book's highlights: each its colour, its words and its page; the way to gather them last. */
 .pdf-marks-list .pdf-outline-row {
   align-items: center;
-}
-
-.pdf-marks-list .pdf-swatch {
-  flex: none;
 }
 
 .pdf-gather {
@@ -1643,15 +1617,6 @@
 .read-details-colour[aria-pressed="true"] {
   background-color: var(--mf-surface);
   color: var(--foreground);
-}
-
-.read-details-colour .pdf-swatch {
-  width: 0.625rem;
-  height: 0.625rem;
-}
-
-.read-details-colour[aria-pressed="true"] .pdf-swatch {
-  box-shadow: 0 0 0 2px var(--background), 0 0 0 3px currentColor;
 }
 
 .read-details-marks,

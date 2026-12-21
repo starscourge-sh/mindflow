@@ -4,6 +4,7 @@ import { emojis } from "@tiptap/extension-emoji"
 import { BLOCK_COLORS, type BlockColor } from "@/extensions/block-color"
 import { listDirection, revealRow } from "@/lib/menu-keys"
 import { realMove } from "@/lib/real-move"
+import { Swatch } from "@/components/haligtree/dot"
 
 type Emoji = (typeof emojis)[number] & { emoji: string }
 
@@ -145,10 +146,12 @@ export function IconPicker({
             key={swatch}
             type="button"
             data-color={swatch}
-            data-active={swatch === color ? "" : undefined}
+            aria-pressed={swatch === color}
             title={swatch}
             onClick={() => onPick({ color: swatch })}
-          />
+          >
+            <Swatch color={`var(--tt-color-text-${swatch})`} on={swatch === color} />
+          </button>
         ))}
       </div>
       )}

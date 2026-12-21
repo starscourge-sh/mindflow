@@ -55,6 +55,7 @@ import { splitTags } from '@/lib/haligtree'
 import { quoted } from '../../../../main/clip'
 import { goalChips, goalDays, studyChips, useStudy, type StudyDay } from './study-days'
 import { WeekLine, useWeekLines } from './week-line'
+import { InkDot } from './dot'
 import '@/lib/carry-cursor'
 
 type Mode = 'day' | 'week' | 'month'
@@ -2023,7 +2024,7 @@ function Untimed({ task, due, kids, carry, start, onPick, taskNow, landed }: { t
         onDoubleClick={(event) => event.stopPropagation()}
         className={`flex h-6 min-w-0 shrink-0 touch-none items-center gap-1 rounded-[5px] pr-1 pl-1.5 text-left text-control text-foreground transition-colors duration-150 motion-reduce:transition-none ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}
         style={{ background: `color-mix(in oklab, ${color} 14%, var(--background))` }}>
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
+        <InkDot ink={color} size={1.5} />
         <TaskSite task={task} tip={false} className="size-3" />
         <span dir="auto" className="truncate">{due && <span className="font-semibold">Due: </span>}{name}</span>
         <KidsCount bare id={task.id} kids={kids} />

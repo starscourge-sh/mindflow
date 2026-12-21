@@ -10,6 +10,7 @@ import { still } from "@/lib/motion"
 import { X } from "@/components/ui/icons"
 import { ISLAND, Tip } from "@/components/haligtree/ui"
 import { CanvasButton, CanvasGrip, CanvasHead, CanvasRule, FullScreenButton, useFullScreen } from "@/components/haligtree/canvas-block"
+import { InkDot } from "@/components/haligtree/dot"
 import {
   COLORS, DEFAULT_SLIDER, DEFAULT_VIEW, contour, fitView, meaningOf, newLine, niceStep, numberOf, sampleCurve, tickLabel, zoomAt,
   type GraphLine, type Meaning, type Slider, type View,
@@ -541,10 +542,11 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
                   <button
                     type="button"
                     className="mf-graph-swatch"
-                    style={{ color: `var(--tt-color-text-${line.color})` }}
                     aria-label={`Colour: ${line.color}. Click for the next`}
                     onClick={() => nextColor(line)}
-                  />
+                  >
+                    <InkDot ink={`var(--tt-color-text-${line.color})`} size={3} />
+                  </button>
                 </Tip>
                 {open ? (
                   <input

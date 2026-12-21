@@ -12,6 +12,7 @@ import { slideTo, slidesHeard } from '@/lib/laid-at'
 import { shutPlace, openRows, placeOf } from '@/lib/row-folds'
 import { cut } from '../../../../main/clip'
 import { brief } from '../../../../main/dates'
+import { InkDot } from './dot'
 import '@/lib/carry-cursor'
 
 /**
@@ -1340,7 +1341,7 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
               className={cn('col-start-1 row-start-1 flex min-w-0 gap-2 bg-popover px-2.5 py-1.5 font-medium shadow-(--mf-shadow-lift) ring-1 ring-foreground/10', refused || on ? 'items-start rounded-lg' : 'items-center whitespace-nowrap rounded-full')}
               style={on ? { backgroundColor: on.ground, color: 'var(--foreground)' } : undefined}
               initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
-              <span className={cn('size-2 rounded-full shrink-0', (refused || on) && 'mt-[0.4em]')} style={{ background: tint ?? 'var(--muted-foreground)' }} />
+              <InkDot ink={tint ?? 'var(--muted-foreground)'} size={2} className={(refused || on) ? 'mt-[0.4em]' : undefined} />
               <span className={cn(on ? 'line-clamp-2 min-w-0' : !refused && 'min-w-0 truncate')}>{words}</span>
             </motion.span>
           )}

@@ -9,6 +9,7 @@ import { menuIcon } from '@/components/ui/menu-icon'
 import { helpWords, type Away } from "@/components/haligtree/writing-help"
 import { MenuPeek, type MenuPeekEntry } from "@/components/haligtree/menu-peeks"
 import { MCard } from "@/components/haligtree/peek"
+import { Swatch } from "@/components/haligtree/dot"
 import { BLANK } from "@/lib/blanks"
 import { chime } from "@/lib/sound"
 import { quoted } from '../../../../main/clip'
@@ -65,27 +66,19 @@ export type ReadActions = {
 /** What "Mark for a card" does, said on its swatch wherever it shows. */
 export const LATER_TIP = "Mark for a card: mark words to turn into cards later, all at once"
 
-/** A swatch: a round of the colour, ticked when it is the one in use. */
-function Swatch({ color, on, later = false }: { color: string; on: boolean; /** "Mark for a card": drawn as its dashed underline, not a colour. */ later?: boolean }): React.JSX.Element {
+/** A highlight's colour to pick, as every row of colours draws it; “Mark for a card” is its own mark. */
+export function MarkSwatch({ color, on, later = false }: { color: string; on: boolean; /** "Mark for a card": drawn as its dashed underline, not a colour. */ later?: boolean }): React.JSX.Element {
   // "Mark for a card" is not a colour: a little card over the dashed underline it leaves in the page, filled when it is the one in use.
   if (later)
     return (
-      <span aria-hidden className="pdf-swatch is-later" style={{ color }}>
+      <span aria-hidden className="pdf-later-mark" style={{ color }}>
         <svg viewBox="0 0 16 16">
           <rect x="3" y="2.25" width="10" height="7.5" rx="1.75" fill={on ? "currentColor" : "none"} fillOpacity={on ? 0.35 : undefined} stroke="currentColor" strokeWidth="1.4" />
           <path d="M1.5 13.5h13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.4 1.6" strokeLinecap="butt" />
         </svg>
       </span>
     )
-  return (
-    <span aria-hidden className={`pdf-swatch${later ? " is-later" : ""}`} style={later ? { color } : { background: color }}>
-      {on && (
-        <svg viewBox="0 0 12 12">
-          <path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
-    </span>
-  )
+  return <Swatch color={color} on={on} />
 }
 
 /**
@@ -370,7 +363,7 @@ function ColourRow({ on, onPick }: { on: string | null | undefined; onPick: (col
     <div role="group" aria-label="Highlight colour" className="flex items-center gap-1 px-1.5 py-1">
       {MARK_COLORS.map((one) => (
         <ContextMenuItem key={one.label} data-peek={one.id === "later" ? "later" : `colour-${one.id ?? "book"}`} aria-label={one.id === "later" ? LATER_TIP : one.label} aria-checked={one.id === on} role="menuitemradio" onSelect={() => onPick(one.id)} className="flex size-6 items-center justify-center rounded-md p-0 focus:bg-accent">
-          <Swatch color={one.css} on={one.id === on} later={one.id === "later"} />
+          <MarkSwatch color={one.css} on={one.id === on} later={one.id === "later"} />
         </ContextMenuItem>
       ))}
     </div>

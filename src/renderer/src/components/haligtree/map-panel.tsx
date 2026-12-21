@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn'
 import { groupChoices, groupName, hueTint, MAP_HUES, MAP_LOOK, type GroupChoice, type MapGroup, type MapLook } from '@/lib/map-look'
 import type { MapNode } from '@/lib/notes'
 import { Island, POP_ISLANDS, Tip } from './ui'
-import { Swatch } from './row-menu'
+import { InkDot, Swatch } from './dot'
 import { SCRUB, ScrubField } from '@/components/pdf/scrub-field'
 
 /**
@@ -218,7 +218,7 @@ function Colour({ hue, pick }: { hue: string; pick: (hue: string) => void }): Re
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" aria-label="Its colour" data-map-group-colour={hue} className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent">
-          <span className="size-3.5 rounded-full shrink-0" style={{ background: hueTint(hue) }} />
+          <InkDot ink={hueTint(hue)} size={3} />
         </button>
       </PopoverTrigger>
       {/* The nine on one line under a small heading, drawn as every row of colours is (the marked day's, a menu's): a

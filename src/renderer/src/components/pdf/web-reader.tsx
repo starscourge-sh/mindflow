@@ -50,6 +50,7 @@ import { touch } from '@/lib/open-today'
 import { keepWebPlace, webPlaces } from '@/lib/note-place'
 import { said } from '@/lib/host'
 import { keepLink } from '@/lib/keep-link'
+import { InkDot } from '@/components/haligtree/dot'
 import { Orb } from '@/components/haligtree/orb'
 import { listEnd, stopJob } from '@/components/haligtree/ui'
 import { markRoom } from '@/extensions/block-room'
@@ -978,7 +979,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
                 data-moved={moved.has(one.id) || undefined}
                 onClick={() => (moved.has(one.id) ? said('Its place moved: the article was rewritten, and these words are not in it now. They stay kept here, and in their gem.') : setFlash(one.id))}
               >
-                <span aria-hidden className="pdf-swatch" style={{ background: markCss(one.color) }} />
+                <InkDot ink={markCss(one.color)} />
                 <span className="pdf-outline-title">{one.quote.replace(/\s+/g, ' ').trim()}</span>
                 {moved.has(one.id) && <span className="pdf-outline-page">place moved</span>}
               </button>

@@ -32,6 +32,7 @@ import { Check, EyeOff, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
 import { cardItem } from '@/lib/share-card'
 import { headword } from '@/lib/headword'
+import { InkDot } from '@/components/haligtree/dot'
 
 /** One property out of a capture's fields, or null. */
 export const fieldOf = (fields: string | null | undefined, key: string): string | null => {
@@ -257,7 +258,7 @@ export const kindItem = (all: { id: string; kind?: string | null; label?: string
   const kinds = [...new Set(all.map((each) => each.kind ?? 'note'))]
   const now = kinds.length === 1 ? kinds[0] : null
   const one = all.length === 1
-  const dot = (tint: string): ReactNode => <span aria-hidden data-kind-dot="" className="mx-[0.1875rem] size-2 shrink-0 rounded-full" style={{ background: tint }} />
+  const dot = (tint: string): ReactNode => <InkDot ink={tint} size={2} data-kind-dot="" className="mx-[0.1875rem]" />
   const pick = (to: string): void => {
     if (one) return void changeKind('captures', all[0].id, all[0].kind ?? 'note', to)
     if (to === 'todo') return void makeTasks(all.map((each) => ({ id: each.id, title: each.label ?? each.title ?? '', private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after())

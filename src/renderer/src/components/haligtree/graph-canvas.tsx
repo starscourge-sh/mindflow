@@ -18,6 +18,7 @@ import { hueTint, MAP_LOOK, type MapLook } from '@/lib/map-look'
 import { plural } from '../../../../main/dates'
 import { DOT, layMap, windOut } from '@/lib/map-forces'
 import { startLayout } from './map-layout-start'
+import { InkDot } from './dot'
 
 /** `px`, `py`: where it is drawn this frame, a breath away from where it sits. `ringed`: the one you are on, in a ring. */
 type Dot = MapNode & SimulationNodeDatum & { r: number; r0: number; ringed: boolean; px: number; py: number; private?: boolean }
@@ -1534,7 +1535,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, fit: fitRef, fly,
         <div ref={card} key={hover.dot.id} style={{ animation: still() ? undefined : 'mf-fade 160ms var(--mf-ease) 80ms both' }} data-map-tip data-private={hover.dot.private ? '' : undefined} className={cn(`pointer-events-none invisible absolute z-10 flex flex-col gap-0.5 ${TIP}`, small ? 'max-w-[13rem]' : 'max-w-xs')}>
           <span className="private-text truncate font-medium">{hover.dot.title || 'New note'}</span>
           <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="size-2 rounded-full shrink-0" style={{ background: hover.dot.id === centre || hover.dot.id === you ? 'var(--tt-brand-color-400)' : paint?.(hover.dot) ?? tintOf(hover.dot) }} />
+            <InkDot ink={hover.dot.id === centre || hover.dot.id === you ? 'var(--tt-brand-color-400)' : paint?.(hover.dot) ?? tintOf(hover.dot)} size={2} />
             {about?.[hover.dot.id] ? `${about[hover.dot.id]} · ` : ''}
             {hover.dot.id === you ? 'This note' : hover.dot.id === centre ? (hover.dot.type === 'pdf' ? 'This book' : 'This note') : hover.dot.kind === 'person' ? 'Person' : hover.dot.kind === 'source' ? 'Source' : hover.dot.kind === 'tag' ? 'Tag' : hover.dot.kind === 'pdf' ? 'PDF' : hover.dot.kind === 'web' ? 'Web article' : kind?.label ?? (hover.dot.type === 'card' ? 'Card' : hover.dot.type === 'article' ? 'Page' : 'Note')}
             {/* A tag's own dot is named by its tag already: said once. */}

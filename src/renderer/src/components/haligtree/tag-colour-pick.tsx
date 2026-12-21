@@ -3,7 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { TagIcon } from './tag-icon'
-import { Swatch } from './row-menu'
+import { Swatch } from './dot'
 import { Island, POP_ISLANDS, Tip, quietly } from './ui'
 
 const TAG_COLOURS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const

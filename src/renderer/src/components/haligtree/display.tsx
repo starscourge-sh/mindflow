@@ -20,6 +20,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, LayoutGrid, List as LayoutList 
 import { DROP_LIT } from './sortable'
 import { Tiles } from './tab-chips'
 import { RowMenu, type RowItem } from './row-menu'
+import { InkDot } from './dot'
 
 /**
  * Display, the way Todoist and Linear do it: one button on a list that holds
@@ -401,7 +402,7 @@ export function Pick({ options, chosen, many, onPick }: { options: Choice[]; cho
     chime(next.has(key) ? 'open' : 'fold')
     return next
   })
-  const icon = (one: Choice): React.JSX.Element | null => one.icon ? <one.icon className="size-4" style={{ color: one.tint }} /> : one.tint ? <span className="size-2.5 rounded-full shrink-0" style={{ background: one.tint }} /> : null
+  const icon = (one: Choice): React.JSX.Element | null => one.icon ? <one.icon className="size-4" style={{ color: one.tint }} /> : one.tint ? <InkDot ink={one.tint} /> : null
   const item = (one: Choice, label: ReactNode = one.label, lead: ReactNode = null): React.JSX.Element => {
     const on = chosen.includes(one.id)
     return many ? (
@@ -660,7 +661,7 @@ export function FilterChips<T>({ view, onChange, facets, defaults = {}, quick = 
     chime(list.includes(id) ? 'off' : 'on')
     onChange({ ...view, filter: { ...view.filter, [key]: list.includes(id) ? list.filter((one) => one !== id) : [...list, id] } })
   }
-  const icon = (one: Choice): ReactNode => (one.icon ? <one.icon className="size-3.5" style={{ color: one.tint }} /> : one.tint ? <span className="size-2 rounded-full shrink-0" style={{ background: one.tint }} /> : null)
+  const icon = (one: Choice): ReactNode => (one.icon ? <one.icon className="size-3.5" style={{ color: one.tint }} /> : one.tint ? <InkDot ink={one.tint} size={2} /> : null)
   const chips = (
     // One line that scrolls sideways, fading where there is more, never wrapping under itself.
     // Only a chip itself toggles: a click in the space beside one does nothing (the light's own click-through is left out here).

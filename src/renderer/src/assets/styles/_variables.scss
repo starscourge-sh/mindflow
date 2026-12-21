@@ -398,30 +398,27 @@ $mf-themes: (
   flex: none;
   align-items: center;
 
+  /* Three of the app's colour circles (main.css `ink-dot`), side by side in the room one row gives them. */
   i {
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 999px;
-    /* A ring in the surface behind, so overlapping dots stay three dots. */
-    box-shadow: 0 0 0 2px var(--mf-swatch-ring, var(--background));
+    --dot-size: 0.4375rem;
   }
 
   /* Each dot after the first, never "i + i" (main.css, the reading rhythm, says why). */
   i:not(:first-child) {
-    margin-left: -0.25rem;
+    margin-left: 0.25rem;
   }
 }
 
 /* `dark` is the vendored ramp at the top of this file rather than an entry in
    the map, so its three are written out. */
 .mf-swatch-dark i:nth-child(1) {
-  background: #c23600;
+  --dot-ink: #c23600;
 }
 .mf-swatch-dark i:nth-child(2) {
-  background: hsl(36, 54%, 55%);
+  --dot-ink: hsl(36, 54%, 55%);
 }
 .mf-swatch-dark i:nth-child(3) {
-  background: hsl(145, 32%, 47%);
+  --dot-ink: hsl(145, 32%, 47%);
 }
 
 /* `:root.name`, not `.name`: it has to outrank `.dark`, which sets a caret and
@@ -442,7 +439,7 @@ $mf-themes: (
      wears, so the stack is a fair sample of the page. */
   @each $mf-role, $mf-hue in ("1": "accent", "2": "yellow", "3": "green") {
     .mf-swatch-#{$mf-name} i:nth-child(#{$mf-role}) {
-      background: #{map.get($mf-theme, $mf-hue)};
+      --dot-ink: #{map.get($mf-theme, $mf-hue)};
     }
   }
 

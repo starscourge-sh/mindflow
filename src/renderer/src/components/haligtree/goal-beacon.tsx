@@ -18,6 +18,7 @@ import { glanceOf, moreSaid } from '../../../../main/goal-glance'
 import { SandboxStamp } from '@/components/haligtree/sandbox'
 import { SANDBOX } from '@/lib/sandbox'
 import { quoted } from '../../../../main/clip'
+import { InkDot } from './dot'
 
 /**
  * A goal's card on the desktop (main.css .mf-glance: the float colour, whole, a hairline of light inside its top edge,
@@ -166,7 +167,7 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
               {/* The next day marked for this goal, if there is one before its day. */}
               {next && (
                 <p data-goal-next={next.id} className="flex min-w-0 items-center gap-1.5 text-control leading-snug">
-                  <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: next.color ? `var(--tt-color-text-${next.color})` : goalInk(goal) }} />
+                  <InkDot ink={next.color ? `var(--tt-color-text-${next.color})` : goalInk(goal)} size={2} />
                   <span title={next.title} className="private-text min-w-0 truncate">{next.icon ? `${next.icon} ` : ''}{next.title}</span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">{inDays(next.day, today)}</span>
                 </p>

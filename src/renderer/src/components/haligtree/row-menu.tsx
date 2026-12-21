@@ -2,6 +2,7 @@ import { glideWay } from '@/lib/motion'
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
 import { Children, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
+import { Swatch } from './dot'
 import { ISLAND, refuse, toast, Tip } from './ui'
 import { cn } from '@/lib/cn'
 import { fold } from '@/lib/menu-fold'
@@ -174,16 +175,6 @@ export const flat = (items: RowItem[]): MenuItem[] => {
  */
 export const pageMenu = (items: RowItem[]): (MenuItem | { label: string; items: RowItem[] })[] =>
   items.flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flat([item])))
-
-/** One colour to pick, as every row of them draws it (a menu's swatches, a book's nine in Settings): a small round of it, ticked and ringed when it is the one in use (the owner, 27 Nov: round across the app). */
-/** `own`: no colour of its own, the theme's: a ring of the theme's colour, never a round filled with it. Filled, a book's
- * "No colour" stood beside "Blue" as a second blue dot in a blue theme (the owner, 18 Dec). */
-export const Swatch = ({ color, on, own }: { color: string; on: boolean; own?: boolean }): React.JSX.Element => (
-  <span aria-hidden data-swatch={on ? 'on' : ''} data-swatch-own={own ? '' : undefined} className={`flex size-4 shrink-0 items-center justify-center rounded-full ${on ? 'outline-2 outline-offset-1 outline-foreground/60' : ''}`} style={own ? { boxShadow: `inset 0 0 0 2px ${color}` } : { background: color }}>
-    {/* Its tick in whichever of dark and light reads on it: the page's own colour was lost on a pale yellow. */}
-    {on && <svg viewBox="0 0 12 12" className="size-3" style={{ color: own ? color : `oklch(from ${color} clamp(0.25, (0.72 - l) * 1000, 0.98) 0 h)` }}><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-  </span>
-)
 
 /** The lines of a menu, drawn: shared by the menu and the ones that open beside it, and by a sticky's menu window (windows/menu.tsx).
  * `run`: how a chosen line runs; a row's menu runs it once it has closed (RowMenu `later`), elsewhere at once. */

@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Kbd, Tip, Typed, refuse, toast } from './ui'
 import { BOX_TIPS, quietLine } from './box-tips'
 import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/lib/books'
-import { Swatch as ColourSwatch } from './row-menu'
+import { InkDot, Swatch as ColourSwatch } from './dot'
 import { LOOKS, pickLook, type Look } from './place-homes'
 import type { Settings } from '@/lib/haligtree'
 import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
@@ -303,7 +303,7 @@ const Line = ({ text }: { text: string }): React.JSX.Element => {
   return (
     <span className="flex items-center">
       <span className="whitespace-pre"><span className="text-muted-foreground">{key}</span>{rest}</span>
-      {colour && <i className="ml-2 inline-block size-2.5 shrink-0 rounded-full ring-1 ring-foreground/25" style={{ background: colour }} />}
+      {colour && <InkDot ink={colour} className="ml-3" />}
     </span>
   )
 }
@@ -517,7 +517,7 @@ export function MotionSample({ on }: { on: boolean }): React.JSX.Element {
     <span ref={cards} data-preview="motion" className="flex h-9 items-center gap-1 rounded-md border bg-background px-1.5">
       {MOTION_CARDS.map((one) => (
         <span key={one.word} className="flex h-6 items-center gap-1 rounded-[4px] border bg-card px-1.5 text-[0.6875rem] leading-none text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.06)]">
-          <span className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tt-color-text-${one.tint})` }} />{one.word}
+          <InkDot ink={`var(--tt-color-text-${one.tint})`} size={1.5} />{one.word}
         </span>
       ))}
     </span>

@@ -32,6 +32,7 @@ import { FolderRows, TOP_DROP, folderDrop, newFolderHere, pageOf } from './side-
 import { calendarInk, events, useCalendars } from '@/lib/events'
 import { clock } from '@/lib/clock'
 import { dayjs, num } from '../../../../main/dates'
+import { InkDot } from './dot'
 
 
 /**
@@ -218,7 +219,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, beside }: { id:
           {coming.events.length ? coming.events.map((one) => (
             <button key={one.key} type="button" data-folder-event={one.key} onClick={() => (chime('open'), onOpen('event', one.key))}
               className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-left hover:bg-accent/60">
-              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk(coming.calendars.find((cal) => cal.id === one.calendarId)) }} />
+              <InkDot ink={calendarInk(coming.calendars.find((cal) => cal.id === one.calendarId))} />
               <span className="min-w-0 flex-1 truncate">{one.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{dayjs(one.start).format('ddd D MMM')}{one.allDay ? '' : ` ${clock(one.start)}`}</span>
             </button>

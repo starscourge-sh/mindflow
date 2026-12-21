@@ -39,6 +39,7 @@ import { num } from '../../../../main/dates'
 import { foldThis, useRingWords } from './ring-words'
 import { signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { stickyKindWord } from '../../../../main/sticky-kind'
+import { Swatch } from './dot'
 
 // The editor only once you edit: at rest a sticky is just the light drawing below.
 const HaligtreeEditor = lazy(() => import('@/components/haligtree').then((one) => ({ default: one.HaligtreeEditor })))
@@ -380,7 +381,7 @@ const FOOT_TINTS: [string, string, string][] = [['butter', 'Yellow', TINT_HUE.bu
 
 /**
  * A note's foot, as the reference's stickies have it (work-waiting 81): its paper colours on the left, the chosen one
- * ringed, and on the right “Delete” (into the Bin) and “Archive” (out of sight), each said on the card with
+ * ticked, and on the right “Delete” (into the Bin) and “Archive” (out of sight), each said on the card with
  * “Bring it back”. Shown while the pointer is on the card, fading in as the grip does, so a note at rest is its words
  * alone. The right-click menu keeps all three.
  */
@@ -398,8 +399,7 @@ function StickyFoot({ onComplete, onBin }: { onComplete: () => void; onBin: () =
           <Tip key={id} label={label}>
             <button type="button" role="radio" aria-checked={tint === id} aria-label={label} data-sticky-swatch={id}
               onClick={() => tint !== id && window.api.setStickyTint(id)}
-              className={`size-3.5 cursor-pointer rounded-full border border-foreground/25 transition-[box-shadow,scale] duration-150 active:scale-90 ${tint === id ? 'ring-2 ring-foreground/45 ring-offset-1 ring-offset-transparent' : 'hover:scale-110'}`}
-              style={{ background: color }} />
+              className="cursor-pointer p-0.5 transition-[scale] duration-150 hover:scale-110 active:scale-90"><Swatch color={color} on={tint === id} paper /></button>
           </Tip>
         ))}
       </div>

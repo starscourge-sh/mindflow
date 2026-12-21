@@ -35,6 +35,7 @@ import { LIFT, SOLID } from '@/lib/float'
 import { APP_NAME } from '../../../../main/name'
 import { howLong } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
+import { InkDot } from './dot'
 
 /** Where a set of rounds stands, work or a break; 'work' for anything that is not one. */
 const roundsPhase = (rounds: string | null | undefined): string => {
@@ -228,7 +229,7 @@ function InAnotherBook({ focus, now, notch }: { focus: Elsewhere; now: number; n
       <button type="button" data-focus-elsewhere={focus.book} onClick={() => (chime('tap'), void window.api.haligtree('books:go', focus.book))}
         style={{ backgroundImage: SOLID, backgroundColor: 'Canvas', filter: lift() }}
         className="flex h-[34px] max-w-[300px] items-center gap-2 rounded-full [corner-shape:superellipse(1.4)] border px-3 font-sans text-[0.7647rem] text-foreground transition-transform duration-150 active:scale-[0.97]">
-        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: focus.color ? hueVar(focus.color as Hue) : 'var(--tt-brand-color-400)' }} />
+        <InkDot ink={focus.color ? hueVar(focus.color as Hue) : 'var(--tt-brand-color-400)'} size={2} />
         <span className="shrink-0 font-semibold">In {focus.bookName}</span>
         <span className="min-w-0 truncate">{focus.goal}</span>
         <span className="shrink-0 font-semibold tabular-nums">{time}</span>

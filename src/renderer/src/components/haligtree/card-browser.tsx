@@ -34,6 +34,7 @@ import { Example } from './example'
 import { EXAMPLE, exampleCard } from '@/lib/examples'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { InkDot } from './dot'
 
 /** One card as the browser lists it (haligtree.ts `cards:all`). */
 export type BrowsedCard = { id: string; prompt: string; title: string; answer: string; tags: string[]; dueAt: string | null; createdAt: string; paused: boolean; difficulty: number | null; reviews: number; stage: 'new' | 'learning' | 'learnt'; /** Remembered across a gap of 15 days or more. */ known: boolean; /** Things the answer asks for; past 4 it is too big. */ things: number; /** Seconds it takes you, from 2 or more timed reviews. */ seconds: number | null
@@ -346,7 +347,7 @@ function EditCard({ card, tint, onDone }: { card: BrowsedCard; tint: string; /**
         {card.made !== 'deck' && <input data-card-edit-source aria-label="Source" value={source} onChange={(event) => setSource(event.target.value)} onKeyDown={keys}
           placeholder="Source: a book or video" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />}
         <Tip label="#tags are written in the answer. Enter keeps, ⇧Enter a new line, Esc drops">
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-muted-foreground"><span aria-hidden className="size-1.5 rounded-full shrink-0" style={{ background: tint }} />↩ keep</span>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-muted-foreground"><InkDot ink={tint} size={1.5} />↩ keep</span>
         </Tip>
       </div>
     </div>
@@ -730,7 +731,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return (
       <div {...common} data-picked={on || undefined} data-set-aside={card.paused ? '' : undefined} data-table-row
         className={`${TABLE_ROW} border-b border-border/60 ${fixing ? 'flex-wrap' : ''} ${on ? PICKED_ROW : ''}`}>
-        <span data-table-lead data-card-stage className={`${TABLE_LEAD} flex items-center gap-1.5`}><span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: tintOf(card) }} />{STAGES.find((one) => one.id === stageOf(card))!.word}</span>
+        <span data-table-lead data-card-stage className={`${TABLE_LEAD} flex items-center gap-1.5 overflow-visible!`}><InkDot ink={tintOf(card)} size={1.5} /><span className="truncate">{STAGES.find((one) => one.id === stageOf(card))!.word}</span></span>
         {question(card, `${TABLE_NAME} ${COLUMNS.name}`)}
         {mark(card)}
         {density === 'compact' && <span data-card-answer className={`${TABLE_QUIET} ${COLUMNS.answer}`}>{answerShown(card) || 'No answer yet'}</span>}

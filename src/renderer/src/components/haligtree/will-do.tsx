@@ -8,6 +8,7 @@ import { NameChips } from '@/lib/task-people'
 import { Tip } from './ui'
 import { loud } from '@/lib/loud'
 import { quoted } from '../../../../main/clip'
+import { InkDot } from './dot'
 
 type Item = { key: string; effect: string; color: string; tokens: BoxToken[]; notTask?: true; card?: true; info?: true }
 
@@ -250,7 +251,7 @@ export function TokenHint({ hover }: { hover: { token: BoxToken; rect: DOMRect }
       style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 300)), top: rect.bottom + 6 }}
     >
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--tt-color-text-${token.color})` }} />
+        <InkDot ink={`var(--tt-color-text-${token.color})`} size={1.5} />
         {said}
       </span>
       {token.guess && <span data-token-guess {...loud('warn')}>A guess: {token.guess.replace(/^Read/, 'read')}</span>}

@@ -70,6 +70,25 @@
   &:focus, &:focus-visible { --mf-rule-ink: 42%; }
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
+/* Every colour circle in the app: a small round of its colour in a soft halo of itself (components/haligtree/dot.tsx says
+   why). `--dot-ink` is its colour, `--dot-size` how wide it is, on whole pixels as every small dot is; the halo is a
+   quarter of that more on each side, and wider and stronger on the one picked. */
+@utility ink-dot {
+  --dot-halo: calc(var(--dot-size) / 4);
+  --dot-glow: 18%;
+  flex-shrink: 0;
+  width: round(var(--dot-size), 1px);
+  height: round(var(--dot-size), 1px);
+  border-radius: 999px;
+  background-color: var(--dot-ink);
+  box-shadow: inset 0 0 0 1px var(--dot-edge, transparent), 0 0 0 var(--dot-halo) color-mix(in oklab, var(--dot-ink) var(--dot-glow), transparent);
+  transition: box-shadow 150ms var(--mf-ease, ease-in-out);
+  /* A book's or a page's “No colour”: a ring of the theme's own, never a round of it. */
+  &[data-swatch-own] {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--dot-ink), 0 0 0 var(--dot-halo) color-mix(in oklab, var(--dot-ink) var(--dot-glow), transparent);
+  }
+}
 /* A small control (a tick, a dot, a chip) pressed anywhere in the 24px round
    it, with no change to how it looks or where it sits. It needs `relative`
    (or any position), and no box of its own or above it that clips: a name cut
@@ -5595,7 +5614,7 @@ html:is([data-dragging], [data-split-drag]) [data-task-row] button[data-add-subt
    straight edge turns into the curve all at once; a superellipse eases into it. Zero weight (:where), so any part can
    ask for another shape. Circles stay circles: a dot, a tick, a face or a capsule is round on purpose, as in macOS. */
 :where(*, ::before, ::after) { corner-shape: superellipse(1.4); }
-:where(.rounded-full) { corner-shape: round; }
+:where(.rounded-full, .ink-dot) { corner-shape: round; }
 /* A rounded box that clips a soft blur at its foot keeps the circle's arc: Chromium clips a continuous corner with a
    path, and under that path the blur's fading mask is dropped, so the fade at a page's foot became a hard-edged
    square (the owner, 7 Dec, Home's "From this week"). */

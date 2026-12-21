@@ -22,3 +22,15 @@ test('every fixed-size round element keeps its shape in a row', () => {
   }
   assert.deepEqual(bad, [])
 })
+
+// A colour drawn as a circle is the app's one dot (components/haligtree/dot.tsx: a small round in a soft halo of itself),
+// never a plain round drawn by hand beside it (the owner, 21 Dec: "can you make all color circles show using these fancy
+// circles"). Not colours: the clock's red “now” marks, a task's grip, a tick's ground, and the little drawn scenes.
+test('every colour circle is the shared dot', () => {
+  const notColours = /style=\{\{ background: (RED|task\.status|'var\(--mf-chip-bg-green\)')/
+  const bad: string[] = []
+  for (const file of walk(join(import.meta.dirname, '..', 'src/renderer/src')).filter((one) => !/(power-demos|slash-peek)\.tsx$/.test(one)))
+    for (const [tag] of readFileSync(file, 'utf8').matchAll(/<(?:span|i)\b[^>]*?\brounded-full\b[^>]*?style=\{\{ background(?:Color)?: [^>]*?\/?>/g))
+      if (/(?<![\w-])size-(?:1\.5|2|2\.5|3|3\.5)\b/.test(tag) && !notColours.test(tag)) bad.push(`${file}: ${tag.slice(0, 160)}`)
+  assert.deepEqual(bad, [])
+})

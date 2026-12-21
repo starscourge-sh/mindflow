@@ -4840,28 +4840,17 @@ body > div[dir] > .tableWrapper {
   }
 }
 
-// The colours, as the app's swatches everywhere: small squares in one row.
+// The colours in one row, each the app's own swatch (dot.tsx).
 .tiptap-icon-picker-colors {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.125rem 0.25rem;
+  gap: 0.125rem;
 
   button {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 0.25rem;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
     cursor: pointer;
-
-    &[data-active] {
-      outline: 1.5px solid var(--foreground);
-      outline-offset: 1.5px;
-    }
-  }
-
-  @each $name in ("gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red") {
-    button[data-color="#{$name}"] {
-      background-color: var(--tt-color-text-#{$name});
-    }
   }
 }
 
@@ -6084,11 +6073,8 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 }
 
 .mf-graph-swatch {
-  width: 0.75rem;
-  height: 0.75rem;
+  display: flex;
   margin-left: 0.25rem;
-  border-radius: 999px;
-  background-color: currentColor;
   cursor: pointer;
   transition: transform 120ms var(--mf-ease);
 

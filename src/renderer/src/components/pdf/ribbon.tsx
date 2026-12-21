@@ -6,7 +6,7 @@ import { EASE, motionNow } from '@/lib/motion'
 import { call } from '@/lib/haligtree'
 import { detent } from '@/lib/haptics'
 import { HUES, hueName, hueVar, type Hue } from '@/lib/books'
-import { Swatch } from '@/components/haligtree/row-menu'
+import { Swatch } from '@/components/haligtree/dot'
 import { useClearOfFootHole } from '@/components/haligtree/blur-edge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 

@@ -52,6 +52,7 @@ import { ClueWords, reword } from './questions-view'
 import { CollectionHeader, MenuButton, pictureIn as firstPicture } from './collection-header'
 import { PictureTiles } from './picture-tiles'
 import { DatePicker } from './date-picker'
+import { InkDot, Swatch } from './dot'
 import { placeFor } from './picker-at'
 import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
 import { taskName } from '@/lib/tasks'
@@ -673,8 +674,9 @@ function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog,
             <Tip label="Its colour">
               <PopoverTrigger asChild>
                 <button type="button" data-goal-dot={item.goalColor ?? GOAL_COLORS[0]} aria-label="Its colour" aria-expanded={colours} onClick={(event) => event.stopPropagation()}
-                  className="size-3 shrink-0 cursor-pointer rounded-full outline-none transition-transform duration-150 hover:scale-125 focus-visible:scale-125 active:scale-95"
-                  style={{ background: ink, boxShadow: `0 0 0 ${colours ? 4 : 3}px color-mix(in oklab, ${ink} ${colours ? 40 : 18}%, transparent)` }} />
+                  className="flex shrink-0 cursor-pointer outline-none transition-transform duration-150 hover:scale-125 focus-visible:scale-125 active:scale-95">
+                  <InkDot ink={ink} size={3} style={colours ? { '--dot-halo': '0.25rem', '--dot-glow': '40%' } as React.CSSProperties : undefined} />
+                </button>
               </PopoverTrigger>
             </Tip>
             <PopoverContent align="start" data-goal-colours className={`w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} {...held}
@@ -1451,8 +1453,8 @@ function GoalColor({ item, named = true }: { item: Pick<Item, 'id' | 'goalColor'
         {GOAL_COLORS.map((one) => (
           <Tip key={one} label={one[0].toUpperCase() + one.slice(1)}>
             <button type="button" aria-label={one} aria-pressed={now === one} data-goal-swatch={one} onClick={() => pick(one)}
-              className={`grid size-6 place-items-center rounded-full transition-transform hover:scale-110 active:scale-[0.97] ${now === one ? 'ring-2 ring-foreground/30 ring-offset-1 ring-offset-popover' : ''}`}>
-              <span className="size-3.5 rounded-full shrink-0" style={{ background: `var(--tt-color-text-${one})` }} />
+              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-accent">
+              <Swatch color={`var(--tt-color-text-${one})`} on={now === one} />
             </button>
           </Tip>
         ))}

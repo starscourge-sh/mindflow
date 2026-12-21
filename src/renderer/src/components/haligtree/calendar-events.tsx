@@ -34,6 +34,7 @@ import { quoted } from '../../../../main/clip'
 import { IslandBox, useFold } from './islands'
 import type { Place } from './cal-add'
 import { clickOpens } from './month-plan'
+import { InkDot, Swatch } from './dot'
 
 /** As the grid draws hours: one hour's height, and the steps a time snaps to. */
 export const HOUR = 56
@@ -317,7 +318,7 @@ function eventMenu(one: Shown, { onOpen, calendars = [] }: { onOpen?: (type: str
     { label: one.noted ? 'Open its notes' : 'Write a note about it', icon: <FileText />, run: () => void notesFor(one, onOpen) },
     ...(one.recording ? [{ label: 'Open its recording', icon: <Mic />, run: () => (chime('open'), onOpen?.('capture', one.recording!.id)) }] : []),
     ...(one.video ? [{ label: 'Join the video call', icon: <Video />, run: () => void events.join(one.video!) }] : []),
-    ...(calendars.length > 1 ? [{ label: 'Block on calendar', icon: <CalendarDays />, items: calendars.map((cal) => ({ label: cal.name, icon: <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk(cal) }} />, trail: cal.id === one.calendarId ? <Check className="ml-auto size-3.5" /> : undefined, run: () => cal.id !== one.calendarId && void changeOne(one, { calendarId: cal.id }, `On ${cal.name} now`) })) }] : []),
+    ...(calendars.length > 1 ? [{ label: 'Block on calendar', icon: <CalendarDays />, items: calendars.map((cal) => ({ label: cal.name, icon: <InkDot ink={calendarInk(cal)} />, trail: cal.id === one.calendarId ? <Check className="ml-auto size-3.5" /> : undefined, run: () => cal.id !== one.calendarId && void changeOne(one, { calendarId: cal.id }, `On ${cal.name} now`) })) }] : []),
     'separator',
     { label: 'Cut', icon: <Scissors />, keys: '⌘X', run: () => cutEvent(one) },
     { label: 'Copy', icon: <Copy />, keys: '⌘C', run: () => copyEvent(one) },
@@ -563,7 +564,7 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
         ...(kept ? ['separator' as const, { label: 'Notes stay in the Inbox', icon: <X />, run: () => tie(one, { folder: null }, `Notes for ${one.name}'s events stay in the Inbox`) }] : [])
       ] : [{ heading: 'Make a folder first, in Writing' }] },
       { label: one.tag ? `Colour of #${one.tag}` : 'Colour from a tag', icon: <Hash />, items: used.length ? [
-        ...used.map((each) => ({ label: `#${each.tag}`, icon: <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: calendarInk({ color: one.color, tag: each.tag }, tagList) }} />, trail: each.tag === one.tag ? <Check className="ml-auto size-3.5" /> : undefined,
+        ...used.map((each) => ({ label: `#${each.tag}`, icon: <InkDot ink={calendarInk({ color: one.color, tag: each.tag }, tagList)} />, trail: each.tag === one.tag ? <Check className="ml-auto size-3.5" /> : undefined,
           run: () => each.tag !== one.tag && tie(one, { tag: each.tag }, `${one.name} wears #${each.tag}'s colour`) })),
         ...(one.tag ? ['separator' as const, { label: 'Its own colour', icon: <X />, run: () => tie(one, { tag: null }, `${one.name} wears its own colour again`) }] : [])
       ] : [{ heading: 'No tags in use yet' }] }
@@ -612,7 +613,7 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
     return (
       <li key={id} data-cal-layer={id}>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/60">
-          <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full transition-opacity duration-150" style={{ background: color, opacity: on ? 1 : 0.35 }} />
+          <InkDot ink={color} className="mt-1.5 transition-opacity duration-150" style={{ opacity: on ? 1 : 0.35 }} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={`truncate text-body transition-colors duration-150 ${on ? 'text-foreground' : 'text-muted-foreground'}`}>{name}</span>
             <span className="text-meta leading-snug text-pretty text-muted-foreground">{sub}</span>
@@ -683,8 +684,8 @@ function CalendarEdit({ one, onDone }: { one: { id: string; name: string; color:
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Its colour">
         {COLORS.map((color) => (
           <button key={color} type="button" role="radio" aria-checked={one.color === color} aria-label={color} onClick={() => save({ color })}
-            className="flex size-6 items-center justify-center rounded-full shrink-0 ring-offset-2 ring-offset-background transition-[scale] duration-150 ease-in-out active:scale-[0.95] motion-reduce:transition-none aria-checked:ring-2 aria-checked:ring-foreground/60" style={{ background: inkOf(color) }}>
-            {one.color === color && <Check className="size-3.5 text-background" />}
+            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-accent">
+            <Swatch color={inkOf(color)} on={one.color === color} />
           </button>
         ))}
       </div>
@@ -848,7 +849,7 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
 
 /** The project a Project row says it is in: its colour and name, or a quiet None. */
 function ProjectSaid({ calendar }: { calendar?: { name: string; color?: string | null } }): React.JSX.Element {
-  return calendar ? <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: inkOf(calendar.color ?? 'gray') }} />{calendar.name}</span> : <span className="text-muted-foreground">None</span>
+  return calendar ? <span className="inline-flex items-center gap-1.5"><InkDot ink={inkOf(calendar.color ?? 'gray')} size={2} />{calendar.name}</span> : <span className="text-muted-foreground">None</span>
 }
 
 /** The calendars, each a chip with its colour, the one it is on lit: for a new event's line, and an open event's Calendar row. */
@@ -859,7 +860,7 @@ function CalendarPick({ calendars, on, onPick }: { calendars: ReturnType<typeof 
       {[{ id: '', name: 'None', color: '', events: 0 } as (typeof calendars)[number], ...[...calendars].sort((a, b) => Number((b.events ?? 0) > 0) - Number((a.events ?? 0) > 0))].map((cal) => (
         <button key={cal.id} type="button" role="radio" aria-checked={on === cal.id} data-new-event-calendar={cal.id} onClick={() => onPick(cal)}
           className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-control text-foreground transition-colors hover:bg-accent aria-checked:bg-accent aria-checked:font-medium motion-reduce:transition-none">
-          {cal.id && <span aria-hidden className="size-2 rounded-full shrink-0" style={{ background: calendarInk(cal) }} />}{cal.name}
+          {cal.id && <InkDot ink={calendarInk(cal)} size={2} />}{cal.name}
         </button>
       ))}
     </div>
@@ -1040,7 +1041,7 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
       }}>
       <div className="flex min-w-0 shrink-0 flex-col pt-4 pb-3">
         <div className="page-narrow mx-auto mb-1 flex w-full items-center gap-2 px-4 @[40rem]/page:px-12">
-          <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: color }} />
+          <InkDot ink={color} size={3} />
           <span className="text-control font-medium text-foreground">Event</span>
           <Tip label="Paste it into any note to link to this event">
             <Button data-copy-event-link variant="ghost" size="sm" className="ml-auto" onClick={() => copyLink(`event:${one.key}`, one.title)}><Link2 className="size-3.5" /> Copy link</Button>
@@ -1125,7 +1126,7 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
               <button key={cal.id} type="button" role="radio" aria-checked={one.calendarId === cal.id} data-event-calendar={cal.id}
                 onClick={() => one.calendarId !== cal.id && void save({ calendarId: cal.id }, `On ${cal.name} now`)}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-control text-foreground hover:bg-accent aria-checked:font-medium">
-                <span aria-hidden className="size-2.5 rounded-full shrink-0" style={{ background: calendarInk(cal) }} />
+                <InkDot ink={calendarInk(cal)} />
                 <span className="flex-1">{cal.name}</span>
                 {one.calendarId === cal.id && <Check className="size-3.5" />}
               </button>

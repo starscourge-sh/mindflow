@@ -7,7 +7,7 @@ import { BackToTop, Grows, MoreBelow, VirtualList } from "@/components/haligtree
 import { useLive } from "@/lib/haligtree"
 import { BookHead, BookInfo, readLibrary, type Book } from "./book-head"
 import type { PdfCover } from "./pdf-cover"
-import { MARK_COLORS, markCss } from "./read-bar"
+import { MARK_COLORS, MarkSwatch, markCss } from "./read-bar"
 import { pdfBytes, type PdfMark } from "./pdf-pages"
 import { chapterOf, useEpubChapters } from "./epub-chapters"
 import { InYourNotes, PageBar, type RibbonMark, PartHead, StuckHead, inNotes, linesOf, partAt, partsOf, useCitedRead, useFolded, type Cited, type Line } from "./book-links"
@@ -136,7 +136,7 @@ export function ReadDetails({ src, name, cover, title, author, pages, page, ribb
               <div className="read-details-colours" role="group" aria-label="Show one colour">
                 {used.map((one) => (
                   <button key={one.label} type="button" aria-label={one.label} aria-pressed={colour === one.id} className="read-details-colour" onClick={() => setColour(colour === one.id ? undefined : one.id)}>
-                    <span aria-hidden className={`pdf-swatch${one.id === "later" ? " is-later" : ""}`} style={{ background: one.css }} />
+                    <MarkSwatch color={one.css} on={false} later={one.id === "later"} />
                     <span className="read-details-colour-count">{one.count.toLocaleString()}</span>
                   </button>
                 ))}

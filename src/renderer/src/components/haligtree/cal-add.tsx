@@ -15,6 +15,7 @@ import { KindSwitch, NewTask } from './day-side'
 import { TaskRows } from './tasks-view'
 import { POP_ISLANDS, refuse, stage, toast } from './ui'
 import type { RowItem } from './row-menu'
+import { InkDot } from './dot'
 
 /** Where something is on the Calendar: a day, or a time on it for a length; `until`, the last day of an event over several days. */
 export type Place = { day: string; minute: number | null; length: number; until?: string }
@@ -644,7 +645,7 @@ export function OpenPopover({ opened, event, task, level, onClose, onPage, onKey
   }
   const kind = opened.kind
   const mark = event
-    ? <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: event.color }} />
+    ? <InkDot ink={event.color} size={3} />
     : <span aria-hidden className="size-3 shrink-0 rounded-full border-[1.5px]" style={{ borderColor: TASK_INK }} />
   const slot = event
     ? { day: dayKey(event.start), minute: event.allDay ? null : dayjs(event.start).hour() * 60 + dayjs(event.start).minute(), length: Math.max(15, dayjs(event.end).diff(dayjs(event.start), 'minute')) }
