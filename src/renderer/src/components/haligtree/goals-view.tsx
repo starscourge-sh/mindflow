@@ -607,10 +607,10 @@ function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, cho
     </div>
   )
   // Flat, as it comes; grouped (Display, Grouping), the ones that need you now stand as a part of their own over the rest.
-  if (!needs.length) return <div data-goals-table className="@container/goals list-edge mt-3 mb-2">{head}{part(rest)}</div>
+  if (!needs.length) return <div data-goals-table className="@container/goals list-edge mb-2">{head}{part(rest)}</div>
   const late = needs.some((one) => daysLeft(one.goalAt!, today) < 0)
   return (
-    <div data-goals-table className="@container/goals list-edge mt-3 mb-2">
+    <div data-goals-table className="@container/goals list-edge mb-2">
       {head}
       <section data-need-you aria-label="Needs you now" className="mt-6 flex flex-col gap-2">
         <SectionHead chip="Needs you now" n={1} size="sm" className="px-2"
@@ -1079,7 +1079,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         ) : items.length ? (
           <div data-goals-column>
           {needs.length > 0 && (
-            <section data-need-you aria-label="Needs you now" className="@container/needs list-edge mt-3 mb-1">
+            <section data-need-you aria-label="Needs you now" className="@container/needs list-edge mb-1">
               {/* Two cards a row only when this list itself is wide enough: in the list column beside an open goal, one a row
                   (the owner, 27 Nov: the page's width put two in a narrow column, a letter a line). */}
               {/* In the ink and the body's size, as Stats' heads are: in small grey it read as a caption to the two goals the
@@ -1092,7 +1092,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           )}
           {listed.length > 0 && <>
           {needs.length > 0 && <h3 data-goals-rest className={`list-edge mt-6 ${GOALS_HEAD}`}>Your other goals</h3>}
-          <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className={`list-edge ${needs.length ? 'mt-0 mb-2' : 'my-2'}`}
+          <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className="list-edge mb-2"
             folds={folding.rows ? { ...islandFolds(folding.folds(menuFor, entryOf)), picked: several.chosen, days: false, onNewNote: pick,
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
               } : undefined} />
@@ -1105,7 +1105,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           // own kind, and "set a goal" live in the line (the owner, 18 Dec: a plain "Nothing counting down" card stood
           // where every other list shows its ghost example).
           <Example acts={[{ label: 'New goal', run: () => void startGoal(go), attrs: { 'data-goals-try': '' } }]} tryIt={<><strong>set a goal{TRY[show][0]}</strong>{TRY[show][1]}</>}>
-            <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+            <NoteList groups={[['', islanded([{ entries: exampleGoals().filter((one) => tabOf(one) === show).map((one) => goalEntry(one, today)) }])[0].entries]]} density="list" table="nuggets" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
           </Example>
         )}
       </Page>

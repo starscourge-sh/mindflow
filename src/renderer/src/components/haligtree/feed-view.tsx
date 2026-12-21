@@ -543,7 +543,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       {/* A narrow column of posts with the side column beside it, as a social feed. */}
       <FeedColumns side={!feed.safe && !preview && day.length > 0 ? <SideColumn onOpen={onOpen} /> : null}>
       {/* Its words start on the word edge; its pictures and quotes end on the box edge, as every page's boxes do. */}
-      <div ref={root} data-feed className="flex min-w-0 flex-col pr-[var(--list-edge)] pl-[var(--list-ink)] pt-4 pb-16">
+      <div ref={root} data-feed className="flex min-w-0 flex-col pr-[var(--list-edge)] pl-[var(--list-ink)] pb-16">
         {shown ? (
           <Thread post={shown} onBack={back} onOpen={() => open(shown.type, shown.id)} onOpenOther={open} />
         ) : feed.safe ? (
@@ -557,7 +557,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
         ) : !day.length && goal?.notes === 0 ? (
           // Nothing of yours to bring back yet (a book started fresh): the Feed as it will look, as every first-time page
           // shows itself (example.tsx), out of the page's padding so it stands where Queue's example does.
-          <div className="-mt-4 mr-[calc(-1*var(--list-edge))] ml-[calc(-1*var(--list-ink))]">
+          <div className="mr-[calc(-1*var(--list-edge))] ml-[calc(-1*var(--list-ink))]">
             <Example tryIt="write a note, keep a quote or highlight a line in a PDF. Each morning about twenty of your own things come back here, new and old together.">
               <ol className="flex flex-col px-[var(--list-ink)]">{SAMPLE_POSTS.map((post) => <Post key={post.id} post={post} preview onOpen={() => {}} onOpenOther={() => {}} />)}</ol>
             </Example>

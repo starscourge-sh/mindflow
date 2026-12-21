@@ -161,11 +161,11 @@ export function FeedLiked({ tabs, onOpen }: { tabs: React.ReactNode; onOpen: (ty
     <Page title="Feed" waiting={waiting} lead={tabs} search={said}>
       {/* A narrow column of likes with the side column beside it, as a social feed. */}
       <FeedColumns side={side.total > 0 ? <LikedSideColumn side={side} onOpen={open} /> : null}>
-      <div ref={root} data-feed-liked className="flex min-w-0 flex-col px-5 pt-4 pb-16">
+      <div ref={root} data-feed-liked className="flex min-w-0 flex-col px-5 pb-16">
           {!posts?.length && !side.total ? (
             // Never liked one: the page as it will look, as every first-time page shows itself (example.tsx), out of the
             // page's padding so it stands where Queue's example does (the owner, 18 Dec: "where is the consistency?").
-            <div data-liked-empty className="-mx-5 -mt-4">
+            <div data-liked-empty className="-mx-5">
               <Example tryIt="press the heart on a post in Notes, or L on the one you are on. It is kept here, the newest like first.">
                 <ol className="flex flex-col px-[var(--list-ink)]">
                   {exampleLiked().map((post, at, all) => (

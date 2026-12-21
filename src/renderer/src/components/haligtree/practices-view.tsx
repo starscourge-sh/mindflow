@@ -23,7 +23,7 @@ export function PracticesView({ focus, onOpen }: { focus?: string; onOpen: (type
       actions={<Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => onOpen('view', 'routines')}>Open Routines</Button>}>
       <div className="px-5 pb-16">
         {shown ? <Desk practice={shown} running={!!live} /> : (
-          <div className="flex max-w-md flex-col items-start gap-3 py-6">
+          <div className="flex max-w-md flex-col items-start gap-3 pb-6">
             <p className="text-base text-foreground">Practising is part of a repeating task now.</p>
             <p className="text-control leading-relaxed text-muted-foreground">Open a routine and turn on “Practise it”: at its time it offers you 5 minutes on the timer, and afterwards asks “What stuck?”.</p>
           </div>

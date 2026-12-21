@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { LIGHT } from '../src/main/light-subtask.ts'
+import { topGap } from './top-gap.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check: told, done } = checks()
@@ -370,6 +371,9 @@ try {
         return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null }
       }, id)
       if (seen.gone) { wrong.push(`${id}: page never came`); continue }
+      // It starts as far under its bar as a full page does (21 Dec: Goals' example stood 51px down, its rows 17).
+      const top = id === 'map' ? null : await topGap(h)
+      if (top && (top.gap < 16 || top.gap > 25)) wrong.push(`${id}: starts ${top.gap}px under its bar`)
       if (seen.example) {
         const at = seen.edge + 12
         const off = [
@@ -458,6 +462,18 @@ try {
     const off = Object.entries(got).filter(([, one]) => JSON.stringify(one) !== JSON.stringify(want)).map(([page]) => page)
     await check('Review’s “Make a card”, Reading’s “Add”, Writing’s “New note” and Calendar’s “New event” all look like Goals’ “New goal”',
       !!want && off.length === 0, JSON.stringify({ want, off, ...Object.fromEntries(off.map((page) => [page, got[page]])) }))
+  }
+  // Someone who turns Scenery off has every page start at the same height still: with no painting over it, Goals' example
+  // stood 31px under its bar, its rows 17.
+  {
+    await c.go('settings'); await h.click('[data-section="Scenery"]'); await wait(600)
+    const toggle = h.locator('[data-setting-title="Scenery"] [role="switch"]').first()
+    await toggle.click(); await wait(600)
+    const tops = {}
+    const turned = await toggle.getAttribute('aria-checked')
+    for (const id of ['goals', 'queue', 'sources', 'discarded']) { await c.go(id); await wait(900); tops[id] = (await topGap(h))?.gap }
+    await shot('no-scenery')
+    await check('with Scenery off, an empty page starts as far under its bar as any other', turned === 'false' && Object.values(tops).every((gap) => gap >= 16 && gap <= 25), JSON.stringify({ turned, tops }))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])

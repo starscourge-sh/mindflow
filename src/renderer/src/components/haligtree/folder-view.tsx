@@ -349,7 +349,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
     <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['note or gem', 'notes and gems']} waiting={loading}>
       {example ? (
         <Example tryIt="press “New note” in Writing, or keep a gem from your Inbox with P. The one you touched last is always at the top here.">
-          <NoteList groups={shown} density="list" table="captures" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+          <NoteList groups={shown} density="list" table="captures" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
         </Example>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on every list.
@@ -363,7 +363,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
           next.focus()
           next.scrollIntoView({ block: 'nearest' })
         }}>
-          <NoteList groups={shown} density="list" table="captures" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge my-2" />
+          <NoteList groups={shown} density="list" table="captures" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge mb-2" />
         </div>
       )}
     </Page>

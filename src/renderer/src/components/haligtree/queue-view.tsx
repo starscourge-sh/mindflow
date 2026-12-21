@@ -292,7 +292,7 @@ export function QueueView(): React.JSX.Element {
         </span>
       )}>
       {/* Empty, the example sits in the page's column as on every list; with rows, they keep the page's margin. */}
-      <div className={fresh ? 'w-full pb-16' : 'w-full px-5 pt-6 pb-16'}>
+      <div className={fresh ? 'w-full pb-16' : 'w-full px-5 pb-16'}>
         {fresh ? (
           <Example tryIt="right-click any note, gem or page and choose “Reading queue”, then “Add to queue”. Then read them one after the other.">
             {/* The example's rows reach out to the list's ink edge, as a bare list's do; an island has its own frame, so it

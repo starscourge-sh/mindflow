@@ -100,7 +100,7 @@ export function InboxLines({ held = 0 }: { held?: number }): React.JSX.Element |
   ].filter((one): one is Line => !!one)
   if (!lines.length) return null
   return (
-    <div data-inbox-lines className="mx-(--list-edge) mt-2">
+    <div data-inbox-lines className="mx-(--list-edge) mb-3">
       <Island>
         {lines.map((line) => (
           <div key={line.id} data-inbox-line={line.id} className="group/line flex min-h-11 items-center gap-3 py-2 pr-2 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]">

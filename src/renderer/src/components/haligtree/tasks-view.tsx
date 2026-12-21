@@ -2491,15 +2491,14 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           </Tip>
         )}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-[max(10rem,var(--search-fit))]" fold />}</>} count={example ? undefined : several.chosen.length || (mode === 'today' ? leftToday : toGoIn(shown) + foldedCount)} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday && !project ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
         {!several.bar && (givenLead ?? lead)}
-        {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
-        {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
+        {/* A folder's head, where it sits on its Pages and Notes, so switching tabs moves nothing. */}
+        {said && <div data-kind-chips="" className="list-over">{said}</div>}
 
         <form
           // One surface with its details: ⇧↵ grows the same rounded field downward to hold them, never a second box.
           // A place to type, not furniture (the user, 25 Nov: "very easy to miss"): a faint fill of its own, the + in the
           // accent, the edge firming under the pointer and the caret; a click anywhere on it puts the caret in.
-          // Right under a project's head (its name, counts, sub-projects); 32px down on the tabs, where nothing heads it.
-          className={`list-box ${said ? 'mt-3' : 'mt-8'} flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]`}
+          className={`list-box flex cursor-text flex-col rounded-md border bg-foreground/[0.035] py-1.5 pr-2 transition-colors hover:border-foreground/20 focus-within:border-foreground/30 focus-within:bg-foreground/[0.05]`}
           onClick={(event) => void (!(event.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"]') && addRef.current?.focus())}
           // A pasted list is a task a line, its indented lines their steps; one Undo for all.
           onPasteCapture={(event) => {

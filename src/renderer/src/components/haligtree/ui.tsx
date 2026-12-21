@@ -515,7 +515,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
           </>}
         </header>
       )}
-      <SmoothScroll wide={wide || dock} fit={fit || dock} beside={beside}>{children}</SmoothScroll>
+      <SmoothScroll wide={wide || dock} fit={fit || dock} dock={dock} beside={beside}>{children}</SmoothScroll>
     </section>
   ) as React.JSX.Element
 }
@@ -2484,7 +2484,7 @@ export function Docked({ side, children }: { side: ReactNode; children: ReactNod
   )
 }
 
-export function SmoothScroll({ children, wide = false, fit = false, beside }: { children: ReactNode; wide?: boolean; fit?: boolean | 'columns'; /** Drawn over the box, not in it, given the box: a page's contents. */ beside?: (box: HTMLDivElement | null) => ReactNode }): React.JSX.Element {
+export function SmoothScroll({ children, wide = false, fit = false, dock = false, beside }: { children: ReactNode; wide?: boolean; fit?: boolean | 'columns'; /** The page's own columns run to the bar, each giving `--page-top` itself (Books). */ dock?: boolean; /** Drawn over the box, not in it, given the box: a page's contents. */ beside?: (box: HTMLDivElement | null) => ReactNode }): React.JSX.Element {
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   useSmooth(box)
   useScrollEnds(box)
@@ -2496,7 +2496,7 @@ export function SmoothScroll({ children, wide = false, fit = false, beside }: { 
       <div ref={setBox} data-page-scroll="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {/* Room under the last line for the floating "Top" button, so it never sits on the page's last words; with "New"
             floating, "Top" stands over New at the page's end, so the room is New's and Top's together (main.css). */}
-        <div className={cn(!wide && 'page-column', fit && 'flex flex-col', fit === 'columns' ? '@[34rem]/page:h-full' : fit ? 'h-full' : 'pb-[max(4rem,var(--mf-corner-room,0px))]')}>
+        <div className={cn(!wide && 'page-column', !dock && 'pt-(--page-top)', fit && 'flex flex-col', fit === 'columns' ? '@[34rem]/page:h-full' : fit ? 'h-full' : 'pb-[max(4rem,var(--mf-corner-room,0px))]')}>
           {/* Where a page's floating switch stands when its foot has no room for it: above everything (tab-chips.tsx FloatingSwitch). */}
           <div data-float-slot="" className="contents" />
           {children}

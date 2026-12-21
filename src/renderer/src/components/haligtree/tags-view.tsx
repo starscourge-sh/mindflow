@@ -192,13 +192,13 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
         actions={!example && tags.length > 1 ? <Display view={view} onChange={setView} facets={[]} count={tags.length} sorts={ORDERS.map((one) => ({ id: one.id, label: one.label, hint: 'tip' in one ? one.tip : undefined }))} /> : undefined}>
         {/* The tags that do something, said before you need them: they work from the first time you write one. */}
         {!chosen && (
-          <p className="mx-5 mt-8 text-control text-muted-foreground">
+          <p className="mx-5 mb-2 text-control text-muted-foreground">
             <strong className="text-foreground">Some tags do something.</strong> #bit keeps a note private; #book adds a reading status and a rating; one marked <SquareCheck role="img" aria-label="with a tick" className="inline size-3.5 -translate-y-px" /> makes a task.
           </p>
         )}
         {topics.length ? (
           <Example on={example} tryIt={<><strong>write a #word anywhere in a note, a gem or a task.</strong> It shows up here, counted, with a page of its own.</>}>
-          <div ref={setBox} data-tags-list={across} className="mx-3 my-2">
+          <div ref={setBox} data-tags-list={across} className="mx-3 mb-2">
           <VirtualList items={lines} keyOf={(line) => line.map((one) => one.tag).join(' ')} holds={(line, id) => line.some((one) => one.tag === id)} cursor={cursor < 0 ? -1 : Math.floor(cursor / across)} estimate={36}>
             {(line, row) => (
               <div className={across > 1 ? 'grid grid-cols-2 gap-x-6' : undefined}>
@@ -377,7 +377,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
             </div>
           {exam && <div className="border-b px-5 py-3"><Readiness exam={exam} named={false} /></div>}
           {several.bar && <div data-pick-bar className="flex min-h-11 items-center border-b px-5 py-1.5">{several.bar}</div>}
-          <VirtualList items={items} keyOf={(item) => `${item.type}-${item.id}`} estimate={36} className="mx-3 my-2">
+          <VirtualList items={items} keyOf={(item) => `${item.type}-${item.id}`} estimate={36} className="mx-3 mb-2">
             {(item, at) => {
               const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id)
               const task = item.type === 'task' ? allTasks.find((one) => one.id === item.id) : undefined

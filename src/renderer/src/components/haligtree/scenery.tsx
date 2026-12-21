@@ -435,6 +435,12 @@ function useFirst(wanted: boolean, ahead: boolean): boolean {
 }
 
 /**
+ * The room over a page's painting or its example, the same with Scenery on or off: none where it is first on its page
+ * (--page-top gives that) or under tabs that float or a line of filters, which give their own.
+ */
+export const ROOM_OVER = 'mt-8 first:mt-0 [:is([data-float-slot],[data-list-tabs],.list-over)+&]:mt-0'
+
+/**
  * A rest moment: the empty state it wraps, with a wide scene above it melting
  * down into the page, the sentence over the quiet end of it. With Scenery
  * off, or no pictures yet, just the empty state.
@@ -460,7 +466,7 @@ export function Rest({ seed, children, compact = false, strip = false, off = fal
   // The pictures still on their way: their room kept, so the words never jump down when the scene fades in.
   // On the page's one left edge, as the toolbar and rows above it are (DESIGN-LANGUAGE.md, Left edge): set 20px in, the
   // painting stood in from Review's “Make a card” over it (the owner, 18 Dec: "notice the misalignment").
-  const outer = `relative isolate ${compact || strip ? 'mx-1 mt-1' : 'mt-8'}${className ? ` flex min-w-0 flex-col ${className}` : ''}`
+  const outer = `relative isolate ${compact || strip ? 'mx-1 mt-1' : ROOM_OVER}${className ? ` flex min-w-0 flex-col ${className}` : ''}`
   const inner = `relative ${room}${className ? ' flex min-h-0 min-w-0 flex-1 flex-col' : ''}`
   if (!scenes.length) return <div className={outer}><div className={inner}>{children}</div></div>
   return (

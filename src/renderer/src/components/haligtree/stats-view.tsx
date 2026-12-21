@@ -72,7 +72,7 @@ export function Section({ title, big, icon, children }: { title: string; big?: {
   // and with neither there is no island at all (the owner, 6 Dec, showed Today opening to a bare line).
   const rows = given.length ? given : big ? [null] : []
   return (
-    <section data-group={title} data-folded={fold.folded || undefined} className="mt-8 first:mt-6">
+    <section data-group={title} data-folded={fold.folded || undefined} className="mt-8 first:mt-0">
       <h2 className="mb-2">
         <button type="button" data-island-head={title} aria-expanded={!fold.folded} onClick={() => fold.onFold()}
           className="group/head flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-control font-semibold text-foreground transition-colors hover:bg-accent/50">

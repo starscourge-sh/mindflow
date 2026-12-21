@@ -116,7 +116,7 @@ function AddBox({ onShow, onClose }: { onShow: (src: string) => void; onClose: (
     <div data-media-add-box
       onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
       onDrop={(event) => { if (!event.dataTransfer.files.length) return; event.preventDefault(); event.stopPropagation(); void addDropped([...event.dataTransfer.files], done) }}
-      className="mt-4 mb-2 grid gap-1.5 rounded-[6px] border border-dashed border-foreground/20 px-4 py-4">
+      className="mb-4 grid gap-1.5 rounded-[6px] border border-dashed border-foreground/20 px-4 py-4">
       <span className="flex flex-wrap items-center gap-3 text-control text-(--mf-muted-strong)">
         <Button size="sm" className="h-8 cursor-pointer gap-1.5 px-3" data-media-choose onClick={() => void addFromPicker(done)}><Plus className="size-4" />Choose files…</Button>
         <span>or drop them on this box, or paste with <Kbd>⌘V</Kbd></span>
@@ -399,8 +399,8 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const newestFirst = (group: string[]): string[] => [...group].sort((a, b) => (all.find((one) => one.src === b)?.at ?? '').localeCompare(all.find((one) => one.src === a)?.at ?? ''))
   const spare = sight.near.reduce((sum, group) => sum + group.length - 1, 0)
   const held = SHELVES.filter((one) => one.id === kind || all.some((item) => shelfOf(item) === one.id && !item.deck))
-  const kinds = held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? <div className="pt-4" /> : (
-    <div data-media-kinds className="flex flex-wrap gap-1 pt-4 pb-3 text-xs">
+  const kinds = held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
+    <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs">
       {/* "All" is lit only when nothing narrows the view: on Unlinked, "All" and "Unlinked" lit together read as two choices at once. */}
       <Chip on={kind === 'all' && !unlinkedOnly} onClick={() => (kind !== 'all' || unlinkedOnly) && (chime('tap'), setKind('all'), setUnlinkedOnly(false))} mark={<LayoutGrid className="size-3.5" />}>All</Chip>
       {held.map((one) => {

@@ -878,7 +878,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           )
         }
       >
-        <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">
+        <div data-kind-chips className="list-over">
           {said}
           {questionsOnly && <QuestionsSaid />}
           {opened && !folder && (
@@ -937,7 +937,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           <div data-list-space="" className="min-h-full pb-24">
           <NoteList groups={entries} density={density} table="captures" selected={spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
-            picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className={spread ? 'list-edge my-3' : 'list-edge my-2'}
+            picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className="list-edge mb-2"
             folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
               // Already in your own order, under headings: a row moves among the rows under its own.
               ...(view.sort === 'manual' && heads ? { hint: { name: 'grouped-drag', said: 'Drag a row to move it among the rows under its heading. Hold it on another row to make a group.' } } : {}) } : undefined} />
@@ -948,7 +948,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           // No questions yet, or all in the Archive after "Start fresh": the page as it will look, as every other list shows
           // itself, saying where yours went (the owner, 18 Dec, a plain "in the Archive" card: "regarding ghost examples").
           <Example tryIt={`press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
-            <NoteList groups={[['', exampleQuestions().map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge my-2" />
+            <NoteList groups={[['', exampleQuestions().map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge mb-2" />
           </Example>
         ) : all.length && query.trim() ? (
           inFolder?.folders && [...inside.entries()].some(([id, list]) => (inFolder?.id === 'unfiled' || (id !== inFolder?.id && pathOf(kept.folders, id).some((one) => one.id === inFolder?.id))) && list.some((one) => matches(one.title, query, one.fields))) ? null : <NoMatch typed={query} what="No title here" />
@@ -961,7 +961,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           // gems (the owner, 18 Dec, Gems after "Start fresh": "ive just started afresh...?").
           // One empty page either way: a second one, laid out apart, showed for a moment before this one.
           <Example tryIt={`pick a note in your Inbox list and press P. It lands here, ready to come back to you.${all.length ? ARCHIVED : ''}`}>
-            <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+            <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
           </Example>
         )}
       </Page>

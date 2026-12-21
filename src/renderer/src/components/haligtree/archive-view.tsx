@@ -431,7 +431,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
           <Button variant="ghost" size="sm" className="cursor-pointer" data-archive-fold-all={anyOpen ? 'fold' : 'open'} onClick={foldAll}>{anyOpen ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}{anyOpen ? 'Fold all' : 'Open all'}</Button>
         </Tip>
       ) : null}>
-      <div data-archive className="w-full pt-8 pb-16">
+      <div data-archive className="w-full pb-16">
         {unloaded(list) ? null : empty ? (
           // Nothing archived yet: as the Bin does, a few made-up ones show what waits here, faded and out of reach,
           // drawn by the very row the page's own things take (EntryRow), never a bare page under a lone line.

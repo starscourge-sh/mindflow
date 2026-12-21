@@ -157,6 +157,10 @@
    by the row itself (qa/list-edges.mjs). */
 :root {
   --list-edge: 0.75rem;
+  /* The room between a page's bar and the first thing under it, on every page: Page's own scroller gives it (ui.tsx
+     SmoothScroll), and no page adds a top margin of its own (the owner, 21 Dec: "make sure that pages are consistent with
+     where the content starts"; they started anywhere from 9 to 57px down). */
+  --page-top: 1rem;
   --list-ink: 1.25rem;
 }
 /* Quick capture's side panel is narrow: its boxes fill it, its words start 8px in. */
@@ -189,6 +193,13 @@
 /* Words on the ink edge with no box of their own. */
 @utility list-words {
   margin-inline: var(--list-ink);
+}
+/* What stands over a page's list (its path, its words, its filter chips): the same room under it as the page keeps over
+   it, and gone whole when there is nothing in it, so the list under it starts where every page's does. */
+@utility list-over {
+  margin-inline: var(--list-ink);
+  padding-bottom: var(--page-top);
+  &:not(:has(> :not(:empty))) { display: none; }
 }
 /* A box with a border on the box edge, its first mark on the ink edge. */
 @utility list-box {

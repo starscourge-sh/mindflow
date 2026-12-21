@@ -333,7 +333,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
               than fits scrolls inside itself, so its title always shows.
               data-no-split: a card carried here goes to another box, so "Open on the left / right" never come up
               over the boxes or the task beside them, and nothing steps aside during the carry (split-drop.tsx). */}
-          <div data-no-split className="grid grid-cols-1 gap-3 p-3 @[34rem]/page:min-h-0 @[34rem]/page:flex-1 @[34rem]/page:grid-cols-2 @[34rem]/page:[grid-template-rows:var(--matrix-rows)]"
+          <div data-no-split className="grid grid-cols-1 gap-3 px-3 pb-3 @[34rem]/page:min-h-0 @[34rem]/page:flex-1 @[34rem]/page:grid-cols-2 @[34rem]/page:[grid-template-rows:var(--matrix-rows)]"
             style={{ '--matrix-rows': MATRIX_ROWS } as React.CSSProperties}>
             {QUADS.map((quad, q) => (
               <Box key={quad.id} id={quad.id}
@@ -425,7 +425,7 @@ function TodayLine({ left, done, ready, onAll }: { left: number; done: number; r
   const said = !ready || left ? 'Today’s tasks, by how soon and how much they matter' : done ? 'Everything on today is done' : 'Nothing on today yet'
   return (
     // The words wrap in their own group; "Every task" keeps its place at the first line's right.
-    <div data-today-scope data-said={said} className="flex shrink-0 items-start gap-3 px-4 pt-3 text-[0.9375rem]">
+    <div data-today-scope data-said={said} className="flex shrink-0 items-start gap-3 px-4 pb-3 text-[0.9375rem]">
       <div className="flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-foreground"><Rolling text={said} by="word" /></span>
         {ready && !left && !done && <span className="text-muted-foreground">Add one from the list, or see every task in four boxes.</span>}

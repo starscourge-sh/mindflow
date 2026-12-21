@@ -196,6 +196,7 @@ screen in the app, use its parts, and add the new part here in the same change.
   drawn without being asked.
 - A row is one shape: icon or thumbnail, a title on one line cut with …, one quiet line under it at most. Search rows
   show a kind icon, the title, at most two tags then "+N", and the kind word at the right. Rows of one kind are one height.
+- Top edge: every page's first thing starts 1rem (17px) under its bar, `--page-top`, given by the page itself (`Page` in ui.tsx). A page adds no top margin of its own.
 - Left edge: every block on a page starts on the one left edge, hover or not, and matches every other page within 2px.
 - An icon beside words that can wrap starts with them at the top: `items-start`, the icon lined up with the first line,
   never centred on the block (`items-center`, `self-center`), where it stands beside the middle of a long title. Centring

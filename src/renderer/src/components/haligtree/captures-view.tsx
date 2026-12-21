@@ -878,7 +878,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         {olderShown && <OlderLine days={days} older={older.length} shown onFlip={() => showOlder(false)} />}
         {everything ? (
           // What to see: tasks, notes, quotes… (several at once), and for tasks, to do or done.
-          <div data-everything-filter className="list-words flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2.5 pb-2">
+          <div data-everything-filter className="list-words flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-4">
             {/* The kinds on their own line (wrapping when they must), which tasks show on the Task chip itself: nothing cut in half. */}
             <div className="list-out w-full empty:hidden">{chips}</div>
             {taskChoice && (
@@ -893,7 +893,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <SnoozedChip />
           </div>
         ) : (
-          <div data-kind-chips className="list-words pt-4 pb-2 empty:hidden">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{chips}</div></div>
+          <div data-kind-chips className="list-over">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
         {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null : <div data-keeps={keepsSaid} className="contents">
@@ -914,10 +914,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // your own order with Undo, as ⌥↑ does. In a sort you chose (Name, Untouched) it refuses: a drag in a folder
             // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,
             // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
-            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className={spread ? 'list-edge my-3' : 'list-edge my-2'} /></div>
+            onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className="list-edge mb-2" /></div>
         ) : unloaded(all) ? null : examples.length ? (
           <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : writingTop ? `press “New note” above and write. It stays here, or in a folder you make for it.${awayHere ? ' Yours are in the Archive, nothing lost: bring any back from there.' : ''}` : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
-            <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+            <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
           </Example>
         ) : everything && (unloaded(tasks) || !shown.length) && !query.trim() ? (unloaded(tasks) ? null : (() => {
           // Each filter's own empty page: what it would hold, and how to get some.
@@ -1206,7 +1206,7 @@ function OlderLine({ days, older, shown = false, onFlip }: { days: number; older
   const since = dayjs().subtract(days, 'day').format('D MMMM')
   const link = 'font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60'
   return (
-    <p data-inbox-older={shown ? 'shown' : 'line'} className={`mx-5 flex min-h-8 items-center text-body text-(--mf-muted-strong) ${shown ? 'mt-2 rounded-lg bg-foreground/[0.045] px-3 py-2' : 'mt-1 mb-6'}`}>
+    <p data-inbox-older={shown ? 'shown' : 'line'} className={`mx-5 flex min-h-8 items-center text-body text-(--mf-muted-strong) ${shown ? 'mb-3 rounded-lg bg-foreground/[0.045] px-3 py-2' : 'mt-1 mb-6'}`}>
       <span className="min-w-0">
         {shown
           ? <><strong className="font-semibold text-foreground">{older === 1 ? '1 older capture' : `${num(older)} older captures`}</strong>, from before {since}.{' '}</>

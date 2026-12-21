@@ -382,7 +382,7 @@ function PersonHead({ page, name, close = false }: { page: SourcePage | null; na
   const [over, setOver] = useState(false)
   const facts = (patch: Partial<SourceFacts>): void => void sources.facts('attribution', name, patch).then(() => chime('noted'))
   return (
-    <header data-person-head className={`px-5 ${close ? 'pt-4' : 'pt-8'}`}>
+    <header data-person-head className="px-5">
       <div className="flex items-start gap-5">
         <PersonMenu name={name} work={page?.character?.work ?? ''}>
           <div className="group/photo relative shrink-0"
@@ -888,7 +888,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
             Writing (items-view.tsx, the same parts). Reached from a name in the Feed or a note, a source's page had no way
             to the rest of them but the sidebar (asked 12 Nov: "why no easy jump to sources through breadcrumb"). */}
         {onSources && (
-          <nav data-source-path aria-label="Sources path" className="flex min-w-0 items-center gap-0.5 px-5 pt-4 text-body">
+          <nav data-source-path aria-label="Sources path" className="flex min-w-0 items-center gap-0.5 px-5 pb-4 text-body">
             <Tip label="Sources  G J">
               <button type="button" data-source-back onClick={() => (chime('tuck'), onSources())} className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"><span>Sources</span></button>
             </Tip>
@@ -899,7 +899,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
         {field === 'attribution' ? <PersonHead page={page} name={name} close={!!onSources} /> : (
         // Its icon starts where its words start, at the top, as a person's photo does (PersonHead): centred, it stood
         // beside the middle of a long title's lines (the owner, 17 Dec: "they should start together from the top").
-        <div className={`flex items-start gap-3 px-5 ${onSources ? 'pt-4' : 'pt-8'}`}>
+        <div className="flex items-start gap-3 px-5">
           <Icon className="size-8 shrink-0 text-muted-foreground" />
           {/* The rest of the row, as a person's head has it: sized to its words, a short title was cut ("Pride and Prejudice, chapter…") with room to spare. */}
           <div className="min-w-0 flex-1">
@@ -1026,7 +1026,7 @@ function FaceGrid({ people, title = 'People' }: { people: SourceSummary[]; title
   // Named with nothing from them yet: smaller faces, so the people your notes do quote stay the page's main matter.
   const quiet = title === NAMED_ONLY
   return (
-    <section data-people-grid={title === 'People' ? '' : undefined} data-characters-grid={title === 'Characters' ? '' : undefined} data-named-only={quiet ? '' : undefined} className={cn('mx-3 my-2', quiet && 'mt-6')}>
+    <section data-people-grid={title === 'People' ? '' : undefined} data-characters-grid={title === 'Characters' ? '' : undefined} data-named-only={quiet ? '' : undefined} className={cn('mx-3 mb-2', quiet && 'mt-6')}>
       <h3 className="mb-2 flex items-center gap-2 px-2 text-heading font-semibold">{title} <Count n={people.length} className="text-control font-normal text-muted-foreground" /></h3>
       <div className="grid gap-x-2 gap-y-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${quiet ? 7 : 10}rem, 1fr))` }}>
         {people.slice(0, all ? undefined : FACES_SHOWN).map((one) => (
@@ -1219,7 +1219,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           // As the Display menu draws a section (ui.tsx Island compact): the heading and its sentence on the page's own
           // ground, "Show all" at the heading's right, and the island under them holding only the quotes, each a row
           // whose light wraps only its own words, its "Add who" beside them, never a band across the page.
-          <section data-missing-source className="mx-3 mt-5">
+          <section data-missing-source className="mx-3 mb-5">
             <div className="flex items-center gap-2 px-1">
               <h3 className="flex min-w-0 items-start gap-2 text-heading font-semibold"><Quote className="size-4 mt-[calc((1lh-1rem)/2)] shrink-0" style={{ color: VOICE_TINT.theirs }} />{missing.length === 1 ? 'A quote has no source' : `${num(missing.length)} quotes have no source`}</h3>
               {missing.length > 5 && (
@@ -1253,7 +1253,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
         )}
         {unknown && (
           <button type="button" data-source-unknown-line onClick={() => (chime('page'), openSource('attribution', UNATTRIBUTED))}
-            className="mx-5 mt-4 flex cursor-pointer items-center gap-2 rounded-md px-0 text-control text-(--mf-muted-strong) hover:text-foreground">
+            className="mx-5 mb-4 flex cursor-pointer items-center gap-2 rounded-md px-0 text-control text-(--mf-muted-strong) hover:text-foreground">
             <Quote className="size-3.5 shrink-0" style={{ color: VOICE_TINT.theirs }} />
             <span>Source unknown</span><Count n={unknown.count} className="text-control text-muted-foreground" />
           </button>
@@ -1263,7 +1263,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
             // Nothing from anyone yet: the page as it will look, with a few made-up people and sources.
             <Example tryIt="give a note a who or a where (the person who said it, the book or show). It gets a page here, with everything from them.">
               <NoteList groups={[['People', EXAMPLE_PEOPLE.map((one) => exampleEntry('attribution', ...one))], ['Sources', EXAMPLE_PLACES.map((one) => exampleEntry('medium', ...one))]]}
-                density="list" table="nuggets" cursor={-1} onPick={() => undefined} twoUp className="mx-3 my-2" />
+                density="list" table="nuggets" cursor={-1} onPick={() => undefined} twoUp className="mx-3 mb-2" />
             </Example>
           )
         ) : words && !people.length && !characters.length && !places.length ? (
@@ -1272,13 +1272,13 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           <>
             {summaries('attribution').some((one) => one.count > 0) && <FaceGrid people={summaries('attribution').filter((one) => one.count > 0)} />}
             {characters.length > 0 && <FaceGrid title="Characters" people={summaries('attribution', true)} />}
-            {places.length > 0 && <NoteList groups={placeGroups} density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => (chime('page'), openSource('medium', id.slice(id.indexOf(':') + 1)))} className="mx-3 my-2" />}
+            {places.length > 0 && <NoteList groups={placeGroups} density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => (chime('page'), openSource('medium', id.slice(id.indexOf(':') + 1)))} className="mx-3 mb-2" />}
             {/* Last, as in the list: the people named with nothing kept from them yet. */}
             {summaries('attribution').some((one) => !one.count) && <FaceGrid title={NAMED_ONLY} people={summaries('attribution').filter((one) => !one.count)} />}
           </>
         ) : (
           <NoteList groups={[...(people.some((one) => named.has(one.id)) ? [['People', people.filter((one) => named.has(one.id))] as [string, Entry[]]] : []), ...(characters.length ? [['Characters', characters] as [string, Entry[]]] : []), ...placeGroups, ...(people.some((one) => !named.has(one.id)) ? [[NAMED_ONLY, people.filter((one) => !named.has(one.id))] as [string, Entry[]]] : [])]}
-            density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => { const at = id.indexOf(':'); chime('page'); openSource(id.slice(0, at) as SourceField, id.slice(at + 1)) }} className="mx-3 my-2" />
+            density="list" table="nuggets" cursor={-1} chosen={live} picking={picking} twoUp onPick={(id) => { const at = id.indexOf(':'); chime('page'); openSource(id.slice(0, at) as SourceField, id.slice(at + 1)) }} className="mx-3 mb-2" />
         )}
       </div>
     </Page>

@@ -267,7 +267,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
     // edge with more past it; the pill's ends and shadow stay put. They wrapped onto two lines before (the owner, 12 Dec:
     // "just make it horizontal scrollable at this point, shadow included"); scrolling the whole pill cut its end and its
     // shadow off at the column's edge.
-    <div data-float-inline={id} className={`flex justify-center px-2 pt-3 pb-1 ${still() ? '' : 'animate-in fade-in-0 duration-300'}`}>
+    <div data-float-inline={id} className={`flex justify-center px-2 pb-3 ${still() ? '' : 'animate-in fade-in-0 duration-300'}`}>
       <div ref={pill} className="max-w-full min-w-0 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow)">
         <div ref={row.ref} style={row.style} className={`${row.className} flex rounded-full`}>{children}</div>
       </div>

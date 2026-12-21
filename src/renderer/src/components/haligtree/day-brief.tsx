@@ -121,7 +121,7 @@ export function DayBrief({ day, onOpen, between }: {
   const named = sceneCredit(scene)
   const picture = !!scene || !!grain || looking
   return (
-    <div className="pt-5 @min-[66rem]/page:pt-8">
+    <div>
       <div className="relative">
         {/* One height with a picture or without: the day's picture can come a beat after
             the page, and the page under it never moves when it does. */}

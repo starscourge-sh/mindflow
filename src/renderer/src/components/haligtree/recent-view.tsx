@@ -102,7 +102,7 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
       {!loading && !list.length ? (
         // Nothing opened yet: the page as it will look, a few days of made-up openings, as every list shows itself.
         <Example tryIt="open any note, book or page. It shows here under the day you opened it, newest first, so the one you had a moment ago is never lost.">
-          <NoteList groups={byDay(exampleOpened())} density="list" table="captures" cursor={-1} onPick={() => undefined} className="list-edge my-2" />
+          <NoteList groups={byDay(exampleOpened())} density="list" table="captures" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
         </Example>
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on Writing's Recent.
@@ -116,7 +116,7 @@ export function RecentView({ onOpen }: { onOpen: (type: string, id: string) => v
           next.focus()
           next.scrollIntoView({ block: 'nearest' })
         }}>
-          <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge my-2" />
+          <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} onPick={open} className="list-edge mb-2" />
         </div>
       )}
     </Page>

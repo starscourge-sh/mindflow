@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
+import { topGap } from './top-gap.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 // Its pictures go where the run says (qa/run-one.sh gives QA_SHOTS): read only from the command line, they were never
@@ -243,6 +244,9 @@ try {
     return `${tall}px, ${blurs}${faded.length ? `, and its own fade on ${faded.join(' ')}` : ''}`
   })
   const feet = []
+  // Where each page with a bar starts under it: one gap, from the shared page (the owner, 21 Dec: "make sure that pages are
+  // consistent with where the content starts"). A box starts on it; a line of words stands in its own line box, a little lower.
+  const tops = []
   for (const tall of [800, 600]) {
     await c.size(820, tall)
     const cut = []
@@ -260,6 +264,8 @@ try {
       const gap = await cutAbove()
       if (gap) cut.push(`${name}: ${gap}px`)
       if (tall === 600) feet.push(`${name}: ${await footNow()}`)
+      const top = tall === 600 && (await topGap(h))
+      if (top) tops.push({ name, ...top })
       if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-rest-${id}.png` })
       await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
       await h.mouse.move(400, tall - 120); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
@@ -277,6 +283,8 @@ try {
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, no line of the page is left under the foot's blur`, endBlurred.length === 0, endBlurred.join(' | '))
   }
+  const off = tops.filter((one) => one.gap < 16 || one.gap > 25)
+  check(`on every page with a bar (${tops.length}), the page starts the same way down under it`, tops.length > 15 && !off.length, off.map((one) => `${one.name}: ${one.gap}px to ${one.what}`).join(' | '))
   const kinds = new Set(feet.map((one) => one.replace(/^[^:]*: /, '')))
   check(`on every page with "New" (${NEW_PAGES.length}), the foot is one thing: one height, one pair of blurs, no page fading out over it`, kinds.size === 1 && !/own fade|no foot|not on show|no pane|^0px/.test([...kinds][0] ?? ''), feet.join(' | '))
   // Standing still on a list (the Inbox) for 2 s, the foot never comes or goes: its layers' opacity, the pane's own-foot

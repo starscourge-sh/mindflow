@@ -29,7 +29,7 @@
    Relative: a body fading out as the next fades in (reading-page.tsx Shown) is held where it stood, inside this. */
 .reading-column {
   position: relative;
-  padding: 0.75rem 1.25rem 6rem;
+  padding: var(--page-top) 1.25rem 6rem;
 }
 /* Both edges are the line's: the right edge too, so the plank and the covers end where “Add” ends, never at the window's
    edge with the left one at the column's. */

@@ -445,7 +445,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
       }
     >
       {/* Its parts number themselves down the page (mf-sections, ui.tsx SectionHead): a part turned off leaves no gap. */}
-      <div className="page-sheet mf-sections mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16 [--mf-padding:0.5rem_0]">
+      <div className="page-sheet mf-sections mx-auto w-full px-5 pb-16 [--mf-padding:0.5rem_0]">
         {/* The Day's hero: the week's name over its painting, its dates under the name (scenery.tsx DayBanner). */}
         <DayBanner day={monday} seed={`week:${monday}`} className="list-out"
           title={weekHead ?? weekName(monday)} named={!!weekHead}
@@ -642,7 +642,7 @@ export function MonthPage({ onScale, start, onDay }: { onScale?: (scale: Scale) 
         </span>
       }
     >
-      <div className="page-sheet mf-sections mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
+      <div className="page-sheet mf-sections mx-auto w-full px-5 pb-16">
         <DayBanner day={`${month}-01`} seed={`month:${month}`} className="list-out"
           title={headline(fields.season) ?? monthName(month)} named={!!headline(fields.season)}
           line={[!!headline(fields.season) && dayjs(`${month}-01`).format('MMMM YYYY'), current && 'This month'].filter(Boolean).join(' · ')}
@@ -720,7 +720,7 @@ export function YearPage({ start, onScale, onMonth, onDay }: { start?: string; o
       lead={<PeriodSteps scale="year" onScale={onScale} atNow={current} go={go} />}
       actions={<span data-period-actions className="flex items-center gap-1"><DigestAction id={`year:${year}`} /></span>}
     >
-      <div className="page-sheet mx-auto w-full px-5 pt-5 @min-[66rem]/page:pt-8 pb-16">
+      <div className="page-sheet mx-auto w-full px-5 pb-16">
         {/* The year's own painting, picked as the Week's and Month's are, from the same public-domain scenery (its seed
             its own, so not the picture of its first day): it was the one Journal page with none (UI pass, 3 Dec). */}
         <DayBanner day={`${year}-01-01`} seed={`year:${year}`} className="list-out" title={String(year)} line={current ? 'This year' : undefined}

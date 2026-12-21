@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { cn } from '@/lib/tiptap-utils'
 import { justEmptied } from '@/lib/to-bin'
 import { InboxBinned } from './inbox-zero'
-import { Rest } from './scenery'
+import { Rest, ROOM_OVER } from './scenery'
 import { NewButton } from './ui'
 import { still } from '@/lib/motion'
 
@@ -86,11 +86,11 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
 }): React.JSX.Element {
   if (emptied) return <div ref={frame} data-emptied className={cn('flex min-w-0 flex-col', className)}><InboxBinned compact={compact} left={emptied} /></div>
   return (
-    <div ref={frame} data-example-frame className={cn('flex min-w-0 flex-col', className)}>
+    <div ref={frame} data-example-frame className={cn('flex min-w-0 flex-col', !compact && !flush && ROOM_OVER, className)}>
       {/* One look on every page, over a picture or not: a solid line, opaque, so the scenery never shows through its words.
           Its border on the page's box edge, flush with the painting over it (Rest stands on that edge since 18 Dec; pulled
           out by list-out, the line stood 9px left of the painting on Books, Recent and Queue). */}
-      <div role="note" data-example-line className={cn('relative flex shrink-0 items-baseline gap-2 rounded-lg border border-foreground/15 bg-background text-control text-muted-foreground', compact ? 'mx-1 mt-2 mb-1 px-2.5 py-1.5' : flush ? 'mb-1 py-2 pr-3 pl-3' : 'mt-3 mb-1 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]')}>
+      <div role="note" data-example-line className={cn('relative flex shrink-0 items-baseline gap-2 rounded-lg border border-foreground/15 bg-background text-control text-muted-foreground', compact ? 'mx-1 mt-2 mb-1 px-2.5 py-1.5' : flush ? 'mb-1 py-2 pr-3 pl-3' : 'mb-1 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]')}>
         <span className="shrink-0 rounded-full bg-foreground/[0.06] px-2 py-px text-meta font-medium text-muted-foreground">Example</span>
         {/* Dia's way: what to do, in bold, carries it; what then happens is plain. */}
         <span className="flex min-w-0 flex-col items-start gap-2">

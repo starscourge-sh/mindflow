@@ -222,7 +222,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
           sorts={[{ id: 'newest', label: 'Newest binned', reverse: { id: 'oldest-binned', label: 'Oldest binned' } }, { id: 'name', label: 'A to Z' }]} />
       </span> : null
     }>
-      <div data-bin className="w-full pt-8 pb-16">
+      <div data-bin className="w-full pb-16">
         {/* Several asked about at once: the question over the list, with the count, until a yes or a no. */}
         {many && (
           <div data-bin-ask className="list-edge mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2">

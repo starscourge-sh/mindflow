@@ -56,10 +56,10 @@ export function ProjectsView({ onOpen }: { onOpen: (type: string, id: string) =>
       {/* None on show, as after Start fresh too: the same example, not a second plain empty page beside it. */}
       {!unloaded(all) && !live.length && (
         <Example acts={[{ label: 'New project', run: () => void newProjectHere(null), attrs: { 'data-projects-first': '' } }]} tryIt={<><strong>start a project for one goal: a course, a move, a paper.</strong> Its tasks are kept together, and a big one holds smaller ones inside it.{archived > 0 && ' Yours are under “Archived” below, nothing lost.'}</>}>
-          <div className="list-edge mt-4 flex flex-col"><ProjectsTree page rows={exampleProjects()} onOpen={() => undefined} /></div>
+          <div className="list-edge flex flex-col"><ProjectsTree page rows={exampleProjects()} onOpen={() => undefined} /></div>
         </Example>
       )}
-      <div data-projects-page="" className="list-edge mt-4 mb-6 flex flex-col">
+      <div data-projects-page="" className="list-edge mb-6 flex flex-col">
         <ProjectsTree page onOpen={open} />
         {archived > 0 && (
           <>

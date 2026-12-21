@@ -733,7 +733,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
       {missed && (
         // The line is the way back to the source, as R is: said with its key, never a sentence that ends on a colon.
         // There with the next card, whole: typed in, its underline ran under the words still to come as stray dashes.
-        <p className="px-5 pt-3 -mb-1 text-xs text-muted-foreground">
+        <p className="px-5 -mb-1 text-xs text-muted-foreground">
           {/* R opens a card written in a note at its line first (the keys below): over such a card the press alone is said here, so one R is promised once. */}
           <LineWay data-missed-reread onClick={() => (chime('read'), setSource(missed))} keys={lineCard ? undefined : 'R'}>Missed that one? Reread where it came from</LineWay>
         </p>
