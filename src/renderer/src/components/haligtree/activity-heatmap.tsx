@@ -109,7 +109,7 @@ export function ActivityHeatmap({
   /** Clicking a square, or Return on it, picks it; again, or Esc, lets it go. */
   onPick?: (spot: HeatSpot | null) => void
   /** Words under the squares they name, first ones first: one that would run into another is left to its tip. */
-  names?: { day: string; word: string; ink: string }[]
+  names?: { day: string; word: string; ink: string; /** Its square is ringed in its ink, only where the word fits. */ ring?: boolean }[]
 }): React.JSX.Element {
   const reduced = !!useReducedMotion()
   const root = useRef<HTMLDivElement>(null)
@@ -351,9 +351,9 @@ export function ActivityHeatmap({
     return { band, cols, months: heatMonths(firstDays) }
   })
   // The names under each band, where they fit: right-aligned to their square at the band's right edge.
-  const namesUnder = (band: number, cols: number): { left?: number; right?: number; word: string; ink: string }[] => {
+  const namesUnder = (band: number, cols: number): { left?: number; right?: number; word: string; ink: string; ringed?: string }[] => {
     const width = cols * STEP - GAP
-    const placed: { from: number; to: number; left?: number; right?: number; word: string; ink: string }[] = []
+    const placed: { from: number; to: number; left?: number; right?: number; word: string; ink: string; ringed?: string }[] = []
     for (const one of names) {
       const spot = model.spots.find((s) => s.day <= one.day && one.day <= s.last)
       if (!spot || Math.floor(spot.col / per) !== band) continue
@@ -362,7 +362,7 @@ export function ActivityHeatmap({
       const end = x + wide > width
       const from = end ? x + CELL - wide : x
       if (from < 0 || placed.some((was) => from < was.to + 8 && from + wide > was.from - 8)) continue
-      placed.push({ from, to: from + wide, word: one.word, ink: one.ink, ...(end ? { right: width - x - CELL } : { left: x }) })
+      placed.push({ from, to: from + wide, word: one.word, ink: one.ink, ringed: one.ring ? spot.day : undefined, ...(end ? { right: width - x - CELL } : { left: x }) })
     }
     return placed
   }
@@ -437,7 +437,7 @@ export function ActivityHeatmap({
                         if (one.row !== row || Math.floor(one.col / per) !== band) return null
                         const col = one.col % per
                         const now = isToday(one)
-                        const ringed = ring?.(one) ?? (now ? 'var(--primary)' : undefined)
+                        const ringed = ring?.(one) ?? under.find((named) => named.ringed === one.day)?.ink ?? (now ? 'var(--primary)' : undefined)
                         const say = sayOf(one)
                         return (
                           <span

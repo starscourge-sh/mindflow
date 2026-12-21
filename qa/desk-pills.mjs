@@ -68,11 +68,15 @@ try {
       bands: card?.querySelectorAll('[data-heat-band]').length ?? 0,
       spans: card ? Math.abs(card.getBoundingClientRect().width - card.parentElement.getBoundingClientRect().width) < 2 : false,
       todayShown: !!now && !!box && now.left >= box.left && now.right <= box.right,
-      scrolls: scroll ? scroll.scrollWidth > scroll.clientWidth : null
+      scrolls: scroll ? scroll.scrollWidth > scroll.clientWidth : null,
+      rings: card?.querySelectorAll('[data-ring]').length ?? 0,
+      names: [...(card?.querySelectorAll('[data-heat-name]') ?? [])].map((one) => one.textContent)
     }
   })
   await h.screenshot({ path: join(shots, 'goal-year-strip.png') }).catch(() => undefined)
   check('a year-long goal’s days are one strip across the whole card, opening on today', strip.bands === 1 && strip.spans && strip.todayShown, JSON.stringify(strip))
+  // “this page is not clear” (the owner, 20 Dec): rings stood on the road with nothing under it to say what they were.
+  check('every ringed day on the road is named under it', strip.names.length > 1 && strip.rings === strip.names.length, JSON.stringify(strip))
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {

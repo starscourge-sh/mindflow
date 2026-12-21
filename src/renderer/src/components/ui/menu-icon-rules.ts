@@ -155,6 +155,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // "Rename…" and "Change icon…" both drew it (the owner, 16 Dec).
   [/^change (its |the )?icon/i, Smile],
   [/^change the work/i, BookOpen],
+  [/^change its day/i, CalendarDays],
   [/^change .+…$/i, Pencil],
   [/^get [A-Z]/, Download],
   [/^mark [0-9,]+ done$/i, CircleCheck],
@@ -254,7 +255,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^design language$/i, Shapes],
   // Maybe, one mark wherever it is offered: a cloud, a thought not yet a plan (the owner, 1 Dec: "cloud/thought icon for 'maybe'").
   [/^maybe$|^(move|put) (it |\d+ )?(in|into) maybe|^bring (it|all|\d+) back/i, Cloud],
-  [/^give it a day$/i, CalendarPlus],
+  [/^give it a day…?$/i, CalendarPlus],
   [/^open it again$/i, RotateCcw],
   [/^switch$/i, ArrowLeftRight],
   [/^collect what i copy/i, ClipboardPaste],

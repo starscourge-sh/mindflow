@@ -7,7 +7,7 @@ import { ActivityHeatmap, heatFits, heatHeight } from './activity-heatmap'
 import { dropLines, keepLines } from '@/lib/clue-lines'
 import { ReadsIn, useReading } from '@/lib/reads-in'
 import { binItem } from '@/lib/to-bin'
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { type ComponentProps, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { useToday } from '@/lib/use-today'
 import { CalendarDays, CalendarPlus, Flag, Image as PictureMark, ImagePlus, Plus, Snowflake, Telescope } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -34,7 +34,7 @@ import { cn } from '@/lib/cn'
 import { Chips, Display, everySort, useView, type Choice, type Density } from './display'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import type { Bundle } from './kept-groups'
-import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
+import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
 import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
@@ -49,10 +49,10 @@ import { privateMany, useOwnOrder } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
 import { actsOn, privateLine } from '@/lib/one-or-many'
 import { ClueWords, reword } from './questions-view'
-import { Term } from './term'
 import { CollectionHeader, MenuButton, pictureIn as firstPicture } from './collection-header'
 import { PictureTiles } from './picture-tiles'
 import { DatePicker } from './date-picker'
+import { placeFor } from './picker-at'
 import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
 import { taskName } from '@/lib/tasks'
 import { LINE_INK, ProgressBar } from './progress-bar'
@@ -102,9 +102,29 @@ const somedayOnes = (all: Item[]): Item[] =>
   all.filter((one) => !one.closedAt && !one.archivedAt && someday(one)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 /** A day written out in full on a goal's row: "Fri 1 Jan 2028". */
 const dayFull = (day: string): string => noon(day).format('ddd D MMM YYYY')
-/** The goal whose log field is to take the keys as its page opens: its row's “log progress”. */
-let logWanted: string | null = null
-const LOG_WANTED = 'haligtree:goal-log'
+/** A field of a goal's page asked for from elsewhere: its log (“Log progress”), its name (“Rename”). */
+type GoalField = 'log' | 'name'
+let fieldWanted: { id: string; field: GoalField } | null = null
+const FIELD_WANTED = 'haligtree:goal-field'
+const wantField = (id: string, field: GoalField): void => {
+  fieldWanted = { id, field }
+  window.dispatchEvent(new CustomEvent(FIELD_WANTED))
+}
+/** That field takes the keys, as its goal's page opens or when it is open already. */
+function useWanted(id: string, field: GoalField, take: () => void): void {
+  const latest = useRef(take)
+  latest.current = take
+  useEffect(() => {
+    const look = (): void => {
+      if (fieldWanted?.id !== id || fieldWanted.field !== field) return
+      fieldWanted = null
+      latest.current()
+    }
+    look()
+    window.addEventListener(FIELD_WANTED, look)
+    return () => window.removeEventListener(FIELD_WANTED, look)
+  }, [id, field])
+}
 /** The goal just crossed off, so its page presses the stamp once, with its thud; every later visit finds it already there. */
 let crossing: string | null = null
 
@@ -411,7 +431,7 @@ export function GoalAsker(): React.JSX.Element | null {
 }
 
 /** A goal as any list draws it: its name, then its days left, how far along, and its logs. */
-const goalEntry = (item: Item, today: string, menu?: MenuItem[], onLog?: (id: string) => void): Entry => {
+const goalEntry = (item: Item, today: string, menu?: RowItem[], onLog?: (id: string) => void): Entry => {
   // Paused: its mark, "On ice since 1 Nov" said plainly, and its name in a cool, faded ink. A someday one keeps its telescope.
   if (onIce(item)) return {
     id: item.id,
@@ -526,7 +546,7 @@ const needingYou = (open: Item[], today: string): Item[] => {
  * days left large with "days left" said, a fine bar of the time gone beside how often it was logged, its last log,
  * and one thing to do, “Log progress”. Past its day, it asks how it went instead. Pressed, the goal opens.
  */
-function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Item; today: string; /** Here for its silence (the longest without a log), not its day. */ quiet: boolean; open: boolean; onPick: (id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
+function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Item; today: string; /** Here for its silence (the longest without a log), not its day. */ quiet: boolean; open: boolean; onPick: (id: string) => void; onLog: (id: string) => void; menu: RowItem[] }): React.JSX.Element {
   return (
     <RowMenu items={menu}>
       <div role="button" tabIndex={0} data-need-card={item.id} data-open={open ? '' : undefined}
@@ -551,7 +571,7 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
 const GOAL_COLUMNS = {
   name: 'min-w-0 flex-1',
   day: 'hidden w-28 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground @[56rem]/goals:block',
-  left: 'w-16 shrink-0 text-right',
+  left: 'w-20 shrink-0 text-right',
   gone: 'hidden w-28 shrink-0 items-center gap-2.5 @[46rem]/goals:flex',
   last: 'hidden w-52 shrink-0 @[38rem]/goals:flex'
 }
@@ -596,7 +616,7 @@ const lastSaid = (item: Item): string => {
 }
 
 function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; /** Settings' On screen, for goals with none of their own. */ beacon?: Beacon; open?: string; cursor?: string; chosen: string[]
-  onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => MenuItem[] }): React.JSX.Element {
+  onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => RowItem[] }): React.JSX.Element {
   const by = sortColumn(sort, onSort)
   // One head over the whole table, whatever its parts: drawn again over each part, one click seemed to sort only that one.
   const head = <TableHead columns={[by('Goal', 'name', 'name-z', GOAL_COLUMNS.name), by('Day', 'day', 'far', GOAL_COLUMNS.day), by('Days left', 'day', 'far', `${GOAL_COLUMNS.left} text-xs`),
@@ -630,7 +650,7 @@ function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, cho
 
 /** One goal in Goals' Table: its colour (pressed, its colour and whether it stays on screen, in place), name, day, days left, time gone and last log. */
 function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog, menu }: { item: Item; today: string; open: boolean; cursor: boolean; picked: boolean; run?: string; beacon?: Beacon
-  onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menu: MenuItem[] }): React.JSX.Element {
+  onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menu: RowItem[] }): React.JSX.Element {
   const [colours, setColours] = useState(false)
   const dated = !!item.goalAt
   const live = !item.closedAt
@@ -774,10 +794,7 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
  * “Log progress” asked for from outside the Goals page (a goal's card on the desktop): the goal's page opens with its
  * log field taking the keys, exactly as its row's button does here (logOn).
  */
-export function wantGoalLog(id: string): void {
-  logWanted = id
-  window.dispatchEvent(new CustomEvent(LOG_WANTED, { detail: id }))
-}
+export const wantGoalLog = (id: string): void => wantField(id, 'log')
 
 /**
  * A goal's actions, each with one name everywhere (its row's menu, its page's
@@ -793,7 +810,9 @@ const ACT = {
   reopen: 'Open it again',
   home: (on: boolean): string => (on ? 'Take off Home' : 'Show on Home'),
   secret: (on: boolean): string => (on ? 'Make it not private' : 'Make it private'),
-  someday: 'Make it someday'
+  someday: 'Make it someday',
+  rename: 'Rename',
+  day: (item: Pick<Item, 'goalAt'>): string => (someday(item) ? 'Give it a day…' : 'Change its day…')
 }
 /** A panel line's icon: the one its words wear in every menu. */
 const ICON = menuIcon
@@ -818,21 +837,29 @@ const endings = (item: Item): MenuItem[] => onIce(item) ? [{ label: ACT.thaw, hi
     { label: ACT.ice, hint: someday(item) ? 'Paused: out of the list until taken off' : 'Paused: its countdown stops', run: () => settle(item, 'on ice') }
   ]
 
-/** A goal's own right-click lines in a list: how it ends, where it shows, then the goal as a thing (a link); the row's menu adds picking and the Bin last. */
-const goalMenu = (item: Item): MenuItem[] => [
-  ...openItems('goal', item.id),
-  'separator',
-  ...endings(item),
-  'separator',
-  !item.closedAt && !someday(item) && { label: ACT.someday, hint: 'Off the countdown, onto your someday list', run: () => giveDay(item, null) },
-  !item.closedAt && !someday(item) && { label: ACT.home(onHome(item)), hint: onHome(item) ? 'Off the top of Home' : 'At the top of Home', run: () => setOnHome(item, !onHome(item)) },
-  { label: ACT.secret(!!item.private), run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) },
-  // Goals pause on ice, not in the archive: only one archived before keeps a way back.
-  !!item.archivedAt && bringBackLine('nuggets', item.id, item.title),
-  'separator',
-  copyLinkItem(`goal:${item.id}`, item.title)
+/**
+ * A goal's own lines, the same on its row and over its page, in the islands a note's and a task's menu have: the goal
+ * itself (its name, its day, whether it is private), where it goes, then where to look at it. `rename` puts the caret in
+ * its name on its page; `redate` opens the calendar beside what was pressed.
+ */
+const goalMenu = (item: Item, rename: () => void, redate: (item: Item) => void): RowItem[] => [
+  { island: 'This goal', rows: [
+    { label: ACT.rename, run: rename },
+    !item.closedAt && { label: ACT.day(item), run: () => redate(item) },
+    { label: ACT.secret(!!item.private), run: () => void haligtree.setPrivate('nuggets', item.id, !item.private) }
+  ] },
+  { island: 'Where it goes', rows: [
+    ...endings(item),
+    !item.closedAt && !someday(item) && { label: ACT.someday, hint: 'Off the countdown, onto your someday list', run: () => giveDay(item, null) },
+    // Goals pause on ice, not in the archive: only one archived before keeps a way back.
+    !!item.archivedAt && bringBackLine('nuggets', item.id, item.title)
+  ] },
+  { island: 'Open and look', rows: [
+    ...openItems('goal', item.id),
+    !item.closedAt && !someday(item) && { label: ACT.home(onHome(item)), hint: onHome(item) ? 'Off the top of Home' : 'At the top of Home', run: () => setOnHome(item, !onHome(item)) },
+    copyLinkItem(`goal:${item.id}`, item.title)
+  ] }
 ]
-/** A goal page's "…": only what its panel does not already hold (the panel has how it ends, its day, Home and privacy). */
 /** Its focus sessions on a calendar of its own (main/events.ts `goal:calendar`), shown or put away, with Undo. */
 const sessionsOnCalendar = (item: Item): MenuItem => {
   const on = calendarsNow().some((one) => one.goal === item.id)
@@ -840,7 +867,15 @@ const sessionsOnCalendar = (item: Item): MenuItem => {
     toast(to ? `Its sessions are on the Calendar, on ${item.title}` : 'Its sessions are off the Calendar', () => void events.goalCalendar(item.id, !to).then(() => chime('undo')))))
   return { label: on ? 'Take its sessions off the Calendar' : 'Show its sessions on the Calendar', icon: <CalendarDays />, run: () => set(!on) }
 }
-const pageMenu = (item: Item): MenuItem[] => [...openItems('goal', item.id), sessionsOnCalendar(item), 'separator', copyLinkItem(`goal:${item.id}`, item.title), binItem([{ type: 'goal', id: item.id }])]
+/** “Change its day…” from a goal's menu: the calendar stood beside what was pressed (a row, a page's “…”), the page left as it is. */
+function useRedate(): [(item: Item) => void, React.ReactNode] {
+  const [asked, setAsked] = useState<{ item: Item; at: DOMRect } | null>(null)
+  const today = useToday()
+  return [(item) => (chime('open'), setAsked({ item, at: placeFor() })), asked && (
+    <DatePicker key={asked.item.id} place={asked.at} onClose={() => setAsked(null)} value={asked.item.goalAt ? `${asked.item.goalAt}T12:00` : null} suggest={['in 1 month', 'in 3 months', 'in 1 year']}
+      onChange={(iso) => iso && (asked.item.goalAt ? saveDay(asked.item, today, dayKey(iso)) : giveDay(asked.item, dayKey(iso)))} />
+  )]
+}
 
 /**
  * Goals, in the main window: the open ones nearest first, the settled ones
@@ -988,21 +1023,22 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   const listLater = useAfterFirstPaint()
   const listShown = listFirst || listLater
   letGo.current = several.letGo
+  const [redate, redating] = useRedate()
   // A row's menu: one builder for one goal and for several picked (the owner, 12 Dec: "the same job written twice, and
   // the copies disagree"): what to do with it, the group lines, picking, the Bin last. With several, the lines that act
   // on all of them say how many (on ice or off it, private); how one ends, Home and its link are for one.
   // Only the goals' own lines: "Stick all goals" is about every goal, so it lives in ⌘K, never here.
-  const menuFor = (one: Item): MenuItem[] => {
+  const menuFor = (one: Item): RowItem[] => {
     const ids = actsOn(one.id, several.chosen)
     const these = ids.length > 1 ? ids.flatMap((id) => all.find((each) => each.id === id) ?? []) : [one]
     const secret = these.every((each) => !!each.private)
     return [
-      ...(ids.length === 1 ? goalMenu(one) : [
+      ...(ids.length === 1 ? goalMenu(one, () => (pick(one.id), wantField(one.id, 'name')), redate) : [
         ...(several.menu(one.id) ?? []),
         privateLine(ids.length, { on: secret, run: () => void privateMany('nuggets', ids, !secret).then(several.letGo) })
       ]),
       'separator',
-      ...(folding.menu(ids) as MenuItem[]),
+      ...folding.menu(ids),
       ...several.rowItems(one.id),
       'separator',
       binItem(ids.map((id) => ({ type: 'goal', id })), ids.length > 1 ? several.letGo : undefined)
@@ -1070,6 +1106,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
               density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'compact']} names={{ list: 'Cards', compact: 'Table' }} />)}
         main={several.bar ? undefined : <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>}
       >
+        {redating}
         {inTasks ? <>
           <TasksTabs mode="taskgoals" onOpen={onOpen} />
           <div data-kind-chips data-chips="tasks-goals" className="list-over"><div className="list-out"><Chips sideways options={lists} on={(id) => id === show} pick={(id) => switchTo(id as typeof show)} drops={drops} /></div></div>
@@ -1180,6 +1217,10 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   const trail = useLive(() => haligtree.goalTrail(item.id), [] as GoalTrail[], [item.id])
   const lit = useMemo(() => (trail.length ? { ...item, glosses: [...item.glosses, ...trail.map(trailGloss)].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : item), [item, trail])
   const why = useRef<PlainHandle>(null)
+  const name = useRef<PlainHandle>(null)
+  // “Rename”: the caret in its name, the whole of it picked, so typing says the new one.
+  useWanted(item.id, 'name', () => (name.current?.focus(), name.current?.setSelectionRange(0, item.title.length)))
+  const [redate, redating] = useRedate()
   // Its own page to write on, under the one line of why (the owner, 20 Dec: "is there a reason goals have no note
   // section?", a recruiter's email to keep with a salary goal): the body a task's page has, saved as every editor of
   // writing is, so another window's words are never written over; written elsewhere meanwhile, it is read again.
@@ -1203,7 +1244,12 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
     ? [item.closedAt ? settledSaid(item) : `Added ${monthYear(item.createdAt)}`, stepsSaid(logs.length), ...(lastLog ? [`last step ${ago(lastLog)}`] : [])]
     : item.closedAt
       ? [settledSaid(item), `for ${dayMonth(`${target}T12:00`, 'always')}`, logsSaid(logs.length)]
-      : [`For ${dayMonth(`${target}T12:00`, 'always')}`, `set ${dayMonth(`${from}T12:00`)}`, ...(lastLog ? [`last log ${ago(lastLog)}`] : [])]
+      // The day it is for, said here and changed here, dashed under as every place to write is (the owner, 20 Dec: "how
+      // do i update the date of a goal?"). The day it was set is the panel's “Started”.
+      : [<DatePicker key="day" value={`${target}T12:00`} onChange={(iso) => iso && dayKey(iso) !== target && moveDates({ target: dayKey(iso) })} suggest={['in 1 month', 'in 3 months', 'in 1 year']}
+          className="inline-flex rounded-none px-0 py-0 font-medium text-foreground underline decoration-foreground/35 decoration-dashed underline-offset-4 transition-colors hover:bg-transparent hover:decoration-foreground/70">
+          <span data-goal-for>For {dayMonth(`${target}T12:00`, 'always')}</span>
+        </DatePicker>, ...(lastLog ? [`last log ${ago(lastLog)}`] : [])]
   ).filter(Boolean)
   // Wherever its page is drawn (Goals, over the page, quick capture, a window), while another window holds it its
   // place here says so, never a second page to write in (lib/apart.tsx), as a note's does.
@@ -1213,7 +1259,8 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
       {/* data-grow: its foot keeps room under the floating Goals / Someday / On ice / Ended switch, as an open task's does
           (main.css), so the progress log's last words scroll clear of it (R1, 13 Dec: the switch sat on "Starter fed…"). */}
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pt-3">
-        <OpenHead left={top} name={item.title} menu={() => pageMenu(item)} className="page-column px-5 @[44rem]/note:px-8" />
+        {redating}
+        <OpenHead left={top} name={item.title} menu={() => [...goalMenu(item, () => wantField(item.id, 'name'), redate), 'separator', sessionsOnCalendar(item), binItem([{ type: 'goal', id: item.id }])]} className="page-column px-5 @[44rem]/note:px-8" />
         <CollectionHeader
           // No cover and no second number: the title, its date line, then the road's own card says the days once.
           cover={null}
@@ -1234,8 +1281,10 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
             <PlainField
               line
               label="The goal"
-              className="block w-full pb-[0.12em] text-balance"
+              // Pointed at, it says it is a place to write with the app's dashed line under it; “Rename” in its menu comes here too.
+              className="block w-full border-b border-dashed border-transparent pb-[0.12em] text-balance transition-colors hover:border-foreground/30"
               style={iced ? { color: ICE } : undefined}
+              handle={name}
               data-goal-name
               value={item.title === 'Untitled' ? '' : item.title}
               placeholder="What are you working toward?"
@@ -1298,43 +1347,38 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
         <Island compact title="Goal">
           {/* A someday goal is given its day by the page's own filled “Give it a day”: no second one here, only its colour. */}
           {!dateless && (<>
-            {/* Its two dates as facts, each changeable: the day it is for, and the day it started. */}
-            <DatePicker value={`${target}T12:00`} onChange={(iso) => iso && dayKey(iso) !== target && moveDates({ target: dayKey(iso) })} suggest={['in 1 month', 'in 3 months', 'in 1 year']}>
-              <Flag className="size-4 shrink-0" style={{ color: item.closedAt ? undefined : warmth(Math.max(left, 0)) }} />
-              <span data-goal-for className="truncate"><span className="text-muted-foreground">For</span> <span className="text-foreground">{dayMonth(`${target}T12:00`, 'always')}</span></span>
-            </DatePicker>
+            {/* The day it started; the day it is for is said, and changed, under its name. */}
             <DatePicker value={`${from}T12:00`} onChange={(iso) => iso && dayKey(iso) !== from && moveDates({ from: dayKey(iso) })}>
               <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span data-goal-started className="truncate"><span className="text-muted-foreground">Started</span> <span className="text-foreground">{dayMonth(`${from}T12:00`, 'always')}</span></span>
             </DatePicker>
-            {!item.closedAt && <Prop icon={ICON(ACT.someday)} onClick={() => setDay(null)} tip="Off the countdown, onto your someday list"><span data-goal-no-day>{ACT.someday}</span></Prop>}
           </>)}
           <GoalColor item={item} />
         </Island>
-        {/* How it ends, or that it pauses: what a goal keeper comes to the page for, so near the top. On ice, the page's own filled “Take off ice” is the one way back. */}
-        {!iced && <Island compact title={item.closedAt ? 'Ended' : 'How it went'}>
+        {/* Where it goes: how it ends, or that it waits, in the words of its menu. What a goal keeper comes to the page for,
+            so near the top. On ice, the page's own filled “Take off ice” is the one way back. */}
+        {!iced && <Island compact title="Where it goes">
           {endings(item).map((one) => one && one !== 'separator' && (
             <Prop key={one.label} icon={ICON(one.label)} onClick={one.run} tip={one.hint}>{one.label}</Prop>
           ))}
-        </Island>}
-        {/* On screen is a countdown kept in sight: a someday goal has none to keep. */}
-        {!item.closedAt && !dateless && (
-          <Island compact title="On screen">
-            <BeaconPick item={item} fallback={settings?.goalBeacon} />
-            <Prop icon={ICON(ACT.home(onHome(item)))} active={onHome(item)} onClick={() => setOnHome(item, !onHome(item))} tip={onHome(item) ? 'Shown at the top of Home' : 'Home then shows only the goals you choose, in the order you chose them'}>
-              <span data-goal-home={onHome(item) ? 'on' : 'off'}>{ACT.home(onHome(item))}</span>
-            </Prop>
-          </Island>
-        )}
-        <Island compact name="Surfacing" title={<Term>Surfacing</Term>}>
-          <Prop icon={ICON(ACT.secret(!!item.private))} active={!!item.private} onClick={() => void haligtree.setPrivate('nuggets', item.id, !item.private)}
-            tip={item.private ? 'Its name is hidden on the desktop, in the menu bar and on Home' : 'Hide its name on the desktop, in the menu bar and on Home'}>
-            {ACT.secret(!!item.private)}
-          </Prop>
+          {!item.closedAt && !dateless && <Prop icon={ICON(ACT.someday)} onClick={() => setDay(null)} tip="Off the countdown, onto your someday list"><span data-goal-no-day>{ACT.someday}</span></Prop>}
           {/* Goals pause on ice instead; only one archived before keeps a way back. */}
           {item.archivedAt && (
             <Prop icon={ICON('Bring back')} active onClick={bringBackLine('nuggets', item.id, item.title).run} tip="Back where it came from">Bring back</Prop>
           )}
+        </Island>}
+        {/* Where it shows, and whether its name does. A someday goal has no countdown to keep in sight: only its name. */}
+        <Island compact title="Where it shows">
+          {!item.closedAt && !dateless && <>
+            <BeaconPick item={item} fallback={settings?.goalBeacon} />
+            <Prop icon={ICON(ACT.home(onHome(item)))} active={onHome(item)} onClick={() => setOnHome(item, !onHome(item))} tip={onHome(item) ? 'Shown at the top of Home' : 'Home then shows only the goals you choose, in the order you chose them'}>
+              <span data-goal-home={onHome(item) ? 'on' : 'off'}>{ACT.home(onHome(item))}</span>
+            </Prop>
+          </>}
+          <Prop icon={ICON(ACT.secret(!!item.private))} active={!!item.private} onClick={() => void haligtree.setPrivate('nuggets', item.id, !item.private)}
+            tip={item.private ? 'Its name is hidden on the desktop, in the menu bar and on Home' : 'Hide its name on the desktop, in the menu bar and on Home'}>
+            {ACT.secret(!!item.private)}
+          </Prop>
         </Island>
       </Props>
     </div>
@@ -1489,15 +1533,16 @@ export function Journey(props: RoadProps): React.JSX.Element {
 function useMarks(goal: string, from: string, target: string): { milestoneIn: (dot: Dot) => string | undefined; milestoneDay: (dot: Dot) => string | undefined; markIn: (dot: Dot) => Milestone | undefined; marksIn: (dot: Dot) => Milestone[] } {
   const shiftDay = (day: string, by: number): string => { const at = new Date(`${day}T12:00`); at.setDate(at.getDate() + by); return dayKey(at.toISOString()) }
   const span = Math.round((new Date(`${target}T12:00`).getTime() - new Date(`${from}T12:00`).getTime()) / 86_400_000)
-  const marks: [string, string][] = [[shiftDay(from, Math.round(span / 2)), 'halfway'], [shiftDay(target, -30), 'a month to go'], [shiftDay(target, -7), 'a week to go']]
+  // After the day it was set: a goal thirty days long began “a month to go”, a name on its first square that said nothing.
+  const marks = [[shiftDay(from, Math.round(span / 2)), 'halfway'], [shiftDay(target, -30), 'a month to go'], [shiftDay(target, -7), 'a week to go']].filter(([day]) => day > from)
   // Days marked for this goal on the road (an exam, a launch): a ring in their colour.
   // A day marked for something else, or for another goal, is not this goal's and stays off its road.
   const marked = useMilestones(from, target).filter((one) => markOf(one) === goal)
   const marksIn = (dot: Dot): Milestone[] => marked.filter((one) => one.day >= dot.day && one.day <= dot.last)
   return {
-    milestoneIn: (dot) => marks.find(([day]) => day >= from && day >= dot.day && day <= dot.last)?.[1],
+    milestoneIn: (dot) => marks.find(([day]) => day >= dot.day && day <= dot.last)?.[1],
     // Its own day, not its dot's: on a road of weeks a dot is a week, and the key names the day itself.
-    milestoneDay: (dot) => marks.find(([day]) => day >= from && day >= dot.day && day <= dot.last)?.[0],
+    milestoneDay: (dot) => marks.find(([day]) => day >= dot.day && day <= dot.last)?.[0],
     markIn: (dot) => marksIn(dot)[0],
     marksIn
   }
@@ -1523,15 +1568,18 @@ const oneLine = (road: RoadShape, room: number): boolean => road.by === 'day' &&
 /**
  * Every marked day on a road, in road order, each once: the milestones, the goal's own days, its steps (at their first
  * day), the day itself. `day` is the square it marks, `on` the day it names (a week's square names the day inside it).
+ * `counted`: a milestone the app counts out, not one the person marked. It is ringed only where its name fits under the
+ * road, so no ring stands there unexplained (the owner, 20 Dec: "this page is not clear", odd rings on the squares).
  */
-function roadMarks(road: RoadShape, target: string, marks: ReturnType<typeof useMarks>, lit: string, steps: Step[] = []): { day: string; on: string; word: string; ink: string }[] {
+type RoadMark = { day: string; on: string; word: string; ink: string; counted?: boolean }
+function roadMarks(road: RoadShape, target: string, marks: ReturnType<typeof useMarks>, lit: string, steps: Step[] = []): RoadMark[] {
   const weeks = road.by === 'week'
   return road.dots.flatMap((dot) => {
-    const out: { day: string; on: string; word: string; ink: string }[] = []
+    const out: RoadMark[] = []
     const milestone = marks.milestoneIn(dot)
     // A road of weeks has no room for "a month to go" and "a week to go" beside the day itself: they come with the days, within a year.
     const near = weeks && daysBetween(marks.milestoneDay(dot) ?? dot.day, target) < 45
-    if (milestone && !dot.target && !near) out.push({ day: dot.day, on: marks.milestoneDay(dot) ?? dot.day, word: milestone[0].toUpperCase() + milestone.slice(1), ink: 'var(--muted-foreground)' })
+    if (milestone && !dot.target && !near) out.push({ day: dot.day, on: marks.milestoneDay(dot) ?? dot.day, word: milestone[0].toUpperCase() + milestone.slice(1), ink: 'var(--muted-foreground)', counted: true })
     for (const one of marks.marksIn(dot)) out.push({ day: dot.day, on: one.day, word: clip(one.title, 28), ink: inkOf(one) })
     for (const one of steps) {
       const first = one.dueAt ? dayKey(one.dueAt) : null
@@ -1553,7 +1601,7 @@ function RoadHeat({ road, today, days, ink, rings, said, picked, onPick, names, 
   rings: Map<string, string>
   said: (dot: Dot) => { primary: string; secondary: string }
   picked?: Dot | null; onPick?: (dot: Dot | null) => void
-  names?: { day: string; word: string; ink: string }[]
+  names?: ComponentProps<typeof ActivityHeatmap>['names']
   room: number
   /** The desktop card: no key, no names under it. */
   compact?: boolean
@@ -1573,9 +1621,9 @@ function RoadHeat({ road, today, days, ink, rings, said, picked, onPick, names, 
   )
 }
 
-/** The rings on a road: the day itself and today in the accent (today cool on ice), its marked days in theirs. */
-const roadRings = (road: RoadShape, marks: { day: string; ink: string }[], todayInk: string): Map<string, string> => {
-  const rings = new Map(marks.map((one) => [one.day, one.ink]))
+/** The rings always on a road: the day itself and today in the accent (today cool on ice), the days the person marked in theirs. */
+const roadRings = (road: RoadShape, marks: RoadMark[], todayInk: string): Map<string, string> => {
+  const rings = new Map(marks.filter((one) => !one.counted).map((one) => [one.day, one.ink]))
   for (const dot of road.dots) {
     if (dot.today) rings.set(dot.day, todayInk)
     if (dot.target) rings.set(dot.day, ACCENT)
@@ -1592,10 +1640,10 @@ const roadRings = (road: RoadShape, marks: { day: string; ink: string }[], today
  * as a year-of-days calendar is; a year of weeks too wide for the card wraps
  * into two half-years, each its own band of whole weeks. More than a year away
  * it is a square a week, a column a month (journey), and says so; it turns into
- * days by itself once the day is within a year. Marked days (Halfway, A month
- * to go, the goal's own, its steps) are rings round their square, named under
- * it. On ice, the road stops on the day it went on ice, in a cool ink; ended,
- * on the day it ended. Pointed at, a square says its day and its logs;
+ * days by itself once the day is within a year. Marked days (the goal's own, its
+ * steps, then Halfway and A month to go where their names fit) are rings round
+ * their square, named under it. On ice, the road stops on the day it went on ice,
+ * in a cool ink; ended, on the day it ended. Pointed at, a square says its day and its logs;
  * clicked, the logs below show only that day.
  */
 function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }: { item: ItemFull; from: string; target: string; today: string; picked: Dot | null; onPick: (dot: Dot | null) => void; /** Tasks toward it: each named on the road at its first day. */ steps?: Step[] }): React.JSX.Element {
@@ -1627,7 +1675,9 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
   const names = [
     ...road.dots.filter((one) => one.target).map((one) => ({ day: one.day, word: 'The day', ink: ACCENT })),
     ...road.dots.filter((one) => one.today).map((one) => ({ day: one.day, word: nowWord, ink: nowInk })),
-    ...marks.map((one) => ({ day: one.day, word: one.word, ink: one.ink }))
+    // The person's own days take the room first, then the ones the app counts out.
+    ...marks.filter((one) => !one.counted),
+    ...marks.filter((one) => one.counted).map((one) => ({ ...one, ring: true }))
   ]
   // One unit throughout: a road of weeks counts in weeks, a road of days in days.
   const each = weeks ? 'week' : 'day'
@@ -1642,7 +1692,7 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
         <span data-goal-left className="mf-big-number text-[1.5rem] leading-none tracking-[-0.02em]" style={{ color: iced ? ICE : !item.closedAt && left <= 30 ? warmth(Math.max(left, 0)) : 'var(--foreground)' }}>
           {left === 0 ? 'Today' : left < 0 ? leftSaid(left) : plural(leftIn, each)}
         </span>
-        <span className="text-meta text-muted-foreground">{iced ? 'left when it went on ice' : item.closedAt ? 'left when it ended' : left === 0 ? 'is the day' : left < 0 ? 'past the day' : `to ${dayMonth(`${target}T12:00`)}`}</span>
+        <span className="text-meta text-muted-foreground">{iced ? 'left when it went on ice' : item.closedAt ? 'left when it ended' : left === 0 ? 'is the day' : left < 0 ? 'past the day' : 'left'}</span>
         <span className="flex flex-wrap gap-1 self-center">
           <span data-road-pill className="rounded-sm bg-foreground/[0.07] px-1.5 py-px text-meta text-foreground tabular-nums">{percent(wayThrough(from, target, new Date(`${today}T${today === now ? new Date().toTimeString().slice(0, 8) : '23:59:59'}`)))} gone</span>
           {/* Nothing logged yet says nothing: the count turns up with the first log. */}
@@ -1729,17 +1779,7 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
   // has thousands, and drawing every one held the window for seconds as the goal opened.
   const few = useShowMore(merged, LOG_FEW, `${item.id} ${picked?.day ?? ''}`)
   // Asked for from its row's “log progress”: the field takes the keys, as the page opens or when it is open already.
-  useEffect(() => {
-    const take = (id: string): void => {
-      if (id !== item.id || item.closedAt) return
-      logWanted = null
-      logField.current?.focus()
-    }
-    if (logWanted) take(logWanted)
-    const onWanted = (event: Event): void => take((event as CustomEvent<string>).detail)
-    window.addEventListener(LOG_WANTED, onWanted)
-    return () => window.removeEventListener(LOG_WANTED, onWanted)
-  }, [item.id, item.closedAt])
+  useWanted(item.id, 'log', () => logField.current?.focus())
   // The picture handed in: stored as every picture in a note is (extensions/image-drop.ts). A paste from an app whose
   // file will not open (Apple Notes) takes the clipboard's own picture instead, as the session log does.
   const takePicture = async (file: File, pasted: boolean): Promise<void> => {

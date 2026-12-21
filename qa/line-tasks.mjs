@@ -445,6 +445,18 @@ const foot = await h.evaluate(() => {
 })
 check('beside an open goal, “New goal” stands whole at the list\'s foot, on nothing else, and no “New note” with it', foot.says === 'New goal' && foot.inList && !foot.over && !foot.note, JSON.stringify(foot))
 
+// A first-timer wants that goal on another day and called something else, and looks in its row's menu (the owner, 20 Dec:
+// "how do i update the date of a goal?", "how do i update the name of the goal?").
+const goalMenu = async (words) => { await h.locator('[data-goal-row][data-open]').click({ button: 'right' }); await wait(400); await h.getByRole('menuitem', { name: words }).first().click(); await wait(900) }
+await goalMenu(/^Change its day/)
+await h.keyboard.type('31 dec 2031'); await wait(300); await h.keyboard.press('Enter'); await wait(900)
+await goalMenu(/^Rename/)
+await h.keyboard.type('A name of my own'); await h.keyboard.press('Enter'); await wait(900)
+const renamed = await v('item', opened)
+const dayShown = await h.locator('[data-open] [data-goal-for]').first().textContent().catch(() => null)
+check('a goal\'s row has “Change its day…” and “Rename”: the day typed and the name typed are the goal\'s, and its page says the day', renamed?.title === 'A name of my own' && renamed?.goalAt === '2031-12-31' && dayShown === 'For 31 Dec 2031',
+  JSON.stringify({ title: renamed?.title, goalAt: renamed?.goalAt, dayShown }))
+
 // An everyday user keeping a habit as a repeating task opens it to see how they are doing (the owner, 20 Dec: "a
 // habit's streak barely shows", then "fix and implement"): the run in a row and every day done on the year's grid of
 // days, as a goal's page shows its logs, not four weeks of squares.
