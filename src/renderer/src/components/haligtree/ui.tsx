@@ -263,11 +263,15 @@ export function FoldItem({ label, keys, icon: Icon, onSelect, disabled, on }: { 
  * its own rows in its place, the rest staying on the line, before everything folds.
  * Measured on the line itself, so it follows the pane, not the window.
  */
-export function FitActions({ children, menu, keep, room, spare, always = false }: { children: ReactNode; /** Always behind its ⋯, whatever the room: a list's tools, which never move onto the line or off it. */ always?: boolean; /** The menu's rows, where the actions do not give their own (MenuRows): a reader's bar. Never the bar's bare icons in a column. */ menu?: ReactNode; /** Never folded behind ⋯: a list's search, a box to type in, not a menu line. */ keep?: ReactNode; /** What sets the line's width (the list narrowed beside a note): measured again, at once, when it changes. */ room?: unknown; /** The least used actions, on the line first, and their rows for ⋯ when they are the first to give way (a reader's “Read to me”). */ spare?: { actions: ReactNode; rows: ReactNode } }): React.JSX.Element {
+export function FitActions({ children, menu, keep, room, set, spare, always = false }: { children: ReactNode; /** Which set of actions this is, where a line changes one for another (a selection's, in place of the list's). */ set?: string; /** Always behind its ⋯, whatever the room: a list's tools, which never move onto the line or off it. */ always?: boolean; /** The menu's rows, where the actions do not give their own (MenuRows): a reader's bar. Never the bar's bare icons in a column. */ menu?: ReactNode; /** Never folded behind ⋯: a list's search, a box to type in, not a menu line. */ keep?: ReactNode; /** What sets the line's width (the list narrowed beside a note): measured again, at once, when it changes. */ room?: unknown; /** The least used actions, on the line first, and their rows for ⋯ when they are the first to give way (a reader's “Read to me”). */ spare?: { actions: ReactNode; rows: ReactNode } }): React.JSX.Element {
   const line = useRef<HTMLDivElement>(null)
   // How much has given way: 0 nothing, then the spare actions (when there are any), then all of them.
   const most = spare ? 2 : 1
   const [level, setLevel] = useState(0)
+  // Another set of actions is measured afresh: the room the last one asked for says nothing of it. Kept, a selection too wide
+  // for the line left the list's own Sort behind ⋯ once it was let go, with room to spare (22 Dec frames).
+  const [measured, setMeasured] = useState(set)
+  if (measured !== set) (setMeasured(set), setLevel(0))
   const folded = always || level === most
   // The width the line took at each level, the last time it was drawn at that level.
   const need = useRef<number[]>([])
@@ -507,7 +511,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
           ) : <>
           {count && !lead ? <span>{countSaid}</span> : null}
           {/* The count is on the same line: measured again the moment it comes or changes, not a frame later by the observer. */}
-          <FitActions keep={lead && count ? <>{countSaid}{search}</> : search} room={`${aside ? listWidth : 'page'} ${count ?? ''} ${count === 1 ? unit[0] : unit[1]}`}>{actions}</FitActions>
+          <FitActions keep={lead && count ? <>{countSaid}{search}</> : search} set={unit[1]} room={`${aside ? listWidth : 'page'} ${count ?? ''} ${count === 1 ? unit[0] : unit[1]}`}>{actions}</FitActions>
           </>}
         </header>
       )}

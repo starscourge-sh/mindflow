@@ -33,7 +33,7 @@ import { realNotes } from '../../../../main/task-notes'
 import { typeSaid } from '@/lib/capture-links'
 import { Apart } from '@/lib/apart'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
-import { useOpened } from '@/lib/nav'
+import { useKept as useStepKept, useNav, useOpened } from '@/lib/nav'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
 import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
@@ -52,7 +52,7 @@ import { TagRow } from './tag-picker'
 import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
-import { Display, arrange, fadeSides, useView, type Facet } from './display'
+import { Chip, Display, arrange, fadeSides, useView, type Facet } from './display'
 import { startGoal } from './goals-view'
 import { ThreeMark, saveThree } from './day-list'
 import { DayLine, type LineHandle } from './day-line'
@@ -213,8 +213,7 @@ const TRY_TASKS = {
   tomorrow: "type ‘water the plants tomorrow’ above. It waits here for the morning.",
   routines: "type ‘bins every week’ above. It comes back each week on the same day.",
   later: "type ‘learn German someday’ above. It waits here until you give it a day.",
-  alltasks: "type ‘pay the gas bill friday’ above. Every task still to do shows here, late ones first.",
-  newtasks: "type ‘pay the gas bill friday’ above. Every task taken in the last two days shows here, the newest first, whatever its day."
+  alltasks: "type ‘pay the gas bill friday’ above. Every task still to do shows here, late ones first."
 }
 
 /** The Scheduled island's buttons: one size, and a faint fill so each reads as a button on a light page too. */
@@ -1179,7 +1178,7 @@ const byNote = (list: Task[]): [string, Task[], string][] =>
 /** Every order a Tasks tab offers; a later list leaves out Scheduled, a routine Due by. */
 // "Priority" orders by priority and, among the same, the soonest day: one choice, not two near-twins.
 const TASK_SORTS = [{ id: 'manual', label: 'Your order' }, { id: 'priority', label: 'Priority' }, { id: 'name', label: 'Name' }, { id: 'due', label: 'Scheduled' }, { id: 'deadline', label: 'Due by' }, { id: 'added', label: 'Date added' }]
-const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'newtasks', label: 'New' }, { id: 'projects', label: 'Projects' }, { id: 'taskgoals', label: 'Goals' }] as const
+const TASK_TABS = [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'later', label: 'Later' }, { id: 'routines', label: 'Routines' }, { id: 'alltasks', label: 'All' }, { id: 'projects', label: 'Projects' }, { id: 'taskgoals', label: 'Goals' }] as const
 
 /** Tasks' one row of tabs, the same on every Tasks page, a project's own too (projects-view.tsx). */
 export function TasksTabs({ mode, onOpen, drops, again = false }: { mode: string; onOpen?: (type: string, id: string) => void; drops?: Record<string, string>
@@ -1242,7 +1241,7 @@ const byWhen = (list: Task[]): [string, Task[]][] => {
 export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, project, more }: {
   /** At the line's right, before Display: a project's List | Board switch. */
   more?: React.ReactNode
-  mode: 'today' | 'tomorrow' | 'upcoming' | 'routines' | 'later' | 'alltasks' | 'newtasks'; focus?: string; onOpen?: (type: string, id: string) => void
+  mode: 'today' | 'tomorrow' | 'upcoming' | 'routines' | 'later' | 'alltasks'; focus?: string; onOpen?: (type: string, id: string) => void
   /** A project's own page (projects-view.tsx): new tasks land in it, and its groups head the list. */
   project?: string
   /** Only these, as a project's page shows its own tasks (projects-view.tsx): the same list, rows and keys. */
@@ -1259,6 +1258,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const everyOne = useLive(haligtree.tasksWithHidden, [] as Task[])
   const showHidden = !!useLive(haligtree.settings, null as Settings | null)?.showSnoozed
   const listsHidden = mode === 'alltasks' && !project
+  const nav = useNav()
   const day = useToday()
   const every = useMemo(() => (listsHidden || showHidden || unloaded(everyOne) ? everyOne : everyOne.filter((task) => !snoozed(task))), [everyOne, listsHidden, showHidden, day]) // eslint-disable-line react-hooks/exhaustive-deps
   // A project's groups (lib/projects.ts), and the one being named in place on its heading, just made.
@@ -1358,6 +1358,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // A project's page keeps its own look, not All's: with All in the Eisenhower matrix, opening "Mars base" showed All's
   // 27 tasks in the matrix under the project's name (menu-icons-walk, 18 Dec).
   const [view, setView] = useView(project ? 'tasks:project' : `tasks:${mode}`, { sort: 'manual', group: mode === 'later' ? 'tag' : 'when' })
+  // All's own filter, “New”: the tasks taken in the last two days, whatever their day, newest first (lib/tasks.ts
+  // isNewTask), as quick capture's Tasks › New lists them: where a task just made is found, now tasks never wait in the
+  // Inbox (the owner, 19 Dec). A tab of its own was All seen another way (the owner, 20 Dec: "why cant 'new' be a
+  // tab/filter on 'all'"). Kept in the step, so Back finds All as it was.
+  const [filter, setFilter] = useState<'all' | 'new'>(() => (listsHidden && nav?.here.tab === 'new' ? 'new' : 'all'))
+  useStepKept('tab', filter, (tab) => setFilter(tab === 'new' ? 'new' : 'all'), 'all')
+  const newOnly = listsHidden && filter === 'new'
   const focusTools = useFocusTools()
   // Today's list is written in where it stands: a new line under a task (or at the end), or a step of one.
   // The line being written: an editor line, as the "For tomorrow" box's, so @ picks a note there too (day-line.tsx).
@@ -1395,7 +1402,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     return () => document.removeEventListener('focusin', handed)
   }, [writing?.after, writing?.before, writing?.step, !writing]) // eslint-disable-line react-hooks/exhaustive-deps
   // Or as the Matrix: Today's tasks, or on All every task, in its four boxes; the Matrix's own keys and drags take over.
-  const matrixed = !project && (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
+  const matrixed = !project && !newOnly && (mode === 'today' || mode === 'alltasks') && view.group === 'matrix'
   const facets = taskFacets(tasks)
   // Filtered and ordered first; the view's own groups are cut from what is left.
   // By the one table of orders (lib/tasks.ts TASK_ORDERS), the one Today is listed by everywhere else too.
@@ -1424,12 +1431,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Someday is put away on purpose: Later holds it, never the All tab's list of what is still to do (the user, 25 Nov).
   // A project's page holds all of its open tasks, someday ones too (its count in the sidebar and head counts them).
   // The same rule as quick capture's Tasks tab (lib/tasks.ts onTab), so the two count alike.
-  // New: every task taken in the last two days, whatever its day, newest first (lib/tasks.ts isNewTask), as quick
-  // capture's Tasks › New lists them: where a task just made is found, now tasks never wait in the Inbox (the owner, 19 Dec).
-  const live = mode === 'alltasks' ? open_.filter((task) => !!project || onTab('alltasks', task))
-    : mode === 'newtasks' ? open_.filter(isNewTask).sort(newestFirst)
+  const live = newOnly ? open_.filter(isNewTask).sort(newestFirst)
+    : mode === 'alltasks' ? open_.filter((task) => !!project || onTab('alltasks', task))
     : open_.filter((task) => !task.waitingOn && onTab(home as TaskTab, task))
-  const waiting = mode === 'alltasks' || mode === 'newtasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
+  const waiting = mode === 'alltasks' ? [] : open_.filter((task) => task.waitingOn && homeOf(task) === home)
   // Late lives on Today alone: every other tab says it in one quiet line that leads there, never a red group of its own.
   const lateHere = mode === 'upcoming' || mode === 'later' || mode === 'routines' ? open_.filter((task) => dayOf(task) < startOfDay() && homeOf(task) !== home) : []
   const base = mode === 'today' ? live.filter((task) => dayOf(task) < startOfDay(1)) : mode === 'tomorrow' ? live.filter((task) => dayOf(task) >= startOfDay(1) && dayOf(task) < startOfDay(2)) : live
@@ -1498,9 +1503,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // nothing, one project told two ways (tasks-tabs-walk).
   const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || mode === 'today' || project ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
-  const allThree = mode === 'alltasks' && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings), top) : []
+  const allThree = mode === 'alltasks' && !newOnly && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings), top) : []
   const groups: [string, Task[], string?][] = [...(
-    view.group === 'none'
+    newOnly
+      ? [['', live]]
+      : view.group === 'none'
       ? [['', [...base, ...waiting]]]
       : view.group === 'note'
       ? byNote([...base, ...waiting])
@@ -1508,8 +1515,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       ? byHow([...base, ...waiting])
       : mode === 'tomorrow'
       ? [['Tomorrow', base]]
-      : mode === 'newtasks'
-      ? [['', live]]
       : mode === 'routines'
       ? [['Every so often', live], ['Waiting on someone', waiting]]
       : mode === 'alltasks'
@@ -1974,6 +1979,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       // ⌥J ⌥K, or ⌥↓ ⌥↑ as on every list: the same keys move a task wherever it is shown.
       if (event.altKey && !event.metaKey && ['KeyJ', 'KeyK', 'ArrowDown', 'ArrowUp'].includes(event.code)) {
         event.preventDefault()
+        if (newOnly) return chime('nope')
         const to = cursor + (event.code === 'KeyJ' || event.code === 'ArrowDown' ? 1 : -1)
         // Your order is yours alone: priority never holds a task in place.
         if (to < 0 || to >= shown.length) return
@@ -2032,7 +2038,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // broken (the user, 23 Nov). A list sorted by date or priority keeps its sort; a row there only becomes a step.
   // Several picked, all in "On hold": carried up as one, they come back together (item 282).
   const heldPicked = several.chosen.length > 1 && several.chosen.every((id) => held.some((one) => one.id === id))
-  const sortable = !example && (!several.chosen.length || heldPicked) && ((mode === 'today' && view.group === 'when') || view.sort === 'manual')
+  const sortable = !example && (!several.chosen.length || heldPicked) && ((mode === 'today' && view.group === 'when') || (view.sort === 'manual' && !newOnly))
   /** Several held tasks back at once: on that many days from today where it was let go in a day's part, else as they were. */
   const bringBackLot = (lot: Task[], days?: number): void => {
     const moves = lot.map((task) => ({ task, day: days === undefined ? null : onDay(task, days) }))
@@ -2488,13 +2494,13 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               items={tasks}
               // Only what applies on this tab: a later list has no day to sort by, a routine no due-by.
               // In the Matrix each box keeps your own order (matrix-view.tsx inBox), so that is the one it names.
-              // New is always newest first, in one list: no sort or grouping to pick there, so none is offered.
-              sorts={mode === 'newtasks' ? [] : matrixed ? [{ id: view.sort, label: 'Your order' }] : TASK_SORTS.filter((one) => !(mode === 'later' && one.id === 'due') && !(mode === 'routines' && one.id === 'deadline'))}
-              room={mode === 'newtasks' ? undefined : TASK_SORTS.map((one) => one.label)}
+              // New is always newest first, in one list: the one order it names, and no grouping to pick.
+              sorts={newOnly ? [{ id: view.sort, label: 'Date added' }] : matrixed ? [{ id: view.sort, label: 'Your order' }] : TASK_SORTS.filter((one) => !(mode === 'later' && one.id === 'due') && !(mode === 'routines' && one.id === 'deadline'))}
+              room={TASK_SORTS.map((one) => one.label)}
               // Where a typed task lands in your own order: the top by default (the user, 26 Nov), or the bottom.
-              ticked={!matrixed && mode !== 'newtasks'}
-              addAt={matrixed || mode === 'newtasks' ? undefined : { at: settings?.newTasksTop === false ? 'bottom' : 'top', manual: 'manual', onPick: (at) => void haligtree.setSettings({ newTasksTop: at === 'top' }) }}
-              groups={matrixed || mode === 'newtasks' ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
+              ticked={!matrixed}
+              addAt={matrixed || newOnly ? undefined : { at: settings?.newTasksTop === false ? 'bottom' : 'top', manual: 'manual', onPick: (at) => void haligtree.setSettings({ newTasksTop: at === 'top' }) }}
+              groups={matrixed || newOnly ? [] : [{ id: 'when', label: mode === 'later' ? 'By list' : mode === 'routines' ? 'Together' : 'By date' }, ...(mode === 'today' ? [{ id: '135', label: '1-3-5' }] : []), { id: 'tag', label: 'By tag' }, { id: 'note', label: 'By note' }, { id: 'none', label: 'None' }]}
             />
           )}
           {/* Every task's subtasks folded or unfolded at once, always to hand in the bar (the owner, 9 Dec: "move the
@@ -2521,7 +2527,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               // look (`matrixed`): there it did nothing (the owner, 18 Dec: "why show me an eisenhower option that does not work").
               ...(project ? [] : [{ label: 'Eisenhower matrix', hint: 'Your tasks in four boxes: urgent by date, important by the flag', on: matrixed, set: (on: boolean) => (mode === 'today' || mode === 'alltasks' ? setView({ ...view, group: on ? 'matrix' : 'when' }) : (matrixOnAll(), onOpen?.('view', 'alltasks'))) }]),
               // Sort, group and filter is the Display button beside this menu (and F): one home.
-              { label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on) => setView({ ...view, sort: on ? 'manual' : 'due' }) },
+              ...(newOnly ? [] : [{ label: 'Your order', hint: 'In the order you set with ⌥J and ⌥K, not by date', on: view.sort === 'manual', set: (on: boolean) => setView({ ...view, sort: on ? 'manual' : 'due' }) }]),
             ] },
             // Things to do, apart from the ways to see the list above: never one more tick among them. "Write out my day"
             // is gone (the owner, 1 Dec, item 297): the add box writes a task a line, and a click under Today starts one.
@@ -2548,7 +2554,11 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       {/* Sent here for one task: the page waits for it too, so it opens on the task beside the list, not on the list alone first;
           the task never waits for the list, which comes in whole beside it once drawn. */}
       <Page aside={!!open || !!coming} waiting={(reading && !example) || (!!focus && !matrixed && (coming ?? open?.id) !== focus) || !listShown} apart={sent}
- title={mode} search={(more || !example) && <>{more}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-[max(10rem,var(--search-fit))]" fold />}</>} count={example ? undefined : several.chosen.length || (mode === 'today' ? leftToday : toGoIn(shown) + foldedCount)} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday && !project ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
+ title={mode} search={(more || !example) && <>{more}{/* While tasks are picked the line is theirs: beside this, “Complete 3” and the rest went behind ⋯. */}{listsHidden && !example && !several.bar && (
+          <Tip label="Made in the last two days, the newest first">
+            <span data-new-only={newOnly || undefined} className="flex"><Chip on={newOnly} mark={<span className="size-1.5 shrink-0 rounded-full bg-current" />} onClick={() => (chime('tap'), setFilter(newOnly ? 'all' : 'new'))}>New</Chip></span>
+          </Tip>
+        )}{!example && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder={`Find in ${project ? projectName : TASK_TABS.find((one) => one.id === mode)?.label ?? 'Tasks'}`} className="w-[max(10rem,var(--search-fit))]" fold />}</>} count={example ? undefined : several.chosen.length || (mode === 'today' ? leftToday : toGoIn(shown) + foldedCount)} unit={several.chosen.length ? ['selected', 'selected'] : ['to go', 'to go']} more={!several.chosen.length && doneToday && !project ? `${num(doneToday)} done today` : undefined} actions={several.bar ?? actions}>
         {!several.bar && (givenLead ?? lead)}
         {/* A folder's head, where it sits on its Pages and Notes (list-words, 16px down), so switching tabs moves nothing. */}
         {said && <div data-kind-chips="" className="list-words pt-4 pb-2">{said}</div>}
@@ -3002,17 +3012,17 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           <div className="list-edge [&_[data-empty]]:px-[calc(var(--list-ink)-var(--list-edge))]">
           <Rest seed={scene} off={mode !== 'today'}>
           <Empty seed={scene}
-            title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : mode === 'alltasks' ? 'No open tasks' : mode === 'newtasks' ? 'Nothing new in two days' : 'Nothing coming up'}>
+            title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : newOnly ? 'Nothing new in two days' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>
             {mode === 'routines'
               ? '“bins every week” comes back each week on the same day. “every! 3 days” counts from the day you tick it.'
               : mode === 'today'
               ? 'A clear day.'
               : mode === 'tomorrow'
               ? 'Type a task above with “tomorrow” in the words, or press M on a task to move it here.'
+              : newOnly
+              ? 'A task you make, here or anywhere, is listed here for two days, the newest first.'
               : mode === 'alltasks'
               ? 'Type one in the line above.'
-              : mode === 'newtasks'
-              ? 'A task you make, here or anywhere, is listed here for two days, the newest first.'
               : mode === 'later'
               ? 'Say “this month”, “this year” or “someday” in a task’s words and it waits here.'
               : 'Type one above with a day in the words: “friday” or “in 3 days”.'}

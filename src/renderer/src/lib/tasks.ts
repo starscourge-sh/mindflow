@@ -302,7 +302,7 @@ export function placed(task: Pick<Task, 'dueAt' | 'deadline'> & Later): number |
 
 /**
  * New: a task taken in the last two days, whatever list its date put it in, newest first. Where a task just made is found
- * (the owner, 19 Dec: "i had looked endlessly for a task i needed"), now that tasks never wait in the Inbox: Tasks › New
+ * (the owner, 19 Dec: "i had looked endlessly for a task i needed"), now that tasks never wait in the Inbox: All's “New”
  * and quick capture's Tasks › New list by it.
  */
 export const isNewTask = (task: Pick<Task, 'createdAt'>): boolean => Date.now() - Date.parse(task.createdAt) < 2 * 864e5

@@ -133,7 +133,7 @@ try {
 
   // 3b. The owner, 19 Dec: "not even sure why i tasks in inbox ... i had looked endlessly for a task i needed". The task
   // just typed in the box never waits in the Inbox: not its words, and no "Tasks" fold there (the sandbox's own to-dos
-  // were moved to Tasks as the book opened). It is found first under Tasks › New, the tab pressed as a person does.
+  // were moved to Tasks as the book opened). It is found first in Tasks › All with its “New” on, pressed as a person does.
   await c.go('inbox')
   const inbox = await h.evaluate(() => {
     const pages = [...document.querySelectorAll('[data-page="inbox"]')].filter((one) => one.checkVisibility())
@@ -141,11 +141,13 @@ try {
   })
   check('the task typed in the box is not in the Inbox, and the Inbox has no Tasks fold', inbox.pages > 0 && !inbox.words && !inbox.tasks, JSON.stringify(inbox))
   await c.go('today')
-  await h.getByRole('tab', { name: 'New' }).first().click()
+  await h.getByRole('tab', { name: 'All', exact: true }).first().click()
+  await h.waitForTimeout(700)
+  await h.locator('[data-page="alltasks"]').getByRole('button', { name: 'New', exact: true }).first().click()
   await h.waitForTimeout(900)
-  const newest = await h.evaluate(() => [...document.querySelectorAll('[data-page="newtasks"] [data-task-row]')].filter((one) => one.checkVisibility())
+  const newest = await h.evaluate(() => [...document.querySelectorAll('[data-page="alltasks"] [data-task-row]')].filter((one) => one.checkVisibility())
     .map((one) => one.querySelector('[data-title]')?.textContent?.trim() ?? '').slice(0, 3))
-  check('…and it is first under Tasks › New, the newest on top', /^call the plumber/i.test(newest[0] ?? ''), JSON.stringify(newest))
+  check('…and it is first under All’s “New”, the newest on top', /^call the plumber/i.test(newest[0] ?? ''), JSON.stringify(newest))
 
   // 3b2. A line that asks something (the owner, 19 Dec: "its just seeing a note on quick capture then also seeing save as
   // question is cognitive overload"): the box says its kind once, on its kind chip, “Question”, as it says Quote or
@@ -162,7 +164,7 @@ try {
   check('…and sent, it is kept as a question', asked)
 
   // 3c. A private to-do stays private as a task (the owner's rule, 19 Dec: a private note never becomes a public task).
-  // Typed in the box, made private from its Options menu (“Private”), sent: under Tasks › New its name is blurred as a
+  // Typed in the box, made private from its Options menu (“Private”), sent: under All’s “New” its name is blurred as a
   // private note's is in a list, until pointed at.
   await typed('buy a gift for sam')
   await page.getByRole('button', { name: 'Options' }).first().click()
@@ -192,18 +194,17 @@ try {
   await page.waitForTimeout(300)
   await page.click(EDITOR)
   await sent('Added to your tasks')
-  await h.getByRole('tab', { name: 'New' }).first().click()
   await h.mouse.move(2, 2)
   await h.waitForTimeout(900)
   const secret = await h.evaluate(() => {
-    const row = [...document.querySelectorAll('[data-page="newtasks"] [data-task-row]')].filter((one) => one.checkVisibility())
+    const row = [...document.querySelectorAll('[data-page="alltasks"] [data-task-row]')].filter((one) => one.checkVisibility())
       .find((one) => /buy a gift for sam/i.test(one.querySelector('[data-task-title]')?.textContent ?? ''))
     const title = row?.querySelector('[data-task-title]')
     return { found: !!row, private: !!row?.querySelector('[data-private]'), filter: title ? getComputedStyle(title).filter : '' }
   })
-  check('a to-do made private in the box is a private task: its name blurred under Tasks › New', secret.found && secret.private && /blur/.test(secret.filter), JSON.stringify(secret))
+  check('a to-do made private in the box is a private task: its name blurred under All’s “New”', secret.found && secret.private && /blur/.test(secret.filter), JSON.stringify(secret))
   // And it can stop being private as a note does: its row's right-click menu, “Mark it” › “Make it not private”.
-  const row = h.locator('[data-page="newtasks"] [data-task-row]', { hasText: /buy a gift for sam/i }).first()
+  const row = h.locator('[data-page="alltasks"] [data-task-row]', { hasText: /buy a gift for sam/i }).first()
   await row.click({ button: 'right' }); await h.waitForTimeout(400)
   const unprivate = await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).count()
   await h.locator('[role="menuitem"]', { hasText: 'Make it not private' }).last().click().catch(() => {})

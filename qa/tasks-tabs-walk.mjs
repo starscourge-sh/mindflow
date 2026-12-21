@@ -80,6 +80,39 @@ try {
   check("\"N to go\" counts the tasks shown, never those folded in Maybe", held > 0 && seen.All?.said === openFree && Object.entries(seen).every(([tab, one]) => tab === 'All' || one.said === null || one.said === one.rows), JSON.stringify({ seen, openFree, held }))
   check('"Maybe" is folded and last on every tab that has it', Object.values(seen).filter((one) => one.heldOpen).every((one) => one.heldOpen === 'false' && one.heldLast), JSON.stringify(seen))
 
+  // "New" is All's own filter, never a tab beside it (the owner, 20 Dec: "why cant 'new' be a tab/filter on 'all'"): on,
+  // All is what was made in the last two days, the newest on top; left for another tab and come back to, it is still on.
+  const tabNames = await h.locator('[data-list-tabs] [role="tab"]').allInnerTexts()
+  await h.getByRole('tab', { name: 'All', exact: true }).first().click(); await h.waitForTimeout(700)
+  const newChip = () => h.locator('[data-page="alltasks"]').getByRole('button', { name: 'New', exact: true }).first()
+  await newChip().click(); await h.waitForTimeout(700)
+  const topRow = () => h.locator('[data-page="alltasks"] [data-task-row]').first().getAttribute('data-id')
+  const newest = (await s.v('tasks')).filter((t) => t.status === 'open' && !t.light && !t.stepOf).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const firstNew = await topRow()
+  await h.getByRole('tab', { name: 'Upcoming' }).first().click(); await h.waitForTimeout(700)
+  await h.keyboard.press('Meta+['); await h.waitForTimeout(900)
+  const cameBack = { on: await newChip().getAttribute('aria-pressed'), top: await topRow() }
+  check('"New" is a filter on All, no tab of its own: newest first, and Back finds it still on', !tabNames.some((one) => one.trim() === 'New') && firstNew === newest?.id && cameBack.on === 'true' && cameBack.top === firstNew,
+    JSON.stringify({ tabNames, firstNew, newest: newest?.id, cameBack }))
+  await newChip().click(); await h.waitForTimeout(500)
+
+  // Three picked in a window as wide as the owner's: what can be done with them stands on the header's line, not behind
+  // its ⋯. In one too narrow for that it folds, and let go, the list's own Sort is back on the line at once.
+  const picks = h.locator('[data-page="alltasks"] [data-task-row]:not([data-subtask-of]) button[data-row][data-id]')
+  const onLine = (name) => h.locator('header').getByRole('button', { name }).filter({ visible: true }).count()
+  const line = {}
+  for (const width of [1190, 1000]) {
+    await s.size(width, 900); await h.waitForTimeout(600)
+    for (const at of [0, 1, 2]) await picks.nth(at).click({ modifiers: ['Meta'], position: { x: 60, y: 10 } })
+    await h.waitForTimeout(500)
+    const picked = await onLine(/^Complete 3/)
+    await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+    line[width] = { picked, sort: await onLine(/^Display/) }
+  }
+  await s.size(1300, 900); await h.waitForTimeout(400)
+  check('three tasks picked on All: their actions stand on the header line, and let go, Sort is back on it, in a narrower window too',
+    line[1190].picked === 1 && line[1190].sort === 1 && line[1000].sort === 1, JSON.stringify(line))
+
   // A task in Today's three whose one subtask is done (the owner, 12 Dec: "says it has a sub item, but when i click it
   // there is no collapse"): an everyday user clicks its "1/1" count and it folds; clicks again and sees the done
   // subtask, struck, inside the three's paper.
