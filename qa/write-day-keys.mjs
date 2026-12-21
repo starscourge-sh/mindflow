@@ -64,7 +64,7 @@ try {
   // The words in the note with the caret in it, line by line (never what the page draws among them); null with none.
   const LINES = "(() => { const ed = document.activeElement?.closest('.ProseMirror'); return ed ? [...ed.querySelectorAll(':scope > p')].map((one) => one.textContent).join('\\n').trim() : null })()"
   const writing = () => h.evaluate(LINES)
-  const blankUp = () => h.waitForFunction(`${LINES} === ''`, null, { timeout: 4000 }).catch(() => {})
+  const blankUp = async () => { for (let tries = 0; tries < 40 && (await writing()) !== ''; tries++) await wait(100) }
   await go('settings'); await wait(900)
   await h.locator('[data-page="settings"] input[placeholder="Search…"]').first().click(); await h.keyboard.type('blank note', { delay: 30 }); await wait(900)
   await h.locator('[data-start-page]').getByRole('button', { name: 'New note', exact: true }).click(); await wait(500)

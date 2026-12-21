@@ -56,7 +56,8 @@ Items:
   card's own buttons, holding "Add 10 minutes ⌃⌥⌘=" (the card's "+10 min" again) and "Ticking clock sound" (the one sound
   choice, hidden where no one looks). Fold both into this item: the sound is chosen on the card in the app's own look, the
   menu repeats nothing on the card, and it is the app's own menu. Sweep the other small windows (quick box, menu bar) for
-  stock menus.
+  stock menus. **Done 22 Dec** (f52250c7e): a speaker beside the time opens the sounds there; the menus still the Mac's own are
+  only the menu bar, the Dock's and the menu bar icon's, which the Mac draws. focus-wave checks it.
 - **Writing says "Nothing here yet" under its own folders** (the owner's screenshot, 20 Dec, after the questions moved
   out): Writing's top holds "app ideas" (10 notes, 1 folder) and "agentic-work" (12 notes) but no loose notes, and the
   page draws the big empty card under them with the Inbox's words, "Press ⌘ . in any app to catch a thought. It shows here
@@ -78,13 +79,15 @@ Items:
 - **The focus pill's notch switch comes back** (the owner, 20 Dec: "what happened to the switch to notch?" then "i want it
   back"): cut on 15 Dec (22981c137, cut list #54), which made the pill always hang under the notch. Bring back the choice
   between under the notch and floating free, in the pill's own menu (in the app's own look, see the timer card item),
-  remembered. The preload's dead 'notch' | 'free' answers get used again, or go. **queued**
+  remembered. The preload's dead 'notch' | 'free' answers get used again, or go. **Done 22 Dec** (f52250c7e): right-click
+  the timer, “Under the notch” or “Floating free”; focus-wave checks it. A real notch not yet seen: the Mac's own screen was shut.
 - **Finding the notch is a guess** (the owner: "what do you mean 'any mac that has one' i smell hardcoding"): main's
   notchOf calls a screen notched when it is the built-in display and its menu bar is 30 points or taller. That is a guess
   from a number: a taller menu bar for another reason (larger text, a scaled display) reads as a notch, and a hidden menu
   bar reads as none. macOS says it outright: NSScreen's safeAreaInsets.top and auxiliaryTopLeftArea /
   auxiliaryTopRightArea (macOS 12+) give the notch and its width. Read them through the native helper (Mac only, a
-  `// Mac only:` note on the source and its wrapper) and size the pill from the real notch width; no threshold. **queued**
+  `// Mac only:` note on the source and its wrapper) and size the pill from the real notch width; no threshold. **Done 22 Dec**
+  (f52250c7e): asked of macOS through native/glass.mm, its place and width with it. A real notch not yet seen, as above.
 - **Audit: everything hardcoded** (the owner, 20 Dec: "a comprehensive audit of the code to find all spots where things are
   hardcoded", after the notch was found guessed from the menu bar's height). Read the whole of src/ (main, preload,
   renderer) and list every place a value stands in for something the app could read or the person could set:
@@ -319,7 +322,9 @@ Items:
   it, or Haligtree already being active), and then hiding its only window makes macOS pass the focus to the next app
   in its order, here Ghostty, and AeroSpace follows that window to workspace 2. Next: log, for each ⌘. open and close,
   whether Haligtree was active and which app came forward after; then, at the cause, hand the focus back to the app
-  that was in front when the box opened (read from macOS as it opens), never to whichever is next. **queued**
+  that was in front when the box opened (read from macOS as it opens), never to whichever is next. **Written 22 Dec, not
+  seen working** (af19fe902): a test would take the focus on the owner's own screen. If it happens again, box-front.log in
+  ~/Library/Logs/Haligtree says which app it went to.
 - **"Stop showing these" drawn unlike "Stop suggesting names"** (the owner, 20 Dec: "'stop showing these' here is not
   styled like the other 'stop suggesting' from where tags and names are suggested, i want uniformity, i think also
   there should be an underline", screenshot: a word's meaning in the box, "Stop showing these" as a grey pill-hover
@@ -348,7 +353,7 @@ Items:
   2. Where content starts: "can you please make sure that pages are consistent with where the content starts. just look at how close your content is to the top edge on the goals page ... is that consistent with the other pages". Goals' "Needs you now" starts right under the bar; Questions, Books and Tasks start lower. One top gap for every page, measured.
   3. Goals grouping: "what exactly decides needs you now and your other goals, also why didnt you make that an option one this screen because it feels like a grouping you chose for me and id really like an option to just have a flat, sortable list". Add a grouping choice (as Tasks' Sort and View) with a flat list sortable by its columns.
   4. The main button on Goals: "what is the CTA on this page and have you stayed consistent with other pages?" (6489.png: Goals with a row pointed at, "+ Log" on the row, "New goal" outlined in the bar.) "What the Pictures Check" kind 46 (18 Dec) already says every page has exactly one filled main button, the same fill everywhere; Goals, Questions ("New question") and Books ("Add") are outlined and Gems has none. One rule for every page, checked by a walk.
-  5. ⌘T: "i know we can set certain subapps e.g journal as home pages thus allowing for cmd+t to open the journal, we should also allow it to just open/start a new page under writing". A Home/new-tab choice that starts a new note in Writing.
+  5. ⌘T: "i know we can set certain subapps e.g journal as home pages thus allowing for cmd+t to open the journal, we should also allow it to just open/start a new page under writing". A Home/new-tab choice that starts a new note in Writing. **Done 22 Dec** (07d4e1c21): Settings, “New tabs open”, “New note”; write-day-keys checks it.
   6. The notice right after a new goal: "what is this toast that appears very breifly right after creating a new goal" ("Your nearest three goals each stand at the screen's edge; one more waits together under them...", home.tsx onGoalsGathered). Decide whether it belongs at that moment, and if it stays, it stays long enough to read.
   7. Colour circles: "can you make all color circles show using these fancy circles. e.g changin this". The fancy ones are the Goals list's dots with a soft halo (6491.png); the plain ones to change are the goal panel's "Its colour" (6492.png), and every other colour circle in the app (projects, decks, tags, folders, highlights, themes). One shared part.
   8. Goals beside an open goal: "what in the actual fuck...?" Squeezed beside the goal, the list's names cut to "l...", "$..", "g.."; its "…" menu has "View as" as a submenu of two, and "Display..." opens a whole side sheet holding only "View as" (Table, Cards). One plain place for the view choice, and names that read.
