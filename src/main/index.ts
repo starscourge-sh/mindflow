@@ -3147,17 +3147,15 @@ function beacons(): void {
     stackWas = undefined
     stick('goal', goal.id, true, at)
   }
-  // The goals sticky comes out once as they gather, said once in the main
-  // window, and goes when it is no longer needed. Taken down by its X, it
-  // stays down until they gather again.
+  // The goals sticky comes out once as they gather, and goes when it is no longer needed. Taken down by its X, it stays
+  // down until they gather again. Nothing is said in the main window: it gathers a moment after a goal is made, when that
+  // is not what the person is thinking about (the owner, 21 Dec: "what is this toast that appears very breifly right
+  // after creating a new goal"). Which goals stand on their own is said where it is chosen (goals-view.tsx BeaconPick).
   if (!fresh.length) {
     const gather = crowded || out.some((goal) => !own.has(`goal:${goal.id}`))
     if (gather && !gathered) {
       gatheredOurs = true
-      if (!stickies.has('goals:all')) {
-        stick('goals', 'all', true)
-        if (home && !home.isDestroyed()) home.webContents.send('goals:gathered', goalsPast)
-      }
+      if (!stickies.has('goals:all')) stick('goals', 'all', true)
     }
     if (!gather && gathered && gatheredOurs) (stick('goals', 'all', false), (gatheredOurs = false))
     gathered = gather

@@ -1387,7 +1387,7 @@ function BeaconPick({ item, fallback }: { item: Pick<Item, 'id' | 'beacon'>; /**
       <Chips options={[{ id: 'always', label: 'Always' }, { id: 'sometimes', label: 'Now and then' }, { id: 'off', label: 'Off' }]}
         on={(id) => id === beacon} pick={(id) => setBeacon(id as Beacon)} />
       <span className="text-meta leading-snug text-muted-foreground">
-        {beacon === 'always' ? 'On every Space, whenever sticky notes are out.' : beacon === 'sometimes' ? 'Out a few times a day, then tucked away. In the last week it stays.' : 'The menu bar and Home still show it.'}
+        {beacon === 'always' ? 'On every Space, whenever sticky notes are out. Three goals stand alone at the screen’s edge; more share one ring under them.' : beacon === 'sometimes' ? 'Out a few times a day, then tucked away. In the last week it stays.' : 'The menu bar and Home still show it.'}
       </span>
     </div>
   )

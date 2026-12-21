@@ -1463,9 +1463,6 @@ export function Home(): React.JSX.Element {
   const fillRef = useRef(false)
   fillRef.current = fill
   useEffect(() => window.api.onFilled(setFillState), [])
-  // Said once, quietly, as too many goals for cards of their own gather on one sticky.
-  // Past three goals on screen, the rest share one ring (main's beacons): said once, with what puts a goal among the three.
-  useEffect(() => window.api.onGoalsGathered((count) => toast(`Your nearest three goals each stand at the screen's edge; ${count === 1 ? 'one more waits' : `${num(count)} more wait`} together under them. “Always” on a goal puts it among the three.`, undefined, 'info')), [])
   // ⌃⇧F, the same chord that makes the prompt bigger. Held, it fires once.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {

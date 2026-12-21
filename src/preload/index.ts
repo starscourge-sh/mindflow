@@ -460,12 +460,6 @@ focusMenu: (x: number, y: number, finish: boolean, endBreak: boolean): Promise<'
     heard.on('stickies:out', relay)
     return () => heard.off('stickies:out', relay)
   },
-  /** Too many goals for cards of their own: they share the goals sticky now, this many of them. */
-  onGoalsGathered: (listen: (count: number) => void): (() => void) => {
-    const relay = (_event: unknown, count: number): void => listen(count)
-    heard.on('goals:gathered', relay)
-    return () => heard.off('goals:gathered', relay)
-  },
   /** A picture folder of the person's own, from Settings, in Finder: '' when it opened, otherwise why not. */
   showFolder: (path: string): Promise<string> => ipcRenderer.invoke('folder:show', path),
   /** A sticky's pictures in Haligtree's own Quick Look, in a window over its screen rather than inside the small one. */

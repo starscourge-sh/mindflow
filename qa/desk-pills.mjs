@@ -114,6 +114,12 @@ try {
   check('the Dune ring and its card on the Goals page say one number', !!page && numberOf(dune.id) === page, `page ${page}`)
 
   // 2. Five goals: three rings of their own and one that says “+2”; the notch stretches for it in one glide and shrinks back.
+  // Whatever notice the main window puts up while they gather, however briefly (the owner, 21 Dec: "what is this toast that
+  // appears very breifly right after creating a new goal").
+  await h.evaluate(() => {
+    window.qaTold = []
+    new MutationObserver(() => { for (const one of document.querySelectorAll('[data-toast]')) if (!window.qaTold.includes(one.innerText)) window.qaTold.push(one.innerText) }).observe(document.body, { childList: true, subtree: true })
+  })
   const more = [await make('Run ten kilometres', day(60)), await make('Finish the pottery course', day(90))]
   // Read once the last ring is in and the glass has stopped: a fixed wait read it mid-glide from a slower dev server.
   let five = await read()
@@ -126,6 +132,9 @@ try {
   check('five goals: three rings of their own, and one that says “+2”', five.rings.filter((one) => one.key.startsWith('goal:')).length === 3 && five.rings.find((one) => one.key.startsWith('goals:'))?.number === '+2', JSON.stringify(five.rings))
   check('the notch is a ring taller for it, about the same middle', five.shape.h === rest.shape.h + 48 && five.shape.y === rest.shape.y - 24, JSON.stringify([rest.shape, five.shape]))
   await shot(notch, '2-plus-two')
+  await wait(2600) // past main's breath for a goal just made (FRESH_MS), when they gather
+  const told = await h.evaluate(() => window.qaTold)
+  check('a new goal that makes them share a ring says nothing over the page', told.length === 0, JSON.stringify(told))
   for (const id of more) await v('goal:drop', id)
   await wait(2500)
   check('and shrinks back when they end', (await read()).shape.h === rest.shape.h)
