@@ -935,9 +935,9 @@ export const appIcon = (): 'bronze' | 'gold' => settings().appIcon
 export const dockBadgeIs = (): 'cards' | 'tasks' | 'off' => settings().dockBadge
 /** Private notes open only after Touch ID (main/private-lock.ts). */
 export const privateLockOn = (): boolean => settings().privateLock === true
-/** Whether the box puts itself away when it loses the focus. */
 /** The session bubble under the notch, where the Mac has one. */
 export const pillInNotch = (): boolean => settings().pillSits !== 'free'
+/** Whether the box puts itself away when it loses the focus. */
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
 export const boxOneLine = (): boolean => settings().boxOneLine === true

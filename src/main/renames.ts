@@ -288,7 +288,7 @@ export function registerRenames(): void {
   // A page made by following a link to nothing, opened and left with nothing
   // but its name: not kept, as Obsidian keeps none. Anything written in it, a
   // tag, a picture, a second line, and it stays. A blank note (“New note”, ⌘T) the
-  // same: it has no name and is kept in Writing from the start, so one filed, named,
+  // same: it has no name and is kept in Writing (or the folder it was made in) from the start, so one named,
   // starred, pinned, or given a tag, a property, a kind or a reminder since stays.
   ipcMain.handle('haligtree:ghost:drop', (_event, id: string, name: string) => {
     const db = database()
