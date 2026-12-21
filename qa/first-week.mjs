@@ -116,6 +116,16 @@ try {
   check('…no "Not in a folder" anywhere', !/Not in a folder/.test(await h.evaluate(() => document.body.textContent ?? '')))
   check('…"New folder" in its head, not the big empty page', (await h.locator('[data-folder-head] [data-folders-new-page]').count()) === 1 && (await h.locator('[data-empty]').count()) === 0)
   await shot('writing-top')
+  // Their first folder, and the one page moved into it: Writing holds a folder, so it is not empty (the owner's
+  // screenshot, 20 Dec: under Writing's own folders, "Nothing here yet. Press ⌘. in any app to catch a thought").
+  await h.locator('[data-folder-head] [data-folders-new-page]').click(); await wait(500)
+  await h.keyboard.type('Ideas', { delay: 20 }); await h.keyboard.press('Enter'); await wait(700)
+  await h.locator('[data-page="articles"] button[data-row][data-type="capture"]').first().click({ button: 'right' }); await wait(300)
+  await h.locator('[role="menuitem"]', { hasText: /^Move to…/ }).last().click(); await wait(500)
+  await h.locator('[data-folder-picker] [data-folder-pick]').first().click(); await wait(1200)
+  const left = await h.evaluate(() => ({ folders: document.querySelectorAll('[data-page="articles"] [data-folder-name="Ideas"]').length, rows: document.querySelectorAll('[data-page="articles"] button[data-row][data-type="capture"]').length, cards: document.querySelectorAll('[data-page="articles"] [data-empty], [data-page="articles"] [data-example-line]').length }))
+  check('its only page moved into a folder: Writing shows the folder, with no "Nothing here yet" or example under it', left.folders >= 1 && left.rows === 0 && left.cards === 0, JSON.stringify(left))
+  await shot('writing-folder-only')
 } catch (error) {
   check('ran', false, error.stack)
 } finally {

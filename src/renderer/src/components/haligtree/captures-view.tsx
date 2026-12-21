@@ -250,7 +250,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   // sight (none yet, or all in the Archive after Start fresh), never a second look of empty page. Under its folders, none.
   const writingTop = writingGroups?.folder === null
   const awayHere = writingTop && all.some((one) => keep(one) && !!one.archivedAt)
-  const examples = unloaded(all) || kept.length || (writingTop ? folders > 0 : all.length && !archived) || (everything && (unloaded(tasks) || tasks.length)) ? []
+  const examples = unloaded(all) || kept.length || (writingGroups ? !writingTop || folders > 0 : all.length && !archived) || (everything && (unloaded(tasks) || tasks.length)) ? []
     : archived ? exampleArchived() : writingTop ? exampleInbox().map((one) => ({ ...one, status: 'filed' as const })) : [...exampleInbox(), ...exampleDiscarded()].filter(keep)
   // Its own Display is kept under the name it had as All captures, so how you set it stays.
   const { groups: every, display, chips, density, view, setView, move, moveBy, island, ownUnread, reorders } = useCaptureDisplay(everything ? 'captures:All captures' : `captures:${title}`, kept, undefined, archived, nested, title !== 'Inbox', tiles)
@@ -937,6 +937,11 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           <Empty title="Nothing archived">
             {'Archive keeps a note out of sight, not in the Bin. Right-click any note, or ⌘K, to archive it; it waits here.'}
           </Empty>
+        ) : writingGroups ? (
+          // Writing's top with folders over it, or a folder: not empty while it holds folders, and an empty folder says how
+          // a note gets in under its name (folder-view.tsx `data-folder-fact`). The Inbox's own empty card stood here, saying
+          // a thought caught with ⌘. shows here, which it never does (the owner's screenshot, 20 Dec).
+          null
         ) : (
           <Rest seed="inbox">
             {/* A new install has nothing that could have left yet. */}
@@ -944,7 +949,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               <InboxBinned left={cleared.left} />
             ) : title === 'Inbox' && cleared ? (
               <InboxZero onReview={() => window.api.openInHome('view', 'review', ':today')} onRead={() => readQueue(0)} />
-            ) : title === 'Inbox' ? (
+            ) : (
               older.length ? (
               <Empty title={`Nothing from the last ${days === 1 ? 'day' : `${days} days`}`}>
                 {'Every newer capture has been dealt with. The older ones wait below, for when you want them.'}
@@ -952,10 +957,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               ) :
               <Empty title={all.length ? 'Nothing waiting' : 'Your Inbox'}>
                 {all.length ? <><strong>Written down, a thought can leave your head.</strong> Every capture has been dealt with. ⌘. catches the next one, from anywhere.</> : 'Press ⌘. in any app, write the thought, and send it with ⌘↵. It waits here until you come back to it.'}
-              </Empty>
-            ) : (
-              <Empty title="Nothing here yet">
-                {'Press ⌘. in any app to catch a thought. It shows here once it is sent.'}
               </Empty>
             )}
           </Rest>
