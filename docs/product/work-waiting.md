@@ -350,7 +350,7 @@ Items:
   always include things tied to the core thesis of the app, taking notes, saving lines, having lines resurface ... things like
   cards and anki style is an addon", then "i also want to see the month and year digest / im thninking we have different
   formats per cadenc"). Mock-ups: week as a report claude.ai/artifact/5ZzeH2BbbyvjZtZMh8QQby, month as a newspaper
-  claude.ai/artifact/NzKHLKQg7jjNDZ4kBwFMc1, year as a poster (its link is in Studio/README.md). Rules: words written, things kept
+  claude.ai/artifact/NzKHLKQg7jjNDZ4kBwFMc1, year as a poster claude.ai/artifact/B7nFvHYqWpeiuuCB3NvTMK. Rules: words written, things kept
   and lines that came back always lead; focus, cards, tasks, reading and calendar are one block that is absent when unused;
   every part names where it is from. To build: count lines that came back in a span from `hint_events` and `surfaced_at`
   (today's digest never says it). **mock-ups with the owner**
