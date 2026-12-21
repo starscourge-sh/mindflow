@@ -429,7 +429,7 @@ const DEFAULTS = {
   tocMinutes: true,
   // The paper a page is written on, as a notebook's: plain, dotted or squared.
   paper: 'plain' as 'plain' | 'dots' | 'grid',
-  // How wide a picture shows in a note when it was given no size of its own (its menu's S, M, L give one).
+  // How wide a picture shows in a note when it was given no size of its own (its menu gives one).
   pictureSize: 'full' as 'full' | 'medium' | 'small',
   // Where a note's Properties sit: 'above' the text, under the title, or 'beside' the page, in its right margin
   // (above the text all the same when the window has no room for it).

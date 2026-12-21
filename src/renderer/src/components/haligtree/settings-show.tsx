@@ -8,6 +8,7 @@ import { allThemes, applyTheme, currentTheme, themeName, type Theme } from '@/li
 import { useThemesWorn, wornFor } from '@/lib/theme-worn'
 import { chime, step } from '@/lib/sound'
 import { EASING, still } from '@/lib/motion'
+import { PICTURE_SIZES } from '@/lib/picture-size'
 import { useAlive } from '@/lib/use-alive'
 import { Weighted } from './glide'
 import { ProgressBar, type BarStyle } from './progress-bar'
@@ -943,11 +944,7 @@ const PicturedPage = ({ width }: { width: string }): React.JSX.Element => (
     </span>
   </Win>
 )
-export const pictureSizeChoices = [
-  { id: 'full', label: 'Full width', show: <PicturedPage width="100%" /> },
-  { id: 'medium', label: 'Medium', show: <PicturedPage width="60%" /> },
-  { id: 'small', label: 'Small', show: <PicturedPage width="35%" /> }
-]
+export const pictureSizeChoices = PICTURE_SIZES.map(({ id, label, width }) => ({ id, label, show: <PicturedPage width={width} /> }))
 /** A note in small, its title, its words, and its Properties (two quiet rows) above the words or in the right margin. */
 const PropsPage = ({ beside }: { beside: boolean }): React.JSX.Element => {
   const rows = (

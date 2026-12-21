@@ -707,13 +707,13 @@ try {
   const imgWidth = () => h.evaluate((sel) => Math.round(document.querySelector(`${sel} .mf-column img`).getBoundingClientRect().width), sel)
   const wide = await imgWidth()
   await h.locator('[aria-label="Size"]').first().click(); await wait(300)
-  const three = await h.locator('[data-image-choices] [aria-label$=" width"]').count()
+  const three = await h.locator('[data-image-choices] button').allInnerTexts()
   // Seen, not only there: the bar's clip once cut them off whole, and a click went through to the picture.
-  const choicesSeen = await h.evaluate(() => { const one = document.querySelector('[data-image-choices] [aria-label="M width"]'); if (!one) return false; const r = one.getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-image-choices]') })
-  check('…and S, M and L are seen under “Size”, on top of the picture, not cut off by the bar', choicesSeen)
-  await h.locator('[data-image-choices] [aria-label="S width"]').click(); await wait(500)
+  const choicesSeen = await h.evaluate(() => { const one = document.querySelector('[data-image-choices] [aria-label="Medium"]'); if (!one) return false; const r = one.getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-image-choices]') })
+  check('…and its three sizes are seen under “Size”, on top of the picture, not cut off by the bar', choicesSeen)
+  await h.locator('[data-image-choices] [aria-label="Small"]').click(); await wait(500)
   const small = await imgWidth()
-  check('…“Size” opens S, M and L under it; S makes the picture smaller and closes them', three === 3 && small < wide && (await h.locator('[data-image-choices]').count()) === 0, JSON.stringify({ three, wide, small }))
+  check('…“Size” opens Settings\' own three words, Small, Medium and Full width; “Small” makes the picture smaller and closes them', three.join('|') === 'Small|Medium|Full width' && small < wide && (await h.locator('[data-image-choices]').count()) === 0, JSON.stringify({ three, wide, small }))
   await h.keyboard.press('Escape'); await wait(200)
 
   // Apple's Look Up badge on a picked picture (main/look-up.ts, Mac only). Apple's badge and panel are a native view

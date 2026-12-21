@@ -19,16 +19,10 @@ import { paintPicture, type Tear } from "@/lib/painted"
 import { cutoutAt, followPicture, setLook } from "@/components/image/picture-looks"
 import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import { leaveLookUp, lookUpPicture } from "@/lib/picture-look-up"
+import { PICTURE_SIZES } from "@/lib/picture-size"
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from "@/components/tiptap-ui-primitive/toolbar"
 import { Button } from "@/components/tiptap-ui-primitive/button"
-
-/** Three widths rather than a free drag: a document reads better in columns. */
-const SIZES = [
-  { label: "S", width: "35%" },
-  { label: "M", width: "60%" },
-  { label: "L", width: "100%" },
-]
 
 const ALIGNS = [
   { value: "left", icon: <AlignLeft className="tiptap-button-icon" /> },
@@ -258,7 +252,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
   // Its own step of ⌘Z, never the picture taken out and put back (picture-looks.ts setLook).
   const set = (next: Record<string, string>): boolean => (setLook(editor, editor.state.selection.from, next), true)
   // A picture given no size of its own follows Settings' “Pictures in notes”: the size it shows at is lit, and says so.
-  const following = attrs.width ? null : ({ full: "100%", medium: "60%", small: "35%" } as Record<string, string>)[attrs.pictureSize] ?? "100%"
+  const following = attrs.width ? null : PICTURE_SIZES.find(({ id }) => id === attrs.pictureSize)?.width ?? "100%"
 
   return (
     <BubbleMenu
@@ -291,17 +285,17 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 data-active-state={open === "size" ? "on" : "off"}
                 onClick={() => setOpen(open === "size" ? null : "size")}
               >
-                <span className="tiptap-button-text">{SIZES.find(({ width }) => attrs.width === width || following === width)?.label ?? "Size"}</span>
+                <span className="tiptap-button-text">{PICTURE_SIZES.find(({ width }) => attrs.width === width || following === width)?.label ?? "Size"}</span>
                 <ChevronDown className="size-3 opacity-60" />
               </Button>
               <Choices on={open === "size"}>
-                {SIZES.map(({ label, width }) => (
+                {PICTURE_SIZES.map(({ label, width }) => (
                   <Button
                     key={label}
                     data-style="ghost"
                     data-active-state={attrs.width === width || following === width ? "on" : "off"}
                     data-following={following === width ? "" : undefined}
-                    aria-label={`${label} width`}
+                    aria-label={label}
                     tooltip={following === width ? `${label}, from Settings: “Pictures in notes”` : undefined}
                     onClick={() => (set({ width }), setOpen(null))}
                   >
