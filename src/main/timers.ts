@@ -1,8 +1,8 @@
 /**
- * Every repeating timer of the main process, kept so the app can stop them all as it quits. The database closes in
- * `will-quit`; a timer still due in the moments after (the alerts check every 30s, reminders, backups) read the
- * closed database and threw "database is not open" in a macOS alert. Imported first, so every `setInterval` after is
- * counted, whichever file makes it.
+ * Every timer of the main process still to run, kept so they all stop as the book is shut (captures.ts `shutDatabase`).
+ * One still due in the moments after (the alerts check every 30s, the menu bar's "Put back" running out) read the
+ * closed database and threw "database is not open". Imported first, so every timer after is counted, whichever file
+ * makes it. Only the repeating ones were, and one that ran once still threw as the app quit (20 Dec).
  */
 import { named } from './stalls'
 
@@ -18,12 +18,20 @@ globalThis.setInterval = ((run: (...given: unknown[]) => void, ms?: number, ...a
   running.add(timer)
   return timer
 }) as typeof setInterval
-globalThis.clearInterval = ((timer?: ReturnType<typeof setInterval>) => {
+const once = globalThis.setTimeout
+// With what Node hangs on its own (`promisify` reads it there).
+globalThis.setTimeout = Object.assign(((run: (...given: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+  const timer = once((...given: unknown[]) => (running.delete(timer), run(...given)), ms, ...args)
+  running.add(timer)
+  return timer
+}) as typeof setTimeout, once)
+// One clears either kind, as Node's own do.
+globalThis.clearInterval = globalThis.clearTimeout = ((timer?: ReturnType<typeof setInterval>) => {
   if (timer) running.delete(timer)
   cleared(timer)
 }) as typeof clearInterval
 
-/** Stop every repeating timer: called as the app quits, before the database closes. */
+/** Stop every timer still to run: the book is being shut. */
 export function stopTimers(): void {
   for (const timer of running) cleared(timer)
   running.clear()

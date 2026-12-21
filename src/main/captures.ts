@@ -22,6 +22,7 @@ import { celebrateAfter } from './celebrate'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, stillBase, wordsOf, type Kept } from './kept-words'
 import { named } from './stalls'
+import { stopTimers } from './timers'
 import { readValue, takeBodyProperties, type PropType } from './property-words'
 import { tagged, withTag } from './kinds'
 import { tagsOffName } from './tags-off-name'
@@ -189,6 +190,8 @@ const shutting: (() => void)[] = []
 export const onShut = (run: () => void): void => void shutting.push(run)
 
 export function shutDatabase(): void {
+  // No timer is left to read the book once it is shut.
+  stopTimers()
   if (!db?.isOpen) return
   for (const run of shutting) {
     try { run() } catch (error) { console.error('A last write did not finish:', error) }

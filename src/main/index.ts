@@ -1,6 +1,6 @@
 import { reached, startTimes } from './start-times'
 import './main-errors'
-import { stopTimers } from './timers'
+import './timers'
 import './stalls'
 import { ANCHOR } from './tagline'
 import { registerWrite } from './write'
@@ -5161,7 +5161,7 @@ async function restore(): Promise<void> {
   const made = (await stat(chosen).catch(() => null))?.mtime ?? new Date()
   await writeFile(join(app.getPath('userData'), RESTORED), JSON.stringify({ made: made.toISOString(), name: basename(chosen) })).catch(() => undefined)
   windingDown()
-  database().close()
+  shutDatabase()
   await copyFile(chosen, live)
   for (const extra of ['-wal', '-shm']) await rm(`${live}${extra}`, { force: true })
   restartNow()
@@ -7780,8 +7780,6 @@ app.whenReady().then(() => {
 // plain copy of the folder is whole, and the other-book backup sees no change.
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
-  // No timer is left to read the database once it is shut.
-  stopTimers()
   shutDatabase()
 })
 
