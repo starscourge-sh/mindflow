@@ -353,21 +353,49 @@ await wait(1000)
 await h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Goals/ }).first().click()
 await wait(1500)
 // With a goal open beside the list (as the owner keeps it) the line is narrow and Display sits behind ⋯ as "Display…".
-for (let i = 0; i < 40 && !(await h.locator('[data-display]:visible, [data-fit-more]:visible').count()); i++) await wait(250)
-if (await h.locator('[data-display]:visible').count()) await h.locator('[data-display]:visible').first().click()
-else {
-  await h.locator('[data-fit-more]:visible').first().click()
-  await wait(300)
-  await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
+const display = async () => {
+  for (let i = 0; i < 40 && !(await h.locator('[data-display]:visible, [data-fit-more]:visible').count()); i++) await wait(250)
+  if (await h.locator('[data-display]:visible').count()) await h.locator('[data-display]:visible').first().click()
+  else {
+    await h.locator('[data-fit-more]:visible').first().click()
+    await wait(300)
+    await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
+  }
+  await wait(400)
 }
-await wait(400)
+await display()
 await h.locator('[data-slot="popover-content"] button', { hasText: 'Table' }).first().click()
 await wait(300)
 await h.keyboard.press('Escape')
 await wait(500)
+// The Table comes flat, nearest day first, and a click on a column's name sorts it by that, the next click the other way
+// (the owner, 21 Dec: "it feels like a grouping you chose for me and id really like an option to just have a flat,
+// sortable list"); the two parts are a choice under Display's Grouping.
+const flat = () => h.evaluate(() => ({
+  parts: document.querySelectorAll('[data-goals-table] section').length,
+  heads: document.querySelectorAll('[data-goals-table] [data-table-head]').length,
+  names: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-name]')].map((one) => one.textContent),
+  days: [...document.querySelectorAll('[data-goals-table] [data-goal-row] [data-goal-left]')].map((one) => (one.textContent === 'Today' ? 0 : Number(one.textContent.replace('−', '-').replace(/[^\d-]/g, ''))))
+}))
+const came = await flat()
+const head = h.locator('[data-goals-table] [data-sort-column="Goal"]')
+await head.click(); await wait(400)
+const named = await flat()
+await head.click(); await wait(400)
+const turned = await flat()
+await shot('goals-table-flat')
+const az = [...came.names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+check('Goals switched to Table is one flat list, nearest day first, and its “Goal” head sorts it A to Z, then Z to A',
+  came.names.length > 2 && !came.parts && came.heads === 1 && came.days.every((one, at) => !at || one >= came.days[at - 1]) &&
+  JSON.stringify(named.names) === JSON.stringify(az) && JSON.stringify(turned.names) === JSON.stringify([...az].reverse()), JSON.stringify({ came, named: named.names, turned: turned.names }))
+await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
+await display()
+await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
+await h.locator('[data-slot="dropdown-menu-content"] [role^="menuitem"]', { hasText: /^Needs you now/ }).first().click(); await wait(400)
+for (let i = 0; i < 3 && (await h.locator('[data-slot="popover-content"], [data-slot="dropdown-menu-content"]').count()); i++) { await h.keyboard.press('Escape'); await wait(300) }
 const needRows = await h.locator('[data-goals-table] [data-need-you] [data-goal-row]').count()
 const restRows = await h.locator('[data-goals-table] [data-goals-rest] [data-goal-row]').count()
-check('Goals switched to Table shows both parts as rows', needRows > 0 && restRows > 0, JSON.stringify({ needRows, restRows }))
+check('Grouping “Needs you now” shows both parts as rows under the one head', needRows > 0 && restRows > 0 && (await flat()).heads === 1, JSON.stringify({ needRows, restRows }))
 const row = h.locator('[data-goals-rest] [data-goal-row]').first()
 const rowId = await row.getAttribute('data-goal-row')
 const openBefore = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)

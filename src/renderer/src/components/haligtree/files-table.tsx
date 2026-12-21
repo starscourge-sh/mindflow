@@ -6,7 +6,7 @@ import { chime } from '@/lib/sound'
 import { sizeOf } from '@/components/pdf/book-head'
 import { VirtualList } from './ui'
 import { RowMenu, type RowItem } from './row-menu'
-import { TABLE_CURSOR, TABLE_NAME, TABLE_QUIET, TABLE_ROW, TABLE_WHEN, TableHead } from './table-look'
+import { TABLE_CURSOR, TABLE_NAME, TABLE_QUIET, TABLE_ROW, TABLE_WHEN, TableHead, sortColumn } from './table-look'
 import { PICKED } from './row-shape'
 import { runAt, type Run } from '@/lib/picked-run'
 import { Cover, kindWord, nameOf, shelfOf, type Shelf } from './files-shelves'
@@ -132,11 +132,7 @@ export function FilesTable({ kind, rows, facts, sort, onSort, cursor, chosen, ke
   const ways = useRef({ menuFor, onClick, onUse })
   ways.current = { menuFor, onClick, onUse }
   const picked = useMemo(() => new Set(chosen), [chosen])
-  // Clicked, a column orders the list by it; clicked again, the other way.
-  const by = (label: string, first: string, second: string, className: string): { label: string; className: string; sort: { on: boolean; down: boolean; pick: () => void } } => ({
-    label, className,
-    sort: { on: sort === first || sort === second, down: first === second || sort !== second, pick: () => (chime('tap'), onSort(sort === first ? second : first)) }
-  })
+  const by = sortColumn(sort, onSort)
   // A column only where it says something: a kind on a page of one kind does not; pictures have no length.
   const showKind = kind === 'all' || kind === 'picture' || kind === 'document'
   const showLength = kind === 'all' || kind === 'audio'

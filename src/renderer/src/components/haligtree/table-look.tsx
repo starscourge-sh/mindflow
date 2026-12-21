@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
+import { chime } from '@/lib/sound'
 /**
  * The one table: the Bin's look, which every table-like list in Haligtree
  * wears (the Bin, Review › All cards in List and Table). One line a row, 40px
@@ -27,6 +28,12 @@ export const TABLE_WHEN = 'shrink-0 text-right text-xs text-muted-foreground tab
 
 /** A column's order, when its head can be clicked to sort by it: lit while the list goes by it, the arrow saying which way. */
 export type ColumnSort = { on: boolean; down: boolean; pick: () => void }
+
+/** One column the list can go by: clicked, its first order; clicked again, the other way (the same order twice: one way only). */
+export const sortColumn = (sort: string, onSort: (sort: string) => void) => (label: string, first: string, second: string, className: string): { label: string; className: string; sort: ColumnSort } => ({
+  label, className,
+  sort: { on: sort === first || sort === second, down: first === second || sort !== second, pick: () => (chime('tap'), onSort(sort === first ? second : first)) }
+})
 
 /**
  * Column names over a table, each in its own column's box (the same classes, widths and gaps as its rows). A column

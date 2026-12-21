@@ -30,7 +30,7 @@ import { ShowMore, useShowMore } from './show-more'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { Chips, Display, useView, type Density } from './display'
+import { Chips, Display, everySort, useView, type Choice, type Density } from './display'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import type { Bundle } from './kept-groups'
 import { RowMenu, copy, copyLinkItem, type MenuItem } from './row-menu'
@@ -39,7 +39,7 @@ import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
 import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
-import { TABLE_CURSOR, TABLE_ROW, TableHead } from './table-look'
+import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
@@ -551,6 +551,37 @@ const GOAL_COLUMNS = {
   gone: 'hidden w-28 shrink-0 items-center gap-2.5 @[38rem]/goals:flex',
   last: 'w-52 shrink-0'
 }
+/**
+ * The orders Goals' Table can go by, in Display and by clicking its column heads, each with its other direction. “Your
+ * order” is the one goals are dragged into in Cards. A someday goal has no day and no time gone: those two are not
+ * offered there.
+ */
+const GOAL_SORTS: Choice[] = [
+  { id: 'day', label: 'Nearest day', reverse: { id: 'far', label: 'Furthest day' } },
+  { id: 'name', label: 'A to Z', reverse: { id: 'name-z', label: 'Z to A' } },
+  { id: 'gone', label: 'Most time gone', reverse: { id: 'fresh', label: 'Least time gone' } },
+  { id: 'log', label: 'Latest log', reverse: { id: 'quiet', label: 'Longest without a log' } },
+  { id: 'manual', label: 'Your order', hint: 'As you dragged them in Cards' }
+]
+/** The Table's two shapes: one flat list, or the one or two that need you now over the rest. */
+const GOAL_GROUPS: Choice[] = [{ id: 'none', label: 'None' }, { id: 'needs', label: 'Needs you now', hint: 'First the goal with the nearest day, and the one left longest without a log' }]
+/** The table's rows by the chosen order; goals it cannot tell apart keep the list's own (`list` as given). */
+const goalsBy = (list: Item[], sort: string, today: string): Item[] => {
+  if (sort === 'manual') return list
+  // A goal still open, by its day, a late one first; one closed, by how near its day is to now, so the latest leads.
+  const day = (one: Item): number => (one.goalAt ? (one.closedAt ? Math.abs(daysLeft(one.goalAt, today)) : daysLeft(one.goalAt, today)) : Infinity)
+  const gone = (one: Item): number => (one.goalAt ? wayThrough(one.goalFrom ?? dayKey(one.createdAt), one.goalAt) : -1)
+  const by: Record<string, (a: Item, b: Item) => number> = {
+    day: (a, b) => (day(a) === day(b) ? 0 : day(a) - day(b)),
+    name: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }),
+    gone: (a, b) => gone(b) - gone(a),
+    // Never logged: last by the latest log, first by the longest without one.
+    log: (a, b) => (b.lastLog ?? '').localeCompare(a.lastLog ?? '')
+  }
+  const back = GOAL_SORTS.find((one) => one.reverse?.id === sort)
+  const first = by[back?.id ?? sort] ?? by.day
+  return [...list].sort((a, b) => (back ? first(b, a) : first(a, b)))
+}
 /** "Fri 1 Jan", its year said only when it is not this one: "Fri 23 Jul 2027". */
 const dayShort = (day: string, today: string): string => noon(day).format(day.slice(0, 4) === today.slice(0, 4) ? 'ddd D MMM' : 'ddd D MMM YYYY')
 /** "Yesterday · 3 logs", "No log yet". */
@@ -560,32 +591,33 @@ const lastSaid = (item: Item): string => {
   return [when[0].toUpperCase() + when.slice(1), logsSaid(item.clues)].filter(Boolean).join(' · ')
 }
 
-function GoalTable({ needs, rest, today, beacon, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; /** Settings' On screen, for goals with none of their own. */ beacon?: Beacon; open?: string; cursor?: string; chosen: string[]
+function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; /** Settings' On screen, for goals with none of their own. */ beacon?: Beacon; open?: string; cursor?: string; chosen: string[]
   onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => MenuItem[] }): React.JSX.Element {
-  const head = (
-    <TableHead columns={[{ label: 'Goal', className: GOAL_COLUMNS.name }, { label: 'Day', className: GOAL_COLUMNS.day }, { label: 'Days left', className: `${GOAL_COLUMNS.left} text-xs` },
-      { label: 'Time gone', className: GOAL_COLUMNS.gone }, { label: 'Last log', className: GOAL_COLUMNS.last }]} />
-  )
+  const by = sortColumn(sort, onSort)
+  // One head over the whole table, whatever its parts: drawn again over each part, one click seemed to sort only that one.
+  const head = <TableHead columns={[by('Goal', 'name', 'name-z', GOAL_COLUMNS.name), by('Day', 'day', 'far', GOAL_COLUMNS.day), by('Days left', 'day', 'far', `${GOAL_COLUMNS.left} text-xs`),
+    by('Time gone', 'gone', 'fresh', GOAL_COLUMNS.gone), by('Last log', 'log', 'quiet', GOAL_COLUMNS.last)]} />
   const part = (list: Item[]): React.JSX.Element => (
     <div role="list" className="flex flex-col">
       {list.map((one, at) => <GoalRow key={one.id} item={one} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
         run={runAt(list, at, (each) => chosen.includes(each.id))} beacon={beacon} onRow={onRow} onLog={onLog} menu={menuFor(one)} />)}
     </div>
   )
-  // Only Goals has a part that needs you now; searched, or under another tab, the table is one part with no heads.
+  // Flat, as it comes; grouped (Display, Grouping), the ones that need you now stand as a part of their own over the rest.
   if (!needs.length) return <div data-goals-table className="@container/goals list-edge mt-3 mb-2">{head}{part(rest)}</div>
   const late = needs.some((one) => daysLeft(one.goalAt!, today) < 0)
   return (
-    <div data-goals-table className="@container/goals list-edge mt-3 mb-2 flex flex-col gap-8">
-      <section data-need-you aria-label="Needs you now" className="flex flex-col gap-3">
+    <div data-goals-table className="@container/goals list-edge mt-3 mb-2">
+      {head}
+      <section data-need-you aria-label="Needs you now" className="mt-6 flex flex-col gap-2">
         <SectionHead chip="Needs you now" n={1} size="sm" className="px-2"
           title={needs.length > 1 ? 'The nearest day, and the one left quiet longest' : late ? 'One goal is past its day' : 'The goal with the nearest day'} />
-        <div>{head}{part(needs)}</div>
+        {part(needs)}
       </section>
       {rest.length > 0 && (
-        <section data-goals-rest aria-label="Your other goals" className="flex flex-col gap-3">
-          <SectionHead chip="Your other goals" n={2} size="sm" className="px-2" title={`${num(rest.length)} more, nearest day first`} />
-          <div>{head}{part(rest)}</div>
+        <section data-goals-rest aria-label="Your other goals" className="mt-8 flex flex-col gap-2">
+          <SectionHead chip="Your other goals" n={2} size="sm" className="px-2" title={`${num(rest.length)} more`} />
+          {part(rest)}
         </section>
       )}
     </div>
@@ -830,14 +862,19 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   // Found by its name as you type, the lists' own search field (note-list.tsx `ListSearch`), as the Bin is; the tabs' counts stay whole.
   const [typed, setTyped] = useState('')
   const items = listOf(show).filter((one) => !typed.trim() || one.title.toLowerCase().includes(typed.trim().toLowerCase()))
-  // Under Goals, unsearched: the one or two that need you now stand as cards over the list, and the list is the rest.
-  const needs = show === 'open' && !typed.trim() ? needingYou(items, today) : []
   // Cards (the cards over the list, as ever) or Table (one hairline row a goal, its day, days left, time gone and last
   // log in columns), chosen in Display as Review's cards are and kept the same way (the owner, 20 Dec: "similar to how
   // review has a table view of cards/decks ... i want that for the goals page too").
   const [view, setView] = useView('goals', { sort: 'day', group: 'none' })
   const density: Density = view.density === 'compact' ? 'compact' : 'list'
   const table = density === 'compact'
+  // The Table sorts and groups as Tasks' lists do, in Display and by its column heads, kept with the view. Flat unless
+  // “Needs you now” is chosen under Grouping (the owner, 21 Dec, of the two parts it always had: "it feels like a grouping
+  // you chose for me and id really like an option to just have a flat, sortable list"). Cards keeps your own order, by drag.
+  const sorts = show === 'someday' ? GOAL_SORTS.filter((one) => one.id !== 'day' && one.id !== 'gone').reverse() : GOAL_SORTS
+  const sort = everySort(sorts).some((one) => one.id === view.sort) ? view.sort : sorts[0].id
+  // Under Goals, unsearched: the one or two that need you now, as cards over the list or the grouped table's first part.
+  const needs = show === 'open' && !typed.trim() && (!table || view.group === 'needs') ? needingYou(items, today) : []
   const listed = needs.length ? items.filter((one) => !needs.includes(one)) : items
   // Goals grouped by area of life ("Health", "Travel"), the way Writing groups its pages, with the same groups code
   // (items-view's useFolding): ⌘G, ⇧⌘G, drag in and out, a name, a fold and tree lines. A group spans the kinds and
@@ -894,7 +931,8 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   const folding = useFolding('goal', all, (a, b) => own.compare(a.id, b.id) || (a.goalAt ?? '').localeCompare(b.goalAt ?? '') || b.createdAt.localeCompare(a.createdAt), own.order, listed, false, () => letGo.current(), [], () => undefined,
     show === 'open' ? sectionsOf(listed, today) : undefined, undefined, { noun: ['goal', 'goals'] }, partOf)
   // The rows in the order they show: the groups first, then the loose goals.
-  const rows = folding.rows ?? listed
+  const drawn = folding.rows ?? listed
+  const rows = table ? goalsBy(drawn, sort, today) : drawn
   // The goals in the order they show, the cards first: what the open goal's arrows step through.
   const stepped = [...needs, ...rows]
   // What ↑ ↓ ↵ walk: the list's rows, or in Table every row, the part that needs you now first, as the table draws them.
@@ -1020,7 +1058,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         actions={several.bar ??
           <span className="flex items-center gap-2">
             {/* Always here, whichever chip is on: nothing in the bar comes or goes as you switch. */}
-            {!unloaded(all) && all.length > 0 && <Display view={view} onChange={setView} facets={[]} sorts={[]} count={items.length}
+            {!unloaded(all) && all.length > 0 && <Display view={{ ...view, sort }} onChange={setView} facets={[]} sorts={table ? sorts : []} groups={table && show === 'open' ? GOAL_GROUPS : []} count={items.length}
               density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'compact']} names={{ list: 'Cards', compact: 'Table' }} />}
             <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>
             <MenuRows>
@@ -1032,7 +1070,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         {/* In Tasks, Tasks' row floats at the foot, the same on every Tasks tab; Goals' lists are at the line's left (lead). */}
         {inTasks ? <TasksTabs mode="taskgoals" onOpen={onOpen} /> : !several.bar && <div data-list-tabs className="contents"><FloatingSwitch>{goalTabs}</FloatingSwitch></div>}
         {!listShown ? null : items.length && table ? (
-          <GoalTable needs={needs} rest={rows} today={today} beacon={settings?.goalBeacon} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
+          <GoalTable needs={needs} rest={rows} today={today} sort={sort} onSort={(next) => setView({ ...view, sort: next })} beacon={settings?.goalBeacon} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
             onRow={(event, id) => several.picking.click(event, id) || (chime('open'), pick(id))} onLog={logOn} menuFor={menuFor} />
         ) : items.length ? (
           <div data-goals-column>
