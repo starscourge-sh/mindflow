@@ -40,6 +40,7 @@ import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
 import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
+import { pickFiles } from '@/lib/pick-files'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useFolding } from './items-view'
 import { ICE, KIND_ICON, kindOf } from '@/lib/goal-kind'
@@ -1708,7 +1709,6 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
   const [picture, setPicture] = useState<string | null>(null)
   const [carried, setCarried] = useState(false)
   const logField = useRef<PlainHandle>(null)
-  const picker = useRef<HTMLInputElement>(null)
   const all = [...item.glosses].reverse()
   const within = (at: string): boolean => !picked || (dayKey(at) >= picked.day && dayKey(at) <= picked.last)
   const logs = all.filter((log) => within(log.createdAt))
@@ -1851,7 +1851,7 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
               </button></Tip>
               <Tip label="Leave it out">
                 <button type="button" aria-label="Leave it out" onClick={() => (setPicture(null), chime('away'), logField.current?.focus())}
-                  className="flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
+                  className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
                   <X className="size-3" />
                 </button>
               </Tip>
@@ -1859,13 +1859,12 @@ function Logs({ item, trail = [], picked, onClear }: { item: ItemFull; /** Its s
           )}
           {!picture && (
             <Tip label="Add a picture (or paste or drop one)">
-              <button type="button" data-log-add-picture aria-label="Add a picture" onClick={() => (chime('tap'), picker.current?.click())}
+              <button type="button" data-log-add-picture aria-label="Add a picture" onClick={() => (chime('tap'), void pickFiles({ title: 'Add a picture', accept: 'image/*' }).then(([file]) => file && void takePicture(file, false)))}
                 className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
                 <ImagePlus className="size-3.5" />
               </button>
             </Tip>
           )}
-          <input ref={picker} type="file" accept="image/*" hidden onChange={(event) => { const file = pictureIn(event.target.files); event.target.value = ''; if (file) void takePicture(file, false) }} />
           {(words.trim() || picture) && <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Kbd>↵</Kbd></span>}
         </div>
       )}
