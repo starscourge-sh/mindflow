@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 import { still } from '@/lib/motion'
 import { num } from '../../../../main/dates'
 import { DROP_LIT } from './sortable'
+import { Highlight, useChosen, Weighted } from './glide'
 import { Rolling, Tip } from './ui'
 import { useSideways } from './display'
 import { useOnShow } from './page-swap'
@@ -14,6 +15,44 @@ import { useBeforePaint } from '@/lib/before-paint'
 /** The boxed look's track and its raised pill: the app's one segmented control, also drawn small where a menu holds a two-way choice (home.tsx, the sidebar's side). */
 export const SEG_TRACK = 'rounded-lg border border-foreground/10 bg-accent/40 p-0.5'
 export const SEG_LIT = 'rounded-md border border-foreground/15 bg-background shadow-sm'
+
+/**
+ * A panel's choice of a few, each its picture over its name: Display's “View as”, a property's kind of value, what the
+ * writing room dims. The chosen one stands on the segmented control's raised pill, which glides to the next. Marked by
+ * the accent's fill alone it did not show: on a dark theme that grey is the island's own, and the only thing to see was
+ * the yellow box round whichever one had the keys (the owner, 21 Dec: "does this tell you which one is activated in a
+ * way consistent with the app...?"). Reached by keys, a tile fills, as a row does (main.css).
+ */
+export function Tiles<T extends string>({ label, options, value, onPick, columns, data }: {
+  label: string
+  options: readonly { id: T; label: string; icon?: React.ComponentType<{ className?: string }>; tip?: string }[]
+  /** The chosen one; a value that is none of these marks none (a rating, among the kinds you can pick). */
+  value: string
+  onPick: (id: T) => void
+  /** How many stand side by side, where not all of them. */
+  columns?: number
+  /** Each also named as `data-<data>="<id>"`. */
+  data?: string
+}): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const chosen = useChosen(box, ':scope > [aria-pressed="true"]', value)
+  return (
+    <div ref={box} role="group" aria-label={label} className="relative isolate grid gap-1 p-1" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(min-content, 1fr))` }}>
+      <Highlight chosen={chosen} className={SEG_LIT} />
+      {options.map((one) => (
+        <Tip key={one.id} label={one.tip ?? ''}>
+          <button type="button" data-tile {...(data ? { [`data-${data}`]: one.id } : {})} aria-pressed={one.id === value} aria-label={one.label}
+            onClick={() => one.id !== value && (chime('tap'), onPick(one.id))}
+            className={cn('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 leading-none whitespace-nowrap transition-colors duration-[120ms]', one.id === value ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground')}>
+            {one.icon && <one.icon className="size-4" />}
+            {/* Named under its picture: four icons alone were guessed at. */}
+            <Weighted on={one.id === value} className={one.icon ? 'text-[0.6471rem]' : 'text-control'}>{one.label}</Weighted>
+          </button>
+        </Tip>
+      ))}
+    </div>
+  )
+}
 
 /** One tab: its words, and, where a tab is a list, how many are in it. */
 export type TabChip<T extends string> = { value: T; label: string; count?: number; tip?: string }

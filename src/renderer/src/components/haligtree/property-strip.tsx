@@ -21,6 +21,7 @@ import { TAGS_KEY, cleanTag, isTagsName, tagsBeside, tagsKept } from '../../../.
 import { tagsIn } from '../../../../main/tag-words'
 import { plain } from '../../../../main/card-words'
 import { Chips } from './display'
+import { Tiles } from './tab-chips'
 import { DatePicker } from './date-picker'
 import { AskKey, Grows, Island, PANEL_FIELD, PanelRow, POP_ISLANDS, Tip, openTag, toast } from './ui'
 import { cn } from '@/lib/cn'
@@ -903,20 +904,7 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
       </Island>
       {!prop.tag && (
         <Island compact title="Kind of value">
-          {/* Tiles, as Display's "View as": each kind its picture and its name under it. */}
-          <div role="group" aria-label="Kind of value" className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1">
-            {PROP_TYPES.map((one) => {
-              const KindIcon = ICONS[one.id] ?? Text
-              const on = one.id === prop.type
-              return (
-                <button key={one.id} type="button" aria-label={one.label} aria-pressed={on} onClick={() => !on && onType(one.id)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-md px-0.5 pt-1.5 pb-1 transition-colors ${on ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'}`}>
-                  <KindIcon className="size-4" />
-                  <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label}</span>
-                </button>
-              )
-            })}
-          </div>
+          <Tiles label="Kind of value" columns={3} options={PROP_TYPES.map((one) => ({ ...one, icon: ICONS[one.id] ?? Text }))} value={prop.type} onPick={onType} />
         </Island>
       )}
       {!prop.tag && tags.length > 0 && (

@@ -1,8 +1,8 @@
 import { byLetter } from '@/lib/headword'
 import { byKind } from '@/components/capture-kinds/capture-kind-picker'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlignJustify, ArrowUpDown, Columns2, Grid3x3, SlidersHorizontal, X } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { AlignJustify, Columns2, Grid3x3, SlidersHorizontal, X } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -18,6 +18,7 @@ import { dayjs, daysSince, num, plural } from '../../../../main/dates'
 import { useHere } from '@/lib/split'
 import { ArrowDown, ArrowUp, Check, ChevronDown, LayoutGrid, List as LayoutList } from '@/components/ui/icons'
 import { DROP_LIT } from './sortable'
+import { Tiles } from './tab-chips'
 import { RowMenu, type RowItem } from './row-menu'
 
 /**
@@ -271,6 +272,8 @@ const FADE = 24
 /** Its fade is written on the row as it scrolls (useSideways): no style of React's to put back over it. */
 const NO_STYLE: React.CSSProperties = {}
 
+/** The chosen chip's pill. */
+const CHIP_LIT = 'rounded-full bg-foreground/10'
 export function Chips({ options, on, pick, className = '', sideways = false, drops, menuOf, after }: {
   options: readonly Choice[]
   /** A chip's own right-click menu (a collection's “Delete collection”): none for a chip with nothing to offer. */
@@ -296,8 +299,10 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
     <div data-hover-quiet ref={(node) => { box.current = node; if (sideways) row.ref(node) }} {...hover.handlers} style={sideways ? row.style : undefined}
       // Wraps unless it scrolls sideways, whatever a caller adds: a "shrink-0" once dropped the wrap and cut 14 sounds to "O…".
       className={`relative isolate flex gap-x-1 gap-y-0.5 ${sideways ? row.className : 'flex-wrap'} ${className}`}>
-      {single && <Highlight chosen={chosen} travel={spring.moderate} className="rounded-full bg-accent" />}
-      <Highlight light={hover.light} className="rounded-full bg-accent/50" />
+      {/* A share of the ink over whatever it stands on, never the accent: an island in a panel is the accent's own colour, so
+          there the chosen one (“Always”, under a goal's dot) had no pill at all. */}
+      {single && <Highlight chosen={chosen} travel={spring.moderate} className={CHIP_LIT} />}
+      <Highlight light={hover.light} className="rounded-full bg-foreground/5" />
       {options.map((option) => {
         const chip = (
         <Tip key={option.id} label={option.tip ?? ''}>
@@ -312,7 +317,7 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
             chime('tap')
             pick(option.id)
           }}
-          className={`rounded-full px-2 py-1 text-xs whitespace-nowrap transition-colors duration-80 ${drops?.[option.id] ? DROP_LIT : ''} ${on(option.id) ? `${single ? '' : 'bg-accent'} text-foreground` : 'text-muted-foreground hover:text-foreground data-[fluid-hover-active]:text-foreground'}`}
+          className={`rounded-full px-2 py-1 text-xs whitespace-nowrap transition-colors duration-80 ${drops?.[option.id] ? DROP_LIT : ''} ${on(option.id) ? `${single ? '' : CHIP_LIT} text-foreground` : 'text-muted-foreground hover:text-foreground data-[fluid-hover-active]:text-foreground'}`}
         >
           <Weighted on={on(option.id)}><Rolling text={option.label} /></Weighted>
           {!!option.count && <span data-chip-count className="ml-1 text-muted-foreground tabular-nums"><Rolling text={num(option.count)} /></span>}
@@ -702,14 +707,10 @@ export function FilterChips<T>({ view, onChange, facets, defaults = {}, quick = 
  * carries a dot, each section counts its changes, and Reset all puts them
  * back. F opens it from anywhere on the list; 1 to 4 pick a view while open.
  */
-const DISPLAY_ASKED = 'haligtree:display'
-/** Open the Display of the page in front, from a menu line where it has no button of its own. */
-export const openDisplay = (): void => void window.dispatchEvent(new CustomEvent(DISPLAY_ASKED))
-
 export function Display<T>({ view, onChange, facets, sorts: given, groups: offered = [], defaults = {}, compact = false, density, onDensity, densities = DENSITIES.map((one) => one.id), names = {}, icons = {}, folders = false, count, hidden = false, sortNote, items, onOpen, room, addAt, ticked = false, middle }: {
-  /** Rows for the line's ⋯ between View as and Display… (a folder's own rows). */
+  /** Rows for the line's ⋯ over Display… (a folder's own rows, the Inbox's passes): given by the page through cloneElement. */
   middle?: React.ReactNode
-  /** No button of its own: opened by F, or from a page's ⋯ (openDisplay), as a sheet from the right. */
+  /** No button of its own (quick capture, through cloneElement): it comes as a sheet from the right. */
   hidden?: boolean
   /** Told as it opens and shuts: the one-line pill grows into the box to hold the sheet. */
   onOpen?: (open: boolean) => void
@@ -766,17 +767,16 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   sheetNow.current = sheet
   const button = useRef<HTMLButtonElement>(null)
   const more = useRef<Element | null>(null)
+  const line = (): Element | null => button.current?.closest('[data-fit-line]') ?? null
   const [anchored, setAnchored] = useState(false)
   const sheetBox = useRef<HTMLDivElement>(null)
   // Each opening starts as a popover and measures again: the window may have changed size.
   const show = (next: boolean): void => {
-    // Its button out of sight (folded into ⋯ beside an open task), a popover
-    // had nothing to sit by and opened in the window's corner: the sheet then.
+    // Its button folded behind the line's ⋯ (a list's tools, or a line too narrow for them): the same popover, from the ⋯.
     if (next) {
-      // Behind a list toolbar's ⋯: a popover from the ⋯ itself, as it would from its own button.
-      more.current = button.current?.closest('[data-list-more]')?.querySelector('[data-fit-more]') ?? null
+      more.current = button.current?.getClientRects().length ? null : line()?.querySelector('[data-fit-more]') ?? null
       setAnchored(!!more.current)
-      setSheet(!more.current && (!button.current?.getClientRects().length || !button.current.offsetParent))
+      setSheet(hidden)
     }
     setOpen(next)
     onOpen?.(next)
@@ -789,21 +789,18 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
       if (event.key !== 'f' || event.metaKey || event.ctrlKey || event.altKey) return
       // Already taken by what had the keys (a rot card's F tidies it).
       if (typing() || event.defaultPrevented) return
-      // Only where its button is on show: quick capture's hidden list opened a Display over the words on a stray F (24 Nov).
-      // Behind a list toolbar's ⋯ it is never on show: there, while the toolbar is.
-      if (!openNow.current && !button.current?.getClientRects().length && !(button.current?.closest('[data-list-more]') && button.current.closest('header')?.getClientRects().length)) return
+      // Only where its button, or the ⋯ it is folded behind, is on show: quick capture's hidden list opened a Display over
+      // the words on a stray F (24 Nov).
+      if (!openNow.current && !(button.current?.getClientRects().length || line()?.getClientRects().length)) return
       event.preventDefault()
       show(!openNow.current)
     }
-    // Asked for from a menu (a page's ⋯), in the pane in front.
-    const onAsk = (): void => void (here() && show(true))
     window.addEventListener('keydown', onKey)
-    window.addEventListener(DISPLAY_ASKED, onAsk)
-    return () => (window.removeEventListener('keydown', onKey), window.removeEventListener(DISPLAY_ASKED, onAsk))
+    return () => window.removeEventListener('keydown', onKey)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  // The room above or below the button, whichever is more, less the gaps Radix keeps.
+  // The room above or below what it hangs from, whichever is more, less the gaps Radix keeps.
   const fit = (panel: HTMLElement | null): void => {
-    const at = button.current?.getBoundingClientRect()
+    const at = (more.current ?? button.current)?.getBoundingClientRect()
     if (!panel || !at || sheetNow.current) return
     const room = Math.max(innerHeight - at.bottom, at.top) - 4 - 12 - 4
     if (panel.scrollHeight > room) setSheet(true)
@@ -828,18 +825,13 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   [items, facets, view.filter]) // eslint-disable-line react-hooks/exhaustive-deps
   const sortName = everySort(sorts).find((one) => one.id === view.sort)?.label ?? sorts[0]?.label ?? ''
   const Shown = views.find((one) => one.id === density)?.icon ?? DENSITIES.find((one) => one.id === density)?.icon
-  const pickDensity = (next: Density): void => {
-    if (next === density) return
-    chime('tap')
-    onDensity?.(next)
-  }
   // 1 to 4 pick a view while it is open, in either shape.
   const onKeyDown = (event: React.KeyboardEvent): void => {
     const at = Number(event.key) - 1
     if (!onDensity || event.metaKey || event.ctrlKey || event.altKey || !views[at]) return
     if ((event.target as Element).closest('input, textarea')) return
     event.preventDefault()
-    pickDensity(views[at].id)
+    if (views[at].id !== density) (chime('tap'), onDensity(views[at].id))
   }
   // A choice in one of its menus is inside Display, not a click away.
   const inside = (event: Event): void => void ((event.target as Element | null)?.closest?.('[data-slot="dropdown-menu-content"]') && event.preventDefault())
@@ -870,22 +862,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
     )}
     {onDensity && (
       <Section title="View as">
-        <div className="grid gap-1 p-1" style={{ gridTemplateColumns: `repeat(${views.length}, minmax(0, 1fr))` }}>
-          {views.map((one, at) => (
-            <Tip key={one.id} label={`${one.label}  ${at + 1}`}>
-              <button
-                type="button"
-                aria-pressed={one.id === density}
-                onClick={() => pickDensity(one.id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-md px-0.5 pt-1.5 pb-1 transition-colors ${one.id === density ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'}`}
-              >
-                <one.icon className="size-4" />
-                {/* Named under its picture: four icons alone were guessed at. */}
-                <span className="text-[0.6471rem] leading-none whitespace-nowrap">{one.label}</span>
-              </button>
-            </Tip>
-          ))}
-        </div>
+        <Tiles label="View as" options={views.map((one, at) => ({ ...one, tip: `${one.label}  ${at + 1}` }))} value={density ?? 'list'} onPick={(next) => onDensity(next)} />
         {folders && (
           <PanelRow label="Show folder">
             <Switch data-show-folder aria-label="Show folder" className="justify-self-end" checked={view.folders !== false} onCheckedChange={(on) => (chime(on ? 'on' : 'off'), onChange({ ...view, folders: on }))} />
@@ -924,32 +901,8 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   if (few && !onDensity && !shownFacets.length && !active) return null
   return (
     <>
-    {/* Folded behind the line's ⋯: the order and the view as submenus, the rest of the panel a line away (F). */}
-    {!hidden && (
-      <MenuRows group="view">
-        {sorts.length > 1 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-fold-sort><ArrowUpDown /><span className="flex-1">Sort</span><span className="text-muted-foreground">{sortName}</span></DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-52">
-              <DropdownMenuRadioGroup value={view.sort} onValueChange={(id) => id !== view.sort && (chime('tap'), onChange({ ...view, sort: id }))}>
-                {/* The orders as words alone, a tick on the one in use (no guessed drawing for "Newest" or "By Back"). */}
-                {sorts.map((one) => <DropdownMenuRadioItem key={one.id} value={one.id}><span>{one.label}</span></DropdownMenuRadioItem>)}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        {onDensity && views.length > 1 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-fold-view>{Shown ? <Shown /> : <LayoutList />}<span className="flex-1">View as</span><span className="text-muted-foreground">{views.find((one) => one.id === density)?.label}</span></DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-48">
-              <DropdownMenuRadioGroup value={density} onValueChange={(id) => pickDensity(id as Density)}>
-                {views.map((one) => <DropdownMenuRadioItem key={one.id} value={one.id}><one.icon />{one.label}</DropdownMenuRadioItem>)}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-      </MenuRows>
-    )}
+    {/* Folded behind the line's ⋯: one line that opens this same panel. Sort and View as were submenus there too, so the
+        one choice had three homes, and neither the panel nor the submenu's twin beside it was plainly the real one. */}
     {!hidden && middle}
     {!hidden && (
       <MenuRows group="view">

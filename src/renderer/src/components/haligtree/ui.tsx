@@ -319,7 +319,7 @@ export function FitActions({ children, menu, keep, room, set, spare, always = fa
   return (
     // Overflowing to the right, never the left, so the line can measure what does not fit.
     // Never narrower than the ⋯ itself: a crowded line gives up its count before its menu.
-    <div ref={line} data-list-more={always ? '' : undefined} className={cn('flex min-w-7 items-center', always ? 'shrink-0' : 'flex-1 overflow-hidden')}>
+    <div ref={line} data-fit-line data-list-more={always ? '' : undefined} className={cn('flex min-w-7 items-center', always ? 'shrink-0' : 'flex-1 overflow-hidden')}>
       {/* Folded, the line gives up its count's last letters before any of the ⋯: cut by the line's edge, it was one dot. */}
       <div className={cn('ml-auto flex items-center gap-2', folded ? 'min-w-0' : 'shrink-0')}>
       {keep && (folded ? <span className="flex min-w-0 items-center gap-1 overflow-hidden">{keep}</span> : keep)}

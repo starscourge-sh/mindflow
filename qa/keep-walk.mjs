@@ -690,6 +690,23 @@ try {
     })
     check('Small grid lays the Inbox out as tiles, several to a row', across, await said())
     check('as tiles the count is the same', (await count()) === listed, `${await count()} vs ${listed}`)
+    // The line's ⋯ has one way to the look of the list, “Display…”, which opens the panel F opens (never a side sheet or a
+    // submenu of its own), and there the view in use stands on a raised pill whose colour is not the island's: with the
+    // pill gone, or the same grey, nobody could tell which was on (the owner, 21 Dec, on Goals' “View as”).
+    await h.locator('[data-page="inbox"] [data-list-toolbar] [data-fit-more]').first().click(); await wait(500)
+    const lookRows = (await h.getByRole('menuitem').allInnerTexts()).map((one) => one.split('\n')[0]).filter((one) => /^(Display|Sort|View as)/.test(one))
+    await h.getByRole('menuitem', { name: /^Display…/ }).first().click(); await wait(700)
+    const marked = await h.evaluate(() => {
+      const panel = [...document.querySelectorAll('[data-slot="popover-content"], [data-slot="sheet-content"]')].at(-1)
+      const on = panel?.querySelector('[data-tile][aria-pressed="true"]')
+      const pill = on?.parentElement.querySelector('[data-glide]')
+      if (!pill) return { shape: panel?.dataset.slot, on: on?.textContent, pill: false }
+      const a = on.getBoundingClientRect(), b = pill.getBoundingClientRect()
+      return { shape: panel.dataset.slot, on: on.getAttribute('aria-label'), pill: Math.abs(a.left - b.left) < 2 && Math.abs(a.width - b.width) < 2,
+        apart: getComputedStyle(pill).backgroundColor !== getComputedStyle(on.closest('.mf-island')).backgroundColor }
+    })
+    await h.keyboard.press('Escape'); await wait(400)
+    check('the ⋯ has one line for the list\'s look, and in its panel “Small grid” stands on a raised pill', lookRows.length === 1 && marked.shape === 'popover-content' && marked.on === 'Small grid' && marked.pill && marked.apart, JSON.stringify({ lookRows, marked }))
     await display('List')
     const back = await h.evaluate(() => {
       const tops = [...document.querySelectorAll('[data-page="inbox"] [data-id]')].filter((el) => el.getClientRects().length).slice(0, 6).map((el) => Math.round(el.getBoundingClientRect().top))

@@ -1471,13 +1471,15 @@ body > :not(#root, [data-paper-stage]),
    editor's block menu): it wore a box round "Delete" reached by keys, where every other menu's line only fills (12 Dec).
    Nor on a button inside a row or a menu line, which fills instead (below): out-ranked by this rule, the "outline: none"
    for them never held, and a Queue row's words wore a square box inside the row (13 Dec gate). Nor on a ring of the notch,
-   whose name coming out beside it says where the keys are. */
-:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [data-notch-ring], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
+   whose name coming out beside it says where the keys are. Nor on a panel's tile (tab-chips.tsx Tiles), which fills: a box
+   round one tile read as the chosen one (the owner, 21 Dec). */
+:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [data-notch-ring], [data-tile], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
   outline: 1.5px solid color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent);
   /* Drawn just inside the edge: outside it, any panel that clips its
      overflow cut the ring off wherever a control met the panel's edge. */
   outline-offset: -1.5px;
 }
+[data-tile]:focus-visible { background-color: color-mix(in srgb, var(--foreground) 9%, transparent); }
 /* A row reached by keys, or holding the focus after a key (Esc, ⇧⌘U), wears the row's own fill, never a box drawn
    round it: rows fill, cards ring. The same for what sits inside a row. A picked row keeps its pick fill (`.mf-picked`)
    with the focus on it: the open row, still holding the focus after ⇧J picked it and the next, wore this grey under

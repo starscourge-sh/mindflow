@@ -1732,7 +1732,7 @@ try {
     // Back up as a person goes back up a long list: its "Back to top", then the page's own bar is on show again.
     const toTop = h.locator('[data-page="nuggets"] button[aria-label="Back to top"]').first()
     if (await toTop.isVisible().catch(() => false)) await toTop.click()
-    // Display, as a person reaches it: a list page's one ⋯ always holds Sort, View as and Display (cf69a51b1, “one
+    // Display, as a person reaches it: a list page's one ⋯ always holds Display (cf69a51b1, “one
     // toolbar that keeps its shape”), and its “Display…” row opens the panel beside it.
     const fitMore = h.locator('[data-page="nuggets"] [data-fit-more]').first()
     await until(() => fitMore.isVisible())

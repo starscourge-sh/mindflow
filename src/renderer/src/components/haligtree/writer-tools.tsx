@@ -9,6 +9,7 @@ import { WritingSound } from './writing-sound'
 import { SlidersHorizontal } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
+import { Tiles } from './tab-chips'
 import { Island, POP_ISLANDS, toast } from './ui'
 import { askProofread, checkingLive, grammarSentence, setCheckingLive } from '@/lib/grammar'
 import { quoted } from '../../../../main/clip'
@@ -214,8 +215,6 @@ export function WriterTools({ editor, proof = false, live = proof, reads = true 
   const quiet = 'cursor-pointer rounded-md px-2 py-1 whitespace-nowrap text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground data-on:text-foreground data-[state=open]:bg-foreground/[0.05] data-[state=open]:text-foreground'
   // The panel is built as Display's Sort and View popover is: a small heading over each group, its rows in an island.
   const row = 'flex w-full cursor-pointer items-center justify-between gap-3 px-2 py-1.5 text-left text-control text-foreground transition-colors hover:bg-accent/50'
-  // Focus's three as tiles, the way Display's "View as" draws its choices.
-  const tile = 'flex cursor-pointer items-center justify-center rounded-md px-1 py-1.5 whitespace-nowrap text-control text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground data-on:bg-accent data-on:text-foreground'
   // A tool that opens something of its own (Word aim's question, Proofread) closes the panel first.
   const [open, setOpen] = useState(false)
   const lit = focus !== 'off' || checking
@@ -239,11 +238,7 @@ export function WriterTools({ editor, proof = false, live = proof, reads = true 
         <PopoverContent data-room-tools-panel side="top" align="end" className={`z-[70] w-72 gap-0 p-2 text-control ${POP_ISLANDS}`} onCloseAutoFocus={(event) => (event.preventDefault(), !document.querySelector('[data-ask]') && editor?.commands.focus())}>
           {/* Each says what it does; pressed again, it is off. */}
           <Island compact name="Dim all but" title={<span data-focus-label>Dim all but…</span>}>
-            <div className="grid grid-cols-[repeat(2,minmax(min-content,1fr))] gap-1 p-1">
-              {([['off', 'Whole page'], ['line', 'Line'], ['sentence', 'Sentence'], ['paragraph', 'Paragraph']] as const).map(([to, label]) => (
-                <button key={to} type="button" data-focus={to} data-on={focus === to || undefined} aria-pressed={focus === to} className={tile} onClick={() => setFocus(to === 'off' || focus === to ? 'off' : to)}>{label}</button>
-              ))}
-            </div>
+            <Tiles label="Dim all but" columns={2} data="focus" options={[{ id: 'off', label: 'Whole page' }, { id: 'line', label: 'Line' }, { id: 'sentence', label: 'Sentence' }, { id: 'paragraph', label: 'Paragraph' }]} value={focus} onPick={setFocus} />
           </Island>
           <Island compact title="While you write">
             <button type="button" data-aim-ask className={row} onClick={() => (setOpen(false), askAim())}>Word aim…</button>
