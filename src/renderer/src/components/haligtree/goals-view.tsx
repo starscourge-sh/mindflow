@@ -446,6 +446,7 @@ const goalEntry = (item: Item, today: string, menu?: RowItem[], onLog?: (id: str
     ink: ICE,
     private: !!item.private,
     bare: true,
+    wrap: 3,
     menu
   }
   // The life list: no countdown, no bar, nothing warming; when it went on the list and the steps so far.
@@ -463,6 +464,8 @@ const goalEntry = (item: Item, today: string, menu?: RowItem[], onLog?: (id: str
     dim: !!item.closedAt,
     private: !!item.private,
     bare: true,
+    // Beside an open goal its name takes the lines it needs, as a question's does: cut to one, it read “Read Vasari's Li…”.
+    wrap: 3,
     menu
   }
   // The flag's drawing starts 2px into its square: pulled out by as much, so its staff stands on the list's ink edge
@@ -489,6 +492,8 @@ const goalEntry = (item: Item, today: string, menu?: RowItem[], onLog?: (id: str
     dim: !!item.closedAt,
     private: !!item.private,
     bare: true,
+    // Beside an open goal its name takes the lines it needs, as a question's does: cut to one, it read “Read Vasari's Li…”.
+    wrap: 3,
     menu
   }
 }
@@ -566,8 +571,8 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
  * own boxes.
  */
 // The goal's name comes first: as the table narrows its columns go one at a time, the ones that say least first (Day,
-// which Days left already tells; Time gone; Last log), until only the name and the days left stand, the name on two
-// lines where it needs them. Last log, 13rem wide, once stayed at any width, and beside an open goal the names were cut to
+// which Days left already tells; Time gone; Last log), until only the name and the days left stand, the name on as many
+// lines as it needs, up to four. Last log, 13rem wide, once stayed at any width, and beside an open goal the names were cut to
 // "l…" and "g.." (the owner, 21 Dec). The widths leave a name about 18rem before the next column joins it.
 const GOAL_COLUMNS = {
   name: 'min-w-0 flex-1',
@@ -619,12 +624,14 @@ const lastSaid = (item: Item): string => {
 function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; /** Settings' On screen, for goals with none of their own. */ beacon?: Beacon; open?: string; cursor?: string; chosen: string[]
   onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => RowItem[] }): React.JSX.Element {
   const by = sortColumn(sort, onSort)
+  // Someday's goals have no day: its three columns stood there empty.
+  const days = [...needs, ...rest].some((one) => one.goalAt || one.closedAt)
   // One head over the whole table, whatever its parts: drawn again over each part, one click seemed to sort only that one.
-  const head = <TableHead columns={[by('Goal', 'name', 'name-z', GOAL_COLUMNS.name), by('Day', 'day', 'far', GOAL_COLUMNS.day), by('Days left', 'day', 'far', `${GOAL_COLUMNS.left} text-xs`),
-    by('Time gone', 'gone', 'fresh', GOAL_COLUMNS.gone), by('Last log', 'log', 'quiet', GOAL_COLUMNS.last)]} />
+  const head = <TableHead columns={[by('Goal', 'name', 'name-z', GOAL_COLUMNS.name), ...(days ? [by('Day', 'day', 'far', GOAL_COLUMNS.day), by('Days left', 'day', 'far', `${GOAL_COLUMNS.left} text-xs`),
+    by('Time gone', 'gone', 'fresh', GOAL_COLUMNS.gone)] : []), by('Last log', 'log', 'quiet', GOAL_COLUMNS.last)]} />
   const part = (list: Item[]): React.JSX.Element => (
     <div role="list" className="flex flex-col">
-      {list.map((one, at) => <GoalRow key={one.id} item={one} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
+      {list.map((one, at) => <GoalRow key={one.id} item={one} days={days} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
         run={runAt(list, at, (each) => chosen.includes(each.id))} beacon={beacon} onRow={onRow} onLog={onLog} menu={menuFor(one)} />)}
     </div>
   )
@@ -650,7 +657,7 @@ function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, cho
 }
 
 /** One goal in Goals' Table: its colour (pressed, its colour and whether it stays on screen, in place), name, day, days left, time gone and last log. */
-function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog, menu }: { item: Item; today: string; open: boolean; cursor: boolean; picked: boolean; run?: string; beacon?: Beacon
+function GoalRow({ item, days, today, open, cursor, picked, run, beacon, onRow, onLog, menu }: { item: Item; /** The day, the days left and the time gone are columns here. */ days: boolean; today: string; open: boolean; cursor: boolean; picked: boolean; run?: string; beacon?: Beacon
   onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menu: RowItem[] }): React.JSX.Element {
   const [colours, setColours] = useState(false)
   const dated = !!item.goalAt
@@ -686,13 +693,14 @@ function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog,
               {live && dated && <Island compact title="On screen"><BeaconPick item={item} fallback={beacon} /></Island>}
             </PopoverContent>
           </Popover>
-          <span data-goal-name className={`private-text min-w-0 text-body font-medium @max-[38rem]/goals:line-clamp-2 @[38rem]/goals:truncate ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
+          <span data-goal-name className={`private-text min-w-0 text-body font-medium @max-[38rem]/goals:line-clamp-4 @max-[38rem]/goals:wrap-anywhere @[38rem]/goals:truncate ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
           {live && left !== null && left < 0 && (
             // Its days left say so too, in red (−3): in a narrow table the pill gives its room to the name.
             <span data-goal-past className="shrink-0 rounded-full @max-[38rem]/goals:hidden px-2 py-0.5 text-[0.6875rem] font-medium tracking-[0.08em] whitespace-nowrap uppercase"
               style={{ color: 'var(--tt-color-text-red)', background: 'color-mix(in oklab, var(--tt-color-text-red) 10%, transparent)' }}>{leftSaid(left)}</span>
           )}
         </span>
+        {days && <>
         <span data-goal-day className={GOAL_COLUMNS.day}>{dated ? dayShort(item.goalAt!, today) : 'Someday'}</span>
         <span data-goal-left {...loud(live && left !== null ? leftLoud(left) : undefined,
           `${GOAL_COLUMNS.left} text-[0.8125rem] tabular-nums whitespace-nowrap ${live ? 'text-(--mf-muted-strong)' : 'text-xs text-muted-foreground'}`)}>{leftWords}</span>
@@ -702,6 +710,7 @@ function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog,
             <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{percent(way)}</span>
           </>}
         </span>
+        </>}
         <span className={`${GOAL_COLUMNS.last} items-center justify-between gap-2`}>
           <span data-goal-last className={`min-w-0 truncate text-xs whitespace-nowrap ${item.lastLog ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'}`}>{lastSaid(item)}</span>
           {/* Its room kept while hidden, so nothing moves as the pointer comes onto the row. */}
@@ -2132,7 +2141,7 @@ function GoalWhen({ item, today, onLog }: { item: Item; today: string; onLog?: (
   const left = daysLeft(target, today)
   // By its last log's day, never by how many: a goal counted logs with no day kept read "last log NaN days ago".
   const logs = item.lastLog
-    ? <span data-goal-last-log>last log {ago(item.lastLog)}</span>
+    ? <span data-goal-last-log className="min-w-0 truncate">last log {ago(item.lastLog)}</span>
     : <span data-goal-last-log>No log yet{onLog && <> · <span role="button" tabIndex={0} data-goal-log-now {...HELD}
         onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
         onKeyDown={(event) => (event.stopPropagation(), (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), chime('open'), onLog(item.id)))}
