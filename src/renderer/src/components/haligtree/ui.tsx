@@ -615,12 +615,13 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
 }
 
 /**
- * A page's one main action in its top bar (“New goal”, “New event”, Review's “Make a card”, Reading's “Add”, Writing's
- * “New note”): one look on every page, Goals' outlined box (the owner, 18 Dec, 21:08: "why doesn't that CTA look like
- * 'new goal'"), the later of their two asks; the 14:22 one had filled Review's and Reading's alone.
+ * A page's one main action (“New goal”, “New event”, Books' “Add”, the Queue's “Start reading”, Review's “Study now”):
+ * filled, and the only filled button on its page, the same on every page (the owner, 21 Dec: "what is the CTA on this
+ * page and have you stayed consistent with other pages?"). `quiet` is the same box outlined, for a second “New …” on a
+ * page that has its main one already (Review's “Make a card”, an example's own “New goal”). A + leads it, or `icon`.
  */
-export function NewButton({ children, className, ...rest }: React.ComponentProps<typeof Button>): React.JSX.Element {
-  return <Button variant="outline" size="sm" className={cn('h-7 cursor-pointer px-3', className)} {...rest}><Plus className="size-3.5" />{children}</Button>
+export function NewButton({ children, className, quiet = false, icon = <Plus className="size-3.5" />, ...rest }: React.ComponentProps<typeof Button> & { quiet?: boolean; icon?: ReactNode }): React.JSX.Element {
+  return <Button variant={quiet ? 'outline' : 'default'} data-main-act={quiet ? undefined : ''} size="sm" className={cn('h-7 cursor-pointer px-3', !quiet && 'aria-pressed:bg-primary/80', className)} {...rest}>{icon}{children}</Button>
 }
 
 /** An offer's quiet way out for good (“Stop suggesting names”, “Stop showing these”), at the end of its own line: muted words, their underline darkening pointed at. Never a button beside what is offered. */

@@ -707,6 +707,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   // The right-click menu: the same on a row and on a card.
   // Right-clicked among several picked: the menu speaks for all of them. Made once, not once a row.
   const newQuestion = (): void => void startQuestion((type, id) => (type === 'question' ? pick(id) : onOpen?.(type, id)))
+  // A note made here is marked to remember from its first word, as one made in a group of Gems is.
+  const newGem = (): void => void noteGroupsApi.note(null).then((id) => id && (chime('promote'), pick(id)))
   // The list's own menu, on its empty space (a row's own menu answers on a row): a page or a folder made here, and the
   // list's order, the same orders as its "Sort".
   const sortItem: RowItem | false = sorts.length > 1 && { label: 'Sort', items: everySort(sorts).map((one) => ({ label: one.label, trail: view.sort === one.id ? <Check className="size-3.5" /> : undefined, run: () => (chime('tap'), setView({ ...view, sort: one.id })) })) }
@@ -835,10 +837,10 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (gems ? 'Gems' : 'Questions')}`} />}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the page's main action on the line, and its tools
         // (Sort, View as, Display) always behind the one ⋯, never moved onto the line or off it.
-        main={questionsOnly && !chosen.length ? (
-          <NewButton data-new-writing="question" className="@max-[36rem]/line:w-7 @max-[36rem]/line:px-0" onClick={newQuestion}>
+        main={!chosen.length ? (
+          <NewButton data-new-writing={questionsOnly ? 'question' : 'gem'} className="@max-[36rem]/line:w-7 @max-[36rem]/line:px-0" onClick={questionsOnly ? newQuestion : newGem}>
             {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}
-            <span className="@max-[36rem]/line:sr-only">New question</span>
+            <span className="@max-[36rem]/line:sr-only">{questionsOnly ? 'New question' : 'New gem'}</span>
           </NewButton>
         ) : undefined}
         tools={chosen.length ? undefined : (

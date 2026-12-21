@@ -100,7 +100,7 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
           {!!acts?.length && (
             <span data-example-acts className="flex flex-wrap gap-2">
               {acts.map((one) => (
-                <NewButton key={one.label} type="button" className="text-foreground" data-example-act={one.label} {...one.attrs} onClick={one.run}>{one.label}</NewButton>
+                <NewButton key={one.label} quiet type="button" className="text-foreground" data-example-act={one.label} {...one.attrs} onClick={one.run}>{one.label}</NewButton>
               ))}
             </span>
           )}

@@ -794,9 +794,9 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
         main={inboxPage && toSort.length > 0 && !chosen.length ? (
           // Imported notes still to sort wait here, in the Inbox, with the one pass through them (one-at-a-time.tsx `sorting`).
-          <Act variant="outline" icon={Inbox} label={`${num(toSort.length)} to sort`} tip="Go through every imported note not yet sorted: keep, tag or bin each" data-sort-all={toSort.length} onSelect={() => setSorting(toSort)}>
-            {`${num(toSort.length)} to sort`}
-          </Act>
+          <Tip label="Go through every imported note not yet sorted: keep, tag or bin each">
+            <NewButton icon={<Inbox className="size-3.5" />} data-sort-all={toSort.length} onClick={() => setSorting(toSort)}>{`${num(toSort.length)} to sort`}</NewButton>
+          </Tip>
         ) : newNote && !chosen.length ? (
           <NewButton data-new-writing="note" className="@max-[36rem]/line:w-7 @max-[36rem]/line:px-0" onClick={newNote}>
             {/* Words where the line has room; beside a note (a line under 36rem) the icon, its name in the tip and to a screen reader. */}

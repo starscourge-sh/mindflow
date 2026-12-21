@@ -20,7 +20,7 @@ import { Avatar } from './avatar'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import { Example } from './example'
 import { Display, useView } from './display'
-import { Count, Empty, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
+import { Count, Empty, NewButton, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
 import { useFullMenu } from './side-menu'
 import { MenuIsland, RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { IslandBox, useIslands } from './islands'
@@ -377,7 +377,7 @@ function Dot({ lone = false }: { lone?: boolean }): React.JSX.Element {
  * their name, and one plain line of what they did and when they lived. Every
  * part is changed where it is: click or drop on the photo, type in the line.
  */
-function PersonHead({ page, name, close = false }: { page: SourcePage | null; name: string; /** Under the page's path: less room over it. */ close?: boolean }): React.JSX.Element {
+function PersonHead({ page, name }: { page: SourcePage | null; name: string }): React.JSX.Element {
   const photo = useAvatar(name)
   const [over, setOver] = useState(false)
   const facts = (patch: Partial<SourceFacts>): void => void sources.facts('attribution', name, patch).then(() => chime('noted'))
@@ -896,7 +896,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
             <span aria-current="page" className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 font-medium text-foreground"><span className="truncate">{name}</span></span>
           </nav>
         )}
-        {field === 'attribution' ? <PersonHead page={page} name={name} close={!!onSources} /> : (
+        {field === 'attribution' ? <PersonHead page={page} name={name} /> : (
         // Its icon starts where its words start, at the top, as a person's photo does (PersonHead): centred, it stood
         // beside the middle of a long title's lines (the owner, 17 Dec: "they should start together from the top").
         <div className="flex items-start gap-3 px-5">
@@ -1182,7 +1182,7 @@ export function SourcesView({ onOpen }: { onOpen: (type: string, id: string) => 
           person, book, film or place your notes name; a work is one with its full details, looked up. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-7 cursor-pointer px-3" data-add-work aria-busy={looking || zotero || undefined}><span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <Plus className="size-3.5" />}</span>New<ChevronDown className="size-3.5 text-muted-foreground" /></Button>
+          <NewButton data-add-work aria-busy={looking || zotero || undefined} icon={<span className="-ml-1 grid size-5 place-items-center">{looking || zotero ? <Orb /> : <Plus className="size-3.5" />}</span>}>New<ChevronDown className="size-3.5 opacity-80" /></NewButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
           {([

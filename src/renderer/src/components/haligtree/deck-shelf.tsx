@@ -168,7 +168,7 @@ export function DeckShelf({ place, onPlace, onOpen, onStudy, onPaste, onPicture,
       {/* A real button, outlined as Review's toolbar buttons are. Narrow, in icons before they would ever be cut: a + for New deck, the switch as two icons; each named on hover. */}
       {compact
         ? <Tip label="New deck"><Button variant="outline" size="sm" aria-label="New deck" className="size-7 cursor-pointer p-0" data-deck-new onClick={() => (chime('open'), newDeck())}><Plus className="size-4" /></Button></Tip>
-        : <NewButton data-deck-new onClick={() => (chime('open'), newDeck())}>New deck</NewButton>}
+        : <NewButton quiet data-deck-new onClick={() => (chime('open'), newDeck())}>New deck</NewButton>}
     </TabControls>
   )
   // No cards of your own yet (the example deck is not yours): the ways in, each with a tiny example, and the example deck to learn by doing.

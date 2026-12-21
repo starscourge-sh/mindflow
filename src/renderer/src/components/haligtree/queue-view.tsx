@@ -20,7 +20,7 @@ import { pickLines } from '@/lib/one-or-many'
 import { openApart } from '@/lib/apart'
 import { isReadable, openArticle } from '@/components/pdf/pdf-reader'
 import { SortableList, SortableRow } from './sortable'
-import { Empty, FoldItem, MenuRows, Page, Rolling, Tags, Tip, toast, typing, useListKeys } from './ui'
+import { Empty, FoldItem, MenuRows, NewButton, Page, Rolling, Tags, Tip, toast, typing, useListKeys } from './ui'
 import { IslandBox, useFold } from './islands'
 import { taskName } from '@/lib/tasks'
 import { PICKED } from './row-shape'
@@ -286,7 +286,7 @@ export function QueueView(): React.JSX.Element {
         </span>
       ) : queue.length > 0 && (
         <span className="flex items-center gap-1">
-          <Button size="sm" onClick={() => readQueue(0)}><BookOpen className="size-3.5" /> Start reading</Button>
+          <NewButton icon={<BookOpen className="size-3.5" />} onClick={() => readQueue(0)}>Start reading</NewButton>
           <MenuRows><FoldItem icon={BookOpen} label="Start reading" onSelect={() => readQueue(0)} /></MenuRows>
           <MenuRows group="clear"><FoldItem icon={Trash2} label={clearNextSaid} onSelect={clearNext} /></MenuRows>
         </span>

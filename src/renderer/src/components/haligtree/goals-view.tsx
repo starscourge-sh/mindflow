@@ -1133,7 +1133,9 @@ export function Answers({ item, small = false, onPick }: { item: { id: string; g
     // Each answer whole on its line: in a narrow card they wrap as chips, never inside one.
     <span className="flex max-w-full shrink-0 flex-wrap items-center gap-1 whitespace-nowrap">
       <button type="button" onClick={(event) => (event.stopPropagation(), pick('made it'))}
-        className={`flex items-center gap-1.5 rounded-full bg-primary font-medium text-primary-foreground transition-transform duration-150 motion-safe:hover:scale-[1.03] active:scale-[0.97] ${size}`}>
+        // On a goal's own page it is the page's one filled button; small, on a card or a row, the page's main button is
+        // elsewhere, so it is the quiet box.
+        className={`flex items-center gap-1.5 rounded-full border font-medium transition-transform duration-150 motion-safe:hover:scale-[1.03] active:scale-[0.97] ${small ? 'border-foreground/15 text-foreground hover:bg-foreground/[0.07]' : 'border-transparent bg-primary text-primary-foreground'} ${size}`}>
         <Check className="size-3.5" /> Made it
       </button>
       {(['missed', 'let go'] as const).map((how) => (

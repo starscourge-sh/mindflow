@@ -247,6 +247,16 @@ try {
   // Where each page with a bar starts under it: one gap, from the shared page (the owner, 21 Dec: "make sure that pages are
   // consistent with where the content starts"). A box starts on it; a line of words stands in its own line box, a little lower.
   const tops = []
+  // The page's filled buttons, by their words (the owner, 21 Dec: "what is the CTA on this page and have you stayed
+  // consistent with other pages?"): one on every page where something is made or started, never two.
+  const filledNow = () => h.evaluate(() => {
+    const dye = document.body.appendChild(document.createElement('i'))
+    dye.style.background = 'var(--primary)'
+    const fill = getComputedStyle(dye).backgroundColor
+    dye.remove()
+    return [...document.querySelectorAll('[data-page] button')].filter((one) => one.checkVisibility() && getComputedStyle(one).backgroundColor === fill && one.getBoundingClientRect().width > 20).map((one) => one.textContent.trim())
+  })
+  const mains = {}
   for (const tall of [800, 600]) {
     await c.size(820, tall)
     const cut = []
@@ -266,6 +276,7 @@ try {
       if (tall === 600) feet.push(`${name}: ${await footNow()}`)
       const top = tall === 600 && (await topGap(h))
       if (top) tops.push({ name, ...top })
+      if (tall === 600) mains[name] = await filledNow()
       if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-rest-${id}.png` })
       await h.evaluate(() => { for (const one of document.querySelectorAll('[data-page-scroll], [data-new-room=""], main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
       await h.mouse.move(400, tall - 120); await h.mouse.wheel(0, 2000); await h.waitForTimeout(500)
@@ -283,6 +294,9 @@ try {
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, the last line ends above "New"`, endOn.length === 0, endOn.join(' | '))
     check(`at 820 by ${tall}, on ${which}, scrolled to the end, no line of the page is left under the foot's blur`, endBlurred.length === 0, endBlurred.join(' | '))
   }
+  const lead = { Writing: 'New note', Gems: 'New gem', Questions: 'New question', Projects: 'New project', Sources: 'New', Goals: 'New goal', Media: 'Add' }
+  const wrong = Object.entries(mains).filter(([name, acts]) => acts.length > 1 || (lead[name] && acts[0] !== lead[name]))
+  check('on every page the main button is the one filled button, and Gems, Goals, Questions and the rest have it', !wrong.length, wrong.map(([name, acts]) => `${name}: ${acts.join(', ') || 'none'}`).join(' | '))
   const off = tops.filter((one) => one.gap < 16 || one.gap > 25)
   check(`on every page with a bar (${tops.length}), the page starts the same way down under it`, tops.length > 15 && !off.length, off.map((one) => `${one.name}: ${one.gap}px to ${one.what}`).join(' | '))
   const kinds = new Set(feet.map((one) => one.replace(/^[^:]*: /, '')))

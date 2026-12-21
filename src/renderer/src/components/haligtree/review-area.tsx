@@ -11,7 +11,7 @@ import { CardBrowser, cardFront } from './card-browser'
 import { DeckShelf, NO_PLACE, placeOf, placeWords, type DeckPlace } from './deck-shelf'
 import { StrugglingShelf } from './study'
 import { PictureCards } from './picture-cards'
-import { FoldItem, MenuRows, Page } from './ui'
+import { FoldItem, MenuRows, NewButton, Page } from './ui'
 import { deckTitle } from './decks'
 import { plural } from '../../../../main/dates'
 
@@ -127,8 +127,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
   const studyNow = anyCard && (
     <>
     <MenuRows><FoldItem icon={GraduationCap} label="Study now" on={tab === 'today'} onSelect={() => go('today')} /></MenuRows>
-    <button type="button" data-review-tab="today" data-study-now aria-pressed={tab === 'today'} onClick={() => go('today')}
-      className={`h-8 cursor-pointer rounded-md border px-3 text-control font-medium transition-colors ${tab === 'today' ? 'border-foreground/15 bg-background text-foreground shadow-sm' : 'border-transparent bg-primary text-primary-foreground hover:bg-primary/90'}`}>Study now</button>
+    <NewButton quiet={tab === 'today'} icon={<GraduationCap className="size-3.5" />} data-review-tab="today" data-study-now aria-pressed={tab === 'today'} onClick={() => go('today')}>Study now</NewButton>
     </>
   )
   // Just these cards in All cards, as a step of its own: Back returns to where "Show" was pressed.
@@ -154,7 +153,7 @@ export function ReviewArea({ focus, onOpen, onFocus }: { focus?: string; onOpen:
         <ToolbarSlot.Provider value={slot}><ToolbarCompact.Provider value={compact}>
           <div data-review-page={tab} className="page-sheet mx-auto w-full">
             {/* The toolbar, the same on every tab and whatever is open: forms open under it. */}
-            <div className="list-edge"><ReviewToolbar open={formOpen} onSlot={setSlot} onCompact={setCompact} onMake={() => openForm(true)} onMany={() => openForm(false)} onPicture={() => picture ? (chime('fold'), setPicture(null)) : (chime('open'), setAim(null), setPicture({ deck: null }))} /></div>
+            <div className="list-edge"><ReviewToolbar studying={!!anyCard} open={formOpen} onSlot={setSlot} onCompact={setCompact} onMake={() => openForm(true)} onMany={() => openForm(false)} onPicture={() => picture ? (chime('fold'), setPicture(null)) : (chime('open'), setAim(null), setPicture({ deck: null }))} /></div>
             {picture && <div className="list-edge pt-4"><PictureCards deck={picture.deck} onClose={() => (chime('fold'), setPicture(null))} onShow={show} /></div>}
             {/* One form at a time: "From a picture" opening shuts Make a card and Add many, even one opened from inside the list. */}
             {tab === 'cards' && <CardBrowser open={card} onOpenCard={setCard} key={(aim ? `${aim.deck}:${aim.one}` : only ? `only:${only.length}` : '') + (picture ? ':picture' : '')} onOpen={onOpen} aim={aim} only={only} newest={only ? null : newest} onAll={() => (chime('undo'), setOnly(null), setNewest(null))} onShow={show} onAimDone={() => setAim(null)} />}

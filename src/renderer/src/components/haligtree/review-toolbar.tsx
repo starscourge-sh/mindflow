@@ -27,7 +27,9 @@ type Way = { id: 'make' | 'many' | 'picture' | 'import'; label: ReactNode; words
  * same row, never hidden. When the row is too narrow for all four, the
  * last ones fold, in order, into a "More" menu at the end of the row.
  */
-export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompact }: {
+export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompact, studying }: {
+  /** “Study now” is on the bar, the page's main act: with no cards yet it is not, and making one is. */
+  studying: boolean
   onMake: () => void; onMany: () => void; onPicture: () => void
   /** The form that is out under it, if any. */ open: 'make' | 'many' | 'picture' | null
   onSlot: (slot: HTMLElement | null) => void
@@ -86,10 +88,10 @@ export function ReviewToolbar({ onMake, onMany, onPicture, open, onSlot, onCompa
   return (
     <div ref={row} data-review-toolbar data-deck-top className="flex min-h-9 flex-nowrap items-center gap-2">
       {ways.map((way, at) => (
-        // "Make a card" is the page's main action: the one “New …” box every page has, as “New goal” and “New event”
-        // (ui.tsx NewButton, the owner, 18 Dec: "why doesn't that CTA look like 'new goal'"), at this row's height.
+        // "Make a card" makes something new, with every page's + (ui.tsx NewButton), at this row's height: the page's
+        // main button until there are cards to study, then its quiet box beside the bar's “Study now”.
         way.id === 'make'
-          ? <NewButton key={way.id} data-way={way.id} {...way.mark} aria-pressed={open === way.id} className={`${button} ${at >= fits ? 'hidden' : ''}`} onClick={way.run}>{way.label}</NewButton>
+          ? <NewButton quiet={studying} key={way.id} data-way={way.id} {...way.mark} aria-pressed={open === way.id} className={`${button} ${at >= fits ? 'hidden' : ''}`} onClick={way.run}>{way.label}</NewButton>
           : <Button key={way.id} variant="outline" size="sm" data-way={way.id} {...way.mark} aria-pressed={way.id !== 'import' ? open === way.id : undefined}
             className={`${button} ${at >= fits ? 'hidden' : ''}`} onClick={way.run}>{way.label}</Button>
       ))}

@@ -444,9 +444,8 @@ try {
       before.journal + before.events + before.practices > 0 && journal === 0 && words === '' && events === 0 && routines === 0 && offered === 0 && named.length === 0 && kept.journal === before.journal && kept.events >= before.events,
       JSON.stringify({ before: { journal: before.journal, events: before.events, practices: before.practices }, after: { journal, words: words.slice(0, 60), events, routines, offered, named: named.slice(0, 4), kept } }))
   }
-  // A page's main action is the one “New …” box every page has, Goals' “New goal” (the owner, 18 Dec, 21:08: "why doesn't
-  // that CTA look like 'new goal'"): Review's “Make a card”, Reading's “Add”, Writing's “New note” and Calendar's “New
-  // event” wear it alike. Review's and Reading's were filled once, while Calendar's had gone outlined.
+  // A page's main button is one filled box on every page (the owner, 18 Dec: "why doesn't that CTA look like 'new goal'";
+  // 21 Dec: "what is the CTA on this page and have you stayed consistent with other pages?").
   {
     const look = async (page, sel) => {
       await c.go(page); await wait(900)
@@ -458,9 +457,9 @@ try {
       }, sel)
     }
     const want = await look('goals', '[data-new-goal]')
-    const got = { calendar: await look('calendar', '[data-cal-new-event]'), review: await look('review', '[data-way="make"]'), reading: await look('reading', '[data-reading-add]'), writing: await look('articles', '[data-new-writing="note"]') }
+    const got = { calendar: await look('calendar', '[data-cal-new-event]'), review: await look('review', '[data-main-act]'), reading: await look('reading', '[data-reading-add]'), writing: await look('articles', '[data-new-writing="note"]'), gems: await look('nuggets', '[data-new-writing="gem"]'), questions: await look('questions', '[data-new-writing="question"]') }
     const off = Object.entries(got).filter(([, one]) => JSON.stringify(one) !== JSON.stringify(want)).map(([page]) => page)
-    await check('Review’s “Make a card”, Reading’s “Add”, Writing’s “New note” and Calendar’s “New event” all look like Goals’ “New goal”',
+    await check('the one main button of Review, Books, Writing, Gems, Questions and the Calendar looks like Goals’ “New goal”',
       !!want && off.length === 0, JSON.stringify({ want, off, ...Object.fromEntries(off.map((page) => [page, got[page]])) }))
   }
   // Someone who turns Scenery off has every page start at the same height still: with no painting over it, Goals' example

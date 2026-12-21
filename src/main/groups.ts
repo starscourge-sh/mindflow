@@ -363,8 +363,14 @@ export function registerGroups(): void {
   })
 
   // A new note at the end of the group, of the list's own kind: in one of Writing's folders or Writing's list, a note
-  // kept there; in Gems', a note marked to remember; in Questions', a question; in a goal group, a goal.
-  handle('groups:note', (id: string) => {
+  // kept there; in Gems', a note marked to remember; in Questions', a question; in a goal group, a goal. In no group
+  // (null, Gems' own “New gem”), a note marked to remember.
+  handle('groups:note', (id: string | null) => {
+    if (id === null) {
+      const { id: fresh } = rememberedNote({ body: null })
+      changed()
+      return fresh
+    }
     const group = db.prepare('select list from note_groups where id = ?').get(id) as { list: string } | undefined
     if (!group) return null
     const list = listName(group.list)
