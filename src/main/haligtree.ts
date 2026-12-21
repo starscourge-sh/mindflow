@@ -733,8 +733,8 @@ const DEFAULTS = {
   // Gems, Sources and Files went into Library once, out of whatever run they had been dragged to before it existed.
   libraryOnce: false,
   sidebarByUseOnce: false,
-  // Writing's and Gems' groups as folders under their rows in the sidebar.
-  sidebarFolders: { article: true, nugget: true } as Record<'article' | 'nugget', boolean>,
+  // Writing's folders under its row in the sidebar (Writing's old name, `article`).
+  sidebarFolders: { article: true } as Record<'article', boolean>,
   // Writing's and Gems' folders, and the tags, unfolded while their page is open and folded away once you leave it.
   boxTabsOrder: [] as string[],
   pinOrder: [] as string[],

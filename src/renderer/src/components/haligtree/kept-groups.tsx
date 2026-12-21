@@ -22,12 +22,12 @@ import { pickFiles } from '@/lib/pick-files'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { IconPicker } from '@/components/emoji/icon-picker'
-import { offerTag } from './side-folders'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { chime, click } from '@/lib/sound'
 import { pastEdge } from '@/lib/drag-edge'
 import { moveToBin } from '@/lib/to-bin'
 import { archive } from '@/lib/notes'
+import { haligtree } from '@/lib/haligtree'
 import { byKeys, still } from '@/lib/motion'
 import { GROUP_COLORS, groups, tintOf } from '@/lib/groups'
 import { KEY, groupOf, groupsAround, isGroup, type How, type Layout } from '@/lib/group-layout'
@@ -128,9 +128,6 @@ export type Folds = {
   list?: string
   /** "Sort these": a pass through a group's notes not yet sorted. */
   onSort?: (ids: string[]) => void
-  /** "Sort these" in the group's menu only, never its pill by the name: in the sidebar's narrow list the pill, made for
-   * the page's width, lay over the group's name in the page's colours on the sidebar's dark ground (19 Dec frames). */
-  sortInMenu?: boolean
   /** Kept as they are: these notes sorted, or back to not yet sorted (for Undo). */
   onSorted?: (ids: string[], sorted: boolean) => void
   /**
@@ -159,7 +156,7 @@ const collide: CollisionDetection = (args) => {
  * every list does; `index` counts rows on show, which is what the keyboard's
  * cursor counts.
  */
-export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo, onFold, onNewNote, onOpenFolder, renaming, suggested, onRenaming, born, noun, days, onSort, sortInMenu, onSorted, parts, places, own: ownSort, hint, face, after, arrived, cursor, estimate, className }: Folds & {
+export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo, onFold, onNewNote, onOpenFolder, renaming, suggested, onRenaming, born, noun, days, onSort, onSorted, parts, places, own: ownSort, hint, face, after, arrived, cursor, estimate, className }: Folds & {
   face: (entry: Entry, index: number) => React.JSX.Element
   after?: (entry: Entry) => ReactNode
   arrived: (id: string) => boolean
@@ -537,7 +534,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
   // A group's block, and inside it each subgroup's, drawn the same way one level in.
   const block = (group: GroupView, entries: Entry[], parts: Part[] | undefined, start: number, inner = false): React.JSX.Element => (
     <GroupBlock key={group.id} group={group} entries={entries} parts={parts} start={start} cursor={cursor} estimate={estimate} row={row} inner={inner} carried={carried === KEY + group.id} renaming={renaming === group.id} suggested={suggested?.id === group.id ? suggested.name : null}
-      born={born === group.id} onRenaming={(on) => onRenaming(on ? group.id : null)} onFold={(open) => onFold(group, open)} onNewNote={onNewNote} onOpenFolder={onOpenFolder} onSort={onSort} sortInMenu={sortInMenu} onSorted={onSorted} noun={noun}
+      born={born === group.id} onRenaming={(on) => onRenaming(on ? group.id : null)} onFold={(open) => onFold(group, open)} onNewNote={onNewNote} onOpenFolder={onOpenFolder} onSort={onSort} onSorted={onSorted} noun={noun}
       sub={(child, at) => block(child.group, child.entries, child.parts, at, true)} />
   )
   return (
@@ -744,31 +741,42 @@ export function GroupIcon({ icon, color, className = 'size-4' }: { icon: string 
   return <Layers className={cn(className, 'shrink-0', !tint && 'text-muted-foreground')} style={{ color: tint }} />
 }
 
+/**
+ * A group named as a tag is (case aside, "Money" and #money), once: an offer
+ * to move that tag's notes of this list in, never done unasked.
+ */
+async function offerTag(id: string, name: string): Promise<void> {
+  const list = (await groups.list('writing')).some((one) => one.id === id) ? 'writing' : 'nugget'
+  const tag = (await haligtree.tags()).find((one) => one.tag.toLowerCase() === name.trim().toLowerCase())?.tag
+  if (!tag) return
+  const seen = `folder-tag-offer:${id}:${tag.toLowerCase()}`
+  try {
+    if (localStorage.getItem(seen)) return
+    localStorage.setItem(seen, '1')
+  } catch {
+    // Offered again next time, at worst.
+  }
+  const kept = list === 'nugget' ? await haligtree.gems() : (await window.api.captures.list()).filter((one) => one.status === 'filed')
+  const here = new Set(kept.filter((one) => !one.archivedAt).map((one) => one.id))
+  const ids = (await haligtree.tag(tag)).filter((one) => here.has(one.id)).map((one) => one.id)
+  if (!ids.length) return
+  const n = ids.length === 1 ? 'the 1 note' : `the ${num(ids.length)} notes`
+  toast(`Move ${n} tagged #${tag} in?`, undefined, 'info', {
+    label: 'Move in', key: 'M',
+    run: () => void groups.place(ids.map((one) => ({ id: one, group: id })), list).then((was) => (chime('gather'), toast(`Moved ${n} tagged #${tag} in`, () => void groups.place(was, list))))
+  })
+}
+
 /** Set a group's look: it shows in place, and ⌘Z takes it back. */
 export const change = (group: GroupView, patch: Parameters<typeof groups.set>[1]): void => {
   const was = { name: group.name, icon: group.icon, color: group.color }
   void groups.set(group.id, patch).then(() => {
     quietly(() => void groups.set(group.id, was))
-    // Named as a tag is: an offer to move that tag's notes in (side-folders.tsx).
-    if (patch.name) void offerTag(null, group.id, patch.name)
+    if (patch.name) void offerTag(group.id, patch.name)
   })
 }
 
-/**
- * A group made a folder (its notes then live only in it, and it opens as a place) or a folder made a group (its notes
- * back in the list, in a panel): said, with Undo. Refused, with the reason, where that kind cannot stand.
- */
-export const convert = (group: { id: string; name: string; folder: number | boolean }): void => {
-  const folder = !group.folder
-  void groups.set(group.id, { folder }).then((ok) => {
-    if (!ok) return refuse(folder ? 'A folder cannot stand inside a group' : 'It holds a folder: a group cannot')
-    chime('tap')
-    toast(folder ? `${group.name} is a folder now: its notes live only in it` : `${group.name} is a group now: its notes are in the list again`,
-      () => void groups.set(group.id, { folder: !folder }))
-  })
-}
-
-export function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carried, renaming, suggested, born, onRenaming, onFold, onNewNote, onOpenFolder, onSort, sortInMenu = false, onSorted, sub, noun = 'note', inner = false }: {
+export function GroupBlock({ group, entries, parts, start, cursor, estimate, row, carried, renaming, suggested, born, onRenaming, onFold, onNewNote, onOpenFolder, onSort, onSorted, sub, noun = 'note', inner = false }: {
   onOpenFolder?: (id: string) => void
   /** What this list holds, for its count: "17 pages", "17 gems", "17 questions". */
   noun?: string
@@ -793,11 +801,10 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
   onFold: (open: boolean) => void
   onNewNote: (id: string) => void
   onSort?: (ids: string[]) => void
-  sortInMenu?: boolean
   onSorted?: (ids: string[], sorted: boolean) => void
 }): React.JSX.Element {
-  // The pill by the name, and the room kept for it, only where there is room for it (`sortInMenu` in the sidebar).
-  const sortPill = !!group.unsorted?.length && !!onSort && !sortInMenu
+  // The pill by the name, and the room kept for it.
+  const sortPill = !!group.unsorted?.length && !!onSort
   const [menu, setMenu] = useState(false)
   const [picking, setPicking] = useState(false)
   const [pointing, setPointing] = useState(false)

@@ -897,22 +897,15 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.sidebarPeek !== false} onCheckedChange={(sidebarPeek) => set({ sidebarPeek })} />
           </Setting>
           {(() => {
-            // One switch for both lists: Writing's and Gems' trees were two rows for the same choice. Each page keeps its own
-            // folders (the owner, 17 Dec: "shouldnt we keep gems and writing seperate"), hung under its own row.
-            const on = settings.sidebarFolders?.article !== false || settings.sidebarFolders?.nugget !== false
+            const on = settings.sidebarFolders?.article !== false
             return (
-              <Setting title="Folders in the sidebar" note="Writing's folders under Writing's row and Gems' folders under Gems', with their groups, each with its count; a click opens one." keywords="folders groups tree sidebar nest notion apple notes writing gems">
+              <Setting title="Folders in the sidebar" note="Writing's folders under Writing's row, each with its count; a click opens one." keywords="folders tree sidebar nest notion apple notes writing">
                 {/* Its sample: the row, and a folder under it that comes and goes with the switch. */}
                 <span data-folders-sample className="inline-flex flex-col rounded-md border border-border bg-background px-2.5 py-1 text-control text-foreground">
-                  {/* Each row with its own folders: Writing's under Writing, Gems' under Gems. */}
-                  {([['Writing', '📁 Money'], ['Gems', '📖 Lines from books']] as const).map(([row, folder]) => (
-                    <span key={row} className="flex flex-col">
-                      <span>{row}</span>
-                      <span className={`ml-1 overflow-hidden border-l border-foreground/20 pl-2 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>{folder}</span>
-                    </span>
-                  ))}
+                  <span>Writing</span>
+                  <span className={`ml-1 overflow-hidden border-l border-foreground/20 pl-2 transition-[opacity,max-height] duration-200 ${on ? 'max-h-6 text-(--mf-muted-strong)' : 'max-h-0 opacity-0'}`}>📁 Money</span>
                 </span>
-                <Switch checked={on} onCheckedChange={(shown) => set({ sidebarFolders: { article: shown, nugget: shown } })} aria-label="Folders in the sidebar" />
+                <Switch checked={on} onCheckedChange={(article) => set({ sidebarFolders: { article } })} aria-label="Folders in the sidebar" />
               </Setting>
             )
           })()}

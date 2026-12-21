@@ -325,16 +325,16 @@ try {
     const made = await h.locator('[data-page="nuggets"] [data-example]').count()
     const says = (await h.locator('[data-page="nuggets"] [data-example-line]').first().textContent({ timeout: 3000 }).catch(() => '')) ?? ''
     await check('Gems shows its ghost example, saying the gems are in the Archive', made === 1 && /^Example/.test(says) && /in the Archive/.test(says), `examples drawn ${made}, says "${says}"`)
-    // In the owner's sidebar (Notes first, Writing as its list), the sidebar beside Gems says it once, quietly: never the
-    // page's painting and words a second time (the owner, 18 Dec: "what even is this").
+    // In the owner's sidebar (Notes first, Writing as its list), the sidebar beside Gems is Writing's, as beside every
+    // page (the owner, 21 Dec), so it says nothing of the gems and never draws the page's painting a second time.
     await v('settings:set', { sidebarLook: 'notes', sidebarWritingView: 'list' }); await wait(900)
     await c.go('nuggets'); await wait(900)
     const side = await h.evaluate(() => ({
-      line: [...document.querySelectorAll('[data-side-tab-tree] [data-side-empty]')].map((one) => one.textContent).join(' | '),
+      tree: document.querySelector('[data-side-tab-tree]')?.getAttribute('data-side-tab-tree'),
       cards: document.querySelectorAll('[data-side-tab-tree] [data-empty]').length
     }))
     await shot('gems-sidebar')
-    await check('Gems’ sidebar shows one quiet line, not a second card of the page’s words', side.line === 'All in the Archive' && side.cards === 0, JSON.stringify(side))
+    await check('beside Gems the sidebar is Writing’s, with no second card of the page’s words', side.tree === 'articles' && side.cards === 0, JSON.stringify(side))
   }
 
   // ---- Every empty page is the one empty page (the owner, 18 Dec, four empty pages side by side after Start fresh:

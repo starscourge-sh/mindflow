@@ -44,10 +44,10 @@ export type FolderPlace = string | null
  * A new folder (in `parent`, or at Writing's top), named in place where it appears, as Finder names one: on Writing's
  * page when the page shows that level (FolderRows takes it), else in Writing's tree in the sidebar (WritingFolders).
  */
-export const newFolderHere = (parent: string | null = null, side: Side = 'writing'): void => void folders.make('New folder', parent).then((id) => {
+export const newFolderHere = (parent: string | null = null): void => void folders.make('New folder', parent).then((id) => {
   chime('promote')
   quietly(() => void folders.remove(id))
-  const detail = { id, parent, side }
+  const detail = { id, parent }
   if (window.dispatchEvent(new CustomEvent('haligtree:folder-made', { cancelable: true, detail }))) window.dispatchEvent(new CustomEvent('haligtree:folder-name-side', { detail }))
 })
 
@@ -157,11 +157,7 @@ export function useFolderMoves(of?: { /** Another tree moved the same way: proje
  * each with the folders inside it under it on a trunk, then (unfolded) what it holds. A row takes anything dropped on
  * it (split-drop.tsx `keepDrop`); carried, a folder reorders, goes inside another, or out onto Writing (useFolderMoves).
  */
-export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHere, here, counted, onOpen, onOpenItem, lit: litItem, onUnfold, noteIn, noteLit, noteKey }: { /** Writing's fold in the sidebar: always mounted, so a new folder can be named in it, drawn only while open. */ open: boolean
-  /** Whose folders: Writing's, or Gems' under Gems' row (the same tree, each page its own folders). */
-  side?: Side
-  /** ⌃⌘N makes a folder here: on for the page you are on, so only one tree answers it. */
-  keys?: boolean
+export function WritingFolders({ open: unfoldedHere, here, counted, onOpen, onOpenItem, lit: litItem, onUnfold, noteIn, noteLit, noteKey }: { /** Writing's fold in the sidebar: always mounted, so a new folder can be named in it, drawn only while open. */ open: boolean
   here: FolderPlace | undefined; counted: boolean; onOpen: (place: FolderPlace) => void
   /** A page, note or gem in a folder unfolded here: opened in that folder (`folder`), so ↓↑ step through what it
    *  holds, as a press on its row in the folder's own list does. */
@@ -173,7 +169,7 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
   /** The folder the note in front lives in, whether that note is the one lit, and which note it is. A note in a folder
    *  folded away lights the folder's row: it never hangs alone under it, which read as the folder holding one note. */
   noteIn?: string; noteLit?: boolean; noteKey?: string }): React.JSX.Element | null {
-  const all = useFolders(side)
+  const all = useFolders()
   // Folded by hand, it stays folded until focus next comes to something in a folder: then it opens on it.
   useEffect(() => void (noteKey && noteIn && onUnfold()), [noteKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const [naming, setNaming] = useState<string | null>(null)
@@ -185,8 +181,6 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
   // them, as a file tree reveals the file (the owner, 7 Dec: the sidebar showed agentic-work with one note of its seven).
   const allRef = useRef(all)
   allRef.current = all
-  const keysRef = useRef(keys)
-  keysRef.current = keys
   useEffect(() => {
     if (!noteKey || !noteIn) return
     const way = pathOf(allRef.current.filter((one) => !one.archived), noteIn).map((one) => one.id)
@@ -202,8 +196,7 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
   useEffect(() => {
     // A new folder Writing's page does not show (newFolderHere): named here, Writing's fold (and the folder it goes in) opened on it first.
     const make = (event: Event): void => {
-      const { id, parent, side: made } = (event as CustomEvent<{ id: string; parent: string | null; side: Side }>).detail
-      if (made !== side) return
+      const { id, parent } = (event as CustomEvent<{ id: string; parent: string | null }>).detail
       onUnfold()
       if (parent && !unfoldedRef.current.has(parent)) setUnfolded(new Set([...unfoldedRef.current, parent]))
       setNaming(id)
@@ -211,9 +204,9 @@ export function WritingFolders({ side = 'writing', keys = true, open: unfoldedHe
     // ⌃⌘N anywhere a list has not taken it for its picked rows (items-view.tsx): a new, empty folder.
     const key = (event: KeyboardEvent): void => {
       // One folder for one press, however many trees of this page are mounted (a row and the top tab's panel).
-      if (!keysRef.current || event.defaultPrevented || !(event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey && event.code === 'KeyN') || typing()) return
+      if (event.defaultPrevented || !(event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey && event.code === 'KeyN') || typing()) return
       event.preventDefault()
-      newFolderHere(null, side)
+      newFolderHere(null)
     }
     window.addEventListener('haligtree:folder-name-side', make)
     window.addEventListener('keydown', key)
@@ -357,7 +350,7 @@ export function folderMenu(these: Folder[], all: Folder[], onOpen: () => void, o
       alone && onAdd && { label: 'New note inside', run: () => onAdd() },
       // Beside it, a note already a board (lib/boards.ts), made and opened in the folder the same way.
       alone && onAdd && { label: 'New board inside', run: () => onAdd(true) },
-      alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id, folder.side) },
+      alone && level < FOLDER_DEPTH && { label: 'New folder inside', run: () => newFolderHere(folder.id) },
       // With all it holds, out of sight everywhere but the Archive page, where it is brought back (lib/archive.ts).
       alone ? { label: 'Archive folder', hint: 'With all it holds, only in Archive', run: () => void archiveFolders([folder.id], folder.name) }
         : { label: `Archive ${n} folders`, hint: 'With all they hold, only in Archive', run: () => (after?.(), void archiveFolders(these.map((one) => one.id), '')) }
@@ -594,9 +587,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
  * size; unfolded, what each holds hangs under it on a trunk, as in the sidebar. Carried by the app's one drag, as in
  * the sidebar (useFolderMoves). Never a card of their own (the user, 20 Nov: "Renaissance ... 3" in one wide island).
  */
-export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, listOf, lit, noteIn }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void
-  /** Whose folders: Writing's page's, or the Gems page's (a folder inside another shares its side). */
-  side?: Side
+export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }: { parent: string | null; onPlace: (id: string) => void; onOpenItem: (type: string, id: string, folder?: string) => void
   /** The list these rows head (a folder's id, or Writing's top, 'unfiled'): a page opened from under an unfolded folder
    *  opens beside this list, which stays as it is (the owner, 26 Nov: "less jarring if it opens in place"). Left out in
    *  the sidebar, where no list stands beside: each note opens in its own folder. */
@@ -605,7 +596,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
   lit?: string
   /** The folder the open note lives in (the sidebar): unfolded, and those holding it, as the note comes to the front. */
   noteIn?: string }): React.JSX.Element | null {
-  const all = useFolders(side)
+  const all = useFolders()
   const live = all.filter((one) => !one.archived)
   const [naming, setNaming] = useState<string | null>(null)
   const unfolded = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
@@ -629,7 +620,7 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
   const under = (id: string | null, round: Pick<RoundRows, 'query' | 'things'>): Folder[] => live.filter((one) => (one.parent ?? null) === id && (!round.query || hits(one, round as RoundRows)))
   // The rows hanging open now, top to bottom, as they are drawn: folders first, then what each holds.
   const walk = (round: Pick<RoundRows, 'query' | 'things'>, id = parent): Kept[] => under(id, round).flatMap((one) => (isOpen(one, round) ? [...walk(round, one.id), ...round.things(one.id)] : []))
-  const own = useOwnRows(!about, (things) => walk({ query: '', things }), side === 'writing')
+  const own = useOwnRows(!about, (things) => walk({ query: '', things }), true)
   const round = about ?? own
   // In the list's own groups (⌘G), each where the first of its pages stands; searched, plain rows as the list's are.
   const inGroups = (ids: string[]): Grouped[] => (round.query ? ids : round.grouped?.(ids) ?? ids)
@@ -643,14 +634,14 @@ export function FolderRows({ side = 'writing', parent, onPlace, onOpenItem, list
   // A folder made at this level ("New folder" over the page, ⌃⌘N at the top) is named here, where it appears, not in the sidebar.
   useEffect(() => {
     const made = (event: Event): void => {
-      const detail = (event as CustomEvent<{ id: string; parent: string | null; side: Side }>).detail
-      if (detail.parent !== parent || detail.side !== side) return
+      const detail = (event as CustomEvent<{ id: string; parent: string | null }>).detail
+      if (detail.parent !== parent) return
       event.preventDefault()
       setNaming(detail.id)
     }
     window.addEventListener('haligtree:folder-made', made)
     return () => window.removeEventListener('haligtree:folder-made', made)
-  }, [parent, side])
+  }, [parent])
   const fold = (id: string): void => {
     const next = new Set(PAGE_FOLDS.open)
     if (next.has(id)) next.delete(id)
@@ -772,8 +763,8 @@ const PAGE_FOLDS = (() => {
  * The rows hanging open under Writing's top-level folders (FolderRows), folders first then what each holds, as they are
  * drawn: for a list holding those rows and its own loose ones as one (side-writing.tsx `WritingList`).
  */
-export function useOpenWalk(side: Side): (things: (folder: string) => Kept[]) => Kept[] {
-  const live = useFolders(side).filter((one) => !one.archived)
+export function useOpenWalk(): (things: (folder: string) => Kept[]) => Kept[] {
+  const live = useFolders().filter((one) => !one.archived)
   const open = useSyncExternalStore(PAGE_FOLDS.hear, () => PAGE_FOLDS.open)
   const walk = (things: (folder: string) => Kept[], id: string | null = null): Kept[] =>
     live.filter((one) => (one.parent ?? null) === id).flatMap((one) => (open.has(one.id) ? [...walk(things, one.id), ...things(one.id)] : []))

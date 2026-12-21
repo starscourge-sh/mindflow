@@ -1756,11 +1756,25 @@ try {
       const inside = await block.first().evaluate((one) => [...one.parentElement.querySelectorAll('[data-row][data-id]')].map((row) => row.getAttribute('data-id'))).catch(() => [])
       check('holding its gems', lines?.members?.length > 0 && lines.members.every((id) => inside.includes(id)), JSON.stringify({ members: lines?.members?.length, inside: inside.length }))
       await shot('gems-your-groups')
-      // The sidebar's own copy of the list (its look lists the page's notes) draws its groups' heads whole: "Sort these"
-      // stays in a group's menu there, where its pill, made for the page's width, lay over the group's name in the
-      // page's colours on the sidebar's dark ground (19 Dec frames: beige pills over the sidebar's heads).
-      const sidePills = await h.evaluate(() => ({ lists: document.querySelectorAll('aside [data-side-list]').length, pills: document.querySelectorAll('aside [data-sort-these]').length, page: document.querySelectorAll('[data-page="nuggets"] [data-sort-these]').length }))
-      check('the sidebar\'s list draws no “Sort these” pill over its groups\' names', sidePills.pills === 0, JSON.stringify(sidePills))
+      // Writing owns the sidebar (the owner, 21 Dec: "every other page leaves the sidebar to writing except for gems"):
+      // on Gems it stands as it does on Tasks, in both looks, and the groups are the page's alone.
+      const sideStands = () => h.evaluate(() => [...document.querySelectorAll('aside :is([data-side-folder], [data-side-thing], [data-folder-open], button[data-row][data-id])')]
+        .filter((row) => row.checkVisibility() && !row.closest('[inert]')).map((row) => row.dataset.sideFolder ?? row.dataset.sideThing ?? row.dataset.folderOpen ?? row.dataset.id).join())
+      // Both looks, switched as a person does, from the book's menu at the sidebar's foot; the one they had put back after.
+      const pickLook = async (look) => {
+        await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)
+        await h.locator(`[data-look-pick="${look}"]`).click(); await wait(700)
+        if (await h.locator('[role="menu"]').count()) { await h.keyboard.press('Escape'); await wait(300) }
+      }
+      const lookWas = (await c.v('settings')).sidebarLook ?? 'haligtree'
+      for (const look of [lookWas === 'notes' ? 'haligtree' : 'notes', lookWas]) {
+        await pickLook(look)
+        await c.go('today'); await wait(700)
+        const onTasks = await sideStands()
+        await c.go('nuggets'); await wait(700)
+        const onGems = await sideStands()
+        check(`${look}: on Gems the sidebar is Writing's, row for row as on Tasks`, onTasks.length > 0 && onGems === onTasks, `${onTasks.split(',').length} rows on Tasks, ${onGems ? onGems.split(',').length : 0} on Gems`)
+      }
       // Back to Kind for the rest of the walk, the way it was picked.
       await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)

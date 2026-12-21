@@ -46,7 +46,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
   // One list, as the page's is: the rows hung in unfolded folders and the loose ones below them are picked together
   // (⌘-click, ⇧-click, ⌘A, Esc), share one menu among the picked and group with ⌘G. The folders' rows answered only
   // among themselves, so a ⌘-click on a loose row opened a tab and Esc let nothing go.
-  const walkOpen = useOpenWalk('writing')
+  const walkOpen = useOpenWalk()
   // The loose notes in Writing's groups, as its page draws them (captures-view.tsx `folds`): ⌘G's panels here too, and
   // a row carried as the page's rows are. Searched, the plain matches.
   const round = useOwnRows(true, (things) => [...walkOpen(things), ...loose], true, '[data-writing-list]', asked, asked ? null : loose)
@@ -60,8 +60,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
     extend: (from, to) => round.extend?.(from, to),
     toggle: (id) => void round.click({ metaKey: true, shiftKey: false, altKey: false } as React.MouseEvent, byId.get(id)!)
   }
-  // ↑ ↓ (j k) walk every row as it stands, folders, what hangs open under them and the loose notes alike, as the
-  // sidebar's Gems list does (items-view.tsx `SideShell`).
+  // ↑ ↓ (j k) walk every row as it stands, folders, what hangs open under them and the loose notes alike.
   const walk = (event: React.KeyboardEvent): void => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing()) return
     // ⇧J ⇧K (⇧↓ ⇧↑) pick as they go, as the page's list does.
@@ -90,7 +89,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
   const leave = (): void => (setQuery(''), setSearching(false))
   return (
     <RowMenu list items={menu}>
-    {/* `data-side-list`: the sidebar's list, as Gems' (items-view.tsx `SideShell`), so its rows walk and read as that one does. */}
+    {/* `data-side-list`: the sidebar's list, so its rows walk and read as every list's do. */}
     <div ref={box} data-side-list="" data-writing-list="" onKeyDown={walk} className="flex min-h-full min-w-0 flex-1 flex-col">
       {(searching || !!query) && (
         <div data-side-list-line="" data-takes-keys="" onBlur={(event) => !(event.target as HTMLInputElement).value && leave()} className="flex h-8 min-w-0 items-center px-1 [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:flex-1">

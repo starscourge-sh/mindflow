@@ -158,7 +158,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, beside }: { id:
       gemsItem && { label: gemsItem.label, hint: gemsItem.hint, run: gemsItem.run },
       gemsItem && 'separator',
       folder && gatherItem(folder),
-      path.length < 6 && { label: 'New folder', run: () => newFolderHere(top ? null : id, side) },
+      path.length < 6 && { label: 'New folder', run: () => newFolderHere(top ? null : id) },
       // Writing's own ⋯: the app-kept Passages folder shown or hidden (the owner, 19 Dec: "make it initially hidden").
       top && passagesItem(passages)
     ]
@@ -178,7 +178,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, beside }: { id:
         {/* Lines in its notes that could be gems: offered once, with the other actions at the right, so it moves nothing in. */}
         {folder && <FolderGemsOffer key={`${folder.id}:offer`} folder={folder} onSee={() => setGemsOpen(true)} />}
         {path.length < 6 && (
-          <button type="button" data-folder-new-inside={top ? undefined : ''} data-folders-new-page={top ? '' : undefined} onClick={() => newFolderHere(top ? null : id, side)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><FolderPlus className="size-3.5" />New folder</button>
+          <button type="button" data-folder-new-inside={top ? undefined : ''} data-folders-new-page={top ? '' : undefined} onClick={() => newFolderHere(top ? null : id)} className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"><FolderPlus className="size-3.5" />New folder</button>
         )}
       </FolderPath>
       {/* The first folder: how it differs from a project, once, where folders are made; never in a narrow list. On the
@@ -235,7 +235,7 @@ function OneFolder({ id, note, all, tab, onTab, onOpen, onPlace, beside }: { id:
   // Beside the sidebar's own tree of the same folders as well: left to the tree, Writing's top level listed its pages with
   // no folders over them until the sidebar was closed (the owner, 18 Dec: "why are they only appearing if i close the sidebar").
   const rows = on !== 'recent' && (
-    <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows side={side} parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
+    <Grows className="-mx-7 px-7" inner={inside.length ? 'pt-4' : undefined}><FolderRows parent={top ? null : id} onPlace={(one) => onPlace(one)} onOpenItem={onOpen} listOf={id} lit={note} /></Grows>
   )
   const box = { id, name, folders: inside.length, beside }
   // A folder's two bigger moves, in the page's ⋯ rather than a second line of buttons over its list (the owner, 5 Dec:
