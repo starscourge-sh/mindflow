@@ -1,7 +1,8 @@
 import { forwardRef, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react'
 import { chime } from '@/lib/sound'
 import { TIP } from '@/lib/float'
-import { TAG_PART, isTagWord } from '../../../../main/tag-words'
+import { isTagWord } from '../../../../main/tag-words'
+import { asTag, tagProblem } from '@/lib/tag-picks'
 
 /**
  * A tag typed in: the "#" is drawn in the field, fixed, before the caret, so
@@ -11,21 +12,6 @@ import { TAG_PART, isTagWord } from '../../../../main/tag-words'
  * typed or pasted is dropped, a space turns into a dash, capitals go small.
  * Anything else that cannot be in a tag is left out, and the field says why.
  */
-
-/** Text as a tag: no "#", lower case, spaces as dashes, only what a tag may hold. */
-export const asTag = (text: string): string =>
-  Array.from(text.replace(/#/g, '').trimStart().toLowerCase().replace(/\s+/g, '-').replace(new RegExp(`(?!${TAG_PART}).`, 'gsu'), '')).slice(0, 40).join('')
-
-/** Why `text` cannot be kept as it is, in plain words; null when it can. */
-const tagProblem = (text: string): string | null => {
-  const raw = text.replace(/#/g, '').trim()
-  if (!raw) return null
-  const tag = asTag(raw)
-  if (!tag) return 'Letters, numbers, emoji, - and _ only'
-  if (!isTagWord(tag)) return 'A tag starts with a letter or an emoji'
-  if (tag !== raw.toLowerCase().replace(/\s+/g, '-')) return 'Letters, numbers, emoji, - and _ only'
-  return null
-}
 
 /** Whether `tag` reads as a tag in the notes. */
 export const isTag = isTagWord

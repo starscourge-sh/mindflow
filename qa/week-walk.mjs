@@ -1866,7 +1866,15 @@ try {
     // With no tag left the strip is bare, and its tag button is the one beside “Add property” (data-add-first-tag); with
     // tags it is the Tags row's "+" (data-tag-add). A person clicks the "Add a tag" they see.
     await h.locator('[data-property-strip] :is([data-tag-add], [data-add-first-tag])').filter({ visible: true }).first().click(); await wait(400)
-    await h.keyboard.type('bit', { delay: 20 }); await h.keyboard.press('Enter'); await wait(1500)
+    // The one tag picker, drawn as “Move to…” is: its field at its top, its rows in labelled islands, a tag typed here
+    // for the first time offered as new; two typed with a space between are both kept (tag-picker.tsx).
+    const islands = await h.locator('[data-tag-picker] [data-menu-island-label]').allInnerTexts()
+    // A long list of tags scrolls inside about seven rows: the foot, saying how, stays in sight (22 Dec: it ran to the window's foot).
+    const tall = await h.evaluate(() => { const list = document.querySelector('[data-tag-pick-list]'), foot = document.querySelector('[data-tag-picker]')?.lastElementChild?.getBoundingClientRect(); return { list: list?.clientHeight ?? 0, foot: !!foot && foot.bottom <= innerHeight && !!document.elementFromPoint(foot.left + 12, foot.bottom - 12)?.closest('[data-tag-picker]') } })
+    await h.keyboard.type('zebra-crossing', { delay: 20 }); await wait(300)
+    const fresh = await h.locator('[data-tag-picker] [cmdk-item][data-selected="true"]').innerText().catch(() => '')
+    check('Tags: “Add a tag” opens the picker with “All tags” in an island, its foot in sight under about seven rows, and a word no note uses is offered first as a new tag', islands.includes('All tags') && tall.list <= 240 && tall.foot && /New tag “zebra-crossing”/.test(fresh), JSON.stringify({ islands, tall, fresh }))
+    await h.keyboard.press('Meta+a'); await h.keyboard.type('bit', { delay: 20 }); await wait(300); await h.keyboard.press('Enter'); await wait(1500)
     const bitChip = (await h.locator('[data-tag-chip="bit"]').count()) > 0
     const privateNow = await isPrivate()
     check('Tags: #bit kept with “Add a tag” makes the note private, as a typed #bit does', !wasPrivate && bitChip && privateNow && (await words()) === before, JSON.stringify({ wasPrivate, bitChip, privateNow }))

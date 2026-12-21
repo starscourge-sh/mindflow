@@ -5,7 +5,7 @@ import { refuse, toast } from './ui'
 import { deckTagOf, deckTitle } from './decks'
 import { haligtree, useLive } from '@/lib/haligtree'
 import { plural } from '../../../../main/dates'
-import { CardForm, CardFormFoot, tagsIn } from './card-form'
+import { CardForm, CardFormFoot } from './card-form'
 
 /** A card form's field: the italic hint the old fields wore, no box of its own. */
 const PLAIN = 'w-full text-foreground [&_.is-empty]:before:italic [&_.is-empty]:before:font-normal'
@@ -19,13 +19,13 @@ export function NewCard({ deck: aimed, onClose }: { deck?: string; onClose: () =
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [deck, setDeck] = useState(aimed ?? '')
-  const [tags, setTags] = useState('')
+  const [tags, setTags] = useState<string[]>([])
   const [made, setMade] = useState(0)
   // Anki's "Basic (and reversed card)": a second card asks the answer first. Kept on for the next card.
   const [both, setBoth] = useState(false)
   const ask = useRef<PlainHandle>(null)
   const tag = deckTagOf(deck)
-  const marks = [tag, ...tagsIn(tags)].filter(Boolean)
+  const marks = [tag, ...tags].filter(Boolean)
   // The deck's names for its two sides ("English", "Spanish"), when it has them: the deck itself or the nearest one above it.
   const named = useLive(haligtree.tagStudy, null as Awaited<ReturnType<typeof haligtree.tagStudy>> | null, [], ['item'])?.sides ?? {}
   const sides = tag ? named[tag] ?? Object.entries(named).filter(([parent]) => tag.startsWith(`${parent}-`)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? null : null

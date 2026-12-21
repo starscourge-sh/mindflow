@@ -11,6 +11,10 @@ import { EMBED_ASK, LINK_ASK, embedPluginKey, placePluginKey, saidByPluginKey, n
 import { listDirection, step, revealRow } from "@/lib/menu-keys"
 import { realMove } from "@/lib/real-move"
 import { TagIcon } from "@/components/haligtree/tag-icon"
+import { TagPickRows } from "@/components/haligtree/tag-picker"
+import { PickFoot } from "@/components/haligtree/picker-at"
+import { Command, CommandList } from "@/components/ui/command"
+import { type TagPick } from "@/lib/tag-picks"
 import { hoverNote } from "@/components/haligtree/note-preview"
 import { Kbd } from "@/components/haligtree/ui"
 
@@ -111,7 +115,37 @@ const Asking = (ask: string) =>
   })
 
 export const noteLinkRenderer = createSuggestionRenderer(Asking(LINK_ASK), noteLinkPluginKey)
-export const tagRenderer = createSuggestionRenderer(NoteList, tagPluginKey)
+/** "#" in the words: the one tag picker's rows and foot (tag-picker.tsx), the words themselves being its field. */
+export const tagRenderer = createSuggestionRenderer(forwardRef<SuggestionListHandle, ListProps>(function TagMenu({ items, command }, ref) {
+  const [selected, setSelected] = useState(items[0]?.id ?? "")
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => setSelected(items[0]?.id ?? ""), [items])
+  useEffect(() => revealRow(box.current?.querySelector('[data-selected="true"]')), [selected])
+  useImperativeHandle(ref, () => ({
+    onKeyDown: ({ event }) => {
+      const at = items.findIndex((one) => one.id === selected)
+      const direction = listDirection(event)
+      if (direction && items.length) {
+        setSelected(items[step(Math.max(0, at), direction, items.length)].id)
+        return true
+      }
+      if (event.key !== "Enter" || event.metaKey || event.ctrlKey || !items[at]) return false
+      command(items[at])
+      return true
+    },
+  }))
+  if (!items.length) return null
+  return (
+    <div ref={box} data-tag-menu="" className="tiptap-slash-menu p-1.5">
+      <Command shouldFilter={false} value={selected} onValueChange={setSelected} className="min-h-0 bg-transparent">
+        <CommandList data-note-side className="mf-more max-h-none min-h-0">
+          <TagPickRows rows={items.map((one) => ({ tag: one.id, island: one.group as TagPick["island"], count: Number(one.hint), color: one.color }))} onPick={(tag) => command(items.find((one) => one.id === tag)!)} />
+        </CommandList>
+      </Command>
+      <PickFoot what="Add a tag.">Type on to find one, or to make it.</PickFoot>
+    </div>
+  )
+}), tagPluginKey)
 // ">" in quick capture: its projects or folders, Tab or ↵ taking one, as "#" takes a tag (lib/place-rows.tsx).
 export const placeRenderer = createSuggestionRenderer(forwardRef<SuggestionListHandle, ListProps>(function PlaceList(props, ref) {
   return <NoteList ref={ref} items={props.items} command={props.command} query={props.query} tabPicks />

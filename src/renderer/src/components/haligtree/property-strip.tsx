@@ -29,6 +29,7 @@ import { FLOAT } from '@/lib/float'
 import { useSuperTags } from './note-extras'
 import { useNoteLocked } from './page-looks'
 import { tagTint } from './tag-icon'
+import { AddTag } from './tag-picker'
 import { quoted } from '../../../../main/clip'
 import { num } from '../../../../main/dates'
 
@@ -386,7 +387,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   // A note with nothing yet: tags are one click away beside it, never hidden behind "Add property" (the owner, 5 Dec:
   // "for notes that dont have tags already, adding them is not as straight forward as obsidian").
   const addTagButton = (
-    <button type="button" data-add-first-tag onClick={() => (chime('open'), setShut(false), setTagging(true))} className={`${quiet} w-fit gap-1.5`}>
+    <button type="button" data-add-first-tag onClick={() => (setShut(false), setTagging(true))} className={`${quiet} w-fit gap-1.5`}>
       <Tags className={size.icon} /><span>Add a tag</span>
     </button>
   )
@@ -452,7 +453,11 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                 <div className={row} data-property="tags">
                   {nameCell(Tags, 'tags')}
                   <TagChips tags={tags} onTake={takeOff} className={`flex ${size.minH} flex-wrap items-center gap-1 py-0.5`}>
-                    <AddTag key={taggingHere ? 'asked' : 'quiet'} start={taggingHere} onClose={() => setTagging(false)} table={table} id={id} tags={tags} kept={kept} />
+                    <AddTag start={taggingHere} on={tags} onClose={(picked) => picked || setTagging(false)} onPick={(picked) => void keepTags(table, id, picked).then((done) => {
+                      if (!done) return
+                      chime('on')
+                      toast(`Tagged ${done.added.map((one) => `#${one}`).join(' ')}`, () => void done.undo().then(() => chime('undo')))
+                    })} />
                   </TagChips>
                 </div>
               )}
@@ -692,81 +697,6 @@ function TagChips({ tags, className, onTake, children }: { tags: string[]; class
 }
 
 /**
- * "+" after the tag chips: quiet until clicked, then a field. Enter, a comma or a space keeps the tag on the note's
- * properties (never written into its words). Esc puts the field away.
- */
-function AddTag({ table, id, tags, kept, start = false, onClose }: { table: NoteTable; id: string; tags: string[]; kept: string[]; /** Open at once, asked for from outside (the empty strip's “Add a tag”). */ start?: boolean; /** Put away with nothing kept. */ onClose?: () => void }): React.JSX.Element {
-  const [open, setOpen] = useState(start)
-  const [text, setText] = useState('')
-  // Enter then blur would otherwise keep the same tag twice.
-  const sent = useRef(false)
-  // The book's tags, as "#" offers them in the words (the owner, 28 Nov, item 185: "how come manually typing the tag
-  // does not similarly provide auto complete?"): those holding what is typed, the ones that start so first, the most
-  // used next, with their counts. Nothing marked until the arrows move: Enter on a new name keeps it as typed.
-  const book = useLive(() => (open ? haligtree.tags() : Promise.resolve([])), [] as Awaited<ReturnType<typeof haligtree.tags>>, [open])
-  const [at, setAt] = useState(-1)
-  const typed = text.trim().replace(/^#/, '').toLowerCase()
-  const starts = (tag: string): number => Number(!tag.startsWith(typed))
-  const offered = book.filter((one) => one.tag.toLowerCase().includes(typed) && !tags.includes(one.tag)).sort((a, b) => starts(a.tag.toLowerCase()) - starts(b.tag.toLowerCase()) || b.count - a.count).slice(0, 8)
-  const list = useRef<HTMLDivElement>(null)
-  const room = useListRoom(list, offered.length)
-  const put = (picked = text): void => {
-    if (sent.current || !picked.trim()) return
-    const name = cleanTag(picked)
-    if (!name) return void chime('nope')
-    sent.current = true
-    setText('')
-    setAt(-1)
-    // Back to the quiet "+". Another tag is another click.
-    setOpen(false)
-    if (tags.includes(name)) return
-    const next = [...kept, name]
-    void notes.setField(table, id, TAGS_KEY, next).then((ok) => {
-      if (!ok) return
-      chime('on')
-      toast(`Tagged #${name}`, () => void notes.setField(table, id, TAGS_KEY, kept.length ? kept : null).then(() => chime('undo')))
-    })
-  }
-  if (!open) return (
-    <Tip label="Add a tag">
-      <button type="button" data-tag-add aria-label="Add a tag" onClick={() => (chime('tap'), setOpen(true))}
-        className="grid size-6 place-items-center rounded-full shrink-0 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"><Plus className="size-3.5" /></button>
-    </Tip>
-  )
-  return (
-    <span className="relative flex">
-      <input data-tag-input autoFocus value={text} placeholder="tag" aria-label="New tag" spellCheck={false} role="combobox" aria-expanded={offered.length > 0}
-        onChange={(event) => { sent.current = false; setText(event.target.value); setAt(-1) }}
-        onKeyDown={(event) => {
-          if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && offered.length) {
-            event.preventDefault()
-            setAt((was) => (event.key === 'ArrowDown' ? (was + 1) % offered.length : was <= 0 ? offered.length - 1 : was - 1))
-          } else if (event.key === 'Enter' || event.key === ',' || (event.key === ' ' && text.trim())) (event.preventDefault(), put(at >= 0 ? offered[at].tag : text))
-          else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), setText(''), setOpen(false), onClose?.())
-        }}
-        onBlur={() => { const had = !!text.trim(); put(); setOpen(false); if (!had) onClose?.() }}
-        className="h-6 w-24 rounded-full bg-foreground/[0.06] px-2.5 text-foreground outline-none placeholder:text-muted-foreground" />
-      {offered.length > 0 && (
-        // The new property's list, the same material, motion and room rule (NewProp).
-        <div ref={list} role="listbox" data-tag-options data-state="open" data-side={room?.up ? 'top' : 'bottom'} style={room ? { maxHeight: room.tall } : undefined}
-          className={`${FLOAT} mf-pop absolute left-0 z-50 flex max-h-80 ${room?.up ? 'bottom-full mb-1' : 'top-full mt-1'} w-56 flex-col overflow-y-auto rounded-float p-1`}>
-          {offered.map((one, index) => (
-            <button key={one.tag} type="button" role="option" aria-selected={index === at} data-tag-option={one.tag}
-              // Down, not click: the field keeps its focus, so this is never taken as leaving it.
-              onMouseDown={(event) => (event.preventDefault(), put(one.tag))} onMouseEnter={() => setAt(index)}
-              className="flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-foreground aria-selected:bg-accent">
-              <Hash className="size-3.5 shrink-0" style={{ color: tagTint(one.tag, one.color) }} />
-              <span className="min-w-0 flex-1 truncate">{one.tag}</span>
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(one.count)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </span>
-  )
-}
-
-/**
  * A tag that brings properties: this one is added to the tag's own list, so
  * every note tagged with it shows it. Undoable.
  */
@@ -784,7 +714,6 @@ async function addToTag(tag: string, prop: Prop): Promise<void> {
  * Where a list of names hangs from its field: under it while it fits above the page's "Add a thought..." bar or the
  * window's foot, else over it on the roomier side, never taller than that room (the slash menu's rule,
  * suggestion-renderer.ts). Read as the list opens, as its rows change, and as the window changes size under it.
- * Shared by a new property's names and a new tag's (NewProp, AddTag).
  */
 function useListRoom(list: React.RefObject<HTMLDivElement | null>, count: number): { up: boolean; tall: number } | null {
   const [room, setRoom] = useState<{ up: boolean; tall: number } | null>(null)

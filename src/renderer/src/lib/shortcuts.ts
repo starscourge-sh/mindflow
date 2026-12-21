@@ -298,7 +298,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Reading', keys: '⇧⌘D', does: 'In a PDF: back to the page your ribbon lies on', where: 'Reading' },
   { group: 'Reading', keys: '⇧⌘C', does: "In a web page: copy its link (with words picked, the words with where they came from)", where: 'Reading' },
 
-  { group: 'Tidy', keys: 'T', does: 'Add a tag (or #); ⌫ in the empty field takes the last off', where: 'Tidy' },
+  { group: 'Tidy', keys: 'T', does: 'Add a tag, or several (or #)', where: 'Tidy' },
   { group: 'Tidy', keys: 'B', does: 'Bold the line the caret is on', where: 'Tidy' },
   { group: 'Tidy', keys: 'F', does: 'Fold what is under the line into a toggle', where: 'Tidy' },
   { group: 'Tidy', keys: 'X', does: 'Cross off a done item: ticked, or struck through', where: 'Tidy' },

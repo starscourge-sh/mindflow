@@ -47,7 +47,6 @@ import { ImportFolders } from './import-folders'
 import { GoalAsker } from './goals-view'
 import { MilestoneAsker } from './milestones'
 import { RestoreAsker } from './restore-ask'
-import { HashField, asTag, isTag } from './hash-field'
 import { brief, num } from '../../../../main/dates'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -619,11 +618,11 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
 export function NewButton({ children, className, ...rest }: React.ComponentProps<typeof Button>): React.JSX.Element {
   return <Button variant="outline" size="sm" className={cn('h-7 cursor-pointer px-3', className)} {...rest}><Plus className="size-3.5" />{children}</Button>
 }
+
 /** An offer's quiet way out for good (“Stop suggesting names”, “Stop showing these”), at the end of its own line: muted words, their underline darkening pointed at. Never a button beside what is offered. */
 export function StopLink(props: Omit<React.ComponentProps<'button'>, 'type' | 'className'>): React.JSX.Element {
   return <button type="button" {...props} className="cursor-pointer text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground/50" />
 }
-
 
 /**
  * What an empty view is for, and the one thing that fills it, under the scenery's painting: an empty view is the
@@ -1471,7 +1470,7 @@ window.addEventListener('mf-read-failed', (event) => {
 /** How a question is asked: the field it needs, a guess, its ways out, the word on its button, and what opened it. */
 export type AskOptions = {
   /** A tag ("#" drawn in the field), or a name typed before (completes as you type). */
-  field?: 'attribution' | 'medium' | 'tag'
+  field?: 'attribution' | 'medium'
   /** A guess already in the field, offered, never kept unasked. */
   initial?: string
   /** Its label ("Keep it without"): the line is asked for, never forced; it resolves to ''. */
@@ -1626,7 +1625,7 @@ function Asker(): React.JSX.Element | null {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent<Asked>).detail
       chime('open')
-      setWords(detail.field === 'tag' ? asTag(detail.initial ?? '') : detail.initial ?? '')
+      setWords(detail.initial ?? '')
       setAsked(detail)
     }
     window.addEventListener('haligtree:ask', onAsk)
@@ -1639,12 +1638,7 @@ function Asker(): React.JSX.Element | null {
     asked.answer(said?.trim() || (asked.skip && said !== null ? '' : null))
     setAsked(null)
   }
-  const go = (): void => {
-    if (asked.field !== 'tag') return done(words)
-    const kept = words.replace(/-+$/, '')
-    if (kept && !isTag(kept)) return void chime('nope')
-    done(kept)
-  }
+  const go = (): void => done(words)
   const keys = (event: React.KeyboardEvent): void => {
     event.stopPropagation()
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) (event.preventDefault(), go())
@@ -1653,10 +1647,7 @@ function Asker(): React.JSX.Element | null {
   return (
     <AskSheet at={asked.at} review={asked.review} label={asked.question} onLeave={() => done(null)} data-ask="">
       <AskHead title={title} hint={hint} />
-      {asked.field === 'tag' ? (
-        // A tag: the "#" drawn in the field, fixed, so it is never a question whether to type it.
-        <HashField data-ask-field value={words} onChange={setWords} placeholder={asked.placeholder} aria-label="Tag" className={ASK_FIELD} onKeyDown={keys} />
-      ) : asked.field ? (
+      {asked.field ? (
         // Who said it before, completing as you type: it gets quicker with use.
         <Remembered data-ask-field field={asked.field} value={words} onChange={setWords} placeholder={asked.placeholder} className={ASK_FIELD} onKeyDown={keys} />
       ) : (

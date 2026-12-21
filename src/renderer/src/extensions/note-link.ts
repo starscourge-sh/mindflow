@@ -1,7 +1,7 @@
 import { createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { Avatar } from "@/components/haligtree/avatar"
-import { forgives } from "@/lib/slash-rank"
+import { tagPicks } from "@/lib/tag-picks"
 import { IN_WINDOW } from "@/components/suggestion/suggestion-renderer"
 import { InputRule, Node, mergeAttributes, type JSONContent } from "@tiptap/core"
 import { DOMSerializer, type DOMOutputSpec, type Node as PMNode } from "@tiptap/pm/model"
@@ -38,6 +38,8 @@ export interface NoteSuggestion {
   detail?: string
   /** The label's own colour, as a tag has. */
   tint?: string
+  /** A tag's colour by name, for the "#" list. */
+  color?: string | null
   /** A heading inside the note, for a link that lands on it. */
   heading?: string
   /** What it is: a quote, a task, a question. Its icon goes on the link. */
@@ -212,6 +214,8 @@ interface TagSuggestion {
   tag: string
   count: number
   color?: string | null
+  /** When it was last written into anything. */
+  last?: string | null
 }
 
 /**
@@ -983,12 +987,13 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         allow: ({ state, range }) => !/[\w-]/.test(state.doc.textBetween(range.to, Math.min(range.to + 1, state.doc.content.size), "", "")),
         items: async ({ query }) => {
           if (!query) tags = tagSource()
-          return (await tags)
-            // A slip of the keys still finds it ("#recipies"), after those spelt right.
-            .filter(({ tag }) => tag.startsWith(query.toLowerCase()) || (query.length >= 4 && forgives(query, tag.replace(/[-_/]/g, " "))))
-            .sort((a, b) => Number(!a.tag.startsWith(query.toLowerCase())) - Number(!b.tag.startsWith(query.toLowerCase())))
+          const word = query.toLowerCase()
+          return tagPicks(await tags, word)
+            // Typing it is making it, so no row for a new one; and ↵ after two or three letters ends the line, never
+            // takes a tag that only holds them. A slip of the keys still finds it ("#recipies").
+            .filter((one) => !one.make && (one.tag.startsWith(word) || word.length >= 4))
             .slice(0, 8)
-            .map(({ tag, count, color }) => ({ id: tag, label: `#${tag}`, hint: String(count), tint: color ? `var(--tt-color-text-${color})` : undefined, group: "Tags" }))
+            .map(({ tag, count, color, island }) => ({ id: tag, label: `#${tag}`, hint: String(count), color, group: island }))
         },
         command: ({ editor, range, props }) => {
           editor.chain().focus().insertContentAt(range, `#${props.id} `).run()

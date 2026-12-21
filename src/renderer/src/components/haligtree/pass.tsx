@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TagChip, tagTint } from './tag-icon'
+import { TagRow } from './tag-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, TURN, byKeys } from '@/lib/motion'
@@ -16,17 +16,14 @@ import { Button } from '@/components/ui/button'
 import { AskKey, Island, POP_ISLANDS, Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
 import { CAPTURE_TYPES, asksFor, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { Term } from './term'
-import { HashField } from './hash-field'
 import { textOf } from '../rot-cards'
 import { PinnedQuestions, clueInto } from './pinned-questions'
 import { dayjs, num, weekdayName, plural } from '../../../../main/dates'
 import { moment } from '@/lib/clock'
-import { isTagWord, tagsIn } from '../../../../main/tag-words'
+import { tagsIn } from '../../../../main/tag-words'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { Brush, X } from '@/components/ui/icons'
 import { useVim } from '@/lib/vim'
-import { FLOAT } from '@/lib/float'
-import { realMove } from '@/lib/real-move'
 
 /** How old a capture is, said the way a person would: "A week", "3 weeks", "5 months", "A year". */
 function ageOf(at: string, now = dayjs()): string {
@@ -139,7 +136,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
   const editor = useRef<Editor | null>(null)
   // Whether you have touched the words on this page: a click (a checkbox) or a key (⌘B).
   const touched = useRef(false)
-  const tagField = useRef<HTMLInputElement | null>(null)
+  // The tag picker asked for (T, #, or “Tag”), beside the row's own “+”.
+  const [tagging, setTagging] = useState(false)
   // What the pass did, for its closing count: which pages took a tag or a mark, which went to next week.
   const tagged = useRef(new Set<string>())
   const marked = useRef(new Set<string>())
@@ -280,8 +278,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      // The tag field has its own keys; a question asked over the pass has the rest.
-      if (document.activeElement === tagField.current && tagField.current) return
+      // The tag picker, or a question asked over the pass, has the keys while it is up.
       if (document.querySelector('[role="dialog"]:not([data-pass])')) return
       if (event.metaKey || event.ctrlKey || event.altKey) {
         // Taking words out is writing too; the marks (⌘B, ⌘Z) are welcome.
@@ -307,7 +304,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       if (!item) return
       if (key === 'c') return tidy ? comeBack(item.id) : nextWeek(item.id)
       if (tidy) {
-        if (key === 't' || event.key === '#') return tagField.current?.focus()
+        if (key === 't' || event.key === '#') return setTagging(true)
         if (key === 'b') return mark((one) => wholeLine(one, 'bold'), 'noted')
         if (key === 'f') return mark((one) => one.chain().focus().toggleHeadingSection().run(), 'fold')
         if (key === 'x') return mark(crossOff, 'done')
@@ -459,7 +456,8 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                 )}
               </div>
               {/* Everything shown can be put right here, in either pass: the tags, who and where. */}
-              <TagRow key={item.id} tags={tags} field={tagField} onAdd={(name) => void tag(item.id, name, true)} onRemove={(name) => void tag(item.id, name, false)} onDone={() => (tidy ? editor.current?.commands.focus() : tagField.current?.blur())} />
+              <TagRow key={item.id} className="mb-3" tags={tags} start={tagging} onClose={() => (setTagging(false), tidy && editor.current?.commands.focus())}
+                onAdd={(names) => void names.reduce((last, name) => last.then(() => tag(item.id, name, true)), Promise.resolve())} onRemove={(name) => void tag(item.id, name, false)} />
               <Source key={`s${item.id}-${kind}`} item={{ ...item, kind }} />
               {tidy && (
                 <>
@@ -513,7 +511,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
           {tidy ? (
             // In an island under its name, as Deciding's ways are: loose words here read as a draft beside them (3 Dec pass).
             <Ways title="Tidy">
-              <Action label="Tag" keycap="T" tip="Add a tag; ⌫ in the empty field takes the last one off" run={() => tagField.current?.focus()} />
+              <Action label="Tag" keycap="T" tip="Add a tag, or several" run={() => setTagging(true)} />
               {item && <Action label={back[item.id] ? `Back on ${day}` : `Come back ${day}`} keycap="C" tip={back[item.id] ? 'Set aside: it waits for deciding day. Press again to take the mark off' : `Set it aside until deciding day, ${day}, and let it go until then`} tint="orange" on={!!back[item.id]} run={() => comeBack(item.id)} />}
             </Ways>
           ) : (
@@ -569,108 +567,6 @@ function Action({ label, keycap, keyName, tip, tint, on, run }: { label: string;
         <AskKey label={keyName ?? keycap}>{keycap}</AskKey>
       </Button>
     </Tip>
-  )
-}
-
-/**
- * The tags on one capture, and a field to add another with the ones you
- * already use offered as you type. Enter, Tab, a space or a comma keeps it;
- * ⌫ in the empty field takes the last one off; Escape goes back to the words.
- */
-export function TagRow({ tags, field, onAdd, onRemove, onDone, autoFocus = false, bare = false }: {
-  /**
-   * In a row of a popover (the Calendar popover's tags row): the field wears no pill and sits flush, at the row's own
-   * size, with no room kept under it; and the tags it offers are listed under it in the row's own flow, as the names an
-   * event's people field offers are, never floated: a list floated inside a popover that scrolls is cut by it.
-   */
-  bare?: boolean
-  tags: string[]
-  /** Takes the keys as soon as it shows, as it does when asked for from a card. */
-  autoFocus?: boolean
-  field: React.RefObject<HTMLInputElement | null>
-  onAdd: (tag: string) => void
-  onRemove: (tag: string) => void
-  onDone: () => void
-}): React.JSX.Element {
-  const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
-  const [text, setText] = useState('')
-  const [pick, setPick] = useState(0)
-  const [focused, setFocused] = useState(false)
-  // In a popover's row, why something typed was left out is said under the field in the row's own flow, where the
-  // popover's other lines say theirs: floated, it was cut by the popover's scroller and scrolled with it.
-  const [why, setWhy] = useState<string | null>(null)
-  const typed = text.replace(/-+$/, '')
-  // Starting with what you typed first, then containing it; most used first within each.
-  const offered = typed
-    ? [...all.filter((one) => one.tag.startsWith(typed)), ...all.filter((one) => !one.tag.startsWith(typed) && one.tag.includes(typed))].filter((one) => !tags.includes(one.tag)).slice(0, 6)
-    : all.filter((one) => !tags.includes(one.tag)).slice(0, 6)
-  useEffect(() => setPick(0), [typed])
-  const keep = (name: string): void => {
-    if (!isTagWord(name)) return void (name && chime('nope'))
-    onAdd(name)
-    setText('')
-  }
-  return (
-    <div className={`relative flex flex-wrap items-center gap-1.5 ${bare ? 'min-w-0 flex-1 text-control' : 'mb-3 text-xs'}`}>
-      {tags.map((one) => (
-        <TagChip key={one} tag={one} color={all.find((other) => other.tag === one)?.color} className="group/tag">
-          <button type="button" aria-label={`Take #${one} off`} onMouseDown={(event) => event.preventDefault()} onClick={() => onRemove(one)}
-            className="relative after:absolute after:-inset-1 after:rounded-full shrink-0 flex size-4 items-center justify-center rounded-full text-current opacity-50 transition-opacity group-hover/tag:opacity-100 hover:bg-background">
-            <X className="size-3" />
-          </button>
-        </TagChip>
-      ))}
-      {/* The "#" is drawn before the caret, never typed: a "#" typed or pasted is dropped (hash-field.tsx). */}
-      <HashField
-        ref={field}
-        autoFocus={autoFocus}
-        value={text}
-        onChange={setText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        placeholder={tags.length ? 'another tag' : 'add a tag'}
-        aria-label="Add a tag"
-        hint={bare ? setWhy : true}
-        className={bare ? '' : 'rounded-full px-2 py-0.5 hover:bg-accent/50 focus-within:bg-accent/60'}
-        inputClassName="field-sizing-content min-w-20"
-        onKeyDown={(event) => {
-          event.stopPropagation()
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            setText('')
-            return onDone()
-          }
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault()
-            return setPick((n) => Math.max(0, Math.min(offered.length - 1, n + (event.key === 'ArrowDown' ? 1 : -1))))
-          }
-          if (event.key === 'Backspace' && !text && tags.length) return onRemove(tags[tags.length - 1])
-          if (event.key === 'Enter' && !typed) {
-            event.preventDefault()
-            return onDone()
-          }
-          if (['Enter', 'Tab', ',', ' '].includes(event.key) && typed) {
-            event.preventDefault()
-            // Enter and Tab take the one offered; a space or a comma keeps what you typed.
-            keep(['Enter', 'Tab'].includes(event.key) ? offered[pick]?.tag ?? typed : typed)
-          }
-        }}
-      />
-      {bare && why && text && <p role="status" data-tag-hint className="basis-full text-control text-muted-foreground">{why}</p>}
-      {focused && offered.length > 0 && (
-        <div data-tag-offers className={bare ? 'flex basis-full flex-col' : `absolute top-full left-0 z-30 mt-1 min-w-48 overflow-hidden rounded-float p-1 text-control ${FLOAT}`}>
-          {offered.map((one, index) => (
-            <button key={one.tag} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => keep(one.tag)}
-              // One lit row: the pointer chooses once it moves, and at rest under the list it lights nothing of its own.
-              onMouseMove={(event) => realMove(event) && setPick(index)}
-              className={`flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left ${index === pick ? 'bg-accent' : ''}`}>
-              <span className="flex-1 truncate" style={{ color: tagTint(one.tag, one.color) }}>#{one.tag}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">{one.count}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   )
 }
 

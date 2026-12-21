@@ -7,7 +7,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import type { RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { PriorityRing } from './task-input'
-import { ask, toast } from './ui'
+import { toast } from './ui'
+import { askTag } from '@/lib/ask-tag'
 import { BUCKETS, isLate, lateDay, planKey, taskName, kidsSaid } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../../main/task-words'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
@@ -187,7 +188,7 @@ export const forMany = {
   priority: (ids: string[], level: number): Promise<void> =>
     together(ids, (task) => haligtree.saveTask(task.id, { priority: level }).then(() => task.priority), (task, was) => haligtree.saveTask(task.id, { priority: was }), (k) => `${PRIORITY_NAMES[level]}: ${k === 1 ? 'the task' : `${num(k)} tasks`}`, level ? 'on' : 'off'),
   tag: async (ids: string[]): Promise<void> => {
-    const tag = (await ask(`Tag ${ids.length === 1 ? 'it' : `these ${num(ids.length)}`} with`, 'thesis', { field: 'tag', action: ids.length === 1 ? 'Tag it' : `Tag ${num(ids.length)}` }))?.trim().replace(/^#/, '')
+    const tag = await askTag(ids.length === 1 ? 'Tag it.' : `Tag these ${num(ids.length)}.`)
     if (!tag) return
     await together(ids, async (task) => (taskName(task.title).tags.includes(tag) ? null : (await haligtree.saveTask(task.id, { title: `${task.title.trimEnd()} #${tag}` }), task.title)),
       (task, was) => was !== null && haligtree.saveTask(task.id, { title: was }), (k) => `Tagged ${k === 1 ? 'the task' : `${num(k)} tasks`} with #${tag}`, 'tag')

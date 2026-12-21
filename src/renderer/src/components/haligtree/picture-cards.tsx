@@ -13,7 +13,7 @@ import { Decoded, FIRST_PICTURES, Kbd, refuse, Tip, toast } from './ui'
 import { ReadsIn } from '@/lib/reads-in'
 import { Orb } from './orb'
 import { deckTagOf, deckTitle } from './decks'
-import { CARD_FIELD, CardForm, CardFormFoot, tagsIn } from './card-form'
+import { CARD_FIELD, CardForm, CardFormFoot } from './card-form'
 import { ChevronLeft, ChevronRight, Circle, Group, ImagePlus, Lasso, Brush, Minus, MousePointer2, Plus, Redo2, ScanText, Square, Undo2, Ungroup } from 'lucide-react'
 
 /** Every cover in the theme's ink, solid: letters never show through. Pointed at, a shade lighter. The asked one, in study and in the preview, glows in the accent. */
@@ -140,7 +140,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
   const [hide, setHide] = useState<Hide>(kept?.hide ?? 'one')
   const [question, setQuestion] = useState(kept?.question ?? '')
   const [deck, setDeck] = useState(aimed ?? '')
-  const [tags, setTags] = useState('')
+  const [tags, setTags] = useState<string[]>([])
   const [drawing, setDrawing] = useState<Cover | null>(null)
   const [marquee, setMarquee] = useState<Box | null>(null)
   const [hover, setHover] = useState<number | null>(null)
@@ -390,7 +390,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
   const make = (): void => {
     if (!picture || !covers.length) return refuse('Cover at least one part of the picture first')
     const tag = deckTagOf(deck)
-    void call<string[]>('cards:picture', { src: picture.src, covers: covers.map((one) => ({ ...one, id: undefined, group: renumber.get(one.group)! })), hide, question: question.trim(), deck: tag, tags: tagsIn(tags), from: picture.from }).then((ids) => {
+    void call<string[]>('cards:picture', { src: picture.src, covers: covers.map((one) => ({ ...one, id: undefined, group: renumber.get(one.group)! })), hide, question: question.trim(), deck: tag, tags, from: picture.from }).then((ids) => {
       chime('added')
       made.current = true
       onClose()

@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tip } from './ui'
 import { Kbd } from '@/components/ui/kbd'
 import { DeckPick } from './decks'
-import { INPUT_FRAME } from './hash-field'
+import { TagRow } from './tag-picker'
 
 /**
  * Review's three ways to make cards ("Make a card", "Add many at once", "From
@@ -50,10 +50,6 @@ export function CardForm({ head, line, keys, children, foot, ...rest }: {
 /** Words written straight onto the card, as "Ask another way" writes: no box, the faint italic line says where. */
 export const CARD_FIELD = 'field-sizing-content w-full resize-none bg-transparent text-foreground outline-none placeholder:italic placeholder:font-normal placeholder:text-muted-foreground'
 
-/** "#rome #food, or rome food": the tags typed, as tags, without the deck. */
-export const tagsIn = (typed: string): string[] =>
-  typed.split(/[\s,]+/).map((one) => one.trim().toLowerCase().replace(/^#/, '').replace(/[^\p{L}\p{M}\p{N}_/-]+/gu, '-').replace(/^-+|-+$/g, '')).filter(Boolean)
-
 /**
  * The one foot of the three: where the cards go (deck, more tags, both ways
  * when a card has two sides), then Cancel and the one button that makes them,
@@ -63,8 +59,9 @@ export const tagsIn = (typed: string): string[] =>
 export function CardFormFoot({ deck, onDeck, tags, onTags, both, onBoth, status, cancel = 'Cancel', onCancel, go, ready, onGo, mark }: {
   deck: string
   onDeck: (tag: string) => void
-  tags: string
-  onTags: (typed: string) => void
+  /** On every card made, beside the deck. */
+  tags: string[]
+  onTags: (tags: string[]) => void
   /** Left out where a card has no second side to ask first (a picture's). */
   both?: boolean
   onBoth?: (on: boolean) => void
@@ -82,8 +79,7 @@ export function CardFormFoot({ deck, onDeck, tags, onTags, both, onBoth, status,
       {status && <p data-card-form-status className="text-control text-muted-foreground">{status}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <DeckPick value={deck} onChange={onDeck} />
-        <input data-card-form-tags value={tags} onChange={(event) => onTags(event.target.value)} placeholder="More tags" aria-label="More tags"
-          className={`${INPUT_FRAME} h-8 w-32 text-control text-foreground placeholder:text-muted-foreground max-sm:h-9`} />
+        <TagRow tags={tags} onAdd={(more) => onTags([...tags, ...more])} onRemove={(tag) => onTags(tags.filter((one) => one !== tag))} />
         {onBoth && (
           <Tip label="A second card, asked from the answer: for a word you hear before you read it">
             <label data-new-both-row className="flex h-8 cursor-pointer items-center gap-1.5 px-1 text-control">

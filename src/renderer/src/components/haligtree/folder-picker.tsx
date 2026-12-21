@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, FolderMinus, FolderPlus } from 'lucide-react'
 import { Quill } from '@/components/ui/icons'
 import { Branches } from './branches'
-import { cn } from '@/lib/cn'
 import { toWriting } from '@/lib/capture-links'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { FolderIcon } from './kept-groups'
 import { ProjectMark } from './side-folder-section'
-import { PickerAt, placeFor } from './picker-at'
+import { PICK_LIST, PickerAt, PickFoot, PickIsland, placeFor } from './picker-at'
 import { importCardUp } from './import-done'
 import { chime } from '@/lib/sound'
 import { folders, keepIn, keepInNew, matchFolders, useFolders, type Folder, type Thing } from '@/lib/folders'
 import { asFolders, moveToNewProject, moveToProject, projects, sayProjectMove, useProjects, type Project } from '@/lib/projects'
-import { ISLAND, Pressed, news, refuse, toast, typing } from './ui'
+import { news, refuse, toast, typing } from './ui'
 import { haligtree, useLive } from '@/lib/haligtree'
 import { num, plural } from '../../../../main/dates'
 
@@ -25,8 +24,6 @@ import { num, plural } from '../../../../main/dates'
  * projects, never in folders: lib/projects.ts). Drawn as the merge picker is (merge-picker.tsx `MergePicker`), the app's
  * own search field and rows. Mounted once in the main window; anything asks for it with `askFolder` (lib/folders.ts).
  */
-/** One row of the picker, as cmdk draws it: about seven show before the list scrolls. */
-const ROW = '1.875rem'
 /** How many folders “Used lately” names: the last ones something was kept in. */
 const RECENT = 3
 /** The most folders the tree draws before saying how many more a search finds. */
@@ -187,12 +184,6 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
       </div>
     )
   })
-  const islandOf = (title: string, children: React.ReactNode, said = true): React.JSX.Element => (
-    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0">
-      {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
-      <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{children}</div>
-    </div>
-  )
   return (
     <PickerAt at={asked.at} label={asked.merging ? 'Merge into project' : moving ? `Move ${word}` : forProjects ? 'Move to project' : 'Move to'} onClose={close}>
       <div data-folder-picker="" data-project-picker={forProjects ? '' : undefined}>
@@ -203,20 +194,20 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
           {/* A name it was asked with (a tag's, "app ideas") starts picked, so typing another replaces it. */}
           <CommandInput autoFocus onFocus={(event) => event.currentTarget.select()} value={typed} onValueChange={setTyped} placeholder={forNotes ? 'Find a folder…' : `Find or make a ${word}…`} />
           {/* About seven rows, the rest a scroll away under the lists' own fades at either edge (main.css .mf-more). */}
-          <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={{ maxHeight: `calc(7 * ${ROW})` }}>
+          <CommandList data-note-side data-folder-pick-list="" className="mf-more" style={PICK_LIST}>
             {browsing && (
               <>
-                {islandOf('Writing', (
+                <PickIsland title="Writing" said={false}>
                   <CommandItem data-folder-top="" value="writing-top" onSelect={() => (close(), void toWriting(notes, null))}>
                     <Quill aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate text-foreground">Writing, at the top</span>
                   </CommandItem>
-                ), false)}
-                {recent.length > 0 && islandOf('Used lately', recent.map((one) => pickRow(one, { 'data-folder-recent': one.id })))}
-                {shown.length > 0 && islandOf('All folders', <>
+                </PickIsland>
+                {recent.length > 0 && <PickIsland title="Used lately">{recent.map((one) => pickRow(one, { 'data-folder-recent': one.id }))}</PickIsland>}
+                {shown.length > 0 && <PickIsland title="All folders">
                   {tree(null)}
                   {shown.length > drawn && <p className="px-2 py-1.5 text-xs text-muted-foreground">{num(shown.length - drawn)} more: type to find them</p>}
-                </>)}
+                </PickIsland>}
               </>
             )}
             {!name && !shown.length && <CommandEmpty>No {word}s yet. Type a name to make one.</CommandEmpty>}
@@ -251,11 +242,7 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
             )}
           </CommandList>
         </Command>
-        {/* The sidebar card's foot (peek.tsx `PeekCard`): what it is for, its words bold first, and its key. */}
-        <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-          <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Move ${what} to a folder, or Writing's top.`}</strong> Type to find one, or a new name to make it.</p>
-          <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
-        </div>
+        <PickFoot what={asked.merging ? `Merge ${asked.merging.name} into another project.` : moving ? `Move ${moving.name} into a ${word}.` : forProjects ? `Move ${what} to a project.` : `Move ${what} to a folder, or Writing's top.`}>Type to find one, or a new name to make it.</PickFoot>
       </div>
     </PickerAt>
   )

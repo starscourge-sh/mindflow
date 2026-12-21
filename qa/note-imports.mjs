@@ -150,7 +150,7 @@ try {
   check('the sort bar is plain: "49 left", Keep, Move, Bin, no keycaps', /4\s*9 left/.test(bar.words) && /Keep/.test(bar.words) && /Move/.test(bar.words) && /Bin/.test(bar.words) && !bar.caps && !bar.keys && !bar.hint, JSON.stringify(bar))
   check('the note opens with the caret in it, to write', bar.writing)
   check('no "Out of" line over the page (an import is kept in a folder, not a group)', !bar.group && !bar.out, JSON.stringify(bar))
-  check('tag chips offer the tags you use most, with a +', (await h.locator('[data-sort-tag-pick]').count()) > 0 && (await h.locator('[data-sort-tag-button]').count()) === 1)
+  check('tag chips offer the tags you use most, with a +', (await h.locator('[data-sort-tag-pick]').count()) > 0 && (await h.locator('[data-sort-tags] [data-tag-add]').count()) === 1)
   await h.keyboard.type(' (written while sorting)')
   await h.waitForTimeout(700)
   const unsortedIn = unsortedNow
@@ -169,10 +169,12 @@ try {
   await h.waitForTimeout(800)
   const chipTagged = await taggedWith(pick)
   check('a tag chip tags it, which sorts it', (await unsortedIn()) === 47 && chipTagged.length >= 1 && chipTagged.every((one) => !one.unsorted), `${pick}: ${chipTagged.length} tagged`)
-  await h.click('[data-sort-tag-button]')
-  await h.waitForSelector('[data-sort-tag] input', { timeout: 3000 })
+  // The one tag picker (tag-picker.tsx), as a note's Tags row and a task's open it.
+  await h.click('[data-sort-tags] [data-tag-add]')
+  await h.waitForSelector('[data-tag-picker] input', { timeout: 3000 })
   await h.keyboard.type('travel')
-  await h.keyboard.press('Space')
+  await h.waitForTimeout(300)
+  await h.keyboard.press('Enter')
   await h.waitForTimeout(800)
   const travel = await taggedWith('travel')
   const travelWords = travel.length ? await v('imports:body', 'captures', travel[0].id) : ''

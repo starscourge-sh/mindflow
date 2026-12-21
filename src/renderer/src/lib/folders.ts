@@ -4,7 +4,8 @@ import { leaveFading } from '@/lib/room'
 import { useKept } from '@/lib/groups'
 import { chime } from '@/lib/sound'
 import { num } from '../../../main/dates'
-import { ask, refuse, toast } from '@/components/haligtree/ui'
+import { refuse, toast } from '@/components/haligtree/ui'
+import { askTag } from './ask-tag'
 
 /**
  * Folders, one tree for the whole book (src/main/folders.ts): where a thing lives, of any kind. Every way of filing
@@ -323,10 +324,7 @@ export const gatherItem = (folder: { id: string; name: string }): { label: strin
   // Names the folder: "here" read as no place at all when the menu was opened over a row (the owner, 11 Dec: "gather to where?").
   label: `Gather a tag into “${folder.name}”…`,
   hint: 'Everything carrying it moves in',
-  run: () => void ask(`Gather a tag into “${folder.name}”`, 'app-idea', { field: 'tag', action: 'Gather' }).then((tag) => {
-    const name = tag?.trim().replace(/^#/, '').toLowerCase()
-    if (name) void gatherTag(name, folder)
-  })
+  run: () => void askTag(`Gather a tag into “${folder.name}”.`).then((tag) => (tag ? gatherTag(tag, folder) : undefined))
 })
 
 /** Finds a folder by its name or a path typed with "/" between levels, any case: quick capture's `>work/clients`. */

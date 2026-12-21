@@ -5,7 +5,8 @@ import { FolderRow, useFolderMoves, type TreeKind } from './side-folder-section'
 import type { Places } from './carry'
 import { num } from '../../../../main/dates'
 import { copyLinkItem, type RowItem } from './row-menu'
-import { ask, refuse, sayNow, toast, typing } from './ui'
+import { refuse, sayNow, toast, typing } from './ui'
+import { askTag } from '@/lib/ask-tag'
 import { SortableList, SortableRow } from './sortable'
 import { cn } from '@/lib/cn'
 import { landing as landAtOnce } from '@/lib/haligtree'
@@ -295,7 +296,7 @@ export function projectMenu(these: Project[], all: Project[], { onRename, onIcon
       // A tag it gathers (work list 278): every open task in no project carrying it files itself here, now and later.
       alone && (project.gathers
         ? { label: `Stop gathering #${project.gathers}`, hint: 'Its tasks stay', run: () => stopGathering(project) }
-        : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void ask(`Tasks with this tag file themselves in ${project.name}. Which tag?`, 'health', { field: 'tag', action: 'Gather' }).then((tag) => void (tag && gatherTag(project, tag))) })
+        : { label: 'Gathers a tag…', hint: 'Tasks with it file themselves here', run: () => void askTag(`Tasks with this tag file themselves in ${project.name}.`).then((tag) => void (tag && gatherTag(project, tag))) })
     ] },
     alone ? { label: 'Delete project, keep its tasks', hint: parent ? `They move to ${parent.name}` : 'They stay in Tasks', danger: true,
       run: () => void projects.remove(project.id).then((was) => was && (chime('separate'), toast(`Deleted ${project.name}: its tasks stay`, () => void projects.restore(was)))) }

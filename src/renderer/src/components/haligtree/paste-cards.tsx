@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { num, plural } from '../../../../main/dates'
 import { Chips } from './display'
 import { toast } from './ui'
-import { CARD_FIELD, CardForm, CardFormFoot, tagsIn } from './card-form'
+import { CARD_FIELD, CardForm, CardFormFoot } from './card-form'
 
 import { SEPARATORS, cardsOf, guessSeparator, headingsOf, listLines as lines, type Separator } from '../../../../main/card-lists'
 
@@ -26,7 +26,7 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
   const [text, setText] = useState('')
   const [chosen, setChosen] = useState<Separator | null>(null)
   const [deck, setDeck] = useState(aimed ?? '')
-  const [tags, setTags] = useState('')
+  const [tags, setTags] = useState<string[]>([])
   // Anki's "Basic (and reversed card)": each line asked front first and back first, one of the two a day.
   const [both, setBoth] = useState(false)
   const separator = chosen ?? guessSeparator(text)
@@ -34,7 +34,7 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
   const headings = headingsOf(text, separator)
   const threes = cards.filter((card) => card.three).length
   const skipped = lines(text).length - (headings ? 1 : 0) - cards.length
-  const marks = [tagOf(deck), ...tagsIn(tags)].filter(Boolean)
+  const marks = [tagOf(deck), ...tags].filter(Boolean)
   const add = (): void => {
     if (!cards.length) return
     const tagged = cards.map(({ term, meaning }) => ({ term, meaning: marks.length ? `${meaning}\n\n${marks.map((one) => `#${one}`).join(' ')}` : meaning, both }))

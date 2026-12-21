@@ -579,6 +579,13 @@
   caret-shape: block;
 }
 
+// A field standing in the note (a property's value, its new name) is not Vim's: it keeps the thin caret every field has.
+// The block was passed down to them (the owner, 20 Dec, of the “#tag” field: "dont like the thick cursor there").
+.tiptap.ProseMirror.haligtree-editor[data-vim-mode="normal"] :is(input, textarea) {
+  caret-color: var(--tt-brand-color-400);
+  caret-shape: auto;
+}
+
 // An emoji or any other inline atom has no character for the native block
 // caret to cover, so it is drawn behind the node instead.
 .tiptap.ProseMirror.haligtree-editor .vim-block-cursor {

@@ -1,6 +1,8 @@
 import { useMemo, useRef } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { cn } from '@/lib/cn'
 import { PEEK_SURFACE } from './peek'
+import { ISLAND, Pressed } from './ui'
 
 /**
  * A picker that answers one question (which folder, which note), drawn as the sidebar's own cards are (peek.tsx: the
@@ -61,5 +63,28 @@ export function PickerAt({ at, label, onClose, children }: { at: DOMRect; label:
         {children}
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** A picker's list: about seven rows of cmdk's height show, then it scrolls. A style, as a height given by class loses to the list's own (ui/command.tsx). */
+export const PICK_LIST = { maxHeight: 'calc(7 * 1.875rem)' }
+
+/** A labelled island of a picker's rows (“Used lately”, “All folders”, “All tags”). `said` false: its name is only read aloud. */
+export function PickIsland({ title, said = true, children }: { title: string; said?: boolean; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0">
+      {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
+      <div className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{children}</div>
+    </div>
+  )
+}
+
+/** A picker's foot, as the sidebar card's is (peek.tsx `PeekCard`): what it is for, those words bold first, and its key. */
+export function PickFoot({ what, children }: { what: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
+      <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">{what}</strong> {children}</p>
+      <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
+    </div>
   )
 }

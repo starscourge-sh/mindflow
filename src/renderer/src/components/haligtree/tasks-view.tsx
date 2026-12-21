@@ -47,7 +47,7 @@ import { short, useMinute } from '@/lib/clock'
 import { PriorityRing, PriorityWord, TaskInput, keptIn, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
-import { TagRow } from './pass'
+import { TagRow } from './tag-picker'
 import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
@@ -3321,7 +3321,6 @@ export function TaskSmallLine({ task, time, project = false, more = false, extra
 }
 
 export function TaskRows({ task }: { task: Task }): React.JSX.Element {
-  const tagField = useRef<HTMLInputElement>(null)
   const named = splitTags(task.title)
   const retag = (tags: string[], said: string): void => {
     const was = task.title
@@ -3342,12 +3341,9 @@ export function TaskRows({ task }: { task: Task }): React.JSX.Element {
           <DatePicker time allDay={!task.deadlineTimed} value={task.deadline} onChange={(deadline, timed) => setDeadline(task, deadline, timed)} placeholder="No due day"
             className={cn(PANEL_FIELD, 'justify-start py-1 hover:bg-accent/50 data-[state=open]:border-ring')} />
         </PanelRow>
-        {/* Its tags in a field shaped as an event's people are, the tags it offers listed under the field; a press anywhere
-            in it puts the caret in it. */}
         <PanelRow label="Tags">
-          <div data-task-tags onClick={(event) => !(event.target as Element).closest('input, button') && tagField.current?.focus()}
-            className={cn(PANEL_FIELD, 'cursor-text justify-start py-0.5 hover:bg-accent/50 focus-within:border-ring')}>
-            <TagRow bare tags={named.tags} field={tagField} onAdd={(tag) => retag([...named.tags, tag], `Tagged #${tag}`)} onRemove={(tag) => retag(named.tags.filter((one) => one !== tag), `#${tag} taken off`)} onDone={() => tagField.current?.blur()} />
+          <div data-task-tags className="flex min-h-7 min-w-0 flex-1 items-center">
+            <TagRow tags={named.tags} onAdd={(tags) => retag([...named.tags, ...tags], `Tagged ${tags.map((tag) => `#${tag}`).join(' ')}`)} onRemove={(tag) => retag(named.tags.filter((one) => one !== tag), `#${tag} taken off`)} />
           </div>
         </PanelRow>
         <TaskPeople taskId={task.id} />
@@ -3362,7 +3358,6 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
   const task = useLive(async () => (await haligtree.task(first.id)) ?? first, first, [first.id])
   useOpenOver()
   const title = useRef<PlainHandle>(null)
-  const tagField = useRef<HTMLInputElement>(null)
   // The title's words as they are typed, for the names in them (TaskPeople under it).
   const [typing, setTyping] = useState<{ title: string; text: string } | null>(null)
   // The name as typed, and its #tags apart: saved back together, so a tag still files and routes the task.
@@ -3455,8 +3450,8 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         </AnimatePresence>
         {/* A #tag typed with the task is kept here, as a tag, never left in its name. */}
         <div data-task-tags className="page-narrow mx-auto w-full px-12">
-          <TagRow tags={named.tags} field={tagField} onAdd={(tag) => void saveName(title.current?.value ?? named.text, [...named.tags, tag])}
-            onRemove={(tag) => void saveName(title.current?.value ?? named.text, named.tags.filter((one) => one !== tag))} onDone={() => tagField.current?.blur()} />
+          <TagRow className="mb-3" tags={named.tags} onAdd={(tags) => void saveName(title.current?.value ?? named.text, [...named.tags, ...tags])}
+            onRemove={(tag) => void saveName(title.current?.value ?? named.text, named.tags.filter((one) => one !== tag))} />
         </div>
         {/* Held by a fresh start: opening it leaves it there, and this says so, with the one press that brings it back. */}
         {task.heldAt && task.status === 'open' && (

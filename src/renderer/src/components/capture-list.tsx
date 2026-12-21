@@ -9,7 +9,8 @@ import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, forget, rememberLine, statusSaid } from '@/lib/capture-links'
 import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
 import { backSaid, makeTasks, oneTask } from '@/lib/tasks'
-import { Tip, ask, refuse, toast, quietly } from './haligtree/ui'
+import { Tip, refuse, toast, quietly } from './haligtree/ui'
+import { askTag } from '@/lib/ask-tag'
 import { copy, copyLinkItem, type RowItem } from './haligtree/row-menu'
 import { stickOnDesktop } from './haligtree/sticky-note'
 import { NoteList, type Entry } from './haligtree/note-list'
@@ -138,7 +139,7 @@ export function ageTint(at: string, importedAt?: string | null): string | undefi
  * puts each list back, and its privacy when #bit made it private.
  */
 export async function tagCaptures(ids: string[]): Promise<void> {
-  const tag = (await ask(`Tag ${ids.length === 1 ? 'it' : `these ${ids.length}`} with`, 'thesis', { field: 'tag', action: ids.length === 1 ? 'Tag it' : `Tag ${num(ids.length)}` }))?.trim().replace(/^#/, '')
+  const tag = await askTag(ids.length === 1 ? 'Tag it.' : `Tag these ${num(ids.length)}.`)
   if (!tag) return
   const before = (await Promise.all(ids.map((id) => window.api.captures.get(id)))).flatMap((one) => (one ? [one] : []))
   await haligtree.bulk(ids, { tag })

@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { PickerAt, placeFor } from './picker-at'
+import { PICK_LIST, PickFoot, PickerAt, placeFor } from './picker-at'
 import { PriorityRing } from './task-input'
 import { makeSubtaskOf, subtaskRefused, taskFit } from './tasks-view'
-import { Pressed, refuse } from './ui'
+import { refuse } from './ui'
 import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Task } from '@/lib/haligtree'
 import { onToday, taskName, yourOrder } from '@/lib/tasks'
 import { num } from '../../../../main/dates'
 
-/** One row of the picker, as the folder picker's: about seven show before the list scrolls. */
-const ROW = '1.875rem'
 
 /**
  * "Make it a subtask of…": the open tasks it may go under, today's first, found by the words of their names. Drawn as
@@ -66,7 +64,7 @@ function Parents({ id, at, onClose }: { id: string; at: DOMRect; onClose: () => 
           if (event.key === 'Escape') onClose()
         }}>
           <CommandInput autoFocus value={typed} onValueChange={setTyped} placeholder="Find a task…" />
-          <CommandList data-note-side className="mf-more" style={{ maxHeight: `calc(7 * ${ROW})` }}>
+          <CommandList data-note-side className="mf-more" style={PICK_LIST}>
             <CommandEmpty>{words ? 'No open task by that name' : 'No other open task to go under'}</CommandEmpty>
             {found.length > 100 && <p className="px-3 py-1.5 text-xs text-muted-foreground">{num(found.length - 100)} more: type more of the name</p>}
             {shown.map(({ one, today }) => (
@@ -78,11 +76,7 @@ function Parents({ id, at, onClose }: { id: string; at: DOMRect; onClose: () => 
             ))}
           </CommandList>
         </Command>
-        {/* The foot every picker has (folder-picker.tsx): what it is for, its words bold first, and its key. */}
-        <div className="flex items-end gap-2 px-1.5 pt-2 pb-1">
-          <p className="min-w-0 flex-1 text-[0.7647rem] leading-snug text-muted-foreground"><strong className="font-semibold text-foreground">Put “{name.length > 40 ? `${name.slice(0, 39)}…` : name}” under another task.</strong> Still a whole task, its date and priority kept.</p>
-          <span className="flex shrink-0 gap-0.5 pb-px"><Pressed keys="↵" /></span>
-        </div>
+        <PickFoot what={`Put “${name.length > 40 ? `${name.slice(0, 39)}…` : name}” under another task.`}>Still a whole task, its date and priority kept.</PickFoot>
       </div>
     </PickerAt>
   )

@@ -27,7 +27,7 @@ import { QueuePanel } from './queue-panel'
 import { TAG, tagsIn } from '../../../../main/tag-words'
 import { tagsBeside } from '../../../../main/property-tags'
 import { ArrowDown, ArrowUp, X as ReadDone } from '@/components/ui/icons'
-import { ChevronDown, Link2, ListVideo, Lock, LockOpen, Plus } from 'lucide-react'
+import { ChevronDown, Link2, ListVideo, Lock, LockOpen } from 'lucide-react'
 import { EmbeddedNote } from '@/components/note-link/note-embed-view'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useGroups, type NoteGroup as Group } from '@/lib/groups'
@@ -35,7 +35,7 @@ import { moveToBin } from '@/lib/to-bin'
 import { toast } from './ui'
 import { useNoteLocked } from './page-looks'
 import { refuseLocked } from '@/lib/notes'
-import { TagRow } from './pass'
+import { AddTag } from './tag-picker'
 import { TagChip } from './tag-icon'
 import { howLong, num, plural } from '../../../../main/dates'
 import { useCounts } from '@/components/count/word-count'
@@ -238,7 +238,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   const [binned, setBinned] = useState<string[]>([])
   // Sorting: the ones dealt with, stepped over the same way until an Undo brings one back.
   const [sortedHere, setSortedHere] = useState<string[]>([])
-  const [tagging, setTagging] = useState(false)
   const [moving, setMoving] = useState(false)
   const groups = useGroups('writing')
   /** The next page that way not in the Bin, or -1 at the end. */
@@ -373,7 +372,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
     const here = at
     const skip = [...binned, ...sortedHere, id]
     setSortedHere((all) => [...all, id])
-    setTagging(false)
     const back = (): void => (setSortedHere((all) => all.filter((one) => one !== id)), setAt(here))
     if (said && undo) toast(said, () => void undo().then(() => (chime('undo'), back())))
     const to = stepFrom(here, 1, skip) >= 0 ? stepFrom(here, 1, skip) : stepFrom(here, -1, skip)
@@ -393,18 +391,19 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       chime('done')
       void sorted(id, true).then(() => settled(id, note ? 'Kept in Writing, and sorted' : 'Kept, and sorted', () => sorted(id, false)))
     },
-    tag: (name: string): void => {
+    tag: (names: string[]): void => {
       if (!item) return
       const id = item.id
       // A tag is kept in its Properties: a locked note says so and keeps its tags.
       if (refuseLocked(item.type === 'capture' ? 'captures' : 'nuggets', id, itemLocked)) return
       // A save the page still has waiting goes first, or it would land after the tag and write over it.
       flush()
-      void haligtree.passTag(id, name, true).then((doc) => {
-        if (doc === null) return void chime('nope')
+      // One after another: each is kept beside those the note has by then.
+      void names.reduce((last, name) => last.then((kept) => haligtree.passTag(id, name, true).then((doc) => (doc === null ? kept : [...kept, name]))), Promise.resolve([] as string[])).then((kept) => {
+        if (!kept.length) return void chime('nope')
         chime('tag')
         void (note ? sorted(id, true) : Promise.resolve())
-        settled(id, `Tagged #${name}, and sorted`, () => Promise.all([haligtree.passTag(id, name, false), sorted(id, false)]))
+        settled(id, `Tagged ${kept.map((name) => `#${name}`).join(' ')}, and sorted`, () => Promise.all([kept.reduce((last, name) => last.then(() => haligtree.passTag(id, name, false)), Promise.resolve(null as unknown)), sorted(id, false)]))
       })
     },
     move: (group: string | null, name: string): void => {
@@ -895,8 +894,8 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       {composerFor && !sorting && (clueMode || thoughtBar) && <div className="relative shrink-0 px-6 pt-1 pb-2 sm:px-16"><ThoughtBar key={composerFor} id={composerFor} clue={clueMode} /></div>}
       {queue && <UpNext queue={queue} at={at} read={read} onSkip={upNext.skip} onDone={upNext.done} onOpen={upNext.open} />}
       {sorting && item && (
-        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} tagging={tagging} moving={moving} groups={groups} own={group}
-          onTagging={setTagging} onMoving={setMoving} onKeep={sort.keep} onTag={sort.tag} onMove={sort.move} onBin={sort.bin} />
+        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} moving={moving} groups={groups} own={group}
+          onMoving={setMoving} onKeep={sort.keep} onTag={sort.tag} onMove={sort.move} onBin={sort.bin} />
       )}
       {/* The only furniture: where you are, and the way to the next. Quiet until the pointer moves. */}
       <footer className="mf-fade relative flex shrink-0 items-center justify-center gap-4 pt-2 pb-3 text-meta text-muted-foreground">
@@ -1016,48 +1015,30 @@ function UpNext({ queue, at, read, onSkip, onDone, onOpen }: { queue: QueueRow[]
  * tags you use most as chips, a click giving it that tag (+ to type another).
  * Each one sorts it and turns to the next; Undo brings it back.
  */
-function SortBar({ left, tagging, moving, groups, own, onTagging, onMoving, onKeep, onTag, onMove, onBin }: {
+function SortBar({ left, moving, groups, own, onMoving, onKeep, onTag, onMove, onBin }: {
   left: number
-  tagging: boolean
   moving: boolean
   groups: Group[]
   own: Group | undefined
-  onTagging: (on: boolean) => void
   onMoving: (on: boolean) => void
   onKeep: () => void
-  onTag: (name: string) => void
+  onTag: (names: string[]) => void
   onMove: (group: string | null, name: string) => void
   onBin: () => void
 }): React.JSX.Element {
   const others = groups.filter((one) => one.id !== own?.id && one.members.length > 1)
   const tags = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>).slice(0, 5)
-  const field = useRef<HTMLInputElement>(null)
-  // The + asked for, the tag field takes the keys at once.
-  useEffect(() => void (tagging && requestAnimationFrame(() => field.current?.focus())), [tagging])
   const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-control text-foreground transition-colors hover:bg-accent'
   return (
     <div data-sort-bar={left} className="relative z-10 flex shrink-0 flex-col items-center gap-1.5 px-4 pb-1">
       {/* The tags you use most, a click away; + for one of your own. */}
       <div data-sort-tags="" className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-xs">
-        {tagging ? (
-          <div data-sort-tag="" className="flex min-w-48 items-center gap-1 pt-3 [&>div]:mb-0">
-            <TagRow tags={[]} field={field} autoFocus onAdd={onTag} onRemove={() => undefined} onDone={() => (chime('off'), onTagging(false))} />
-          </div>
-        ) : (
-          <>
-            {tags.map((one) => (
-              <button key={one.tag} type="button" data-sort-tag-pick={one.tag} onClick={() => onTag(one.tag)} className="rounded-full transition-[filter] hover:brightness-95">
-                <TagChip tag={one.tag} color={one.color} className="h-6 pr-2" />
-              </button>
-            ))}
-            <Tip label="Another tag">
-              <button type="button" aria-label="Another tag" data-sort-tag-button="" onClick={() => (chime('on'), onTagging(true))}
-                className="flex size-6 items-center justify-center rounded-full shrink-0 border border-dashed border-foreground/25 text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground">
-                <Plus className="size-3.5" />
-              </button>
-            </Tip>
-          </>
-        )}
+        {tags.map((one) => (
+          <button key={one.tag} type="button" data-sort-tag-pick={one.tag} onClick={() => onTag([one.tag])} className="rounded-full transition-[filter] hover:brightness-95">
+            <TagChip tag={one.tag} color={one.color} className="h-6 pr-2" />
+          </button>
+        ))}
+        <AddTag on={[]} onPick={onTag} />
       </div>
       <div className={`flex max-w-full min-w-0 flex-wrap items-center justify-center gap-1 rounded-2xl py-1 pr-1 pl-3.5 text-control ${FLOAT}`}>
         <span className="flex shrink-0 items-center gap-1.5 font-medium text-foreground">
