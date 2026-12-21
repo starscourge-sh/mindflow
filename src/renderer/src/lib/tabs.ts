@@ -78,6 +78,15 @@ export const addTab = (split: Split, key: string, tab: Tab, at?: number): Split 
   front: key
 })
 
+/** A note gone from the book, out of a tab's Back and Forward: no step opens nothing, and none is taken twice in a row. */
+export function withoutNote(trail: Trail, id: string, same: (a: Step, b: Step) => boolean): Trail {
+  const now = trail.views[trail.at]
+  if (now.focus === id || trail.views.every((one) => one.focus !== id)) return trail
+  const left = trail.views.filter((one) => one.focus !== id)
+  const views = left.filter((one, at) => one === now || !((left[at + 1] && same(one, left[at + 1])) || (left[at - 1] === now && same(one, now))))
+  return { views, at: views.indexOf(now) }
+}
+
 export const selectTab = (split: Split, key: string, tab: string): Split => ({ ...changePane(split, key, (pane) => ({ ...pane, active: tab })), front: key })
 
 /**

@@ -75,7 +75,7 @@ import UploadIcon from '@/components/ui/upload-icon'
 import { ago, dayjs, num, weekdayName, plural, wrapNow } from '../../../../main/dates'
 import { exportLine } from '../../../../main/export-line'
 import { TomorrowPreview } from './tomorrow-lines'
-import { BOX_TABS, SECTIONS as PLACES, ShowList, shownPages, startPageOf } from './places'
+import { BOX_TABS, NEW_NOTE, SECTIONS as PLACES, ShowList, shownPages, startPageOf } from './places'
 import { SpellLanguages } from './spell-languages'
 import { isMac } from '@/lib/tiptap-utils'
 import { currentVim, onVimChange, setVim, VIM_LINES } from '@/lib/vim'
@@ -875,8 +875,8 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             below={<Choices label="Which screen" options={boxScreenChoices} on={(id) => id === (settings.boxScreen ?? 'pointer')} pick={(boxScreen) => set({ boxScreen: boxScreen as Settings['boxScreen'] })} />} />
         </Group>
         <Group section="Appearance" title="Sidebar and tabs">
-          <Setting title={`Open ${APP_NAME} to`} note={`The page the main window shows when ${APP_NAME} starts.`} more="Any other page is a G and its letter, or ⌘K, away." keywords="start page open first launch home today inbox map default landing"
-            below={<div data-start-page><Chips options={START_PAGES.filter((id) => shownPages(settings).includes(id)).map((id) => ({ id, label: PLACES.find((one) => one.id === id)?.label ?? id }))} on={(id) => id === startPageOf(settings, START_PAGES)} pick={(startPage) => (chime('tap'), set({ startPage }))} className="mt-3 flex-wrap" /></div>} />
+          <Setting title="New tabs open" note={`What ⌘T and the + beside your tabs open. ${APP_NAME} starts there too when no tabs were left open.`} more="A new note left with nothing in it is not kept. Any other page is a G and its letter, or ⌘K, away." keywords="start page open first launch home today inbox map default landing new tab blank note writing cmd t"
+            below={<div data-start-page><Chips options={[...START_PAGES.filter((id) => shownPages(settings).includes(id)).map((id) => ({ id, label: PLACES.find((one) => one.id === id)?.label ?? id })), { id: NEW_NOTE, label: 'New note' }]} on={(id) => id === (settings.startPage === NEW_NOTE ? NEW_NOTE : startPageOf(settings, START_PAGES))} pick={(startPage) => (chime('tap'), set({ startPage }))} className="mt-3 flex-wrap" /></div>} />
           {/* The sidebar's look: where every place lives (place-homes.tsx). Picking one sets every place's home; a place
               moved by hand afterwards keeps its own until a look is picked again. */}
           <Setting title="Tabs fade into the bar" note="Tabs not on show take the open tab's shape, their colour fading down into the bar." more="Off, each is a pill on the bar's middle line." keywords="tabs tab pill fade shape bar chrome">

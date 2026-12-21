@@ -2,7 +2,7 @@
 // The tabs and panes of the main window, as plain data: what each move leaves behind.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addTab, closeTab, insertPane, keepTabs, moveTab, newTab, paneOf, readSplit, removePane, selectTab, tabToNewPane, type Split } from '../src/renderer/src/lib/tabs.ts'
+import { addTab, closeTab, insertPane, keepTabs, moveTab, newTab, paneOf, readSplit, removePane, selectTab, tabToNewPane, withoutNote, type Split } from '../src/renderer/src/lib/tabs.ts'
 
 const two = (): Split => {
   const a = paneOf(newTab([{ id: 'inbox' }]))
@@ -115,4 +115,17 @@ test('old values read as one tab a pane; bad ones as nothing', () => {
   assert.equal(readSplit({ panes: [] }, (one) => one), null)
   assert.equal(readSplit(null, (one) => one), null)
   assert.equal(readSplit({ panes: [{ key: 'a', trail: { views: [], at: 0 } }] }, (one) => one), null)
+})
+
+test('a blank note left empty goes out of Back and Forward: no step on nothing, none on the same page twice, and you stay where you are', () => {
+  const same = (a: { id: string; focus?: string }, b: { id: string; focus?: string }) => a.id === b.id && a.focus === b.focus
+  const blank = { id: 'articles', focus: 'blank' }
+  const [home, books, note] = [{ id: 'home' }, { id: 'reading' }, { id: 'articles', focus: 'kept' }]
+  assert.deepEqual(withoutNote({ views: [home, blank, books], at: 2 }, 'blank', same), { views: [home, books], at: 1 })
+  // Home, a new note, Home again: Back goes to the page before Home, not to the Home already on show.
+  assert.deepEqual(withoutNote({ views: [note, home, blank, { ...home }], at: 3 }, 'blank', same), { views: [note, home], at: 1 })
+  assert.deepEqual(withoutNote({ views: [note, home, blank, { ...home }], at: 1 }, 'blank', same), { views: [note, home], at: 1 })
+  // Still on show, it is left alone.
+  const on = { views: [home, blank], at: 1 }
+  assert.equal(withoutNote(on, 'blank', same), on)
 })

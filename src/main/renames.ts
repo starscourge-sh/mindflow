@@ -287,11 +287,14 @@ export function registerRenames(): void {
   })
   // A page made by following a link to nothing, opened and left with nothing
   // but its name: not kept, as Obsidian keeps none. Anything written in it, a
-  // tag, a picture, a second line, and it stays.
+  // tag, a picture, a second line, and it stays. A blank note (“New note”, ⌘T) the
+  // same: it has no name and is kept in Writing from the start, so one filed, named,
+  // starred, pinned, or given a tag, a property, a kind or a reminder since stays.
   ipcMain.handle('haligtree:ghost:drop', (_event, id: string, name: string) => {
     const db = database()
-    const row = db.prepare(`select body, status, ${LABEL} as label from captures where id = ?`).get(String(id)) as { body: string | null; status: string; label: string } | undefined
-    if (!row || row.status !== 'open') return false
+    const row = db.prepare(`select body, status, (title <> '' or kind <> 'note' or coalesce(starred_at, pinned_at, remind_at, remembered_at, fields, plain_tags, aliases) is not null) as given from captures where id = ?`)
+      .get(String(id)) as { body: string | null; status: string; given: number } | undefined
+    if (!row || (name === '' ? row.status !== 'filed' || row.given : row.status !== 'open')) return false
     let body: { content?: { type?: string; content?: { text?: string }[] }[] } | null = null
     try {
       body = JSON.parse(row.body ?? 'null')

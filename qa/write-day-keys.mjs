@@ -56,6 +56,46 @@ try {
   const keyed = (await rows()).filter((one) => one.picked).length
   await h.keyboard.press('Escape'); await wait(300)
   check('Esc lets a keyed pick go', keyed === 2 && !(await rows()).some((one) => one.picked), `${keyed} picked before Esc`)
+  // ⌘T set to open a blank note (the owner, 21 Dec: "we should also allow it to just open/start a new page under
+  // writing"): picked in Settings, typed in at once and kept in Writing. A second, left empty, waits in its tab while
+  // another tab is looked at, and goes with it: Writing never fills with empty notes, and Back never opens nothing.
+  const kept = async () => (await h.evaluate(() => window.api.captures.list())).filter((one) => one.status === 'filed')
+  const tabs = () => h.evaluate(() => [...document.querySelectorAll('[data-tabs] [data-tab]')].map((one) => ({ key: one.dataset.tab, on: one.hasAttribute('data-tab-on') })))
+  // The words in the note with the caret in it, line by line (never what the page draws among them); null with none.
+  const LINES = "(() => { const ed = document.activeElement?.closest('.ProseMirror'); return ed ? [...ed.querySelectorAll(':scope > p')].map((one) => one.textContent).join('\\n').trim() : null })()"
+  const writing = () => h.evaluate(LINES)
+  const blankUp = () => h.waitForFunction(`${LINES} === ''`, null, { timeout: 4000 }).catch(() => {})
+  await go('settings'); await wait(900)
+  await h.locator('[data-page="settings"] input[placeholder="Search…"]').first().click(); await h.keyboard.type('blank note', { delay: 30 }); await wait(900)
+  await h.locator('[data-start-page]').getByRole('button', { name: 'New note', exact: true }).click(); await wait(500)
+  const before = await kept()
+  await h.keyboard.press('Meta+t')
+  await blankUp()
+  await h.keyboard.type('Sigma line', { delay: 15 }); await wait(900)
+  const typed = await writing()
+  const made = (await kept()).filter((one) => !before.some((was) => was.id === one.id))
+  check('⌘T, set to “New note”, opens a blank note in Writing with the caret in it, and it is kept as typed', typed === 'Sigma line' && made.length === 1, JSON.stringify({ typed, made: made.map((one) => one.label ?? one.id) }))
+  await h.keyboard.press('Meta+t')
+  await blankUp()
+  const blank = (await kept()).find((one) => ![...before, ...made].some((was) => was.id === one.id))
+  await h.keyboard.press('Control+Shift+Tab'); await wait(2500)
+  const waited = (await kept()).some((one) => one.id === blank?.id)
+  await h.keyboard.press('Control+Tab'); await wait(700)
+  const back = await writing()
+  await h.keyboard.press('Control+w')
+  await h.waitForFunction(async (id) => !(await window.api.captures.list()).some((one) => one.id === id), blank?.id, { timeout: 6000 }).catch(() => {})
+  const after = await kept()
+  check('A blank note waits in its tab while another tab is looked at, and is not kept once that tab closes empty; the one written in stays', !!blank && waited && back !== null && !after.some((one) => one.id === blank.id) && after.some((one) => one.id === made[0]?.id) && after.length === before.length + 1,
+    JSON.stringify({ blank: blank?.id, waited, back, kept: `${before.length} to ${after.length}`, tabs: (await tabs()).length }))
+  // Left for another page in the same tab: gone, and Back goes to the page before it.
+  await go('reading'); await wait(900)
+  await h.keyboard.press('Meta+n')
+  await blankUp()
+  await h.keyboard.press('Escape'); await go('calendar'); await wait(2600)
+  const left = (await kept()).length
+  await h.keyboard.press('Meta+['); await wait(900)
+  const page = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.checkVisibility()).map((one) => one.dataset.page).join(', '))
+  check('A note made with ⌘N and left empty for another page is gone, and Back goes past it to Books', left === after.length && page.includes('reading'), JSON.stringify({ left, was: after.length, page }))
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the probe ran to its end', false, error.message)

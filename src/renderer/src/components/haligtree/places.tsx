@@ -185,7 +185,7 @@ const SHOWN: Record<Shown, string[]> = {
   boxTabs: ['inbox', 'today', 'review', 'kept', 'recent']
 }
 
-/** The pages the sidebar shows, in its order (yours, if you moved them): what "Open Haligtree to" may offer. */
+/** The pages the sidebar shows, in its order (yours, if you moved them): what “New tabs open” may offer. */
 export const shownPages = (settings: Settings | null): string[] => {
   const shown = (settings?.sidebarShown ?? SHOWN.sidebarShown).filter((id) => !OFF_SIDEBAR.includes(id))
   const order = settings?.sidebarOrder ?? []
@@ -193,10 +193,13 @@ export const shownPages = (settings: Settings | null): string[] => {
   return SECTIONS.map((one) => one.id).filter((id) => shown.includes(id)).sort((a, b) => at(a) - at(b))
 }
 
-/** The page Haligtree opens on: the one chosen, or, hidden from the sidebar since, the first page it shows. */
+/** “New tabs open” set to a blank note: the window itself, with no tabs left open, opens on Writing, where they live. */
+export const NEW_NOTE = 'new'
+/** The page a new tab opens on, and the window with no tabs left open: the one chosen, or, hidden from the sidebar since, the first page it shows. */
 export const startPageOf = (settings: Settings | null, offered: string[] = SECTIONS.map((one) => one.id)): string => {
   const shown = shownPages(settings)
   const chosen = settings?.startPage || 'day'
+  if (chosen === NEW_NOTE) return 'articles'
   return shown.includes(chosen) ? chosen : shown.find((id) => offered.includes(id)) ?? shown[0] ?? 'day'
 }
 

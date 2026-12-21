@@ -3,6 +3,7 @@ import { tagColors } from '@/extensions/tokens'
 import type { BlockColor } from '@/extensions/block-color'
 import { MotionGlobalConfig } from 'motion/react'
 import { offline, whenOnline } from './offline'
+import { haunt } from './ghosts'
 import { chime, installTicks, setPack, setVolume, soundOn } from './sound'
 import { useEditorSetup } from './editor-setup'
 import { watchBands } from './video-bands'
@@ -471,7 +472,8 @@ export const haligtree = {
   related: (id: string) => call<{ type: string; id: string; title: string; excerpt: string; private: boolean; at: string; shared: string[] }[]>('related', id),
   lineage: (id: string) => call<Record<'from' | 'became', { type: string; id: string; title: string; kind?: string | null; private?: number }[]>>('lineage', id),
   /** A new note of your own in Writing (filed, not in the Inbox), in `folder` when given: its id, to open with its title ready. */
-  newPage: (folder?: string | null) => call<string>('article:new', folder ?? null),
+  /** A blank note in Writing, gone again if it is left with nothing in it (ghosts.ts). */
+  newPage: (folder?: string | null) => call<string>('article:new', folder ?? null).then((id) => (haunt(id), id)),
   findItems: (query: string) => call<{ id: string; tier: 'goal'; title: string; updatedAt?: string; goalAt?: string | null; closedHow?: string | null }[]>('items:find', query),
   /** `whole`: one task however many lines; otherwise a list makes a task a line, and a page of mixed lines comes back to be sorted. */
   toTask: (id: string, plain?: { from: number; to: number; text: string }[], whole?: boolean) => call<Made | null | 'not-open' | { mixed: string }>('toTask', id, plain, whole),

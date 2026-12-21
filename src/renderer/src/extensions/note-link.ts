@@ -20,6 +20,7 @@ import { iconMarkup } from "@/lib/icon-markup"
 import { nameWithoutTags } from "../../../main/tag-words"
 import { num } from "../../../main/dates"
 import { keepClick } from "@/lib/split"
+import { ghosts, haunt, letGo } from "@/lib/ghosts"
 
 /** One note the `@` menu can offer. The app decides what is findable. */
 export interface NoteSuggestion {
@@ -317,12 +318,6 @@ export async function noteNamed(label: string, findNotes: NoteLinkOptions["findN
   }
 }
 
-/**
- * Pages made by following a link to nothing, Obsidian's way: a `[[name]]`
- * costs nothing until it is opened, and a page opened and left with nothing
- * but its name is not kept. By the editor id its page is shown under.
- */
-const ghosts = new Map<string, { id: string; name: string }>()
 /** A page made by a link that may yet go: no other link is pointed at it meanwhile. */
 const unsure = (id: string): boolean => [...ghosts.values()].some((ghost) => ghost.id === id)
 
@@ -399,7 +394,7 @@ async function makeGhost(label: string, findNotes: NoteLinkOptions["findNotes"],
   // Whether the page asking is still on show is `go`'s to say: drawn again meanwhile, it still is.
   if (!note) return
   if (note.made) {
-    ghosts.set(`capture-${note.id}`, { id: note.id, name: note.label })
+    haunt(note.id, note.label)
     const unread = brought?.found === "none" ? brought.unread : []
     // Said after "A new note:".
     madeWhy.set(note.id, brought?.found === "busy" ? "an import is under way, so nothing was brought in from your vault yet."
@@ -433,7 +428,7 @@ export function chooseNote({ paths, names }: { paths: string[]; names: string[] 
 /** Where the question at a link is drawn (chooseNote). */
 let question: Root | null = null
 
-/** A page made by a link, left: gone again if it holds no more than its name. */
+/** A page made empty (lib/ghosts.ts), its editor closed: gone again if it holds no more than its name. */
 function leftGhost(documentId: string, editor: Editor): void {
   const ghost = ghosts.get(documentId)
   if (!ghost) return
@@ -441,10 +436,7 @@ function leftGhost(documentId: string, editor: Editor): void {
   if (words && words !== ghost.name) return void ghosts.delete(documentId)
   // A moment, so a page only drawn again (or shown beside) is not taken for one left.
   setTimeout(() => {
-    if (showing.has(documentId)) return
-    ghosts.delete(documentId)
-    // Its links let go in the book (main's ghost:drop), the one place that happens: a note open on them follows.
-    void window.api?.haligtree?.("ghost:drop", ghost.id, ghost.name).catch(() => undefined)
+    if (!showing.has(documentId)) letGo(documentId)
   }, 1500)
 }
 

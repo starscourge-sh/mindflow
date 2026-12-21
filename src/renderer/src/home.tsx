@@ -32,6 +32,7 @@ import { EASE, EASING, byKeys, byPointer, keyedMotion, motionNow, shift, spring 
 import { Highlight, Unfold, useChosen, useFluidHover, Weighted } from './components/haligtree/glide'
 import { chime, chimedWithin, pageTurn, paper, soundOn, tickedWithin, turnedNow } from './lib/sound'
 import { forget, peekRead, readOnPress, whenRead } from './lib/early-read'
+import { tabsHold } from './lib/ghosts'
 import { WarmEditor } from './components/haligtree/warm-editor'
 import { PageSwap } from './components/haligtree/page-swap'
 import { collectingNow, collectLine } from '@/lib/collect'
@@ -138,7 +139,7 @@ import { ReadingPage } from '@/components/haligtree/reading/reading-page'
 import { sideOrder, sectionMoves, useSectionDrag } from '@/lib/side-sections'
 import { sideTagsOf } from '@/lib/side-tags'
 import { homeOf, homePlaces, placesIn, usualIn, moveItems, hideItem, HomeSlot, HOME_GROUPS, HOMED, LOOKS, pickLook, type Home } from '@/components/haligtree/place-homes'
-import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarItself, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
+import { blockOf, FOOT, G_ALIASES, JOURNAL_SCALES, LIBRARY, SECTIONS as PLACES, OFF_SIDEBAR, startPageOf, NEW_NOTE, PlaceIcon, SECTIONS, SIDE_GROUPS, ShowList, showGroup, type Place, placeDrawing, TASK_PAGES, dropInBlock, dropOrder, orderItems, risen, litRow, showWords, sidebarItself, sidebarParts, useInOrder, useOrder, useSections, useShown } from '@/components/haligtree/places'
 import { BlockList, SortableList, SortableRow } from '@/components/haligtree/sortable'
 import { pageTravel } from '@/lib/page-travel'
 import { Branches } from '@/components/haligtree/branches'
@@ -154,7 +155,7 @@ import { SplitPanes, type PaneApi } from '@/components/haligtree/panes'
 import { SplitDrop, type Carried } from '@/components/haligtree/split-drop'
 import { dropLayout, PinnedSplit, pinLayout, sameLayout, short, usePinnedLayouts, type PaneName } from '@/components/haligtree/split-pairs'
 import type { TabActions } from '@/components/haligtree/tab-row'
-import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tabToNewPane, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
+import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tabToNewPane, withoutNote, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
 import type { RowItem } from '@/components/haligtree/row-menu'
 import { PaneContext, keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
@@ -329,8 +330,6 @@ const useCramped = (): boolean => useSyncExternalStore(followCramped, () => matc
 const SPLIT = 'split'
 /** One pane on one tab. */
 const fresh = (views: View[] = [{ id: 'day' }]): PaneState => paneOf(newTab(views.map(landing)))
-/** What the + opens, and what the last tab of the only pane goes to when it closes. */
-const LANDING: View = { id: 'day' }
 /**
  * The design language (every shared part drawn live) is for building the app, not for the person: only a development
  * build has it, and the sold app leaves its code out (cut list #82).
@@ -1151,6 +1150,26 @@ export function Home(): React.JSX.Element {
     setSplit((now) => addTab(withScroll(now, key, scroll), key, newTab([landing(next)]), at))
     toFront(key)
   }
+  /** What a new tab opens on, and what the last tab of the only pane goes to when it closes: “New tabs open” in Settings. */
+  const homePage = (): View => ({ id: startPageOf(settings) })
+  /** ⌘T, the + beside the tabs and ⌘K's “New tab”: that page in a tab of its own, or, chosen, a blank note in Writing. */
+  const newTabHere = (key = frontRef.current): void => {
+    if (settings?.startPage !== NEW_NOTE) return openTab(homePage(), key, true)
+    // Read before it opens, as any note is (`open`, below), so its page is there with its tab, ready to write in.
+    void haligtree.newPage().then(async (id) => (await whenRead('capture', id), openTab({ id: 'articles', focus: id }, key, true)))
+  }
+  // Which notes the tabs are open on: a blank one waits in its tab, and goes once the tab does with nothing written in
+  // it (lib/ghosts.ts), out of every Back and Forward and of what ⇧⌘T brings back.
+  useEffect(() => tabsHold((id) => split.panes.some((pane) => pane.tabs.some((tab) => tabStep(tab).focus === id))), [split])
+  useEffect(() => {
+    const onGone = (event: Event): void => {
+      const id = (event as CustomEvent<string>).detail
+      closed.current = closed.current.filter((one) => ('view' in one ? one.view : tabStep(one.tab)).focus !== id)
+      setSplit((now) => ({ ...now, panes: now.panes.map((pane) => ({ ...pane, tabs: pane.tabs.map((tab) => ({ ...tab, trail: withoutNote(tab.trail, id, sameOpen) })) })) }))
+    }
+    window.addEventListener('haligtree:ghost-gone', onGone)
+    return () => window.removeEventListener('haligtree:ghost-gone', onGone)
+  }, [])
   // ⌘W (File > Close): the frontmost thing open goes, as its ✕ or Esc would: a dialog or panel, then the note or
   // task open beside the front pane's list, then the front pane's tab; the window only when that tab is all there is, on the landing page.
   useEffect(() => {
@@ -1206,7 +1225,7 @@ export function Home(): React.JSX.Element {
   const lastLanding = (key: string): boolean => {
     const now = splitRef.current
     const pane = now.panes.find((one) => one.key === key)
-    return now.panes.length === 1 && pane?.tabs.length === 1 && sameOpen(onShow(pane), LANDING) && pane.tabs[0].trail.views.length === 1
+    return now.panes.length === 1 && pane?.tabs.length === 1 && sameOpen(onShow(pane), homePage()) && pane.tabs[0].trail.views.length === 1
   }
   /** A tab closes (the open one unless said). Its pane's last takes the pane, said with Undo; the only pane's last goes to the landing page. */
   const closeTabIn = (key = frontRef.current, tab?: string): void => {
@@ -1220,7 +1239,7 @@ export function Home(): React.JSX.Element {
     if (paneGoes) paper('fold')
     else chime('fold')
     closed.current = [...closed.current.slice(-19), { tab: gone, pane: key, at: pane.tabs.indexOf(gone), paneAt: now.panes.indexOf(pane) }]
-    const next = closeTab(now, key, gone.key, () => newTab([LANDING]))
+    const next = closeTab(now, key, gone.key, () => newTab([homePage()]))
     tabChosen.current = true
     setSplit(next)
     if (next.panes.length < now.panes.length) {
@@ -1273,7 +1292,7 @@ export function Home(): React.JSX.Element {
     if ('view' in last) return setView(last.view)
     const now = splitRef.current
     const pane = now.panes.find((one) => one.key === last.pane)
-    const tab = { ...last.tab, key: newTab([LANDING]).key }
+    const tab = { ...last.tab, key: newTab([homePage()]).key }
     tabChosen.current = true
     if (pane) setSplit(addTab(now, pane.key, tab, Math.min(last.at, pane.tabs.length)))
     else setSplit(insertPane(now, paneOf(tab), Math.min(last.paneAt, now.panes.length)))
@@ -2002,10 +2021,10 @@ export function Home(): React.JSX.Element {
         const at = pane.tabs.findIndex((one) => one.key === pane.active)
         return goToTab(pane.key, pane.tabs[(at + (event.shiftKey ? -1 : 1) + pane.tabs.length) % pane.tabs.length].key)
       }
-      // ⌘T: a new tab on the landing page, as the + beside the tabs.
+      // ⌘T: a new tab, as the + beside the tabs.
       if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.code === 'KeyT') {
         event.preventDefault()
-        return openTab(LANDING, frontRef.current, true)
+        return newTabHere()
       }
       // ⌘K with the caret in a web link edits the link, and on words picked gives them one, as in any editor.
       // ⇧⌘P is picked blocks' "Move to…" (extensions/picked-blocks.ts), never the notes' search.
@@ -2526,7 +2545,7 @@ export function Home(): React.JSX.Element {
     // A tab chosen by hand is not where a link sent you: its Back is its own again.
     select: (key, tab) => (sentFrom.current.delete(`${key}:${tab}`), wentBack.current.delete(`${key}:${tab}`), goToTab(key, tab)),
     close: closeAsked,
-    add: (key) => openTab(LANDING, key, true),
+    add: newTabHere,
     menu: tabMenu,
     // Back by a click on the button, onto the page something grew open from: it shrinks back into its place (lib/hero.ts).
     step: (key, by) => (by < 0 ? heroBack(() => stepBy(by, key)) : stepBy(by, key)),
@@ -2842,7 +2861,7 @@ export function Home(): React.JSX.Element {
             { label: fill ? 'Back to compact' : 'Fill the screen', hint: fill ? 'The window back to the size it was' : 'The window as big as the screen, without going full screen', keys: '⌃⇧F', cue: null, run: () => (setFill(!fill), (fill ? quietly(() => setFill(fill)) : toast('Filling the screen. ⌃⇧F goes back', () => setFill(fill)))) },
             { label: 'Split the page', hint: 'This page again beside it', keys: '⌘\\', cue: null, run: () => splitRight() },
             { label: 'Open in a split to the right', hint: 'A new side, searching for what to open', keys: '⌥⌘\\', cue: null, run: () => splitRight(true) },
-            { label: 'New tab', hint: 'On the Journal, in this split', keys: '⌘T', cue: null, run: () => openTab(LANDING, frontRef.current, true) },
+            { label: 'New tab', hint: settings?.startPage === NEW_NOTE ? 'A blank note in Writing, in this split' : `On ${PLACES.find((one) => one.id === homePage().id)?.label ?? 'the Journal'}, in this split`, keys: '⌘T', cue: null, run: () => newTabHere() },
             { label: 'Close this tab', hint: 'The page in front; ⇧⌘T brings it back', keys: '⌃W', cue: null, run: () => closeTabIn() },
             { label: 'Reopen what you closed', hint: 'The last tab closed, or the last note left', keys: '⇧⌘T', cue: null, run: reopen },
             ...(split.panes.length > 1 ? [

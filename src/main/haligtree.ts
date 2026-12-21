@@ -691,7 +691,7 @@ const DEFAULTS = {
   newMakes: 'page' as 'page' | 'capture',
   // "New" floating at the main window's bottom right, as Notion's and Todoist's; off, ⌘N and ⌘K still make one.
   newButton: true,
-  // The page the main window opens on: Home to start, or any section by its id.
+  // What a new tab opens on, and the main window with no tabs left open: a section by its id, or 'new', a blank note.
   startPage: 'day',
   // The sidebar on the window's left, as in Finder, or its right.
   sidebarSide: 'left' as 'left' | 'right',
