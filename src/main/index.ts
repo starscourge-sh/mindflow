@@ -403,6 +403,8 @@ for (const name of ['showOpenDialog', 'showSaveDialog', 'showMessageBox'] as con
 
 /** The Haligtree window that had the keys when the box was summoned; none when another app had them. */
 let cameFrom: BrowserWindow | null = null
+/** The app in front when the box was summoned, by its process id. */
+let cameFromApp = 0
 
 /** Put it away, keeping its place. Shared by the key, Escape and the dot. */
 function hideWindow(win: BrowserWindow): void {
@@ -428,6 +430,20 @@ function hideWindow(win: BrowserWindow): void {
   // came from, if you came from one. From another app, there is nothing to
   // hand back: the box never took the focus from it (see `type: 'panel'`).
   const back = win === prompt && win.isFocused() && cameFrom && !cameFrom.isDestroyed() && cameFrom.isVisible() ? cameFrom : null
+  // Made the active app while the box was up (a dialog asked from it, a press on the Dock), Haligtree has the front to
+  // hand back after all: to the app you came from, by name. Left to the Mac it went to whichever app was next in its own
+  // order, and a window manager followed that one to another workspace (the owner, 20 Dec: from the browser on
+  // workspace 1, ⌘. "took me" to Ghostty on 2).
+  if (win === prompt && win.isFocused() && !back && cameFromApp && cameFromApp !== process.pid) {
+    const from = cameFromApp
+    const active = app.isActive()
+    if (active) handFront(from)
+    // Another app in front after all: kept in the logs (box-front.log), since it happens to the owner only now and then.
+    setTimeout(() => {
+      const to = frontApp()
+      if (to !== from) void appendFile(join(app.getPath('logs'), 'box-front.log'), `${new Date().toISOString()} came from ${from}, went to ${to}, Haligtree active: ${active}\n`).catch(() => undefined)
+    }, 600)
+  }
   cameFrom = null
   const notes = win === prompt ? [...stickies.values()].filter((one) => one !== back && !one.isDestroyed() && one.isFocusable()) : []
   for (const one of notes) one.setFocusable(false)
@@ -591,6 +607,7 @@ function toggleWindow(): void {
   // Which Haligtree window had the keys, if any, before the box takes them.
   const before = BrowserWindow.getFocusedWindow()
   if (before !== win) cameFrom = before
+  if (!win.isVisible()) cameFromApp = frontApp()
   // Summoned while thrown aside and still on its way (kept open, it steps aside as you click away): there first.
   throwLand?.()
   // Before showing it, or you watch it arrive in one place and move to another.
