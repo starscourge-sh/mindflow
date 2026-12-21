@@ -1339,7 +1339,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
    * subtasks hang open on the tree line, as before, and its light ones (what steps were) stay tucked under the count,
    * as steps did, unless grouped by note or getting ready for its due-by day.
    */
-  // Folds turned by hand, kept (lib/tasks.ts kidFoldsSaved): a task left alone shows its subtasks open under it.
+  // Folds turned by hand, kept (lib/tasks.ts kidFoldsSaved). A task left alone starts folded, its subtasks under its
+  // count (the owner, 21 Dec: "on every page that supports it, it should not start expanded"); a search still opens the
+  // ones it finds.
   const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map(Object.entries(kidFoldsSaved())))
   useEffect(() => saveKidFolds(kidFolds), [kidFolds])
   /** The tasks whose subtasks are drawn under them now, and every task here with subtasks, read as the list is laid out. */
@@ -1624,7 +1626,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
     // Opened, a task shows every subtask its count counts, a ticked one struck where it stood; in Maybe, its held ones too.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? true)))
+    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? false)))
     // Full subtasks folded away under their task: still counted, in their task's part (`ownTasks`, above).
     const after = new Set(laid.parts.flat().map((task) => task.id))
     for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open' && !task.heldAt) tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)

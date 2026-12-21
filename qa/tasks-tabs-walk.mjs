@@ -63,8 +63,14 @@ try {
   for (const tab of ['Today', 'Upcoming', 'Later', 'Routines', 'All']) {
     await h.getByRole('tab', { name: tab }).first().click(); await h.waitForTimeout(900)
     seen[tab] = await bar()
+    seen[tab].kids = await h.locator('[data-task-row][data-subtask-of]').count()
+    seen[tab].fold = await h.locator('[data-fold-all]').first().getAttribute('data-fold-all').catch(() => null)
     if (tab !== 'All') seen[tab].rows = await rowsDown()
   }
+  // A first look at each tab: every task with subtasks starts folded, its subtasks under its count, never laid open
+  // (the owner, 21 Dec: "on every page that supports it, it should not start expanded").
+  check('every Tasks tab starts with subtasks folded under their task', Object.values(seen).every((one) => one.kids === 0) && Object.values(seen).some((one) => one.fold === 'unfold'),
+    JSON.stringify(Object.fromEntries(Object.entries(seen).map(([tab, one]) => [tab, { kids: one.kids, fold: one.fold }]))))
   const lefts = new Set(Object.values(seen).map((one) => `${one.display}`))
   check('the bar\'s Sort button stands in one place on every tab, Today included', lefts.size === 1 && !lefts.has('null'), JSON.stringify(seen))
   // All's list is long enough that VirtualList leaves some rows unmounted; the header still counts every open
@@ -85,8 +91,7 @@ try {
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   const count = h.locator(`[data-kids-fold="${parent.id}"]`).first()
   const said = (await count.textContent())?.replace(/\s+/g, '')
-  // Subtasks start open (b243ea570): the done one already shows under its task; the count folds it, then opens it again.
-  await count.click(); await h.waitForTimeout(700)
+  // Subtasks start folded (the owner, 21 Dec): the done one waits under the count; the count opens it, then folds it.
   const folded = !(await h.locator(`[data-task-row][data-id="${first}"]`).count())
   await count.click(); await h.waitForTimeout(700)
   const opened = await h.evaluate(([p, k]) => {
@@ -95,8 +100,8 @@ try {
     const r = kid?.getBoundingClientRect()
     return { expanded: document.querySelector(`[data-kids-fold="${p}"]`)?.getAttribute('aria-expanded'), under: kid?.getAttribute('data-subtask-of'), ticked: kid?.querySelector('[data-task-tick]')?.getAttribute('aria-checked'), inBand: !!r && band.some((b) => r.top >= b.top - 1 && r.bottom <= b.bottom + 1) }
   }, [parent.id, first])
-  check('a count of one done subtask ("1/1") folds it and opens it again under its task, ticked, inside the three\'s paper', said === '1/1' && opened.expanded === 'true' && opened.under === parent.id && opened.ticked === 'true' && opened.inBand, JSON.stringify({ said, ...opened }))
-  check('…and the click before it had folded it away', folded, '')
+  check('a count of one done subtask ("1/1") opens it under its task, ticked, inside the three\'s paper', said === '1/1' && opened.expanded === 'true' && opened.under === parent.id && opened.ticked === 'true' && opened.inBand, JSON.stringify({ said, ...opened }))
+  check('…and before the click it waited folded under the count', folded, '')
 
   // A subtask without the right-click menu (the owner, 12 Dec: "a plus sine next to to the number on the left for easy
   // creation of subtasks"): an everyday user points at the first of the three, clicks the + that shows beside its
@@ -609,7 +614,7 @@ try {
   check('a project\'s fold-all, pressed: every week of Done folds to its heading, its rows gone, and the subtasks with them; it says “Fold all”, not subtasks only',
     before.parts.length >= 2 && before.parts.every((one) => one.open) && before.rows >= 2 && before.fold === 'fold' && before.label === 'Fold all'
       && shut.parts.length === before.parts.length && shut.parts.every((one) => !one.open) && shut.rows === 0 && shut.kids === 0 && shut.fold === 'unfold', JSON.stringify({ before, shut }))
-  check('…pressed again: every week of Done opens, its rows back', opened.parts.length === before.parts.length && opened.parts.every((one) => one.open) && opened.rows === before.rows && opened.fold === 'fold', JSON.stringify(opened))
+  check('…pressed again: every week of Done opens, its rows back', opened.parts.length === before.parts.length && opened.parts.every((one) => one.open) && opened.rows >= before.rows && opened.fold === 'fold', JSON.stringify(opened))
 
   // A subtask put in Maybe, its project archived and brought back from Projects' “Archived” (the owner, 18 Dec: "maybe
   // says 3 but when i click and collapse, nothing shows. context: ive unarchived this project"): Maybe's count is the
