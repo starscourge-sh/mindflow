@@ -619,6 +619,11 @@ export function Typed({ text, className, step = 40, delay: asked = 700, story = 
 export function NewButton({ children, className, ...rest }: React.ComponentProps<typeof Button>): React.JSX.Element {
   return <Button variant="outline" size="sm" className={cn('h-7 cursor-pointer px-3', className)} {...rest}><Plus className="size-3.5" />{children}</Button>
 }
+/** An offer's quiet way out for good (“Stop suggesting names”, “Stop showing these”), at the end of its own line: muted words, their underline darkening pointed at. Never a button beside what is offered. */
+export function StopLink(props: Omit<React.ComponentProps<'button'>, 'type' | 'className'>): React.JSX.Element {
+  return <button type="button" {...props} className="cursor-pointer text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground/50" />
+}
+
 
 /**
  * What an empty view is for, and the one thing that fills it, under the scenery's painting: an empty view is the

@@ -11,7 +11,7 @@ import { lightWords, type Words } from '@/extensions/offer-slot'
 import { joinNotes, sideOf } from '@/lib/join-notes'
 import { sources } from '@/lib/sources'
 import { chime } from '@/lib/sound'
-import { toast } from './ui'
+import { StopLink, toast } from './ui'
 import { Orb } from './orb'
 import { Chip } from './display'
 import { TagIcon } from './tag-icon'
@@ -571,7 +571,7 @@ export function NoteOffers({ table, id, editor, onOpen }: { table: 'captures' | 
       toast('No more names suggested', () => void haligtree.setSettings({ nameOffers: true }))
       done()
     }
-    rest = <>{rest} <button type="button" data-offer-stop-names onClick={stop} className="cursor-pointer text-muted-foreground underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground/50">Stop suggesting names</button></>
+    rest = <>{rest} <StopLink data-offer-stop-names onClick={stop}>Stop suggesting names</StopLink></>
     actions = [{ label: 'Use this name', data: 'name', run: () => {
       // A gem is named by its first line (items-view.tsx saves its title from it): the name goes in as a new first line,
       // the old one kept whole under it, and ⌘Z takes it out again. Saving the title beside it and writing the old line in

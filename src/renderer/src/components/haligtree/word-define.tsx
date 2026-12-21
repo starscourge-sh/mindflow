@@ -6,7 +6,7 @@ import { Check, Volume2 } from 'lucide-react'
 
 import type { Answer, Defined } from '../../../../main/define'
 import { chime } from '@/lib/sound'
-import { Kbd, refuse, toast } from './ui'
+import { Kbd, StopLink, refuse, toast } from './ui'
 import { RowMenu } from './row-menu'
 import { menuShowing } from '@/lib/menu-keys'
 import { haligtree } from '@/lib/haligtree'
@@ -353,18 +353,16 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
           )}
         </div>
         {/* What Create will keep, said plainly, and where the meaning came from. */}
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-control">
-          <span data-define-keep className={`inline-flex items-center gap-1.5 ${kept ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
+        <p className="mt-1 min-w-0 text-control text-muted-foreground">
+          <span data-define-keep className={kept ? 'font-medium text-foreground' : undefined}>
             {kept
-              ? <><Check className="size-3.5 text-[var(--tt-color-text-green)]" />Saved with the word <span className="font-normal text-muted-foreground">· <Kbd>Tab</Kbd> to leave out</span></>
+              ? <><Check className="mr-1.5 inline size-3.5 align-[-2px] text-[var(--tt-color-text-green)]" />Saved with the word <span className="font-normal text-muted-foreground">· <Kbd>Tab</Kbd> to leave out</span></>
               : <><Kbd>Tab</Kbd> to save it with the word, <Kbd>↵</Kbd> to save it and write under it</>}
           </span>
-          {/* Off from the meaning itself, not only from its menu or Settings: undoable, and says where it comes back. */}
-          <button type="button" data-define-stop onMouseDown={(event) => event.preventDefault()} onClick={() => (stopLookingUp(mode), backToWriting())}
-            className="-my-0.5 cursor-pointer rounded-full px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:bg-accent hover:text-foreground">
-            Stop showing these
-          </button>
-        </div>
+          {/* Off from the meaning itself, not only from its menu or Settings: undoable, and says where it comes back. At the
+              end of its line, as a name offer's “Stop suggesting names” is. */}
+          {' '}<StopLink data-define-stop onMouseDown={(event) => event.preventDefault()} onClick={() => (stopLookingUp(mode), backToWriting())}>Stop showing these</StopLink>
+        </p>
       </div>
     </RowMenu>
     </div></>
