@@ -155,7 +155,7 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
           )}
         </span>
       ))}
-      {/* "+ Rory": a name in a task the book does not know, offered once, quietly (lib/task-people.tsx). */}
+      {/* "+ Mrs Hudson": a name in a task the book does not know, offered once, quietly (lib/task-people.tsx). */}
       {plan && plan.tokens.some((one) => one.kind === 'person-new') && (
         <span data-will="person-new" className="ml-1.5 inline-flex shrink-0 items-center">
           <NameChips names={plan.tokens.filter((one) => one.kind === 'person-new' && one.named).map((one) => ({ from: one.from, to: one.to, name: one.named!.name, field: one.named!.field, known: false }))} />

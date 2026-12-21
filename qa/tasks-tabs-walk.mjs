@@ -647,6 +647,12 @@ try {
   // other task of its own to tick (the oxygenator plan was made a subtask above, and a subtask's tick stands under its
   // task, never in a week of Done), so the walk types one in, as a person would, and only its tick's day is set back.
   await h.locator('form.list-box input').first().click()
+  // Who is a person is the Mac's own reader's word, never two capitals in a row (the owner, 20 Dec: "+ Proven Method"
+  // and "+ Digital Life" offered as people, "i dont want the app guessing names"): a real name beside a title is offered alone.
+  await h.keyboard.type('Read Proven Method with Mrs Hudson tonight'); await h.waitForTimeout(700)
+  const offered = await h.evaluate(() => [...document.querySelectorAll('form.list-box [data-name-offer]')].map((one) => one.getAttribute('data-name-offer')))
+  check('a task being typed offers the person the Mac finds in it, never a title\'s capitals ("Proven Method")', JSON.stringify(offered) === '["Mrs Hudson"]', JSON.stringify(offered))
+  await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.waitForTimeout(200)
   await h.keyboard.type('Seal the airlock gasket'); await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
   const oxygen = (await s.v('tasks')).find((t) => t.title.startsWith('Seal the airlock gasket'))
   const weekAgo = await h.evaluate(() => new Date(Date.now() - 7 * 864e5).toISOString())

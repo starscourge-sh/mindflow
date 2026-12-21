@@ -1,44 +1,29 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { namesInTask, type Known } from '../src/main/task-people.ts'
+import { namesInTask, type Known, type NamedIn } from '../src/main/task-people.ts'
 
-// What a task's name points at as it is typed (item 294): known people linked, unknown ones offered only on a clear cue.
-const book: Known[] = [{ field: 'attribution', name: 'Shaun' }, { field: 'medium', name: 'Dune' }]
-const read = (text: string, off = new Set<string>()): [string, string, boolean][] =>
-  namesInTask(text, book, [], off).map((one) => [text.slice(one.from, one.to), one.name, one.known])
+// What a task's name points at (item 294). Who is a person is the Mac's own reader's answer, given here as it answers
+// (sources.ts namedIn): the book's own are linked, a full name it does not have is offered.
+const book: Known[] = [{ field: 'attribution', name: 'Shaun' }, { field: 'medium', name: 'Dune' }, { field: 'medium', name: 'Tiny Experiments' }]
+const read = (text: string, said: Partial<NamedIn> | null, off = new Set<string>()): [string, string, boolean][] =>
+  namesInTask(text, said && { people: [], fresh: [], ...said }, book, [], off).map((one) => [text.slice(one.from, one.to), one.name, one.known])
 
-test('the owner\'s sentence: Shaun known and linked, Rory offered, Friday never a name', () => {
-  assert.deepEqual(read('catalog design meeting with shaun and rory on friday'), [['shaun', 'Shaun', true], ['rory', 'Rory', false]])
+test('the owner\'s "+ Proven Method", "+ Digital Life": two capitals, or a word after "call", are never a name by themselves', () => {
+  assert.deepEqual(read('Read Proven Method, then call Digital Life', {}), [])
 })
 
-test('a name turned down is never offered again', () => {
-  assert.deepEqual(read('catalog design meeting with shaun and rory on friday', new Set(['rory'])), [['shaun', 'Shaun', true]])
+test('a person the Mac finds: linked when the book has them, offered by a full name when not, plain once turned down', () => {
+  const line = 'Design meeting with Shaun and Mrs Hudson'
+  const said = { people: ['Shaun', 'Mrs Hudson'], fresh: ['Mrs Hudson'] }
+  assert.deepEqual(read(line, said), [['Shaun', 'Shaun', true], ['Mrs Hudson', 'Mrs Hudson', false]])
+  assert.deepEqual(read(line, said, new Set(['mrs hudson', 'shaun'])), [])
 })
 
-test('“Not a name” on a known one\'s pink tint: the word is plain again, in this task and the next', () => {
-  assert.deepEqual(read('reread Dune chapter 3', new Set(['dune'])), [])
-  assert.deepEqual(read('call shaun about Dune', new Set(['shaun'])), [['Dune', 'Dune', true]])
+test('a source is one the book has, by its whole name: one word only as the book writes it', () => {
+  assert.deepEqual(read('reread Dune, then read tiny experiments', {}), [['Dune', 'Dune', true], ['tiny experiments', 'Tiny Experiments', true]])
+  assert.deepEqual(read('buy dune tickets', {}), [])
 })
 
-test('a capital alone with no cue is no name: an app, a book of scripture', () => {
-  assert.deepEqual(read('update Figma file'), [])
-  assert.deepEqual(read('read the Bible tonight'), [])
-})
-
-test('"Ask Mum": the cue is there, but mum is never a person to add', () => {
-  assert.deepEqual(read('Ask Mum about Sunday'), [])
-})
-
-test('a full name mid-line is offered with no cue; a known source is matched only as written', () => {
-  assert.deepEqual(read('lunch plans for Rory Smith'), [['Rory Smith', 'Rory Smith', false]])
-  assert.deepEqual(read('reread Dune chapter 3'), [['Dune', 'Dune', true]])
-  assert.deepEqual(read('buy dune tickets'), [])
-})
-
-test('only a cue beside a name offers it: never a word that opens a sentence, never an everyday word', () => {
-  // "ask. No", "call. So": the cue ends one sentence, the next word opens another.
-  assert.deepEqual(read('fix the hooks they call. So the fix is to ask. No reply yet'), [])
-  // Cued, but an everyday word, not a name.
-  assert.deepEqual(read('check with any team that uses the pipeline'), [])
-  assert.deepEqual(read('sync with Rory. So far fine'), [['Rory', 'Rory', false]])
+test('where the Mac cannot answer there are no names at all', () => {
+  assert.deepEqual(read('call Shaun about Dune', null), [])
 })

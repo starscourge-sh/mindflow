@@ -6,16 +6,16 @@ import { call, useLive } from './haligtree'
 import { sources } from './sources'
 import { chime } from './sound'
 import { personKey } from '../../../main/names'
-import { namesInTask, type Known, type Named } from '../../../main/task-people'
+import { namesInTask, type Known, type Named, type NamedIn } from '../../../main/task-people'
 import { Avatar } from '@/components/haligtree/avatar'
 import { PanelRow, toast } from '@/components/haligtree/ui'
 
 export type { Known, Named }
 
 /**
- * People and sources in a task's name, as it is typed (main/task-people.ts reads them; the main process links them
- * as the task is made). One known to the book is a chip, as "on friday" is "Fri", with its x to keep the words as
- * words. One it does not know is offered once, quietly ("+ Rory"): pressed, they join People; its x turns the offer
+ * People and sources in a task's name, as it is typed (the Mac's own reader says who is a person, main/task-people.ts
+ * looks each up in the book; the main process links them as the task is made). One known to the book is a chip, as "on friday" is "Fri", with its x to keep the words as
+ * words. One it does not know is offered once, quietly ("+ Mrs Hudson"): pressed, they join People; its x turns the offer
  * down for good, remembered here, in every window.
  */
 
@@ -65,11 +65,47 @@ const known = (): Promise<Known[]> => call<Known[]>('names:known')
 /** Every person and source the book knows by name, read again whenever anything is saved. */
 export const useKnownNames = (): Known[] => useLive(known, [] as Known[])
 
-/** The names in a task's words: `skip` the places read as a date or kept as words. */
+/** What the Mac found in each line asked about, the newest two thousand kept: the same words are read once. */
+const readings = new Map<string, NamedIn | null>()
+const asking = new Set<string>()
+const heard = new Set<() => void>()
+const hearPeople = (listen: () => void): (() => void) => (heard.add(listen), () => void heard.delete(listen))
+/** The last answer, and how many there have been. */
+let latest: NamedIn | null = null
+let answers = 0
+/**
+ * The people the Mac's own reader finds in a line (main/sources.ts namedIn), null where it cannot be asked. A line it
+ * has not read yet is asked about at once, and whoever listens is told; till then, a few thousandths of a second, the
+ * last answer stands if a name of its is still in the words, so a lit name never blinks as you type.
+ */
+export function namedIn(line: string): NamedIn | null {
+  const words = line.trim()
+  if (!words) return null
+  const known = readings.get(words)
+  if (known !== undefined) return known
+  if (!asking.has(words)) {
+    asking.add(words)
+    void call<NamedIn | null>('names:read', words).catch(() => null).then((people) => {
+      asking.delete(words)
+      // Every line is kept as it grows, letter by letter: the oldest goes first.
+      if (readings.size >= 2000) readings.delete(readings.keys().next().value!)
+      readings.set(words, people)
+      latest = people
+      answers += 1
+      heard.forEach((listen) => listen())
+    })
+  }
+  return latest?.people.some((name) => words.includes(name)) ? latest : null
+}
+/** Quick capture's plan is read again each time the Mac answers about a line (App.tsx). */
+export const useNamesHeard = (): number => useSyncExternalStore(hearPeople, () => answers)
+
+/** The names in a task's words: `skip` the places read as a date or kept as words. Drawn again when its own line is answered. */
 export const useTaskNames = (text: string, skip: { from: number; to: number }[]): Named[] => {
   const book = useKnownNames()
   const turned = useNamesOff()
-  return text.trim() ? namesInTask(text, book, skip, turned) : []
+  const read = useSyncExternalStore(hearPeople, () => namedIn(text))
+  return namesInTask(text, read, book, skip, turned)
 }
 
 /** Add a name offered in a task to People, said with Undo. */
@@ -80,7 +116,7 @@ export async function addPerson(name: string): Promise<void> {
 }
 
 /** The people and sources a task is linked to, on its own page: each a chip, its x lets the link go, with Undo. */
-export function TaskPeople({ taskId, typed }: { taskId: string; /** Under the task page's own title: its words as typed, so a name the book does not know is offered there too ("+ Rory"). */ typed?: string }): React.JSX.Element | null {
+export function TaskPeople({ taskId, typed }: { taskId: string; /** Under the task page's own title: its words as typed, so a name the book does not know is offered there too ("+ Mrs Hudson"). */ typed?: string }): React.JSX.Element | null {
   const linked = useLive(() => call<Known[]>('task:people', taskId), [] as Known[], [taskId], undefined, `task-people:${taskId}`)
   const words = typed ?? ''
   // A name still being typed at the end of the title is not offered until it is written, as in the task field.

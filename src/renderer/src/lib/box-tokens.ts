@@ -21,7 +21,7 @@ import { TAG, tagsIn } from '../../../main/tag-words'
 import { matchFolders, type Folder } from './folders'
 import { clip, cut } from '../../../main/clip'
 import { quoted } from '../../../main/clip'
-import { namesInTask, type Known } from '../../../main/task-people'
+import { namesInTask, type Known, type NamedIn } from '../../../main/task-people'
 
 /**
  * The box reads plain words as commands: "5m tea" is a timer, "+name:" a clue,
@@ -72,6 +72,8 @@ export type BoxContext = {
   /** Every person and source the book knows, and the names turned down: a task's "with Shaun" (main/task-people.ts). */
   names?: Known[]
   namesOff?: Set<string>
+  /** Who the Mac's own reader says is a person in a line (lib/task-people.tsx namedIn). */
+  people?: (line: string) => NamedIn | null
 }
 
 export type BoxPlan = {
@@ -541,7 +543,7 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
       if (!read.due && !read.recurrence) undated += 1
       for (const one of effectsOf(read, line.text, now)) tokens.push({ ...token(one.kind, at(one.from), at(one.to), one.effect), ...(one.day && { day: one.day }), ...(one.guess && { guess: one.guess }) })
       // "with Shaun": a person or a source the book knows is linked as the task is made; one it does not know is offered.
-      if (ctx.names) for (const one of namesInTask(line.text, ctx.names, [...plain, ...read.spans], ctx.namesOff)) {
+      if (ctx.names && ctx.people) for (const one of namesInTask(line.text, ctx.people(line.text), ctx.names, [...plain, ...read.spans], ctx.namesOff)) {
         const kind: TokenKind = one.known ? 'person' : 'person-new'
         // "+ Ro", "+ Ror": a name the caret is still in is not offered until it is written, as the task field does.
         if (!one.known && at(one.to) === caret) continue
@@ -660,7 +662,7 @@ export function boxTokensPlugin({ context, onPlan, onKept, onHover }: BoxTokensO
       init: (_, state) => make(state.doc, context().off ? [] : keptFor(state.doc), 0, 0, state.selection.empty ? state.selection.from : -1),
       apply: (tr: Transaction, was: State, _old: EditorState, state: EditorState): State => {
         const meta = tr.getMeta(key) as Meta | undefined
-        // The caret moved off a name being typed: read again, so its "+ Rory" comes (only while one is held back or shown).
+        // The caret moved off a name being typed: read again, so its "+ Mrs Hudson" comes (only while one is held back or shown).
         const named = tr.selectionSet && !!context().names && /\b(with|call|email|ask|phone|text|meet|tell)\b|@/i.test(state.doc.textContent)
         if (!tr.docChanged && !meta && !named) return was
         let kept = was.kept

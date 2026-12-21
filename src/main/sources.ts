@@ -8,7 +8,10 @@ import { personKey } from './names'
 import { voiceOf, type Voice } from './voice'
 import { tagsIn, withoutTags } from './tag-words'
 import { plural } from './dates'
-import { namesInTask, type Known } from './task-people'
+import { everyday } from './name-match'
+import { peopleIn } from './roots'
+import { namesInTask, type Known, type NamedIn } from './task-people'
+import { understand } from './understand'
 import { LINK_ADDRESS } from './link-facts'
 
 /**
@@ -109,21 +112,41 @@ export function knownNames(): Known[] {
 }
 
 /**
- * Link the people and sources a task's name points at, as it is made (`skip`: the places read as a date or kept as
- * plain words, as readTask got them). Renamed (`was`, the old name): a name newly in it is linked, one no longer in
- * it is let go, and one in both keeps whatever it had, so a link taken off by its chip's x stays off.
+ * Who a task's words name, by the Mac's own reader (Apple's Natural Language, every Mac, offline, a few thousandths of a
+ * second for a line). null when it could not be asked (not a Mac, the helper missing or stopped): no rule of the app's
+ * own stands in for it. Someone new is taken as a note's offers take them (roots.ts peopleIn): a full name, since one
+ * word alone is wrong too often ("Reread Frankenstein").
  */
-export function linkTaskPeople(taskId: string, text: string, skip: { from: number; to: number }[] = [], was?: string): void {
-  ensureTaskPeople()
+async function namedIn(text: string): Promise<NamedIn | null> {
+  const said = await understand('read', { text: text.slice(0, 2000) })
+  if (said.error || !Array.isArray(said.names)) return null
+  const names = said.names as { text: string; kind: string }[]
+  const tidy = peopleIn(names, everyday, () => true)
+  return { people: [...new Set([...names.filter((one) => one.kind === 'person').map((one) => one.text), ...tidy])], fresh: tidy.filter((name) => name.includes(' ')) }
+}
+
+/**
+ * Link the people and sources a task's name points at, once it is made (`skip`: the places read as a date or kept as
+ * plain words, as readTask got them): the Mac's reader is asked who is in the words, so the task is never held up for
+ * it, and the pages are told when the links are in. Renamed (`was`, the old name): a name newly in it is linked, one no
+ * longer in it is let go, and one in both keeps whatever it had, so a link taken off by its chip's x stays off.
+ */
+export async function linkTaskPeople(taskId: string, text: string, skip: { from: number; to: number }[] = [], was?: string): Promise<void> {
   const db = database()
+  const [people, before] = await Promise.all([namedIn(text), was === undefined ? undefined : namedIn(was)])
+  // The Mac did not answer: nothing is linked, and nothing is let go. Another book opened meanwhile, or the task gone: neither is this one's.
+  if (!people || before === null || database() !== db || !db.prepare('select 1 from tasks where id = ?').get(taskId)) return
+  ensureTaskPeople()
   const known = knownNames()
   const keyOf = (one: { field: string; name: string }): string => `${one.field}:${personKey(one.name)}`
-  const now = namesInTask(text, known, skip).filter((one) => one.known)
-  const before = was === undefined ? null : new Set(namesInTask(was, known).filter((one) => one.known).map(keyOf))
+  const now = namesInTask(text, people, known, skip).filter((one) => one.known)
+  const had = before === undefined ? null : new Set(namesInTask(was!, before, known).filter((one) => one.known).map(keyOf))
   const after = new Set(now.map(keyOf))
-  if (before) for (const row of db.prepare('select field, name from task_people where task_id = ?').all(taskId) as { field: string; name: string }[])
-    if (!after.has(keyOf(row))) db.prepare('delete from task_people where task_id = ? and field = ? and name = ?').run(taskId, row.field, row.name)
-  for (const one of now) if (!before?.has(keyOf(one))) db.prepare('insert or ignore into task_people (task_id, field, name) values (?, ?, ?)').run(taskId, one.field, one.name)
+  const gone = had ? taskPeople(taskId).filter((row) => !after.has(keyOf(row))) : []
+  const fresh = now.filter((one) => !had?.has(keyOf(one)))
+  for (const row of gone) db.prepare('delete from task_people where task_id = ? and field = ? and name = ?').run(taskId, row.field, row.name)
+  for (const one of fresh) db.prepare('insert or ignore into task_people (task_id, field, name) values (?, ?, ?)').run(taskId, one.field, one.name)
+  if (gone.length || fresh.length) changed()
 }
 
 /** The people and sources a task is linked to, for its page. */
@@ -323,6 +346,8 @@ export function registerSources(): void {
     return true
   })
   ipcMain.handle('haligtree:names:known', () => knownNames())
+  // Who the Mac's own reader says is a person in a line being typed (understand.ts), null where it cannot be asked.
+  ipcMain.handle('haligtree:names:read', (_event, text: unknown) => namedIn(String(text ?? '')))
 
   ipcMain.handle('haligtree:source:set', (_event, field: unknown, name: unknown, thoughts: unknown) => {
     if (!isField(field) || typeof name !== 'string' || !personKey(name)) return false

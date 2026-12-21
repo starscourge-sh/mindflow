@@ -3384,7 +3384,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           onLeave={() => (title.current?.value ?? named.text).trim() === named.text && typeName(task.id, null)}
           onSave={(name) => void rename(name).finally(() => typeName(task.id, null))}
         />
-        {/* The people and sources it names, as the add bar shows them (lib/task-people.tsx): linked ones, and "+ Rory". */}
+        {/* The people and sources it names, as the add bar shows them (lib/task-people.tsx): linked ones, and "+ Mrs Hudson". */}
         <div className="page-narrow mx-auto mb-2 w-full px-12 empty:hidden"><TaskPeople taskId={task.id} typed={typing?.title === task.title ? typing.text : named.text} /></div>
         {/* Its linked page under the name, as the chip the add bar showed (task-site.tsx); taken off, its line folds away. */}
         <AnimatePresence initial={false}>

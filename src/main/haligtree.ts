@@ -1342,7 +1342,7 @@ function addTask(text: string, origin: string | null = null, today = false, plai
   if (href) db.prepare('update tasks set link = ? where id = ?').run(href, id)
   privateFrom(id, origin)
   // The people and sources its words name, as the field lit them (task-people.ts): "meeting with Shaun" shows on Shaun's page.
-  linkTaskPeople(id, linkOut(text).text, [...plain, ...task.spans])
+  void linkTaskPeople(id, linkOut(text).text, [...plain, ...task.spans])
   return { id, number, existed: false }
 }
 
@@ -5419,7 +5419,7 @@ export function registerHaligtree(): void {
     }
     // Renamed: the people and sources it names now are linked, the ones it no longer names let go (task-people.ts).
     const nameWas = typeof patch.title === 'string' ? (db.prepare('select title from tasks where id = ?').get(id) as { title: string } | undefined)?.title : undefined
-    if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) linkTaskPeople(id, patch.title, [], nameWas)
+    if (typeof patch.title === 'string' && nameWas !== undefined && nameWas !== patch.title) void linkTaskPeople(id, patch.title, [], nameWas)
     // Made a step on another goal: from now (a digest's "steps added"); taken off, no time.
     if (patch.goal !== undefined && (db.prepare('select goal_id from tasks where id = ?').get(id) as { goal_id: string | null } | undefined)?.goal_id !== patch.goal)
       db.prepare('update tasks set goal_linked_at = ? where id = ?').run(patch.goal ? now() : null, id)
