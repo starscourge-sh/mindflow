@@ -842,9 +842,9 @@ const endings = (item: Item): MenuItem[] => onIce(item) ? [{ label: ACT.thaw, hi
 /**
  * A goal's own lines, the same on its row and over its page, in the islands a note's and a task's menu have: the goal
  * itself (its name, its day, whether it is private), where it goes, then where to look at it. `rename` puts the caret in
- * its name on its page; `redate` opens the calendar beside what was pressed.
+ * its name on its page; `redate` opens the calendar beside what was pressed. `home`: Home's own lines for it, there.
  */
-const goalMenu = (item: Item, rename: () => void, redate: (item: Item) => void): RowItem[] => [
+const goalMenu = (item: Item, rename: () => void, redate: (item: Item) => void, home?: MenuItem[]): RowItem[] => [
   { island: 'This goal', rows: [
     { label: ACT.rename, run: rename },
     !item.closedAt && { label: ACT.day(item), run: () => redate(item) },
@@ -858,9 +858,10 @@ const goalMenu = (item: Item, rename: () => void, redate: (item: Item) => void):
   ] },
   { island: 'Open and look', rows: [
     ...openItems('goal', item.id),
-    !item.closedAt && !someday(item) && { label: ACT.home(onHome(item)), hint: onHome(item) ? 'Off the top of Home' : 'At the top of Home', run: () => setOnHome(item, !onHome(item)) },
+    !home && !item.closedAt && !someday(item) && { label: ACT.home(onHome(item)), hint: onHome(item) ? 'Off the top of Home' : 'At the top of Home', run: () => setOnHome(item, !onHome(item)) },
     copyLinkItem(`goal:${item.id}`, item.title)
-  ] }
+  ] },
+  ...(home ? [{ island: 'On Home', rows: home }] : [])
 ]
 /** Its focus sessions on a calendar of its own (main/events.ts `goal:calendar`), shown or put away, with Undo. */
 const sessionsOnCalendar = (item: Item): MenuItem => {
@@ -2200,6 +2201,7 @@ export function GoalStrip({ onOpen, className = '' }: { onOpen?: (type: string, 
   useReading(!settings || unloaded(all))
   const today = useToday()
   const home = useHomeGoals(settings)
+  const [redate, redating] = useRedate()
   const open = openOnes(all)
   // Off until asked for; then the nearest few, or only the chosen, in the order they were put.
   const shown = goalsForHome(open, home)
@@ -2207,18 +2209,19 @@ export function GoalStrip({ onOpen, className = '' }: { onOpen?: (type: string, 
   const chosen = home.mode === 'chosen'
   return (
     <div className={`flex flex-col ${className}`} role="group" aria-label="Goals" data-goals-home={home.mode}>
+      {redating}
       {shown.map((goal, at) => {
         const left = daysLeft(goal.goalAt!, today)
         const way = wayThrough(goal.goalFrom ?? today, goal.goalAt!)
-        // Right-click: this goal here, its place among the chosen, what Home shows at all, and the strip put away.
-        const menu: MenuItem[] = [
+        // Right-click: the goal's own menu, as its row in Goals has it; then its place among the chosen, what Home shows at
+        // all, and the strip put away.
+        const menu = goalMenu(goal, () => (onOpen?.('goal', goal.id), wantField(goal.id, 'name')), redate, [
           chosen && at > 0 && { label: 'Move up', keys: '⌥↑', run: () => moveOnHome(goal, -1) },
           chosen && at < shown.length - 1 && { label: 'Move down', keys: '⌥↓', run: () => moveOnHome(goal, 1) },
           chosen ? { label: 'Take off Home', run: () => setOnHome(goal, false) } : { label: 'Show only this one', hint: 'Home then shows the goals you choose', run: () => setOnHome(goal, true) },
-          'separator',
           { label: 'Choose what shows here…', hint: 'In Settings', run: () => window.dispatchEvent(new CustomEvent('haligtree:settings-at', { detail: 'goals-home' })) },
           { label: 'Hide goals here', run: hideStrip }
-        ]
+        ])
         return (
           <RowMenu key={goal.id} items={menu}>
           <div role="button" tabIndex={0} data-strip-goal={goal.id} data-private={goal.private ? '' : undefined}

@@ -454,6 +454,11 @@ try {
   await goKeys(['g', 'y'])
   const strip = await h.evaluate(() => ({ page: document.querySelector('[data-page]')?.getAttribute('data-page'), mode: document.querySelector('[data-goals-home]')?.getAttribute('data-goals-home'), goals: document.querySelectorAll('[data-strip-goal]').length }))
   check('What comes back: Goals on Home "Nearest", and G Y\'s Home shows the goals strip', strip.page === 'home' && strip.mode === 'nearest' && strip.goals > 0, JSON.stringify(strip))
+  // …and its day is changed there, from the same menu it has in Goals, with Home's own lines after (the queue, 20 Dec).
+  await h.locator('[data-strip-goal]').first().click({ button: 'right' }); await wait(500)
+  const lines = await h.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.innerText.split('\n')[0]))
+  check('…a goal there has its own menu, its day in it, then what Home shows', ['Rename', 'Change its day…', 'Hide goals here'].every((one, at, all) => lines.indexOf(one) > (at ? lines.indexOf(all[at - 1]) : -1)), JSON.stringify(lines))
+  await h.keyboard.press('Escape'); await wait(300)
   await openSettings()
   await section('What comes back to you')
   await row('Goals on Home').locator('button[aria-label="Off"]').first().click(); await wait(700)
