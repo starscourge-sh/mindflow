@@ -4,9 +4,16 @@ import { useHere } from './split'
 import { refuse } from '@/components/haligtree/ui'
 
 type ShowLine = { label: string; keys?: string; run: () => void }
-/** The open note's “Show in list”, from the page whose list holds it: its header's ⋯ menu reads it (never a line's right-click menu, which is about the line). */
-export const ShowInListContext = createContext<ShowLine | null>(null)
-export const useShowLine = (): ShowLine | null => useContext(ShowInListContext)
+/**
+ * What a page gives the thing open beside its list, for the head over it to draw, whatever the thing is (a note, a
+ * question, a gem, a task, a goal): “Show in list” in its ⋯ menu (never a line's right-click menu, which is about the
+ * line), and the ✕ that puts it away. Given by the page, so no head can be without one (the owner, 20 Dec, of a goal
+ * beside Goals: "does not have an x for close like" a task). A page that stands alone, in a window of its own or over
+ * the page, is given nothing and draws neither.
+ */
+export const BesideContext = createContext<{ show?: ShowLine; close: () => void } | null>(null)
+export const useShowLine = (): ShowLine | null => useContext(BesideContext)?.show ?? null
+export const useCloseBeside = (): (() => void) | null => useContext(BesideContext)?.close ?? null
 
 /** The key for “Show in list”: free everywhere in the app. */
 const SHOW_KEY = '⌥⌘L'

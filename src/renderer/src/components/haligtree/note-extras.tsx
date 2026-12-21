@@ -5,7 +5,7 @@ import { Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, se
 import { ChangedLine } from './changed-line'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
-import { useShowLine } from '@/lib/show-in-list'
+import { useCloseBeside, useShowLine } from '@/lib/show-in-list'
 import { layerOpen } from '@/lib/menu-keys'
 import { createPortal } from 'react-dom'
 import { AlignLeft, CalendarDays, ChevronDown, PenLine, Plus, Star } from 'lucide-react'
@@ -40,7 +40,7 @@ import { PAGE_WIDTHS, setPageWidth as setWidthEverywhere, showDetails, useDetail
 import { canSplit, usePane, usePaneWidth } from '@/lib/split'
 import { openApart } from '@/lib/apart'
 import ExternalLinkIcon from '@/components/ui/external-link-icon'
-import { Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly } from './ui'
+import { CloseBeside, Island, POP_ISLANDS, Prop, PropInput, Rolling, Tip, Typed, ask, refuse, toast, quietly } from './ui'
 import { Does, GHOST, GhostText } from './ghost'
 import { cn } from '@/lib/cn'
 import ExpandIcon from '@/components/ui/expand-icon'
@@ -665,6 +665,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   // The header's own lines are not said twice when the note's menu has them too.
   const OWN = ['Add to Favorites', 'Remove from Favorites', 'Version history', 'Lock this note', 'Unlock this note', ...(copyKey ? ['Copy link'] : [])]
   // Opened away from its own list (search, a link, its own window): that list, the main window's, opened on it, which shows its row.
+  const close = useCloseBeside()
   const show = useShowLine() ?? { label: 'Show in list', run: () => window.api.openInHome(type, String(versions.id), 'show-in-list') }
   // "Date it…": when the note is about, a year to a day (dated-this-day.tsx), on every note's menu.
   const ownTable = versions.table === 'captures' || versions.table === 'nuggets' ? versions.table : undefined
@@ -922,6 +923,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
                 ], away ? [] : binned.map((one) => entry(one)))}
               </DropdownMenuContent>
             </DropdownMenu>
+            {close && <CloseBeside esc={false} onClose={close} />}
           </div>
         )} />
       )}

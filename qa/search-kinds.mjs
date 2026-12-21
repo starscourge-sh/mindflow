@@ -319,6 +319,19 @@ try {
   }))
   check('standing still on the Inbox for 2 s, its foot never changes: no fade or blur comes or goes', still.length === 1, still.join(' | '))
   await c.size(1200, 800)
+  // One of each opened beside its list ends its head in the same ✕, and the ✕ puts it away (the owner, 20 Dec, of a goal
+  // beside Goals: "does not have an x for close like" a task).
+  const unclosed = []
+  for (const [name, id, row] of [['Writing', 'articles', 'button[data-row][data-type]'], ['Gems', 'nuggets', 'button[data-row][data-type]'], ['Questions', 'questions', 'button[data-row][data-type]'], ['Goals', 'goals', 'button[data-row]'], ['Tasks', 'alltasks', '[data-task-row][data-id] [data-title]']]) {
+    await go(id); await h.waitForTimeout(600)
+    await h.locator(`[data-pane-front] ${row}`).first().click(); await h.waitForTimeout(1200)
+    const head = h.locator('[data-pane-front] [data-note-head]:visible')
+    const last = head.locator('button:visible').last()
+    if ((await last.getAttribute('data-close-beside').catch(() => null)) === null) { unclosed.push(`${name}: no ✕ at the end of its head`); continue }
+    await last.click(); await h.waitForTimeout(700)
+    if (await head.count()) unclosed.push(`${name}: still open after its ✕`)
+  }
+  check('a note, a gem, a question, a goal and a task opened beside their lists each end their head in a ✕ that puts them away', !unclosed.length, unclosed.join(' | '))
   // An everyday user leaves a Wide note for a page of another kind. The sample book's commonplace pages keep Wide as
   // their own width (their margin on, they read cramped at the book's Narrow: the owner, 16 Dec, "only do wide on
   // those pages"); every other page keeps the book's. Goals, come to from such a note, is at its own width from its

@@ -24,6 +24,7 @@ import { rowOnly, unloaded, useLastAsked, useLive, haligtree, type Gloss, type G
 import { exampleGoals } from '@/lib/examples'
 import { Example } from './example'
 import { useKept, useOpened } from '@/lib/nav'
+import { BesideContext } from '@/lib/show-in-list'
 import { readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { ShowMore, useShowMore } from './show-more'
@@ -38,7 +39,7 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, NewButton, Grows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { AskKey, NewButton, Grows, Island, Kbd, OpenHead, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
 import { pickFiles } from '@/lib/pick-files'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -953,16 +954,17 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
       if (found) setShow(tabOf(found))
     })
   }
+  const shut = (): void => (asked(), setComing(null), setOpen(null))
   // Open or Settled: the goal beside the list is always one of it, its first, or none.
   const switchTo = (which: Tab): void => {
     setShow(which)
     if (!open || tabOf(open) === which) return
     const first = listOf(which)[0]
     if (first) pick(first.id)
-    else (asked(), setComing(null), setOpen(null))
+    else shut()
   }
   // Opening one is a step Back returns from; Open or Settled is kept in it.
-  useOpened(open?.id, focus, pick, () => (asked(), setComing(null), setOpen(null)), { shown: stepped.map((one) => one.id), kind: 'item' })
+  useOpened(open?.id, focus, pick, shut, { shown: stepped.map((one) => one.id), kind: 'item' })
   useKept('tab', show, setShow, 'open', 'step')
   // Read again when anything changes, so a log added from the box shows.
   useEffect(() => {
@@ -971,7 +973,9 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     const off = window.api.captures.onChange(() => open && void haligtree.item(open.id).then((found) => void (gone || setOpen(rowOnly(found)))))
     return () => void ((gone = true), off())
   }, [open?.id])
-  const [cursor, setCursor] = useListKeys(walked.length, { onOpen: (index) => pick(walked[index].id), opened: walked.findIndex((one) => one.id === (coming ?? open?.id)), onExtend: (from, to) => several.picking.extend(walked[from]?.id, walked[to].id) })
+  const [cursor, setCursor] = useListKeys(walked.length, { onOpen: (index) => pick(walked[index].id), opened: walked.findIndex((one) => one.id === (coming ?? open?.id)), onExtend: (from, to) => several.picking.extend(walked[from]?.id, walked[to].id),
+    // Esc puts the open one away from the list, as a task's does.
+    onEscape: () => void (open && !several.chosen.length && !document.querySelector('[role="menu"], [role="dialog"]') && (chime('fold'), shut())) })
   const go = (type: string, id: string): void => (type === 'goal' ? pick(id) : onOpen?.(type, id))
   // x, ⇧-click and ⌘A pick several, for the queue or the archive together.
   const here = useHere()
@@ -1109,8 +1113,8 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         )}
       </Page>
       {/* In a window of its own, its place here says so (GoalDetail's own Apart), and it is read again on every change. */}
-      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <GoalDetail key={open.id} item={open}
-        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} />}
+      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <BesideContext.Provider value={{ close: shut }}><GoalDetail key={open.id} item={open}
+        top={<ReadsIn apart reading={unloaded(all)} className="contents" data-apart="stepper"><Stepper at={stepped.findIndex((one) => one.id === open.id)} total={stepped.length} onStep={(to) => pick(stepped[to].id)} /></ReadsIn>} /></BesideContext.Provider>}
     </ReadsIn>
   )
 }
@@ -1209,12 +1213,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
       {/* data-grow: its foot keeps room under the floating Goals / Someday / On ice / Ended switch, as an open task's does
           (main.css), so the progress log's last words scroll clear of it (R1, 13 Dec: the switch sat on "Starter fed…"). */}
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pt-3">
-        {/* Where it sits in the list, and on the right its "…", as a task's page has its ✕ there. */}
-        {/* data-note-head: in a window of its own its "…" stays pressable under the strip that holds the window (note-window.tsx). */}
-        <div data-note-head className="page-column flex min-h-7 w-full items-center gap-2 px-5 @[44rem]/note:px-8">
-          {top ?? <span />}
-          <span className="ml-auto"><MenuButton small items={pageMenu(item)} /></span>
-        </div>
+        <OpenHead left={top} name={item.title} menu={() => pageMenu(item)} className="page-column px-5 @[44rem]/note:px-8" />
         <CollectionHeader
           // No cover and no second number: the title, its date line, then the road's own card says the days once.
           cover={null}

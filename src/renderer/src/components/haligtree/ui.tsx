@@ -69,7 +69,8 @@ import { Avatar, PersonMenu } from './avatar'
 import { pasteAvatar, pickAvatar, setAvatar } from '@/lib/people'
 import { near } from '../../../../main/near'
 import { asideItem, canSplit, openAside, useHere, useListHere, usePane } from '@/lib/split'
-import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
+import { RowMenu, RowMenuButton, copyLinkItem, type RowItem } from './row-menu'
+import { useCloseBeside } from '@/lib/show-in-list'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
 import { hoverNote } from './note-preview'
@@ -765,14 +766,32 @@ export function Props({ children, className, fold = false }: { children: ReactNo
  * details), drawn as a split pane's own ✕: the same size, icon and place at
  * the right of its top row. Esc does the same from the list.
  */
-export function CloseBeside({ onClose, label = 'Close', className = '' }: { onClose: () => void; /** Where “Close” would read as the sheet's own act (Close the day): what leaving does. */ label?: string; className?: string }): React.JSX.Element {
+export function CloseBeside({ onClose, label = 'Close', esc = true, className = '' }: { onClose: () => void; /** Where “Close” would read as the sheet's own act (Close the day): what leaving does. */ label?: string; /** False on a note, where Esc is the editor's (Vim's): never said where it does not close. */ esc?: boolean; className?: string }): React.JSX.Element {
   return (
-    <Tip label={`${label}  Esc`}>
+    <Tip label={esc ? `${label}  Esc` : label}>
       <button type="button" data-close-beside aria-label={label} onClick={() => (chime('fold'), onClose())}
         className={`flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${className}`}>
         <AliveIcon icon={XIcon} size={14} />
       </button>
     </Tip>
+  )
+}
+
+/**
+ * The row over what is open beside its list, a task's page and a goal's the same: its place in that list on the left; on
+ * the right its “…”, the very menu its row's right click opens, and the ✕ that puts it away. A note's (NoteHeader) has a
+ * note's own tools before its “…” and ends in the same ✕.
+ */
+export function OpenHead({ left, menu, name, onClose, className = '' }: { left?: React.ReactNode; menu: () => RowItem[]; /** What it is called, for its “…” read aloud. */ name: string; /** Left out, the page it is beside says (BesideContext). */ onClose?: () => void; className?: string }): React.JSX.Element {
+  const beside = useCloseBeside()
+  const close = onClose ?? beside
+  return (
+    // data-note-head: in a window of its own its "…" and ✕ stay pressable under the strip that holds the window (note-window.tsx).
+    <div data-note-head className={cn('flex min-h-7 w-full items-center', className)}>
+      {left}
+      <RowMenu items={menu}><span className="ml-auto flex"><RowMenuButton label={`${name} menu`} /></span></RowMenu>
+      {close && <CloseBeside onClose={close} />}
+    </div>
   )
 }
 

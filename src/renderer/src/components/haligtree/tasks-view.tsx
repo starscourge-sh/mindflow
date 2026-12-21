@@ -36,7 +36,7 @@ import { Apart } from '@/lib/apart'
 import { call, focusToolsShown, useFocusTools, splitTags, unloaded, useLastAsked, useLive, haligtree, when, whenInLine, type Focus, type Made, type Session, type Settings, type Subtask, type Task, type TaskFull } from '@/lib/haligtree'
 import { useKept as useStepKept, useNav, useOpened } from '@/lib/nav'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
-import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-list'
+import { BesideContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
@@ -50,7 +50,7 @@ import { LitWords, PriorityRing, PriorityWord, TaskInput, keptIn, ownWords, plan
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './tag-picker'
-import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, Stepper, quietly, guarded, CloseBeside, AppNamed } from './ui'
+import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, OpenHead, Stepper, quietly, guarded, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
 import { Chip, Display, arrange, fadeSides, useView, type Facet } from './display'
@@ -65,7 +65,7 @@ import { placeFor } from './picker-at'
 import { Lineage } from './lineage'
 import { TaskRemindBefore } from './calendar-events'
 import { TomorrowBox } from './tomorrow-lines'
-import { RowMenu, copy, copyLinkItem, openFromGrip, type RowItem } from './row-menu'
+import { RowMenu, copy, copyLinkItem, type RowItem } from './row-menu'
 import { Input } from '@/components/ui/input'
 import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -2970,7 +2970,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         )}
         {mode === 'today' && !example && <TomorrowBox className="list-edge mt-6 mb-10" />}
       </Page>
-      {coming && coming !== open?.id && !matrixed ? <NoteComing id={coming} title={tasks.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><TaskDetail top={<ReadsIn apart reading={reading && !example} className="contents" data-apart="stepper"><Stepper at={shown.findIndex((one) => one.id === open.id)} total={shown.length} onStep={(to) => pick(shown[to].id)} /></ReadsIn>} key={open.id} task={open} onClose={() => setOpen(null)} onOpen={onOpen} /></ShowInListContext.Provider>}
+      {coming && coming !== open?.id && !matrixed ? <NoteComing id={coming} title={tasks.find((one) => one.id === coming)?.title} /> : open && <BesideContext.Provider value={{ show: showOpen, close: () => setOpen(null) }}><TaskDetail top={<ReadsIn apart reading={reading && !example} className="contents" data-apart="stepper"><Stepper at={shown.findIndex((one) => one.id === open.id)} total={shown.length} onStep={(to) => pick(shown[to].id)} /></ReadsIn>} key={open.id} task={open} onClose={() => setOpen(null)} onOpen={onOpen} /></BesideContext.Provider>}
     </ReadsIn>
   )
 }
@@ -3344,21 +3344,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
     <div data-open={first.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
       {/* Its own words, cards and subtasks scroll as one beside the details, never a short box of notes. */}
       <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col pt-6 @[40rem]/page:overflow-y-auto">
-        {/* Where it sits in the list, and on the right the ✕ that puts it away, as a split pane has. */}
-        {/* Its “…”: the very menu its row's right-click opens (taskMenu, in islands), beside the ✕ as a project's head has it. */}
-        {/* data-note-head: in a window of its own its "…" and ✕ stay pressable under the strip that holds the window (note-window.tsx). */}
-        <div data-note-head className="-mt-3 mb-1 flex items-center px-3 @[40rem]/page:px-[4.25rem]">{top}
-          <RowMenu items={() => taskMenu(task, { now, closed: onClose })}>
-            <span className="ml-auto flex">
-              <Tip label="More">
-                <button type="button" data-task-page-more="" aria-label={`${splitTags(task.title).text || 'Task'} menu`} onClick={openFromGrip} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                  <Ellipsis className="size-4" />
-                </button>
-              </Tip>
-            </span>
-          </RowMenu>
-          <CloseBeside onClose={onClose} />
-        </div>
+        <OpenHead left={top} name={splitTags(task.title).text || 'Task'} menu={() => taskMenu(task, { now, closed: onClose })} onClose={onClose} className="-mt-3 mb-1 px-3 @[40rem]/page:px-[4.25rem]" />
         {/* Where you said you would pick up, as the last session ended: on its own line, plain to see. */}
         {task.pickup && task.status === 'open' && (
           <div data-pickup-note className="page-narrow mx-auto mb-3 flex w-full items-start gap-3 px-12">

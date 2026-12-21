@@ -45,7 +45,7 @@ import { makeTask, makeTasks, type TaskNote } from '@/lib/tasks'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { binItem, moveToBin, useCameBack } from '@/lib/to-bin'
-import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
+import { BesideContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { canMoveTier, isGemNow, moveTier } from './gem-or-card'
 import { openLine } from './study'
@@ -676,7 +676,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     return () => window.removeEventListener('keydown', onKey, true)
   })
   // Opening one, or putting it away, is a step Back returns from.
-  const hush = useOpened(open?.id, focus, pick, () => (asked(), setComing(null), setOpen(null)), { shown: items.map((one) => one.id), kind: 'item' })
+  const shut = (): void => (asked(), setComing(null), setOpen(null))
+  const hush = useOpened(open?.id, focus, pick, shut, { shown: items.map((one) => one.id), kind: 'item' })
   // The open one moved to another folder (the place chip, ⇧⌘M, a drag onto the sidebar) and so gone from this list: the
   // pane follows the list to the one beside it, as Mail's does, never left on a page no longer here (item 175).
   const sat = useRef<{ id: string; at: number; folder?: string } | null>(null)
@@ -688,7 +689,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     if (!open || openAt >= 0 || before?.id !== open.id || before.folder === openFolder) return
     const next = items[before.at] ?? items[before.at - 1]
     if (next && !isGroup(next.id)) pick(next.id)
-    else (asked(), setComing(null), setOpen(null))
+    else shut()
   }, [open?.id, openAt, openFolder]) // eslint-disable-line react-hooks/exhaustive-deps
   // The ones either side, read ahead for the stepper's ↓ and ↑.
   useEffect(() => {
@@ -971,7 +972,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
       {sorting && (
         <OneAtATime items={sorting.map((id) => ({ type: typeOf(id), id }))} sorting onClose={() => setSorting(null)} />
       )}
-      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <ShowInListContext.Provider value={showOpen}><Apart type={keptType(open)} id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><ItemDetail top={<div data-head-left className="flex min-w-0 items-center gap-2">{placeOf(open)}<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper"><Stepper turns at={walk ? walk.indexOf(open.id) : items.findIndex((one) => one.id === open.id)} total={walk ? walk.length : items.length} onStep={(to) => ((stepped.current = true), pick(walk ? walk[to] : items[to].id))} /></ReadsIn></div>} key={open.id} item={open} board={{ onShown: setBoarded, list: listOut, onList: setListOut }} onOpen={(type, id) => (type === 'capture' && byId.has(id) ? pick(id) : onOpen?.(type, id))} /></Apart></ShowInListContext.Provider>}
+      {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.title} /> : open && <BesideContext.Provider value={{ show: showOpen, close: shut }}><Apart type={keptType(open)} id={open.id} title={open.title} hidden={!!open.private} onBack={() => haligtree.item(open.id).then((fresh) => fresh && setOpen(fresh))}><ItemDetail top={<div data-head-left className="flex min-w-0 items-center gap-2">{placeOf(open)}<ReadsIn apart reading={listUnread} className="contents" data-apart="stepper"><Stepper turns at={walk ? walk.indexOf(open.id) : items.findIndex((one) => one.id === open.id)} total={walk ? walk.length : items.length} onStep={(to) => ((stepped.current = true), pick(walk ? walk[to] : items[to].id))} /></ReadsIn></div>} key={open.id} item={open} board={{ onShown: setBoarded, list: listOut, onList: setListOut }} onOpen={(type, id) => (type === 'capture' && byId.has(id) ? pick(id) : onOpen?.(type, id))} /></Apart></BesideContext.Provider>}
     </ReadsIn>
   )
 }

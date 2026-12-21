@@ -875,7 +875,7 @@ try {
     const taskName = ((await today()).find((one) => one.id === taskId)?.title ?? '').replace(/\s#\S+/g, '').trim()
     await openIn(taskRow, false)
     const taskWin = await windowOf((url) => url.searchParams.get('note') === `task:${taskId}`)
-    await taskWin?.waitForSelector('[data-task-page-more]', { timeout: 8000 }).catch(() => {})
+    await taskWin?.waitForSelector('[data-note-head] [data-row-menu-button]', { timeout: 8000 }).catch(() => {})
     const task = taskWin ? await pageOf(taskWin) : null
     check('a task opened in a new window from its row\'s right-click shows the task, never "This note was deleted"',
       !!task && !task.gone && !task.text.includes('This note was deleted') && !!taskName && task.text.includes(taskName.slice(0, 20)), JSON.stringify({ taskId, taskName, task: task && { ...task, text: task.text.slice(0, 300) } }))

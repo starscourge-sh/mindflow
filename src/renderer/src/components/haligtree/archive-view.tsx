@@ -25,6 +25,7 @@ import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { ROW_TILE } from './row-shape'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
+import { BesideContext } from '@/lib/show-in-list'
 import { FoldItem, MenuRows, NoMatch, Page, Stepper, Tip, toast, typing, useListKeys, VirtualList } from './ui'
 import { age, num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
@@ -447,9 +448,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       </div>
     </Page>
     {/* Open beside the list, as Writing's pages are: its own page, still archived until "Bring back". */}
-    {opened && (opened.table === 'captures'
+    {opened && <BesideContext.Provider value={{ close: () => setOpenId(null) }}>{opened.table === 'captures'
       ? <CaptureWindow key={opened.id} id={opened.id} pane={{ top, onOpen }} />
-      : <ItemWindow key={opened.id} id={opened.id} pane={{ top, onOpen }} />)}
+      : <ItemWindow key={opened.id} id={opened.id} pane={{ top, onOpen }} />}</BesideContext.Provider>}
     </>
   )
 }

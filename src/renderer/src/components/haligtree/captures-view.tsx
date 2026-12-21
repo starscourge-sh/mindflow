@@ -45,7 +45,7 @@ import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './task-about'
 import { actsOn } from '@/lib/one-or-many'
 import { lastBinned, moveToBin, useCameBack } from '@/lib/to-bin'
-import { ShowInListContext, useShowInList } from '@/lib/show-in-list'
+import { BesideContext, useShowInList } from '@/lib/show-in-list'
 import { readAgain, useSameWords } from '@/lib/same-words'
 import { Apart } from '@/lib/apart'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
@@ -658,7 +658,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     return { ...captureEntry(one), sub: withCue(<MadeCue way="became" said={becameSaid(became.length)} kin={became.map((id) => ({ id, title: titleOf(id) }))} onOpen={pick} />, rest) }
   } : undefined
   // Opening one, or putting it away, is a step Back returns from.
-  useOpened(open?.id ?? task?.id, focus, pick, () => (asked(), setComing(null), setOpen(null), setTask(null)), { shown: shown.map((one) => one.id), kind: task ? 'task' : 'capture' })
+  const shut = (): void => (asked(), setComing(null), setOpen(null), setTask(null))
+  useOpened(open?.id ?? task?.id, focus, pick, shut, { shown: shown.map((one) => one.id), kind: task ? 'task' : 'capture' })
   // The ones either side, read ahead for the stepper's ↓ and ↑.
   useEffect(() => {
     const at = whole.findIndex((one) => one.id === open?.id)
@@ -965,20 +966,20 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       </Page>
       )}
       {sorting && <OneAtATime items={sorting.map((id) => ({ type: 'capture', id }))} sorting onClose={() => setSorting(null)} />}
-      {task && <ShowInListContext.Provider value={showOpen}><TaskDetail key={task.id} task={task} onClose={() => setTask(null)} onOpen={onOpen}
-        top={<Stepper at={whole.findIndex((one) => one.id === task.id)} total={whole.length} onStep={stepTo} />} /></ShowInListContext.Provider>}
+      {task && <BesideContext.Provider value={{ show: showOpen, close: shut }}><TaskDetail key={task.id} task={task} onClose={() => setTask(null)} onOpen={onOpen}
+        top={<Stepper at={whole.findIndex((one) => one.id === task.id)} total={whole.length} onStep={stepTo} />} /></BesideContext.Provider>}
       {coming && coming !== open?.id ? <NoteComing id={coming} title={all.find((one) => one.id === coming)?.label} /> : open && rereading === open.id ? <NoteComing id={open.id} title={meta?.label} /> : open && meta?.kind === 'question' ? (
         // A question opens where it is clicked, its own page drawn there (its clues, how it ends): the kind decides how a
         // page is drawn, never which section it opens in (nothing moves between tabs).
-        <ShowInListContext.Provider value={showOpen}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
+        <BesideContext.Provider value={{ show: showOpen, close: shut }}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
           onBack={() => window.api.captures.get(open.id).then((found) => found && (setOpen(found), setRev((n) => n + 1)))}>
           <QuestionHere id={open.id} title={meta.label} onOpen={onOpen}
             top={<Stepper turns at={whole.findIndex((one) => one.id === open.id)} total={whole.length} onStep={stepTo} />} />
-        </Apart></ShowInListContext.Provider>
+        </Apart></BesideContext.Provider>
       ) : open && meta ? (
         // Opened in a window of its own, its place says so (lib/apart.tsx),
         // and only that window's editor saves it; back, it is read afresh.
-        <ShowInListContext.Provider value={showOpen}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
+        <BesideContext.Provider value={{ show: showOpen, close: shut }}><Apart type="capture" id={open.id} title={meta.label} hidden={!!meta.private}
           onBack={() => window.api.captures.get(open.id).then((found) => found && (setOpen(found), setRev((n) => n + 1)))}>
         {/* Slides to where the list leaves it room, when the list folds or comes back (and only then: `besideNote`). */}
         <motion.div layout={still() ? false : 'position'} layoutDependency={besideNote} transition={spring.slow} data-open={open.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
@@ -1093,7 +1094,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
           {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={onOpen} fold={!boardShown} onBack={comeBack}
             margin={writingNote ? <><Marginalia id={open.id} names={named} editor={() => editor} /><FolderMargin id={open.id} editor={() => editor} /></> : undefined} />}
         </motion.div>
-        </Apart></ShowInListContext.Provider>
+        </Apart></BesideContext.Provider>
       ) : null}
     </ReadsIn>
   )
