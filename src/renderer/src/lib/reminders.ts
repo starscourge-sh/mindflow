@@ -3,6 +3,7 @@ import { haligtree, splitTags, type Task } from './haligtree'
 import { chime } from './sound'
 import { toast } from '@/components/haligtree/ui'
 import { quoted } from '../../../main/clip'
+import { num } from '../../../main/dates'
 import { readTask } from '../../../main/task-words'
 
 /**
@@ -26,15 +27,29 @@ const notIn = (said: Said): void =>
       ? 'macOS refuses Reminders to this build. Builds are not signed by a developer yet, so a switch turned on for an earlier one may not count: remove Haligtree in Privacy & Security, Reminders, and add it again'
       : 'Haligtree can’t reach Reminders yet: allow it in System Settings, Privacy & Security, Reminders', undefined, 'info', { label: 'Open Settings', key: 'S', run: () => void window.api.haligtree('reminders:privacy') })
 
-export async function addToReminders(task: Task): Promise<void> {
-  const title = splitTags(task.title).text || task.title
-  // Known here first, so the lists main redraws on the change already say "Take out of Reminders".
-  linked.add(task.id)
-  const said = await window.api.haligtree<Said>('reminders:add', task.id, title, task.dueAt, !!task.allDay)
-  if (said.status !== 'on') return (linked.delete(task.id), notIn(said))
+const nameOf = (task: Task): string => splitTags(task.title).text || task.title
+const takeOut = async (tasks: Task[]): Promise<void> => {
+  for (const task of tasks) await window.api.haligtree('reminders:remove', task.id)
   await load()
-  chime('noted')
-  toast(`In Reminders: ${quoted(title, 80)}. Ticked there, it is done here`, () => void window.api.haligtree('reminders:remove', task.id).then(load))
+}
+
+/** One task or several, with one notice and one Undo. Refused, it stops there and says why once. */
+export async function addToReminders(tasks: Task[]): Promise<void> {
+  const put: Task[] = []
+  let refused: Said | null = null
+  for (const task of tasks) {
+    // Known here first, so the lists main redraws on the change already say "Take out of Reminders".
+    linked.add(task.id)
+    const said = await window.api.haligtree<Said>('reminders:add', task.id, nameOf(task), task.dueAt, !!task.allDay)
+    if (said.status === 'on') put.push(task)
+    else { linked.delete(task.id); refused = said; break }
+  }
+  if (put.length) {
+    await load()
+    chime('noted')
+    toast(put.length === 1 ? `In Reminders: ${quoted(nameOf(put[0]), 80)}. Ticked there, it is done here` : `In Reminders: ${num(put.length)} tasks. Ticked there, they are done here`, () => void takeOut(put))
+  }
+  if (refused) notIn(refused)
 }
 
 /** Whether you keep tasks in Reminders already: a brain dump then puts its tasks there too, unless you say not. */
@@ -52,24 +67,27 @@ export async function inReminders(id: string, words: string): Promise<boolean> {
   return true
 }
 
-export async function outOfReminders(task: Task): Promise<void> {
-  linked.delete(task.id)
-  await window.api.haligtree('reminders:remove', task.id)
-  await load()
+export async function outOfReminders(tasks: Task[]): Promise<void> {
+  for (const task of tasks) linked.delete(task.id)
+  await takeOut(tasks)
   chime('off')
-  toast('Taken out of Reminders', () => void addToReminders(task))
+  toast(tasks.length === 1 ? 'Taken out of Reminders' : `Taken out of Reminders: ${num(tasks.length)} tasks`, () => void addToReminders(tasks))
 }
 
 /**
- * The task menu's line: a one-off task only (a repeating one repeats in its own way there). Its words and what it
- * does are read as the menu opens, so a list drawn before the task went to Reminders still says the truth.
+ * The task menu's line, for one task or several: one-off tasks only (a repeating one repeats in its own way there), and
+ * among several the ones not there yet go in; all of them there, they come out. Its words and what it does are read as
+ * the menu opens, so a list drawn before the task went to Reminders still says the truth.
  */
-export const remindersItem = (task: Task): { label: string; hint?: string; run: () => void } | false =>
-  task.status === 'open' && !task.recurrence && {
-    get label() { return linked.has(task.id) ? 'Take out of Reminders' : 'Add to Reminders' },
-    get hint() { return linked.has(task.id) ? 'It stays here' : 'Your Mac’s Reminders; its tick comes back' },
-    run: () => void (linked.has(task.id) ? outOfReminders(task) : addToReminders(task)),
+export const remindersItem = (all: Task[], after: () => void = () => undefined): { label: string; hint?: string; run: () => void } | false => {
+  const tasks = all.filter((task) => task.status === 'open' && !task.recurrence)
+  const loose = (): Task[] => tasks.filter((task) => !linked.has(task.id))
+  return tasks.length > 0 && {
+    get label() { return loose().length ? 'Add to Reminders' : 'Take out of Reminders' },
+    get hint() { return loose().length ? `Your Mac’s Reminders; ${all.length === 1 ? 'its tick comes' : 'their ticks come'} back` : all.length === 1 ? 'It stays here' : 'They stay here' },
+    run: () => void (loose().length ? addToReminders(loose()) : outOfReminders(tasks)).then(after),
   }
+}
 
 /** Ticks kept in step both ways, from the main window. */
 export function useRemindersInStep(): void {

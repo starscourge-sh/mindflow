@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
-import { manyTaskItems } from './late-tasks'
+import { manyTaskItems } from './task-about'
 import { binItem, moveToBin } from '@/lib/to-bin'
 import { makeTasks, type TaskNote } from '@/lib/tasks'
 import { enqueue, queueItems } from '@/lib/reading-queue'
@@ -59,7 +59,7 @@ export function manyMenu(list: Pickable[], { pick, after, keys = true }: { pick?
     ] },
     // Its two lines in place: a submenu of two hid them a step away.
     { island: 'Reading queue', rows: reads.length > 0 ? queueItems(reads.map((each) => each.id)) : [] },
-    // The tasks among them: their day, priority and tags, as one task's menu has them.
+    // The tasks among them: their day, length, priority, goal and tags, as one task's menu has them.
     ...manyTaskItems(list.filter((each) => each.type === 'task').map((each) => each.id), { mixed: list.some((each) => each.type !== 'task'), after }),
     ...(pick ? ['separator' as const, ...pickLines(list.length, pick).map((line) => (line.id === 'select-all' && !keys ? { ...line, keys: undefined } : line))] : []),
     bins.length > 0 && 'separator',

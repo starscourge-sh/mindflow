@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
 import { CalendarArrowUp, Circle, Ellipsis, Sun, Sunrise } from 'lucide-react'
 import { chime } from '@/lib/sound'
-import { haligtree, type Task, type TaskWas } from '@/lib/haligtree'
+import { haligtree, type Item, type Task, type TaskPatch, type TaskWas } from '@/lib/haligtree'
+import { hoursSaid } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
-import { PriorityRing } from './task-input'
-import { toast } from './ui'
+import { quietly, toast } from './ui'
 import { askTag } from '@/lib/ask-tag'
-import { BUCKETS, isLate, lateDay, planKey, taskName, kidsSaid } from '@/lib/tasks'
+import { BUCKETS, isLate, lateDay, planKey, readySaid, spanOf, spanPatch, spanWords, taskName, kidsSaid } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../../main/task-words'
-import { dayjs, dayKey, num, plural } from '../../../../main/dates'
+import { dayjs, dayKey, num } from '../../../../main/dates'
+import { quoted } from '../../../../main/clip'
 
 /**
  * Late tasks, all moved at once: the "N late" on the Calendar and Today, and
@@ -57,7 +58,7 @@ const PICK = 'haligtree:late-pick'
  * The days a task can be moved to, as one row of chips with their words, as a task's own menu draws its date
  * (tasks-view.tsx `quick`): choices of one kind sit in one row, never a submenu of one line each (the owner, 20 Dec).
  */
-const dayChips = (to: (where: Where) => () => void, pick: () => void): RowItem => ({ name: 'Its date', swatches: [
+export const dayChips = (to: (where: Where) => () => void, pick: () => void): RowItem => ({ name: 'Its date', swatches: [
   { label: 'Today', word: 'Today', color: '', icon: <Sun className="size-4" style={{ color: 'var(--tt-color-text-green)' }} />, on: false, closes: true, run: to('today') },
   { label: 'Tomorrow', word: 'Tomorrow', color: '', icon: <Sunrise className="size-4" style={{ color: 'var(--tt-color-text-orange)' }} />, on: false, closes: true, run: to('tomorrow') },
   { label: 'Next week', word: 'Next week', color: '', icon: <CalendarArrowUp className="size-4" style={{ color: 'var(--tt-color-text-purple)' }} />, on: false, closes: true, run: to('week') },
@@ -164,21 +165,38 @@ addEventListener('contextmenu', (event) => void (lastMenuAt = { x: event.clientX
 const openOnes = async (ids: string[]): Promise<Task[]> =>
   (await Promise.all(ids.map((id) => haligtree.task(id)))).filter((task) => !!task && task.status === 'open') as Task[]
 
-/** Each one changed, one sound and one notice for the lot, and an Undo (⌘Z) that puts each back as it was. */
-async function together<T>(ids: string[], work: (task: Task) => Promise<T>, undo: (task: Task, was: T) => unknown, said: (n: number) => string, cue: Parameters<typeof chime>[0]): Promise<void> {
-  const tasks = await openOnes(ids)
+/** Which tasks: ids are read fresh, the open ones only; tasks in hand (a chip on a row, a task's own page) are taken as they stand. */
+type Which<K extends keyof Task> = string[] | Pick<Task, 'id' | K>[]
+const those = async (which: Which<never>): Promise<Task[]> => (typeof which[0] === 'string' ? openOnes(which as string[]) : which as Task[])
+/** "the task", "7 tasks". */
+const tasksSaid = (k: number): string => (k === 1 ? 'the task' : `${num(k)} tasks`)
+/** What a change says: its own words for one task, and how many for several ("Repeats every week: 7 tasks"). */
+const forSome = (said: string, k: number): string => (k === 1 ? said : `${said}: ${tasksSaid(k)}`)
+
+/** Each one changed, one sound and one notice for the lot, and an Undo (⌘Z) that puts each back as it was. With '' said, the change shows on its row: no notice, ⌘Z alone. */
+async function together<T>(which: Which<never>, work: (task: Task) => Promise<T>, undo: (task: Task, was: T) => unknown, said: (n: number, tasks: Task[]) => string, cue: Parameters<typeof chime>[0]): Promise<void> {
+  const tasks = await those(which)
   if (!tasks.length) return chime('nope')
   const was = await Promise.all(tasks.map(work))
   chime(cue)
-  toast(said(tasks.length), () => void Promise.all(tasks.map((task, at) => undo(task, was[at]))).then(() => chime('undo')))
+  const back = (): void => void Promise.all(tasks.map((task, at) => undo(task, was[at]))).then(() => chime('undo'))
+  const words = said(tasks.length, tasks)
+  if (words) toast(words, back)
+  else quietly(back)
+}
+/** The same, for a plain field: nothing to do when every one of them holds it already. */
+async function hold<K extends 'recurrence' | 'estimate' | 'goal' | 'getReady'>(which: Which<K>, field: K, value: Task[K] | null, said: (n: number, tasks: Task[]) => string, cue: Parameters<typeof chime>[0]): Promise<void> {
+  const tasks = await those(which)
+  if (tasks.every((task) => (task[field] ?? null) === value)) return chime('nope')
+  return together(tasks, (task) => haligtree.saveTask(task.id, { [field]: value } as TaskPatch), (task) => haligtree.saveTask(task.id, { [field]: task[field] ?? null } as TaskPatch), said, cue)
 }
 const putBack = (task: Task, before: TaskWas | true): Promise<unknown> =>
   haligtree.saveTask(task.id, { ...(task.dueAt ? { due: task.dueAt } : { due: null, plan: task.planFor }), ...(before === true ? {} : before) })
 
 /**
  * What can be done to several picked tasks at once: each acts on every open one with one sound, one notice and one
- * ⌘Z. A task's own menu (tasks-view.tsx `taskMenu`, for one task or several) and a mixed pick's menu
- * (`manyTaskItems`) both call these, so a day, a priority or a tag given to many is the same move wherever it is asked.
+ * ⌘Z. A task's own menu (tasks-view.tsx `taskMenu`, for one task or several), a mixed pick's menu (task-about.tsx
+ * `manyTaskItems`) and a row's own chips all call these, so a day, a length or a tag is the same move wherever it is asked.
  */
 export const forMany = {
   to: async (ids: string[], where: Where): Promise<void> => rescheduleAll(await openOnes(ids), where, ['the task', 'tasks']),
@@ -194,31 +212,21 @@ export const forMany = {
       (task, was) => was !== null && haligtree.saveTask(task.id, { title: was }), (k) => `Tagged ${k === 1 ? 'the task' : `${num(k)} tasks`} with #${tag}`, 'tag')
   },
   later: (ids: string[], which: keyof typeof BUCKETS): Promise<void> =>
-    together(ids, (task) => haligtree.saveTask(task.id, { plan: planKey(which) }), putBack, (k) => `Moved ${k === 1 ? 'the task' : `${num(k)} tasks`} to ${BUCKETS[which]}`, 'later')
-}
-
-/**
- * The tasks among notes picked together (the Inbox, a mixed pick): their day, priority and tags, each line saying it
- * is for the tasks only when `mixed`. `after` lets the picked ones go. Tasks picked on their own in a task list get a
- * task's own menu instead (task-pick.tsx).
- */
-export function manyTaskItems(ids: string[], { mixed = false, after = () => undefined }: { mixed?: boolean; after?: () => void } = {}): RowItem[] {
-  if (!ids.length) return []
-  const n = plural(ids.length, "task")
-  const go = (run: () => unknown) => (): void => void Promise.resolve(run()).then(after)
-  const to = (where: Where): (() => void) => go(() => forMany.to(ids, where))
-  // Two islands, each named for what is in it; with notes among them, the names say the lines are for the tasks only.
-  return [
-    { island: mixed ? `Reschedule ${n}` : 'Reschedule', rows: [
-      dayChips(to, () => (after(), forMany.pick(ids))),
-      { label: mixed ? `Clear the date of ${n}` : 'Clear the date', run: go(() => forMany.clearDate(ids)) },
-      { label: mixed ? `Move ${n} to Later` : 'Later', items: (Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: go(() => forMany.later(ids, which)) })) }
-    ] },
-    { island: mixed ? `Priority and tags for ${n}` : 'Priority and tags', rows: [
-      { name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: PRIORITY_NAMES[level], word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: false, closes: true, run: go(() => forMany.priority(ids, level)) })) },
-      { label: mixed ? `Add a tag to ${n}…` : 'Add a tag…', run: go(() => forMany.tag(ids)) }
-    ] }
-  ]
+    together(ids, (task) => haligtree.saveTask(task.id, { plan: planKey(which) }), putBack, (k) => `Moved ${tasksSaid(k)} to ${BUCKETS[which]}`, 'later'),
+  /** How long each takes in one go; null takes it off. One task's shows on its row: no notice. */
+  length: (which: Which<'estimate'>, minutes: number | null): Promise<void> => hold(which, 'estimate', minutes, (k) => (k === 1 ? '' : forSome(minutes ? `Each takes ${hoursSaid(minutes)}` : 'No length', k)), minutes ? 'tap' : 'off'),
+  /** Spread over so many days, each from its own day (today when it has none); null: one day again, for those that ran over days. */
+  days: async (ids: string[], days: number | null): Promise<void> => {
+    const start = (task: Task): string => (task.dueAt ? dayKey(task.dueAt) : dayKey())
+    const last = (task: Task): string | null => (days === null ? null : dayKey(dayjs(start(task)).add(days - 1, 'day').toDate()))
+    const tasks = (await openOnes(ids)).filter((task) => (days === null ? !!spanOf(task) : true))
+    return together(tasks, (task) => haligtree.saveTask(task.id, spanPatch(task, last(task)).to), (task) => haligtree.saveTask(task.id, spanPatch(task, last(task)).back),
+      (k) => (days === null ? forSome('One day again', k) : k === 1 ? `Runs ${spanWords(start(tasks[0]), last(tasks[0])!)}` : forSome(`Spread over ${days} days`, k)), 'move')
+  },
+  repeat: (which: Which<'recurrence'>, rule: string | null): Promise<void> => hold(which, 'recurrence', rule, (k) => forSome(rule ? `Repeats ${rule}` : 'No longer repeats', k), rule ? 'tap' : 'off'),
+  ready: (which: Which<'getReady'>, days: number | null): Promise<void> => hold(which, 'getReady', days, (k) => forSome(days ? `Get ready ${readySaid(days)} it is due` : 'No get-ready day', k), days ? 'tap' : 'off'),
+  /** A step on this goal, or on none. */
+  goal: (which: Which<'goal'>, goal: Pick<Item, 'id' | 'title'> | null): Promise<void> => hold(which, 'goal', goal?.id ?? null, (k) => forSome(goal ? `A step on ${quoted(goal.title, 48)}` : 'No longer a step on a goal', k), 'tap')
 }
 
 /** Where "Pick a date…" for several lands: the calendar, at the spot the right click was. Drawn once in each window. */

@@ -5,7 +5,7 @@ import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
 import { expectBack } from './room'
-import { askTaskLinks, call, splitTags, taskSaid, haligtree, type Made, type Task, type TaskWas } from './haligtree'
+import { askTaskLinks, call, splitTags, taskSaid, haligtree, type Made, type Task, type TaskPatch, type TaskWas } from './haligtree'
 import { flying } from './capture-links'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
@@ -556,18 +556,24 @@ export const kidsSaid = (said: string, ...was: (Pick<TaskWas, 'kids'> | true | u
   const n = was.reduce((sum: number, one) => sum + (one && one !== true ? (one.kids?.length ?? 0) : 0), 0)
   return n ? `${said}, with ${plural(n, 'subtask')}` : said
 }
+/** What a task saves to run to `last` (null: one day again), from `first` or its own day (today when it has none), and what puts it back. */
+export function spanPatch(task: Pick<Task, 'dueAt'> & Partial<Pick<Task, 'allDay' | 'planFor'>> & Spanning, last: string | null, first?: string): { to: TaskPatch; back: TaskPatch } {
+  const due = first || !task.dueAt ? dayjs(first ?? dayKey()).hour(9).startOf('hour').toISOString() : undefined
+  return {
+    to: { spanEnd: last, ...(due ? { due, allDay: 1 } : {}) },
+    back: { spanEnd: task.spanEnd ?? null, ...(due ? { due: task.dueAt ?? null, allDay: task.allDay ?? 1, ...(!task.dueAt && task.planFor ? { plan: task.planFor } : {}) } : {}) }
+  }
+}
 /** Its last day moved (the strip's bar end dragged, or picked): with Undo. `first` moves its start too. */
 export function setSpan(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Spanning, last: string | null, first?: string, then?: () => void): void {
-  const was = { spanEnd: task.spanEnd ?? null, due: task.dueAt ?? null, allDay: task.allDay ?? 1 }
   const start = first ?? (task.dueAt ? dayKey(task.dueAt) : dayKey())
   if (last !== null && last <= start) return chime('nope')
   if ((task.spanEnd ?? null) === last && (!first || (task.dueAt && dayKey(task.dueAt) === first))) return
-  const due = first || !task.dueAt ? dayjs(start).hour(9).startOf('hour').toISOString() : undefined
+  const { to, back } = spanPatch(task, last, first)
   chime('move')
-  void haligtree.saveTask(task.id, { spanEnd: last, ...(due ? { due, allDay: 1 } : {}) }).then(() => {
+  void haligtree.saveTask(task.id, to).then(() => {
     then?.()
-    toast(last ? `Runs ${spanWords(start, last)}` : 'One day again', () =>
-      void haligtree.saveTask(task.id, { spanEnd: was.spanEnd, ...(due ? { due: was.due, allDay: was.allDay } : {}) }).then(() => then?.()))
+    toast(last ? `Runs ${spanWords(start, last)}` : 'One day again', () => void haligtree.saveTask(task.id, back).then(() => then?.()))
   })
 }
 /** Left behind on an earlier day: not set for today, and on a day or past a deadline before it. */
@@ -586,16 +592,6 @@ const readyDay = (task: Pick<Task, 'deadline'> & Later): number | null =>
 /** Getting ready now: past the day it starts, before the day it is due by, and still open. */
 export const gettingReady = (task: Pick<Task, 'deadline' | 'status'> & Later): boolean =>
   task.status === 'open' && (readyDay(task) ?? Infinity) <= Date.now() && new Date(task.deadline!).getTime() >= startOfDay()
-
-/** A get-ready lead set or taken off, said with an Undo (⌘Z). */
-export const setReady = (task: Pick<Task, 'id' | 'getReady'>, days: number | null): void => {
-  if ((task.getReady ?? null) === days) return chime('nope')
-  const was = task.getReady ?? null
-  void haligtree.saveTask(task.id, { getReady: days }).then(() => {
-    chime(days ? 'tap' : 'off')
-    toast(days ? `Get ready ${readySaid(days)} it is due` : 'No get-ready day', () => void haligtree.saveTask(task.id, { getReady: was }))
-  })
-}
 
 /**
  * The days a task or note can be hidden until: tomorrow, next week (its

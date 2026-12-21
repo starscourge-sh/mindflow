@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ChevronDown, X } from '@/components/ui/icons'
-import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { haligtree, useLive, type Item, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
-import { quoted } from '../../../../main/clip'
 import { GoalMark } from './goals-view'
-import { Island, Tip, toast } from './ui'
+import { Island, Tip } from './ui'
+import { forMany } from './late-tasks'
 import { MenuIsland, type RowItem } from './row-menu'
 
 /**
@@ -46,26 +45,17 @@ const knownGoals = (): Item[] => {
   return known
 }
 
-/** Make the task a step on `goal` (or none), with the one notice and its Undo, from any way in. */
-export async function setTaskGoal(task: Pick<Task, 'id' | 'goal'>, goal: Pick<Item, 'id' | 'title'> | null): Promise<void> {
-  const was = task.goal ?? null
-  if ((goal?.id ?? null) === was) return
-  await haligtree.saveTask(task.id, { goal: goal?.id ?? null })
-  chime('tap')
-  toast(goal ? `A step on ${quoted(goal.title, 48)}` : 'No longer a step on a goal', () => void haligtree.saveTask(task.id, { goal: was }))
-}
-
-/** The task menu's line: its goals in a list beside it, the one it is a step on ticked; "No goal" takes it off. */
-export function goalMenuItem(task: Pick<Task, 'id' | 'goal' | 'status'>): RowItem {
+/** The task menu's line, for one task or several (`now`: the goal they are all a step on; undefined when they differ or it is not known). "No goal" takes it off. */
+export function goalMenuItem(now: string | null | undefined, pick: (goal: Item | null) => void): RowItem {
   const goals = knownGoals()
-  if (task.status !== 'open' || (!goals.length && !task.goal)) return false
+  if (!goals.length && !now) return false
   const tick = (on: boolean): React.ReactNode => <span aria-hidden className={cn('ml-auto pl-3 text-xs', on ? 'text-foreground' : 'invisible')}>✓</span>
   return {
     label: 'Part of a goal',
     items: [
-      { label: 'No goal', run: () => void setTaskGoal(task, null), trail: tick(!task.goal) },
+      { label: 'No goal', run: () => pick(null), trail: tick(now === null) },
       'separator',
-      ...goals.map((goal) => ({ label: goal.title, run: () => void setTaskGoal(task, goal), trail: tick(task.goal === goal.id) }))
+      ...goals.map((goal) => ({ label: goal.title, run: () => pick(goal), trail: tick(now === goal.id) }))
     ]
   }
 }
@@ -112,7 +102,7 @@ export function TaskGoal({ task }: { task: Pick<Task, 'id' | 'goal' | 'title'> }
     <Island compact title="Goal">
       <div data-task-goal={goal?.id ?? ''} className="flex items-center">
         <div className="min-w-0 flex-1">
-          <GoalMenu goals={goals} value={task.goal ?? null} onPick={(picked) => void setTaskGoal(task, picked)}>
+          <GoalMenu goals={goals} value={task.goal ?? null} onPick={(picked) => void forMany.goal([task], picked)}>
             <button type="button" data-task-goal-pick aria-label={`Part of a goal: ${goal ? goal.title : 'none'}. ${taskName(task.title).text}`}
               className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent hover:text-foreground data-[state=open]:bg-accent">
               {goal ? <GoalMark item={goal} className="size-3.5 shrink-0" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />}
@@ -123,7 +113,7 @@ export function TaskGoal({ task }: { task: Pick<Task, 'id' | 'goal' | 'title'> }
         </div>
         {goal && (
           <Tip label="No longer a step on it">
-            <button type="button" data-task-goal-out aria-label="No longer a step on a goal" onClick={() => void setTaskGoal(task, null)}
+            <button type="button" data-task-goal-out aria-label="No longer a step on a goal" onClick={() => void forMany.goal([task], null)}
               className="mr-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button>
           </Tip>
         )}

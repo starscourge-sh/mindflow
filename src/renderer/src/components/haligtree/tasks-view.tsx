@@ -1,7 +1,8 @@
 import { flushSync } from 'react-dom'
 import { PlainField, type PlainHandle } from './presets'
 import { FloatingSwitch, SEG_LIT, SEG_TRACK, TabChips, TopCountChips } from './tab-chips'
-import { TaskGoal, goalMenuItem } from './task-goal'
+import { TaskGoal } from './task-goal'
+import { aboutLines, repeatChoices, sayRepeat } from './task-about'
 import { askProject, groupTasks, moveToProject, projectPath, projects, ungroupTasks, useProjects, useTaskGroups, useTaskSections } from '@/lib/projects'
 import { ProjectMark } from './side-folder-section'
 import { GroupHeading, SectionHeading } from './projects-view'
@@ -39,7 +40,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { isNewTask, newestFirst, fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
+import { isNewTask, newestFirst, fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
 import { dateIn, lengthApart, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
@@ -298,19 +299,6 @@ export function TaskPriority({ task }: { task: Pick<Task, 'id' | 'priority'> }):
   )
 }
 
-/** The repeats a task can be given from its menu or its repeat mark, in the words Haligtree reads when typed. */
-const REPEATS = ['every day', 'every weekday', 'every week', 'every month', 'every year']
-/** "every week" said as a choice: "Every week". */
-const sayRepeat = (rule: string): string => rule.replace(/^every!?\s*/i, 'Every ')
-/** A repeat given, changed or stopped, said with an Undo. */
-export const setRepeat = (task: Pick<Task, 'id' | 'recurrence'>, rule: string | null): void => {
-  if ((task.recurrence ?? null) === rule) return chime('nope')
-  const was = task.recurrence ?? null
-  void haligtree.saveTask(task.id, { recurrence: rule }).then(() => {
-    chime(rule ? 'tap' : 'off')
-    toast(rule ? `Repeats ${rule}` : 'No longer repeats', () => void haligtree.saveTask(task.id, { recurrence: was }))
-  })
-}
 /** A repeat's last day set, changed or taken off, said with an Undo as the repeat itself is. The picker makes the sound. */
 const setRepeatEnd = (task: Pick<Task, 'id' | 'repeatUntil'>, until: string | null): void => {
   const was = task.repeatUntil ?? null
@@ -318,18 +306,11 @@ const setRepeatEnd = (task: Pick<Task, 'id' | 'repeatUntil'>, until: string | nu
     toast(until ? `Repeats until ${whenInLine(until, true)}` : 'Repeats with no end date', () => void haligtree.saveTask(task.id, { until: was }))
   })
 }
-/** The repeat choices, with the task's own first when it is one of its own making ("every 3 days"). */
-const repeatChoices = (task: Pick<Task, 'id' | 'recurrence'>): { label: string; on?: boolean; run: () => void }[] => [
-  ...(task.recurrence && !REPEATS.includes(task.recurrence) ? [{ label: sayRepeat(task.recurrence), on: true, run: () => setRepeat(task, task.recurrence ?? null) }] : []),
-  ...REPEATS.map((rule) => ({ label: sayRepeat(rule), on: task.recurrence === rule, run: () => setRepeat(task, rule) })),
-  ...(task.recurrence ? [{ label: 'Stop repeating', run: () => setRepeat(task, null) }] : [])
-]
-
 /** A task's repeat mark, pressable: how often it comes back, changed in place. */
 export function RepeatMark({ task }: { task: Pick<Task, 'id' | 'recurrence'> }): React.JSX.Element | null {
   if (!task.recurrence) return null
   return (
-    <ChipChoices tip={`${sayRepeat(task.recurrence)}. Click to change how often it repeats`} className="-m-0.5 flex p-0.5" choices={repeatChoices(task)}>
+    <ChipChoices tip={`${sayRepeat(task.recurrence)}. Click to change how often it repeats`} className="-m-0.5 flex p-0.5" choices={repeatChoices([task])}>
       <span data-repeat-mark className="flex"><Repeat className="size-3" /></span>
     </ChipChoices>
   )
@@ -341,12 +322,12 @@ const PICK_LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
 /**
  * How long a task takes, picked as its day is: a press on its "~30 min" chip, or on the faint "+ time" a row without one
  * shows on pointing, opens the lengths as one island of tiles (the date picker's "When"), with a minutes field under them
- * for any other. One pick shuts it; ⌘Z takes it back (giveLength).
+ * for any other. One pick shuts it; ⌘Z takes it back.
  */
 export function LengthPicker({ task, children, tip }: { task: Pick<Task, 'id' | 'estimate'>; children: React.ReactNode; tip: string }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
-  const pick = (minutes: number | null): void => (setOpen(false), setTyped(''), giveLength(task as Task, minutes))
+  const pick = (minutes: number | null): void => (setOpen(false), setTyped(''), void forMany.length([task], minutes))
   // A number and its unit apart: "30" then a quiet "min"; an hour and a half is "1½ h".
   const parts = (minutes: number): { n: string; unit: string } => (minutes < 60 ? { n: String(minutes), unit: 'min' } : { n: `${Math.floor(minutes / 60)}${minutes % 60 === 30 ? '½' : ''}`, unit: 'h' })
   const tiles: { word: string; n: string; unit: string; on: boolean; run: () => void }[] = PICK_LENGTHS.map((minutes) => ({ word: hoursSaid(minutes), ...parts(minutes), on: task.estimate === minutes, run: () => pick(minutes) }))
@@ -926,51 +907,11 @@ const setWaiting = (task: Pick<Task, 'id' | 'waitingOn' | 'dueAt' | 'allDay' | '
   })
 }
 
-/** The lengths a task can be given from its menu, as the day page offers them. */
-const MENU_LENGTHS = [15, 30, 45, 60, 90, 120]
-/**
- * Work spread over days, from the same menu: the task runs from its day (today when it has none) for this many days,
- * set as the strip's bar end sets it (setSpan, with its words and Undo). A week is said as one.
- */
-const MENU_DAYS = [2, 3, 7]
-const daysSaid = (days: number): string => (days === 7 ? 'A week' : `${days} days`)
-const spreadOver = (task: Task, days: number): void => {
-  const start = task.dueAt ? dayKey(task.dueAt) : dayKey()
-  setSpan({ ...task, allDay: task.allDay ?? 1 }, dayKey(dayjs(start).add(days - 1, 'day').toDate()), task.dueAt ? undefined : start)
-}
-/**
- * "How long it takes", in a task's menu: a span over days says its days ("11 days", as the Today strip's "Day 1 of 11"
- * counts them), with its time a day after it when it has one; else the time it takes in one go. The two never read as
- * one claim (the owner, 5 Dec: "asking 'how long' when it maybe a multi day task").
- */
-const lengthMenu = (task: Task): RowItem => {
-  const span = spanOf(task)
-  // Its days are said once, on the Date line ("Date: 6 to 7 Dec"): here only the time it takes on each of them.
-  const said = span ? (task.estimate ? `~${hoursSaid(task.estimate)} a day` : '') : task.estimate ? `~${hoursSaid(task.estimate)}` : ''
-  return { label: said ? `How long it takes: ${said}` : 'How long it takes', items: [
-    { heading: span ? 'Each day' : 'In one go' },
-    ...MENU_LENGTHS.map((minutes) => ({ label: hoursSaid(minutes), run: () => giveLength(task, minutes) })),
-    ...(task.estimate ? [{ label: 'No length', run: () => giveLength(task, null) }] : []),
-    { heading: 'Spread over days' },
-    ...MENU_DAYS.filter((days) => days !== span?.days).map((days) => ({ label: daysSaid(days), run: () => spreadOver(task, days) })),
-    ...(span ? [{ label: 'One day only', run: () => setSpan({ ...task, allDay: task.allDay ?? 1 }, null) }] : [])
-  ] }
-}
-/** A length given or taken away, undoable. */
-export const giveLength = (task: Task, minutes: number | null): void => {
-  const was = task.estimate
-  void haligtree.saveTask(task.id, { estimate: minutes }).then(() => {
-    chime(minutes ? 'tap' : 'off')
-    // The length shows on the row: no toast, ⌘Z takes it back (as the day page does).
-    quietly(() => void haligtree.saveTask(task.id, { estimate: was }))
-  })
-}
-
 /**
  * A task's menu: one builder for one task and for several picked together, so both read alike (the owner, 12 Dec:
  * "why the inconsistency"). The same islands, date chips and priority circles; with several, each acts on every
- * picked one with one notice and one ⌘Z (late-tasks.tsx `forMany`). What only makes sense for one (a focus session,
- * Repeat, How long it takes, a subtask, Share) is left out for several, and the rest say how many ("Mark 6 done").
+ * picked one with one notice and one ⌘Z (late-tasks.tsx `forMany`). Every line is for one or several as it stands, and
+ * the rest say how many ("Mark 6 done"); a line that only makes sense for one is marked so where it is written (`alone`).
  */
 export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo, frog, now, thought, closed, step, moreMoves = [], after = () => undefined, elsewhere = [], order = [] }: {
   /** Where its place among others is its own (a subtask on its task's page): Move up and down, in an island of their own. */
@@ -999,6 +940,8 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
   const all = Array.isArray(picked) ? picked : [picked]
   const task = all[0]
   const one = all.length === 1
+  /** A line for one task only (a focus session, a subtask of it, where it opens): the one mark, so a line written here without it serves several too. */
+  const alone = (row: RowItem): RowItem => one && row
   const ids = all.map((each) => each.id)
   const n = num(all.length)
   // A chip or a circle is lit only when every picked one has it.
@@ -1038,7 +981,7 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
   const spanned = one ? spanOf(task) : null
   const dated = all.some((each) => each.status === 'open' && !!each.dueAt)
   const date: RowItem[] = [open_ && { label: spanned ? `Date: ${spanWords(spanned.first, spanned.last)}` : one && task.dueAt ? `Date: ${when(task.dueAt, !!task.allDay)}` : 'Date', items: [
-    one && first !== undefined && { label: first === task.id ? 'No longer first today' : 'Do this first today', run: () => void (first === task.id ? markFrog(null, task.id) : ((placed(task) ?? Infinity) >= startOfDay(1) && move(task, 0), markFrog(task.id, first ?? null))) },
+    alone(first !== undefined && { label: first === task.id ? 'No longer first today' : 'Do this first today', run: () => void (first === task.id ? markFrog(null, task.id) : ((placed(task) ?? Infinity) >= startOfDay(1) && move(task, 0), markFrog(task.id, first ?? null))) }),
     // T, M and W act on the row under the cursor: said only where one is picked.
     { label: one ? 'Do it today' : 'Do them today', ...(one && { keys: 'T' }), run: toDay(0) },
     { label: one ? 'Do it tomorrow' : 'Do them tomorrow', ...(one && { keys: 'M' }), run: toDay(1) },
@@ -1048,7 +991,7 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
     'separator' as const,
     { heading: 'No day yet, for' },
     ...(Object.keys(BUCKETS) as (keyof typeof BUCKETS)[]).map((which) => ({ label: BUCKETS[which], run: toList(which) })),
-    ...(one ? ['separator' as const, snoozeItems('task', task, opened)] : [])
+    alone('separator'), alone(snoozeItems('task', task, opened))
   ] }]
   // A day and a priority in one press, at the top, as Todoist's task menu has them (the user, 25 Nov): each its mark,
   // named on pointing; the full Date and Priority lines below keep everything else. With several, lit when all have it.
@@ -1064,20 +1007,16 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
   ] : []
   // The number keys set the priority of the row under the cursor: said only where one is picked.
   const priority: RowItem[] = open_ ? [{ name: 'Its priority', swatches: [1, 2, 3, 4, 0].map((level) => ({ label: one ? `${PRIORITY_NAMES[level]}  ${level}` : PRIORITY_NAMES[level], word: level ? PRIORITY_NAMES[level] : 'None', color: '', icon: <PriorityRing level={level} className="size-4" />, on: allAre((each) => (each.priority || 0) === level), closes: true, run: toLevel(level) })) }] : []
-  const about: RowItem[] = one ? [
-    open_ && !!task.deadline && { label: task.getReady ? `Get ready ${readySaid(task.getReady)}` : 'Get ready…', items: [...READY_LEADS.map((days) => ({ label: readySaid(days), run: () => setReady(task, days) })), ...(task.getReady ? ['separator' as const, { label: 'No get-ready day', run: () => setReady(task, null) }] : [])] },
-    open_ && { label: task.recurrence ? `Repeats: ${sayRepeat(task.recurrence).toLowerCase()}` : 'Repeat', items: repeatChoices(task) },
-    // The length the day page offers on pointing, here too, so it is found without hovering.
-    open_ && lengthMenu(task)
-  ] : []
+  // Its length, its repeat, getting ready and its goal: written once for one, several and a mixed pick (task-about.tsx).
+  const about = open_ ? aboutLines(all, one ? undefined : after) : null
   const held = all.filter((each) => each.status === 'open' && !!each.heldAt)
   const opening: RowItem[] = [
     // No "Open": a click (or ↵) opens it, as every row does (the owner, 1 Dec: "do we really need an 'open'").
     held.length > 0 && { label: one ? 'Bring it back' : `Bring back ${num(held.length)}`, hint: 'Out of “Maybe”, counted in your list again', run: one ? () => bringBack(task) : () => void bringAllBack(held).then((back) => back && after()) },
     ...(one ? openItems('task', task.id) : []),
     // The note under its name, to read or change (the tracker: "so how do i edit that attached file here?").
-    one && !!task.fromId && { label: `Open ${quoted(splitTags(task.fromTitle ?? '').text || 'New note', 80)}`, hint: task.fromType === 'task' ? 'The task it was a subtask of' : 'The note it came from', run: () => (chime('open'), window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: task.fromType ?? 'capture', id: task.fromId } }))) },
-    one && thought && { label: 'Add a thought…', keys: ';', run: thought },
+    alone(!!task.fromId && { label: `Open ${quoted(splitTags(task.fromTitle ?? '').text || 'New note', 80)}`, hint: task.fromType === 'task' ? 'The task it was a subtask of' : 'The note it came from', run: () => (chime('open'), window.dispatchEvent(new CustomEvent('haligtree:open', { detail: { type: task.fromType ?? 'capture', id: task.fromId } }))) }),
+    alone(!!thought && { label: 'Add a thought…', keys: ';', run: thought }),
     // A tag for several at once; one task's tags are typed in its name.
     !one && open_ && { label: `Add a tag to ${n}…`, run: then(() => forMany.tag(ids)) },
     // Tasks live in projects, never in folders (lib/projects.ts).
@@ -1085,12 +1024,12 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
     all.some((each) => !!each.projectId) && { label: one ? 'Take out of its project' : 'Take out of their projects', hint: 'Stays in Tasks', run: then(() => moveToProject(ids, null)) },
     // Bigger than a task: a goal, with a day or none (Someday), its name brought along; the task leaves Tasks with Undo
     // (the owner, 24 Nov: "what to do when a task becomes a long term goal or someday").
-    one && open_ && { label: 'Turn into a goal…', hint: 'With a day, or Someday; it leaves Tasks', run: () => void turnIntoGoal(task) }
+    alone(open_ && { label: 'Turn into a goal…', hint: 'With a day, or Someday; it leaves Tasks', run: () => void turnIntoGoal(task) })
   ]
   const share: RowItem[] = [
-    copyLinkItem(`task:${task.id}`, splitTags(task.title).text || task.title),
-    { label: 'Copy the task', run: () => copy(splitTags(task.title).text || task.title, 'Task copied') },
-    remindersItem(task)
+    alone(copyLinkItem(`task:${task.id}`, splitTags(task.title).text || task.title)),
+    { label: one ? 'Copy the task' : `Copy ${n} tasks`, run: () => copy(all.map((each) => splitTags(each.title).text || each.title).join('\n'), one ? 'Task copied' : `Copied ${n}, one to a line`) },
+    remindersItem(all, after)
   ]
   const leaving: RowItem[] = one ? [
     // Said as every list says it, so a task picked with ⌘A reads the same as a note: ⌫ does it.
@@ -1110,12 +1049,12 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
     : task.stepOf ? [{ label: 'Make it a task', hint: 'Out from under its task, a task of its own', run: () => makeItATask(task) }]
     : open_ && !task.recurrence ? [{ label: 'Make it a subtask of…', hint: 'Under another open task, still a whole task', run: () => askParent(task.id) }] : []
   // A subtask of its own, written where the list can (Today's line under it), else on its page: a subtask holds none.
-  const sub = one && open_ && !task.stepOf && { label: 'Add a subtask', hint: 'Something to do as part of it', run: step ?? (() => addSubtask(task.id, opened)) }
+  const sub = alone(open_ && !task.stepOf && { label: 'Add a subtask', hint: 'Something to do as part of it', run: step ?? (() => addSubtask(task.id, opened)) })
   return [
-    { island: 'When', rows: [...quick, ...date, ...about] },
+    { island: 'When', rows: [...quick, ...date, ...(about?.when ?? [])] },
     { island: 'Priority', rows: priority },
     { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
-    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), one && goalMenuItem(task), { label: one ? 'Move to…' : `Move ${n} to…`, items: [...moves, ...moreMoves] }, one && { label: 'Share', items: share }, ...elsewhere] },
+    { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), about?.goal, { label: one ? 'Move to…' : `Move ${n} to…`, items: [...moves, ...moreMoves] }, { label: 'Share', items: share }, ...elsewhere] },
     // Private as a note is, by the note's own line and words (one-or-many.ts privateLine, notes.ts privateMany).
     { island: ISLANDS.mark, rows: [privateLine(all.length, { on: allAre((each) => !!each.private), run: then(() => privateMany('tasks', ids, !allAre((each) => !!each.private))) })] },
     ...(order.length ? [{ island: 'Order', rows: order }] : []),
@@ -3509,7 +3448,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
             <div data-get-ready-leads className="grid grid-cols-2 gap-1 p-1 @[22rem]:grid-cols-4">
               {[null, ...READY_LEADS].map((days) => (
                 <Tip key={days ?? 0} label={days ? `On Today ${readySaid(days)} it is due, with its subtasks` : 'No get-ready day'}>
-                  <Button variant={(task.getReady ?? null) === days ? 'secondary' : 'ghost'} size="sm" className={plan} onClick={() => setReady(task, days)}>
+                  <Button variant={(task.getReady ?? null) === days ? 'secondary' : 'ghost'} size="sm" className={plan} onClick={() => void forMany.ready([task], days)}>
                     {days ? (days % 7 ? `${days} days` : `${days / 7} ${days === 7 ? 'week' : 'weeks'}`) : 'None'}
                   </Button>
                 </Tip>
@@ -3570,9 +3509,9 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         {/* The rest of what a task can carry, each one row like the rest. */}
         <Island compact title="Details">
           <BlockedBy task={task} onOpen={onOpen} />
-          <PropInput key={`estimate-${task.estimate ?? ''}`} icon={Timer} type="number" value={task.estimate ? String(task.estimate) : ''} placeholder="Estimate" ghost="Estimate: 45" does="How long you think it will take. Stats sets it beside the time your focus sessions took" suffix="minutes" onSave={(minutes) => giveLength(task, minutes ? Number(minutes) : null)} />
+          <PropInput key={`estimate-${task.estimate ?? ''}`} icon={Timer} type="number" value={task.estimate ? String(task.estimate) : ''} placeholder="Estimate" ghost="Estimate: 45" does="How long you think it will take. Stats sets it beside the time your focus sessions took" suffix="minutes" onSave={(minutes) => void forMany.length([task], minutes ? Number(minutes) : null)} />
           <PropInput key={`waiting-${task.waitingOn ?? ''}`} icon={Hourglass} value={task.waitingOn ?? ''} placeholder="Waiting on…" lead="Waiting on" ghost="Waiting on: Jane's letter" does="Someone else has the next move. It leaves your list and waits under “Waiting on someone” at its foot" onSave={(waitingOn) => setWaiting(task, waitingOn.trim() || null)} />
-          <PropInput key={`repeat-${task.recurrence ?? ''}`} icon={Repeat} value={task.recurrence ?? ''} placeholder="Repeats" lead="Repeats" ghost="Repeats: every monday" does="Comes back on its own once you tick it off, and moves to Routines" onSave={(recurrence) => setRepeat(task, recurrence.trim() || null)} />
+          <PropInput key={`repeat-${task.recurrence ?? ''}`} icon={Repeat} value={task.recurrence ?? ''} placeholder="Repeats" lead="Repeats" ghost="Repeats: every monday" does="Comes back on its own once you tick it off, and moves to Routines" onSave={(recurrence) => void forMany.repeat([task], recurrence.trim() || null)} />
           {/* A repeating task's last day, set or changed here as well as typed with “until”. */}
           {task.recurrence && <div data-repeat-until><DatePicker lead={task.repeatUntil ? 'Ends' : undefined} value={task.repeatUntil} onChange={(until) => setRepeatEnd(task, until)} placeholder="Repeats with no end date" /></div>}
           {/* Said with one example a newcomer can follow (the owner, 20 Dec, on the old line: "have no clue what you are

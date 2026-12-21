@@ -10,7 +10,8 @@ import { hoursSaid } from '@/lib/day-plan'
 import { moveToBin } from '@/lib/to-bin'
 import { Chips } from './display'
 import { RowMenu, copy, type RowItem } from './row-menu'
-import { Kbd, Rolling, Tags, Tip, listEnd, pickStep, toast, quietly } from './ui'
+import { forMany } from './late-tasks'
+import { Kbd, Rolling, Tags, Tip, listEnd, pickStep, toast } from './ui'
 import { LengthChip, completeTask, startOn, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, SpentTip, useTaskTime } from './task-time'
 import { PICKED } from './row-shape'
@@ -34,6 +35,10 @@ const DEFAULT_MINUTES = 15
 
 /** Open the list, for a length or the last one asked for. */
 export const openFits = (minutes?: number): void => void window.dispatchEvent(new CustomEvent('haligtree:fits', { detail: minutes }))
+
+/** A menu less some of its lines, inside its islands too. */
+const without = (items: RowItem[], gone: (label: string) => boolean): RowItem[] => items.flatMap((item): RowItem[] =>
+  !item || item === 'separator' ? [item] : 'island' in item ? [{ ...item, rows: without(item.rows, gone) }] : 'label' in item && gone(item.label) ? [] : [item])
 
 /**
  * Words typed in ⌘K that ask for it: “i have 20”, “20 min”, “I’ve got 45
@@ -106,14 +111,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
   }
   const openTask = (task: Task): void => (onClose(), window.api.openInHome('task', task.id))
   /** A length for a task that had none, or a new one: heard, undoable, and it moves up if it fits now. */
-  const giveLength = (task: Task, length: number): void => {
-    if (task.estimate === length) return chime('nope')
-    const was = task.estimate
-    void haligtree.saveTask(task.id, { estimate: length }).then(() => {
-      chime('tap')
-      quietly(() => void haligtree.saveTask(task.id, { estimate: was }))
-    })
-  }
+  const giveLength = (task: Task, length: number): void => void forMany.length([task], length)
   // ⌘-click, ⇧-click, x and ⇧J ⇧K (⇧↓ ⇧↑) pick as every list does (lib/pick-range.ts).
   const picking = usePicking(rows.map((task) => task.id), live, setPicked)
   const toggle = picking.toggle
@@ -142,7 +140,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
     : [
         ...(task.estimate === null ? [{ label: `Start a focus session, ${hoursSaid(minutes)}`, run: () => begin(task) }] : []),
         // Its own length line below, in this sheet's lengths, takes the place of the menu's.
-        ...taskMenu(task, { open: () => openTask(task), now }).filter((item) => !(item && typeof item === 'object' && 'label' in item && ((task.estimate === null && item.label.startsWith('Start a focus session')) || item.label.startsWith('How long it takes')))),
+        ...without(taskMenu(task, { open: () => openTask(task), now }), (label) => (task.estimate === null && label.startsWith('Start a focus session')) || label.startsWith('How long it takes')),
         'separator',
         { label: task.estimate === null ? 'Give it a length' : 'Change its length', items: FIT_CHOICES.map((length, index) => ({ label: `~${hoursSaid(length)}`, keys: String(index + 1), run: () => giveLength(task, length) })) }
       ]

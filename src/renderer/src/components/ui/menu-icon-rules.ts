@@ -313,7 +313,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^write from this folder$/i, PenLine],
   [/^how it reads/i, BookOpen],
   [/^try it for/i, Timer],
-  [/^how long it takes/i, Hourglass],
+  [/^how long (it|each) takes/i, Hourglass],
   [/^hidden pages/i, EyeOff],
   [/^peek$|^details$/i, PanelRight],
   [/^window$/i, AppWindow],

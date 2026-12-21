@@ -547,6 +547,24 @@ try {
   const after = (await s.v('tasks')).filter((t) => three.includes(t.id))
   const levels = after.map((t) => t.priority)
   check('…and High there makes all three High', levels.length === 3 && levels.every((one) => one === 2), JSON.stringify(after.map((t) => ({ p: t.priority, status: t.status, step: !!t.stepOf, light: t.light, held: !!t.heldAt, title: t.title.slice(0, 20) }))))
+  // Picked again, given a length together: one task's menu and several's are one list of lines, so "How long each takes",
+  // "Repeat" and the rest are there too (the owner, 20 Dec: "id like a short cut to bulk"), and one ⌘Z takes it all back.
+  await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+  const lengths = async () => { const all = await s.v('tasks'); return three.map((id) => all.find((t) => t.id === id)?.estimate ?? null) }
+  const lengthsWere = await lengths()
+  for (const id of three) await row(id).click({ modifiers: ['Meta'], position: { x: 60, y: 10 } })
+  await h.waitForTimeout(300)
+  await menuOn(three[1])
+  const repeatToo = await h.getByRole('menuitem', { name: 'Repeat' }).count()
+  await h.getByRole('menuitem', { name: /^How long each takes/ }).first().click().catch(() => {})
+  await h.waitForTimeout(400)
+  await h.getByRole('menuitem', { name: '45 min', exact: true }).first().click().catch(() => {})
+  await h.waitForTimeout(800)
+  const lengthsNow = await lengths()
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+  const lengthsBack = await lengths()
+  check('…"How long each takes" gives all three 45 min at once, "Repeat" is offered too, and one ⌘Z puts each length back',
+    repeatToo > 0 && lengthsNow.every((one) => one === 45) && JSON.stringify(lengthsBack) === JSON.stringify(lengthsWere), JSON.stringify({ repeatToo, lengthsWere, lengthsNow, lengthsBack }))
   await h.keyboard.press('Escape'); await h.waitForTimeout(300)
   }
   {

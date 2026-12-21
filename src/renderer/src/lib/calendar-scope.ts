@@ -1,6 +1,6 @@
 import type { Action } from '@/components/search'
 import { toast } from '@/components/haligtree/ui'
-import { setRepeat } from '@/components/haligtree/tasks-view'
+import { forMany } from '@/components/haligtree/late-tasks'
 import { chime } from './sound'
 import { taskName } from './tasks'
 import { moveToBin } from './to-bin'
@@ -93,7 +93,7 @@ async function apply(task: Task, said: Command, calendar: MonthHere | null): Pro
   if (said.kind === 'length') return placeTask(task, { due: task.dueAt, allDay: task.allDay, estimate: said.minutes }, `Takes ${lengthSaid(said.minutes)} now`)
   if (said.kind === 'repeat') {
     if (said.rule && !task.dueAt && said.due) await haligtree.saveTask(task.id, { due: said.due })
-    return setRepeat(task, said.rule)
+    return forMany.repeat([task], said.rule)
   }
   if (said.kind === 'move') {
     // Given a time for the first time, it is drawn half an hour long until it has a length.
