@@ -5,6 +5,7 @@
 // word, a saying and notes, with one Undo.
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-plan/main/index.js HALIGTREE_QA_AWAY=1 SHOTS=<dir> node qa/line-tasks.mjs
 import { mkdirSync } from 'fs'
+import { paste as pasteAs } from './pasteboard.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -456,6 +457,29 @@ const renamed = await v('item', opened)
 const dayShown = await h.locator('[data-open] [data-goal-for]').first().textContent().catch(() => null)
 check('a goal\'s row has “Change its day…” and “Rename”: the day typed and the name typed are the goal\'s, and its page says the day', renamed?.title === 'A name of my own' && renamed?.goalAt === '2031-12-31' && dayShown === 'For 31 Dec 2031',
   JSON.stringify({ title: renamed?.title, goalAt: renamed?.goalAt, dayShown }))
+// They paste a picture into its notes and click it: its bar stands on the notes, not over “Why it matters” above them, the
+// alignment it says is the one it has, and “Left” puts it at the left (the owner, 20 Dec, a picture in a goal's notes).
+const tallPicture = await h.evaluate(async () => {
+  const c = Object.assign(document.createElement('canvas'), { width: 240, height: 420 }); const g = c.getContext('2d')
+  g.fillStyle = '#7a2e1f'; g.fillRect(0, 0, 240, 420)
+  return [...new Uint8Array(await (await new Promise((done) => c.toBlob(done, 'image/png'))).arrayBuffer())]
+})
+await h.locator('[data-goal-words] .tiptap').first().click(); await wait(300)
+await pasteAs(h, { files: [{ name: 'Mail.png', type: 'image/png', bytes: tallPicture }] }); await wait(1200)
+await h.locator('[data-goal-words] .tiptap > img').first().click(); await wait(800)
+await h.locator('[aria-label="Align"]:visible').first().click(); await wait(400)
+const pictureNow = () => h.evaluate(() => {
+  const notes = document.querySelector('[data-goal-words] .tiptap'), pic = notes.querySelector(':scope > img').getBoundingClientRect(), box = notes.getBoundingClientRect()
+  const bar = [...document.querySelectorAll('.tiptap-toolbar')].find((one) => one.querySelector('[aria-label="Size"]') && one.checkVisibility())?.getBoundingClientRect()
+  return { lit: document.querySelector('[data-image-choices] [data-active-state="on"]')?.getAttribute('aria-label') ?? null, middle: Math.round((pic.left + pic.right - box.left - box.right) / 2), left: Math.round(pic.left - box.left), over: bar ? Math.round(box.top - bar.top) : null }
+})
+const pasted = await pictureNow()
+await shot('goal-picture')
+await h.locator('[data-image-choices] [aria-label="Align left"]').click(); await wait(500)
+const lefted = await pictureNow()
+check('a picture in a goal\'s notes: its bar stays on the notes, says the middle it stands in, and “Left” puts it at the left', pasted.over !== null && pasted.over <= 0 && pasted.lit === 'Align center' && Math.abs(pasted.middle) < 3 && lefted.left < 8,
+  JSON.stringify({ pasted, lefted }))
+await h.keyboard.press('Escape'); await wait(300)
 
 // An everyday user keeping a habit as a repeating task opens it to see how they are doing (the owner, 20 Dec: "a
 // habit's streak barely shows", then "fix and implement"): the run in a row and every day done on the year's grid of

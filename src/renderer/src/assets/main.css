@@ -1718,6 +1718,8 @@ html[data-width='full'] .note-pane {
    the window, quotes and lists with space to breathe. Only where a note is
    read (an open note, Read, a web page in the reader): the box and the day's page keep their own. */
 :is(.note-pane, .mf-read, .web-reader) .tiptap.ProseMirror.haligtree-editor:not(.is-line, .is-plain) {
+  /* How a picture with no alignment of its own stands here (the pictures' rule below), for its bar to say (image-menu.tsx). */
+  --mf-picture-align: center;
   > p {
     line-height: 1.7;
   }

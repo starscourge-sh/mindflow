@@ -74,20 +74,29 @@ function paneOf(editor: Editor | null): "clippingAncestors" | Element[] {
 }
 
 /**
- * Never over words: with a line close over the picture, the bar laid 14px above it covered that line's words ("A photo
- * of the bust, cut out.", the lead's frames, 17 Dec). Then it goes as clear beneath the picture, else just inside its
- * top edge on a tall picture, else above the lines it would cover, each only inside the pane; with no such place it
- * stays above.
+ * How a picture given no alignment is drawn, as the page's own rule says (main.css, the reading rhythm: centred on an
+ * open note, a task's or a goal's notes; at the left in a box). Said as "Left" everywhere, the bar had Left lit under a
+ * picture standing in the middle (the owner, 20 Dec, of a goal's notes).
+ */
+const drawnAlign = (editor: Editor): string => getComputedStyle(editor.view.dom).getPropertyValue("--mf-picture-align").trim() || "left"
+
+/**
+ * Never over words, nor out over what stands above the notes the picture is in: with a line close over the picture, the
+ * bar laid 14px above it covered that line's words ("A photo of the bust, cut out.", the lead's frames, 17 Dec); with
+ * the picture first in a goal's notes, it lay over the goal's "Why it matters" (the owner, 20 Dec). Then it goes as
+ * clear beneath the picture, else just inside its top edge on a tall picture, else above the lines it would cover, each
+ * only inside the pane; with no such place it stays above.
  */
 function clearOfWords(el: HTMLElement, dom: HTMLElement, editor: Editor): void {
   const root = editor.view.dom
   const bar = el.getBoundingClientRect()
-  if (!overWords(root, bar)) return
+  const head = root.getBoundingClientRect().top
+  if (bar.top >= head && !overWords(root, bar)) return
   const shape = (dom instanceof HTMLImageElement ? dom : dom.querySelector("img")) ?? dom
   const pic = shape.getBoundingClientRect()
   const pane = paneOf(editor)
   const inside = pane === "clippingAncestors" ? new DOMRect(0, 0, window.innerWidth, window.innerHeight) : pane[0].getBoundingClientRect()
-  const fits = (top: number): boolean => top >= inside.top + 12 && top + bar.height <= inside.bottom - 12 && !overWords(root, new DOMRect(bar.left, top, bar.width, bar.height))
+  const fits = (top: number): boolean => top >= Math.max(head, inside.top + 12) && top + bar.height <= inside.bottom - 12 && !overWords(root, new DOMRect(bar.left, top, bar.width, bar.height))
   // Inside the picture's top only on a tall one: a narrow picture (a cut-out at the side) lets the bar hang past its
   // edges, which fits() still keeps off the words beside it.
   const tall = pic.height >= bar.height * 3
@@ -152,7 +161,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
       // React counted them as an update loop and stopped the window (#185, folders+dev, 18 Dec).
       at: instance?.state.selection instanceof NodeSelection ? instance.state.selection.from : null,
       width: instance?.getAttributes("image").width ?? null,
-      align: instance?.getAttributes("image").align ?? null,
+      align: instance?.isActive("image") ? (instance.getAttributes("image").align ?? drawnAlign(instance)) : null,
       caption: Boolean(instance?.getAttributes("image").caption),
       src: String(instance?.getAttributes("image").src ?? ""),
       alt: String(instance?.getAttributes("image").alt ?? ""),
@@ -316,7 +325,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                 data-active-state={open === "align" ? "on" : "off"}
                 onClick={() => setOpen(open === "align" ? null : "align")}
               >
-                {(ALIGNS.find(({ value }) => (attrs.align ?? "left") === value) ?? ALIGNS[0]).icon}
+                {(ALIGNS.find(({ value }) => attrs.align === value) ?? ALIGNS[0]).icon}
                 <ChevronDown className="size-3 opacity-60" />
               </Button>
               <Choices on={open === "align"}>
@@ -324,7 +333,7 @@ export function ImageMenu({ editor }: { editor: Editor | null }): React.JSX.Elem
                   <Button
                     key={value}
                     data-style="ghost"
-                    data-active-state={(attrs.align ?? "left") === value ? "on" : "off"}
+                    data-active-state={attrs.align === value ? "on" : "off"}
                     aria-label={`Align ${value}`}
                     onClick={() => (set({ align: value }), setOpen(null))}
                   >
