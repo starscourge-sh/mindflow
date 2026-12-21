@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type ReactNode } from "react"
+import { laidAt } from '@/components/toc/rail-first'
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
@@ -460,8 +461,10 @@ function CornerRoom({ corner }: { corner: HTMLElement }): React.JSX.Element {
     if (!row) return
     const measure = (): void => {
       // The corner's own wrapper (with the sidebar's button) is what stands over the row.
-      const whole = (corner.parentElement?.hasAttribute('data-side-corner-narrow') ? corner.parentElement : corner).getBoundingClientRect()
-      const lap = row.getBoundingClientRect().right - whole.left
+      const whole = corner.parentElement?.hasAttribute('data-side-corner-narrow') ? corner.parentElement : corner
+      // Where they are laid out, not where the sidebar's glide from side to side shows them on its first frame: read there,
+      // the corner stood at the far left, the room came out as wide as the row, and every tab was gone until the window was resized.
+      const lap = laidAt(row, document.body) + row.offsetWidth - laidAt(whole, document.body)
       setRoom(lap > 0 ? Math.round(lap) + 4 : 0)
     }
     measure()

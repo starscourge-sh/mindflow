@@ -41,7 +41,7 @@ export function storedHeadings(doc: JSONContent): StoredHeading[] {
 }
 
 /** An element's left edge in the box it is laid in, whatever slides or zooms it on its way there. */
-const laidAt = (el: HTMLElement, box: HTMLElement): number => {
+export const laidAt = (el: HTMLElement, box: HTMLElement): number => {
   let left = 0
   for (let at: HTMLElement | null = el; at && at !== box; at = at.offsetParent as HTMLElement | null) left += at.offsetLeft
   return left

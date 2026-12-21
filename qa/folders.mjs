@@ -1775,6 +1775,17 @@ try {
         const onGems = await sideStands()
         check(`${look}: on Gems the sidebar is Writing's, row for row as on Tasks`, onTasks.length > 0 && onGems === onTasks, `${onTasks.split(',').length} rows on Tasks, ${onGems ? onGems.split(',').length : 0} on Gems`)
       }
+      // The same menu's “Side”, across and back: the tabs keep their width (22 Dec: they were gone until the window was resized).
+      const tabWide = () => h.evaluate(() => Math.round(document.querySelector('[data-tab-row] [data-tab]')?.getBoundingClientRect().width ?? 0))
+      const tabWas = await tabWide()
+      const tabOn = {}
+      const sideWas = (await c.v('settings')).sidebarSide ?? 'left'
+      for (const side of [sideWas === 'right' ? 'left' : 'right', sideWas]) {
+        await h.locator('aside button:has([data-sidebar-book-name])').first().click(); await wait(400)
+        await h.locator(`[data-side-pick="${side}"]`).click(); await wait(900)
+        tabOn[side] = await tabWide()
+      }
+      check('the sidebar moved to the other side and back: the tab over the page keeps its width', tabWas > 60 && Math.abs(tabOn.right - tabWas) <= 4 && Math.abs(tabOn.left - tabWas) <= 4, JSON.stringify({ tabWas, ...tabOn }))
       // Back to Kind for the rest of the walk, the way it was picked.
       await openDisplay(); await wait(500)
       await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
