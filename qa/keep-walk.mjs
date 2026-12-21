@@ -1571,7 +1571,7 @@ try {
       await h.mouse.up(); await wait(900)
       const notice = await h.locator('[data-toast]').last().innerText().catch(() => '')
       const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)
-      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Move to Writing' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
+      check('a note carried from its folder in the sidebar onto Writing\'s top becomes a page there, as its card says', card === 'Move to the top of Writing' && after.status === 'filed' && !after.folder && /Moved to Writing/.test(notice), JSON.stringify({ card, ...after, notice }))
     }
   })
 

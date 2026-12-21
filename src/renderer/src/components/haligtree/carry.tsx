@@ -1020,9 +1020,10 @@ export type Places = { drop: (id: string, place: string) => void
 /**
  * Rows standing in parts under a heading each (Overdue, Today; a goal's day), where a rule of the part's own says
  * what is in it. Carried over another part's rows, nothing opens: that part's heading (`data-row-part`) lights and
- * the card says what letting go does (`words`), or why it cannot go there (`refused`).
+ * the card says what letting go does (`words`), or why it cannot go there (`refused`). Null: a list in an order that is
+ * not made by hand (the latest first, by kind): nothing lights, opens or is said, and letting go puts it back.
  */
-export type Parts = { of: (id: string) => string | undefined; take: (id: string, part: string) => { words: string } | { refused: string }; drop: (id: string, part: string, beside?: { row: string; after: boolean }) => void }
+export type Parts = { of: (id: string) => string | undefined; take: (id: string, part: string) => { words: string } | { refused: string } | null; drop: (id: string, part: string, beside?: { row: string; after: boolean }) => void }
 
 /**
  * Level with a part's own heading, that part is meant, whichever row is nearer (the heading's top half is nearer the
@@ -1105,6 +1106,7 @@ export function useTargets(places: Places | undefined, parts: Parts | undefined,
       const to = parts?.of(target)
       if (!parts || to === undefined || to === parts.of(id)) return null
       const take = parts.take(id, to)
+      if (!take) return (light(null), null)
       const no = 'refused' in take
       // Taken in, its heading lights. A list that can open room there instead (kept-groups.tsx, whose headings move with
       // its rows) dims it again and opens the room.
@@ -1303,7 +1305,7 @@ function RowFace({ row, width: fit }: { row: HTMLElement; /** As wide as the pla
   )
 }
 
-export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, width, tilt, under }: { /** The row over the sidebar (or another narrow place): what letting go does is said inside it, right under the row, on its ground and in its ink, never beside the row on the page next to it. */ under?: HTMLElement | null; icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number>; /** How far the row is lifted and turned: 1 as picked up, 0 lying flat (drawn in toward the Bin, split-drop.tsx). */ tilt?: MotionValue<number> }): React.JSX.Element {
+export function CarriedCard({ icon, title, marks, strong = false, words, tint, refused = false, attrs, className, settled = false, row, face, width, tilt, under }: { /** A file of Files: itself in the hand, as its tile shows it, with no name beside it. */ face?: ReactNode; /** The row over the sidebar (or another narrow place): what letting go does is said inside it, right under the row, on its ground and in its ink, never beside the row on the page next to it. */ under?: HTMLElement | null; icon?: ReactNode; title: string; /** The row's own small marks after its title, as the row shows them folded (a task's "0/7"). */ marks?: ReactNode; strong?: boolean; words?: string | null; tint?: string; refused?: boolean; attrs?: Record<string, string>; className?: string; /** Already in the hand (the card landing after a drop, sortable.tsx): drawn as it was, never eased in again. */ settled?: boolean; /** The row picked up, drawn as itself in place of the small card (RowFace). */ row?: HTMLElement | null; /** How wide that row is drawn, as the place under the hand would draw it. */ width?: MotionValue<number>; /** How far the row is lifted and turned: 1 as picked up, 0 lying flat (drawn in toward the Bin, split-drop.tsx). */ tilt?: MotionValue<number> }): React.JSX.Element {
   const said = useSaid(words)
   const turn = useTransform(() => 1.2 * (tilt ? tilt.get() : 1))
   const rise = useTransform(() => 1 + 0.02 * (tilt ? tilt.get() : 1))
@@ -1318,6 +1320,8 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
           opacity"). */}
       {row ? (
         <motion.div data-card-face="" style={{ rotate: turn, scale: rise, transformOrigin: `${GRIP_IN}px 50%` }}><RowFace row={row} width={width} /></motion.div>
+      ) : face ? (
+        <div data-card-face="" className="relative">{face}</div>
       ) : (
         <div data-card-face="" className={cn('flex items-center gap-2', CARD)} style={{ opacity: SEE }}>
           {icon}

@@ -299,19 +299,15 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     if (manyRef.current.length > 1 && !isGroup(id)) {
       const folder = document.elementsFromPoint(pointer.x, pointer.y).reduce<HTMLElement | null>((found, node) => found ?? (node instanceof Element ? node.closest<HTMLElement>('[data-folder-drop]') : null), null)
       if (folder?.dataset.folderDrop) {
-        const listKind = folder.dataset.folderList
-        const row = document.querySelector<HTMLElement>(`[data-row][data-id="${CSS.escape(id)}"]`)
-        const wrong = !!listKind && !!row?.dataset.type && row.dataset.type !== (listKind === 'writing' ? 'capture' : listKind)
         const called = folder.dataset.folderName || 'this folder'
         lightShelf(folder)
         return aimAt({
           target: `folder:${folder.dataset.folderDrop}`,
           how: 'join',
           into: folder.dataset.folderDrop,
-          label: wrong ? (listKind === 'nugget' ? 'Gems folders hold gems: make it a gem first' : 'Writing folders hold notes: make it a note first') : `Move ${num(manyRef.current.length)} into ${called}`,
+          label: `Move ${num(manyRef.current.length)} into ${called}`,
           gap: null,
           around: [],
-          refused: wrong || undefined,
           act: 'shelf',
         })
       }
@@ -471,7 +467,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       const [from, to] = [keys.indexOf(id), keys.indexOf(target)]
       return aimAt({ ...other, part: other.target, target, how: from < to ? 'after' : 'before', into: null, gap: from < to ? to : to - 1, around: [] })
     }
-    if (parts && !alone && !isGroup(id) && !isGroup(target) && parts.of(target) !== undefined) return aimAt({ target, how: 'join', into: null, label: 'Carry one at a time to move it there', gap: null, around: [], refused: true })
+    if (parts && !alone && !isGroup(id) && !isGroup(target) && parts.of(target) !== undefined && parts.take(id, parts.of(target)!)) return aimAt({ target, how: 'join', into: null, label: 'Carry one at a time to move it there', gap: null, around: [], refused: true })
     aimAt(null)
   }
   useCarriedLeft(from, !!carried, () => lastMove.current && onDragMove(lastMove.current))
@@ -501,7 +497,6 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     end()
     shutSprung(now && !now.refused ? now.into : null)
     if (now?.act === 'shelf') {
-      if (now.refused) return refuse(now.label ?? '')
       const ids = carriedIds.filter((one) => !isGroup(one))
       if (now.into && ids.length) window.dispatchEvent(new CustomEvent('haligtree:folder-drop', { detail: { group: now.into, ids } }))
       return

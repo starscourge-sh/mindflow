@@ -996,13 +996,13 @@ export function useLanded<T>(by: string, value: T): T {
   const landed = useSyncExternalStore(useCallback((tell: () => void) => watchLanding(by, tell), [by]), () => landStamp.get(by) ?? 0)
   return useMemo(() => withLanded(by, value), [by, value, landed]) // eslint-disable-line react-hooks/exhaustive-deps
 }
-/** What a list named `by` last said, for each thing it was asked (its deps): for a move to work out how it lands there. */
-export const liveAll = <T,>(by: string): T[] => [...(said.get(by)?.values() ?? [])].map((one) => one.value as T)
+/** What a list named `by` (its name, or the read itself) last said, for each thing it was asked (its deps): for a move to work out how it lands there. */
+export const liveAll = <T,>(by: string | object): T[] => [...(said.get(by)?.values() ?? [])].map((one) => one.value as T)
 /** What a list named `by` asked of nothing else (no deps, or its one id in its name) last said. */
-export const liveNow = <T,>(by: string): T | undefined => liveAll<T>(by).at(-1)
+export const liveNow = <T,>(by: string | object): T | undefined => liveAll<T>(by).at(-1)
 
 /** A row, a block or a tab is in hand: the marks every carry sets on the page (sortable.tsx, side-sections.ts, block-carry.ts, split-drop.tsx). */
-const carrying = (): boolean => document.documentElement.hasAttribute('data-dragging') || document.documentElement.hasAttribute('data-split-drag')
+export const carrying = (): boolean => document.documentElement.hasAttribute('data-dragging') || document.documentElement.hasAttribute('data-split-drag')
 /** Runs once nothing is carried any more (let go, dropped or put back with Esc), with everything else waiting for it. */
 let letGo: Set<() => void> | null = null
 function onceLetGo(run: () => void): void {

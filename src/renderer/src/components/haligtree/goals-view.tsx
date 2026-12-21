@@ -18,6 +18,7 @@ import { HaligtreeEditor } from '../haligtree'
 
 import { EASE, still } from '@/lib/motion'
 import { chime, stamp } from '@/lib/sound'
+import { NOT_OPEN } from '@/lib/capture-links'
 import { Apart } from '@/lib/apart'
 import { rowOnly, unloaded, useLastAsked, useLive, haligtree, type Gloss, type GoalTrail, type Item, type ItemFull, type Settings } from '@/lib/haligtree'
 import { exampleGoals } from '@/lib/examples'
@@ -856,12 +857,14 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     if (!one) return undefined
     return show === 'open' && one.goalAt ? (farOff(one.goalAt, today) ? FAR_HEAD : dayMonth(`${one.goalAt}T12:00`, 'always')) : show === 'someday' && !one.closedAt ? SOMEDAY : ALONE + id
   }
-  // Carried over another part's rows: another day takes it (its day becomes that day); the far ones, or a list kept the
-  // latest first, says why not. "Within a month" and "Later" head many days and are no part: no place to drop (carry.tsx headRow).
-  const takes = (_id: string, part: string): { words: string } | { refused: string } =>
+  // Carried over another part's rows: another day takes it (its day becomes that day); the far ones say why not. A list
+  // kept the latest first is not arranged by hand, so no room opens in it and nothing is said: a goal is carried out of it
+  // to a tab that takes it (the owner, 20 Dec: it opened a gap, then warned that ended goals "are not arranged by hand").
+  // "Within a month" and "Later" head many days and are no part: no place to drop (carry.tsx headRow).
+  const takes = (_id: string, part: string): { words: string } | { refused: string } | null =>
     part === FAR_HEAD ? { refused: `Its day puts a goal under “${FAR_HEAD}”: change its day on its page to move it` }
       : part === SOMEDAY ? { refused: `It is crossed off: “${ACT.reopen}” puts it back on the list` }
-      : part.startsWith(ALONE) ? { refused: `${show === 'someday' ? 'Crossed-off goals' : show === 'iced' ? 'Goals on ice' : 'Ended goals'} stand the latest first: they are not arranged by hand` }
+      : part.startsWith(ALONE) ? null
       : { words: `Move to ${part}` }
   const toDay = (id: string, part: string): void => {
     const one = byId.get(id)
@@ -2221,7 +2224,7 @@ export function GoalChips({ onPick, className = '', only }: { onPick: (goal: Ite
 export async function logInto(goal: Item, from: { captureId?: string; text?: string }, onUndo?: () => void): Promise<boolean> {
   const log = await haligtree.addClue(goal.id, from.text ?? '', from.captureId)
   if (!log) {
-    refuse('That capture was already dealt with. Put it back in the Inbox first')
+    refuse(NOT_OPEN)
     return false
   }
   chime('mark')

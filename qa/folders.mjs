@@ -1775,6 +1775,16 @@ try {
         const onGems = await sideStands()
         check(`${look}: on Gems the sidebar is Writing's, row for row as on Tasks`, onTasks.length > 0 && onGems === onTasks, `${onTasks.split(',').length} rows on Tasks, ${onGems ? onGems.split(',').length : 0} on Gems`)
       }
+      // A task let go nowhere: lifted whole, its tick with its words, and a folder it cannot go in stays dark and says nothing.
+      await c.go('today'); await wait(700)
+      const task = await h.locator('[data-page="today"] [data-task-row] [data-row]').first().boundingBox()
+      const over = await h.locator('aside [data-keep-drop]:not([data-keep-drop="none"])').filter({ visible: true }).first().boundingBox()
+      await h.mouse.move(task.x + 60, task.y + 12); await h.mouse.down()
+      await h.mouse.move(task.x + 30, task.y + 12, { steps: 6 }); await h.mouse.move(over.x + 60, over.y + over.height / 2, { steps: 20 }); await wait(400)
+      const hand = await h.evaluate(() => ({ tick: !!document.querySelector('[data-split-card] [data-card-face] [data-task-tick]'), said: document.querySelector('[data-split-card] [data-drag-label]')?.textContent ?? '', lit: document.querySelectorAll('[data-queue-hot]').length }))
+      await h.keyboard.press('Escape'); await h.mouse.up(); await wait(600)
+      check('a task carried over a folder: its whole row in the hand, the folder dark and nothing said', hand.tick && !hand.said && hand.lit === 0, JSON.stringify(hand))
+      await c.go('nuggets'); await wait(700)
       // The same menu's “Side”, across and back: the tabs keep their width (22 Dec: they were gone until the window was resized).
       const tabWide = () => h.evaluate(() => Math.round(document.querySelector('[data-tab-row] [data-tab]')?.getBoundingClientRect().width ?? 0))
       const tabWas = await tabWide()

@@ -238,7 +238,7 @@ export async function exitMany(ids: string[], status: string, onUndo?: () => voi
 export const KEEP_FIRST = 'Move it to Writing first (W): a note is remembered once it is kept'
 
 /** Said when an exit is asked of a capture that already took one. */
-export const NOT_OPEN = 'That capture was already dealt with. Put it back in the Inbox first'
+export const NOT_OPEN = 'It is no longer in the Inbox: put it back there first'
 
 // Captures whose source was asked for while promoting: they had none before,
 // and an undone promotion leaves them with none again.

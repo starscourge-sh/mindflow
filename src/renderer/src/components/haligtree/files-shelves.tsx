@@ -44,13 +44,6 @@ export const countWords = (shelf: (typeof SHELVES)[number], files: Media[]): str
 
 /** What a file is, in a word: a document by its own ending ("DOCX", "ZIP"), as Finder's Kind column starts; a picture is an
  * "Image", as Files' own tab and filter call them. */
-/**
- * What a file's tile carries to "Open on the left/right" (split-drop.tsx `data-drag-open`): what a click on it opens.
- * A file in a note, its note; anything else opens in a look of its own, never in a pane, so it carries nothing.
- */
-export const dragOpenOf = (one: Pick<Media, 'uses' | 'type' | 'id'>): string | undefined =>
-  one.uses.length ? `${one.type}:${one.id}` : undefined
-
 export const kindWord = (one: Pick<Media, 'kind' | 'name' | 'src'>): string => {
   if (one.kind !== 'document') return ({ picture: 'Image', gif: 'GIF', audio: 'Recording', video: 'Video' } as Partial<Record<Media['kind'], string>>)[one.kind] ?? 'File'
   const end = /\.([a-z0-9]{1,8})$/i.exec(one.name)?.[1] ?? /\.([a-z0-9]+)$/.exec(one.src)?.[1]
@@ -115,8 +108,11 @@ export function FileFace({ one, face, tiny = false }: { one: Media; face: { imag
 
 /** A file's name without its ending, as a person says it. */
 const bare = (name: string): string => name.replace(/\.[^.]+$/, '') || name
-/** What a file is called on its face: a recording by its own name, a picture by its name or else its note's. */
-export const nameOf = (one: Media): string => (one.kind === 'audio' && one.name ? soundTitle(one.name, null) : one.name ? bare(one.name) : one.title) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Picture')
+/**
+ * What a file is called on its face: its own name, or what it is. Never its note's, which the line under it says (“In …”):
+ * a picture called “cards look tacky as hell” read as that note (the owner, 20 Dec).
+ */
+export const nameOf = (one: Media): string => (!one.name ? '' : one.kind === 'audio' ? soundTitle(one.name, null) : bare(one.name)) || (one.kind === 'audio' ? 'Voice note' : one.kind === 'video' ? 'Video' : one.kind === 'document' ? 'Document' : 'Picture')
 
 
 /** A file's face, as small as it is drawn: a picture's cached small copy, a video's frame or a document's page, a recording's bars. */
@@ -257,11 +253,11 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
         {column.map(({ one, at }) => {
           const picture = one.kind === 'picture' || one.kind === 'gif'
           const note = one.uses[0]?.title || one.title
-          // A picture goes by its own name if it came with one, else by its note, else by when; never "Picture" under
+          // A picture goes by its own name if it came with one, else by the note it is in, said as that; never "Picture" under
           // every one, with "Image" said again under that.
           const own = one.name ? bare(one.name) : ''
           // With neither, it is an untitled picture: its date as its name read as a caption missing (3 Dec critique).
-          const title = picture ? own || note || 'Untitled picture' : nameOf(one)
+          const title = picture ? own || (note ? `In ${note}` : 'Untitled picture') : nameOf(one)
           // A tape, a book cover and a frame with its play mark already say what they are: the kind word only repeated
           // it, and cut the date short ("Recording · Added ..."). A document's face may be only its kind's icon, so it keeps it.
           // Its date alone under it: "· in no note" was cut at a tile's width, and the "Unlinked" chip above gathers those.
@@ -270,7 +266,7 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
           const scale = 0.84 + (hashText(one.src) % 17) / 100
           return (
             <RowMenu key={one.src} items={menuFor(one)}>
-              <button type="button" data-recent-file={one.kind} data-src={one.src} data-drag-open={dragOpenOf(one)} data-drag-title={title} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
+              <button type="button" data-recent-file={one.kind} data-src={one.src} data-drag-file={one.src} data-drag-title={title} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
                 <span className="files-recent-stage" style={{ '--s': scale } as React.CSSProperties}>
                   {picture ? (
                     <RecentPrint one={one} />
@@ -536,7 +532,7 @@ export const useTileWays = (menuFor: Ways['menuFor'], onClick: Ways['onClick'], 
 const Square = memo(function Square({ one, here, picked, ways, small = false }: { one: Media; here: boolean; picked: boolean; ways: TileWays; /** In a close mosaic: squarer corners, and no name rising on hover. */ small?: boolean }): React.JSX.Element {
   return (
     <RowMenu items={() => ways.current.menuFor(one)}>
-      <button type="button" data-media={one.kind} data-src={one.src} data-id={one.src} data-drag-open={dragOpenOf(one)} data-cursor={here || undefined} data-picked={picked || undefined}
+      <button type="button" data-media={one.kind} data-src={one.src} data-id={one.src} data-drag-file={one.src} data-cursor={here || undefined} data-picked={picked || undefined}
         onClick={(event) => ways.current.onClick(one, event)}
         className={`files-square group/sq relative block aspect-square w-full cursor-pointer overflow-hidden ${small ? 'rounded-[2px]' : 'rounded-[6px]'} bg-accent text-left outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[6px] after:ring-inset ${picked ? 'after:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_22%,transparent)] after:ring-2 after:ring-[var(--tt-brand-color-400)]' : here ? 'after:ring-2 after:ring-ring' : 'after:ring-1 after:ring-foreground/10'}`}>
         <Cover one={one} className="size-full" />
@@ -544,9 +540,9 @@ const Square = memo(function Square({ one, here, picked, ways, small = false }: 
         {/* Pointed at, its name rises out of a frosted foot, the blur thinning as it rises (the Map's own): no band. */}
         {!small && <span data-square-foot className="files-square-foot pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-2 pt-8 pb-1.5 text-white">
           <BlurLayers className="files-square-blur" />
-          {/* A picture with no name of its own is called after its note: then the note is said once. */}
-          {nameOf(one) !== one.uses[0]?.title && <span dir="auto" data-media-name className={`relative truncate text-xs font-medium ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>}
-          <span data-media-where className={`relative truncate ${nameOf(one) !== one.uses[0]?.title ? 'text-[0.6471rem] text-white' : 'text-xs font-medium'}`}>{whereOf(one)}</span>
+          {/* A picture with no name of its own says only where it is. */}
+          {one.name && <span dir="auto" data-media-name className={`relative truncate text-xs font-medium ${one.private ? 'private-text' : ''}`}>{nameOf(one)}</span>}
+          <span data-media-where className={`relative truncate ${one.name ? 'text-[0.6471rem] text-white' : 'text-xs font-medium'}`}>{whereOf(one)}</span>
         </span>}
       </button>
     </RowMenu>

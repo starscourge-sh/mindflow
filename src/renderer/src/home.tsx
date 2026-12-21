@@ -3238,14 +3238,14 @@ export function Home(): React.JSX.Element {
                     pointer flipped it to its chevron and back. */}
                 {/* Each icon keeps its colour, softened while at rest so the hues do not
                     shout at once; the one you are on, or reaching for, is in full. */}
-                <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
+                <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
                 {!narrow && <Weighted on={here} className="flex-1 text-left">{section.label}</Weighted>}
                 {/* A wrap ready and not yet seen (wrap-story.tsx WrapArrival): Home wears a dot until it is. */}
                 {section.id === 'home' && wrapReady && <Tip label={`${wrapReady.title}, ready on Home`}><span data-side-dot="wrap" className={`size-2 shrink-0 rounded-full bg-primary ${narrow ? 'absolute top-1 right-1' : 'relative'}`} /></Tip>}
                 {!narrow && countsIn && countOf(section.id) ? (
                   // Each count says what it counts, pointed at: the orange one is what is due today.
                   <Tip label={countSaid(section.id, counts[section.id])}>
-                    <span data-side-count={section.id} className={writing ? 'transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100' : undefined}>
+                    <span data-side-count={section.id} className={writing ? 'transition-opacity duration-80 group-hover/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : undefined}>
                       <Count tip={!countSaid(section.id, counts[section.id])} n={counts[section.id]} className={`text-xs ${section.id === 'today' ? 'text-[var(--tt-color-text-orange)]' : 'text-muted-foreground'}`} />
                     </span>
                   </Tip>
@@ -3253,7 +3253,7 @@ export function Home(): React.JSX.Element {
               </button>
               {/* In the count's place, until pointed at (Notion's way): its menu ("···", the right click's own), and a + for a page. */}
               {writing && !narrow && (
-                <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0">
+                <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0">
                   <Tip label="More">
                     <button type="button" data-side-more="writing" aria-label={`${section.label} menu`} onClick={openFromGrip}
                       className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
@@ -3273,7 +3273,7 @@ export function Home(): React.JSX.Element {
               {folds && (
                 <button type="button" data-folders-fold={writing ? 'writing' : 'tasks'} aria-label={writing ? (unfolded ? "Fold Writing's pages away" : "Show Writing's pages") : unfolded ? 'Fold your projects away' : 'Show your projects'} aria-expanded={unfolded}
                   onClick={() => (chime(unfolded ? 'fold' : 'slide'), setUnfolded(!unfolded))}
-                  className="absolute top-1/2 left-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,background-color] duration-80 group-hover/fold:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 [:root[data-dragging]_&]:!opacity-0">
+                  className="absolute top-1/2 left-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,background-color] duration-80 group-hover/fold:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0">
                   <ChevronRight className={`size-3.5 transition-transform duration-80 ${unfolded ? 'rotate-90' : ''}`} />
                 </button>
               )}

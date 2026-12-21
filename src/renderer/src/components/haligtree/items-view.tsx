@@ -1,5 +1,5 @@
 import { QuestionsSaid } from './questions-view'
-import { askFolder, keepIn, pathOf, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
+import { askFolder, pathOf, useCaptureFolderOf, useFolders, type Folder, type FolderKind } from '@/lib/folders'
 import { BlankPanel, cardPerNumber } from './blank-panel'
 import { BLANK, addBlank, clozeNumbers, listItemCount, typedAsGaps } from '@/lib/blanks'
 import { ContextField } from './context-field'
@@ -377,12 +377,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   const folding = useFolding(tier, all, ownOrder, order, ownGroups && (density === 'list' || density === 'compact') && !query.trim() ? everyShown : null,
     view.sort === 'manual' && plain, () => setChosen([]), chosen, mine, heads, opened?.id, undefined, heads ? (id) => heads.get(id) : undefined, !!inFolder && inFolder.id !== 'unfiled')
   // Under headings (by kind, by date) the list's own rule says which heading a row stands under: carried over another
-  // heading's rows it is refused in words, as Tasks' rows are (carry.tsx's useTargets), never offered a place it would not keep.
-  const underHeads = heads ? {
-    of: (id: string) => heads.get(id),
-    take: (_id: string, part: string) => ({ refused: `Grouped by ${view.group === 'letter' ? 'first letter' : view.group}: that puts a ${gems ? 'gem' : 'question'} under “${part}”, not where it is dropped` }),
-    drop: () => undefined
-  } : undefined
+  // heading's rows nothing opens and nothing is said, for nothing would come of it (carry.tsx's useTargets).
+  const underHeads = heads ? { of: (id: string) => heads.get(id), take: () => null, drop: () => undefined } : undefined
   // As tiles, each group is one folder card; opened, the grid shows only its notes, under a chip back.
   const noteGroups = ownGroups ? filed : NO_GROUPS
   const tiled = (density === 'grid' || density === 'small') && !query.trim()
@@ -775,27 +771,13 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         run={(at) => askFolder([thing], at)} />
     )
   }
-  const thingOfPick = useRef(thing)
-  thingOfPick.current = thing
-  // A picked row carried onto a folder of Folders: every picked row goes with it, one notice and one Undo (split-drop.tsx).
-  useEffect(() => {
-    const onKeep = (event: Event): void => {
-      const { folder, thing } = (event as CustomEvent<{ folder: { id: string; name: string }; thing: { type: FolderKind; id: string } }>).detail
-      if (chosen.length < 2 || !chosen.includes(thing.id)) return
-      event.preventDefault()
-      void keepIn(chosen.map(thingOfPick.current), folder).then(() => setChosen([]))
-    }
-    window.addEventListener('haligtree:keep-drop', onKeep)
-    return () => window.removeEventListener('haligtree:keep-drop', onKeep)
-  }, [chosen])
-  // A row (or every picked row, it among them) carried onto one of this list's folders in the sidebar (split-drop.tsx).
+  // Rows carried onto a part of the path bar, up out of the group open as the page (split-drop.tsx, kept-groups.tsx).
   const moveIntoRef = useRef(folding.moveInto)
   moveIntoRef.current = folding.moveInto
   useEffect(() => {
     const onDrop = (event: Event): void => {
       const { group, ids } = (event as CustomEvent<{ group: string; ids: string[] }>).detail
-      const many = ids.length === 1 && chosen.includes(ids[0]) ? chosen : ids
-      if (moveIntoRef.current(group, many)) setChosen([])
+      if (moveIntoRef.current(group, ids)) setChosen([])
     }
     window.addEventListener('haligtree:folder-drop', onDrop)
     return () => window.removeEventListener('haligtree:folder-drop', onDrop)
@@ -910,7 +892,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
                     <Tip label={here ? '' : at === 0 ? 'Back to everything  ⌘[' : at === path.length - 1 ? `Up to ${one!.name}  ⌘↑` : `Up to ${one!.name}`}>
                     <button type="button" data-path-part={one?.id ?? ''} data-folder-back={at === 0 ? '' : undefined} aria-current={here ? 'page' : undefined} disabled={here}
                       // A note carried onto a part goes up to it (split-drop.tsx), lit while it is over it, as a sidebar folder is.
-                      data-folder-drop={here ? undefined : one?.id ?? TOP} data-folder-list={tier}
+                      data-folder-drop={here ? undefined : one?.id ?? TOP} data-folder-name={one ? one.name : gems ? 'Gems' : 'Writing'}
                       onClick={() => (chime('tuck'), onFolder?.(one?.id ?? null))}
                       // The way back to everything is never cut short ("Wr…"): the places under it give way first.
                       className={`flex ${at === 0 ? 'shrink-0' : 'min-w-0'} items-center gap-1.5 rounded-md px-1.5 py-0.5 ${here ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'} mf-drop-place data-[queue-hot]:text-foreground`}>

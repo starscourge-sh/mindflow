@@ -22,6 +22,9 @@ import type { Media } from '../../../main/media'
 /** A file carried over a page, as the main process takes it: its path, or its bytes where it has none. */
 type Item = { path: string } | { name: string; bytes: Uint8Array } | { name: string; why: string }
 
+/** Everything Files keeps. A PDF or an EPUB is a book, and a book lives on the Books page only. */
+export const readFiles = (): Promise<Media[]> => call<Media[]>('media:list').then((all) => all.filter((one) => one.kind !== 'pdf'))
+
 /** Big enough that the wait should be said in words. */
 const LONG = 25 * 1024 * 1024
 

@@ -24,7 +24,7 @@ import { GROUP_COLORS, tintOf } from '@/lib/groups'
 import { SortableList, SortableRow, type NestCheck } from './sortable'
 import { age, num, plural } from '../../../../main/dates'
 import { actsOn } from '@/lib/one-or-many'
-import { haligtree, landing, useLive } from '@/lib/haligtree'
+import { carrying, haligtree, landing, useLive } from '@/lib/haligtree'
 import { newBoard } from '@/lib/boards'
 import { EntryRow, type Entry } from './note-list'
 import { signOf } from '../capture-kinds/capture-kind-picker'
@@ -493,7 +493,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
   const tools = (onFold && !page ? 1 : 0) + 1 + (adds ? 1 : 0)
   const toolsRoom = `${tools * 20 + (tools - 1) * 2 + (page ? 8 : 6) + 4}px`
-  const roomy = 'group-hover/fold:pr-(--tools) group-focus-within/fold:pr-(--tools) [:root[data-dragging]_&]:!pr-2'
+  const roomy = 'group-hover/fold:pr-(--tools) group-focus-within/fold:pr-(--tools) [:root:is([data-dragging],[data-split-drag])_&]:!pr-2'
   // A button at the row's right wears the app's hover fill when reached by keys too, never a ring drawn round it.
   const tool = 'mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground'
   // Writing's own row in the sidebar, copied (home.tsx): the icon gives way to its fold on pointing, and its "…" and
@@ -504,7 +504,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
         <div>
     <RowMenu items={menu}>
       <div className="group/fold relative flex flex-col" style={{ '--tools': toolsRoom } as React.CSSProperties}
-        onPointerEnter={() => kind?.spring && document.documentElement.dataset.dragging !== undefined && (spring.current = setTimeout(kind.spring, SPRING_MS))}
+        onPointerEnter={() => kind?.spring && carrying() && (spring.current = setTimeout(kind.spring, SPRING_MS))}
         onPointerLeave={() => clearTimeout(spring.current)}>
         <button type="button" data-side-row={page ? undefined : ''} data-side-folder={page || kind ? undefined : folder.id} data-folder-open={page && !kind ? folder.id : undefined} data-keep-drop={kind ? undefined : folder.id} {...kind?.marks} data-folder-name={folder.name} data-app-kept={appKept ? '' : undefined} title={appKept ? `${folder.name}: the lines you kept, kept by ${APP_NAME}` : folder.name} aria-label={folder.name} aria-current={here ? 'page' : undefined} aria-expanded={foldsOnClick && onFold ? open : undefined}
           data-folder-picked={picked ? '' : undefined} aria-selected={onPick ? picked : undefined}
@@ -534,7 +534,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
               {/* Its name is what its carried card says (carry.tsx `titleOf`), never its emoji. */}
               <span data-title="" className="flex min-w-0 flex-1"><Weighted on={here} className="flex-1 text-left truncate">{folder.name}</Weighted></span>
               {/* An empty folder shows no count: a "0" reads as something to see to. */}
-              {!!n && <span className="transition-opacity duration-80 group-hover/fold:opacity-0 [:root[data-dragging]_&]:!opacity-100"><Count n={n} className="text-xs text-muted-foreground" /></span>}
+              {!!n && <span className="transition-opacity duration-80 group-hover/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100"><Count n={n} className="text-xs text-muted-foreground" /></span>}
             </>
           )}
         </button>
@@ -550,7 +550,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:text-foreground focus-visible:!outline-none focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
-        <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root[data-dragging]_&]:!opacity-0`}>
+        <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0`}>
           {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
             className={tool}>
             <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />

@@ -33,7 +33,7 @@ import { DatePicker } from './date-picker'
 import { Lineage } from './lineage'
 import { EventSource } from './calendar-events'
 import { NoteFoot } from './note-foot'
-import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, exit, exitMany, toWriting, follow } from '@/lib/capture-links'
+import { DEALT_TOO, EXITS, STATUS_ICON, captureKey, statusSaid, noteLinkText, exit, exitMany, follow } from '@/lib/capture-links'
 import { hoursSaid } from '@/lib/day-plan'
 import { useKept, useNav as useNavNow } from '@/lib/nav'
 import { Switch } from '@/components/ui/switch'
@@ -635,16 +635,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       picked.lit = null
     }
   })
-  // A capture (or every picked one, it among them) carried onto Writing or one of its folders in the sidebar (split-drop.tsx).
-  useEffect(() => {
-    const onDrop = (event: Event): void => {
-      const { ids, folder } = (event as CustomEvent<{ ids: string[]; folder: string | null }>).detail
-      const many = ids.length === 1 && chosen.includes(ids[0]) && chosen.length > 1
-      void toWriting(many ? inbox : ids, folder).then((went) => went && many && setChosen([]))
-    }
-    window.addEventListener('haligtree:to-writing', onDrop)
-    return () => window.removeEventListener('haligtree:to-writing', onDrop)
-  }, [chosen, all]) // eslint-disable-line react-hooks/exhaustive-deps
   // A task's row: its tick, its day, its steps, and the task's own menu.
   // Where it came from, or what it became, said quietly in its line: a click opens it.
   const titleOf = (id: string): string => {

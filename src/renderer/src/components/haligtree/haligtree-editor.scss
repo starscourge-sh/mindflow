@@ -5655,7 +5655,7 @@ html[data-block-aimed] :is(.ProseMirror .mf-column[data-carried], .mf-columns[da
   background-color: transparent;
 }
 
-html[data-dragging] .tiptap-drag-handle {
+html:is([data-dragging], [data-split-drag]) .tiptap-drag-handle {
   visibility: hidden !important;
 }
 

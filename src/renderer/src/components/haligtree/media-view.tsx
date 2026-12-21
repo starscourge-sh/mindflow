@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { MenuGlyph } from '@/components/ui/menu-icon'
 import { Search } from '@/components/search'
-import { addDropped, addFromPicker, binFiles, binUnlinked, keepInFiles, noteTitle, putInNote, takeMediaFile, takeUnlinked } from '@/lib/media-files'
+import { addDropped, addFromPicker, binFiles, binUnlinked, keepInFiles, noteTitle, putInNote, readFiles, takeMediaFile, takeUnlinked } from '@/lib/media-files'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { useHere } from '@/lib/split'
@@ -33,14 +33,14 @@ import ermineUrl from '@/assets/sandbox/lady-with-an-ermine.webp'
 import idealCityUrl from '@/assets/sandbox/ideal-city.webp'
 import vasariUrl from '@/assets/sandbox/giorgio-vasari.webp'
 import { heroOpen } from '@/lib/hero'
-import { DENSE, AudioDays, FileFace, dragOpenOf, kindWord, letGoWhen, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureFilterOf, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, type PictureFilter, type Shelf, type TileWays } from './files-shelves'
+import { DENSE, AudioDays, FileFace, kindWord, letGoWhen, nameOf, useFileFace, PICTURE, PICTURE_GAP, Pile, PictureMonths, pictureFilterOf, pictureSpans, RECENT_CARD, RECENT_GAP, RecentGrid, SHELVES, shelfOf, stepLine, UnlinkedDays, unlinkedOrder, unlinkedSpans, useTileWays, type PictureFilter, type Shelf, type TileWays } from './files-shelves'
 import { TabChips } from './tab-chips'
 import { FinderDrop } from './carry'
 import { Chip, Display, arrange, useView, type Density, type Facet } from './display'
 import { FILE_SORTS, FilesTable, fileOrder, playFile, stopFile, type FileFacts } from './files-table'
 import { openedHere } from '@/lib/media-opened'
 import { ListSearch, tileClass } from './note-list'
-import { SoundPlayer, soundTitle } from './sound-player'
+import { SoundPlayer } from './sound-player'
 import { RowMenu, type RowItem } from './row-menu'
 import { NOTE_ISLANDS, actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
 import { num, whenInLine } from '../../../../main/dates'
@@ -78,9 +78,6 @@ const exampleFiles = (): Media[] => ([
   at: new Date(Date.now() - at * 3 * 3_600_000).toISOString(), uses: [{ type: 'capture', id: `${EXAMPLE}file-${at}`, title, private: false }],
   added: false, gone: false, how: 'attachment', seconds: kind === 'audio' ? 94 : undefined
 }))
-
-/** Everything Files keeps. A PDF or an EPUB is a book, and a book lives on the Books page only. */
-const readMedia = (): Promise<Media[]> => call<Media[]>('media:list').then((all) => all.filter((one) => one.kind !== 'pdf'))
 
 /** Any kind asked for, as one of the shelves or every kind: a GIF, an image or a video is a picture, a word it does not know is everything, never an empty page. */
 const asShelf = (kind: string | null | undefined): 'all' | Shelf => kind === 'gif' || kind === 'image' || kind === 'video' ? 'picture' : SHELVES.find((one) => one.id === kind)?.id ?? 'all'
@@ -137,7 +134,7 @@ function AddBox({ onShow, onClose }: { onShow: (src: string) => void; onClose: (
  * itself opens. It picks and goes to the Bin as every list's rows do.
  */
 export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => void }): React.JSX.Element {
-  const all = useLive(readMedia, [] as Media[])
+  const all = useLive(readFiles, [] as Media[])
   const [query, setQuery] = useState('')
   // Opened on a kind, or the one its step holds (Back, Forward, ⌘K on a file), else every kind.
   const nav = useNav()
@@ -194,7 +191,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const showLike = (one: Media): void => void call<{ src: string }[]>('pictures:like', one.src).then((list) => {
     if (!list.length) return refuse('Nothing kept looks like it yet')
     chime('tap')
-    setLike({ src: one.src, title: bare(one.name || one.title) || 'this picture', srcs: [one.src, ...list.map((each) => each.src)] })
+    setLike({ src: one.src, title: one.name ? bare(one.name) : 'this picture', srcs: [one.src, ...list.map((each) => each.src)] })
   })
   const found = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -286,7 +283,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   // Pictures go by month, and a month's last line is often short: ↑ and ↓ go line to line, over the month's heading.
   const spans = useMemo(() => (table ? null : mixed ? unlinkedSpans(shown, across) : kind === 'picture' ? pictureSpans(shown, across) : null), [table, mixed, kind, shown, across])
   const [cursor, setCursor] = useListKeys(shown.length, { across, upDown: spans ? (at, by) => stepLine(spans, at, by) : undefined, enabled: !piles && !putting, onOpen: (at) => shown[at] && (table ? openAsFile(shown[at]) : open(shown[at])), onExtend: (from, to) => shown[to] && picking.extend(shown[from] && keyOf(shown[from]), keyOf(shown[to])) })
-  useSelectAll(() => order, chosen, setChosen, { enabled: !piles && !putting, here, onDelete: toBin, current: () => (shown[cursor] ? keyOf(shown[cursor]) : null), titleOf: (key) => { const one = all.find((each) => keyOf(each) === key); return one ? bare(one.name || one.title) : undefined } })
+  useSelectAll(() => order, chosen, setChosen, { enabled: !piles && !putting, here, onDelete: toBin, current: () => (shown[cursor] ? keyOf(shown[cursor]) : null), titleOf: (key) => { const one = all.find((each) => keyOf(each) === key); return one ? nameOf(one) : undefined } })
   const clear = (): void => setChosen([])
   // Esc lets the picked ones go, before it does anything else. X picks the tile the keys are on, or lets it go, as on
   // every list (the menu's "Select" says so).
@@ -518,7 +515,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
       </>)}
     </Page>
     {putting && createPortal(
-      <Search menus={false} placeholder={putting.length === 1 ? `Put ${quoted(bare(putting[0].name || putting[0].title), 80)} in which note?` : `Put ${num(putting.length)} files in which note?`}
+      <Search menus={false} placeholder={putting.length === 1 ? `Put ${quoted(nameOf(putting[0]), 80)} in which note?` : `Put ${num(putting.length)} files in which note?`}
         onClose={() => setPutting(null)}
         onOpen={(type, id) => {
           const files = putting
@@ -625,14 +622,14 @@ const Tile = memo(function Tile({ one, at, picked, ways }: { one: Media; at: boo
   const onClick = (event: React.MouseEvent): void => ways.current.onClick(one, event)
   const onUse = (use: MediaUse): void => ways.current.onUse?.(use, one.src)
   // A recording by its name without ".wav", as its player names it.
-  const label = (one.kind === 'audio' && one.name ? soundTitle(one.name, null) : one.name ? bare(one.name) : one.title) || (one.uses.length ? 'Untitled' : kindWord(one))
+  const label = nameOf(one)
   const audio = one.kind === 'audio'
   const Press = (audio ? 'div' : 'button') as React.ElementType
   return (
     <RowMenu items={() => ways.current.menuFor(one)}>
       <div data-cursor={at || undefined} data-picked={picked || undefined} data-id={one.src} className={tileClass(at, false, picked)}>
         {/* A recording's face holds its player's own buttons, and a button cannot hold a button. */}
-        <Press data-media={one.kind} data-src={one.src} data-drag-open={audio ? undefined : dragOpenOf(one)} data-drag-title={label} data-note={one.uses.length ? `${one.type}:${one.id}` : undefined} onClick={onClick} {...(audio ? { role: 'button', tabIndex: 0, onKeyDown: (event: React.KeyboardEvent) => event.key === 'Enter' && event.target === event.currentTarget && onClick(event as unknown as React.MouseEvent) } : { type: 'button' })} className="flex min-w-0 cursor-pointer flex-col text-left">
+        <Press data-media={one.kind} data-src={one.src} data-drag-file={audio ? undefined : one.src} data-drag-title={label} data-note={one.uses.length ? `${one.type}:${one.id}` : undefined} onClick={onClick} {...(audio ? { role: 'button', tabIndex: 0, onKeyDown: (event: React.KeyboardEvent) => event.key === 'Enter' && event.target === event.currentTarget && onClick(event as unknown as React.MouseEvent) } : { type: 'button' })} className="flex min-w-0 cursor-pointer flex-col text-left">
           <Face one={one} />
           <span dir="auto" data-media-name className={`truncate px-2.5 pt-2 text-sm font-medium ${one.private ? 'private-text' : ''}`}>{label}</span>
         </Press>

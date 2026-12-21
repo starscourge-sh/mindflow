@@ -297,6 +297,20 @@ try {
     check(`Pictures › All: stills and films together (${by.picture})`, (await countSaid()).replace(/,/g, '').startsWith(String(by.picture)), await countSaid())
   }
 
+  // ── A picture carried over the sidebar: the picture itself in the hand, and no folder or Writing offered to it ──
+  // (the owner's screenshots, 20 Dec: it was carried as the note it sits in, Writing lit and said “Already in no folder”.)
+  // What a picture or anything else may be let go on is lib/carry-rule.ts, read whole by test/carry-rule.test.ts.
+  await chip('Pictures')
+  const tile = await h.locator('[data-page="media"] [data-drag-file]').first().boundingBox()
+  const folder = await h.locator('aside [data-keep-drop]:not([data-keep-drop="none"])').filter({ visible: true }).first().boundingBox()
+  await h.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2); await h.mouse.down()
+  await h.mouse.move(tile.x + tile.width / 2 - 30, tile.y + tile.height / 2, { steps: 6 })
+  await h.mouse.move(folder.x + 60, folder.y + folder.height / 2, { steps: 20 }); await wait(400)
+  const inHand = await h.evaluate(() => ({ picture: !!document.querySelector('[data-split-card] img[data-carried-picture]'), words: document.querySelector('[data-split-card]')?.innerText.trim() ?? null, lit: document.querySelectorAll('[data-queue-hot]').length + [...document.querySelectorAll('aside [data-glide]')].filter((one) => one.checkVisibility()).length }))
+  await shot('files-picture-carried')
+  await h.keyboard.press('Escape'); await h.mouse.up(); await wait(600)
+  check('Files: a picture carried over a folder in the sidebar is itself in the hand, with nothing lit and nothing said', inHand.picture && inHand.words === '' && inHand.lit === 0, JSON.stringify(inHand))
+
   // ── Pictures: a right-click, ⌘A and the menu on what is picked, Esc ──
   if (by.picture) {
     await chip('Pictures')

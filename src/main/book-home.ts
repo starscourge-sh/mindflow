@@ -6,7 +6,7 @@ import { dayKey, dayjs } from './dates'
 import { LEARN_TAG } from './name'
 import { noteTags } from './book-tags'
 import { mentionsIn } from './links-in'
-import { GEM_NOTE, QUESTION_NOTE } from './kept-things'
+import { GEM_NOTE, PASSAGES_NOTE, QUESTION_NOTE } from './kept-things'
 import { VISITED } from './book-insights'
 
 /**
@@ -30,8 +30,8 @@ const ago = (days: number): string => dayjs().subtract(days, 'day').toISOString(
 export function bookHome(db: DatabaseSync) {
   // Every note in view, as a shelf shows it: newest change first. A gem is a note marked to remember and a question a
   // note of its own kind (kept-things.ts); goals are the one kept thing still apart. A gem corrected shows as its correction.
-  const NOTES = `select id, 'capture' as type, ${LABEL} as title, kind, private, coalesce(edited_at, captured_at) as at, captured_at as made, body, attribution as who, medium as "where", case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end as year, fields, status = 'filed' as filed, remembered_at is not null as gem from captures where status not in ('discarded', 'promoted') and archived_at is null and superseded_by is null
-    union all select id, tier, gem_name(title, body), kind, private, coalesce(updated_at, created_at), created_at, body, attribution, medium, case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end, fields, 0, 0 from nuggets where archived_at is null and tier = 'goal'`
+  const NOTES = `select id, 'capture' as type, ${LABEL} as title, kind, private, coalesce(edited_at, captured_at) as at, captured_at as made, body, attribution as who, medium as "where", case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end as year, fields, status = 'filed' as filed, remembered_at is not null as gem, folder_id as folder from captures where status not in ('discarded', 'promoted') and archived_at is null and superseded_by is null
+    union all select id, tier, gem_name(title, body), kind, private, coalesce(updated_at, created_at), created_at, body, attribution, medium, case when json_valid(fields) then nullif(cast(json_extract(fields, '$.year') as text), '') end, fields, 0, 0, null from nuggets where archived_at is null and tier = 'goal'`
   // Who said it, only for a quote: its card signs it, with where it is from and its year, as the capture page does.
   const strip = ({ type, id, title, kind, private: hidden, at, gem, who, where, year }: Shelved): Shelved => ({ type, id, title, kind, private: hidden, at, ...(gem ? { gem: true } : {}), ...(kind === 'quote' && who ? { who, where, year } : {}) })
 
@@ -53,7 +53,11 @@ export function bookHome(db: DatabaseSync) {
   }
 
   const home = ({ blackout, hidePrivate, due: dueIds }: HomeAsk) => {
-    const all = db.prepare(NOTES).all() as (Shelved & { made: string; body: string | null; fields: string | null; filed: number })[]
+    // Never the note the app wrote about its own Passages folder: Home is the person's writing (the owner, 20 Dec: "Your
+    // newest in Writing" showed "About this folder").
+    const passages = (db.prepare("select value from settings where key = 'passagesFolder'").get() as { value: string } | undefined)?.value ?? 'null'
+    const all = (db.prepare(NOTES).all() as (Shelved & { made: string; body: string | null; fields: string | null; filed: number; folder: string | null })[])
+      .filter((row) => !(row.folder && JSON.stringify(row.folder) === passages && row.title === PASSAGES_NOTE.title))
     const byId = new Map(all.map((row) => [row.id, row]))
     // Asked for, so private ones show (blurred); offered, so they wait out quiet hours.
     const offered = (row: Shelved): boolean => !(hidePrivate && row.private)

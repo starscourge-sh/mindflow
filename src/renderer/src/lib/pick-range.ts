@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { chime } from './sound'
 
 /** How a list picks with the mouse and keys, the same in every list. */
@@ -9,6 +9,22 @@ export type Picking = {
   extend: (from: string | undefined, to: string) => void
   /** x, or a menu's "Select": one row in or out, the anchor moved to it. */
   toggle: (id: string) => void
+}
+
+/** The lists showing now, each asked what is picked with a row (`pickedWith`). */
+const lists = new Set<(id: string, letGo: boolean) => string[] | null>()
+/**
+ * Every row picked with this one, itself among them, in whichever list it is picked in: those scrolled out of sight too,
+ * which the page does not draw. None when it is not one of several. `letGo`: they are going, so the list picks nothing any
+ * more. A drop onto the sidebar asks it (components/haligtree/split-drop.tsx), from every list there is: it read the rows
+ * drawn on the page, so of 200 picked notes only the 20 in sight went.
+ */
+export const pickedWith = (id: string, letGo = false): string[] => {
+  for (const list of lists) {
+    const picked = list(id, letGo)
+    if (picked) return picked
+  }
+  return []
 }
 
 /**
@@ -23,6 +39,16 @@ export function usePicking(order: string[] | (() => string[]), chosen: string[],
   const read = typeof order === 'function' ? order : () => order
   const now = useRef({ read, chosen, setChosen, can })
   now.current = { read, chosen, setChosen, can }
+  useEffect(() => {
+    const answer = (id: string, letGo: boolean): string[] | null => {
+      const { chosen, setChosen } = now.current
+      if (chosen.length < 2 || !chosen.includes(id)) return null
+      if (letGo) setChosen([])
+      return chosen
+    }
+    lists.add(answer)
+    return () => void lists.delete(answer)
+  }, [])
   // Where a run starts, and what was picked before the run, which it never takes away.
   const anchor = useRef<string | null>(null)
   const base = useRef<string[]>([])
