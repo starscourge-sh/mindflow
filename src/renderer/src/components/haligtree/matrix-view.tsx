@@ -10,7 +10,7 @@ import { RowSensor } from '@/lib/own-press'
 import { chime } from '@/lib/sound'
 import { useVim } from '@/lib/vim'
 import { slotTicker } from '@/lib/proximity'
-import { placed, standsIn, taskName } from '@/lib/tasks'
+import { kidCounts, placed, standsIn, taskName } from '@/lib/tasks'
 import { unloaded, useLastAsked, useLive, haligtree, whenInLine, type Task, type TaskFull } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
@@ -20,7 +20,8 @@ import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words
 import { dayjs } from '../../../../main/dates'
 import { Page, Pressed, Rolling, Tip, listEnd, pickStep, toast, typing } from './ui'
 import { TaskDetail, TaskLine, carried as carriedTimes, completeTask, taskMenu, useTaskNow } from './tasks-view'
-import { ListChecks, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
+import { KidsCount } from './kids-fold'
 import { num } from '../../../../main/dates'
 import { useTaskTime, type TaskTime } from './task-time'
 import { RowMenu } from './row-menu'
@@ -118,11 +119,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
   // already done), and none waiting on someone. Counting the rest the Matrix said "37 tasks" beside All's "26 to go" (UI pass, 3 Dec).
   const stands = standsIn(tasks)
   // Each task's subtasks counted, done and all, for its card's small line.
-  const kidsOf = useMemo(() => {
-    const counts = new Map<string, { done: number; all: number }>()
-    for (const one of tasks) if (one.stepOf && one.status !== 'dropped') counts.set(one.stepOf, { done: (counts.get(one.stepOf)?.done ?? 0) + (one.status === 'done' ? 1 : 0), all: (counts.get(one.stepOf)?.all ?? 0) + 1 })
-    return counts
-  }, [tasks])
+  const kidsOf = useMemo(() => kidCounts(tasks), [tasks])
   const live = tasks.filter((task) => task.status === 'open' && !task.waitingOn && stands(task) && (!today || today.ids.includes(task.id)))
     .sort(inBox)
   const boxOf = (task: Task): Quadrant => (landing?.id === task.id ? landing.q : pushing?.task.id === task.id ? pushing.to : quadrantOf(task))
@@ -460,7 +457,7 @@ function Card({ task, kids, at, open, picked, time, onClick }: { task: Task; kid
               <span data-carried={times} className="flex items-center gap-1 tabular-nums"><RotateCw className="size-3" />Carried {num(times)}×</span>
             </Tip>
           )}
-          {kids.all > 0 && <span data-kids-count={task.id} className="flex items-center gap-1 tabular-nums"><ListChecks className="size-3" />{num(kids.done)}/{num(kids.all)}</span>}
+          <KidsCount id={task.id} kids={kids} />
         </>} />
     </div>
   )

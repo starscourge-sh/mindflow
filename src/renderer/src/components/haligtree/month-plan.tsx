@@ -18,7 +18,8 @@ import { CarriedCard } from './carry'
 import { Overlay, SETTLE } from './sortable'
 import { MarkChip } from './milestones'
 import { chime, quietFor } from '@/lib/sound'
-import { taskName } from '@/lib/tasks'
+import { kidCounts, taskName } from '@/lib/tasks'
+import { KidsCount } from './kids-fold'
 import { smallPicture } from '@/lib/notes'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { loud } from '@/lib/loud'
@@ -93,11 +94,11 @@ export const dayNumberLook = (today: boolean, outside: boolean, first: boolean):
 let lastFit: { row: number; wide: boolean } | null = null
 
 /** One line in a day: a task planned, due, to get ready for, or something coming back. */
-type Line = { kind: 'planned' | 'due' | 'ready'; task: Task } | { kind: 'back'; one: Back }
-const linesOf = (held: OnDay | undefined): Line[] => !held ? [] : [
-  ...held.due.map((task): Line => ({ kind: 'due', task })),
-  ...held.planned.map((task): Line => ({ kind: 'planned', task })),
-  ...held.ready.map((task): Line => ({ kind: 'ready', task })),
+type Line = { kind: 'planned' | 'due' | 'ready'; task: Task; /** Its subtasks, counted on its line. */ kids?: { done: number; all: number } } | { kind: 'back'; one: Back }
+const linesOf = (held: OnDay | undefined, kids?: ReturnType<typeof kidCounts>): Line[] => !held ? [] : [
+  ...held.due.map((task): Line => ({ kind: 'due', task, kids: kids?.get(task.id) })),
+  ...held.planned.map((task): Line => ({ kind: 'planned', task, kids: kids?.get(task.id) })),
+  ...held.ready.map((task): Line => ({ kind: 'ready', task, kids: kids?.get(task.id) })),
   ...held.back.map((one): Line => ({ kind: 'back', one }))
 ]
 const lineKey = (line: Line): string => (line.kind === 'back' ? `back:${line.one.id}` : `${line.kind}:${line.task.id}`)
@@ -208,6 +209,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const skies = useLive(() => call<DaySky[]>('sky:span', from, to), [] as DaySky[], [from, to], ['capture'])
   const skyOn = useMemo(() => new Map(skies.map((one) => [one.day, one])), [skies])
   const on = useMemo(() => byDay(tasks, back), [tasks, back])
+  const kids = useMemo(() => kidCounts(tasks), [tasks])
   // Everything drawn on the month's days: tasks, the Calendar's events (chips and bars across days) and milestones. Tasks
   // alone said "Nothing planned in December" over a month of holidays and a reading plan (the user, 22 Nov).
   const monthFrom = dayKey(month.startOf('month')), monthTo = dayKey(month.endOf('month'))
@@ -377,7 +379,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
         })()}
         {weekDays.map((day, at) => {
           const key = dayKey(day)
-          return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} sky={skyOn.get(key)} flags={marksOn(marks, key)}
+          return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key), kids)} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} sky={skyOn.get(key)} flags={marksOn(marks, key)}
             room={room - lanes} reserve={lanes} unseen={unseen(at)} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
             // The draft of what is being made here leads the day's things, and the popover is tied to it.
             extra={draftAt && draftAt.day === key ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />, ...(dayExtra?.(key) ?? [])] : dayExtra?.(key)}
@@ -1126,6 +1128,7 @@ function LineChip({ line, late, onOpen, onPick, menu, drag = true }: { line: Lin
       {...loud(tone, `mf-hit relative flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-sm px-1 text-left text-control leading-snug transition-colors hover:bg-accent ${tone ? '' : line.kind === 'planned' ? 'text-foreground' : 'text-foreground/85'} ${isDragging ? 'mf-carried-place' : ''} ${movable ? 'touch-none' : ''}`)}>
       {Icon ? <Icon className="size-3 shrink-0" /> : <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-70" />}
       <span dir="auto" className="truncate">{title}</span>
+      {line.kind !== 'back' && <KidsCount bare id={line.task.id} kids={line.kids} />}
     </button>
     </Tip>
   )

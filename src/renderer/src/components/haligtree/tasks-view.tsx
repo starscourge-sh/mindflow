@@ -9,6 +9,7 @@ import { LengthMark } from './length-mark'
 import { DROP_LIT, SortableList, SortableRow } from './sortable'
 import type { Stands } from './carry'
 import { Branches } from './branches'
+import { KidsFold } from './kids-fold'
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSameWords } from '@/lib/same-words'
 import { remindersItem } from '@/lib/reminders'
@@ -38,7 +39,7 @@ import { ShowInListContext, useShowInList, useShowLine } from '@/lib/show-in-lis
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { isNewTask, newestFirst, fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidFoldsSaved, saveKidFolds, countedKid, typeName, useTypedName } from '@/lib/tasks'
+import { isNewTask, newestFirst, fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, setReady, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
 import { dateIn, lengthApart, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
@@ -108,7 +109,7 @@ import { useTaskPick } from './task-pick'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { openFits } from './fits'
-import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, ListTodo as ListChecks, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
+import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
 import { Sign } from '../capture-kinds/capture-kind-picker'
 import { SpanPill, sessionEnd } from './session-span'
 import { APP_NAME } from '../../../../main/name'
@@ -623,6 +624,14 @@ export function completeTask(task: Task, heard = false): Promise<void> {
     if (keep) return toast('Done. There is writing in its notes', back, 'success', keep)
     quietly(back)
   })
+}
+
+/** A task just ticked: its open subtasks are done with it, as Todoist does, said once with one Undo for them all. */
+export function kidsDoneToo(task: Task, every: Task[]): void {
+  const kids = task.status === 'open' ? every.filter((one) => one.stepOf === task.id && one.status === 'open') : []
+  if (kids.length)
+    void haligtree.doneTasks(kids.map((one) => one.id)).then((was) =>
+      toast(kids.length === 1 ? 'Its subtask is done too' : `Its ${num(kids.length)} subtasks are done too`, () => void haligtree.undoneTasks(kids.map((one, n) => ({ id: one.id, was: was[n] })))))
 }
 
 /** A focus session on a task, as long as its estimate or 25 minutes: the timer floats over everything. */
@@ -1334,24 +1343,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const { ticking: leaving, tickOff } = useTickOff(280, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
-  /**
-   * Tasks whose subtasks were folded open (true) or shut (false) with their count (item 286). Left alone, a task's full
-   * subtasks hang open on the tree line, as before, and its light ones (what steps were) stay tucked under the count,
-   * as steps did, unless grouped by note or getting ready for its due-by day.
-   */
-  // Folds turned by hand, kept (lib/tasks.ts kidFoldsSaved). A task left alone starts folded, its subtasks under its
-  // count (the owner, 21 Dec: "on every page that supports it, it should not start expanded"); a search still opens the
-  // ones it finds.
-  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map(Object.entries(kidFoldsSaved())))
-  useEffect(() => saveKidFolds(kidFolds), [kidFolds])
+  // Folds turned by hand, the same on every list (lib/tasks.ts useKidFolds). A task left alone starts folded, its subtasks
+  // under its count (the owner, 21 Dec: "on every page that supports it, it should not start expanded"); a search still
+  // opens the ones it finds.
+  const [kidFolds, setKidFolds] = useKidFolds()
   /** The tasks whose subtasks are drawn under them now, and every task here with subtasks, read as the list is laid out. */
   const kidsShown = new Set<string>()
   const withKids = new Set<string>()
   /** A task's subtasks, light and full, for its count: the ones its fold shows (lib/tasks.ts countedKid). */
-  const kidsCount = (id: string): { done: number; all: number } => {
-    const kids = every.filter((one) => one.stepOf === id && countedKid(one))
-    return { done: kids.filter((one) => one.status === 'done').length, all: kids.length }
-  }
+  const kidsCounted = useMemo(() => kidCounts(every), [every])
+  const kidsCount = (id: string): { done: number; all: number } => kidsCounted.get(id) ?? { done: 0, all: 0 }
 
   // Later starts grouped by tag, its interests apart; every other tab by date.
   // A project's page keeps its own look, not All's: with All in the Eisenhower matrix, opening "Mars base" showed All's
@@ -2023,11 +2024,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       else setOpen(null)
     }
     tickOff(task)
-    // Its open subtasks are done with it, as Todoist does, said once with one Undo for them all.
-    const kids = task.status === 'open' ? every.filter((one) => one.stepOf === task.id && one.status === 'open') : []
-    if (kids.length)
-      void haligtree.doneTasks(kids.map((one) => one.id)).then((was) =>
-        toast(kids.length === 1 ? 'Its subtask is done too' : `Its ${num(kids.length)} subtasks are done too`, () => void haligtree.undoneTasks(kids.map((one, n) => ({ id: one.id, was: was[n] })))))
+    kidsDoneToo(task, every)
   }
 
   // --- dragging ------------------------------------------------------------------
@@ -2931,15 +2928,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                               )}
                               {later && mode !== 'later' && <Tip label="No day yet: waiting in a later list"><span className="flex items-center gap-1"><Telescope className="size-3" />{BUCKETS[later]}</span></Tip>}
                               {kids.all > 0 && (
-                                // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning.
                                 // ⌥-click folds or unfolds every task's subtasks at once, as Finder's ⌥-click on a disclosure does.
-                                // Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded.
-                                <span role="button" tabIndex={-1} data-kids-fold={task.id} data-carry-mark="" data-own-alt="" aria-expanded={kidsShown.has(task.id)} aria-label={kidsShown.has(task.id) ? 'Fold its subtasks (⌥-click: every task’s)' : 'Show its subtasks (⌥-click: every task’s)'}
-                                  onClick={(event) => (event.stopPropagation(), chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id), event.altKey ? task.id : undefined))}
-                                  className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
-                                  <ListChecks className="size-3" /><Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
-                                  <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${kidsShown.has(task.id) ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
-                                </span>
+                                <KidsFold everyone id={task.id} kids={kids} open={kidsShown.has(task.id)}
+                                  onTurn={(event) => (chime(kidsShown.has(task.id) ? 'fold' : 'slide'), foldKids(event.altKey ? [...withKids] : [task.id], !kidsShown.has(task.id), event.altKey ? task.id : undefined))} />
                               )}
                           </>}>
                         {/* In the hand a task is its own row: its steps above, this question and a thought being written fold away (.mf-held-folds). */}

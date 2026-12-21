@@ -13,7 +13,7 @@ import { chime } from '@/lib/sound'
 import { issues, type Repeat } from '@/lib/issues'
 import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
-import { backSaid, placed, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
+import { backSaid, placed, standsIn, taskName, todayInOrder, topCount, type TreeRow } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { useTodayHeard } from './day-list'
 import { dayKey, num, plural, startOfDay } from '../../../../main/dates'
@@ -29,7 +29,10 @@ import { tagColour } from './tag-read'
 import { Avatar } from './avatar'
 import { SiteIcon } from './site-block-field'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
-import { TaskPriority, TaskWhen, taskMenu, useTaskNow, useTickOff } from './tasks-view'
+import { TaskPriority, TaskWhen, kidsDoneToo, taskMenu, useTaskNow, useTickOff } from './tasks-view'
+import { ParentLine, twigs, useTaskRows } from './task-tree'
+import { KidsFold, useKidsTurn } from './kids-fold'
+import { Branches } from './branches'
 import { SessionDot, SpentTip, useTaskTime, type TaskTime } from './task-time'
 import { sideMenu, useFullMenu } from './side-menu'
 import { byPriority, tickRing, tickSaid } from './task-input'
@@ -395,10 +398,10 @@ function List({ chip, title, onAll, children }: { chip: string; title: ReactNode
 }
 
 /** A list's row: the same height, padding and hover as Inbox's and Today's. */
-function ListRow({ card, actions, lead, children, aside, className = '' }: { card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode; className?: string }): React.JSX.Element {
+function ListRow({ card, actions, lead, children, aside, className = '', place }: { card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode; className?: string; /** Where a task stands in its tree (task-tree.tsx twigs). */ place?: Record<string, string | undefined> }): React.JSX.Element {
   return (
     <RowMenu items={() => menuFor(card, actions)}>
-      <div className={`${className} group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50`}>
+      <div {...place} className={`${className} group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50`}>
         {lead}
         <button type="button" data-nav data-private={card.private ? '' : undefined} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
           className="-my-2 flex min-w-0 flex-1 flex-col items-start gap-0.5 py-2 text-left outline-none [&>*]:max-w-full">
@@ -410,34 +413,60 @@ function ListRow({ card, actions, lead, children, aside, className = '' }: { car
   )
 }
 
+/**
+ * What is next, each subtask under its task on the tree line, folded at its count, as Tasks draws them (task-tree.tsx). A
+ * subtask whose task is not here hangs under that task's name.
+ */
+function NextUp({ list, every, actions, time }: { list: Task[]; every: Task[]; actions: Actions; time?: TaskTime }): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const turn = useKidsTurn(box)
+  const rows = useTaskRows(list, every)
+  return (
+    <div ref={box}>
+      <Branches kids>
+        {rows.map((row) => (
+          <div key={row.task.id} data-index="">
+            {row.lent
+              ? <div {...twigs(row)}><ParentLine task={row.task} onOpen={() => actions.open({ type: 'task', id: row.task.id, title: row.task.title, kind: 'todo', private: row.task.private ?? 0, at: row.task.createdAt })} className="px-2 pt-2 pb-1" /></div>
+              : <TaskRow row={row} every={every} actions={actions} time={time} onTurn={() => turn(row.task.id, !row.open)} stays={!!row.under && !rows.some((one) => one.lent && one.task.id === row.under?.id)} />}
+          </div>
+        ))}
+      </Branches>
+    </div>
+  )
+}
+
 /** A task you can tick from here, the same circle as Today's. */
-function TaskRow({ task, actions, time }: { task: Task; actions: Actions; /** The session running now, for its dot (task-time.tsx). */ time?: TaskTime }): React.JSX.Element {
+function TaskRow({ row, every, actions, time, onTurn, stays }: { row: TreeRow; every: Task[]; actions: Actions; /** The session running now, for its dot (task-time.tsx). */ time?: TaskTime; /** Its subtasks folded open or shut. */ onTurn: () => void; /** Ticked under its task it stays, struck. */ stays: boolean }): React.JSX.Element {
+  const { task, under, kids } = row
   // Ticked off in Tasks' one motion: filled and struck, held, faded as its room closes, saved after; Motion off, it goes.
   // Read against this row's own task: Home's list drops it once it is read back done.
   const { ticking, tickOff } = useTickOff(280, [task])
-  const done = ticking(task.id)
+  const was = task.status === 'done'
+  const done = ticking(task.id) || was
   const at = placed(task)
   const card: Card = { type: 'task', id: task.id, title: task.title, kind: 'todo', private: task.private ?? 0, at: task.createdAt }
   return (
-    <ListRow card={card} actions={actions} className={done ? 'mf-tick-leave' : ''} lead={<>
+    <ListRow card={card} actions={actions} place={twigs(row)} className={`${ticking(task.id) && !stays ? 'mf-tick-leave' : ''} ${under ? 'ml-7' : ''}`} lead={<>
       {/* A focus session running on it: the dot in the margin, as Today's rows have it. */}
       {time && <SessionDot id={task.id} time={time} className="absolute right-full mr-1 flex w-3 items-center justify-end top-2 h-5" />}
-      <Tip label={tickSaid('Mark it done', task.priority)}>
-        <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={tickSaid('Complete', task.priority)} onClick={() => tickOff(task)}
-          className="group/tick relative mt-0.5 flex size-[1.0588rem] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
+      <Tip label={was ? 'Not done after all' : tickSaid('Mark it done', task.priority)}>
+        <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} aria-label={was ? 'Not done after all' : tickSaid('Complete', task.priority)}
+          onClick={() => (was ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : (tickOff(task), kidsDoneToo(task, every)))}
+          className={`group/tick relative flex ${under ? 'mt-1 size-3.5' : 'mt-0.5 size-[1.0588rem]'} shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent`}
           style={done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
-          <Check className={`size-3 transition-opacity ${done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+          <Check className={`${under ? 'size-2.5' : 'size-3'} transition-opacity ${done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
         </button>
       </Tip>
     </>
     // The shared day piece, as every task list has it: its day, “Due by”, and the repeat mark.
-    } aside={at || task.recurrence || (task.priority && task.priority <= 2) ? <span className="mt-0.5 flex shrink-0 items-center gap-2 text-xs text-muted-foreground"><TaskPriority task={task} /><TaskWhen task={task} /></span> : undefined}>
+    } aside={kids.all || at || task.recurrence || (task.priority && task.priority <= 2) ? <span className="mt-0.5 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{kids.all > 0 && <KidsFold id={task.id} kids={kids} open={row.open} onTurn={onTurn} />}{!was && <TaskPriority task={task} />}{!was && <TaskWhen task={task} />}</span> : undefined}>
       <span className="flex min-w-0 items-start gap-2">
         {/* The time spent on it: in its name's tip, the row having no small line. */}
         {task.link && <span className="mt-[0.2rem] flex"><TaskSite task={task} /></span>}
-        <SpentTip task={task} time={time}><span data-task-title className={`line-clamp-2 hyphens-auto [overflow-wrap:break-word] transition-colors ${done ? 'text-muted-foreground' : 'text-foreground'}`}><span className={done ? 'mf-strike' : undefined}>{nameOf(card)}</span></span></SpentTip>
+        <SpentTip task={task} time={time}><span data-task-title className={`line-clamp-2 hyphens-auto [overflow-wrap:break-word] transition-colors ${done ? 'text-muted-foreground' : 'text-foreground'}`}><span className={was ? 'line-through decoration-foreground/40' : done ? 'mf-strike' : undefined}>{nameOf(card)}</span></span></SpentTip>
         {/* The tags give way before the name does: a tag with no room joins the "+N", which never gives way. */}
-        <span className="mt-[0.2rem] flex max-w-[40%] shrink-[4]"><Tags tags={taskName(task.title).tags} alone /></span>
+        <span className="mt-[0.2rem] flex max-w-[40%] shrink-[4]"><Tags tags={taskName(task.title).tags.filter((one) => !under || !taskName(under.title).tags.includes(one))} alone /></span>
       </span>
     </ListRow>
   )
@@ -548,7 +577,7 @@ function ExampleHome(): React.JSX.Element {
         {tiles.map((one) => <Tile key={one.id} card={one} pinned={false} actions={none} onHover={() => undefined} />)}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 @[44rem]/page:grid-cols-2">
-        <List chip="Tasks" title="Next up">{exampleTasks().slice(0, 3).map((task) => <TaskRow key={task.id} task={task} actions={none} />)}</List>
+        <List chip="Tasks" title="Next up"><NextUp list={exampleTasks().slice(0, 3)} every={[]} actions={none} /></List>
         <List chip="Wondering" title="Questions you're holding">
           {held.map((one) => (
             <ListRow key={one.id} card={one} actions={none} lead={<Orbit className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}>
@@ -836,18 +865,24 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
   // Today's first, in Tasks › Today's own order (lib/tasks.ts todayInOrder: its three, then its sort), as the Journal
   // and the Today sticky list them; by priority they came in an order of their own (the owner, 3 Dec: "why does the 2
-  // list disagree"). A subtask stands with its task there, not here, where a row is a task. Then the rest (days to come,
+  // list disagree"). A subtask stands under its task (NextUp). Then the rest (days to come,
   // and today's ones waiting on someone), the most pressing first, then by day.
   // Each task's day worked out once, not once per comparison: thousands of open tasks sorted on every draw.
   // As Tasks lists them (lib/tasks.ts standsIn): a light subtask only under its task, none under a task done or dropped.
   const stands = standsIn(tasks)
-  const todayFirst = keep(TASKS) ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings) }) : null
+  const todayFirst = keep(TASKS) ? todayInOrder(tasks, { frog: frogOn(settings), notify: settings?.notify, top: topCount(settings), open: () => false }) : null
   const todayIds = new Set(todayFirst?.tasks.map((task) => task.id))
-  const nextUp = keep(TASKS) ? [
-    ...todayFirst!.tasks.filter((task) => task.status === 'open' && !todayFirst!.nested.has(task.id)),
+  const pressing = keep(TASKS) ? [
+    ...todayFirst!.tasks.filter((task) => task.status === 'open'),
     ...tasks.filter((task) => task.status === 'open' && stands(task) && !todayIds.has(task.id)).map((task) => ({ task, at: placed(task) ?? Infinity }))
       .sort((a, b) => byPriority(a.task, b.task) || a.at - b.at).map((one) => one.task)
-  ].slice(0, chip === 'tasks' ? 12 : 5) : []
+  ] : []
+  // As many as fit, a subtask whose task is already here counted with it: it folds under it.
+  const nextUp: Task[] = []
+  for (const task of pressing) {
+    if (nextUp.length >= (chip === 'tasks' ? 12 : 5)) break
+    if (!nextUp.some((one) => one.id === task.stepOf)) nextUp.push(task)
+  }
   // Show all goes where the list's tasks are: Today when any is due by today, else Upcoming (later days and no date).
 
   // A letter to future you ("@1y") back today leads, set large, saying when you wrote it.
@@ -1052,7 +1087,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             <div className={`grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 px-3 ${nextUp.length > 0 && questions.length > 0 ? '@[44rem]/page:grid-cols-2' : ''}`}>
               {nextUp.length > 0 && (
                 <List chip="Tasks" title="Next up" onAll={() => onView(nextUp.some((task) => (placed(task) ?? Infinity) < startOfDay(1)) ? 'today' : 'upcoming')}>
-                  {nextUp.map((task) => <TaskRow key={task.id} task={task} actions={actions} time={taskTime} />)}
+                  <NextUp list={nextUp} every={tasks} actions={actions} time={taskTime} />
                 </List>
               )}
               {questions.length > 0 && (

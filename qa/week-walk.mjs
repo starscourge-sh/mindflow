@@ -14,7 +14,8 @@
 // Close the week (a task moved on, the summary and next week's one thing), Journal › Month (its season named) and
 // Year (that name read back, the month opened from it), Stats at a glance (the
 // day's ticks counted), Recent (opened from) and the history panel (⌥⌘Y, opened from, closed); the Week's page (Hal AI's
-// draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named).
+// draft kept once, @ in People finding a person, the banner fitting a long summary, the caught cards named,
+// its tasks as a tree).
 // Names: a long note's offered name in its own case; Settings › Writing › “Rename the long ones I have…” left mid-run
 // and found going on, a lower-case note named in lower case, “was” under it, “Rename all N” and one Undo for the lot.
 // Tags: a note's offered tag taken with “Add the tag” goes in its Properties, never its words; its page lists it; ✕ takes it off.
@@ -679,6 +680,34 @@ try {
     })
     check("Week's page: the first card caught this week is whole, nothing clipping its left side, on the painting's left edge",
       !!whole && (whole.clip === null || whole.clip <= whole.left) && (whole.banner === null || Math.abs(whole.left - whole.banner) <= 1), JSON.stringify(whole))
+    // This week's tasks keep their tree (the owner, 20 Dec: "should also respect hierarchy and subtask relationships"): a
+    // task for today typed on Tasks, a subtask written under it with S; and a subtask for today of a task with no day.
+    await cmdk('Today', 'Today')
+    await h.keyboard.press('a'); await h.keyboard.type('Pack the van today'); await h.keyboard.press('Enter'); await wait(900)
+    await h.keyboard.press('Escape'); await wait(200)
+    await h.keyboard.press('a'); await h.keyboard.type('Ring the ferry office today'); await h.keyboard.press('Enter'); await wait(900)
+    await h.keyboard.press('Escape'); await wait(200)
+    const van = (await tasks()).find((one) => one.title === 'Pack the van')
+    const ferry = (await tasks()).find((one) => one.title === 'Ring the ferry office')
+    const trip = await s.v('task:add', 'Plan the crossing', undefined, false)
+    await s.v('task:save', ferry.id, { stepOf: trip.id })
+    const tape = await s.v('task:add', 'Tape the boxes today', undefined, false)
+    await s.v('task:save', tape.id, { stepOf: van.id })
+    await cmdk("Week's page", "Week's page"); await wait(900)
+    const weekTree = () => h.evaluate(([van, tape, ferry, trip]) => {
+      const row = (id) => document.querySelector(`[data-week-tasks] [data-task-row][data-id="${id}"]`)
+      const line = document.querySelector(`[data-week-tasks] [data-parent-line="${trip}"]`)
+      const tick = (id) => row(id)?.querySelector('[data-task-tick]')?.getBoundingClientRect().left ?? null
+      return { fold: row(van)?.querySelector('[data-kids-fold]')?.innerText.trim() ?? null, tape: row(tape)?.getAttribute('data-twig-of') ?? null, step: row(tape) ? Math.round(tick(tape) - tick(van)) : null,
+        parent: line?.innerText.trim() ?? null, under: row(ferry)?.getAttribute('data-twig-of') ?? null, over: !!line && !!row(ferry) && line.getBoundingClientRect().bottom <= row(ferry).getBoundingClientRect().top + 1 }
+    }, [van.id, tape.id, ferry.id, trip.id])
+    const shutTree = await weekTree()
+    check("Week's page: a task's subtask waits folded under it, its count beside the task's name", shutTree.fold === '0/1' && shutTree.tape === null, JSON.stringify(shutTree))
+    check("Week's page: a subtask whose task is on another day hangs under that task's name", shutTree.parent === 'Plan the crossing' && shutTree.under === trip.id && shutTree.over, JSON.stringify(shutTree))
+    await h.locator(`[data-week-tasks] [data-kids-fold="${van.id}"]`).first().scrollIntoViewIfNeeded()
+    await h.locator(`[data-week-tasks] [data-kids-fold="${van.id}"]`).first().click(); await wait(700)
+    const openTree = await weekTree()
+    check("Week's page: the count pressed, the subtask opens under its task, stepped in on the tree line", openTree.tape === van.id && openTree.step > 12, JSON.stringify(openTree))
     // Hal AI's draft (a stand-in, HALIGTREE_QA_CAPS=ai), kept into the summary: then on the page once, never twice.
     const keep = h.locator('[data-ai-keep]').first()
     await keep.scrollIntoViewIfNeeded(); await wait(400)

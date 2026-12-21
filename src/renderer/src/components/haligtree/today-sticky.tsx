@@ -18,16 +18,17 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { countedKid, doneOnToday, isLate, kidsOpen, onToday, taskName, todayInOrder, todaySaid, topCount } from '@/lib/tasks'
+import { doneOnToday, isLate, kidCounts, onToday, taskName, todayInOrder, todaySaid, topCount, useKidFolds } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
 import { Branches } from './branches'
+import { KidsFold } from './kids-fold'
 import { stickyMenu } from './row-menu'
 import { TaskRename, openUnlessRenamed, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
-import { Check, ChevronRight } from '@/components/ui/icons'
+import { Check } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { useRingWords } from './ring-words'
 
@@ -68,8 +69,8 @@ export function TodaySticky(): React.JSX.Element {
   const settings = useLive(haligtree.settings, null as Awaited<ReturnType<typeof haligtree.settings>> | null)
   // Drawn again when Today's sort or its three change in the main window.
   useTodayHeard()
-  // Subtasks folded open or shut here with their task's fold; left alone, as Tasks leaves them.
-  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
+  // Subtasks folded open or shut, as they are on every list (lib/tasks.ts useKidFolds).
+  const [, setKidFolds] = useKidFolds()
   // A session running and the frog, for each task's right-click menu.
   const taskNow = useTaskNow()
   // The time on these tasks and the session running on one (task-time.tsx).
@@ -117,7 +118,7 @@ export function TodaySticky(): React.JSX.Element {
   // In Tasks › Today's order (lib/tasks.ts todayInOrder): its three first, then its own sort, each subtask under its task
   // (the owner, 3 Dec: "why does the 2 list disagree"; this list ran by priority, a subtask loose, the three nowhere).
   const frog = frogOn(settings, today)
-  const order = todayInOrder(all, { frog, notify: settings?.notify, top: topCount(settings), kept: [...byId.values()], open: (task, kids) => kidFolds.get(task.id) ?? kidsOpen(task, kids) })
+  const order = todayInOrder(all, { frog, notify: settings?.notify, top: topCount(settings), kept: [...byId.values()] })
   // Late ones stay counted on their own line (above). One of the day's three, or the frog, stays though late: it is one of the day's own. A subtask goes with its task.
   const mine = (task: Task): boolean => !isLate(task, today) || order.three.includes(task.id) || task.id === frog
   const shownTop = new Set(order.tasks.filter((task) => !order.nested.has(task.id) && mine(task)).map((task) => task.id))
@@ -126,8 +127,8 @@ export function TodaySticky(): React.JSX.Element {
   // Counted as Tasks counts: a light subtask is a step of its task, never a task of its own.
   // A subtask drawn under its task from another day, or done before today (`guests`), is not one of today's either.
   const todos = rows.filter((task) => !task.light && !order.guests.has(task.id))
-  // Every task here with subtasks, for the fold beside its name, and its count: the ones its fold shows.
-  const kidsOf = (id: string): Task[] => all.filter((one) => one.stepOf === id && countedKid(one))
+  // Every task here with subtasks, for the fold beside its name.
+  const counts = kidCounts(all)
   const fold = (id: string): void => (chime(order.parents.has(id) ? 'fold' : 'slide'), setKidFolds((was) => new Map(was).set(id, !order.parents.has(id))))
   const struck = (task: Task): boolean => !!ticked[task.id] || task.status === 'done'
   const finished = todos.filter(struck).length
@@ -197,8 +198,7 @@ export function TodaySticky(): React.JSX.Element {
                 const late = isLate(task, today)
                 const pen = !!ticked[task.id]?.pen
                 const rank = order.three.indexOf(task.id) + 1
-                const kids = order.nested.has(task.id) ? [] : kidsOf(task.id)
-                const kidsDone = kids.filter((one) => one.status === 'done').length
+                const kids = (!order.nested.has(task.id) && counts.get(task.id)) || { done: 0, all: 0 }
                 return (
                   <motion.li key={task.id} layout="position" data-sticky-row={task.id} data-private={task.private ? '' : undefined} data-twig-id={order.parents.has(task.id) ? task.id : undefined} data-twig-of={order.nested.has(task.id) ? task.stepOf ?? undefined : undefined}
                     className={`relative flex items-start gap-2 py-1 ${order.nested.has(task.id) ? 'ml-5' : ''}`}
@@ -235,16 +235,7 @@ export function TodaySticky(): React.JSX.Element {
                       <StickyTaskName task={task} time={time} tick={tick} taskNow={taskNow} />
                       {/* The tag right after the words, as every list has it. */}
                       <span className="flex min-w-0 max-w-[40%] shrink-0 pt-0.5"><Tags tags={taskName(task.title).tags.filter((one) => !order.nested.has(task.id) || !taskName(all.find((up) => up.id === task.stepOf)?.title ?? '').tags.includes(one))} alone /></span>
-                      {/* Its subtasks' count is their fold, the chevron turning, as on Tasks: as small as the paper needs. */}
-                      {kids.length > 0 && (
-                        <Tip label={`${num(kidsDone)} of ${num(kids.length)} subtasks done. ${order.parents.has(task.id) ? 'Fold them' : 'Show them'}`}>
-                          <button type="button" data-kids-fold={task.id} aria-expanded={order.parents.has(task.id)} aria-label={order.parents.has(task.id) ? 'Fold its subtasks' : 'Show its subtasks'} onClick={() => fold(task.id)}
-                            className="flex shrink-0 cursor-pointer items-center gap-0.5 rounded px-0.5 pt-px text-xs text-muted-foreground tabular-nums hover:text-foreground">
-                            {num(kidsDone)}/{num(kids.length)}
-                            <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${order.parents.has(task.id) ? 'rotate-90' : ''}`} />
-                          </button>
-                        </Tip>
-                      )}
+                      {kids.all > 0 && <KidsFold small id={task.id} kids={kids} open={order.parents.has(task.id)} onTurn={() => fold(task.id)} />}
                       </span>
                     )}
                     {!done && (late || (task.dueAt && !task.allDay)) && (

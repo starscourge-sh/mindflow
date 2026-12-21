@@ -418,6 +418,61 @@ export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, 
   }
 }
 
+/** Each task's subtasks counted once, done and all, light and full: the ones its fold shows (`countedKid`). */
+export function kidCounts(every: Task[]): Map<string, { done: number; all: number }> {
+  const out = new Map<string, { done: number; all: number }>()
+  for (const one of every) if (countedKid(one)) {
+    const at = out.get(one.stepOf) ?? { done: 0, all: 0 }
+    out.set(one.stepOf, { done: at.done + (one.status === 'done' ? 1 : 0), all: at.all + 1 })
+  }
+  return out
+}
+
+/**
+ * Of some tasks standing together where a tree has no room (a month's day, the Calendar's all-day row), those with a line
+ * of their own: a subtask beside its own task rides on its task's line, counted there, as on a project's board.
+ */
+export const topsOf = <T extends Pick<Task, 'id' | 'stepOf'>>(list: T[]): T[] => {
+  const ids = new Set(list.map((task) => task.id))
+  return list.filter((task) => !(task.stepOf && ids.has(task.stepOf)))
+}
+
+/** One row of a list that draws its tasks as a tree (`treeRows`). */
+export type TreeRow = {
+  task: Task
+  /** The task it is drawn under. */
+  under: Task | null
+  /** A task not in this list itself (its own day is another), drawn as a quiet line over its subtasks that are. */
+  lent: boolean
+  /** Its subtasks are drawn under it. */
+  open: boolean
+  /** Its subtasks, for the count that folds them; none on a subtask or a lent line. */
+  kids: { done: number; all: number }
+}
+/**
+ * A list of some of the tasks (one day of the Week's page, a day to come, Home's "Next up") as the tree Tasks draws:
+ * subtasks under their task, folded until its count is pressed (`nestSubtasks`). A subtask here whose task is on another
+ * day hangs under that task's name all the same, as a quiet line (the owner, 20 Dec: "should also respect hierarchy and
+ * subtask relationships"), with only this list's own subtasks under it.
+ */
+export function treeRows(list: Task[], every: Task[], open: (task: Task) => boolean = kidsOpen): TreeRow[] {
+  const ids = new Set(list.map((task) => task.id))
+  const byId = new Map(every.map((task) => [task.id, task]))
+  const lent = new Set<string>()
+  const whole = list.flatMap((task) => {
+    const up = task.stepOf && !ids.has(task.stepOf) ? byId.get(task.stepOf) : undefined
+    if (!up || up.stepOf || lent.has(up.id)) return [task]
+    lent.add(up.id)
+    return [up, task]
+  })
+  const laid = nestSubtasks([whole], every, (task) => lent.has(task.id) || open(task))
+  const counts = kidCounts(every)
+  return laid.parts[0].filter((task) => !(laid.guests.has(task.id) && lent.has(task.stepOf ?? ''))).map((task) => {
+    const under = laid.nested.has(task.id) ? byId.get(task.stepOf ?? '') ?? null : null
+    return { task, under, lent: lent.has(task.id), open: laid.parents.has(task.id), kids: (!under && !lent.has(task.id) && counts.get(task.id)) || { done: 0, all: 0 } }
+  })
+}
+
 /** Set for today, whatever deadline has passed: moved to today, it is on today's list. A task that runs over days is set for each of them. */
 export const dueToday = (task: Pick<Task, 'dueAt'> & Later): boolean => {
   const at = task.dueAt ? new Date(task.dueAt).getTime() : NaN
@@ -867,16 +922,43 @@ export const todaySort = (): string => {
   }
 }
 
-/** Subtasks folded or unfolded by hand, kept across pages and restarts: task id to open (true) or folded (false). */
+/**
+ * Which tasks' subtasks are folded open (true) or shut (false) by hand: one answer for every list, page and window, kept
+ * across restarts. Quick capture's Tasks and the Today sticky each held a copy of their own, so a task opened on Tasks
+ * stood folded beside it.
+ */
 const KID_FOLDS = 'task-kid-folds'
-export const kidFoldsSaved = (): Record<string, boolean> => {
-  try { return JSON.parse(localStorage.getItem(KID_FOLDS) ?? '{}') as Record<string, boolean> } catch { return {} }
+type KidFolds = ReadonlyMap<string, boolean>
+let kidFolds: KidFolds | null = null
+const kidFoldEars = new Set<() => void>()
+const kidFoldsNow = (): KidFolds => {
+  if (kidFolds) return kidFolds
+  try { kidFolds = new Map(Object.entries(JSON.parse(localStorage.getItem(KID_FOLDS) ?? '{}') as Record<string, boolean>)) } catch { kidFolds = new Map() }
+  return kidFolds
 }
-export const saveKidFolds = (folds: ReadonlyMap<string, boolean>): void => {
-  try { localStorage.setItem(KID_FOLDS, JSON.stringify({ ...kidFoldsSaved(), ...Object.fromEntries(folds) })) } catch { /* kept for this look only */ }
+// Another window folded one: read again.
+const kidFoldsHeard = (event: StorageEvent): void => {
+  if (event.key !== KID_FOLDS) return
+  kidFolds = null
+  kidFoldEars.forEach((tell) => tell())
 }
-/** Left alone, a task's subtasks hang open under it; only a fold you turned by hand shuts them (the owner, 13 Dec: "default should be the non-collapsed version", over 9 Dec's "make sure that 'fold' is the default"). */
-export const kidsOpen = (task: Task, _kids: Task[]): boolean => kidFoldsSaved()[task.id] ?? true
+const hearKidFolds = (tell: () => void): (() => void) => {
+  // The first to listen reads afresh: another window may have folded one while no list here was up.
+  if (!kidFoldEars.size) (kidFolds = null, window.addEventListener('storage', kidFoldsHeard))
+  kidFoldEars.add(tell)
+  return () => {
+    kidFoldEars.delete(tell)
+    if (!kidFoldEars.size) window.removeEventListener('storage', kidFoldsHeard)
+  }
+}
+const turnKidFolds = (change: (was: KidFolds) => KidFolds): void => {
+  kidFolds = change(kidFoldsNow())
+  try { localStorage.setItem(KID_FOLDS, JSON.stringify(Object.fromEntries(kidFolds))) } catch { /* kept for this look only */ }
+  kidFoldEars.forEach((tell) => tell())
+}
+export const useKidFolds = (): [KidFolds, typeof turnKidFolds] => [useSyncExternalStore(hearKidFolds, kidFoldsNow), turnKidFolds]
+/** Left alone, a task's subtasks start folded under its count on every list (the owner, 21 Dec: "on every page that supports it, it should not start expanded"); opened by hand, they stay open. */
+export const kidsOpen = (task: Pick<Task, 'id'>): boolean => kidFoldsNow().get(task.id) ?? false
 
 /**
  * Today's tasks in Tasks › Today's order, for every other place that lists them: the frog, the day's three, then what
@@ -885,7 +967,7 @@ export const kidsOpen = (task: Task, _kids: Task[]): boolean => kidFoldsSaved()[
  * ticked here today, which keep their place struck).
  */
 export function todayInOrder(every: Task[], { frog, notify, kept = [], sort = todaySort(), open = kidsOpen, top = 3 }: { frog: string | null; notify?: string | null; /** How many the day's top tasks are (`topCount`). */ top?: number; kept?: Task[]; sort?: string
-  /** Whether a task's subtasks show under it: folded by hand, or as Tasks leaves them (`kidsOpen`). */ open?: (task: Task, kids: Task[]) => boolean }): { tasks: Task[]; three: string[]; nested: Map<string, 'mid' | 'last'>; parents: Set<string>; guests: Set<string> } {
+  /** Whether a task's subtasks show under it: as folded by hand, else folded (`kidsOpen`). */ open?: (task: Task) => boolean }): { tasks: Task[]; three: string[]; nested: Map<string, 'mid' | 'last'>; parents: Set<string>; guests: Set<string> } {
   const stands = standsIn(every)
   const keep = new Set(kept.map((task) => task.id))
   const all = [...every.filter((task) => !keep.has(task.id)), ...kept]

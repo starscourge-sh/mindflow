@@ -81,7 +81,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   useEffect(() => {
     if (still || unloaded(tasks)) return
     // In Today's own order (lib/tasks.ts todayInOrder), as Tasks › Today lists them; those waiting on someone after.
-    const place = new Map(todayInOrder(tasks, { frog: null }).tasks.map((task, at) => [task.id, at]))
+    const place = new Map(todayInOrder(tasks, { frog: null, open: () => true }).tasks.map((task, at) => [task.id, at]))
     setStill(tasks.filter(onTodayIn(tasks)).sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)))
   }, [tasks, still])
   const open = useMemo(() => still ?? [], [still])

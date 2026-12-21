@@ -12,7 +12,7 @@ import { chime } from '@/lib/sound'
 import { detent, slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
 import { mayCarry } from '@/lib/own-press'
-import { PRIORITY_TINT, running, setSpan, spanOf, spanWords, standsIn, taskName } from '@/lib/tasks'
+import { PRIORITY_TINT, kidCounts, running, setSpan, spanOf, spanWords, standsIn, taskName, topsOf } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
 import { useHere } from '@/lib/split'
@@ -40,7 +40,10 @@ import { PlanDid, PlannedTotal, useFocusOn } from './planned-did'
 import { calendarHere } from '@/lib/calendar-scope'
 import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/events'
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
-import { TaskLine, completeTask } from './tasks-view'
+import { TaskLine, completeTask, kidsDoneToo } from './tasks-view'
+import { ParentLine, twigs, useTaskRows } from './task-tree'
+import { KidsCount, KidsFold, useKidsTurn } from './kids-fold'
+import { Branches } from './branches'
 import { useTaskTime } from './task-time'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { FLOAT } from '@/lib/float'
@@ -801,9 +804,13 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // A long Unscheduled list shows its first few, and the rest a click away: twenty cut-short titles are tiring to read.
   // Eight, then a hundred more a press: a backlog of 1,500 never draws at once.
   const [looseCount, setLooseCount] = useState(LOOSE_FEW)
-  const looseShown = unscheduled.slice(0, looseCount)
+  // Each subtask under its task, folded at its count, as Tasks has them (task-tree.tsx); a task's subtasks come with it.
+  const looseTops = topsOf(unscheduled)
+  const looseShown = looseTops.slice(0, looseCount)
+  const looseRows = useTaskRows(looseShown, tasks)
+  const looseTurn = useKidsTurn(looseBox)
   const looseIsland = useFold('calendar.unscheduled', {
-    total: unscheduled.length, whole: looseCount > LOOSE_FEW && looseShown.length >= unscheduled.length,
+    total: looseTops.length, whole: looseCount > LOOSE_FEW && looseShown.length >= looseTops.length,
     onWhole: () => (chime('open'), setLooseCount(looseCount + MORE_STEP)), onFewer: () => (chime('fold'), setLooseCount(LOOSE_FEW))
   })
   // The draft wears the colour of the calendar it will be on: the one picked in its popover, or the first one shown.
@@ -952,26 +959,31 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             {/* The Inbox's island: what it holds, how many, and a fold. Drag one onto a day or an hour to give it a time. */}
             <IslandBox name="Unscheduled" island={looseIsland} shown={looseShown.length} icon={<CalendarX2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />}>
               {!unscheduled.length && <p className="px-2 py-1.5 text-body text-foreground/85">Every open task has a day.</p>}
+              <Branches kids>
               <ul ref={looseBox} {...looseHover.handlers} data-cal-unscheduled className="relative isolate flex flex-col">
                 <Highlight light={looseHover.light} className="bg-accent/25" />
-                {looseShown.map((task) => (
-                  <li key={task.id}>
+                {looseRows.map((row) => row.lent ? <li key={row.task.id} data-index=""><div {...twigs(row)}><ParentLine task={row.task} onOpen={() => openTask(row.task.id)} className="px-2 pt-1.5 pb-0.5" /></div></li> : (({ task }) => (
+                  <li key={task.id} data-index="">
                     <RowMenu items={() => taskMenu(task, { open: () => openTask(task.id, looseBox.current?.querySelector<HTMLElement>(`[data-cal-loose="${CSS.escape(task.id)}"]`) ?? null), now: taskNow })}>
                       {/* Tasks' own row (tasks-view.tsx TaskLine): its tick, date chip, priority, project and tags, as in Tasks
                           and the Journal. A press anywhere but the tick lifts it to carry onto a day or an hour; a click opens it. */}
-                      <div data-cal-loose={task.id} data-open={task.id === picked || undefined} tabIndex={-1}
-                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site]')) return; const row = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, row)) }}
+                      <div data-cal-loose={task.id} {...twigs(row)} data-open={task.id === picked || undefined} tabIndex={-1}
+                        onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, at)) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') (event.preventDefault(), openTask(task.id, event.currentTarget))
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
-                        className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
-                        <TaskLine task={task} time={taskTime} onTick={() => void completeTask(task)} onRow={(event) => event.preventDefault()} />
+                        className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${row.under ? 'ml-6 w-[calc(100%-1.5rem)]' : ''} ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
+                        <TaskLine task={task} time={taskTime} under={!!row.under} onRow={(event) => event.preventDefault()}
+                          onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : (void completeTask(task), kidsDoneToo(task, tasks)))}
+                          project={!!row.under && row.under.projectId === task.projectId} shared={row.under ? taskName(row.under.title).tags : undefined}
+                          more={row.kids.all > 0} extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => looseTurn(task.id, !row.open)} />} />
                       </div>
                     </RowMenu>
                   </li>
-                ))}
+                ))(row))}
               </ul>
+              </Branches>
             </IslandBox>
             {/* What is coming in the next seven days, under them: as tall as what it holds, and not there when nothing is coming. */}
             <Upcoming tasks={shownTasks} name={calendarName} onEvent={(one, at) => (goTo(dayjs(one.start)), openEvent(one.key, at))} onTask={(task, at) => (goTo(dayjs(task.dueAt!)), openTask(task.id, at))} />
@@ -1620,13 +1632,20 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
   }, [keys[0]]) // eslint-disable-line react-hooks/exhaustive-deps
   const untimed = useMemo(() => {
     const map = new Map<string, { task: Task; due: boolean }[]>()
+    // As the month has them (lib/calendar.ts byDay): a subtask beside its own task rides on its task's line.
+    const stands = standsIn(tasks, { held: true })
     for (const task of tasks) {
-      if (task.status !== 'open') continue
+      if (task.status !== 'open' || !stands(task)) continue
       if (task.dueAt && task.allDay) (map.get(dayKey(task.dueAt)) ?? map.set(dayKey(task.dueAt), []).get(dayKey(task.dueAt))!).push({ task, due: false })
       if (task.deadline && (!task.dueAt || dayKey(task.deadline) !== dayKey(task.dueAt))) (map.get(dayKey(task.deadline)) ?? map.set(dayKey(task.deadline), []).get(dayKey(task.deadline))!).push({ task, due: true })
     }
+    for (const [key, list] of map) {
+      const tops = new Set(topsOf(list.map((one) => one.task)))
+      map.set(key, list.filter((one) => tops.has(one.task)))
+    }
     return map
   }, [tasks])
+  const kids = useMemo(() => kidCounts(tasks), [tasks])
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
   // Focus time on each task, for its "planned · did"; and what is late, for a late day's right click.
   const did = useFocusOn(keys[0], keys[keys.length - 1])
@@ -1723,7 +1742,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
               return [
               ...shown.map((item) => 'one' in item
                 ? <EventChip key={item.one.key} one={item.one} day={key} calendars={calendars} span={{ gridColumn: at + 1, pointerEvents: 'auto' }} onOpen={onEvent} onNote={onOpen} onCarry={onCarryEvent} ends={{ start: true, end: true }} />
-                : <div key={`${item.due ? 'due' : 'on'}:${item.task.id}`} className="pointer-events-auto grid min-w-0" style={{ gridColumn: at + 1 }}><Untimed task={item.task} due={item.due} {...props} /></div>
+                : <div key={`${item.due ? 'due' : 'on'}:${item.task.id}`} className="pointer-events-auto grid min-w-0" style={{ gridColumn: at + 1 }}><Untimed task={item.task} due={item.due} kids={kids.get(item.task.id)} {...props} /></div>
               ),
               ...(more ? [
                 <button key={`more:${key}`} type="button" data-cal-allday-more={key} aria-label={`Open ${dayjs(key).format('dddd D MMMM')}: ${plural(all.length, 'thing')} all day`}
@@ -1991,7 +2010,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
 }
 
 /** A task with a day and no time, or a deadline, on the untimed line. */
-function Untimed({ task, due, carry, start, onPick, taskNow, landed }: { task: Task; due: boolean } & BlockProps): React.JSX.Element {
+function Untimed({ task, due, kids, carry, start, onPick, taskNow, landed }: { task: Task; due: boolean; kids?: { done: number; all: number } } & BlockProps): React.JSX.Element {
   const name = taskName(task.title).text
   const color = due ? RED : ACCENT
   return (
@@ -2007,6 +2026,7 @@ function Untimed({ task, due, carry, start, onPick, taskNow, landed }: { task: T
         <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
         <TaskSite task={task} tip={false} className="size-3" />
         <span dir="auto" className="truncate">{due && <span className="font-semibold">Due: </span>}{name}</span>
+        <KidsCount bare id={task.id} kids={kids} />
       </button>
       </Tip>
     </RowMenu>

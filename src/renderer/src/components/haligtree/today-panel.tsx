@@ -9,7 +9,7 @@ import { chime } from '@/lib/sound'
 import { call, unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, countedKid, isNewTask, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount } from '@/lib/tasks'
+import { BUCKETS, bucket, isNewTask, kidCounts, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount, useKidFolds } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
@@ -27,9 +27,10 @@ import { readAhead } from '@/lib/early-read'
 import { useTaskPick } from './task-pick'
 import { PICKED } from './row-shape'
 import { runAt, type Run } from '@/lib/picked-run'
-import { Check, ListTodo as ListChecks } from '@/components/ui/icons'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Check } from '@/components/ui/icons'
+import { ChevronDown } from 'lucide-react'
 import { Branches } from './branches'
+import { KidsFold } from './kids-fold'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ThreeMark, useTodayHeard } from './day-list'
 
@@ -141,19 +142,12 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
   const place = new Map(todayOrder?.tasks.map((task, at) => [task.id, at]))
   // New is newest first always: the one just taken on top, as in the Inbox.
   const ordered = scope === 'new' ? [...listed].sort(TASK_SORTS.newest) : todayOrder ? [...listed].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)) : listed
-  // Subtasks under their task on the tree line, folding at its count, as on Tasks (lib/tasks.ts nestSubtasks): left
-  // alone, full ones hang open and light ones stay tucked under the count.
-  const [kidFolds, setKidFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
+  // Subtasks under their task on the tree line, folding at its count, as on Tasks (lib/tasks.ts nestSubtasks,
+  // useKidFolds): folded until opened.
+  const [kidFolds, setKidFolds] = useKidFolds()
   const { parts: [due], nested, parents } = nestSubtasks([ordered], real, (task) => kidFolds.get(task.id) ?? false)
   // Each task's subtasks counted once a draw, light and full, done and all: the ones its fold shows (lib/tasks.ts countedKid).
-  const kidCounts = useMemo(() => {
-    const out = new Map<string, { done: number; all: number }>()
-    for (const one of real) if (countedKid(one)) {
-      const at = out.get(one.stepOf) ?? { done: 0, all: 0 }
-      out.set(one.stepOf, { done: at.done + (one.status === 'done' ? 1 : 0), all: at.all + 1 })
-    }
-    return out
-  }, [real])
+  const counts = useMemo(() => kidCounts(real), [real])
   const foldKids = (id: string): void => (chime(parents.has(id) ? 'fold' : 'slide'), setKidFolds((all) => new Map(all).set(id, !parents.has(id))))
 
   const add = useRef<HTMLInputElement>(null)
@@ -284,7 +278,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
         const long = due.length > DRAWN_WHOLE
         const row = (task: Task, index: number): React.JSX.Element => (
           <TaskRow key={task.id} task={task} act={act} scope={scope} rank={ranked ? three.indexOf(task.id) + 1 : undefined}
-            twig={nested.has(task.id) ? task.stepOf ?? undefined : undefined} twigTitle={nested.has(task.id) ? real.find((one) => one.id === task.stepOf)?.title : undefined} trunk={parents.has(task.id)} kidsDone={task.stepOf ? 0 : kidCounts.get(task.id)?.done ?? 0} kidsAll={task.stepOf ? 0 : kidCounts.get(task.id)?.all ?? 0}
+            twig={nested.has(task.id) ? task.stepOf ?? undefined : undefined} twigTitle={nested.has(task.id) ? real.find((one) => one.id === task.stepOf)?.title : undefined} trunk={parents.has(task.id)} kidsDone={task.stepOf ? 0 : counts.get(task.id)?.done ?? 0} kidsAll={task.stepOf ? 0 : counts.get(task.id)?.all ?? 0}
             open={task.id === open} cursor={index === cursor} picked={several.chosen.includes(task.id)} run={runAt(due, index, (one) => several.chosen.includes(one.id))} picking={several.chosen.length}
             ticking={ticking(task.id)} glossing={glossing === task.id} frog={frog} focus={now.focus} long={long} time={time} />
         )
@@ -421,17 +415,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
           {/* Its linked page, as the chip the add bar showed (task-site.tsx). */}
           <TaskLink task={task} />
           <TaskSpent task={task} time={time} />
-          {kidsAll > 0 && (
-            // Its subtasks fold open and shut on the tree line under it: the count is the fold, its chevron turning, as on Tasks.
-            <Tip label={`${num(kidsDone)} of ${num(kidsAll)} subtasks done. ${trunk ? 'Fold them' : 'Show them'}`}>
-              <span role="button" tabIndex={-1} data-kids-fold={task.id} aria-expanded={!!trunk} aria-label={trunk ? 'Fold its subtasks' : 'Show its subtasks'}
-                onClick={(event) => (event.stopPropagation(), act.current.foldKids(task.id))}
-                className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 tabular-nums hover:bg-accent hover:text-foreground">
-                <ListChecks className="size-3" />{num(kidsDone)}/{num(kidsAll)}
-                <ChevronRight aria-hidden className={`size-3 transition-transform duration-150 motion-reduce:transition-none ${trunk ? 'rotate-90' : ''}`} />
-              </span>
-            </Tip>
-          )}
+          {kidsAll > 0 && <KidsFold id={task.id} kids={{ done: kidsDone, all: kidsAll }} open={!!trunk} onTurn={() => act.current.foldKids(task.id)} />}
         </p>
       </RowBox>
       </RowMenu>

@@ -1,6 +1,6 @@
 import { guarded, refuse, toast } from '@/components/haligtree/ui'
 import { chime } from './sound'
-import { atOn, makeTask, repeatAlone, timeAlone, kidsSaid } from './tasks'
+import { atOn, makeTask, repeatAlone, standsIn, timeAlone, kidsSaid, topsOf } from './tasks'
 import { landing, useLive, haligtree, whenInLine, type Task } from './haligtree'
 import { dayjs, dayKey } from '../../../main/dates'
 
@@ -15,17 +15,21 @@ const empty = (): OnDay => ({ planned: [], due: [], ready: [], back: [] })
  * Every open task and returning note by the day it falls on: planned on its
  * date, due on its due-by day (once, when that is the same day it is planned
  * for), getting ready on its due-by day less the lead, back on its snooze day.
+ * A subtask on the same day as its task rides on its task (`topsOf`): it is not a second thing that day holds.
  */
 export function byDay(tasks: Task[], back: Back[]): Map<string, OnDay> {
   const days = new Map<string, OnDay>()
   const at = (day: string): OnDay => days.get(day) ?? (days.set(day, empty()), days.get(day)!)
+  // As every list has them: a light subtask only under its task, none under one done or dropped; Maybe's kept in sight here.
+  const stands = standsIn(tasks, { held: true })
   for (const task of tasks) {
-    if (task.status !== 'open') continue
+    if (task.status !== 'open' || !stands(task)) continue
     const planned = task.dueAt ? dayKey(task.dueAt) : null
     if (planned) at(planned).planned.push(task)
     if (task.deadline && dayKey(task.deadline) !== planned) at(dayKey(task.deadline)).due.push(task)
     if (task.deadline && task.getReady) at(dayKey(dayjs(task.deadline).subtract(task.getReady, 'day'))).ready.push(task)
   }
+  for (const held of days.values()) for (const part of ['planned', 'due', 'ready'] as const) held[part] = topsOf(held[part])
   for (const one of back) at(one.day).back.push(one)
   return days
 }
