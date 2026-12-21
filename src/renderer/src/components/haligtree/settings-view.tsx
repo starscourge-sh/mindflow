@@ -1069,7 +1069,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             </div>
           </Setting>
           {focus && <>
-          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Session ticking" note="A clock ticks quietly while you focus, and goes quiet for breaks." more="A little tenser in the last ten seconds. The alarm rings at the end either way. Also in the bubble's right-click menu." keywords="tick while a session runs tick ticking clock focus session timer countdown alarm">
+          <Setting off={!settings.sounds && <Needs what="Sounds" turnOn={() => set({ sounds: true })} />} title="Session ticking" note="A clock ticks quietly while you focus, and goes quiet for breaks." more="A little tenser in the last ten seconds. The alarm rings at the end either way. Also on the timer itself, beside its time." keywords="tick while a session runs tick ticking clock focus session timer countdown alarm">
             <Switch disabled={!settings.sounds} checked={settings.sessionTick === true} onCheckedChange={(sessionTick) => {
               if (sessionTick) tickSample(settings.sessionTickSound ?? 'wall', settings.sessionTickVolume ?? 0.5)
               set({ sessionTick })

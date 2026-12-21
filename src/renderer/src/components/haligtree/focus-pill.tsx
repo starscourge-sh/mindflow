@@ -2,11 +2,11 @@ import { Confetti } from './confetti'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Grabber } from './grabber'
 import { AnimatePresence, animate, motion, useMotionValue, useTransform, type MotionValue, type Transition } from 'motion/react'
-import { Coffee, Pause, Paperclip, Square, X as XSmall } from 'lucide-react'
+import { Coffee, Pause, Paperclip, Square, Volume2, VolumeX, X as XSmall } from 'lucide-react'
 
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
-import { abandoned, alarm, chime, sessionClock } from '@/lib/sound'
+import { TICKS, abandoned, alarm, chime, sessionClock, tickSample } from '@/lib/sound'
 import { bareSession, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
 import { useAlive, useSurface } from '@/lib/use-alive'
 import './beam.css'
@@ -130,11 +130,13 @@ export function FocusPill(): React.JSX.Element | null {
   }, [now, turn])
   useEffect(() => sessionClock({ running, left: timeLeft, turn, tick: !!settings?.sessionTick, level: settings?.sessionTickVolume ?? 0.5, sound: settings?.sessionTickSound, under: settings?.sessionTickUnder === true }), [running, timeLeft, settings?.sessionTick, settings?.sessionTickVolume, settings?.sessionTickSound, settings?.sessionTickUnder])
   useEffect(() => () => sessionClock({ running: false, left: null, tick: false, level: 0 }), [])
-  // Under the notch, where Settings puts it and the Mac has one: how tall the notch is, 0 for none.
+  // Under the notch, where Settings puts it and the Mac has one: how tall and wide the notch is, 0 for none.
   // Null until asked, so a pill never drops in at the top and then jumps to the notch.
-  const [notch, setNotch] = useState<number | null>(null)
+  const [placed, setPlaced] = useState<{ notch: number; notchWidth: number } | null>(null)
+  const notch = placed && placed.notch
+  const notchWidth = placed?.notchWidth ?? 0
   useEffect(() => {
-    const place = (): void => void window.api.focusPlace().then((at) => setNotch(at.notch))
+    const place = (): void => void window.api.focusPlace().then(setPlaced)
     place()
     return window.api.onFocusPlaced(place)
   }, [])
@@ -187,7 +189,7 @@ export function FocusPill(): React.JSX.Element | null {
   const after = away && !focus ? 'away' : dropped && !focus ? 'abandoned' : asked ? 'ask' : null
   if (after && notch !== null) {
     return (
-      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : asked)!} away={away} notch={notch} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.id === asked ? overAsk.ms : 0}
+      <After stage={after} id={(after === 'away' ? away!.id : after === 'abandoned' ? dropped : asked)!} away={away} notch={notch} notchWidth={notchWidth} early={early} bare={askedBare} practice={practiceEnded} overMs={overAsk?.id === asked ? overAsk.ms : 0}
         onBack={() => void (resuming.current = asked)}
         // Left alone after ending early, the band folds away whole.
         onFold={() => (setFolding(true), setAsked(null))}
@@ -197,7 +199,7 @@ export function FocusPill(): React.JSX.Element | null {
   }
   if (focus && notch !== null) {
     // Each run its own pill, so each one drops in; one coming out of the band after a session grows from it instead.
-    return <Pill key={`${slot}:${notch}`} focus={focus} settings={settings} now={now} notch={notch} onEnded={(id, ended, bare, practice) => void haligtree.overOf(id).then((one) => one, () => null).then((one) => {
+    return <Pill key={`${slot}:${notch}:${notchWidth}`} focus={focus} settings={settings} now={now} notch={notch} notchWidth={notchWidth} onEnded={(id, ended, bare, practice) => void haligtree.overOf(id).then((one) => one, () => null).then((one) => {
       setOverAsk(one?.state === 'draft' ? { id, ms: one.ms } : null)
       setEarly(ended)
       setAskedBare(bare)
@@ -208,7 +210,7 @@ export function FocusPill(): React.JSX.Element | null {
       ? window.api.nudge({ kind: 'away', id: one.id, goal: one.goal, endedAt: one.endedAt, timer: one.timer, breakOf: one.kind === 'break', idle: one.how === 'idle' })
       : setAway(one))} />
   }
-  if (folding && notch !== null) return <After stage="bye" id="" notch={notch} onDone={() => setFolding(false)} />
+  if (folding && notch !== null) return <After stage="bye" id="" notch={notch} notchWidth={notchWidth} onDone={() => setFolding(false)} />
   if (elsewhere && notch !== null) return <InAnotherBook focus={elsewhere} now={now} notch={notch} />
   return null
 }
@@ -395,14 +397,16 @@ const NOTCH_INKS = {
   '--background': 'rgb(0 0 0)',
   '--accent': 'rgb(255 255 255 / 0.1)'
 } as CSSProperties
-/** The notch's width, near enough on every notched Mac, left clear between the wings. */
-const NOTCH_WIDTH = 200
+/** The room beside the notch for the ring at its left and the time at its right, both sides together. */
+const NOTCH_WINGS = 124
+/** How wide the pill is: its own width, or, under a notch (its width as the Mac says it, else 0), that and its two wings where wider. */
+const wideOf = (notchWidth: number): number => (notchWidth ? Math.max(WIDE, Math.ceil(notchWidth) + NOTCH_WINGS) : WIDE)
 /** The room a tip opening below needs, given to the window only while one is open (the window is only as tall as the pill). */
 const TIP_ROOM = 34
 /** How long a break's card holds the bubble open to be read, unless pointed at. */
 const MOMENT_SHOWN = 8000
 
-function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { focus: Focus; settings: Settings | null; now: number; notch: number; onEnded: (id: string, early: boolean, bare: boolean, practice?: Ended | null) => void; onAbandoned: (id: string) => void; onAway: (away: Away) => void }): React.JSX.Element {
+function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, onAway }: { focus: Focus; settings: Settings | null; now: number; notch: number; notchWidth: number; onEnded: (id: string, early: boolean, bare: boolean, practice?: Ended | null) => void; onAbandoned: (id: string) => void; onAway: (away: Away) => void }): React.JSX.Element {
   const tucked = notch > 0
   const top = tucked ? 0 : TOP
   const restH = tucked ? notch : REST
@@ -590,13 +594,15 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   // its window a moment, whatever else is open (a tip, a menu, a note that the
   // screen cannot be seen, the camera): heard from the window's own pointer
   // events as they happen. A tip, the camera and the rest are drawn in this
-  // window, so the pointer on them is on it; the right-click menu is the Mac's,
+  // window, so the pointer on them is on it; the right-click menu has a window of its own,
   // so while it is open the pointer counts as on the pill, and once it is put
   // away the Mac is asked once where the pointer went. Words half typed wait in
   // the field; only a thought being written, in a window you are in, keeps it
   // open. Time's up opening by itself to ask is left to ask.
   const pointed = useRef(false)
   useEffect(() => void (hover && (pointed.current = true)), [hover])
+  /** The session's sounds, unfolded on the card. */
+  const [sounds, setSounds] = useState(false)
   const [away, setAway] = useState(false)
   const [focused, setFocused] = useState(() => document.hasFocus())
   const menuOpen = useRef(false)
@@ -611,7 +617,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
     window.addEventListener('blur', from)
     return () => (document.removeEventListener('pointerover', over, true), document.removeEventListener('pointerout', out, true), window.removeEventListener('focus', into), window.removeEventListener('blur', from))
   }, [])
-  /** The Mac's menu open over the pill: the pointer on it is on the pill; put away, where it went is asked once. */
+  /** The menu open over the pill: the pointer on it is on the pill; put away, where it went is asked once. */
   const menuShown = <T,>(shown: Promise<T>): Promise<T> => {
     menuOpen.current = true
     setAway(false)
@@ -633,6 +639,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       setSelfie(false)
       setStopping(false)
       setNaming(false)
+      setSounds(false)
     }, 1000)
     return () => clearTimeout(later)
   }, [open, stage, away, typing, focused])
@@ -1030,8 +1037,8 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   lastShape.height = shown ? CAPSULE.height : height
   lastShape.over = over
   // Where it starts: dropped in as the capsule, grown from the band (Go again), or, still, at rest.
-  const [startShape] = useState<Shape>(() => calm ? { w: WIDE, h: restH } : morph ? { w: WIDE, h: Math.max(restH, lastShape.height) } : tucked ? { w: NOTCH_WIDTH, h: notch } : { w: CAPSULE.width, h: CAPSULE.height })
-  const shape = useShape(startShape, shown ? { w: CAPSULE.width, h: CAPSULE.height } : { w: WIDE, h: height }, { w: calm ? { duration: 0 } : SPRING, h: spring }, tucked)
+  const [startShape] = useState<Shape>(() => calm ? { w: wideOf(notchWidth), h: restH } : morph ? { w: wideOf(notchWidth), h: Math.max(restH, lastShape.height) } : tucked ? { w: notchWidth, h: notch } : { w: CAPSULE.width, h: CAPSULE.height })
+  const shape = useShape(startShape, shown ? { w: CAPSULE.width, h: CAPSULE.height } : { w: wideOf(notchWidth), h: height }, { w: calm ? { duration: 0 } : SPRING, h: spring }, tucked)
   const shell = useRef<HTMLDivElement>(null)
   const edgeInk = over && !tucked ? 'color-mix(in oklab, var(--tt-brand-color-400) 55%, var(--border))' : tucked && onBreak && !over ? 'color-mix(in oklab, var(--mf-mint-brand-dark) 50%, transparent)' : 'var(--border)'
 
@@ -1052,6 +1059,14 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
   const chipDue = count === null && ((over && held) || (over && focus.kind === 'break' && !!lastKept) || ((last || over) && focus.plannedMs !== null))
   const chipShown = !open && chipDue
   const span = !over && count === null && !focus.practiceTarget && !sameMinute ? <SpanPill from={Date.parse(focus.startedAt)} to={endMinute} /> : null
+  // The session's sound, chosen where it plays (the owner, 20 Dec: "would be convenient if i could select sounds from
+  // here too"): what it is on pointing, and the rest unfold under the time. A break has none, nor time up.
+  const tick = settings?.sounds && settings.sessionTick ? TICKS.find((one) => one.id === (settings.sessionTickSound ?? 'wall')) : undefined
+  const soundButton = !over && !onBreak && settings && (
+    <Tip label={`Sound: ${tick?.label ?? 'off'}`}><button type="button" data-session-sounds aria-label="The session's sound" aria-expanded={sounds} onClick={() => (chime(sounds ? 'fold' : 'open'), setSounds(!sounds))} className={`${ICON_BUTTON} [&_svg]:size-3.5 ${sounds ? 'bg-accent text-foreground' : ''}`}>
+      {tick ? <Volume2 /> : <VolumeX />}
+    </button></Tip>
+  )
   const panel = useMemo(() => (
     <div
       inert={!open}
@@ -1075,6 +1090,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
             </span>
           </span>
           {span}
+          {soundButton}
           {over && focus.plannedMs !== null && (
             <Tip label="Ten more minutes  ⌃⌥⌘="><button type="button" data-more onClick={extend} className="flex h-7 shrink-0 items-center rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] px-3 text-[0.7059rem] font-semibold text-foreground tabular-nums transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)]">
               +10 min
@@ -1087,9 +1103,10 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           {over ? <span data-timeup className="text-[1.1765rem] leading-[1.4118rem] font-semibold">{onBreak ? "Break's over" : "Time's up"}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
           <span data-over-counting={counting ? overWorked : undefined} className={`text-[0.7059rem] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
         </span>
-        {span && <span className="mb-px">{span}</span>}
+        <span className="mb-px flex items-center gap-0.5">{span}{!tucked && soundButton}</span>
       </div>
       )}
+      {sounds && soundButton && settings && <SoundsIn settings={settings} playing={!paused && count === null} />}
       {/* A practice's one bar is the pill's own, beside its name; the words beside the time say how it stands. */}
       {/* The 5 minutes up: keep going toward the target, or stop there. Left alone it keeps running. */}
       {practiceTarget !== null && guard.five && !guard.asking && (
@@ -1324,7 +1341,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
       )}
     </div>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, selfie, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five, pastSaid])
+  ), [open, timeText, over, last, paused, timer, focus.id, focus.plannedMs, focus.taskId, focus.goal, entries, words, attached, carried, denied, selfie, halfway, onBreak, lastKept, overSaid, rounds, tucked, stopping, count, focus.startedAt, endMinute, held, moment, naming, name, bare, practiceTarget, guard.asking, guard.idlePaused, guard.five, pastSaid, sounds, settings])
 
   return (
     // Under the notch, tips open below what they name and never into the notch's band.
@@ -1370,14 +1387,12 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
           event.preventDefault()
           void keepFile(file)
         }}
-        // Right-click: a quick switch for the ticking, the one Settings has too,
-        // and, for a session, Abandon session (⌥-click on Stop does the same).
+        // Right-click: what the card has no button for, in the app's own menu (main's focus:menu).
         onContextMenu={(event) => {
           event.preventDefault()
-          const on = !!settings?.sessionTick
-          void menuShown(window.api.focusMenu(on, !timer, focus.plannedMs !== null, focus.kind === 'break', !timer && !over, !timer && !bare && !onBreak && !practiceTarget)).then((picked) =>
-            picked === 'abandon' ? abandon() : picked === 'finish' ? finishIt() : picked === 'early' ? end() : picked === 'extend' ? extend() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
-              : picked === 'tick' && haligtree.setSettings({ sessionTick: !on }).then(() => chime(on ? 'off' : 'on')))
+          void menuShown(window.api.focusMenu(event.clientX, event.clientY, !timer && !bare && !onBreak && !practiceTarget, onBreak && !over && !!lastKept)).then((picked) =>
+            picked === 'finish' ? finishIt() : picked === 'end' ? void haligtree.cancelSession(focus.id).then(() => glowEnd('cancel'))
+              : picked && void haligtree.setSettings({ pillSits: picked }).then(() => chime('tap')))
         }}
         // Solid, whatever the theme: a glass theme's see-through colours let the
         // window behind show through the pill, lines and text and all.
@@ -1414,7 +1429,8 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
         </AnimatePresence>
         <motion.div
           ref={setInner}
-          className="absolute top-0 left-1/2 w-[322px] -translate-x-1/2"
+          className="absolute top-0 left-1/2 -translate-x-1/2"
+          style={{ width: wideOf(notchWidth) - 2 }}
           animate={{ opacity: shown ? 0 : 1 }}
           transition={{ duration: calm ? 0 : 0.18, delay: shown || calm ? 0 : 0.1, ease: [0.42, 0, 0.58, 1] as const }}
         >
@@ -1484,6 +1500,42 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
 }
 
 /**
+ * The session's sounds on its card: the clocks, then the cinematic ones, and none, each heard as it is picked (the
+ * session's own sound changes with it; paused, a few seconds of it). With the app's sounds off, that is said instead.
+ */
+function SoundsIn({ settings, playing }: { settings: Settings; playing: boolean }): React.JSX.Element {
+  const chosen = settings.sessionTick ? settings.sessionTickSound ?? 'wall' : null
+  const pick = (id: (typeof TICKS)[number]['id'] | null): void => {
+    if (!id) chime('off')
+    else if (!playing) tickSample(id, settings.sessionTickVolume ?? 0.5, settings.sessionTickUnder === true)
+    void haligtree.setSettings(id ? { sessionTick: true, sessionTickSound: id } : { sessionTick: false })
+  }
+  const chip = (id: (typeof TICKS)[number]['id'] | null, label: string): React.JSX.Element => (
+    <button key={label} type="button" data-session-sound={id ?? 'off'} aria-pressed={chosen === id} onClick={() => pick(id)}
+      className={`h-6 cursor-pointer rounded-full px-2 text-[0.7059rem] font-medium whitespace-nowrap transition-colors ${chosen === id ? 'bg-foreground/[0.14] text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}>
+      {label}
+    </button>
+  )
+  const box = 'mb-2 rounded-[12px] bg-[color-mix(in_oklab,var(--foreground)_7%,transparent)]'
+  if (!settings.sounds) return (
+    <div data-session-sounds-in className={`${box} flex items-center gap-2 py-1.5 pr-1.5 pl-3`}>
+      <span className="min-w-0 flex-1 text-[0.7647rem] leading-[1.0588rem] font-semibold">{APP_NAME}'s sounds are off</span>
+      <button type="button" onClick={() => void haligtree.setSettings({ sounds: true }).then(() => chime('on'))} className={WORD_BUTTON}>Turn them on</button>
+    </div>
+  )
+  return (
+    <div data-session-sounds-in role="group" aria-label="The session's sound" className={`${box} flex flex-col gap-1 p-1.5`}>
+      {(['clock', 'cinematic'] as const).map((kind) => (
+        <span key={kind} className="flex flex-wrap items-center gap-y-0.5">
+          {kind === 'clock' && chip(null, 'Off')}
+          {TICKS.filter((one) => one.kind === kind).map((one) => chip(one.id, one.label))}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/**
  * After a session, the island stays one surface: from whatever shape it was
  * (open, or the pill) its height springs down to a band on the island's own
  * spring, while what it says crossfades: How did it go, then Where do you
@@ -1491,7 +1543,7 @@ function Pill({ focus, settings, now, notch, onEnded, onAbandoned, onAway }: { f
  * it dropped in as (into the notch, under one), and only then does its window
  * go. With Motion off or Reduce motion, each change is a short fade.
  */
-function After({ stage, id, notch, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
+function After({ stage, id, notch, notchWidth, onDone, away = null, early = false, bare = false, practice, onBack, onFold, overMs = 0 }: { stage: 'ask' | 'abandoned' | 'away' | 'bye'; id: string; notch: number; notchWidth: number; onDone: () => void; away?: Away | null; /** Worked past its time: the active minutes, asked about first. */ overMs?: number; /** A practice ended (not undefined): What stuck? asks instead. */ practice?: Ended | null; /** Ended before its time: Keep going is offered. */ early?: boolean; /** The session had no task: its log is the day's. */ bare?: boolean; /** The session is running again: the band gives way to the pill. */ onBack?: () => void; /** Left alone, the whole band folds away. */ onFold?: () => void }): React.JSX.Element {
   const calm = useRef(still()).current
   const tucked = notch > 0
   const top = tucked ? 0 : TOP
@@ -1521,9 +1573,9 @@ function After({ stage, id, notch, onDone, away = null, early = false, bare = fa
     const later = setTimeout(() => void window.api.focusSize(top + band + BELOW + room), calm || band + room >= from.height ? 0 : 650)
     return () => clearTimeout(later)
   }, [top, band, room]) // eslint-disable-line react-hooks/exhaustive-deps
-  const fold = tucked ? { w: NOTCH_WIDTH, h: notch } : { w: CAPSULE.width, h: CAPSULE.height }
-  const [startShape] = useState<Shape>(() => ({ w: WIDE, h: calm ? band : Math.max(from.height, tucked ? notch : 0) }))
-  const shape = useShape(startShape, leaving && !calm ? fold : { w: WIDE, h: band }, { w: calm ? { duration: 0 } : SPRING, h: calm ? { duration: 0 } : SPRING }, tucked)
+  const fold = tucked ? { w: notchWidth, h: notch } : { w: CAPSULE.width, h: CAPSULE.height }
+  const [startShape] = useState<Shape>(() => ({ w: wideOf(notchWidth), h: calm ? band : Math.max(from.height, tucked ? notch : 0) }))
+  const shape = useShape(startShape, leaving && !calm ? fold : { w: wideOf(notchWidth), h: band }, { w: calm ? { duration: 0 } : SPRING, h: calm ? { duration: 0 } : SPRING }, tucked)
   return (
     <TipPlace.Provider value={tucked ? { side: 'bottom', clearTop: notch + 2, inset: 14 } : { side: 'bottom', inset: 14 }}>
     <div className="mf-floating flex h-screen items-start justify-center overflow-hidden" style={{ paddingTop: top, ...(tucked ? NOTCH_INKS : {}) }}>

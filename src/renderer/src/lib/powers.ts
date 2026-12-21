@@ -292,7 +292,7 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'Hide from recordings', at: '[data-setting]', text: 'Every window stays out of a shared screen while this is on. Some recorders still show it, so try yours once.' } },
   { id: 'safe', group: 'Windows and your Mac', name: 'Safe mode', line: 'One key stops hints, old captures and favorites coming up on their own, for when someone is looking over your shoulder.', keys: ['⌥⌘S'],
     show: { view: 'inbox', at: ROW, text: 'Press ⌥⌘S, and again to come back.' } },
-  { id: 'notch', group: 'Windows and your Mac', name: 'The bubble in the notch', tryIt: 'Start a focus session on a Mac with a notch.', line: 'On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it.',
+  { id: 'notch', group: 'Windows and your Mac', name: 'The bubble in the notch', tryIt: 'Start a focus session on a Mac with a notch.', line: 'On a Mac with a notch, the session bubble sits tucked around it and opens when you point at it. Right-click it to have it float free instead.',
     show: { view: 'today', at: ROW, text: 'Open a task, choose “Start a focus session”, then “Start”. On a Mac without a notch, the bubble floats where you put it.' } },
   { id: 'lock', group: 'Windows and your Mac', name: 'Lock a note', line: 'Lock the note open in quick capture as read only, so a stray key cannot change it.',
     show: { box: true, text: 'In quick capture, open the gear menu at the top right and choose “Lock”.' } },

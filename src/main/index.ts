@@ -67,7 +67,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
+import { pillInNotch, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -120,7 +120,7 @@ import { registerShare } from './share'
 import { registerIphone } from './iphone'
 import { registerSpotlight, SPOTLIGHT_ITEM } from './spotlight'
 import { registerDictation } from './dictation'
-import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll, windowsNow } from './glass'
+import { floatingPanel, glassShapes, nonActivating, registerGlass, claimForce, stationary, watchForce, watchScroll, windowsNow, notchOn, frontApp, handFront } from './glass'
 import { fillsEdge, NOTCH, NOTCH_WINDOW, notchMiddle, notchTall, STEP } from './notch-place'
 import type { NotchRing, NotchState, RingWords } from './goal-glance'
 import { registerPeople } from './people'
@@ -1065,38 +1065,48 @@ whenWelcoming((on) => {
 })
 // The notch waits for the welcome too, unless a card made in it already has its ring there.
 whenWelcoming(() => tellNotch())
+type NotchBox = { left: number; width: number; height: number }
 /**
- * The notch, where the screen has one: a Mac's own display whose menu bar is
- * taller than the 24 points a plain one has (37 or so beside the notch).
- * HALIGTREE_QA_NOTCH stands one in, for testing on a Mac without; set to "none", it takes the notch away, for walking
- * the pill where it hangs free on a Mac that has one (the test Mac does).
+ * A screen's notch, as the Mac says it (glass.ts `notchOn`), the menu bar beside it as its height. It was guessed from
+ * a menu bar of 30 points or more, which larger text or a scaled screen has with no notch at all (the owner, 20 Dec:
+ * "i smell hardcoding"). HALIGTREE_QA_NOTCH stands one in, for testing on a Mac without; set to "none", it takes the
+ * notch away, for walking the pill where it hangs free on a Mac that has one (the test Mac does).
  */
-function notchOf(display: Electron.Display): { height: number } | null {
+function notchOf(display: Electron.Display): NotchBox | null {
   const bar = display.workArea.y - display.bounds.y
   const stood = process.env.HALIGTREE_QA_NOTCH
   if (stood === 'none') return null
-  if (stood) return { height: Math.max(bar, 32) }
-  return process.platform === 'darwin' && display.internal && bar >= 30 ? { height: bar } : null
+  if (stood) return { left: display.bounds.width / 2 - 100, width: 200, height: Math.max(bar, 32) }
+  const notch = notchOn(display)
+  // The menu bar put away (it hides itself, or an app fills the screen): the notch's own depth.
+  return notch && { ...notch, height: Math.max(bar, notch.height) }
 }
-/** The screen with the notch: the pill sits under it wherever the Mac has one (the owner's choice, cut list #54). */
-const notchScreen = (): { display: Electron.Display; height: number } | null => {
+/** The screen with a notch, if there is one. */
+const notchScreen = (): ({ display: Electron.Display } & NotchBox) | null => {
   for (const display of screen.getAllDisplays()) {
     const notch = notchOf(display)
     if (notch) return { display, ...notch }
   }
   return null
 }
+/** The pill's window: this wide, or, under the notch, as wide as it and a wing at each side ask (NOTCH_WINGS in focus-pill.tsx). */
+const PILL_WIDE = 340
+/** The pill hung free: the top middle of the screen you are on, just under the menu bar. */
+const pillFree = (height: number): Electron.Rectangle => {
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  return { x: Math.round(workArea.x + (workArea.width - PILL_WIDE) / 2), y: workArea.y + 6, width: PILL_WIDE, height }
+}
 /**
  * Put the pill where it sits: hugging the notch, over the menu bar, or back
  * under the menu bar at the top middle of the screen you are on.
  */
-function placeFocus(): { notch: number } {
-  if (!focusPill || focusPill.isDestroyed()) return { notch: 0 }
+function placeFocus(): { notch: number; notchWidth: number } {
+  if (!focusPill || focusPill.isDestroyed()) return { notch: 0, notchWidth: 0 }
   const placed = placeFocusOn(focusPill)
   // Test runs park windows out of sight: where the pill was put is kept for them to read.
   if (process.env.HALIGTREE_QA_NOTCH) (globalThis as { pillPlaced?: unknown }).pillPlaced = { ...placed, at: focusPillAt }
   tellPillGap()
-  return { notch: placed.notch }
+  return placed
 }
 /**
  * Where a window is. A test run parks every window off screen, so there it is the place the app last asked for
@@ -1130,26 +1140,28 @@ function tellPillGap(): void {
   win.webContents.send('pill:gap', gap)
 }
 let focusPillAt: Electron.Rectangle | null = null
-function placeFocusOn(focusPill: BrowserWindow): { notch: number } {
-  const tucked = notchScreen()
+function placeFocusOn(focusPill: BrowserWindow): { notch: number; notchWidth: number } {
+  // Under the notch, or floating free where you put it: switched in the pill's own menu and kept (the owner, 20 Dec:
+  // "what happened to the switch to notch?", "i want it back").
+  const tucked = pillInNotch() ? notchScreen() : null
   const { height } = focusPill.getBounds()
   if (tucked) {
     const { bounds } = tucked.display
     focusPill.setAlwaysOnTop(true, 'screen-saver')
-    focusPillAt = { x: Math.round(bounds.x + bounds.width / 2 - 170), y: bounds.y, width: 340, height }
+    const width = Math.max(PILL_WIDE, Math.ceil(tucked.width) + 140)
+    focusPillAt = { x: Math.round(bounds.x + tucked.left + (tucked.width - width) / 2), y: bounds.y, width, height }
     focusPill.setBounds(focusPillAt)
     focusTucked = true
-    return { notch: tucked.height }
+    return { notch: tucked.height, notchWidth: tucked.width }
   }
   focusPill.setAlwaysOnTop(true, 'floating')
   // Coming out of the notch: back to the top middle, under the menu bar.
   if (focusTucked) {
-    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    focusPillAt = { x: Math.round(workArea.x + workArea.width / 2 - 170), y: workArea.y + 6, width: 340, height }
+    focusPillAt = pillFree(height)
     focusPill.setBounds(focusPillAt)
   }
   focusTucked = false
-  return { notch: 0 }
+  return { notch: 0, notchWidth: 0 }
 }
 let focusTucked = false
 /**
@@ -1222,12 +1234,9 @@ function showFocus(on: boolean): void {
   // Top centre of the screen you are on, hung just under the menu bar the way
   // the island hangs under the notch: the work area starts below both, so
   // the notch is never covered.
-  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  const free = pillFree(PILL_REST)
   focusPill = new BrowserWindow({
-    width: 340,
-    height: PILL_REST,
-    x: Math.round(workArea.x + workArea.width / 2 - 170),
-    y: workArea.y + 6,
+    ...free,
     frame: false,
     transparent: true,
     // Nothing of the window's own around the pill: no backing colour, and no
@@ -1251,7 +1260,7 @@ function showFocus(on: boolean): void {
   // Its place said again once made, as a sticky's is: a QA run's parked window keeps it as its own (HALIGTREE_QA_VIRTUAL,
   // and `qaBounds`, where the main window's tab row reads it from: tellPillGap), and the place such a window is first
   // given is the middle of the screen, not the one asked for. Anywhere else it is already there, and nothing moves.
-  focusPill.setBounds({ x: Math.round(workArea.x + workArea.width / 2 - 170), y: workArea.y + 6, width: 340, height: PILL_REST })
+  focusPill.setBounds(free)
   // Moved, opened, brought up or put away: the main window's tab row is told where the pill now hangs over it.
   for (const change of ['move', 'resize', 'show', 'hide'] as const) focusPill.on(change as 'move', tellPillGap)
   // The window is wider and taller than the pill: the room round it lets clicks through to the app behind.
@@ -3243,9 +3252,8 @@ function besideNotch(area: Electron.Rectangle, card?: Electron.Rectangle): Elect
   if (card && (card.y > middle + half || card.y + card.height < middle - half)) return area
   return { ...area, x: area.x + (notchSide === 'left' ? NOTCH.wide : 0), width: area.width - NOTCH.wide }
 }
-/** The notch's window faded in where it stands: as it first comes, and come over to the screen's other edge. */
-function fadeNotch(): void {
-  const win = notch
+/** A small window faded in where it now stands: the notch as it first comes or changes edge, the pill as it changes place. */
+function fadeInPlace(win: BrowserWindow | null): void {
   if (!win || win.isDestroyed()) return
   win.setOpacity(0)
   // Clear for the first few frames, while its page draws itself for the edge it is on now.
@@ -3259,14 +3267,14 @@ function placeNotch(): void {
   const box = { x: notchSide === 'right' ? area.x + area.width - width : area.x, y: middle - height / 2, width, height }
   const win = notch && !notch.isDestroyed() ? notch : (notch = makeNotch(box))
   const now: NotchState = { side: notchSide, rings: notchRings, open: notchOpen, room: notchOpen ? [area.y - box.y, area.y + area.height - box.y] : null, fills: notchFills }
-  if (notchSaid && notchSaid.side !== now.side) fadeNotch()
+  if (notchSaid && notchSaid.side !== now.side) fadeInPlace(notch)
   if (JSON.stringify(now) !== JSON.stringify(notchSaid)) {
     notchSaid = now
     win.webContents.send('notch', now)
   }
   const at = win.getBounds()
   if (at.x !== box.x || at.y !== box.y) win.setBounds(box)
-  if (notchReady && !win.isVisible()) (fadeNotch(), win.showInactive())
+  if (notchReady && !win.isVisible()) (fadeInPlace(notch), win.showInactive())
 }
 /** The notch's rings worked out again from the cards folded now, and the notch laid for them. */
 function tellNotch(): void {
@@ -6415,25 +6423,30 @@ app.whenReady().then(() => {
     const said = ended.find((one) => !one.timer) ?? ended[0]
     if (said && focusPill && !focusPill.isDestroyed()) focusPill.webContents.send('focus:slept', said)
   })
-  // The pill's right-click: a quick switch for its ticking. The menu's close
-  // can come before its click, so the close waits a moment before saying none.
-  ipcMain.handle('focus:menu', (event, ticking: unknown, abandon: unknown, extend: unknown, endBreak: unknown, early: unknown, finish: unknown) =>
-    new Promise<'tick' | 'abandon' | 'extend' | 'end' | 'early' | 'finish' | null>((resolve) => {
-      const win = BrowserWindow.fromWebContents(event.sender) ?? undefined
-      Menu.buildFromTemplate([
-        // Ten more minutes, for one with a length; ⌃⌥⌘= does the same from anywhere.
-        ...(extend ? [{ label: 'Add 10 minutes', accelerator: chordFor('⌃⌥⌘='), registerAccelerator: false, click: () => resolve('extend') }, { type: 'separator' as const }] : []),
-        { label: 'Ticking clock sound', type: 'checkbox', checked: Boolean(ticking), click: () => resolve('tick') },
-        // A session given up: kept in its log, marked abandoned, counted nowhere. Undo shows on the pill.
-        // Stopping before the time is up, the same two choices the pill's Stop offers, in the same words.
-        ...(abandon ? [{ type: 'separator' as const }, ...(finish ? [{ label: 'Finished it: end and close the task', click: () => resolve('finish') }] : []), ...(early ? [{ label: 'End early, count it', click: () => resolve('early') }] : []), { label: "Abandon, don't count it", click: () => resolve('abandon') }] : []),
-        // A break ended with no session after it (“Back to work” starts one).
-        ...(endBreak ? [{ type: 'separator' as const }, { label: 'End the break', click: () => resolve('end') }] : []),
-        // Stepped aside for the pointer: sent back where it was by a press (it is back by itself at the next session).
-        ...(pillHome && !focusTucked ? [{ label: 'Back to its place', click: () => (pillGoesHome(true), resolve(null)) }] : [])
-      ]).popup({ window: win, callback: () => setTimeout(() => resolve(null), 100) })
-    })
-  )
+  // The pill's right-click: the app's own menu, holding only what the card itself has no button for. Nothing opens
+  // where there is nothing to say (a plain timer on a Mac without a notch).
+  ipcMain.handle('focus:menu', async (event, x: unknown, y: unknown, finish: unknown, endBreak: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return null
+    let picked: 'finish' | 'end' | 'notch' | 'free' | null = null
+    const lines: PopupLine[] = [
+      ...(finish || endBreak ? [{ island: 'This session', rows: [
+        ...(finish ? [{ label: 'Finish it and its task', run: () => (picked = 'finish') }] : []),
+        ...(endBreak ? [{ label: 'End the break', run: () => (picked = 'end') }] : [])
+      ] }] : []),
+      ...(notchScreen() ? [{ island: 'Where it sits', rows: [
+        { label: 'Under the notch', on: pillInNotch(), run: () => (picked = 'notch') },
+        { label: 'Floating free', on: !pillInNotch(), run: () => (picked = 'free') }
+      ] }] : []),
+      // Stepped aside for the pointer: sent back where it was by a press (it is back by itself at the next session).
+      ...(pillHome && !focusTucked ? [{ label: 'Back to its place', run: () => pillGoesHome(true) }] : [])
+    ]
+    if (!lines.length) return null
+    const at = win.getBounds()
+    const path = await popupMenu(win, { x: at.x + (Number(x) || 0), y: at.y + (Number(y) || 0) }, lines, load)
+    if (path) lineAt(lines, path)?.()
+    return picked
+  })
   // The pill opening into the island: its window grows down first, from
   // the top it hangs from, and goes back once the pill has closed again.
   // The pill naming a session left running in another book: clicked, back to that book, by the main window's own switch.
@@ -6688,7 +6701,14 @@ app.whenReady().then(() => {
   void restoreStickies().then(beacons)
   whenGoals(() => (beacons(), updateTray()))
   // The bubble comes or goes with Settings' "Session timer shows in".
-  whenFocusShows(() => (focusWanted ? showFocus(true) : placeFocus(), focusPill?.webContents.send('focus:placed')))
+  whenFocusShows(() => {
+    const was = focusTucked
+    if (focusWanted) showFocus(true)
+    else placeFocus()
+    // Sent under the notch or let float free: it fades in at its new place, never a jump.
+    if (was !== focusTucked && pillUp()) fadeInPlace(focusPill)
+    focusPill?.webContents.send('focus:placed')
+  })
   powerMonitor.on('unlock-screen', () => beaconMoment('wake'))
   powerMonitor.on('resume', () => beaconMoment('wake'))
   // Quiet hours start and end by the clock.

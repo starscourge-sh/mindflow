@@ -612,8 +612,65 @@ static napi_value WatchInUse(napi_env env, napi_callback_info info) {
   return nothing;
 }
 
+// Mac only: the notch of a screen, as the Mac itself says it (macOS 12 on; no Mac before had one). `display` is the
+// CGDirectDisplayID Electron gives each screen. [left, width, height] in points from the screen's own left and top: the
+// gap between the two strips of menu bar beside it, and the depth it takes. Nothing for a screen without one.
+static napi_value Notch(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], out;
+  uint32_t display = 0;
+  napi_get_undefined(env, &out);
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < 1 || napi_get_value_uint32(env, argv[0], &display) != napi_ok) return out;
+  if (@available(macOS 12.0, *)) {
+    for (NSScreen *one in NSScreen.screens) {
+      if ([one.deviceDescription[@"NSScreenNumber"] unsignedIntValue] != display) continue;
+      const NSRect left = one.auxiliaryTopLeftArea, right = one.auxiliaryTopRightArea;
+      if (NSIsEmptyRect(left) || NSIsEmptyRect(right) || one.safeAreaInsets.top <= 0) return out;
+      const double said[3] = { NSMaxX(left) - NSMinX(one.frame), NSMinX(right) - NSMaxX(left), one.safeAreaInsets.top };
+      napi_create_array_with_length(env, 3, &out);
+      for (uint32_t at = 0; at < 3; at++) {
+        napi_value number;
+        napi_create_double(env, said[at], &number);
+        napi_set_element(env, out, at, number);
+      }
+      return out;
+    }
+  }
+  return out;
+}
+
+// Mac only: the app in front now, by its process id (0 for none).
+static napi_value FrontApp(napi_env env, napi_callback_info info) {
+  napi_value out;
+  napi_create_int32(env, NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier, &out);
+  return out;
+}
+
+// Mac only: the front handed to the app with this process id, by name, rather than left for the Mac to pass to whichever
+// app is next in its own order. True when that app is running and the Mac took the ask.
+static napi_value HandFront(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1], out;
+  int32_t pid = 0;
+  BOOL took = NO;
+  if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) == napi_ok && argc > 0 && napi_get_value_int32(env, argv[0], &pid) == napi_ok) {
+    NSRunningApplication *to = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    if (@available(macOS 14.0, *)) {
+      if (to) [NSApp yieldActivationToApplication:to];
+      took = [to activateFromApplication:NSRunningApplication.currentApplication options:0];
+    } else {
+      took = [to activateWithOptions:0];
+    }
+  }
+  napi_get_boolean(env, took, &out);
+  return out;
+}
+
 NAPI_MODULE_INIT() {
   napi_value fn;
+  if (napi_create_function(env, "notch", NAPI_AUTO_LENGTH, Notch, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "notch", fn);
+  if (napi_create_function(env, "frontApp", NAPI_AUTO_LENGTH, FrontApp, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "frontApp", fn);
+  if (napi_create_function(env, "handFront", NAPI_AUTO_LENGTH, HandFront, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "handFront", fn);
   if (napi_create_function(env, "mirrored", NAPI_AUTO_LENGTH, IsMirrored, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "mirrored", fn);
   if (napi_create_function(env, "watchInUse", NAPI_AUTO_LENGTH, WatchInUse, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "watchInUse", fn);
   if (napi_create_function(env, "ours", NAPI_AUTO_LENGTH, IsOurs, NULL, &fn) == napi_ok) napi_set_named_property(env, exports, "ours", fn);

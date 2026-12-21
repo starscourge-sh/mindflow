@@ -326,13 +326,13 @@ const api = {
   /** How long the computer has gone untouched, in seconds. */
   idleSeconds: (): Promise<number> => ipcRenderer.invoke('idle:seconds'),
   /** The focus pill's right-click menu: resolves to what was chosen, or null. */
-  focusMenu: (ticking: boolean, abandon = false, extend = false, endBreak = false, early = false, finish = false): Promise<'tick' | 'abandon' | 'extend' | 'end' | 'early' | 'finish' | 'notch' | 'free' | null> => ipcRenderer.invoke('focus:menu', ticking, abandon, extend, endBreak, early, finish),
+focusMenu: (x: number, y: number, finish: boolean, endBreak: boolean): Promise<'finish' | 'end' | 'notch' | 'free' | null> => ipcRenderer.invoke('focus:menu', x, y, finish, endBreak),
   /** The pill's window, as tall as the island needs: it grows down from where it hangs. */
   focusSize: (height: number): Promise<boolean> => ipcRenderer.invoke('focus:size', height),
   /** Whether the pointer is over the pill's window right now, asked of the Mac rather than the page. */
   focusPointer: (): Promise<boolean> => ipcRenderer.invoke('focus:pointer'),
   /** Put the pill where Settings says it sits; the notch's height, or 0 where it is not under one. */
-  focusPlace: (): Promise<{ notch: number }> => ipcRenderer.invoke('focus:place'),
+  focusPlace: (): Promise<{ notch: number; notchWidth: number }> => ipcRenderer.invoke('focus:place'),
   /** Told when where the pill sits has changed, or the screens have (`again`: woken, or a screen changed). */
   onFocusPlaced: (listen: (why?: 'again') => void): (() => void) => {
     const relay = (_event: unknown, why?: 'again'): void => listen(why)

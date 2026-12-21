@@ -28,16 +28,22 @@ type InUse = (listen: (mic: boolean, camera: boolean) => void) => void
 let inUse: InUse | null = null
 let mirroring: (() => boolean) | null = null
 let listWindows: (() => number[][]) | null = null
+let readNotch: ((display: number) => number[] | undefined) | null = null
+let readFront: (() => number) | null = null
+let giveFront: ((pid: number) => boolean) | null = null
 function load(): typeof glassy {
   if (glassy !== undefined || process.platform !== 'darwin') return glassy ?? null
   try {
-    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; floatingPanel?: typeof markFloating; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void; windows?: () => number[][] } }
+    const module = { exports: {} as { glass?: typeof glassy; watchScroll?: Watch; nonActivating?: typeof stayBehind; floatingPanel?: typeof markFloating; stationary?: typeof stayPut; spell?: Spell; learn?: Learn; watchInUse?: InUse; mirrored?: () => boolean; watchForce?: Force; claimForce?: (on: boolean) => void; windows?: () => number[][]; notch?: typeof readNotch; frontApp?: typeof readFront; handFront?: typeof giveFront } }
     process.dlopen(module, glassFile)
     speller = module.exports.spell ?? null
     learner = module.exports.learn ?? null
     inUse = module.exports.watchInUse ?? null
     mirroring = module.exports.mirrored ?? null
     listWindows = module.exports.windows ?? null
+    readNotch = module.exports.notch ?? null
+    readFront = module.exports.frontApp ?? null
+    giveFront = module.exports.handFront ?? null
     glassy = module.exports.glass ?? null
     watcher = module.exports.watchScroll ?? null
     forcer = module.exports.watchForce ?? null
@@ -132,6 +138,23 @@ export function watchInUse(listen: Parameters<InUse>[0]): void {
 export function mirrored(): boolean {
   load()
   return !!mirroring?.()
+}
+
+/** Mac only: a screen's notch as the Mac says it, from the screen's own left and top; null for a screen without one. */
+export function notchOn(display: Electron.Display): { left: number; width: number; height: number } | null {
+  load()
+  const said = readNotch?.(display.id)
+  return said ? { left: said[0], width: said[1], height: said[2] } : null
+}
+/** Mac only: the app in front now, by its process id; 0 for none, or not a Mac. */
+export function frontApp(): number {
+  load()
+  return readFront?.() ?? 0
+}
+/** Mac only: the front handed to the app with this process id. Whether the Mac took the ask. */
+export function handFront(pid: number): boolean {
+  load()
+  return !!giveFront?.(pid)
 }
 
 /** Mac only: where the ordinary windows on the screen are, every app's, read without a permission (their places only); none anywhere else. */

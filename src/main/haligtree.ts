@@ -328,6 +328,9 @@ const DEFAULTS = {
   // The digest's music, its own switch (the speaker in the digest's foot, and Settings › Sound): the app's Sounds and
   // Volume leave it alone.
   wrapMusic: true,
+  // Where the session bubble sits on a Mac with a notch: tucked under it, or floating free where it is put. Switched in
+  // the bubble's own right-click menu.
+  pillSits: 'notch' as 'notch' | 'free',
   // A clock ticking while a focus session runs (never in a break), and how
   // loud, under the Volume above. On to start; anyone who turned it off keeps
   // their own saved choice. Off, its last ten seconds are silent too.
@@ -933,6 +936,8 @@ export const dockBadgeIs = (): 'cards' | 'tasks' | 'off' => settings().dockBadge
 /** Private notes open only after Touch ID (main/private-lock.ts). */
 export const privateLockOn = (): boolean => settings().privateLock === true
 /** Whether the box puts itself away when it loses the focus. */
+/** The session bubble under the notch, where the Mac has one. */
+export const pillInNotch = (): boolean => settings().pillSits !== 'free'
 export const boxAutoHide = (): boolean => settings().boxAutoHide !== false
 /** Quick capture opens as one line: no side panel, and as short as the line. */
 export const boxOneLine = (): boolean => settings().boxOneLine === true
@@ -1983,7 +1988,7 @@ export function registerHaligtree(): void {
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
     if ('goalBeacon' in patch || 'tempusDots' in patch) goalsTold()
-    if ('focusShows' in patch || 'focusTools' in patch) focusShowsTold()
+    if ('focusShows' in patch || 'focusTools' in patch || 'pillSits' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()
     // The Dock's number counts something else, or nothing: worn at once (index.ts wearBadge).

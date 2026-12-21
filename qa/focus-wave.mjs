@@ -393,6 +393,47 @@ try {
   check('14: under the notch, a tip opens below, never into the notch', tip?.side === 'bottom' && tip.below, JSON.stringify(tip))
   await pill.screenshot({ path: `${SHOT}/14-notch-tip.png` })
   check('67: under the notch, the goal is a link too', !!(await pill.$('[data-notch-head] [data-session-goal="task"]')))
+  // The session's sound, chosen on the card (the owner, 20 Dec: "would be convenient if i could select sounds from here too").
+  await pill.mouse.move(170, 60)
+  await pill.click('[data-session-sounds]')
+  await pill.waitForSelector('[data-session-sounds-in]', { timeout: 3000 }).catch(() => {})
+  await pill.waitForTimeout(500)
+  await pill.screenshot({ path: `${SHOT}/sounds-on-card.png` })
+  const cut = await pill.evaluate(() => [...document.querySelectorAll('[data-session-sound]')].filter((one) => { const box = one.getBoundingClientRect(); return box.right > innerWidth || box.bottom > innerHeight || one.scrollWidth > one.clientWidth }).map((one) => one.textContent))
+  const other = await pill.evaluate(() => document.querySelector('[data-session-sound][aria-pressed="false"]:not([data-session-sound="off"])')?.getAttribute('data-session-sound'))
+  await pill.click(`[data-session-sound="${other}"]`)
+  await pill.waitForTimeout(400)
+  const picked = await v('settings')
+  await pill.click('[data-session-sound="off"]')
+  await pill.waitForTimeout(400)
+  const silent = await v('settings')
+  check('The card picks the session’s sound, and “Off” stops it, every choice whole on the card', !!other && picked.sessionTickSound === other && picked.sessionTick === true && silent.sessionTick === false && !cut.length, JSON.stringify({ other, picked: picked.sessionTickSound, silent: silent.sessionTick, cut }))
+  await pill.click(`[data-session-sound="${fresh.sessionTickSound ?? 'wall'}"]`)
+  await pill.click('[data-session-sounds]')
+  // Under the notch or floating free, switched in the pill's own menu (the owner, 20 Dec: "what happened to the switch to
+  // notch?"), and the pill leaves the notch's middle clear at the width the Mac gives it.
+  const sits = () => electron.evaluate(() => globalThis.pillPlaced)
+  const wing = await pill.evaluate(() => Math.round(document.querySelector('[data-island]').getBoundingClientRect().width))
+  const menuLine = async (name) => {
+    await pill.click('[data-island]', { button: 'right', position: { x: 20, y: 12 } })
+    const menu = await windowOf('view=menu')
+    const line = menu.getByRole('menuitem', { name })
+    await line.waitFor({ timeout: 4000 }).catch(() => {})
+    await pill.waitForTimeout(400)
+    const said = await menu.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].map((one) => `${one.textContent.trim()}${one.querySelector('.lucide-check') ? ' ✓' : ''}`))
+    await menu.screenshot({ path: `${SHOT}/pill-menu-${name.toLowerCase().replaceAll(' ', '-')}.png` })
+    await line.click({ timeout: 3000 }).catch(() => {})
+    await pill.waitForTimeout(1200)
+    return said
+  }
+  const lines = await menuLine('Floating free')
+  const free = { ...(await sits()), kept: (await v('settings')).pillSits }
+  await pill.screenshot({ path: `${SHOT}/pill-free.png` })
+  const again = await menuLine('Under the notch')
+  const back = await sits()
+  check('The pill’s menu sends it from the notch to floating free and back, the one in use ticked', lines.includes('Finish it and its task') && lines.includes('Under the notch ✓') && again.includes('Floating free ✓') && free.notch === 0 && free.kept === 'free' && free.at.y > 0 && back.notch > 0,
+    JSON.stringify({ lines, again, free, back }))
+  check('Under the notch it is as wide as the notch and a wing at each side', back.notchWidth === 200 && wing >= 200 + 124, JSON.stringify({ wing, notch: back.notchWidth }))
   // Woken: put back where it sits and laid out again.
   await electron.evaluate(() => void (globalThis.pillPlaced = null))
   await electron.evaluate(({ powerMonitor }) => powerMonitor.emit('resume'))

@@ -14,24 +14,31 @@ import { inOutCubic, tween } from './sticky-place'
  * menu's does. The page draws the app's own menu (windows/menu.tsx).
  */
 
-/** One line of a menu, as main writes it: a line, a rule, a heading, a row of colours, or a line that opens more. */
+/** One line of a menu, as main writes it: a line, a rule, a heading, a row of colours, an island of lines, or a line that opens more. */
 export type PopupLine =
   | { separator: true }
   | { heading: string }
   | { swatches: { color: string; label: string; on: boolean; run?: () => void }[] }
-  | { label: string; keys?: string; danger?: boolean; run?: () => void; submenu?: PopupLine[] }
+  /** `on`: one of a set, ticked when it is the one in use. */
+  | { label: string; keys?: string; danger?: boolean; on?: boolean; run?: () => void; submenu?: PopupLine[] }
+  /** Lines that belong together, in a labelled island as the app's own menus group theirs. */
+  | { island: string; rows: PopupLine[] }
 
 /** The same lines, without what they run: what goes to the page. */
 const wire = (lines: PopupLine[]): unknown[] =>
-  lines.map((line) => ('swatches' in line ? { swatches: line.swatches.map(({ color, label, on }) => ({ color, label, on })) } : 'label' in line ? { label: line.label, keys: line.keys, danger: line.danger, submenu: line.submenu && wire(line.submenu) } : line))
+  lines.map((line) => ('swatches' in line ? { swatches: line.swatches.map(({ color, label, on }) => ({ color, label, on })) } : 'label' in line ? { label: line.label, keys: line.keys, danger: line.danger, on: line.on, submenu: line.submenu && wire(line.submenu) } : 'island' in line ? { island: line.island, rows: wire(line.rows) } : line))
 
-/** The line at a place in the menu (a row, then a row inside it or a colour in a row of colours). */
+/** The line at a place in the menu (a row, then a row inside it, in its island, or a colour in a row of colours). */
 export function lineAt(lines: PopupLine[], path: number[]): (() => void) | undefined {
   let list = lines
   for (let step = 0; step < path.length; step++) {
     const line = list[path[step]]
     if (!line) return undefined
     if ('swatches' in line) return line.swatches[path[step + 1]]?.run
+    if ('island' in line) {
+      list = line.rows
+      continue
+    }
     if (!('label' in line)) return undefined
     if (step === path.length - 1) return line.run
     if (!line.submenu) return undefined

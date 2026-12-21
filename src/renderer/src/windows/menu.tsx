@@ -7,14 +7,19 @@ import { start } from '../main'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '../components/ui/context-menu'
 import { flat, lines, type RowItem, type Shown } from '../components/haligtree/row-menu'
 import { useAppearance } from '../lib/haligtree'
+import { Check } from 'lucide-react'
 
 /** A line as main sends it (popup-menu.ts). */
 type Wire =
   | { separator: true }
   | { heading: string }
   | { swatches: { color: string; label: string; on: boolean }[] }
-  | { label: string; keys?: string; danger?: boolean; submenu?: Wire[] }
+  | { label: string; keys?: string; danger?: boolean; on?: boolean; submenu?: Wire[] }
+  | { island: string; rows: Wire[] }
 type Asked = { id: number; x: number; y: number; lines: Wire[] }
+
+/** On the line in use, of a few to choose from. */
+const TICK = <Check aria-hidden className="ml-auto size-3.5 shrink-0" />
 
 /** Main's lines as a row menu's, each choosing its own place in the menu; a colour is `tried`, the menu staying open. */
 const items = (list: Wire[], path: number[], pick: (path: number[]) => void, tried: (path: number[]) => void): RowItem[] =>
@@ -22,8 +27,9 @@ const items = (list: Wire[], path: number[], pick: (path: number[]) => void, tri
     'separator' in one ? 'separator'
       : 'heading' in one ? { heading: one.heading }
       : 'swatches' in one ? { swatches: one.swatches.map((swatch, at) => ({ ...swatch, run: () => tried([...path, n, at]) })) }
+      : 'island' in one ? { island: one.island, rows: items(one.rows, [...path, n], pick, tried) }
       : one.submenu ? { label: one.label, items: items(one.submenu, [...path, n], pick, tried) }
-      : { label: one.label, keys: one.keys, danger: one.danger, run: () => pick([...path, n]) })
+      : { label: one.label, keys: one.keys, danger: one.danger, trail: one.on ? TICK : undefined, run: () => pick([...path, n]) })
 
 /** The same lines with the tick on the colour at `path`. */
 const ticked = (list: Wire[], [n, ...rest]: number[]): Wire[] =>
