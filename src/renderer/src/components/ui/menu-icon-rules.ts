@@ -29,6 +29,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^(unfold|expand all)\b|^open the cards it folded/i, ChevronsUpDown],
   // A note's own menu (the owner's, 19 Dec): its kind, where it goes, study and questions, each its own drawing.
   [/^kind$/i, Shapes],
+  [/^keep the answer as a note$/i, StickyNote],
   // The session bubble's own menu (main's focus:menu).
   [/^under the notch$/i, PanelTop],
   [/^floating free$/i, SquareSquare],

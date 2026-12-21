@@ -742,7 +742,7 @@ function TagMenu({ tag, color, onTag, homeHidden }: {
     : { label: 'Hide its row from Home', run: () => sayNow(haligtree.setTag(tag, { homeHidden: true }), `Home no longer shows “More from #${tag}”`, () => void haligtree.setTag(tag, { homeHidden: false })) }
   return (
     <RowMenu items={() => tagLines(tag, { onNow: onTag, saved, all, color, decks, home })}>
-      <span data-tag-more className="flex shrink-0"><RowMenuButton label="More for this tag" className="size-8 rounded-full" /></span>
+      <span data-tag-more className="flex shrink-0"><RowMenuButton label="More for this tag" className="size-8 shrink-0 rounded-full" /></span>
     </RowMenu>
   )
 }

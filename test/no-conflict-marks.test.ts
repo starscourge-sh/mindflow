@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
+// Never a run's own leftovers (qa/local.noindex): a copy of a book holds links to files that are gone.
+const files = (dir: string): string[] => readdirSync(dir).filter((name) => name !== 'local.noindex').flatMap((name) => {
   const path = join(dir, name)
   return statSync(path).isDirectory() ? files(path) : /\.(tsx?|css|mjs|md)$/.test(name) ? [path] : []
 })

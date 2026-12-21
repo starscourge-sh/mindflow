@@ -32,6 +32,7 @@ const ALLOWED: [file: string, bit: string, why: string][] = [
   ['src/renderer/src/components/pdf/epub-reader.tsx', 'epub-count:${src}', 'a store key for a book\'s page count'],
   ['src/renderer/src/components/haligtree/talk.tsx', '${session.levels.length}', 'a change key for a store'],
   ['src/renderer/src/components/haligtree/calendar-view.tsx', 'repeat(${days.length}', 'a CSS grid column count'],
+  ['src/renderer/src/components/haligtree/menu-tiles.tsx', 'repeat(${tiles.length}', 'a CSS grid column count'],
   ['src/renderer/src/components/capture-kinds/capture-kind-picker.tsx', '${CAPTURE_TYPES.length}', 'a key range, ⌘1-9: never past 9'],
   ['src/renderer/src/lib/people.ts', '${used.size}', 'part of an id made from initials'],
   ['src/main/freeze-catch.ts', '${all.length} lines', 'a log line for us, not shown in the app'],

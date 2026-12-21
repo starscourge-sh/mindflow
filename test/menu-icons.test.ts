@@ -33,6 +33,8 @@ test('every menu line has a drawing, never the fallback blank', () => {
 // A line that opens a submenu ({ label: 'Group', items: … }) has no `run:`, so the test above never saw it: Writing's
 // "Group" stood blank between "Sort" and "Search in Writing" (the owner, 18 Dec: "no icon...?"). And the choices a list
 // offers to sort or group by (a `Choice[]`), shown as that submenu's lines: its "None" stood blank under "Group".
+/** Titles over a run of lines in ⌘K and in a task's keys, drawn with no icon of their own. */
+const TITLES = new Set(['This note', 'Headings', 'Do'])
 test('every line that opens a submenu, and every choice listed for a list\'s menu, has a drawing', () => {
   const missing = new Set<string>()
   for (const file of files('src/renderer/src')) {
@@ -42,7 +44,7 @@ test('every line that opens a submenu, and every choice listed for a list\'s men
       if (m[0].includes('icon:') || /Section\s*=\s*$/.test(text.slice(Math.max(0, m.index - 24), m.index))) continue
       for (const said of m[1].matchAll(/'([^'`$]+)'|"([^"`$]+)"/g)) {
         const label = said[1] ?? said[2]
-        if (/^[A-Z]/.test(label) && !menuRule(label)) missing.add(`${label}  (${file})`)
+        if (/^[A-Z]/.test(label) && !TITLES.has(label) && !menuRule(label)) missing.add(`${label}  (${file})`)
       }
     }
     for (const list of text.matchAll(/:\s*Choice\[\]\s*=\s*\[([^\n]*)/g)) {
