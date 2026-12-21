@@ -12,10 +12,13 @@ mkdir -p "$D"
 slots=${SOLO_SLOTS:-1}; case "$slots" in ''|*[!0-9]*) slots=1;; esac; [ "$slots" -gt 2 ] && slots=2; [ "$slots" -lt 1 ] && slots=1
 max=${SOLO_MAX:-300}; case "$max" in ''|*[!0-9]*) max=300;; esac; [ "$max" -gt 600 ] && max=600
 alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
+# Every waiter asks the three questions below once a second, so they start no program of their own: they did (cat, tr, wc,
+# cut, for each ticket of each waiter), and 24 waiters started 1,840 programs a second and slowed the very job they were
+# waiting for (22 Dec).
 # A slot is a folder holding the pid of the job's waiter; a slot whose waiter is gone is cleared.
 held() {
   [ -d "$1" ] || return 1
-  local p; p=$(cat "$1/pid" 2>/dev/null)
+  local p=""; { read -r p < "$1/pid"; } 2>/dev/null
   if [ -z "$p" ]; then
     [ $(( $(date +%s) - $(stat -f %m "$1" 2>/dev/null || echo 0) )) -lt 10 ] && return 0
   elif alive "$p"; then return 0
@@ -46,17 +49,19 @@ trap 'exit 130' INT TERM HUP
 start=$(date +%s)
 # A free slot one may use, the highest first: a job allowed two lanes takes lane 2 and leaves lane 1 to the jobs
 # allowed only lane 1 (the gate's probes), which waited behind two helpers' jobs when lane 1 was taken first (13 Dec).
-freeFor() { local i; for i in $(seq "$1" -1 1); do held "$D/slot.$i" || { echo "$i"; return; }; done; }
+freeFor() { for ((free = $1; free > 0; free--)); do held "$D/slot.$free" || return 0; done; return 1; }
 # Whose turn it is: the oldest living ticket that can use a free slot. A waiter allowed only lane 1 while lane 1 is
 # busy no longer holds back one allowed lane 2 behind it: the second lane stood empty while a gate's probe waited for
 # the first (13 Dec). A ticket is "<second>.<its SOLO_SLOTS>.<pid>" (older ones, "<second>.<pid>", count as 1).
 turn() {
-  local t n limit
+  local t n
+  next=""
+  freeFor 2 || return
   for t in "$Q"/*; do
     [ -f "$t" ] || continue
     alive "${t##*.}" || { rm -f "$t"; continue; }
-    n=${t##*/}; limit=1; [ "$(echo "$n" | tr -cd . | wc -c | tr -d ' ')" = 2 ] && limit=$(echo "$n" | cut -d. -f2)
-    [ -n "$(freeFor "$limit")" ] && { echo "$t"; return; }
+    n=${t##*/}; n=${n#*.}; case "$n" in *.*) n=${n%%.*};; *) n=1;; esac
+    freeFor "$n" && { next=$t; return; }
   done
 }
 # A Mac already swamped (1-minute load over SOLO_LOAD, default 30) gives no job its turn: results taken there are void
@@ -64,15 +69,15 @@ turn() {
 # After 20 minutes of waiting on the load alone, the job goes ahead and says so.
 calm() { local l; l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$l" -lt "${SOLO_LOAD:-30}" ] || [ $(( $(date +%s) - start )) -gt 1200 ]; }
 while [ -z "$mine" ]; do
-  if [ "$(turn)" = "$ticket" ] && calm; then
-    i=$(freeFor "$slots")
-    s="$D/slot.$i"
-    if [ -n "$i" ] && mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; fi
+  turn
+  if [ "$next" = "$ticket" ] && calm; then
+    if freeFor "$slots" && s="$D/slot.$free" && mkdir "$s" 2>/dev/null; then echo $$ > "$s/pid"; echo "$(basename "$PWD"): $*" | cut -c1-160 > "$s/what"; mine=$s; fi
   fi
   [ -z "$mine" ] && sleep 1
 done
 rm -f "$ticket"
 echo "[solo] turn after $(( $(date +%s) - start ))s; load:$(uptime | sed 's/.*averages*://')" >&2
+began=$SECONDS
 # The job runs in its own process group, so stopping it stops everything it started.
 set -m
 case "$*" in *electron-vite*|*"tsc "*|*"npm run build"*) nice -n 19 "$@" & ;; *) "$@" & ;; esac
@@ -82,5 +87,5 @@ job=$!
 watch=$!
 wait "$job"; code=$?
 # Anything the job left behind in its group is stopped on the way out (cleanup), so nothing outlives it.
-echo "[solo] exit $code after $(( $(date +%s) - start ))s" >&2
+echo "[solo] exit $code after $(( SECONDS - began ))s" >&2
 exit $code
