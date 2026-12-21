@@ -11,7 +11,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { Check as Ticked } from '@/components/ui/icons'
 import XIcon from '@/components/ui/x-icon'
 import { AnimatePresence, motion } from 'motion/react'
-import { clearOfFoot } from './blur-edge'
+import { BlurLayers, clearOfFoot, useClearOfFootHole } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
 import { FOLDING } from '@/lib/room'
@@ -505,7 +505,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
               {actions}
               {countSaid}
               {search}
-              {main}
+              {!aside && main}
               {tools !== undefined && <FitActions always>{tools}</FitActions>}
             </div>
           ) : <>
@@ -516,8 +516,33 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
         </header>
       )}
       <SmoothScroll wide={wide || dock} fit={fit || dock} dock={dock} beside={beside}>{children}</SmoothScroll>
+      {aside && main && <ListFoot>{main}</ListFoot>}
     </section>
   ) as React.JSX.Element
+}
+
+/** What floats over a page's foot, so its round ↓ stands above it and its last row ends clear of it. */
+const ON_FOOT = '[data-float-switch], [data-list-foot]'
+/**
+ * A list's main button while something is open beside it: whole, its words said, at the foot of the list it adds to (the
+ * owner, 20 Dec: "at this view, we need to move 'new goal' to here … at the bottom"). In the narrow bar over the list it
+ * was a bare + or behind the “…”. The round ↓ (MoreBelow) and a floating switch stand over it, as they do over each other.
+ */
+function ListFoot({ children }: { children: ReactNode }): React.JSX.Element {
+  const button = useRef<HTMLSpanElement>(null)
+  useClearOfFootHole(button)
+  useLayoutEffect(() => {
+    const told = (): void => void window.dispatchEvent(new Event('mf-float-switch'))
+    told()
+    return told
+  }, [])
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pt-1 pb-5">
+      {/* The list goes out under it, as a note's words do under its bar: its rows ran sharp behind the button's words. */}
+      <BlurLayers className="mf-blur-bar" />
+      <span ref={button} data-list-foot className="pointer-events-auto relative z-30 flex rounded-md shadow-(--mf-panel-shadow) animate-in fade-in-0 duration-200">{children}</span>
+    </div>
+  )
 }
 
 /** Marks a line tells you to type ([[, @, /, #), standing alone as a word: drawn as code, so they read as what to press. */
@@ -2567,7 +2592,7 @@ function shownHeight(box: HTMLElement): number {
   const keep = root.matches('[data-new-float], [data-collect-on]') ? parseFloat(getComputedStyle(root).getPropertyValue('--mf-new-room')) || 3.5 * rem : 2.5 * rem
   // Only a page's own scroller keeps that room; a list in a panel or a popover has nothing floating over its foot.
   let bottom = rect.bottom - (box.matches('[data-page-scroll], [data-new-room]') ? keep : 0)
-  for (const float of document.querySelectorAll('[data-float-switch]')) {
+  for (const float of document.querySelectorAll(ON_FOOT)) {
     const over = float.getBoundingClientRect()
     if (over.height && over.top < rect.bottom && over.bottom > rect.top && over.left < rect.right && over.right > rect.left) bottom = Math.min(bottom, over.top - 8)
   }
@@ -2917,7 +2942,7 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
       // Over a switch floating on the box's foot: the ↓ goes just above its top, so the two stand one over the other.
       if (overSwitch) {
         const at = box.getBoundingClientRect()
-        for (const one of document.querySelectorAll<HTMLElement>('[data-float-switch]')) {
+        for (const one of document.querySelectorAll<HTMLElement>(ON_FOOT)) {
           const pill = one.getBoundingClientRect()
           if (pill.height && pill.left < at.right && pill.right > at.left && pill.top < at.bottom && pill.bottom > at.top) lift = Math.max(lift, at.bottom - pill.top + 8)
         }

@@ -38,7 +38,7 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, NewButton, FoldItem, Grows, MenuRows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { AskKey, NewButton, Grows, Island, Kbd, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
 import { pickFiles } from '@/lib/pick-files'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -1048,31 +1048,30 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     window.addEventListener('haligtree:group', onGroup)
     return () => (window.removeEventListener('keydown', onKey, true), window.removeEventListener('haligtree:group', onGroup))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  // Goals, Someday, On ice and Ended, each with its count: floating at the foot on the Goals page, on the line in Tasks.
-  const goalTabs = <TabChips name={inTasks ? 'tasks-goals' : 'goals'} data={inTasks ? 'goals-tab' : undefined} float={!inTasks} tabs={TABS.map((one) => ({ value: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))} value={show} onChange={switchTo} drops={Object.fromEntries(TABS.map((one) => [one.id, one.id]))} />
+  // Goals, Someday, On ice and Ended, each with its count. On the Goals page they are its tabs, floating at the foot. In
+  // Tasks the foot holds Tasks' own tabs, the page's one tab bar, so there they are filter chips over the list, where every
+  // page's are (the owner, 20 Dec, two rows of tabs: "Goals 3, Someday 4, On ice 5, Ended 2" over Tasks' own).
+  const lists = TABS.map((one) => ({ id: one.id, label: one.label, count: unloaded(all) ? undefined : listOf(one.id).length }))
+  const drops = Object.fromEntries(TABS.map((one) => [one.id, one.id]))
   return (
     // The list and the one open beside it come in together, once both are read (lib/reads-in.tsx).
     <ReadsIn className="contents">
       {/* Sent here for one goal: the page waits for it too, so it opens on the goal beside the list, not on the list alone first;
           the goal never waits for the list, which comes in whole beside it once drawn. */}
-      <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" lead={inTasks && !several.bar ? <span data-list-tabs className="flex" style={{ marginLeft: 'calc(var(--list-edge) - var(--list-ink))' }}>{goalTabs}</span> : undefined} search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
-        // Which goals show, at the line's left before the count, on the list's edges as Tasks' tabs (qa/list-edges.mjs): apart from the buttons that make or gather goals.
+      <Page aside={!!open || !!coming} waiting={unloaded(all) || unloaded(own.order) || (!!focus && (coming ?? open?.id) !== focus) || !listShown} apart={sent} title="Goals" search={!unloaded(all) && all.length > 0 && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find a goal" />} count={several.chosen.length || undefined} unit={several.chosen.length ? ['selected', 'selected'] : ['goal', 'goals']}
         // The tabs float at the pane's foot (FloatingSwitch), so they are no lead: as one they left the line's left empty and the
         // count on the right behind a hairline with nothing before it (3 Dec). They are drawn below, taking no room.
-        actions={several.bar ??
-          <span className="flex items-center gap-2">
-            {/* Always here, whichever chip is on: nothing in the bar comes or goes as you switch. */}
-            {!unloaded(all) && all.length > 0 && <Display view={{ ...view, sort }} onChange={setView} facets={[]} sorts={table ? sorts : []} groups={table && show === 'open' ? GOAL_GROUPS : []} count={items.length}
-              density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'compact']} names={{ list: 'Cards', compact: 'Table' }} />}
-            <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>
-            <MenuRows>
-              <FoldItem icon={Plus} label="New goal" onSelect={() => void startGoal(go)} />
-            </MenuRows>
-          </span>
-        }
+        // Always here, whichever list is on: nothing in the bar comes or goes as you switch.
+        actions={several.bar ?? (!unloaded(all) && all.length > 0 && <Display view={{ ...view, sort }} onChange={setView} facets={[]} sorts={table ? sorts : []} groups={table && show === 'open' ? GOAL_GROUPS : []} count={items.length}
+              density={density} onDensity={(next) => setView({ ...view, density: next })} densities={['list', 'compact']} names={{ list: 'Cards', compact: 'Table' }} />)}
+        main={several.bar ? undefined : <NewButton data-new-goal onClick={() => void startGoal(go)}>New goal</NewButton>}
       >
-        {/* In Tasks, Tasks' row floats at the foot, the same on every Tasks tab; Goals' lists are at the line's left (lead). */}
-        {inTasks ? <TasksTabs mode="taskgoals" onOpen={onOpen} /> : !several.bar && <div data-list-tabs className="contents"><FloatingSwitch>{goalTabs}</FloatingSwitch></div>}
+        {inTasks ? <>
+          <TasksTabs mode="taskgoals" onOpen={onOpen} />
+          <div data-kind-chips data-chips="tasks-goals" className="list-over"><div className="list-out"><Chips sideways options={lists} on={(id) => id === show} pick={(id) => switchTo(id as typeof show)} drops={drops} /></div></div>
+        </> : !several.bar && <div data-list-tabs className="contents"><FloatingSwitch>
+          <TabChips name="goals" float tabs={lists.map((one) => ({ ...one, value: one.id }))} value={show} onChange={switchTo} drops={drops} />
+        </FloatingSwitch></div>}
         {!listShown ? null : items.length && table ? (
           <GoalTable needs={needs} rest={rows} today={today} sort={sort} onSort={(next) => setView({ ...view, sort: next })} beacon={settings?.goalBeacon} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
             onRow={(event, id) => several.picking.click(event, id) || (chime('open'), pick(id))} onLog={logOn} menuFor={menuFor} />

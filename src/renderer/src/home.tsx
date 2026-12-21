@@ -1582,7 +1582,8 @@ export function Home(): React.JSX.Element {
   // reader and the Calendar, which it never floats over, keep their foot.
   // Nor over a book's panel on Books: it runs to the window's foot in New's corner with its own main button, and in a
   // window about 820 tall New stood on “Start reading” (the owner, 16 Dec).
-  const newFloat = !!settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar' && !(view.id === 'reading' && view.focus)
+  // Nor on Goals (its own page and Tasks' tab): what is made there is a goal, with the page's own “New goal”.
+  const newFloat = !!settings && settings.newButton !== false && view.id !== 'pdf' && view.id !== 'calendar' && view.id !== 'goals' && view.id !== 'taskgoals' && !(view.id === 'reading' && view.focus)
   useEffect(() => {
     document.documentElement.toggleAttribute('data-new-float', newFloat)
   }, [newFloat])

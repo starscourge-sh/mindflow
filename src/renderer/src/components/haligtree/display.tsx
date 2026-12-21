@@ -246,7 +246,8 @@ export function useSideways(): { ref: (node: HTMLElement | null) => void; style:
     }
     measure()
     reveal()
-    const sized = new ResizeObserver(measure)
+    // Made narrower, the chosen one is brought back into sight: at 560px Tasks' row ended at “Projects”, “Goals” past its edge.
+    const sized = new ResizeObserver(() => (measure(), reveal()))
     sized.observe(row)
     const changed = new MutationObserver((records) => {
       measure()

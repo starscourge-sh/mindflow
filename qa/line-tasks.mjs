@@ -434,6 +434,16 @@ const narrow = await h.evaluate(() => {
 })
 await shot('goals-table-narrow')
 check('beside an open goal, at the narrowest the list gets, no goal\'s name is cut and its days left stand by it', narrow.names > 2 && !narrow.cut.length && narrow.days === narrow.names, JSON.stringify(narrow))
+// What makes a goal stands whole at the foot of that list (the owner, 20 Dec: "move 'new goal' to here … at the bottom"),
+// clear of the round ↓ and of the tabs, and no “New note” floats on a page of goals.
+const foot = await h.evaluate(() => {
+  const box = (one) => (one && one.checkVisibility() ? one.getBoundingClientRect() : null)
+  const button = document.querySelector('[data-list-foot] [data-new-goal]')
+  const at = box(button), list = button?.closest('section').getBoundingClientRect()
+  const over = [...document.querySelectorAll('[data-float-switch], [data-more-below] button')].map(box).filter((one) => one && at && one.left < at.right && one.right > at.left && one.top < at.bottom && one.bottom > at.top)
+  return { says: button?.textContent, inList: !!at && at.left >= list.left && at.right <= list.right && list.bottom - at.bottom < 40, over: over.length, note: !!box(document.querySelector('button[data-new]')) }
+})
+check('beside an open goal, “New goal” stands whole at the list\'s foot, on nothing else, and no “New note” with it', foot.says === 'New goal' && foot.inList && !foot.over && !foot.note, JSON.stringify(foot))
 
 // An everyday user keeping a habit as a repeating task opens it to see how they are doing (the owner, 20 Dec: "a
 // habit's streak barely shows", then "fix and implement"): the run in a row and every day done on the year's grid of

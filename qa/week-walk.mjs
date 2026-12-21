@@ -276,8 +276,14 @@ try {
     await h.locator('[data-chips="tasks-goals"] [data-chip="open"]').first().click(); await wait(900)
     const there = await goalsShown('tasks-goals')
     const bar = await h.evaluate(() => [...document.querySelectorAll('[data-chips="tasks-when"] [role="tab"]')].map((one) => one.innerText.trim()))
-    check('Tasks › Goals: a tab after Projects in Tasks\' own row, lit, with Goals\' own lists on the line',
-      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && (await h.locator('[data-chips="tasks-goals"]').count()) === 1, JSON.stringify({ bar, page: await pageId() }))
+    // One tab bar for the page (the owner, 20 Dec: Goals' own row stood over Tasks'), Goals' lists chips over the list, none cut.
+    const rows = await h.evaluate(() => {
+      const box = document.querySelector('[data-chips="tasks-goals"]')?.getBoundingClientRect()
+      return { bars: [...document.querySelectorAll('[role="tablist"]')].filter((one) => one.checkVisibility()).length,
+        cut: [...document.querySelectorAll('[data-chips="tasks-goals"] [data-chip]')].filter((one) => one.getBoundingClientRect().right > box.right + 1).map((one) => one.textContent) }
+    })
+    check('Tasks › Goals: a tab after Projects in Tasks\' own row, the page\'s one tab bar, with Goals\' own lists as chips over the list',
+      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && rows.bars === 1 && !rows.cut.length, JSON.stringify({ bar, page: await pageId(), rows }))
     check('Tasks › Goals: the same goals as the Goals page, the same count, each with its days left and how it is going',
       !!there.counted && there.counted === page.counted && JSON.stringify(there.titles) === JSON.stringify(page.titles) && there.cards === page.cards && !there.bare.length && there.titles.length + there.cards > 0,
       JSON.stringify({ page, there }))
@@ -290,6 +296,13 @@ try {
     await h.keyboard.press('Escape'); await wait(600)
     await h.locator('[data-chips="tasks-goals"] [data-chip="someday"]').first().click(); await wait(900)
     const made = await h.locator('[data-page] button[data-row]', { hasText: 'Walk the Camino' }).count()
+    // A lit row is its cell of the island, edge to edge with the island's own corners (the owner, 20 Dec: "notice the gap").
+    const lit = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-cell]')].filter((one) => one.checkVisibility()).map((one, at, all) => {
+      const own = getComputedStyle(one), cell = getComputedStyle(one, '::before'), next = all[at + 1]
+      const corners = (st) => [st.borderTopLeftRadius, st.borderBottomRightRadius].map((r) => Math.round(parseFloat(r))).join('/')
+      return { corners: corners(own) === corners(cell), meets: !next || Math.abs(next.getBoundingClientRect().top - one.getBoundingClientRect().bottom) < 1 }
+    }))
+    check('Tasks › Goals › Someday: a lit row fills its place in the box, to its edges and corners', lit.length > 1 && lit.every((one) => one.corners && one.meets), JSON.stringify(lit))
     const stayed = await pageId()
     await cmdk('Go to Goals', 'Go to Goals')
     await h.locator('[data-chips="goals"] [data-chip="someday"]').first().click(); await wait(900)

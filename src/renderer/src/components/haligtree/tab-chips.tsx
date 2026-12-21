@@ -220,8 +220,9 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const fresh = [...document.querySelectorAll<HTMLElement>('[data-new]')].map((one) => one.getBoundingClientRect()).find((one) => one.width && one.left < r.right && one.right > r.left)
       const left = r.left + r.width / 2
       // Over a docked bar at its column's foot, never on it: a question opened from Questions has its "Add a clue…" bar
-      // there, and Open / Answered / Looked up / Words stood on the bar's words (13 Dec gate).
-      const bars = [...pane.querySelectorAll<HTMLElement>('[data-composer]')].map((one) => one.getBoundingClientRect())
+      // there, and Open / Answered / Looked up / Words stood on the bar's words (13 Dec gate). Over its list's own main
+      // button too, beside an open item (ui.tsx ListFoot).
+      const bars = [...pane.querySelectorAll<HTMLElement>('[data-composer], [data-list-foot]')].map((one) => one.getBoundingClientRect())
         .filter((one) => one.height && one.top > window.innerHeight / 2 && one.left < r.right && one.right > r.left)
       const bottom = Math.max(window.innerHeight - r.bottom + 20, ...bars.map((one) => window.innerHeight - one.top + 12))
       // Room at the foot: the pill whole inside its column, and clear of "New" where New stands beside it.
@@ -276,7 +277,10 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   return (
     <span ref={mark} data-float-owner={id} className="contents">
       {at && !at.gone && inline && (slot ? createPortal(top, slot) : top)}
-      {at && !at.gone && !inline && layer && onShow && createPortal(<div ref={pill} data-float-switch={id} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
+      {at && !at.gone && !inline && layer && onShow && createPortal(<div ref={pill} data-float-switch={id}
+        // Come to rest somewhere else (a window made smaller): said again, or the round ↓, placed by where the pill was on its
+        // way, stood half behind it.
+        onTransitionEnd={(event) => event.target === event.currentTarget && keepRoom()} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
     </span>
   )
 }
