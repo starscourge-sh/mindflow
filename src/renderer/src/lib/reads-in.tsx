@@ -99,7 +99,8 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
   const covered = useContext(Covered)
   // Still unseen past a blink, it says it is on its way: the orb with its shimmering words where the page will be, never
   // a blank page (13 Dec sheets: the Feed, Decide, the Map and a PDF stood empty for a second or more). Only the
-  // outermost page still waiting says so, so pages inside pages never stack orbs; a wait of a blink shows nothing.
+  // outermost page still waiting says so, so pages inside pages never stack orbs; a wait of a blink shows nothing. A part
+  // that comes in apart is no page: its orb hung over the page's own words, a note being typed in (22 Dec).
   const [late, setLate] = useState(false)
   useEffect(() => {
     if (seen) return void setLate(false)
@@ -108,7 +109,7 @@ export function useReadsIn(reading = false, apart = false, { label = '', pages =
   }, [seen])
   const provide = (children: ReactNode): ReactNode => (
     <Holding.Provider value={hold}><Seen.Provider value={seen && outer}>
-      {!seen && outer && !covered && late && <span data-page-waiting className="pointer-events-none absolute inset-x-0 top-[30%] z-10 flex justify-center" style={{ visibility: 'visible' }}><Orb label="Opening…" /></span>}
+      {!seen && !apart && outer && !covered && late && <span data-page-waiting className="pointer-events-none absolute inset-x-0 top-[30%] z-10 flex justify-center" style={{ visibility: 'visible' }}><Orb label="Opening…" /></span>}
       {children}
     </Seen.Provider></Holding.Provider>
   )

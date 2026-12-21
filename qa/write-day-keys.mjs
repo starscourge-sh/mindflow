@@ -71,8 +71,16 @@ try {
   const before = await kept()
   await h.keyboard.press('Meta+t')
   await blankUp()
+  // While it is typed in, no loader hangs over its words (the part under the note reading in put one there).
+  const orbed = h.evaluate(() => new Promise((done) => {
+    const until = performance.now() + 1600
+    let over = false
+    const look = () => { over ||= !!document.querySelector('[data-page-waiting]') && !!document.activeElement?.closest('.ProseMirror'); performance.now() < until ? requestAnimationFrame(look) : done(over) }
+    look()
+  }))
   await h.keyboard.type('Sigma line', { delay: 15 }); await wait(900)
   const typed = await writing()
+  check('No “Opening…” over a new note while it is typed in', !(await orbed))
   const made = (await kept()).filter((one) => !before.some((was) => was.id === one.id))
   check('⌘T, set to “New note”, opens a blank note in Writing with the caret in it, and it is kept as typed', typed === 'Sigma line' && made.length === 1, JSON.stringify({ typed, made: made.map((one) => one.label ?? one.id) }))
   await h.keyboard.press('Meta+t')
