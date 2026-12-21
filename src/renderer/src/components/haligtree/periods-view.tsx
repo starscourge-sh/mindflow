@@ -184,7 +184,8 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
   hint?: string
   value: string
   placeholder: string
-  long?: boolean
+  /** Room for several lines. 'short': several can be written, but it stands one line tall, so it asks for a line or two. */
+  long?: boolean | 'short'
   onSave: (text: string) => void
 }): React.JSX.Element {
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -197,7 +198,7 @@ function Field({ label, hint, value, placeholder, long = false, onSave }: {
       <span className={`${WRITE_LABEL} pr-28`}>{label}{hint && <span className="text-muted-foreground"> · {hint}</span>}</span>
       <SpeakHere editor={editor} label={label} />
       <PlainField journal value={value} placeholder={placeholder} label={label} line={!long} onEditor={setEditor} onSave={(text) => text !== value && onSave(text)}
-        className={`${long ? 'min-h-[2lh]' : ''} text-foreground`} />
+        className={`${long === true ? 'min-h-[2lh]' : ''} text-foreground`} />
     </div>
   )
 }
@@ -473,8 +474,10 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
                 second kind of input beside the Day's box and the Month's fields (the owner, 15 Dec). A click anywhere
                 on it puts the caret in, as the Day's does. */}
             <div data-week-write data-write-box onClick={(event) => void (event.target === event.currentTarget && event.currentTarget.querySelector<HTMLElement>('[contenteditable="true"]')?.focus())}
-              className={`group/box list-out mt-8 min-h-28 ${WRITE_BOX} [--mf-padding:0.25rem_1.25rem]`}>
-            <p className={WRITE_LABEL}>This week in notes</p>
+              // A page to write on, and says so: beside the one-line Summary further down it read as the same box twice
+              // (the owner, 20 Dec: "which is which?").
+              className={`group/box list-out mt-8 min-h-48 ${WRITE_BOX} [--mf-padding:0.25rem_1.25rem]`}>
+            <p className={`${WRITE_LABEL} pr-28`}>This week in notes<span> · As long as you like</span></p>
             <SpeakHere editor={weekEditor} label="This week in notes" />
             <HaligtreeEditor
               key={`week-${monday}`}
@@ -511,10 +514,12 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
         <div className="list-out mt-8"><DayGrid label="The week's days" days={Array.from({ length: 7 }, (_, at) => addDays(monday, at))} onOpenDay={onDay} /></div>
         {page && (
           <div key={key} className="mt-6">
-            {/* Hal AI's paragraph of the week, written as the page opens, kept as its summary only when asked (ai-offers.tsx). */}
+            {/* The week in a few short answers, under a name of their own: the long writing is the box at the top. */}
+            <SectionHead chip="In short" title="The week in short" className="mt-10 mb-3" />
+            {/* Hal AI's suggested summary, written as the page opens, kept only when asked (ai-offers.tsx). */}
             <Shown on={show.read} name="read"><WeekParagraph monday={monday} had={fields.summary ?? ''} onKeep={(text) => saveField(key, 'summary', text)} /></Shown>
             <div data-week-fields className={FIELDS}>
-              <Field label="Summary" long value={fields.summary ?? ''} placeholder="How did the week go, in a sentence or two?" onSave={(text) => saveField(key, 'summary', text)} />
+              <Field label="Summary" long="short" hint="A line or two, shown in the digest and beside the week on the Calendar" value={fields.summary ?? ''} placeholder="What you would tell a friend about it" onSave={(text) => saveField(key, 'summary', text)} />
               <Field label="People" value={fields.people ?? ''} placeholder="Who was in it" onSave={(text) => saveField(key, 'people', text)} />
               <Field label="Theme" value={fields.theme ?? ''} placeholder="What it was about, or what you were going for" onSave={(text) => saveField(key, 'theme', text)} />
               <Field label="Projects" value={fields.projects ?? ''} placeholder="What you worked on" onSave={(text) => saveField(key, 'projects', text)} />

@@ -1495,6 +1495,17 @@ try {
     })
     check('Journal › Week: each field and the notes box offer “Speak”, shown as the field is pointed at, its tip saying where the words go; no “Quiet room” on them',
       speakSeen.shown && speakSeen.enabled && /Summary/.test(speakSeen.named ?? '') && !!speakSeen.tip && speakSeen.fields > 0 && speakSeen.speaks === speakSeen.fields && speakSeen.notes && !speakSeen.quiet, JSON.stringify(speakSeen))
+    // The page's two places to write about the whole week are told apart at a glance (the owner, 20 Dec, of the notes box and
+    // the Summary: "which is which?"): the notes box is a page to write on and says so, the Summary one line, under
+    // "The week in short" with the other short answers.
+    const apart = await h.evaluate(() => {
+      const [notes, line] = [document.querySelector('[data-week-write]'), document.querySelector('[data-week-fields] [data-field="Summary"]')]
+      const head = [...document.querySelectorAll('[data-page] h2, [data-page] h3')].find((one) => /The week in short/.test(one.textContent))
+      return { notes: notes?.getBoundingClientRect().height ?? 0, line: line?.getBoundingClientRect().height ?? 0, said: [notes, line].map((one) => one?.querySelector('p, span')?.textContent ?? ''),
+        under: !!head && !!line && !!notes && !!(head.compareDocumentPosition(line) & 4) && !!(notes.compareDocumentPosition(head) & 4) }
+    })
+    check('Journal › Week: the notes box is a page to write on ("As long as you like"), the Summary a line under "The week in short"',
+      apart.notes > apart.line * 1.8 && /As long as you like/.test(apart.said[0]) && /A line or two/.test(apart.said[1]) && apart.under, JSON.stringify(apart))
     // Speaking into the week's notes takes no typing (the owner, 18 Dec: "should i be able to type while speaking. i
     // think not"): a person presses “Speak”, talks, and a stray key or ⌫ changes nothing; the box itself says
     // “Listening…” and the bar stands under it, on its left edge, not over the page's foot. Return ends it, the words
