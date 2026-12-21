@@ -119,7 +119,10 @@ export default defineConfig({
   // there in every worktree too (node_modules is a link to that checkout's), so each build, the owner's dev app
   // included, ships the key everyone without one of their own uses; a build from a worktree had none.
   main: { envDir: resolve(realpathSync(resolve('node_modules')), '..'), plugins: [lazy()], build: { externalizeDeps: { exclude: Object.keys(LAZY) } } },
-  preload: {},
+  // Built again on a change, and the windows loaded again with it (the dev server only: electron-vite takes `watch` out of
+  // a real build). The pages reload by themselves as they change and the preload did not, so an app left open got new
+  // pages over an old preload: every save with a note open threw "reading 'some'" until it was started again (21 Dec).
+  preload: { build: { watch: {} } },
   renderer: {
     // Run from a git worktree whose node_modules is a link to the main checkout's, the fonts and other files a page
     // asks for out of node_modules (Fraunces, KaTeX's) were refused by the dev server, outside its allowed folders,
