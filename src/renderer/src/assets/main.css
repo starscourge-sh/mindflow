@@ -2588,8 +2588,17 @@ input[type='number']::-webkit-outer-spin-button {
 }
 
 /* Rows drawn as one island with hairlines between them (note-list.tsx `Entry.cell`), as an Island's rows are: Goals
-   draws its rows as the Month page's "Keep or drop" does. Drawn under the row, so the row's own light and the open
-   row's fill sit over it; reaching into the 2px between rows so the island is unbroken. */
+   draws its rows as the Month page's "Keep or drop" does. Drawn under the row, so the open, picked and pointed row's
+   fill sits over it; reaching into the 2px between rows so the island is unbroken.
+   The row is its cell: its own box runs down over that 2px and takes the island's corners at the first and last, so any
+   fill on it reaches the island's edges as the hairlines do. A rounded box of its own, laid over the cell, left a band of
+   the island round every lit row (the owner, 20 Dec, Someday: "notice the gap"). */
+[data-cell] { border-radius: 0; }
+[data-cell]:is([data-cell='top'], [data-cell='mid']) { border-bottom: 2px solid transparent; margin-bottom: -2px; }
+[data-cell]:is([data-cell='top'], [data-cell='one']) { border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; }
+[data-cell]:is([data-cell='end'], [data-cell='one']) { border-bottom-left-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
+/* Picked rows one under another already meet: no strip over the gap between them. */
+[data-cell][data-run].mf-picked { box-shadow: none; }
 [data-cell]::before {
   content: '';
   position: absolute;

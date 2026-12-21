@@ -404,7 +404,10 @@ export function NoteList({
   // About half the open row's light, so the one open never looks like a second row pointed at.
   const hover = useFluidHover(box, { items: '[data-row]', axis: twoUp || columns ? 'xy' : 'y' })
   const glide = grid ? {} : { ...hover.handlers, className: 'relative isolate' }
-  const light = grid ? null : <Highlight light={hover.light} className="bg-accent/25" />
+  // Rows drawn as an island's cells light themselves, to the island's own edges and corners (main.css data-cell): the one
+  // gliding box, square-cornered, would stand out past the island's round ones.
+  const celled = (folds ? folds.bundles.flatMap((one) => one.entries) : groups.flatMap(([, list]) => list)).some((one) => one.cell)
+  const light = grid || celled ? null : <Highlight light={hover.light} className="bg-accent/25" />
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const element = box.current
@@ -598,7 +601,7 @@ export function NoteList({
         className={
           grid
             ? tileClass(at, open, picked)
-            : rowClass(at, open, picked, density === 'compact')
+            : `${rowClass(at, open, picked, density === 'compact')} ${entry.cell && !picked && !open && !at ? 'hover:bg-accent/40' : ''}`
         }
       >
         {density === 'compact' ? (
