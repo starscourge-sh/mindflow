@@ -422,6 +422,18 @@ await h.keyboard.press('Enter')
 await wait(1200)
 const opened = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
 check('↓ then ↵ opens the next goal in the table', !!opened && opened === ids[Math.min(from + 1, ids.length - 1)], JSON.stringify({ from, opened, next: ids[from + 1] }))
+// Beside the goal just opened, the list dragged as narrow as it goes: every goal's name is still whole and its days left
+// beside it, the other columns gone (the owner, 21 Dec: names cut to “l…” and “g..”).
+const grip = await h.locator('[aria-label="Drag to resize the list"]:visible').first().boundingBox()
+await h.mouse.move(grip.x + grip.width / 2, grip.y + 300); await h.mouse.down(); await h.mouse.move(grip.x - 500, grip.y + 300, { steps: 8 }); await h.mouse.up(); await wait(500)
+const narrow = await h.evaluate(() => {
+  const box = document.querySelector('[data-goals-table]')
+  const names = [...box.querySelectorAll('[data-goal-name]')]
+  const cut = names.filter((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1).map((one) => one.textContent)
+  return { wide: Math.round(box.getBoundingClientRect().width), names: names.length, cut, days: [...box.querySelectorAll('[data-goal-left]')].filter((one) => one.getBoundingClientRect().width).length }
+})
+await shot('goals-table-narrow')
+check('beside an open goal, at the narrowest the list gets, no goal\'s name is cut and its days left stand by it', narrow.names > 2 && !narrow.cut.length && narrow.days === narrow.names, JSON.stringify(narrow))
 
 // An everyday user keeping a habit as a repeating task opens it to see how they are doing (the owner, 20 Dec: "a
 // habit's streak barely shows", then "fix and implement"): the run in a row and every day done on the year's grid of

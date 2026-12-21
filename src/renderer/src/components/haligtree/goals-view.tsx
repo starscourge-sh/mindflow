@@ -541,16 +541,18 @@ function NeedCard({ item, today, quiet, open, onPick, onLog, menu }: { item: Ite
 /**
  * Goals' Table, Review's table (table-look.tsx) for goals: one hairline row a goal, a column for each fact, so a long
  * list reads down at a glance (the owner, 20 Dec, from its mockup). Its columns, the head over each part in the rows'
- * own boxes; narrower, the day and then the time gone step aside so the name keeps its room.
+ * own boxes.
  */
-// The goal's name keeps the room: its Day steps aside until the table is wide enough for both, since Days left already
-// says how near it is (20 Dec: at 50rem the names read "Finish Dune before f…" beside a full date).
+// The goal's name comes first: as the table narrows its columns go one at a time, the ones that say least first (Day,
+// which Days left already tells; Time gone; Last log), until only the name and the days left stand, the name on two
+// lines where it needs them. Last log, 13rem wide, once stayed at any width, and beside an open goal the names were cut to
+// "l…" and "g.." (the owner, 21 Dec). The widths leave a name about 18rem before the next column joins it.
 const GOAL_COLUMNS = {
   name: 'min-w-0 flex-1',
   day: 'hidden w-28 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground @[56rem]/goals:block',
   left: 'w-16 shrink-0 text-right',
-  gone: 'hidden w-28 shrink-0 items-center gap-2.5 @[38rem]/goals:flex',
-  last: 'w-52 shrink-0'
+  gone: 'hidden w-28 shrink-0 items-center gap-2.5 @[46rem]/goals:flex',
+  last: 'hidden w-52 shrink-0 @[38rem]/goals:flex'
 }
 /**
  * The orders Goals' Table can go by, in Display and by clicking its column heads, each with its other direction. “Your
@@ -661,9 +663,10 @@ function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog,
               {live && dated && <Island compact title="On screen"><BeaconPick item={item} fallback={beacon} /></Island>}
             </PopoverContent>
           </Popover>
-          <span data-goal-name className={`private-text min-w-0 truncate text-body font-medium ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
+          <span data-goal-name className={`private-text min-w-0 text-body font-medium @max-[38rem]/goals:line-clamp-2 @[38rem]/goals:truncate ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
           {live && left !== null && left < 0 && (
-            <span data-goal-past className="shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium tracking-[0.08em] whitespace-nowrap uppercase"
+            // Its days left say so too, in red (−3): in a narrow table the pill gives its room to the name.
+            <span data-goal-past className="shrink-0 rounded-full @max-[38rem]/goals:hidden px-2 py-0.5 text-[0.6875rem] font-medium tracking-[0.08em] whitespace-nowrap uppercase"
               style={{ color: 'var(--tt-color-text-red)', background: 'color-mix(in oklab, var(--tt-color-text-red) 10%, transparent)' }}>{leftSaid(left)}</span>
           )}
         </span>
@@ -676,7 +679,7 @@ function GoalRow({ item, today, open, cursor, picked, run, beacon, onRow, onLog,
             <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{percent(way)}</span>
           </>}
         </span>
-        <span className={`${GOAL_COLUMNS.last} flex items-center justify-between gap-2`}>
+        <span className={`${GOAL_COLUMNS.last} items-center justify-between gap-2`}>
           <span data-goal-last className={`min-w-0 truncate text-xs whitespace-nowrap ${item.lastLog ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'}`}>{lastSaid(item)}</span>
           {/* Its room kept while hidden, so nothing moves as the pointer comes onto the row. */}
           {live && (
