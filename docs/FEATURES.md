@@ -69,9 +69,9 @@ A note is more than a page of text.
 | Offers from your own notes `offers` | Under a note, one quiet line offers what your other notes share with it: a link, a folder, a tag or a person. | Write a few lines that name another note’s title, then stop typing for a moment. |  |  | wired |
 | Writing help `writinghelp` | Hal AI on your Mac fixes the slips in the words you pick, and ↵ takes the fix while Esc keeps yours. | Pick a few sentences in a note and choose “Writing help” on the bar over them, or press ⌃⌘W. | ⌃⌘W | Apple Intelligence (Apple silicon, macOS 26) | wired |
 | A name for a note with none `untitled` | A note that starts with a picture or a long paragraph is offered a name by Hal AI, and ⌘Z takes it back. | Open a note that starts with a picture, or with a whole paragraph, and wait a moment. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |
-| Drawings and graphs, full screen `drawings` | Draw or plot a graph right inside a note, then open it full screen when it needs the room. | In a note, type /drawing or /graph on a new line, then choose “Open in full screen” on its grip. |  |  | wired |
+| Drawings and graphs, full screen `drawings` | Draw or plot a graph right inside a note, then open it full screen when it needs the room. | In a note, type /drawing or /graph on a new line, then press the arrows in its corner for the whole screen. |  |  | wired |
 | Lists become a board `board` | A note of headings with lists under them flips into columns of cards, and back again. | Open a note of headings with lists under them, or of bullets with bullets under them, then press ⌥⌘B. | ⌥⌘B |  | wired |
-| Every version, a slider away `versions` | Drag back through everything a note has been, so nothing you write is ever lost. | Open a note, then “Version history” in its ··· menu. |  |  | wired |
+| Every version, a slider away `versions` | Drag back through what a note has been: a version is kept every ten minutes you write, and before any big cut. | Open a note, then “Version history” in its ··· menu. |  |  | wired |
 | Read it to me `readaloud` | Your Mac reads a note, a Journal day or the words in a picture aloud, lighting each word as it says it. | Open a note, press ⌘K and choose “Read it to me”. | ⌘K |  | wired |
 | Find and replace `find` | Find a word in a long note and change every one of them at once. | In any note, press ⌥⌘F. | ⌥⌘F |  | wired |
 | Other names for a note `aliases` | Give a note its nicknames, and search, ⌘K and @ links find it by any of them. | Open a gem, click “Details” at its top right, open “Also called”, and add a name. |  |  | wired |
@@ -190,7 +190,7 @@ Tasks, timers and goals that check in on you.
 | Focus on one task `focus` | Start a session on a task, and the session bubble floats over your screen until you are done. | Open a task, choose “Start a focus session”, then “Start”. |  |  | wired |
 | Focus rounds `rounds` | Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each in the session bubble; 4x25/10 makes each break ten minutes. | Type 4x25 essay and press ⌘↵. | ⌘. |  | wired |
 | Where you pick up `pickup` | As a focus session ends, say where you will pick up, and the task shows it when you next open it. | Finish a focus session, and answer “Where do you pick up next time?” |  |  | wired |
-| The five-second rule `countin` | A session can count 5, 4, 3, 2, 1 with a tick each before its clock starts. | In Settings, turn on “Count in a session”. |  |  | wired |
+| The five-second rule `countin` | A session counts 5, 4, 3, 2, 1 with a tick each before its clock starts. “Count in a session” in Settings turns it off. | Start a session on a task, and be at it by the time the count is done. |  |  | wired |
 
 ### Days and seasons (10)
 

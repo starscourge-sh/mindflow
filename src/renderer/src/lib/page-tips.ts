@@ -27,7 +27,7 @@ export const HINTS: Record<string, string> = {
   upcoming: '**Every task after today, day by day.** T, M or W moves one to today, tomorrow or next week.',
   map: '**Every note you linked, as dots joined by lines.** Type @ in a note to link it.',
   feed: '**Your own notes, coming back as a feed.** A new mix each day from what you kept.',
-  calendar: '**Double-click a day to add a task to it.** Or drag one from “Unscheduled”, at the left edge.',
+  calendar: '**Double-click a day for a new event.** Or drag down its empty hours, for one as long as you draw it.',
   sources: '**The people and books your notes cite.** Type @ and a name in a note to add one.',
   discarded: '**What you moved to the Bin.** “Restore” puts a note back; “Hold to empty” deletes them for good.',
   archived: '**Notes kept out of sight, never deleted.** Right-click any note and choose “Archive” to send it here.',

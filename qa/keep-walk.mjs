@@ -212,6 +212,24 @@ try {
         if (moved !== 0 && process.env.QA_SHOTS) for (const [n, one] of [['a', first], ['b', second]]) writeFileSync(`${process.env.QA_SHOTS}/powers-rest-${n}.png`, one)
         check('"What Haligtree can do", left to sit, rests: nothing types or moves 12 seconds on', moved >= 0 && moved <= 40, `${moved} pixels changed as a person would see`)
       }
+      // Under the cards, the small tricks nobody would guess (the owner, 22 Dec: "i just dont want functionality and tricks
+      // undocumented"): a few, then all of them for a press; and the page's search finds one by the move it takes.
+      {
+        // On the part with the most of them, as some hold no more than the first few.
+        await h.locator('[data-page="powers"] [data-sections] button[data-section="Writing"]').first().click(); await wait(900)
+        const small = h.locator('[data-page="powers"] [data-tricks]')
+        await h.locator('[data-page="powers"] [data-tricks-all]').scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => {}); await wait(400)
+        const few = await h.locator('[data-page="powers"] [data-trick]').count(), of = Number(await small.getAttribute('data-tricks').catch(() => 0))
+        await h.locator('[data-page="powers"] [data-tricks-all]').click({ timeout: 4000 }).catch(() => {}); await wait(700)
+        const whole = await h.locator('[data-page="powers"] [data-trick]').count()
+        const find = h.locator('[data-page="powers"] input').first()
+        await find.fill('middle-click'); await wait(600)
+        const found = await h.locator('[data-page="powers"] [data-trick]').allInnerTexts()
+        await find.fill(''); await wait(600)
+        check('under each part of "What Haligtree can do" its small tricks: a few, all of them on “Show all”, and the search finds one by its move',
+          few === 8 && of > 8 && whole === of && found.length > 0 && found.every((one) => /middle-click/i.test(one)), JSON.stringify({ few, of, whole, found }))
+        await h.locator(`[data-page="powers"] [data-sections] button[data-section="${group}"]`).first().click(); await wait(600)
+      }
       const card = h.locator(`[data-power="${power}"]`).first()
       await card.scrollIntoViewIfNeeded().catch(() => {})
       await card.locator('button[aria-label="Try it"]').first().click()

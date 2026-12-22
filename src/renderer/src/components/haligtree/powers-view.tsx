@@ -9,6 +9,7 @@ import { CalendarRange, Check, X } from 'lucide-react'
 import ArrowNarrowRightIcon from '@/components/ui/arrow-narrow-right-icon'
 import { chime } from '@/lib/sound'
 import { FOCUS_POWERS, GROUPS, POWERS, SEEN_KEY, useUsed, type Power } from '@/lib/powers'
+import { TRICKS, type Trick } from '@/lib/tricks'
 import { haligtree, useFocusTools, useLive } from '@/lib/haligtree'
 import { lacks, meets, useCaps, WHICH, type Caps } from '@/lib/needs'
 import { SANDBOX, enterSandbox } from '@/lib/sandbox'
@@ -16,7 +17,7 @@ import { useOnboarding } from '@/lib/onboarding'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import { DEMOS, DemoLive } from './power-demos'
 import { PlaceIcon, SECTIONS, type Place } from './places'
-import { BackToTop, MoreBelow, drawnBoxes, jumpTo, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
+import { BackToTop, Grows, Island, MoreBelow, drawnBoxes, jumpTo, Pressed, SectionHead, Tip, toast, useScrollEnds, useSmooth } from './ui'
 import { ProgressBar } from './progress-bar'
 import { WhatsNewReleases } from './whats-new'
 import { LearnOffer } from './study'
@@ -115,6 +116,8 @@ export function PowersView({ onView, focus }: { onView: (id: string, focus?: str
   const shown = searching
     ? powers.filter((power) => [power.name, power.line, power.tryIt ?? '', power.group].some((said) => said.toLowerCase().includes(words)))
     : powers.filter((power) => power.group === tab)
+  // The small ones under them (lib/tricks.ts): the same tab's, or every one that holds the words searched.
+  const tricks = TRICKS.filter((one) => (ai || one.needs !== 'ai') && (searching ? `${one.what} ${one.how} ${one.group}`.toLowerCase().includes(words) : one.group === tab))
   // What this Mac lacks is still listed, marked, but not counted as there to try.
   const here = shown.filter((power) => meets(caps, power.needs))
   const tried = used ? here.filter((power) => used.has(power.id)).length : 0
@@ -140,7 +143,7 @@ export function PowersView({ onView, focus }: { onView: (id: string, focus?: str
                   naming what the tab holds, things it can do or the pages it has (the owner, 16 Dec, liked the chip). */}
               {!searching && <SectionHead chip={tab === EVERY_PAGE ? 'Places' : 'Powers'} n={TABS.findIndex((one) => one.title === tab) + 1} title={tab} size="lg" />}
               {searching ? (
-                <p className="text-body text-muted-foreground">{shown.length ? `${plural(shown.length, 'card holds', 'cards hold')} “${query.trim()}”.` : `Nothing here matches “${query.trim()}”. Try fewer letters, or what it does.`}</p>
+                <p className="text-body text-muted-foreground">{shown.length || tricks.length ? `${[shown.length && plural(shown.length, 'card'), tricks.length && plural(tricks.length, 'small trick')].filter(Boolean).join(' and ')} ${shown.length + tricks.length === 1 ? 'holds' : 'hold'} “${query.trim()}”.` : `Nothing here matches “${query.trim()}”. Try fewer letters, or what it does.`}</p>
               ) : (
                 <p className="mt-2 text-body text-muted-foreground">{group ? group.line : tab === WHATS_NEW ? `What changed in ${APP_NAME} lately, newest first, with a way to try each.` : `Most of ${APP_NAME} stays out of sight until you need it. These are its pages: G and a letter goes to each one from anywhere in the window.`}</p>
               )}
@@ -176,20 +179,50 @@ export function PowersView({ onView, focus }: { onView: (id: string, focus?: str
                 </p>
               )}
             </header>
-            {tab === WHATS_NEW && !searching ? <WhatsNewReleases focus={focus} onView={onView} /> : tab === EVERY_PAGE && !searching ? <Pages onView={onView} /> : (
-              // Two across where there is room, as Tips lays its tips out; one in a narrow window.
+            {tab === WHATS_NEW && !searching ? <WhatsNewReleases focus={focus} onView={onView} /> : tab === EVERY_PAGE && !searching ? <Pages onView={onView} /> : (<>
+              {/* Two across where there is room, as Tips lays its tips out; one in a narrow window. */}
               <div className="mt-6 grid grid-cols-1 gap-3 @[40rem]/powers:grid-cols-2">
                 {shown.map((power, at) => (
                   <Card key={power.id} power={power} used={!!used?.has(power.id)} caps={caps} onView={onView} first={at < FIRST} />
                 ))}
               </div>
-            )}
+              {tricks.length > 0 && <Tricks key={searching ? 'found' : tab} tricks={tricks} whole={searching} />}
+            </>)}
           </div>
         </div>
         <MoreBelow target={scroller} />
       <BackToTop target={scroller} />
       </div>
     </section>
+  )
+}
+
+/** How many of a tab's small tricks show before “Show all”. */
+const SOME = 8
+/**
+ * The small tricks of a tab, under its cards: what each gives you, then the keys, the words or the move (lib/tricks.ts).
+ * The first few, and the rest a press away; found by the page's search, all of them.
+ */
+function Tricks({ tricks, whole }: { tricks: Trick[]; whole: boolean }): React.JSX.Element {
+  const [all, setAll] = useState(false)
+  const rows = whole || all ? tricks : tricks.slice(0, SOME)
+  return (
+    <Island className="mt-8" group="Small tricks" title={<span data-tricks-title>Small tricks <span className="font-normal text-muted-foreground tabular-nums">{num(tricks.length)}</span></span>}>
+      <Grows inner="divide-y" data-tricks={tricks.length}>
+        {rows.map((one) => (
+          <div key={one.what} data-trick className="grid gap-x-6 gap-y-0.5 px-4 py-2.5 @[40rem]/powers:grid-cols-[14rem_1fr]">
+            <p className="text-control leading-snug font-medium text-foreground">{one.what}</p>
+            <p className="text-control leading-snug text-(--mf-muted-strong)">{one.how}</p>
+          </div>
+        ))}
+        {!whole && tricks.length > SOME && (
+          <button type="button" data-tricks-all aria-expanded={all} onClick={() => (chime(all ? 'off' : 'tap'), setAll(!all))}
+            className="block w-full cursor-pointer px-4 py-2.5 text-left text-control font-medium text-foreground transition-colors hover:bg-accent/60">
+            {all ? 'Show fewer' : `Show all ${num(tricks.length)}`}
+          </button>
+        )}
+      </Grows>
+    </Island>
   )
 }
 
