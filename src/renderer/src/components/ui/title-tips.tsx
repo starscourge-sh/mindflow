@@ -35,13 +35,14 @@ function unseen(target: Element, change: () => void): void {
  * Every `title` in the app shown as the app's own tip, never the system's grey
  * box: a title is taken off its element as the pointer arrives (so the system
  * never draws it), kept as `data-title-tip`, and shown here after the tips'
- * own wait, above the element (below where there is no room), unless it only
+ * own wait, above the element (below where there is no room; beside a row of the
+ * sidebar, whose neighbours stand right over and under it), unless it only
  * repeats words already showing in full. It goes as the
  * pointer leaves, on a press or a key, and when the element scrolls. One place,
  * so a title written anywhere later looks like the rest.
  */
 export function TitleTips(): React.JSX.Element | null {
-  const [tip, setTip] = React.useState<{ text: string; x: number; y: number; below: boolean } | null>(null)
+  const [tip, setTip] = React.useState<{ text: string; x: number; y: number; side: 'top' | 'bottom' | 'right' } | null>(null)
   React.useEffect(() => {
     let timer = 0
     let on: Element | null = null
@@ -69,8 +70,10 @@ export function TitleTips(): React.JSX.Element | null {
       timer = window.setTimeout(() => {
         if (on !== target || !target.isConnected) return
         const r = target.getBoundingClientRect()
-        const below = r.top < 48
-        setTip({ text, x: Math.min(Math.max(r.left + r.width / 2, 12), innerWidth - 12), y: below ? r.bottom + 6 : r.top - 6, below })
+        // Over a sidebar row it hid the row above, the very place read next ("Films and books" stood on “Writing”, 19 Dec).
+        const side = target.closest('[data-side-scroll]') ? 'right' : r.top < 48 ? 'bottom' : 'top'
+        const middle = Math.min(Math.max(r.left + r.width / 2, 12), innerWidth - 12)
+        setTip({ text, side, ...(side === 'right' ? { x: r.right + 6, y: r.top + r.height / 2 } : { x: middle, y: side === 'bottom' ? r.bottom + 6 : r.top - 6 }) })
         stopScroll = onScrollAway(() => target, hide)
       }, 600)
     }
@@ -113,8 +116,8 @@ export function TitleTips(): React.JSX.Element | null {
     // Placed by the outer box; the inner one comes in by `mf-pop` (main.css), as a popover and a tooltip do: grown from
     // the side the thing pointed at is on by a short fade and grow.
     // As wide as its words (never narrowed by the window's edge it is centred near), up to the inner box's own limit.
-    <div ref={box} className="pointer-events-none fixed z-[100] w-max" style={{ left: tip.x, top: tip.y, transform: `translate(-50%, ${tip.below ? '0' : '-100%'})` }}>
-      <div role="tooltip" data-title-tips data-state="open" data-side={tip.below ? 'bottom' : 'top'}
+    <div ref={box} className="pointer-events-none fixed z-[100] w-max" style={{ left: tip.x, top: tip.y, transform: { top: 'translate(-50%, -100%)', bottom: 'translate(-50%, 0)', right: 'translate(0, -50%)' }[tip.side] }}>
+      <div role="tooltip" data-title-tips data-state="open" data-side={tip.side}
         className={cn(FLOAT, 'mf-pop w-fit max-w-[min(20rem,calc(100vw-1rem))] rounded-tip px-2.5 py-1.5 text-xs [overflow-wrap:anywhere]')}>
         <TipText text={tip.text} />
       </div>

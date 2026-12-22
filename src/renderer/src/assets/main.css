@@ -3508,8 +3508,9 @@ html:is([data-dragging], [data-split-drag]) :is([data-line-tools], [data-add-bel
 .mf-carried-place > * { opacity: 0; }
 .mf-carried-place::before { content: ''; position: absolute; inset: 0 0.25rem; border-radius: 0.5rem; background: color-mix(in srgb, var(--tt-brand-color-400) 6%, transparent); }
 /* A list's hover light is out while anything is carried: left on, it stayed where a row was before the rows slid aside, and a picture
-   or a tag carried over the sidebar lit every row under it, those that take neither too. */
-html:is([data-dragging], [data-split-drag]) [data-glide] { display: none; }
+   or a tag carried over the sidebar lit every row under it, those that take neither too. The sidebar's own mark goes with
+   it, its rows sliding aside under it; a page's stays: Home's “All” lost its dark pill, and its light word read as gone. */
+html:is([data-dragging], [data-split-drag]) :is([data-glide='light'], aside [data-glide]) { display: none; }
 /* The pointer while a thing is carried, wherever it goes: on the one element under the pointer (lib/carry-cursor.ts),
    and <html> for the window's bare edge. Never as "html[data-dragging] *": a rule under every element restyled the
    whole window at each start and end of a drag (seconds on a long page). Nor on the body: the page inherits the body's

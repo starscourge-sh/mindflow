@@ -500,7 +500,7 @@ const LIGHT = 'pointer-events-none absolute top-0 left-0 -z-10 origin-top-left r
  * reads its own place, so it alone is drawn again when that moves.
  */
 export function Highlight(props: { light: Light; className?: string } | { chosen: Mark; travel?: Transition; className?: string }): React.JSX.Element {
-  if ('light' in props) return <div ref={props.light.mount} aria-hidden data-glide="" className={cn(LIGHT, 'opacity-0', props.className)} />
+  if ('light' in props) return <div ref={props.light.mount} aria-hidden data-glide="light" className={cn(LIGHT, 'opacity-0', props.className)} />
   return <ChosenAt {...props} />
 }
 

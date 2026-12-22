@@ -146,12 +146,14 @@ export async function binDrop(h, check, from) {
   const box = await row.boundingBox()
   const bin = await h.locator('[data-bin-drop]').first().boundingBox()
   if (!box || !bin) return check('First-timer: a page in the sidebar and the Bin at its foot are both in sight', false, JSON.stringify({ row: !!box, bin: !!bin }))
-  // Where the row stands among its neighbours, to find it there again after Undo.
+  // Where the row stands in its list, to find it there again after Undo: by the list's own top, not the window's. The rest
+  // just over the ring is, in a taller window, a rest at the list's foot, where a carry scrolls the list on (300 ms, then
+  // 700 px a second), so the row was 34px up the window and in its very place in the list (gestures, 21 Dec).
   const place = () => h.evaluate((sel) => {
     const rows = [...document.querySelectorAll('[data-side-tab-tree] [data-drag-open]')]
     const at = rows.indexOf(document.querySelector(sel))
     const one = rows[at]
-    return at < 0 ? null : { at, before: rows[at - 1]?.dataset.dragOpen ?? null, top: Math.round(one.getBoundingClientRect().top), seen: getComputedStyle(one).visibility !== 'hidden' && one.getBoundingClientRect().height > 0 }
+    return at < 0 ? null : { at, before: rows[at - 1]?.dataset.dragOpen ?? null, top: Math.round(one.getBoundingClientRect().top + (one.closest('[data-side-scroll]')?.scrollTop ?? 0)), seen: getComputedStyle(one).visibility !== 'hidden' && one.getBoundingClientRect().height > 0 }
   }, from)
   const was = await place()
   // The Bin as drawn now: the centred Bin and its orbit, the foot's own icons under it, the card in the hand and the ball.
@@ -520,6 +522,21 @@ export async function carryWalk(h, go, check) {
         hot.length === 1 && hot[0] === `folder “${into}” with its rows` && say === `Move into “${into}”` && landed > 0,
         `lit: ${hot.join(', ') || 'nothing'}; said “${say}”; landed inside: ${landed > 0}`)
     }
+  }
+  // On Home, a page picked up from the sidebar and put back: what is chosen on the page stays drawn as chosen. Only the
+  // pointer's own light is out while carrying; taken with it, Home's “All” was a light word on the page's light ground (22 Dec).
+  await go('home'); await h.waitForTimeout(600)
+  const anyPage = await h.locator('aside [data-side-tab-tree] [data-drag-open]:visible').first().boundingBox().catch(() => null)
+  if (anyPage) {
+    await h.mouse.move(anyPage.x + 40, anyPage.y + anyPage.height / 2); await h.mouse.down()
+    await h.mouse.move(anyPage.x + 60, anyPage.y + anyPage.height / 2 + 20, { steps: 6 }); await h.waitForTimeout(250)
+    const pill = await h.evaluate(() => {
+      const row = [...document.querySelectorAll('[data-page="home"] [role="tablist"]')].find((one) => one.checkVisibility() && one.querySelector(':scope > [data-glide=""]'))
+      const on = row?.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect(), mark = row?.querySelector(':scope > [data-glide=""]')?.getBoundingClientRect()
+      return { carrying: document.documentElement.hasAttribute('data-split-drag') || document.documentElement.hasAttribute('data-dragging'), on: on && [Math.round(on.left), Math.round(on.width)], mark: mark && [Math.round(mark.left), Math.round(mark.width)] }
+    })
+    check('Everyday user: with a page in the hand, what is chosen on Home (“All”) keeps its pill under its word', pill.carrying && !!pill.on && !!pill.mark && Math.abs(pill.on[0] - pill.mark[0]) <= 2 && Math.abs(pill.on[1] - pill.mark[1]) <= 2, JSON.stringify(pill))
+    await h.keyboard.press('Escape'); await h.mouse.up(); await h.waitForTimeout(700)
   }
   // A row of Writing's own list, carried down it and put back with Esc; then the page's tab carried down onto the page.
   await go('articles'); await h.waitForTimeout(600)

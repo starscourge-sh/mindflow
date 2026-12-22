@@ -110,6 +110,25 @@ try {
   check('the sidebar has no Folders section: Writing holds the folders', (await h.locator('[data-side-section-handle="folders"]').count()) === 0)
   check('no "Not in a folder" or "All folders…" row in the sidebar', await h.evaluate(() => ![...document.querySelectorAll('aside [data-side-row]')].some((one) => /Not in a folder|All folders/.test(one.textContent ?? ''))))
   check('every sidebar name is one line, cut with an ellipsis', await h.evaluate(() => [...document.querySelectorAll('aside nav [data-side-row]')].every((one) => one.getBoundingClientRect().height <= 40)))
+  // A name cut short is said whole on a hover, beside its row: over it, the tip hid the row above ("Films and books" stood
+  // on “Writing”, 19 Dec).
+  const cutName = await h.evaluate(() => {
+    for (const row of document.querySelectorAll('[data-side-scroll] button[data-side-row]')) {
+      const at = row.getBoundingClientRect(), [x, y] = [at.left + 60, at.top + at.height / 2]
+      if (row.contains(document.elementFromPoint(x, y)) && [...row.querySelectorAll('.truncate')].some((name) => name.scrollWidth > name.clientWidth + 1)) return { x, y }
+    }
+    return null
+  })
+  if (cutName) {
+    await h.mouse.move(cutName.x, cutName.y); await wait(900)
+    const tip = await h.evaluate(() => {
+      const box = document.querySelector('[data-title-tips]')
+      const at = box?.getBoundingClientRect()
+      return at && { said: box.innerText, over: [...document.querySelectorAll('[data-side-scroll] [data-side-row]')].filter((one) => { const r = one.getBoundingClientRect(); return r.height && at.left < r.right - 1 && at.right > r.left + 1 && at.top < r.bottom - 1 && at.bottom > r.top + 1 }).map((one) => one.innerText.trim()) }
+    })
+    check('a sidebar name cut short is said whole on a hover, beside its row and over no other', !!tip?.said && tip.over.length === 0, JSON.stringify(tip))
+    await h.mouse.move(700, 400); await wait(300)
+  }
 
   // The owner, 7 Dec: "why the heck cant i right click on the side bar". A right-click on the sidebar's empty space,
   // under its last row, gives the sidebar's own menu in this look too (not only the writing-focused one).
@@ -202,7 +221,8 @@ try {
       await h.mouse.move(page.x, page.y); await h.mouse.down()
       for (let i = 1; i <= 14; i++) { await h.mouse.move(page.x + ((to.x + 60 - page.x) * i) / 14, page.y + ((to.y + to.height / 2 - page.y) * i) / 14); await wait(40) }
       await wait(350)
-      const lit = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].map((el) => ({ fill: getComputedStyle(el).backgroundColor, line: getComputedStyle(el).boxShadow })))
+      // The line is on the folder's own row, never round it and all its notes (19 Dec), so it is read there.
+      const lit = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].flatMap((el) => [el, ...el.querySelectorAll('.mf-drop-place[data-keep-drop]')]).map((el) => ({ fill: getComputedStyle(el).backgroundColor, line: getComputedStyle(el).boxShadow })))
       check('a page carried onto a folder in Writing\'s list: the folder lights by a thin line and no fill', lit.length > 0 && lit.every((one) => /rgba\(.*,\s*0\)|transparent/.test(one.fill)) && lit.some((one) => /inset/.test(one.line)), JSON.stringify(lit))
       // Back over where it was taken and let go there: put back, whatever Escape did, so Thesis is as it was for the rest.
       await h.keyboard.press('Escape'); await h.mouse.move(page.x, page.y, { steps: 10 }); await h.mouse.up(); await wait(700)
@@ -313,7 +333,6 @@ try {
   await h.keyboard.press('Meta+z')
   await wait(700)
   check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'captures'))[page]), JSON.stringify((await c.v('folders:of', 'captures'))[page] ?? null))
-  // Again, from its own row (in Pages, not necessarily first).
   // The same from inside the note: written in, ⇧⌘M moves the note itself (its own menu names the key for it, and with the
   // caret in its words it did nothing, 22 Dec). Undo puts it back.
   {
@@ -329,6 +348,7 @@ try {
     check('…and Undo puts it back at Writing\'s top', await until(async () => !(await c.v('folders:of', 'captures'))[page]))
     await c.go('articles'); await wait(700)
   }
+  // Again, from its own row (in Pages, not necessarily first).
   await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`), /^Move to…/)
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')
