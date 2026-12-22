@@ -194,6 +194,12 @@ html[data-motion='off'] :is(.mf-margin-note, .mf-margin-text, .tiptap.ProseMirro
     padding-left: calc(0.5rem + 8rem + 5rem);
     border-left-width: 0;
   }
+  /* What stands under the words (its source, what links here, its thoughts) keeps their edge too, as on every other page
+     (main.css .page-narrow[data-chrome]): it stayed at the page's edge, 13rem left of the words. Half a rem less, the
+     inset its rows have of their own. */
+  [data-look-margin] .page-narrow[data-chrome] {
+    --mf-foot-left: calc(13rem - var(--mf-lines-extra, 0px));
+  }
   /* A margin note: its words in the column, level with the top of its block. */
   /* Set to the column's rule, its lines ending 0.5rem short of it as a pencilled note leans to the line it is about:
      set from the column's left edge, a short credit stood 120px and more out from the words with the rule between, and
