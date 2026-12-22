@@ -1042,6 +1042,9 @@ try {
     await h.keyboard.press('Enter'); await wait(1500)
     const answer = h.locator('[data-question-answer-box]').first()
     const shown = (await answer.innerText().catch(() => '')).replace(/\s+/g, ' ')
+    // Counted at once, on its page and in the list beside it: a clue just written stood under "no clues yet" (22 Dec).
+    const counts = await h.evaluate((one) => ({ page: document.querySelector(`[data-page="questions"] [data-open="${one}"] [data-question-meta]`)?.textContent ?? '', row: document.querySelector(`[data-page="questions"] [data-id="${one}"]`)?.innerText.replace(/\s+/g, ' ') ?? '' }), id)
+    check('the clue is counted, on the question and in the list', /\b1 clue\b/.test(counts.page) && /\b1 clue\b/.test(counts.row), JSON.stringify(counts))
     check('the question\'s page shows the answer, named “Answer”', /^Answer\b/.test(shown) && /things fall, and us come running/.test(shown), shown || await said())
     const order = await h.evaluate(() => {
       const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null

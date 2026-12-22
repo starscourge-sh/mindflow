@@ -6,7 +6,7 @@ import type { SavedWords } from './kept-words'
 import { dayjs } from './dates'
 import { linkOf, resolveWaiting } from './renames'
 import { fileLink } from './pdf-highlights'
-import { mentionsIn } from './links-in'
+import { clueCount } from './links-in'
 import { QUESTION_NOTE } from './kept-things'
 
 /**
@@ -222,11 +222,11 @@ export function registerPeriods(): void {
       .map((row) => ({ month: row.period.slice(6), ...parse<Record<string, string>>(row.fields, {}) })))
 
   // --- questions kept in view
-  // A question is a note (kept-things.ts); its clues are the notes its words link to.
+  // A question is a note (kept-things.ts); its clues are the lines and links under it.
   handle('questions:pinned', () =>
-    (db.prepare(`select id, ${LABEL} as title, question_pinned_at as pinnedAt, body from captures
-      where ${QUESTION_NOTE} and question_pinned_at is not null and closed_at is null and archived_at is null order by question_pinned_at`).all() as { id: string; title: string; pinnedAt: string; body: string | null }[])
-      .map(({ body, ...one }) => ({ ...one, clues: mentionsIn(body).size })))
+    (db.prepare(`select id, ${LABEL} as title, question_pinned_at as pinnedAt, body, named from captures
+      where ${QUESTION_NOTE} and question_pinned_at is not null and closed_at is null and archived_at is null order by question_pinned_at`).all() as { id: string; title: string; pinnedAt: string; body: string | null; named: number }[])
+      .map(({ body, named, ...one }) => ({ ...one, clues: clueCount(body, !!named) })))
   // False when twelve are in view already.
   handle('question:pin', (id: string, on: boolean) => {
     if (on) {

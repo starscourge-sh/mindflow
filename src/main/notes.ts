@@ -23,7 +23,7 @@ import { askIt, unaskIt } from './questions-apart'
 import { keepLinkFacts } from './link-facts'
 import { NOTE_KEY } from './name'
 import { fileLink } from './pdf-highlights'
-import { linkedAmong, mentionsIn } from './links-in'
+import { clueCount, linkedAmong, mentionsIn } from './links-in'
 import { closeSmall, isSmall, liftSmall, putDownSmall, showSmall } from './small-window'
 import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
@@ -97,7 +97,7 @@ type Box = { x: number; y: number; width: number; height: number }
 type Carry = { from: number; to: number; top: number | null }
 
 // A note's links are read in links-in.ts (the reading thread reads them too); named here for the files that always found them here.
-export { linkedAmong, mentionsIn }
+export { clueCount, linkedAmong, mentionsIn }
 // The version triggers, made below each start and again after the one-time move of pages into notes (one-note.ts).
 export { versionTriggers }
 

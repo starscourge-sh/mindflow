@@ -53,7 +53,7 @@ import { firstSentences, pageFor, pauseLine, useWiki } from '@/lib/wiki'
 import type { Answer } from '../../../../main/define'
 import BulbSvg from '@/components/ui/bulb-svg'
 import { clipMiddle, quoted } from '../../../../main/clip'
-import { mentionsIn } from '../../../../main/links-in'
+import { cluesIn } from '../../../../main/links-in'
 import { plain } from '../../../../main/card-words'
 import { ArchiveRestore, Download, Eye, EyeOff, Orbit, Bookmark as Pin, Bookmark as PinOff, ArchiveRestore as RotateCcw } from '@/components/ui/icons'
 
@@ -468,9 +468,11 @@ export const questionMenu = (item: KeptNote, shown: boolean): (MenuItem | { labe
   ...copyLines([{ id: item.id, list: 'question' }])
 ]
 
-/** The notes a question's words link to, in the order they are written, each once: its clues (kept things, 19 Dec). */
-const linkedIn = (body: unknown): string[] =>
-  [...mentionsIn(typeof body === 'string' ? body : JSON.stringify(body ?? null)).keys()].map((link) => link.split(':').at(-1)!).filter((id, at, all) => all.indexOf(id) === at)
+/** A question's clues in its words as they stand: the notes they link to, in the order written, and its own lines. */
+const cluesOf = (body: unknown, item: KeptFull): ReturnType<typeof cluesIn> => {
+  const { notes, lines } = cluesIn(typeof body === 'string' ? body : JSON.stringify(body ?? null), !!item.named)
+  return { notes: notes.filter((id) => id !== item.id), lines }
+}
 
 /** A question's own words as it asks them: its name when you gave it one, else its first line, as every note's. */
 const askedBy = (item: KeptFull): string => (item.named ? item.title : plain(item.body).trim().split('\n')[0]?.trim()) || item.title || 'Untitled'
@@ -500,24 +502,25 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   // Read on every change to the words, not only on typing ('update'): words written elsewhere (a clue added, an answer
   // kept as a note, the other window) are patched into the editor without an 'update' (same-words.ts `showIn`), and
   // read on 'update' alone, the note they linked never showed under "Clues" (keep-walk, 20 Dec).
-  const [linked, setLinked] = useState<string[]>(() => linkedIn(item.body))
+  const [held, setHeld] = useState(() => cluesOf(item.body, item))
   useEffect(() => {
-    setLinked(linkedIn(restored ? restored.body : item.body))
+    setHeld(cluesOf(restored ? restored.body : item.body, item))
     if (!editor || editor.isDestroyed) return
-    const read = (): void => setLinked((was) => {
-      const now = linkedIn(editor.getJSON()).filter((id) => id !== item.id)
-      return now.join() === was.join() ? was : now
+    const read = (): void => setHeld((was) => {
+      const now = cluesOf(editor.getJSON(), item)
+      return now.lines === was.lines && now.notes.join() === was.notes.join() ? was : now
     })
     const changedWords = ({ transaction }: { transaction: { docChanged: boolean } }): void => void (transaction.docChanged && read())
     read()
     editor.on('transaction', changedWords)
     return () => void editor.off('transaction', changedWords)
-  }, [editor, item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editor, item.id, named]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { notes: linked } = held
   const settled = item.closedAt ? `${item.closedHow === 'let go' ? 'Stopped asking' : 'Answered'} ${whenLower(item.closedAt)}` : null
   const { gotIt, letGo, holdAgain } = questionEndings({ ...item, title: asked })
   // Clues kept before a question's clues were its words still show, under the notes it links to.
   const earlier = item.glosses
-  const clueCount = linked.length + earlier.length
+  const clueCount = linked.length + held.lines + earlier.length
   // The composer under the page takes it.
   const addClue = (): void => openGloss(item.id)
   const lastClue = earlier.at(-1)?.createdAt
@@ -697,7 +700,8 @@ function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onO
   return (
     <section data-chrome data-question-clues className="note-column mt-6 shrink-0 border-t pt-4! text-body">
       <h3 className="mb-2 flex items-baseline gap-1.5 text-meta text-muted-foreground">
-        <Term>Clues</Term> <Rolling text={linked.length + clues.length} className="tabular-nums" />
+        {/* The lines written under the question are clues too, and stand in its words above: here are the notes. */}
+        <Term>Clues</Term>{!clues.length && <span>from your notes</span>} <Rolling text={linked.length + clues.length} className="tabular-nums" />
       </h3>
       <LinkedClues of={item.id} ids={linked} onOpen={onOpen} />
       {clues.length ? (

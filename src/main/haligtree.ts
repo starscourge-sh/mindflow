@@ -78,7 +78,7 @@ import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
 import { tagLine } from './tags-off-name'
 import { linkOpened } from './link-opens'
-import { mentionsIn } from './notes'
+import { clueCount, mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
 import { onlyList, withAlways } from './site-hosts'
 import { dueAt } from './session-log'
@@ -2658,10 +2658,10 @@ export function registerHaligtree(): void {
   // Questions: the notes of the kind 'question'. A question's row says its answer (`answer`, kept on it as it was
   // answered) and when it may come back to you: a fortnight after it last did (question:back), or any day if it never has.
   handle('questions', () => keptList('questions', () => {
-    const rows = db.prepare(`select ${KEPT_ROW}, body from captures where ${QUESTION_NOTE} order by captured_at desc`).all() as { id: string; body: string | null; clues: number }[]
+    const rows = db.prepare(`select ${KEPT_ROW}, body from captures where ${QUESTION_NOTE} order by captured_at desc`).all() as { id: string; body: string | null; named: number; clues: number }[]
     const back = new Map((db.prepare("select nugget_id as id, max(shown_at) as at from hint_events where nugget_id in (select id from captures where kind = 'question') group by nugget_id").all() as { id: string; at: string }[]).map((one) => [one.id, one.at]))
-    // Its clues are the notes its words link to, and any it kept before its clues were its words.
-    return rows.map(({ body, ...row }) => ({ ...row, clues: mentionsIn(body).size + (row.clues ?? 0), backAt: back.get(row.id) ?? null }))
+    // Its clues: the lines and links under it, and any it kept before its clues were its words.
+    return rows.map(({ body, ...row }) => ({ ...row, clues: clueCount(body, !!row.named) + (row.clues ?? 0), backAt: back.get(row.id) ?? null }))
   }))
 
   // --- the weekly digest: the seven days to now, caught, kept, reviewed and finished. Nothing leaves the Mac.
@@ -3647,13 +3647,13 @@ export function registerHaligtree(): void {
   handle('question:back', () => {
     const { blackout, held } = gate()
     if (blackout || held || !backOf(settings().comeBack, 'questions').on) return null
-    const row = db.prepare(`select id, ${LABEL} as title, captured_at as createdAt, body from captures
+    const row = db.prepare(`select id, ${LABEL} as title, captured_at as createdAt, body, named from captures
       where ${QUESTION_NOTE} and closed_at is null and archived_at is null and private = 0 and id not in (select nugget_id from hint_events where shown_at >= ?)
-      order by random() limit 1`).get(ago(14)) as { id: string; title: string; createdAt: string; body: string | null } | undefined
+      order by random() limit 1`).get(ago(14)) as { id: string; title: string; createdAt: string; body: string | null; named: number } | undefined
     if (!row || nudgedToday('question')) return null
     const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(row.id, now()))
     const kept = (db.prepare('select count(*) as n from glosses where item_id = ?').get(row.id) as { n: number }).n
-    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: mentionsIn(row.body).size + kept, event: Number(lastInsertRowid) }
+    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: clueCount(row.body, !!row.named) + kept, event: Number(lastInsertRowid) }
   })
 
   // --- goals: a day you are working toward, and the road to it. A goal
