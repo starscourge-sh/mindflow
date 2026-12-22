@@ -1945,22 +1945,31 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
           if (one.matches('[data-composer]') && !one.contains(document.activeElement)) footBar.push(at)
         }
       }
+      // A side or a height of the lane as the window sets it.
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const given = (name: string): number | null => {
+        const said = lane.current ? getComputedStyle(lane.current).getPropertyValue(name).trim() : ''
+        return said ? parseFloat(said) * (said.endsWith('rem') ? rem : 1) : null
+      }
       // Two panes side by side: the lane is the front pane's own, the one just acted in, so a notice never straddles the
       // gap between them ("Card made" across the PDF and the note beside it, 13 Dec frames).
       // Only the part of the pane inside the window: a pane standing partly past the window's edge set the lane past it,
       // and the notice centred in that lane stood cut off at the window's right ("Moved to…", the owner, 19 Dec). With
       // less than a toast's room of it inside the window, the window's own lane.
       const front = document.querySelector<HTMLElement>('[data-pane-front]')?.getBoundingClientRect()
-      const inside = front && { left: Math.max(0, front.left), right: Math.min(width, front.right) }
-      // And only the part no panel stands over: centred in the whole pane, a notice began under the Calendar's panel, its
-      // mark and first letters out of sight (22 Dec).
-      if (inside) for (const one of document.querySelectorAll<HTMLElement>(OVER_SIDE)) {
+      const inside = front ? { left: Math.max(0, front.left), right: Math.min(width, front.right) }
+        : { left: given('--toast-left') ?? 0, right: width - Math.max(given('--toast-right') ?? 0, given('--wrap-offer-room') ?? 0) }
+      // And only the part no panel stands over, one pane or two: centred in the whole pane, a notice began under the
+      // Calendar's panel, its mark and first letters out of sight (22 Dec).
+      let covered = false
+      for (const one of document.querySelectorAll<HTMLElement>(OVER_SIDE)) {
         const over = one.getBoundingClientRect()
         if (!over.width) continue
+        covered = true
         if (over.left - inside.left < inside.right - over.right) inside.left = Math.max(inside.left, over.right)
         else inside.right = Math.min(inside.right, over.left)
       }
-      const pane = front && inside && inside.right - inside.left >= 320 ? new DOMRect(inside.left, front.top, inside.right - inside.left, front.height) : undefined
+      const pane = (front || covered) && inside.right - inside.left >= 320 ? new DOMRect(inside.left, 0, inside.right - inside.left, height) : undefined
       const sides: React.CSSProperties | undefined = pane?.width ? { left: Math.round(pane.left), right: Math.round(width - pane.right) } : undefined
       // The toast's lane: the middle of the window, as wide as a toast gets.
       const strip = pane?.width ? pane : lane.current?.getBoundingClientRect()
@@ -1968,11 +1977,6 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const half = Math.min(576, (strip?.width ?? width) - 32) / 2
       const hit = boxes.filter((at) => at.height && at.right > middle - half && at.left < middle + half)
       // Its usual height off the bottom, as the window sets it (the box lifts it over its own footer).
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-      const given = (name: string): number | null => {
-        const said = lane.current ? getComputedStyle(lane.current).getPropertyValue(name).trim() : ''
-        return said ? parseFloat(said) * (said.endsWith('rem') ? rem : 1) : null
-      }
       const usual = given('--toast-bottom') ?? rem * 1.25
       // As tall as the notice really is: a long one wraps to two lines, and stepped round as one line it stood over the
       // box it was meant to clear.
