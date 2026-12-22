@@ -426,10 +426,17 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
   const read = !ctx.chosen && !guessed && ctx.read && !isProse(first.text) && first.text.trim().startsWith(ctx.read.line) ? ctx.read.kind : null
   let kind: CaptureType = ctx.chosen ? ctx.kind : guessed === 'link' ? (url ? 'link' : 'note') : (guessed ?? read ?? 'note')
 
+  // A timer's name is only a name, whatever its first word: with a day, a repeat, a plan or a tag in it, it is a task.
+  const onlyNames = (goal: string): boolean => {
+    const rest = readTask(goal, now)
+    return !rest.due && !rest.deadline && !rest.recurrence && !rest.plan && !tagsIn(full).length
+  }
   // "4x25 essay": pomodoro rounds, not a capture. The same rule as a timer below.
   // Its own words are not a date: "4x25/10 essay" read "25/10" as 25 October and made it a task. The rest decides.
+  // Said outright, it is rounds even when the name is something to do: "1x15 test" was read as rounds only until the
+  // verb was typed whole (the owner, 22 Dec).
   const roundsSaid = ctx.timers !== false && !ctx.chosen && single ? roundsFrom(full) : null
-  const rounds = roundsSaid && boxGuess(roundsSaid.goal, now) !== 'todo' ? roundsSaid : null
+  const rounds = roundsSaid && (roundsSaid.outright ? onlyNames(roundsSaid.goal) : boxGuess(roundsSaid.goal, now) !== 'todo') ? roundsSaid : null
   if (rounds) {
     const [from, to] = [pos(rounds.span.from), pos(rounds.span.to)]
     if (!isKept('rounds', from, to)) {
@@ -444,10 +451,8 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
   // Said outright ("start 25m email"), it is a timer even with focus tools off, and even though "start" reads as something to do.
   const timed = !ctx.chosen && single && (timerAsked(full) || (ctx.timers !== false && kind !== 'todo')) ? timerFrom(full) : null
   if (timed) {
-    const rest = readTask(timed.goal, now)
-    const on = !rest.due && !rest.deadline && !rest.recurrence && !rest.plan && !tagsIn(full).length
     const spans = timed.spans.map((span) => [pos(span.from), pos(span.to)] as const)
-    if (on && !spans.some(([from, to]) => isKept('timer', from, to))) {
+    if (onlyNames(timed.goal) && !spans.some(([from, to]) => isKept('timer', from, to))) {
       const effect = `Start a ${lengthSaid(timed.ms)} timer${timed.goal === 'Timer' ? '' : ` for ${timed.goal}`}`
       return { ...EMPTY, kind, timer: { ms: timed.ms, goal: timed.goal }, tokens: spans.map(([from, to]) => token('timer', from, to, effect)) }
     }

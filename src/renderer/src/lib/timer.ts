@@ -72,8 +72,11 @@ export function lengthSaid(ms: number): string {
  * round is followed by a long break. The words after it name what the rounds
  * are for. Null for anything else; a round under 5 minutes is not one, so
  * "2x4 lumber" stays a note.
+ *
+ * `outright`: said first ("1x15 test"), or with its break ("write the intro 2x25/5"), it is rounds whatever the name's
+ * words are. Further in, a name that is something to do keeps it a task ("buy 3 x 10 screws").
  */
-export type Rounds = { rounds: number; workMs: number; breakMs: number; longMs: number; goal: string; span: { from: number; to: number } }
+export type Rounds = { rounds: number; workMs: number; breakMs: number; longMs: number; goal: string; outright: boolean; span: { from: number; to: number } }
 const ROUNDS = /(?:^|\s)((\d{1,2})\s*[x×]\s*(\d{1,3})(?:\s*m(?:in)?)?(?:\s*\/\s*(\d{1,2})(?:\s*m(?:in)?)?)?)(?=\s|$)/i
 export function roundsFrom(text: string): Rounds | null {
   const line = text.trim()
@@ -84,7 +87,7 @@ export function roundsFrom(text: string): Rounds | null {
   if (rounds < 1 || rounds > 12 || work < 5 || work > 180 || rest < 1 || rest > 60) return null
   const from = said.index + said[0].length - said[1].length
   const goal = (line.slice(0, from) + line.slice(from + said[1].length)).replace(/\s+/g, ' ').replace(/^\s*(?:for|of|-|:)\s+/i, '').trim()
-  return { rounds, workMs: work * 60_000, breakMs: rest * 60_000, longMs: Math.max(15, rest * 3) * 60_000, goal: goal || 'Focus', span: { from, to: from + said[1].length } }
+  return { rounds, workMs: work * 60_000, breakMs: rest * 60_000, longMs: Math.max(15, rest * 3) * 60_000, goal: goal || 'Focus', outright: from === 0 || said[4] !== undefined, span: { from, to: from + said[1].length } }
 }
 
 /** Where a set of rounds stands: which round, and whether this stretch is work or a break. */

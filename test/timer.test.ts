@@ -36,6 +36,11 @@ test('4x25/5 says the break too, and it can come last', () => {
   assert.equal(roundsFrom('4x25/5')?.goal, 'Focus')
 })
 
+test('rounds said first or with their break are rounds whatever the name is; said further in, a task to do stays one', () => {
+  for (const line of ['1x15 test', '2x25 write the intro', 'write the essay 3 × 50/10']) assert.equal(roundsFrom(line)?.outright, true, line)
+  assert.equal(roundsFrom('buy 3 x 10 screws')?.outright, false)
+})
+
 test('not rounds: too short, too many, or part of a word', () => {
   assert.equal(roundsFrom('2x4 lumber'), null)
   assert.equal(roundsFrom('40x25'), null)
