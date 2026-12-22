@@ -72,7 +72,7 @@ export function QuestionClues({ id, title, onOpen }: { id: string; title: string
   if (!list.length) return null
   return (
     <section data-offer-clues aria-label="From your notes" className="mt-4 rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-3.5 py-3">
-      <p className="text-control text-muted-foreground"><b className="font-medium text-foreground">From your notes.</b> A clue for this question?</p>
+      <div className="text-control text-muted-foreground"><b className="font-medium text-foreground">From your notes.</b> A clue for this question?</div>
       <ul className="mt-1.5 flex flex-col gap-1">
         {list.map((one) => (
           <li key={one.key} data-offer-clue={one.key} className="flex items-center gap-2">

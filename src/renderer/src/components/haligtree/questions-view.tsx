@@ -135,9 +135,9 @@ function Suggested({ item, asked, clues }: { item: KeptFull; asked: string; clue
   const found = one && meaning?.word === about && meaning.said && meaning.said !== 'asking' && 'found' in meaning.said ? meaning.said.found : null
   const page = wiki.page && (one || pageFor(wiki.page, about)) ? wiki.page : null
   if (!found && !page) {
-    if (wiki.state === 'offline' || definedOffline) return <p data-suggest="offline" className="mt-4 text-body text-muted-foreground">Offline: suggestions will come when you’re back.</p>
-    if (wiki.resting) return <p data-suggest="resting" className="mt-4 text-body text-muted-foreground">No suggestions just now: {pauseLine(wiki.resting)}.</p>
-    if (wiki.state === 'failed' || definedFailed) return <p data-suggest="failed" className="mt-4 text-body text-muted-foreground">No suggestions just now: Wikipedia or the dictionary did not answer.</p>
+    if (wiki.state === 'offline' || definedOffline) return <div data-suggest="offline" className="mt-4 text-body text-muted-foreground">Offline: suggestions will come when you’re back.</div>
+    if (wiki.resting) return <div data-suggest="resting" className="mt-4 text-body text-muted-foreground">No suggestions just now: {pauseLine(wiki.resting)}.</div>
+    if (wiki.state === 'failed' || definedFailed) return <div data-suggest="failed" className="mt-4 text-body text-muted-foreground">No suggestions just now: Wikipedia or the dictionary did not answer.</div>
     return null
   }
   const text = [found && `${about}: ${found.definition}`, page && firstSentences(page.extract)].filter(Boolean).join('\n\n')
@@ -152,8 +152,8 @@ function Suggested({ item, asked, clues }: { item: KeptFull; asked: string; clue
   }
   return (
     <section data-suggest="found" aria-label="Found for this question" className="mt-4 rounded-xl border bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] px-3.5 py-3">
-      <p className="text-control text-muted-foreground">Found {found && page ? 'in the dictionary and on Wikipedia' : found ? 'in the dictionary' : 'on Wikipedia'}. A first clue?</p>
-      <p data-suggest-text className="mt-1.5 whitespace-pre-line text-body text-foreground text-pretty">{text}</p>
+      <div className="text-control text-muted-foreground">Found {found && page ? 'in the dictionary and on Wikipedia' : found ? 'in the dictionary' : 'on Wikipedia'}. A first clue?</div>
+      <div data-suggest-text className="mt-1.5 whitespace-pre-line text-body text-foreground text-pretty">{text}</div>
       {page && <a href={page.url} target="_blank" rel="noopener noreferrer" title="Text from Wikipedia, CC BY-SA" className="-mx-1 mt-0.5 inline-block rounded-sm px-1 py-1 text-meta text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-2">From Wikipedia</a>}
       <div className="mt-2 flex items-center gap-1.5">
         <Button data-suggest-use variant="outline" size="sm" onClick={use}>Use this</Button>
@@ -498,7 +498,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   const inView = useLive(haligtree.pinnedQuestions, [] as Awaited<ReturnType<typeof haligtree.pinnedQuestions>>).some((one) => one.id === item.id)
   const asked = askedBy(item)
   const named = !!item.named
-  // The notes its words link to, as they are written: read from the open words, so a link typed shows its note at once.
+  // Its clues as they are written, the lines and the notes linked: read from the open words, so each counts at once.
   // Read on every change to the words, not only on typing ('update'): words written elsewhere (a clue added, an answer
   // kept as a note, the other window) are patched into the editor without an 'update' (same-words.ts `showIn`), and
   // read on 'update' alone, the note they linked never showed under "Clues" (keep-walk, 20 Dec).
@@ -529,10 +529,11 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
   const ends = questionEnds({ ...item, title: asked })
   const powers = notePowers({ table: 'captures', id: item.id, locked, kind: item.kind, fields: item.fields, text: asked, body: item.body, titled: named, created: item.createdAt, updated: item.updatedAt, origin: { captureId: item.id, from: item.id }, onOpen: (type, id) => onOpen?.(type, id) })
   // What it holds so far and how it ends, right under the question, as a page's row sits under its title.
+  // Its lines are the app's, never paragraphs of the note they stand in: a `<p>` here took a paragraph's size and lost its gap.
   const head = (
     <div data-question-head className="mb-2 shrink-0">
       {/* What it holds so far, quietly; then what to do with it, in the app's usual button size. */}
-      <p data-question-meta className="mt-0.5 text-meta text-muted-foreground tabular-nums">{meta}</p>
+      <div data-question-meta className="mt-0.5 text-meta text-muted-foreground tabular-nums">{meta}</div>
       <div data-question-actions className="mt-3 flex flex-wrap items-center gap-1.5">
         <Tip label="Add a clue, in the field at the foot of the page">
           <Button data-question-add variant="outline" size="sm" aria-label="Add a clue" onClick={addClue}><Plus className="size-3.5" />{clueCount ? null : 'Add a clue'}</Button>
@@ -564,9 +565,9 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
       {!item.closedAt && <QuestionClues id={item.id} title={asked} onOpen={(type, id) => onOpen?.(type, id)} />}
       {/* What a question is for, said once, while there is nothing on it yet. Settled with none, its line says "no clues". */}
       {!clueCount && !item.closedAt && (
-        <p data-question-how className="mt-4 text-body text-muted-foreground text-pretty">
+        <div data-question-how className="mt-4 text-body text-muted-foreground text-pretty">
           Write each clue under it as it comes, or link the note or passage it is. “Answered” keeps what you concluded, in a line.
-        </p>
+        </div>
       )}
     </div>
   )

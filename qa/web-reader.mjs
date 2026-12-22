@@ -376,6 +376,13 @@ try {
     }, goneId)
   }
   const goneFirst = await goneCard()
+  // The card stands on the words' own edge; it began 6px left of them (22 Dec).
+  const cardEdge = await h.evaluate((id) => {
+    const pane = document.querySelector(`[data-open="${id}"]`)
+    const line = [...(pane?.querySelector('.tiptap.ProseMirror')?.children ?? [])].find((one) => !one.matches('.ProseMirror-widget'))
+    return { card: pane?.querySelector('[data-link-head] .tiptap-bookmark')?.getBoundingClientRect().left ?? null, words: line ? line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft) : null }
+  }, goneId)
+  check('a link\'s card stands on its words\' edge', cardEdge.card !== null && Math.abs(cardEdge.card - cardEdge.words) <= 1.5, JSON.stringify(cardEdge))
   const hitsFirst = await electron.evaluate(() => globalThis.__webNet.hits)
   await c.go('articles'); await c.go('inbox')
   const goneAgain = await goneCard()

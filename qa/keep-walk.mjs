@@ -1021,6 +1021,19 @@ try {
     // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
     await h.locator(`${on} [data-question-add]`).first().click(); await wait(600)
     await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
+    // What the page says under the question starts on the question's own edge, its last line clear of the buttons. It all
+    // began 6px left of the words, and the help stood against the buttons, in a paragraph's size (22 Dec).
+    const edges = await h.evaluate((on) => {
+      const pane = document.querySelector(on)
+      const at = (el) => { const range = document.createRange(); if (!el) return null; range.selectNodeContents(el); return range.getBoundingClientRect().left }
+      const box = (sel) => pane?.querySelector(sel)?.getBoundingClientRect()
+      return {
+        asked: at([...(pane?.querySelector('.tiptap.ProseMirror')?.children ?? [])].find((one) => !one.matches('.ProseMirror-widget') && one.textContent.trim())),
+        line: at(pane?.querySelector('[data-question-meta]')), buttons: box('[data-question-actions]')?.left ?? null, help: at(pane?.querySelector('[data-question-how]')),
+        gap: (box('[data-question-how]')?.top ?? 0) - (box('[data-question-actions]')?.bottom ?? 0),
+      }
+    }, on)
+    check('under a question, its line, buttons and help start on its own edge, the help clear of the buttons', edges.asked !== null && [edges.line, edges.buttons, edges.help].every((one) => one !== null && Math.abs(one - edges.asked) <= 1.5) && edges.gap >= 10, JSON.stringify(edges))
     await h.keyboard.press('Enter'); await wait(1000)
     // Kept as a line of the question's own words, under the question (kept things, 19 Dec), and on its page.
     const words = id ? JSON.stringify((await h.evaluate((one) => window.api.captures.get(one), id))?.body ?? null) : ''

@@ -5410,7 +5410,7 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
   align-items: baseline;
   column-gap: 0.75rem;
   row-gap: 0.125rem;
-  margin: 0.375rem 0 0.25rem 0.125rem;
+  margin: 0.375rem 0 0.25rem;
   padding-left: 0.75rem;
   border-left: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
   font-size: var(--text-control, 0.8125rem);
@@ -5444,10 +5444,15 @@ html[data-motion="off"] .tiptap.ProseMirror :is(.mf-kept, .mf-kept-icon button) 
    it holds none or many. */
 .tiptap.ProseMirror > .mf-property-holder > .mf-property-strip {
   position: relative;
-  margin: 0.125rem 0 0.5rem -0.375rem;
+  margin: 0.125rem 0 0.5rem;
   user-select: none;
   white-space: normal;
   cursor: default;
+}
+/* Its rows light with room round their icon, so they alone reach that far left: the icon stands on the words' edge. Said of
+   the whole strip, whatever else stood in it (a question's own line, a link's card) began 6px left of the words (22 Dec). */
+.mf-property-strip > [data-property-strip] {
+  margin-left: -0.375rem;
 }
 
 // "Pictures in notes" (Settings): how wide a picture shows when it was given
