@@ -2473,7 +2473,8 @@ function Start({ state, onState, name, kept, mine, skipped, still, onPick, setup
     // The page with the most on it: its headline and gaps a smaller share of the height than the other pages', so its two
     // choices stand whole above the footer at every size the welcome takes (they were cut, 15 Nov 2026; a taller window
     // alone did not do it, the words growing with it).
-    <div className="my-auto mr-auto flex w-full max-w-[58rem] flex-col gap-[clamp(1rem,3vh,2rem)] overflow-y-auto">
+    // The scroll box is a little larger than what it holds, so the card's shadow is not cut along its foot and sides.
+    <div data-start-page className="my-auto mr-auto -ml-8 flex w-full max-w-[58rem] flex-col gap-[clamp(1rem,3vh,2rem)] overflow-y-auto py-8 pl-8">
       <div className="flex flex-col gap-[clamp(0.5rem,1.8vh,1rem)]">
         <p data-tagline className={`${BODY} font-semibold text-foreground`}>{TAGLINE}</p>
         <h1 className={`${HEADLINE_XL.replace('text-[clamp(2.25rem,min(5.6vw,8.4vh),5.25rem)]', 'text-[clamp(2.25rem,min(5.6vw,6.4vh),4.5rem)]')} max-w-[14ch]`}><Rise text={name ? `Your commonplace book is ready, ${name}.` : 'Your commonplace book is ready.'} still={still} /></h1>

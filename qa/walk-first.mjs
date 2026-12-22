@@ -174,7 +174,17 @@ try {
     const said = await welcome()
     console.log(`  ready: ${said.slice(0, 600)}`)
     check('Ready counts the notes written in the welcome', /Your first (two|2) notes are in it/i.test(said), said.slice(0, 300))
-    for (const [w, hh] of [[900, 700], [1600, 1000]]) { await c.size(w, hh); await shot(`07-ready-${w}`) }
+    // Its last card whole at every size, its shadow too: the box that holds it ends past the card, never on its foot
+    // (cut along a straight line there, 22 Dec).
+    const cards = []
+    for (const [w, hh] of [[900, 700], [1600, 1000]]) {
+      await c.size(w, hh); await shot(`07-ready-${w}`)
+      cards.push([w, await h.evaluate(() => {
+        const [page, card] = ['[data-start-page]', '[data-start-choices] [data-choice]'].map((one) => [...document.querySelectorAll(one)].at(-1)?.getBoundingClientRect())
+        return page && card ? { under: Math.round(page.bottom - card.bottom), left: Math.round(card.left - page.left) } : null
+      })])
+    }
+    check('Ready: the card stands clear of the edges of the box that holds it, so nothing cuts its shadow', cards.every(([, one]) => one && one.under >= 24 && one.left >= 24), JSON.stringify(cards))
     await c.size(1100, 760)
     // Bringing notes in is the chapter before Ready ("Your notes"), with the app named on You already chosen.
     await h.locator('[role="dialog"]').focus()
