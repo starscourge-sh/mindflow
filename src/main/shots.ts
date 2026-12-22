@@ -12,13 +12,13 @@ import { outQuart, tween } from './sticky-place'
  * Both need a macOS permission, asked for the way macOS expects; refused,
  * the window says so in plain words and offers the Privacy settings.
  *
- * For test runs, which have no camera or screen to look at:
- * HALIGTREE_QA_FAKE_SCREEN=1 answers with a made-up picture of a desktop, and
- * HALIGTREE_QA_FAKE_CAMERA=1 hands the windows Chromium's own pretend camera.
- * Either set to "denied" answers as a refused permission does.
+ * A test run never looks at the person's screen: it is given a made-up picture of a desktop. HALIGTREE_QA_FAKE_SCREEN set
+ * to "denied" or "restart" answers as a refused permission does, or one that waits for a restart; and
+ * HALIGTREE_QA_FAKE_CAMERA=1 hands the windows Chromium's own pretend camera ("denied": refused).
  */
 
-const FAKE_SCREEN = process.env.HALIGTREE_QA_FAKE_SCREEN
+/** What stands in for the screen, if anything does. Read each time, so a test run can turn the switch while the app runs. */
+const fakeScreen = (): string | undefined => process.env.HALIGTREE_QA_FAKE_SCREEN ?? (process.env.HALIGTREE_QA_AWAY ? '1' : undefined)
 const FAKE_CAMERA = process.env.HALIGTREE_QA_FAKE_CAMERA
 // Chromium's pretend camera, with no "allow" question: set before the app is ready.
 if (FAKE_CAMERA && FAKE_CAMERA !== 'denied') {
@@ -43,15 +43,11 @@ export const noteScreenAtStart = (): void => void (startedWith ??= screenAllowed
  * the front asks, so the notice follows System Settings): 'on'; 'restart',
  * allowed since Haligtree started and live once it starts again; or 'off', not
  * allowed, which is also how a switch left on for an older build of Haligtree reads.
- * HALIGTREE_QA_FAKE_SCREEN=restart stands in for the middle one.
  */
 export function screenAccess(): 'on' | 'restart' | 'off' {
-  // Read each time, so a test run can turn the switch while the app runs.
-  const fake = process.env.HALIGTREE_QA_FAKE_SCREEN
-  if (fake === 'denied') return 'off'
-  if (fake === 'restart') return 'restart'
-  const now = fake ? 'granted' : screenAllowed()
-  if (now !== 'granted') return 'off'
+  const fake = fakeScreen()
+  if (fake) return fake === 'denied' ? 'off' : fake === 'restart' ? 'restart' : 'on'
+  if (screenAllowed() !== 'granted') return 'off'
   return startedWith && startedWith !== 'granted' ? 'restart' : 'on'
 }
 
@@ -84,7 +80,7 @@ function fakeDesktop(width: number, height: number): Electron.NativeImage {
  * Recording. Empty when it cannot be told.
  */
 function frontApp(display: Display): Promise<string> {
-  if (FAKE_SCREEN) return Promise.resolve(process.env.HALIGTREE_QA_FAKE_APP ?? 'Safari')
+  if (fakeScreen()) return Promise.resolve(process.env.HALIGTREE_QA_FAKE_APP ?? 'Safari')
   if (process.platform !== 'darwin') return Promise.resolve('')
   const { x, y, width, height } = display.bounds
   const script = `ObjC.import('CoreGraphics'); ObjC.import('Foundation')
@@ -111,9 +107,9 @@ function run(argv) {
  * Never wider than 2880 pixels, plenty to read and not a huge file.
  */
 export async function shootScreen(display: Display, protectedWin?: BrowserWindow | null): Promise<ScreenShot> {
-  if (screenAccess() === 'off' && process.env.HALIGTREE_QA_FAKE_SCREEN) return { denied: true, asked: false }
+  if (screenAccess() === 'off' && fakeScreen()) return { denied: true, asked: false }
   if (screenAccess() === 'restart') return { denied: true, asked: false, restart: true }
-  const before = screenAllowed()
+  const before = fakeScreen() ? 'granted' : screenAllowed()
   if (before === 'denied' || before === 'restricted') return { denied: true, asked: false }
   const named = frontApp(display)
   const floating = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && win.isVisible() && win !== protectedWin && win.isAlwaysOnTop())
@@ -124,7 +120,7 @@ export async function shootScreen(display: Display, protectedWin?: BrowserWindow
     await new Promise((done) => setTimeout(done, 80))
     const scale = Math.min(1, 2880 / (display.size.width * display.scaleFactor))
     const size = { width: Math.round(display.size.width * display.scaleFactor * scale), height: Math.round(display.size.height * display.scaleFactor * scale) }
-    if (FAKE_SCREEN) return { png: fakeDesktop(Math.round(size.width / 4), Math.round(size.height / 4)).toPNG(), app: await named }
+    if (fakeScreen()) return { png: fakeDesktop(Math.round(size.width / 4), Math.round(size.height / 4)).toPNG(), app: await named }
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size })
     // Without the permission macOS still answers, with the wallpaper alone.
     // The first time, it has just asked: say so, rather than "refused".
@@ -258,13 +254,13 @@ export let tuckedWindow: BrowserWindow | null = null
 /**
  * Just an area: the Mac's own crosshair (screencapture -i) over every screen,
  * with the box tucked away and kept out of the picture. Esc there is no
- * picture and no complaint. HALIGTREE_QA_FAKE_SCREEN stands in for the real
+ * picture and no complaint. A test run's stand-in takes the place of the real
  * tool (it waits HALIGTREE_QA_FAKE_AREA_MS, or 400ms), so tests never start it.
  */
 export async function shootArea(box: BrowserWindow | null): Promise<ScreenShot | { cancelled: true }> {
-  if (screenAccess() === 'off' && process.env.HALIGTREE_QA_FAKE_SCREEN) return { denied: true, asked: false }
+  if (screenAccess() === 'off' && fakeScreen()) return { denied: true, asked: false }
   if (screenAccess() === 'restart') return { denied: true, asked: false, restart: true }
-  if (!FAKE_SCREEN) {
+  if (!fakeScreen()) {
     const before = screenAllowed()
     if (before === 'denied' || before === 'restricted') return { denied: true, asked: false }
   }
@@ -275,7 +271,7 @@ export async function shootArea(box: BrowserWindow | null): Promise<ScreenShot |
     look('before the crosshair')
     const soon = setTimeout(() => look('100ms into the pick'), 100)
     try {
-      if (FAKE_SCREEN) {
+      if (fakeScreen()) {
         await new Promise((done) => setTimeout(done, Number(process.env.HALIGTREE_QA_FAKE_AREA_MS ?? 400)))
         return process.env.HALIGTREE_QA_FAKE_AREA === 'cancel' ? { cancelled: true as const } : { png: fakeDesktop(320, 200).toPNG(), app: '' }
       }

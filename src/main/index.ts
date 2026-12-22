@@ -6508,11 +6508,6 @@ app.whenReady().then(() => {
   // The same for quick capture's note: the screen the box is on, and the app
   // in front there, for its caption.
   ipcMain.handle('shots:screen', async (event, area?: unknown) => {
-    // Under test, never the real screen (tests stay off the person's screen): a small grey picture stands in.
-    if (process.env.HALIGTREE_QA_AWAY) {
-      const url = await storeImage('image/png', new Uint8Array(nativeImage.createFromBitmap(Buffer.alloc(64 * 48 * 4, 160), { width: 64, height: 48 }).toPNG()))
-      return url ? { url, app: 'Test' } : null
-    }
     const box = BrowserWindow.fromWebContents(event.sender)
     // The crosshair takes the keys from the box: that is not a click away, so it stays open (like a dialog).
     if (area === true) dialogs += 1
