@@ -7,8 +7,8 @@
   <key>CFBundleName</key>
   <string>Haligtree</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Haligtree turns what you say into words on this Mac while you hold the talk key. Nothing is sent anywhere.</string>
+  <string>Haligtree turns what you say with the talk key into words on this Mac. Nothing is sent anywhere.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Haligtree listens only while you hold the talk key, to type what you say.</string>
+  <string>Haligtree listens only while you talk with the talk key, to type what you say.</string>
 </dict>
 </plist>

@@ -27,7 +27,7 @@ import { fetchOutside } from './outside'
  * Place (the owner, 8 Dec: "A place on each Journal entry, as Day One keeps one; off until turned on, the Mac's own
  * location asked for only then"): the town the day's page was first written in, asked of this Mac's own location
  * (native/where.swift, Mac only) only while Settings › In the Journal has it on. The town stays on the Mac; only the
- * rough spot goes to MET Norway, and only while "Fill in the weather" is on.
+ * rough spot goes out: to Apple, for the town's name (CLGeocoder), and to MET Norway while "Fill in the weather" is on.
  */
 
 /**

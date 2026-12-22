@@ -54,15 +54,16 @@ final class Finder: NSObject, CLLocationManagerDelegate {
   }
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let here = locations.last else { fail("none", "The Mac gave no place") }
-    CLGeocoder().reverseGeocodeLocation(here) { marks, _ in
+    // The spot only to two places (about a kilometre), so the exact one never leaves this program: Apple is asked the
+    // town's name with it, and main asks MET Norway the town's weather with it while "Fill in the weather" is on.
+    let rough = { (degrees: Double) in (degrees * 100).rounded() / 100 }
+    let (lat, lon) = (rough(here.coordinate.latitude), rough(here.coordinate.longitude))
+    CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: lat, longitude: lon)) { marks, _ in
       guard let mark = marks?.first else { fail("none", "The Mac could not name the place") }
       let town = mark.locality ?? mark.subAdministrativeArea ?? mark.administrativeArea
       let name = [town, mark.country].compactMap { $0 }.joined(separator: ", ")
       if name.isEmpty { fail("none", "The Mac could not name the place") }
-      // The spot only to two places (about a kilometre), so the exact one never leaves this program: main asks MET
-      // Norway the town's weather with it, and only while "Fill in the weather" is on.
-      let rough = { (degrees: Double) in (degrees * 100).rounded() / 100 }
-      say(["place": name, "lat": rough(here.coordinate.latitude), "lon": rough(here.coordinate.longitude)])
+      say(["place": name, "lat": lat, "lon": lon])
       exit(0)
     }
   }
