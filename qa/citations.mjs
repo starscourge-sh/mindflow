@@ -77,11 +77,19 @@ const toastText = () => h.evaluate(() => [...document.querySelectorAll('[role="s
 const toastAction = (label) => h.evaluate((label) => { const button = [...document.querySelectorAll('[role="status"][aria-live] button')].find((one) => one.textContent.includes(label)); button?.click(); return !!button }, label)
 // Where each question's sheet hung, newest last: the questions of one act stay where the first one opened.
 const hung = []
+// The names a field offers under itself, each whole and on top at its four corners, whatever card the field stands in.
+const offered = () => h.evaluate(() => {
+  const rows = [...document.querySelectorAll('[data-source-offers] button')]
+  const whole = (row) => { const at = row.getBoundingClientRect(); return [[at.left + 4, at.top + 3], [at.right - 4, at.top + 3], [at.left + 4, at.bottom - 3], [at.right - 4, at.bottom - 3]].every(([x, y]) => row.contains(document.elementFromPoint(x, y))) }
+  return rows.map((row) => ({ said: row.textContent, whole: whole(row) }))
+})
+let offers = []
 const answer = async (words) => {
   await h.waitForSelector('[data-ask] [data-ask-field] input, [data-ask] input', { timeout: 4000 })
   hung.push(await h.evaluate(() => { const at = document.querySelector('[data-ask]').getBoundingClientRect(); return [Math.round(at.left), Math.round(at.top)].join() }))
   await h.evaluate(() => { const input = document.querySelector('[data-ask] input'); input.select() })
-  if (words) await type(words)
+  // Read once a few letters are in, as a person glances at it: the last question's that offered something is kept.
+  if (words) { await type(words.slice(0, 5)); await wait(300); const seen = await offered(); if (seen.length) offers = seen; await type(words.slice(5)) }
   else await h.keyboard.press('Backspace')
   await h.keyboard.press('Enter'); await wait(350)
 }
@@ -309,6 +317,7 @@ try {
   await c.look('light')
   await c.send('capture', id); await wait(1200)
   await cite('Thinking, Fast and Slow p. 20')
+  check('the works it offers as you type stand whole under the field', offers.some((one) => /Thinking, Fast/.test(one.said)) && offers.every((one) => one.whole), JSON.stringify(offers))
   check('a Zotero work is cited by its title: "(Kahneman, 2011, p. 20)"', (await chipTexts()).includes('(Kahneman, 2011, p. 20)') && !(await h.locator('[data-ask]').count()), JSON.stringify(await chipTexts()))
 
   // 11. Her history teacher wants Chicago with footnotes: two tiles in Settings › Writing › Citations, and the note's

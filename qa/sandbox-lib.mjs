@@ -191,21 +191,13 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     }).catch(() => [])
     if (put.length) console.log(`(the sandbox's reminder was overdue since ${put.join(', ')}: put back to tomorrow at 9:00)`)
   }
-  // Whether the frames taken as the walk goes (below) are held for now.
-  let held = false
-  let holding = () => Promise.resolve()
-  const holdFrames = (on) => holding(on)
   // The window the walk drives (`h`), asked of Playwright by its page: found by its address, the first window saying
   // view=home was taken, and a walk that had opened another one sized that one instead (r21: the main window stayed
   // 1180 wide through every resize). Said when the window does not take the size, so a step's failure names it.
-  // Never while a frame is being taken (below): a picture puts the page back to the size it had as it began, and the page
-  // stayed 1180 wide in a window of 1830 for the rest of the walk (22 Dec: folders, then pdf-reader, 1 resize in 24).
   const size = async (w, hh, { x = 40, y = 40 } = {}) => {
-    const win = await electron.browserWindow(h), was = held
-    await holdFrames(true)
+    const win = await electron.browserWindow(h)
     await win.evaluate((one, at) => { one.setBounds(at); one.show() }, { x, y, width: w, height: hh })
     await h.waitForTimeout(500)
-    if (!was) await holdFrames(false)
     const now = await win.evaluate((one) => one.getBounds())
     if (Math.abs(now.width - w) > 2 || Math.abs(now.height - hh) > 2) console.log(`(the window did not take ${w}×${hh}: it is ${now.width}×${now.height})`)
   }
@@ -282,6 +274,9 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // check asks about can still be seen afterwards (the owner, 13 Dec: "do you take screenshots at an intereval so that
   // by the time the tests are over you may look at the screenshots for problem checks would not catch"). One at a time,
   // at most 900, stopped by close: nothing outlives the run.
+  let held = false
+  let holding = () => Promise.resolve()
+  const holdFrames = (on) => holding(on)
   if (process.env.QA_FRAMES && process.env.QA_FRAMES !== 'none') {
     const dir = process.env.QA_FRAMES
     mkdirSync(dir, { recursive: true })
@@ -294,7 +289,11 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
       if (busy || held || n >= 900) return Promise.resolve()
       busy = true
       const frame = String(++n).padStart(4, '0')
-      return h.screenshot({ path: `${dir}/${frame}.jpg`, type: 'jpeg', quality: 70, scale: 'css', timeout: 3000 })
+      // The window's own picture, as it is on the screen. Playwright's screenshot resizes the page to take one and then puts
+      // back the size it began with, even one it gave up on: a window made larger meanwhile kept its page at the old size
+      // for the rest of the walk (22 Dec: folders, pdf-reader), and one in some was a white sheet.
+      return Promise.race([electron.browserWindow(h).then((win) => win.evaluate(async (one) => (await one.webContents.capturePage()).resize({ width: one.getContentSize()[0] }).toJPEG(70).toString('base64'))), h.waitForTimeout(3000)])
+        .then((jpg) => jpg && writeFileSync(`${dir}/${frame}.jpg`, jpg, 'base64'))
         // And what the page plainly shows wrong in that frame (qa/page-audit.mjs), each told once with its first frame.
         .then(() => h.evaluate(audit)).then((found) => {
           // Told only when it stays: seen in two frames in a row (2 s apart), so a page caught mid-move, a window still

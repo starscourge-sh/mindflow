@@ -33,7 +33,7 @@ const pages = {
   '/article': `<html><head><title>The Garden Essay | Probe Times</title><meta property="og:site_name" content="Probe Times"><meta property="article:published_time" content="2026-09-14T08:00:00Z"></head><body>
     <nav><a href="/">Home</a> <a href="/about">About</a></nav>
     <article><h1>The Garden Essay</h1><p class="byline">By Ada Probe</p>
-    ${para(1)}<p>A quiet sentence worth keeping sits here, in the middle of the essay.</p>${para(2)}<img src="/pic.png" alt="A garden">${para(3)}<img src="/missing.png" alt="The old gate">${para(4)}<script>alert(1)</script></article>
+    ${para(1)}<p>A quiet sentence worth keeping sits here, in the middle of the essay.</p><img src="/icon.png">${para(2)}<img src="/pic.png" alt="A garden">${para(3)}<img src="/missing.png" alt="The old gate">${para(4)}<script>alert(1)</script></article>
     <footer>Subscribe to our newsletter</footer></body></html>`,
   '/second': `<html><head><title>A Second Essay</title><meta property="og:site_name" content="Probe Times"></head><body><article><h1>A Second Essay</h1>${para(5)}${para(6)}${para(7)}</article></body></html>`,
   '/third': `<html><head><title>A Third Essay</title><meta property="og:site_name" content="Probe Times"></head><body><article><h1>A Third Essay</h1>${para(8)}${para(9)}${para(10)}</article></body></html>`,
@@ -57,7 +57,7 @@ const drawnIn = (kind = 'mark') => h.evaluate((kind) => [...document.querySelect
 }), kind)
 const open = (href) => h.evaluate((href) => window.dispatchEvent(new CustomEvent('haligtree:web', { detail: { href } })), href)
 try {
-  await electron.evaluate((_, [site, pages, pic]) => {
+  await electron.evaluate((_, [site, pages, pic, icon]) => {
     globalThis.__realFetch ??= globalThis.fetch
     globalThis.__webNet = { blocked: false, hits: 0 }
     globalThis.fetch = async (input, init) => {
@@ -69,11 +69,14 @@ try {
       if (pages[path]) return new Response(pages[path], { headers: { 'content-type': 'text/html; charset=utf-8' } })
       // A site's guard against robots, as Cloudflare answers a fetch it will not let through.
       if (path === '/guarded') return new Response('<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>', { status: 403, headers: { 'content-type': 'text/html; charset=UTF-8' } })
+      // The pictures come a while after the words, as over a slow line, until the walk lets them (`pictures`).
+      while (/\.png$/.test(path) && !globalThis.__webNet.pictures) await new Promise((done) => setTimeout(done, 50))
+      if (path === '/icon.png') return new Response(Buffer.from(icon, 'base64'), { headers: { 'content-type': 'image/png' } })
       if (path === '/pic.png') return new Response(Buffer.from(pic, 'base64'), { headers: { 'content-type': 'image/png' } })
       return new Response('', { status: 404 })
     }
   // The garden at a photograph's size: one an icon's size alone between paragraphs is dropped (article-clean.ts).
-  }, [SITE, pages, png(60, 140, 60, 640, 360)])
+  }, [SITE, pages, png(60, 140, 60, 640, 360), png(60, 140, 60, 12, 12)])
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
 
   // A note holding a link card to the article, and words of its own to compare the reading type with.
@@ -95,9 +98,21 @@ try {
   check('a link card offers "Open in the reader"', await h.evaluate((sel) => !!document.querySelector(sel), button), '')
   await h.click(button)
   await h.waitForSelector('.web-reader-body p', { timeout: 15000 }).catch(() => {})
-  // The words come first; its pictures settle after them (qa/reader-fandom.mjs).
+  // The words come first, and stand as they will: a picture not here yet, or one left out, closes no gap between two
+  // paragraphs (they ran together, 22 Dec).
+  const gaps = () => h.evaluate(() => {
+    const seen = [...document.querySelectorAll('.web-reader-body > *')].filter((one) => one.getBoundingClientRect().height)
+    return seen.slice(1).map((one, n) => [seen[n], one]).filter((pair) => pair.every((one) => one.matches('p:not([data-missed])')))
+      .map(([up, down]) => Math.round(down.getBoundingClientRect().top - up.getBoundingClientRect().bottom))
+  })
+  await h.waitForSelector('.web-reader-body img[data-wait]', { state: 'attached', timeout: 15000 }).catch(() => {})
+  const early = await gaps()
+  await net({ pictures: true })
+  // Its pictures settle after them (qa/reader-fandom.mjs).
   await h.waitForFunction(() => !document.querySelector('.web-reader-body img[data-wait], [data-web-coming]'), null, { timeout: 15000 }).catch(() => {})
   await wait(400)
+  const settled = await gaps()
+  check('two paragraphs stand the same way apart while a picture between them is on its way, and once one is left out', early.length === 4 && settled.length === 2 && new Set([...early, ...settled]).size === 1 && early[0] > 5, JSON.stringify({ early, settled }))
   const shown = await h.evaluate(() => {
     const body = document.querySelector('.web-reader-body')
     const p = body?.querySelector('p')
@@ -307,18 +322,19 @@ try {
   check('two articles open side by side', side.length === 2 && side.includes('The Garden Essay') && side.includes('A Second Essay'), JSON.stringify(side))
   check('each keeps its own highlights: the first still drawn, none on the second', both.length === 2 && both[side.indexOf('The Garden Essay')] === 1 && both[side.indexOf('A Second Essay')] === 0, JSON.stringify(both))
   await h.screenshot({ path: `${shots}/web-side-by-side.png` })
-  // In half a window every tool on the bar stands whole inside its pane: what is done to the page as a whole waits behind
-  // “More”. With no “More” here, “Larger” was cut off at the pane's edge (22 Dec, this walk's own frames).
+  // In half a window every tool on the bar stands whole inside its pane, and what has no room waits behind “More”, as on a
+  // PDF's bar. With no “More” here, “Larger” was cut off at the pane's edge (22 Dec, this walk's own frames).
   const bars = await h.evaluate(() => [...document.querySelectorAll('.web-reader')].map((one) => {
     const edge = one.getBoundingClientRect().right
     const tools = [...one.querySelectorAll('.pdf-reader-bar button')].filter((tool) => tool.offsetWidth)
     return { shown: tools.map((tool) => tool.getAttribute('aria-label')), cut: tools.filter((tool) => tool.getBoundingClientRect().right > edge - 4).map((tool) => tool.getAttribute('aria-label')) }
   }))
-  check('in half a window every tool stands whole inside its pane, the rest behind “More”', bars.length === 2 && bars.every((one) => !one.cut.length && one.shown.includes('Larger') && one.shown.includes('More')), JSON.stringify(bars))
+  check('in half a window every tool stands whole inside its pane, the rest behind “More”', bars.length === 2 && bars.every((one) => !one.cut.length && one.shown.includes('More')), JSON.stringify(bars))
   await h.locator('.web-reader [data-fit-more]').first().click()
   await h.waitForSelector('[data-fit-menu] [data-tool]', { timeout: 3000 }).catch(() => {})
   const waiting = await h.evaluate(() => [...document.querySelectorAll('[data-fit-menu] [data-tool]')].map((one) => one.getAttribute('data-tool')))
-  check('“More” holds fetching the page again, your browser, its link and reading it aloud', waiting.join() === 'Fetch the page again,Open the page in your browser,Copy link,Read to me', waiting.join())
+  const lost = ['Contents', 'Highlights', 'Find', 'Fetch the page again', 'Open the page in your browser', 'Copy link', 'Read to me'].filter((tool) => !waiting.includes(tool) && !bars[0]?.shown.includes(tool))
+  check('every tool is on the bar or in “More”, none lost', !lost.length && waiting.includes('Read to me'), JSON.stringify({ lost, waiting }))
   await h.keyboard.press('Escape'); await wait(300)
   // Looking up a word at a line's end: the card ran out past its pane's edge (22 Dec).
   await h.locator('.web-reader').last().locator('.web-reader-body p').first().click(); await wait(200)

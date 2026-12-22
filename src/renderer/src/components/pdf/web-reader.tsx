@@ -527,11 +527,14 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const page = body.current
     if (!name || !page) return
     const told = hear(name)
-    for (const { at, html } of told.places.splice(0)) {
+    const places = told.places.splice(0)
+    for (const { at, html } of places) {
       const place = page.querySelector(`img[data-wait="${at}"]`)
       if (html) place?.insertAdjacentHTML('beforebegin', html)
       place?.remove()
     }
+    // What stands between two paragraphs has changed, so the room over each is asked again.
+    if (places.length) markRoom(page)
     if (told.count) setComing(told.count.settled < told.count.total ? told.count : null)
   }
   useEffect(() => {

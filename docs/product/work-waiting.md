@@ -36,7 +36,7 @@ Items:
   from below the sidebar's edge (0ac32ccb2), geometry checked (room 24/25 px); its picture read by eye. **Done 20 Dec** (52d283a2d)
 - **A note with no title looks different once kept in Writing** (found 22 Dec, reading box-parity's pictures): in the
   Inbox its first line stands large, as its title; the same note in Writing shows that line as plain words, with its
-  Kind and tags over it (`titled: writingNote`, captures-view.tsx, since 18 Dec). A matter of taste: one look for both? **ask first**
+  Kind and tags over it (`titled: writingNote`, captures-view.tsx, since 18 Dec). **Closed 22 Dec**: both keep the look they have now.
 - **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **Better, not done**: the drop is 57 ms on 22 Dec (7fdabf5b7); what is left is the list and the sidebar drawn again together
   Profiled 22 Dec, 15:45 (found-22dec 279, 280): of the first frame, about a third is the list's rows and the sidebar drawn
   again, a quarter the page measured for the room that closes, an eighth the drop's own work. The notice's own check is
@@ -701,7 +701,7 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] Long-name list: keeps running when you leave, names in your own case, "was", Rename all with ticks (16 Dec, 345668d55).
 - [x] (16 Dec, c2dd2185b: settings-walk loads a theme from a file and wears it) "has this ever been tested" (Colours from a file): a journey being written (helper loose-ends).
 - [x] (16 Dec, 5c02025f7: each theme tile says how long it was worn) "im curious to see what themes i rarely use": nothing records theme use today. Not built; waiting on the owner.
-- [ ] "cmd+p?": asked what they expected ⌘P to open.
+- [x] "cmd+p?": **closed 22 Dec**: ⌘P searches notes only, and stays as it is.
 - [x] (16 Dec, 4728b8830) "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
 - [x] (16 Dec, b9b1afe2d and 3e44ff0be: “Writing as” › List or Tree, and the look in the book menu) "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
 - [x] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed). **The speed is done (22 Dec: 247 ms)** The narrow Week line is done too: three days have none, and in a middling window the week's days stay whole, its summary cut instead (22 Dec, `found-22dec.md` 133).

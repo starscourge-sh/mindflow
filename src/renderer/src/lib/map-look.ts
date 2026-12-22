@@ -1,4 +1,5 @@
 import type { MapEdge, MapNode, NoteMap } from './notes'
+import { KIND_SHOWN } from '../../../main/kinds.ts'
 import { personKey } from '../../../main/names.ts'
 
 /**
@@ -73,11 +74,15 @@ export const inGroup = (node: MapNode, query: string): boolean => {
   if (!want) return false
   if (want.startsWith('#')) return (node.tags ?? (node.tag ? [node.tag] : [])).some((tag) => tag.toLowerCase() === want.slice(1))
   if (want.startsWith('folder:')) return node.folder?.toLowerCase() === want.slice(7)
-  if (want.startsWith('kind:')) return node.kind.toLowerCase() === want.slice(5).trim()
+  if (want.startsWith('kind:')) return node.kind.toLowerCase() === (KIND_SHOWN[want.slice(5).trim()] ?? want.slice(5).trim())
   return node.title.toLowerCase().includes(want)
 }
 
-const kindName = (kind: string): string => kind ? kind[0].toUpperCase() + kind.slice(1) : 'Note'
+/** A kind as the screen says it: the book keeps a term as `word`, and the Map offered “Word” where every list says Term. */
+const kindName = (kind: string): string => {
+  const shown = Object.keys(KIND_SHOWN).find((said) => KIND_SHOWN[said] === kind) ?? kind
+  return shown ? shown[0].toUpperCase() + shown.slice(1) : 'Note'
+}
 /** A group as the panel names it: a tag by its #, a folder by its name, a kind by its own word, words in quotes. */
 export const groupName = (query: string): string => {
   const said = query.trim()

@@ -23,6 +23,7 @@ import { afterPaint, call, useLive, haligtree } from '@/lib/haligtree'
 import { UNATTRIBUTED, openSource, sources, type SourceSummary } from '@/lib/sources'
 import { sourceRows } from '@/lib/source-rows'
 import { NoteList } from '@/components/note-link/note-link-menu'
+import { FieldOffers } from '@/components/suggestion/field-offers'
 import type { SuggestionListHandle } from '@/components/suggestion/suggestion-renderer'
 import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
 import { useDecoded } from '@/lib/decoded'
@@ -3025,7 +3026,9 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
       box.style.setProperty('--mf-pill-foot', `${lift}px`)
     }
     placeNow.current = place
-    const sized = new ResizeObserver(() => (place(), check()))
+    // Drawn in the frame the box is laid out in (lib/before-paint.ts says why): left to React's own time, the ↓ stood off
+    // the middle by half of what a resized window gained, for a frame or more (22 Dec frames).
+    const sized = new ResizeObserver(() => flushSync(() => (place(), check())))
     sized.observe(box)
     for (const one of box.children) sized.observe(one)
     // A part put in later (a list read in) is watched too; and the box held still or let scroll again.
@@ -3130,6 +3133,7 @@ export function Remembered({ field, value, onChange, placeholder, className: giv
   const sideOf = (input: HTMLInputElement): 'up' | 'down' => (input.getBoundingClientRect().top > window.innerHeight / 2 ? 'up' : 'down')
   const [shut, setShut] = useState<string | null>(null)
   const rows = focused && shut !== value ? sourceRows(all, field, value) : []
+  const box = useRef<HTMLSpanElement>(null)
   const list = useRef<SuggestionListHandle>(null)
   const match = rows[0]?.label.toLowerCase().startsWith(typed) && rows[0].label.length > typed.length ? rows[0].label : undefined
   const ahead = match ? match.slice(value.length) : ''
@@ -3147,7 +3151,7 @@ export function Remembered({ field, value, onChange, placeholder, className: giv
     return typed.length >= 4 ? values.find((one) => digits(one) === digits(typed) && near(one.toLowerCase(), typed)) : undefined
   }
   const chip = (
-    <span className={cn('relative inline-grid [&>*]:col-start-1 [&>*]:row-start-1', /\bw-full\b/.test(className) && 'w-full')}>
+    <span ref={box} className={cn('relative inline-grid [&>*]:col-start-1 [&>*]:row-start-1', /\bw-full\b/.test(className) && 'w-full')}>
       <input
         {...rest}
         onPaste={(event) => {
@@ -3207,9 +3211,9 @@ export function Remembered({ field, value, onChange, placeholder, className: giv
       )}
       {rows.length > 0 && (
         // The editor's own list (note-link-menu.tsx NoteList), under the field, as a task's # list is (task-input.tsx).
-        <div data-source-offers className={cn('tiptap-suggestion-popup absolute left-0 z-50 self-start justify-self-start', focused === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5')} onMouseDown={(event) => event.preventDefault()}>
+        <FieldOffers data-source-offers="" field={box} up={focused === 'up'}>
           <NoteList ref={list} items={rows} command={(item) => (chime('settled'), setShut(item.label), onChange(item.label))} />
-        </div>
+        </FieldOffers>
       )}
     </span>
   )

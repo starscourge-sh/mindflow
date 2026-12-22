@@ -375,6 +375,11 @@ try {
     const wide = {}
     for (const id of pages) {
       await c.go(id); await wait(900)
+      if (id === 'tags') {
+        // The tasks done before are still on record, so their tags are: each says what it holds, never a bare 0 (22 Dec).
+        const counts = await h.evaluate(() => [...document.querySelectorAll('[data-page="tags"] [data-tag-count]')].map((one) => one.innerText.trim()))
+        await check('Tags: a tag whose tasks are all done says so, never 0', counts.some((one) => / done$/.test(one)) && !counts.includes('0'), JSON.stringify(counts))
+      }
       const seen = await h.evaluate((id) => {
         const on = (one) => one.checkVisibility({ visibilityProperty: true, opacityProperty: true })
         const page = [...document.querySelectorAll(`[data-page="${id}"]`)].find(on)

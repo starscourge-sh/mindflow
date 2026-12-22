@@ -203,7 +203,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
           <VirtualList items={lines} keyOf={(line) => line.map((one) => one.tag).join(' ')} holds={(line, id) => line.some((one) => one.tag === id)} cursor={cursor < 0 ? -1 : Math.floor(cursor / across)} estimate={36}>
             {(line, row) => (
               <div className={across > 1 ? 'grid grid-cols-2 gap-x-6' : undefined}>
-              {line.map(({ tag, count, color, examAt, action, recent, last }, at) => {
+              {line.map(({ tag, count, later, color, examAt, action, recent, last }, at) => {
                 const index = row * across + at
                 return (
               <RowMenu key={tag} items={() => tagLines(tag, {
@@ -250,7 +250,9 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
                     </Tip>
                   )
                 })()}
-                <span data-tag-count className="min-w-8 shrink-0 text-right text-sm font-semibold text-foreground tabular-nums"><Count n={count} /></span>
+                {/* All it holds is done: said so, never a bare 0 (22 Dec, after Start fresh). */}
+                {!count && later ? <span data-tag-count className="shrink-0 text-xs text-muted-foreground tabular-nums">{num(later)} done</span>
+                  : <span data-tag-count className="min-w-8 shrink-0 text-right text-sm font-semibold text-foreground tabular-nums"><Count n={count} /></span>}
               </button>
               </RowMenu>
                 )

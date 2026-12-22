@@ -579,6 +579,8 @@ try {
   // on the books page not have the same hover to seek like the others?"); left, the cover is back.
   {
     const face = await h.locator(`[data-reading-book="${pdf}"] .pdf-book-face`).boundingBox()
+    // Come to it from outside: the pointer was still on it from the force click above, so the move here was itself a slide.
+    await h.mouse.move(5, 5); await wait(400)
     await h.mouse.move(face.x + face.width * 0.2, face.y + face.height / 2); await wait(2200)
     const said = () => h.evaluate((src) => document.querySelector(`[data-reading-book="${CSS.escape(src)}"] [data-pdf-scrub-page]`)?.textContent?.trim() ?? null, pdf)
     const before = await said()

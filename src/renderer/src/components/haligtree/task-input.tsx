@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { tagTint } from './tag-icon'
 import { NoteList } from '@/components/note-link/note-link-menu'
+import { FieldOffers } from '@/components/suggestion/field-offers'
 import type { SuggestionListHandle } from '@/components/suggestion/suggestion-renderer'
 import type { NoteSuggestion } from '@/extensions/note-link'
 import { asFolders, useProjects } from '@/lib/projects'
@@ -428,12 +429,11 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
         )}
         {offered.length > 0 && (
           // The editor's own # list (note-link-menu.tsx NoteList), at the # being typed, never at the field's far left.
-          <div data-tag-offers className="tiptap-suggestion-popup absolute top-full mt-1.5" style={{ left: tagAt }}
-            onMouseDown={(event) => event.preventDefault()}>
+          <FieldOffers data-tag-offers="" field={own} along={tagAt}>
             <NoteList ref={list} items={offered} command={(item) => !placing ? take(item.id)
               : item.make ? void makePlace(item.label, true).then((name) => name && take(markOf(name), true))
               : take(markOf(item.label), true)} />
-          </div>
+          </FieldOffers>
         )}
       </span>
       {trail ? trail(read) : <TaskChips read={read} value={value} onKeep={kept && ((kind) => keep(read?.spans.filter((one) => one.kind === kind) ?? []))} />}

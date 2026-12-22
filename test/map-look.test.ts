@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { autoGroups, groupHue, lookOf, shownMap } from '../src/renderer/src/lib/map-look.ts'
+import { autoGroups, groupChoices, groupHue, groupName, lookOf, shownMap } from '../src/renderer/src/lib/map-look.ts'
 
 const node = (id: string, title: string, more: object = {}) => ({ type: 'capture', id, title, kind: 'note', links: 1, ...more })
 const map = {
@@ -47,4 +47,7 @@ test('a group by kind or by words in a name', () => {
   assert.equal(groupHue(map.nodes[1], [{ query: 'waits', colour: 'red' }]), 'red')
   assert.equal(groupHue(map.nodes[1], [{ query: 'kind:note', colour: 'blue' }]), 'blue')
   assert.equal(groupHue(map.nodes[1], [{ query: '#play', colour: 'green' }]), 'green')
+  // A term is kept as `word`: the Map calls it what every list calls it, and takes the word a person types.
+  const term = node('t', 'Sonder', { kind: 'word' })
+  assert.deepEqual([groupChoices([term]).kinds[0].label, groupName('kind:word'), groupHue(term, [{ query: 'kind:term', colour: 'red' }])], ['Term', 'Term', 'red'])
 })

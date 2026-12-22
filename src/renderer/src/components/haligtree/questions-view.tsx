@@ -769,22 +769,24 @@ function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onO
  * taken for a clue still kept.
  */
 function LinkedClues({ of, ids, onOpen }: { of: string; ids: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
-  const notes = useLive(() => Promise.all(ids.map((id) => window.api.captures.get(id).catch(() => null))).then((found) => ({ of: ids.join(), found })),
-    { of: '', found: [] as (Awaited<ReturnType<typeof window.api.captures.get>>)[] }, [ids.join()], ['capture'])
+  // By id: a clue put in or taken out is read with the rest, and those here already stand as they were till then. Kept
+  // by the whole list, one more clue emptied every card to a bare box until all were read again (22 Dec).
+  const notes = useLive(() => Promise.all(ids.map((id) => window.api.captures.get(id).catch(() => null))).then((found) => Object.fromEntries(ids.map((id, at) => [id, found[at]]))),
+    {} as Record<string, Awaited<ReturnType<typeof window.api.captures.get>> | null>, [ids.join()], ['capture'])
   const fullMenu = useFullMenu()
   if (!ids.length) return null
-  const found = notes.of === ids.join() ? notes.found : []
   return (
     <ol data-question-linked className="mb-3 flex flex-col gap-3">
-      {ids.map((id, at) => {
-        const note = found[at]
-        const gone = notes.of === ids.join() && (!note || note.status === 'discarded')
+      {/* Drawn once its note is read, never as an empty card first. */}
+      {ids.filter((id) => id in notes).map((id) => {
+        const note = notes[id]
+        const gone = !note || note.status === 'discarded'
         return (
           <RowMenu key={id} items={() => gone ? [] : [writeLine(of, id), 'separator', ...fullMenu('capture', id, () => onOpen?.('capture', id)) ?? openItems('capture', id)]}>
           <li data-clue-link={id} className="rounded-lg border border-foreground/10 px-3 py-2">
             <button type="button" disabled={gone} onClick={() => (chime('open'), onOpen?.('capture', id))}
               className="mb-1 flex w-full min-w-0 cursor-pointer items-baseline gap-1.5 text-left text-meta text-muted-foreground hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground">
-              <span className="private-text min-w-0 truncate font-medium text-foreground">{note ? shownName(note.label || 'Untitled') : gone ? 'A note no longer kept' : ' '}</span>
+              <span className="private-text min-w-0 truncate font-medium text-foreground">{note ? shownName(note.label || 'Untitled') : 'A note no longer kept'}</span>
               {note && !gone && <span className="shrink-0">{note.kind === 'note' ? 'note' : note.kind}</span>}
             </button>
             {note && !gone && (

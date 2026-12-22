@@ -1851,11 +1851,12 @@ try {
     check('the pane\'s foot leaves out each floating button and nothing between them, nor where one stood before it went',
       beside.cut.length >= 1 && beside.stray.length === 0 && up.stray.length === 0 && after.stray.length === 0, JSON.stringify({ beside, up, after }))
     // Gems' ↓ rises in: its place is cut where it comes to rest from the first, never where its rise has it, which left
-    // a slice of the words under it sharp until it had come (22 Dec). The window's motion slowed tenfold, so it is told on the way.
-    const slow = await h.context().newCDPSession(h)
-    await slow.send('Animation.enable'); await slow.send('Animation.setPlaybackRate', { playbackRate: 0.1 })
+    // a slice of the words under it sharp until it had come (22 Dec). What moves takes ten times as long, so the place is told on the way.
     await h.evaluate(() => {
       window.__cuts = []
+      const own = Element.prototype.animate
+      window.__quick = () => { Element.prototype.animate = own; for (const one of document.getAnimations()) try { one.finish() } catch { /* one that never ends */ } }
+      Element.prototype.animate = function (frames, how) { return own.call(this, frames, typeof how === 'number' ? how * 10 : { ...how, duration: (how?.duration ?? 0) * 10 }) }
       new MutationObserver((all) => {
         for (const { target: foot } of all) {
           const px = (name) => foot.style.getPropertyValue(name).split(' ').map(parseFloat)
@@ -1863,10 +1864,29 @@ try {
         }
       }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] })
     })
-    await c.go('nuggets'); await h.waitForTimeout(2600)
-    await slow.detach()
+    await c.go('nuggets'); await h.waitForTimeout(600)
+    await h.evaluate(() => window.__quick()); await h.waitForTimeout(400)
     const rise = await h.evaluate(() => ({ cuts: window.__cuts, rests: Math.round([...document.querySelectorAll('[data-pane-card] [data-more-below="true"]')].find((one) => one.checkVisibility())?.getBoundingClientRect().bottom ?? 0) }))
     check('a ↓ that rises in has its place cut where it comes to rest, from the first', rise.rests > 0 && rise.cuts.length > 0 && rise.cuts.every((one) => Math.abs(one - rise.rests) <= 1), JSON.stringify(rise))
+    // The window made wide and narrow again: the ↓ is over the middle of the page in every frame drawn, never a frame
+    // behind it (22 Dec: half of what the window gained off, 325px, until the next). Read once each frame is drawn.
+    await h.evaluate(() => {
+      window.__off = []
+      const seen = (sel) => [...document.querySelectorAll(sel)].find((one) => one.checkVisibility())?.getBoundingClientRect()
+      const read = () => {
+        if (!window.__off) return
+        const down = seen('[data-pane-card] [data-more-below="true"]'), page = seen('[data-pane-card] [data-page-scroll] .page-column')
+        if (down && page) window.__off.push([innerWidth, Math.round(down.left + down.width / 2 - page.left - page.width / 2)])
+      }
+      const drawn = new MessageChannel()
+      drawn.port1.onmessage = read
+      const each = () => { if (!window.__off) return; drawn.port2.postMessage(0); requestAnimationFrame(each) }
+      each()
+    })
+    await c.size(1700, 1000); await c.size(1180, 800)
+    const off = await h.evaluate(() => { const all = window.__off; window.__off = null; return all })
+    check('the ↓ keeps to the middle of its page in every frame of a window made wide and narrow',
+      new Set(off.map(([wide]) => wide)).size >= 2 && off.every(([, by]) => Math.abs(by) <= 1), JSON.stringify(off.filter(([, by], n) => Math.abs(by) > 1 || !n).slice(0, 6)))
   }
 
   // Gems is a view of every gem (kept things, 19 Dec: "gems is a view of every remembered note"). An everyday user opens

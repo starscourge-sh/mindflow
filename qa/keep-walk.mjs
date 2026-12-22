@@ -1205,8 +1205,17 @@ try {
     await h.locator('[data-offer-clue]').first().waitFor({ timeout: 8000 }).catch(() => {})
     const offered = await h.locator('[data-offer-clue]').evaluateAll((all) => all.map((one) => one.dataset.offerClue))
     check('under a question, notes offered as clues are never its own: not its clues, not the note written from it', offered.length > 0 && ![note, page.id, all?.id].some((id) => offered.includes(id)), JSON.stringify({ offered, own: [note, page.id, all?.id] }))
+    // The clues already there stay as they are while one more is read: every card emptied to a bare box at once (22 Dec).
+    await h.evaluate(() => {
+      const cards = () => [...document.querySelectorAll('[data-question-linked]')].find((one) => one.checkVisibility())?.querySelectorAll('[data-clue-link]') ?? []
+      window.__clues = { had: cards().length, bare: 0 }
+      window.__clueWatch = new MutationObserver(() => { window.__clues.bare = Math.max(window.__clues.bare, [...cards()].filter((one) => !one.querySelector('[data-clue-note]')).length, window.__clues.had - cards().length) })
+      window.__clueWatch.observe(document.body, { childList: true, subtree: true })
+    })
     await h.locator(`[data-offer-clue="${offered[0]}"] [data-offer-keep]`).click({ timeout: 4000 }).catch(() => {}); await wait(900)
+    const clues = await h.evaluate(() => (window.__clueWatch.disconnect(), window.__clues))
     check('…and “Keep as a clue” keeps the note itself, a link to it in the question', (await sources()).includes(offered[0]), JSON.stringify(await sources()))
+    check('one more clue empties none of the clues already on the page', clues.had >= 2 && clues.bare === 0, JSON.stringify(clues))
     await h.locator(`[data-page="questions"] [data-open="${question}"] [data-clue-link="${note}"]`).first().click({ button: 'right', timeout: 4000 }).catch(() => {}); await wait(500)
     await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Write from this clue/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(1800)
     const single = await written(had)

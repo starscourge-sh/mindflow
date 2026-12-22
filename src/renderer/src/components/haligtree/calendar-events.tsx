@@ -65,6 +65,8 @@ export const hm = (date: string | Date): string => macClock(date instanceof Date
 const clock = (iso: string): string => hm(iso)
 /** "09:30 – 10:30", the way a block, the popover and Upcoming say a time. */
 export const span = (from: string, to: string): string => `${hm(from)} – ${hm(to)}`
+/** The same as a sentence on the page says it: the two times stay on one line ("15:00" ended one and "– 16:00" began the next). */
+const whenHeld = (start: string, end: string, allDay: boolean): string => whenSaid(start, end, allDay, clock).replace(/ – /, '\u00a0–\u00a0')
 
 /**
  * An event (or a timed task) as one row of a list: a mark in its colour, its name, then its time and calendar. The
@@ -815,7 +817,7 @@ export function NewEvent({ ask, held, onMade, words, picked, onName, onPlace, on
         {/* What it will be, plain to read, before it is made. The repeat goes on after a comma, so only its first letter
             turns small: a day's name keeps its capital ("weekly on Sunday", never "weekly on sunday"). */}
         <div data-new-event-said className="flex flex-col gap-1 text-body text-foreground [overflow-wrap:anywhere]">
-          <p><strong className="font-semibold">{(one ? set!.name : read.title) || 'An event'}</strong>, {whenSaid(start, fixedEnd, allDay, clock)}{one ? (one.repeatSaid ? `, ${smallStart(one.repeatSaid)}` : '') : read.repeat ? `, ${smallStart(repeatSaid(read.repeat, start))}` : ''}.</p>
+          <p><strong className="font-semibold">{(one ? set!.name : read.title) || 'An event'}</strong>, {whenHeld(start, fixedEnd, allDay)}{one ? (one.repeatSaid ? `, ${smallStart(one.repeatSaid)}` : '') : read.repeat ? `, ${smallStart(repeatSaid(read.repeat, start))}` : ''}.</p>
           {(place || people.length > 0) && <p>{place && <>At <strong className="font-semibold">{place}</strong>. </>}{people.length > 0 && <>With <strong className="font-semibold">{people.join(', ')}</strong>.</>}</p>}
         </div>
         {/* One quiet line, never a paragraph, saying by example what the words can hold, wrapped where it is long; it gives
@@ -1461,7 +1463,7 @@ export function EventPeek({ id }: { id: string }): React.JSX.Element | null {
   return (
     <div data-event-peek={id} className="flex flex-col gap-2 p-4 text-body text-foreground">
       <p dir="auto" className="font-heading text-xl font-semibold text-pretty">{one.title}</p>
-      <p>{whenSaid(one.start, one.end, one.allDay, clock)}{one.repeatSaid ? `. ${one.repeatSaid}` : ''}</p>
+      <p>{whenHeld(one.start, one.end, one.allDay)}{one.repeatSaid ? `. ${one.repeatSaid}` : ''}</p>
       {one.place && <p>At <strong className="font-semibold">{one.place}</strong></p>}
       {one.people.length > 0 && <p>With <strong className="font-semibold">{one.people.join(', ')}</strong></p>}
       {one.notes && <p className="whitespace-pre-wrap text-foreground/85">{one.notes}</p>}

@@ -121,6 +121,12 @@ try {
     })
     await shot(`narrow-n-${name.toLowerCase()}`)
     check(`560 by 400, ${name}: N opens a new event on a day, its line taking the keys`, !!s.pop && s.focused && s.draft, JSON.stringify(s))
+    // Its times stand on one line: “15:00” ended one and “– 16:00” began the next (22 Dec).
+    const times = await h.evaluate(() => { const line = [...document.querySelectorAll('[data-cal-add] p')].find((one) => /\d – \d/.test(one.innerText.replace(/\u00a0/g, ' '))); if (!line) return null
+      const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), range = document.createRange()
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) { const at = node.data.search(/\d+:\d\d\s–/); if (at < 0) continue; range.setStart(node, at); range.setEnd(node, at + node.data.slice(at).match(/^\S+\s–\s\d+:\d\d/)[0].length); return { says: range.toString(), lines: new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size } }
+      return { says: line.innerText, lines: 0 } })
+    if (name === 'Week') check('…its times on one line', times?.lines === 1, JSON.stringify(times))
     check(`…whole inside the window`, !!s.pop && s.pop.x >= 0 && s.pop.y >= 0 && s.pop.r <= s.win[0] && s.pop.b <= s.win[1], JSON.stringify(s))
     await h.keyboard.press('Escape')
     await wait(500)
@@ -129,6 +135,25 @@ try {
     check(`560 by 400, ${name}: the line under the title is not cut`, !!line && !line.cut, JSON.stringify(line))
   }
   await size(1300, 860)
+
+  // A task written in the Calendar's own box, with a tag: the tags it offers stand whole under the line, over the box and
+  // the page (the box cut them: one of six could be read, 22 Dec), and Tab takes the first.
+  {
+    await wait(500)
+    await h.keyboard.press('n'); await wait(900)
+    await h.locator('[data-cal-add] button', { hasText: /^Task$/ }).first().click(); await wait(500)
+    await h.keyboard.type('Call mum #r', { delay: 30 }); await wait(500)
+    const tags = await h.evaluate(() => [...document.querySelectorAll('[data-tag-offers] button')].map((row) => {
+      const at = row.getBoundingClientRect()
+      return { said: row.innerText.split('\n')[0], whole: [[at.left + 4, at.top + 3], [at.right - 4, at.top + 3], [at.left + 4, at.bottom - 3], [at.right - 4, at.bottom - 3]].every(([x, y]) => row.contains(document.elementFromPoint(x, y))) }
+    }))
+    await shot('task-tags')
+    check('Week, a task with “#r” typed: every tag offered can be read', tags.length > 2 && tags.every((one) => one.whole), JSON.stringify(tags))
+    await h.keyboard.press('Tab'); await wait(300)
+    const words = await h.evaluate(() => document.querySelector('[data-cal-add] [data-task-input]')?.value ?? '')
+    check('…and Tab takes the first', !!tags[0] && words.trim() === `Call mum ${tags[0].said}`, JSON.stringify({ words, first: tags[0]?.said }))
+    await h.keyboard.press('Escape'); await wait(500)
+  }
 
   // An everyday user has a project's event notes kept in a folder: its row's right-click asks the one folder picker,
   // which finds any folder by its name. The menu it had listed the first forty and said nothing of the rest (22 Dec).

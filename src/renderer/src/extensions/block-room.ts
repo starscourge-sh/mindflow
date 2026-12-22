@@ -27,12 +27,15 @@ export function under(doc: ProseMirrorNode, set: DecorationSet | undefined): Dec
  * read from the elements as they stand in `holder`: a copy keeps the marks of its place in the note, not of its new one.
  */
 export function markRoom(holder: ParentNode): void {
+  let before = ""
   for (const one of holder.children) {
-    const before = one.previousElementSibling?.tagName ?? ""
+    // A web page's picture still on its way takes no room (pdf.css [data-wait]), so the blocks round it are neighbours.
+    if (one.matches("[data-wait]") || (one.querySelector("[data-wait]") && !one.textContent?.trim())) continue
     one.classList.remove("mf-after-p", "mf-after-h", "mf-under-widget")
     if (one.tagName === "P" && /^(?:P|H[1-4])$/.test(before)) one.classList.add(before === "P" ? "mf-after-p" : "mf-after-h")
     // Any block under a heading (a quote, a picture, a list): the web reader sets it close to its heading (pdf.css).
     else if (/^H[1-6]$/.test(before)) one.classList.add("mf-after-h")
+    before = one.tagName
   }
 }
 
