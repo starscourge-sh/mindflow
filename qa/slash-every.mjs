@@ -50,10 +50,11 @@ const c = await sandbox({ width: 1280, height: 900 })
 const { h, v, errors } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const EDITOR = '.tiptap.ProseMirror.haligtree-editor:not(.is-line)'
-// The open note's own editor: the one you can write in, in the note's pane, holding the note's first line (never the
+// The open note's own editor: the one you can write in, in the note's pane, holding the note's first line (its own, not
+// the row of properties drawn over it since 21 Dec; never the
 // thought bar's, nor a list row's read-only preview of the same note).
 const MINE = `${EDITOR}[data-mine]`
-const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.firstElementChild?.textContent ?? '').startsWith(first))), first)
+const mark = (first) => h.$$eval(EDITOR, (all, first) => all.forEach((one) => one.toggleAttribute('data-mine', one.isContentEditable && !!one.closest('.note-pane') && (one.querySelector(':scope > :not(.ProseMirror-widget)')?.textContent ?? '').startsWith(first))), first)
 const json = () => h.$$eval(MINE, (all) => all.at(-1).editor.getJSON())
 /** A fresh note holding a title line and an empty line, the cursor on the empty one: made as a power user makes one,
  *  with Writing's “New note”, so it is a kept note with a kept note's ⋯ (an Inbox capture's offers no Export, 19 Dec). */
@@ -95,15 +96,20 @@ try {
     const right = ok(got.block ?? {}, got.all)
     check(`/${title} makes what its name says`, right, `${got.block?.type} ${JSON.stringify(got.block).slice(0, 140)} | peek: ${peek}`)
     await h.keyboard.press('Escape')
+    // “/Text” on an empty line leaves it as it was: nothing for ⌘Z to take back, and the note must hold what it held.
+    if (JSON.stringify(got.all) === JSON.stringify(JSON.parse(before).content)) { check(`/${title}: nothing changed, the "/${title}" typed is gone`, title === 'Text'); await h.keyboard.press('Meta+ArrowDown'); continue }
     // Undo, as many as it takes up to three, back to the note as it was.
     let back = false
+    const undone = []
     for (let i = 0; i < 3 && !back; i++) {
       await h.locator(MINE).last().focus()
       await h.keyboard.press('Meta+z')
       await wait(200)
-      back = JSON.stringify(await json()) === before
+      const now = JSON.stringify(await json())
+      back = now === before
+      undone.push(now)
     }
-    check(`/${title}: ⌘Z takes it back`, back)
+    check(`/${title}: ⌘Z takes it back`, back, back ? '' : `wanted ${before}; got ${undone.join(' then ')}`)
     if (!back) await fresh()
     else { await h.locator(MINE).last().focus(); await h.keyboard.press('Meta+ArrowDown') }
   }

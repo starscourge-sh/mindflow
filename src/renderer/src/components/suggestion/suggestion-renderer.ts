@@ -9,6 +9,7 @@ import { dockRoom } from "@/lib/dock-room"
 import { FLOAT_ROOM } from "@/lib/traffic-lights"
 import { chime, click } from "@/lib/sound"
 import { listDirection } from "@/lib/menu-keys"
+import { closeHistory } from "@tiptap/pm/history"
 import type { PluginKey } from "@tiptap/pm/state"
 import {
   SuggestionPluginKey,
@@ -63,6 +64,19 @@ export interface SuggestionListHandle {
 type SuggestionList<I> = ForwardRefExoticComponent<
   PropsWithoutRef<SuggestionProps<I>> & RefAttributes<SuggestionListHandle>
 >
+
+/**
+ * What a row does is its own step for ⌘Z. Picked within half a second of the last letter, it was joined to the words just
+ * typed: a title, then “/Heading 2” typed straight on, and one ⌘Z took the title away with the heading (slash-every, 22 Dec).
+ */
+const ownStep = <I>(props: SuggestionProps<I>): SuggestionProps<I> => ({
+  ...props,
+  command: (item) => {
+    const { view } = props.editor
+    view.dispatch(closeHistory(view.state.tr))
+    props.command(item)
+  },
+})
 
 /**
  * The popup half of a suggestion menu, shared by `/` and `:`.
@@ -143,7 +157,7 @@ export function createSuggestionRenderer<I>(
     return {
       onStart: (props) => {
         renderer = new ReactRenderer(List, {
-          props,
+          props: ownStep(props),
           editor: props.editor,
           className: "tiptap-suggestion-popup",
         })
@@ -165,7 +179,7 @@ export function createSuggestionRenderer<I>(
         window.addEventListener("focusin", onFocus, true)
         chime("open")
       },
-      onUpdate: (props) => ((caret = props.clientRect), renderer?.updateProps(props)),
+      onUpdate: (props) => ((caret = props.clientRect), renderer?.updateProps(ownStep(props))),
       // Moving through the menu ticks; choosing lands with the pickers' chord.
       onKeyDown: (props) => {
         const handled = renderer?.ref?.onKeyDown(props) ?? false
