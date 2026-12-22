@@ -75,11 +75,21 @@ try {
   // A smaller window, where a week has room for a line or two: every name in it is whole, and what has no line is counted.
   for (const [wide, high] of [[1190, 730], [1190, 600]]) {
     await size(wide, high); await wait(900)
-    const cut = await h.evaluate(() => {
+    // The things in each day, and the bars across days in each week.
+    const cutNow = () => h.evaluate(() => {
       const run = document.querySelector('[data-month-run]')?.getBoundingClientRect()
-      return [...document.querySelectorAll('[data-month-run] [data-day]')].filter((day) => { const at = day.getBoundingClientRect(); return run && at.top >= run.top - 1 && at.bottom <= run.bottom + 1 })
-        .flatMap((day) => { const foot = day.getBoundingClientRect().bottom; return [...day.querySelectorAll('button')].filter((one) => { const list = one.closest('.overflow-hidden')?.getBoundingClientRect().bottom ?? foot; return one.getBoundingClientRect().height > 4 && one.getBoundingClientRect().bottom > Math.min(foot, list) + 1 }).map((one) => `${day.dataset.day}: ${one.textContent.trim().slice(0, 30)}`) })
+      const past = (box, things) => {
+        const at = box.getBoundingClientRect()
+        if (!run || at.top < run.top - 1 || at.bottom > run.bottom + 1) return []
+        return things.map((one) => ({ one, r: one.getBoundingClientRect(), list: one.closest('.overflow-hidden')?.getBoundingClientRect() })).filter(({ r, list }) => r.height > 4 && r.bottom > Math.min(at.bottom, list?.bottom ?? at.bottom) + 1)
+          .map(({ one, r, list }) => `${box.dataset.day ?? box.dataset.monthWeek}: ${one.textContent.trim().slice(0, 24)} ${Math.round(r.bottom)} past ${Math.round(Math.min(at.bottom, list?.bottom ?? at.bottom))}`)
+      }
+      return [...[...document.querySelectorAll('[data-month-run] [data-day]')].flatMap((day) => past(day, [...day.querySelectorAll('button')])),
+        ...[...document.querySelectorAll('[data-month-run] [data-month-week]')].flatMap((week) => past(week, [...week.querySelectorAll('[data-month-bars] > div')]))]
     })
+    // The weeks glide to their new height: read once they stand still.
+    let cut = await cutNow()
+    for (let n = 0; n < 12 && cut.length; n++) (await wait(250), (cut = await cutNow()))
     const days = await h.evaluate(() => document.querySelectorAll('[data-month-run] [data-day] [data-plan-more], [data-month-run] [data-day] [data-plan-more-events]').length)
     check(`Month at ${wide} by ${high}: no name in a day is cut through, and what does not fit is counted`, !cut.length && days > 0, JSON.stringify({ cut: cut.slice(0, 6), counted: days }))
     await shot(`month-${high}`)

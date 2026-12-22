@@ -352,6 +352,10 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   /** One week: its number, its seven days and the bars across them; `place` puts it in the run. */
   const week = (monday: Dayjs, room: number, laid: ReturnType<typeof layBars>, shown: Dayjs | null, edge: boolean, place?: React.CSSProperties): React.JSX.Element => {
     const weekDays = Array.from({ length: 7 }, (_, at) => monday.add(at, 'day'))
+    // Only the lanes the week has room for: one more was drawn through the week's own foot, its name cut in half (22 Dec).
+    // The bars past them are counted on each day they cover.
+    const lanes = Math.min(laid.lanes, room)
+    const unseen = (at: number): number => laid.placed.filter(({ from, to, lane }) => lane >= lanes && from <= at && to >= at).length
     return (
       <div key={dayKey(monday)} data-month-week={dayKey(monday)} style={place} className={`${COLS} min-h-0 ${edge ? 'pt-px' : ''} ${place ? 'absolute inset-x-0' : 'relative'}`}>
         {/* The week's summary rests as a dot under its number, its words in the tip, as a calendar keeps a note out of the
@@ -371,10 +375,10 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
             </Tip>
           )
         })()}
-        {weekDays.map((day) => {
+        {weekDays.map((day, at) => {
           const key = dayKey(day)
           return <Cell key={key} wide={wide} fresh={fresh} day={day} lines={linesOf(on.get(key))} today={today} outside={!!shown && !day.isSame(shown, 'month')} count={marking ? (opens.get(key) ?? 0) : 0} caught={caught.get(key)} sky={skyOn.get(key)} flags={marksOn(marks, key)}
-            room={room - laid.lanes} reserve={laid.lanes} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
+            room={room - lanes} reserve={lanes} unseen={unseen(at)} adding={adding === key} onDay={onDay} onLine={open} onPickLine={onTask ? undefined : (line) => line.kind !== 'back' && setPickedTask(line.task.id)} lineMenu={(line) => (line.kind === 'back' ? [] : taskMenu(line.task, { open: () => open(line), now: taskNow.current }))} onItem={item}
             // The draft of what is being made here leads the day's things, and the popover is tied to it.
             extra={draftAt && draftAt.day === key ? [<DraftMark key="draft" shape="line" kind={draftAt.kind} color={draftColor} at={placeKey(draftAt)} />, ...(dayExtra?.(key) ?? [])] : dayExtra?.(key)}
             onAdd={() => (onAddDay ? onAddDay(key) : openAdd({ day: key, minute: null, length: 0, kind: 'task' }))}
@@ -383,9 +387,9 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
             menu={dayMenu ? () => dayMenu(key) : own ? () => addLines(openAdd, key, null) : undefined} />
         })}
         {/* The week's bars, each one piece across the days it covers, under the dates. */}
-        {laid.placed.length > 0 && (
+        {lanes > 0 && (
           <div data-month-bars className="pointer-events-none absolute inset-x-0 grid gap-x-px px-px" style={{ top: HEAD() + (edge ? 1 : 0), gridTemplateColumns: '2rem repeat(7, minmax(0, 1fr))', gridAutoRows: `${LINE()}px`, rowGap: 0 }}>
-            {laid.placed.map(({ bar, from, to, lane }) => (
+            {laid.placed.filter(({ lane }) => lane < lanes).map(({ bar, from, to, lane }) => (
               <div key={`${bar.key}:${dayKey(monday)}`} className="pointer-events-auto grid min-w-0 px-1" style={{ gridColumn: `${from + 2} / ${to + 3}`, gridRow: lane + 1 }}>{bar.render(dayKey(weekDays[from]))}</div>
             ))}
           </div>
@@ -913,7 +917,7 @@ function DaySticker({ one, day }: { one: DayPicture; day: Dayjs }): React.JSX.El
   )
 }
 
-function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, extra: given = [], picture, fresh: made }: {
+function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flags, adding, onAdd, onPress, onPick, menu, onDay, onLine, onPickLine, lineMenu, onItem, room, reserve = 0, unseen = 0, extra: given = [], picture, fresh: made }: {
   fresh?: string[] | null
   /** The picture the day earned, under its date and things. */
   picture?: DayPicture
@@ -924,6 +928,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
   day: Dayjs
   /** Lines kept empty under the date for the week's bars. */
   reserve?: number
+  /** Bars across this day its week has no lane for: counted in its “+N”. */
+  unseen?: number
   extra?: React.ReactNode[]
   /** The chip lines a day's height holds. */
   room: number
@@ -981,12 +987,12 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
   const pinned = goals.slice(0, free)
   const marked = flags.slice(0, free - pinned.length)
   const roomy = free - pinned.length - marked.length
-  const folded = goals.length + flags.length - pinned.length - marked.length
+  const folded = unseen + goals.length + flags.length - pinned.length - marked.length
   // Come in where no draft stood, it makes its own line: it opens and the day's other things glide down.
   // Where another just-made one stood (one put down after it), it takes that line by fading in, as where a draft stood.
   const drafted = useRef(false)
   useEffect(() => void (drafted.current = !!draft || held))
-  const total = given.length - (draft ? 1 : 0) + all0.length + flags.length
+  const total = unseen + given.length - (draft ? 1 : 0) + all0.length + flags.length
   const all = !folded && extra.length + lines.length <= roomy
   const events = all ? extra : extra.slice(0, Math.max(0, roomy - 1))
   const shown = all ? lines.length : Math.max(0, roomy - 1 - events.length)
