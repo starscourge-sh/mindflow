@@ -38,12 +38,14 @@ const shot = (w, name) => w.screenshot({ path: join(shots, `${name}.png`), omitB
 const day = (n) => { const d = new Date(Date.now() + Number(process.env.HALIGTREE_QA_SHIFT ?? 0)); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 try {
-  await v('settings:set', { sounds: false, hintRate: 0 })
+  // The old one-setting-for-every-goal left on in a book from before (the owner's said "always"): it puts nothing up now.
+  await v('settings:set', { sounds: false, hintRate: 0, goalBeacon: 'always' })
   // The goals of the walk: the book's own Dune goal, a three-digit one, and a long name.
   const make = async (title, target) => { const id = await v('goal:new', title, target, day(-20)); await v('goal:beacon:set', id, 'always'); return id }
   const odyssey = await make('Read the whole Odyssey: 24 books', day(215))
   // An everyday user makes a goal and asks nothing of the desktop: it never goes on screen, long after it was made (the owner, 20 Dec: "i dont
-  // remember asking for this goal to be on desktop"). Off is the default, and the example book no longer sets it.
+  // remember asking for this goal to be on desktop"; 22 Dec: "why do goals just appear here if i did not explicitly put them
+  // on desk top?"). Only a goal's own choice puts it there, and the example book sets it for Dune alone.
   const quiet = await v('goal:new', 'Learn a trade', day(365), day(0))
   const long = await make('Write the first full draft of the long essay on memory and attention before the spring term', day(40))
   await wait(3500)

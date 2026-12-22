@@ -67,7 +67,7 @@ import { pageFor } from './pages'
 import { lineAt, menuOpenFor, popupMenu, registerPopupMenu, type PopupLine } from './popup-menu'
 import { hintRoom, type HintSide } from './hint-room'
 import { registerLongNames } from './long-names'
-import { pillInNotch, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, beaconDefault, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
+import { pillInNotch, nameLongOn, aiStudyOn, activeSession, extendRunning, whenNudge, atLogin, badge, tempusDots, boxAutoHide, boxOneLine, boxPlacement, gate, motionOn, openGoals, registerHome, registerHaligtree, tasksOutOfInbox, showStickies, stickyPrefs, wasTucked, toggleSafeMode, whenKeys, whenRecordings, whenIcon, appIcon, dockBadgeIs, recordingPrefs, type Recordings, type OpenGoal, whenSafeMode, whenStepAway, meetingSeen, quietSeen, whenGoals, setGoalBeacon, whenStickies, focusBubbleShown, focusToolsOn, whenFocusShows, sleepChoice, startLook, sunPlace } from './haligtree'
 import { daysLeft, percent, tempus, wayThrough } from './goal-days'
 import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
@@ -3098,9 +3098,13 @@ const moments = (): Map<string, string> => {
   return momentsDone
 }
 let lastAppear = Date.now()
-/** A goal's beacon as it should be now. */
+/**
+ * A goal's beacon as it should be now. Off until asked for on the goal itself: one setting for every goal at once put
+ * each new goal on the desktop by itself, and 14 were turned off one by one (the owner, 22 Dec: "why do goals just
+ * appear here if i did not explicitly put them on desk top?").
+ */
 const beaconMode = (goal: { goalAt: string; beacon: 'always' | 'sometimes' | 'off' | null }): 'always' | 'sometimes' | 'off' => {
-  const mode = goal.beacon ?? beaconDefault()
+  const mode = goal.beacon ?? 'off'
   return mode === 'sometimes' && daysLeft(goal.goalAt) <= 7 ? 'always' : mode
 }
 /** Every goal's beacon made, taken down or tucked as its goal says now. */

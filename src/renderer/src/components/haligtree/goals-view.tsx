@@ -621,7 +621,7 @@ const lastSaid = (item: Item): string => {
   return [when[0].toUpperCase() + when.slice(1), logsSaid(item.clues)].filter(Boolean).join(' · ')
 }
 
-function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; /** Settings' On screen, for goals with none of their own. */ beacon?: Beacon; open?: string; cursor?: string; chosen: string[]
+function GoalTable({ needs, rest, today, sort, onSort, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; open?: string; cursor?: string; chosen: string[]
   onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => RowItem[] }): React.JSX.Element {
   const by = sortColumn(sort, onSort)
   // Someday's goals have no day: its three columns stood there empty.
@@ -632,7 +632,7 @@ function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, cho
   const part = (list: Item[]): React.JSX.Element => (
     <div role="list" className="flex flex-col">
       {list.map((one, at) => <GoalRow key={one.id} item={one} days={days} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
-        run={runAt(list, at, (each) => chosen.includes(each.id))} beacon={beacon} onRow={onRow} onLog={onLog} menu={menuFor(one)} />)}
+        run={runAt(list, at, (each) => chosen.includes(each.id))} onRow={onRow} onLog={onLog} menu={menuFor(one)} />)}
     </div>
   )
   // Flat, as it comes; grouped (Display, Grouping), the ones that need you now stand as a part of their own over the rest.
@@ -657,7 +657,7 @@ function GoalTable({ needs, rest, today, sort, onSort, beacon, open, cursor, cho
 }
 
 /** One goal in Goals' Table: its colour (pressed, its colour and whether it stays on screen, in place), name, day, days left, time gone and last log. */
-function GoalRow({ item, days, today, open, cursor, picked, run, beacon, onRow, onLog, menu }: { item: Item; /** The day, the days left and the time gone are columns here. */ days: boolean; today: string; open: boolean; cursor: boolean; picked: boolean; run?: string; beacon?: Beacon
+function GoalRow({ item, days, today, open, cursor, picked, run, onRow, onLog, menu }: { item: Item; /** The day, the days left and the time gone are columns here. */ days: boolean; today: string; open: boolean; cursor: boolean; picked: boolean; run?: string
   onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menu: RowItem[] }): React.JSX.Element {
   const [colours, setColours] = useState(false)
   const dated = !!item.goalAt
@@ -690,7 +690,7 @@ function GoalRow({ item, days, today, open, cursor, picked, run, beacon, onRow, 
               onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
               <Island compact title="Its colour"><GoalColor item={item} named={false} /></Island>
               {/* On screen is a countdown kept in sight: a someday goal, or one ended, has none to keep (as on its page). */}
-              {live && dated && <Island compact title="On screen"><BeaconPick item={item} fallback={beacon} /></Island>}
+              {live && dated && <Island compact title="On screen"><BeaconPick item={item} /></Island>}
             </PopoverContent>
           </Popover>
           <span data-goal-name className={`private-text min-w-0 text-body font-medium @max-[38rem]/goals:line-clamp-4 @max-[38rem]/goals:wrap-anywhere @[38rem]/goals:truncate ${live ? 'text-foreground' : 'text-muted-foreground'}`}>{item.title}</span>
@@ -1126,7 +1126,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           <TabChips name="goals" float tabs={lists.map((one) => ({ ...one, value: one.id }))} value={show} onChange={switchTo} drops={drops} />
         </FloatingSwitch></div>}
         {!listShown ? null : items.length && table ? (
-          <GoalTable needs={needs} rest={rows} today={today} sort={sort} onSort={(next) => setView({ ...view, sort: next })} beacon={settings?.goalBeacon} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
+          <GoalTable needs={needs} rest={rows} today={today} sort={sort} onSort={(next) => setView({ ...view, sort: next })} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
             onRow={(event, id) => several.picking.click(event, id) || (chime('open'), pick(id))} onLog={logOn} menuFor={menuFor} />
         ) : items.length ? (
           <div data-goals-column>
@@ -1382,7 +1382,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
         {/* Where it shows, and whether its name does. A someday goal has no countdown to keep in sight: only its name. */}
         <Island compact title="Where it shows">
           {!item.closedAt && !dateless && <>
-            <BeaconPick item={item} fallback={settings?.goalBeacon} />
+            <BeaconPick item={item} />
             <Prop icon={ICON(ACT.home(onHome(item)))} active={onHome(item)} onClick={() => setOnHome(item, !onHome(item))} tip={onHome(item) ? 'Shown at the top of Home' : 'Home then shows only the goals you choose, in the order you chose them'}>
               <span data-goal-home={onHome(item) ? 'on' : 'off'}>{ACT.home(onHome(item))}</span>
             </Prop>
@@ -1423,11 +1423,11 @@ function CrossedOff({ id, day }: { id: string; day: string }): React.JSX.Element
 }
 
 /**
- * Whether a goal is kept on screen (its beacon): always, now and then, or off, with what that means under it. One
+ * Whether a goal is kept on screen (its beacon): always, now and then, or off (to start), with what that means under it. One
  * control on the goal's page and in its row's popover in Goals' table, so the two are one setting said one way.
  */
-function BeaconPick({ item, fallback }: { item: Pick<Item, 'id' | 'beacon'>; /** Settings' choice for goals that have none of their own. */ fallback?: Beacon }): React.JSX.Element {
-  const beacon: Beacon = item.beacon ?? fallback ?? 'off'
+function BeaconPick({ item }: { item: Pick<Item, 'id' | 'beacon'> }): React.JSX.Element {
+  const beacon: Beacon = item.beacon ?? 'off'
   const setBeacon = (mode: Beacon): void => {
     if (mode === beacon) return
     const was = item.beacon

@@ -537,11 +537,6 @@ const DEFAULTS = {
   monthCaptures: false,
   // A goal with no log for a week says so in the box, more plainly as it goes on.
   goalNudges: true,
-  // A goal's beacon, a small window of its own on every Space: 'always',
-  // 'sometimes' (at a few moments a day, then tucked away) or 'off'. Each
-  // goal can say otherwise; in its last week 'sometimes' stays. Off to start: a goal goes on the desktop only when you
-  // ask (the owner, 20 Dec: "i dont remember asking for this goal to be on desktop"); Settings' "Goals on screen".
-  goalBeacon: 'off' as 'always' | 'sometimes' | 'off',
   // Every bar that fills: the plain line (the Goals page's, to start), a
   // plain bar, a lightsaber, or a dinosaur running along it.
   progressBars: 'line' as 'line' | 'plain' | 'saber' | 'dino',
@@ -819,7 +814,7 @@ export const whenGoals = (tell: () => void): void => void (goalsTold = tell)
 /** The goal cards read the goals again now: one went to the Bin, the archive, or back. */
 export const tellGoals = (): void => goalsTold()
 /**
- * One goal's “Goal on screen”: 'always', 'sometimes' or 'off', or null to follow Settings again. From its page
+ * One goal's “Goal on screen”: 'always', 'sometimes' or 'off'; null, never asked, is off. From its page
  * (goal:beacon:set), and from its card on the desktop: taken down by hand, its goal's goes to off (index.ts
  * takeDownSticky), and “Put it back” makes it what it was.
  */
@@ -828,8 +823,6 @@ export function setGoalBeacon(id: string, mode: 'always' | 'sometimes' | 'off' |
   goalsTold()
   return done
 }
-/** Each goal's beacon unless the goal says otherwise: 'always', 'sometimes' or 'off'. */
-export const beaconDefault = (): 'always' | 'sometimes' | 'off' => settings().goalBeacon
 export const tempusDots = (): boolean => settings().tempusDots === true
 
 /** Told when where a session's time shows changes: the bubble comes or goes. */
@@ -1991,7 +1984,7 @@ export function registerHaligtree(): void {
     if ('stickiesShown' in patch) stickiesTold()
     if ('spellcheck' in patch || 'spellLanguages' in patch) spelling()
     if ('openAtLogin' in patch) atLogin()
-    if ('goalBeacon' in patch || 'tempusDots' in patch) goalsTold()
+    if ('tempusDots' in patch) goalsTold()
     if ('focusShows' in patch || 'focusTools' in patch || 'pillSits' in patch) focusShowsTold()
     if ('inRecordings' in patch) recordingsTold()
     if ('appIcon' in patch) iconTold()
