@@ -70,6 +70,9 @@ export function notePowers({ table, id, kind, fields, text, body, origin, onOpen
     // Its source's card goes with it, locked or not.
     belowTitle: reading ? (card || head ? <>{card}{head}</> : undefined) : <>{card}<PropertyStrip table={table} id={id} kind={kind} fields={fields} text={text} body={body} created={created} updated={updated} sourced={!!source} cited={!!cites?.where?.trim()} />{head}<div data-name-offer-slot className="empty:hidden" /></>,
     stripFirst: titled,
+    // Its first line is its name, set as a title: empty (a link whose page is gone), it says the name the note goes by,
+    // as an empty title does (captures-view.tsx `PageTitle`), never the hint for writing, two lines tall.
+    placeholder: titled || reading ? undefined : text || 'New note',
     onPropertyLine: keepPropertyLine(table, id),
     findNotes: findCaptures,
     findHeadings,

@@ -1,7 +1,7 @@
 // Run with: node --test test/spoken.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spoken } from '../src/renderer/src/lib/spoken.ts'
+import { spoken, spokenGap } from '../src/renderer/src/lib/spoken.ts'
 
 test('spoken punctuation becomes marks, with capitals after each sentence', () => {
   assert.equal(spoken('hello there full stop how are you question mark'), 'Hello there. How are you?')
@@ -20,4 +20,13 @@ test('words joined to what was there: a space after a word, a capital only at a 
   assert.equal(spoken('then', 'Done.'), ' Then')
   assert.equal(spoken('I think so', 'and'), ' I think so')
   assert.equal(spoken('', 'x'), '')
+})
+
+test('words spoken in front of a word stand apart from it, and before a mark or a space they do not', () => {
+  assert.equal(spokenGap('nobody missed a beat', 'One page a week'), ' ')
+  assert.equal(spokenGap('nobody missed a beat', '“Quoted”'), ' ')
+  assert.equal(spokenGap('nobody missed a beat', ', and then'), '')
+  assert.equal(spokenGap('nobody missed a beat', ' and then'), '')
+  assert.equal(spokenGap('nobody missed a beat', ''), '')
+  assert.equal(spokenGap('', 'One page'), '')
 })

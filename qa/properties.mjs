@@ -230,6 +230,14 @@ try {
   await h.waitForTimeout(900)
   const used = await field()
   check('7. “Use it” writes it as the meaning: no longer offered, no longer empty', /passer-by/.test(used?.words ?? '') && !used.offer && !used.empty, JSON.stringify(used))
+  // Read whole where it stands: it wraps in its row, with “Show more” past three lines, never cut at the row's end.
+  const read = await h.evaluate(() => {
+    const row = [...document.querySelectorAll('[data-property="definition"]')].find((one) => one.offsetParent !== null)
+    const words = row?.querySelector('.private-text'); const range = document.createRange(); if (!words) return null
+    range.selectNodeContents(words)
+    return { wide: Math.round(range.getBoundingClientRect().right - row.getBoundingClientRect().right), tall: Math.round(words.scrollHeight - words.clientHeight), more: !!row.querySelector('[data-show-more]') }
+  })
+  check('7. its meaning is read whole in its row, wrapped, or says “Show more”', !!read && read.wide <= 0 && (read.tall <= 1 || read.more), JSON.stringify(read))
   // Stored once, in its "Meaning or answer" (the owner, 19 Dec: "each type indicates all its info in the properties"; "the
   // body then becomes the place i choose to brain dump about the thing"): its words are still the term alone, and Words
   // reads it as answered from the property.

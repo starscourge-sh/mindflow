@@ -10,7 +10,7 @@ import { startWorking } from '@/components/haligtree/beam'
 import { refuse, refuseMic } from '@/components/haligtree/ui'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { spoken } from '@/lib/spoken'
+import { spoken, spokenGap } from '@/lib/spoken'
 import { dictation, stopRecording } from '@/lib/recording'
 
 /**
@@ -166,8 +166,10 @@ function keepInSight(words: HTMLElement | null): void {
 /** The words settled: typed into a note for good, the caret after them. */
 function firm(field: Field, text: string): void {
   if (field.kind === 'input') {
-    show(field, text)
-    field.input.setSelectionRange(field.at + field.length, field.at + field.length)
+    const gap = spokenGap(text, field.input.value.slice(field.at + field.length))
+    show(field, text + gap)
+    const end = field.at + field.length - gap.length
+    field.input.setSelectionRange(end, end)
     return
   }
   const { editor } = field
@@ -180,6 +182,8 @@ function firm(field: Field, text: string): void {
     if (i) (tr.split(at), (at += 2))
     if (part) (tr.insertText(part, at), (at += part.length))
   })
+  const gap = spokenGap(text, tr.doc.textBetween(at, Math.min(at + 1, tr.doc.content.size), '\n', ' '))
+  if (gap) tr.insertText(gap, at)
   if (text) tr.setSelection(TextSelection.create(tr.doc, at)).scrollIntoView()
   editor.view.dispatch(tr)
   editor.view.focus()

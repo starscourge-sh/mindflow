@@ -121,18 +121,30 @@ export function useClearOfFoot(ref: RefObject<HTMLElement | null>): void {
 
 /** What floats at each pane's foot and is to stay sharp over it, each by where it stands now. */
 const clear = new WeakMap<HTMLElement, Map<Element, { left: number; top: number; right: number; bottom: number }>>()
+/** The pane each of them was told in. */
+const stood = new WeakMap<Element, HTMLElement>()
 const cutHole = (card: HTMLElement): void => {
   const foot = card.querySelector<HTMLElement>(':scope > [data-pane-foot]')
   if (!foot) return
-  const all = [...(clear.get(card)?.values() ?? [])].filter((one) => one.right > one.left && one.bottom > one.top)
-  if (!all.length) return void (foot.style.removeProperty('--mf-hole-at'), foot.style.removeProperty('--mf-hole-size'))
-  const f = foot.getBoundingClientRect()
-  const left = Math.min(...all.map((one) => one.left))
-  const top = Math.min(...all.map((one) => one.top))
-  const right = Math.max(...all.map((one) => one.right))
-  const bottom = Math.max(...all.map((one) => one.bottom))
-  foot.style.setProperty('--mf-hole-at', `${Math.round(left - f.left)}px ${Math.round(top - f.top)}px`)
-  foot.style.setProperty('--mf-hole-size', `${Math.round(right - left)}px ${Math.round(bottom - top)}px`)
+  const told = [...(clear.get(card)?.values() ?? [])]
+  const f = told.length ? foot.getBoundingClientRect() : null
+  // Only what stands on the foot: "Top", lifted over "New", is above it.
+  const holes = !f ? [] : told.filter((one) => one.right > one.left && one.bottom > f.top && one.top < f.bottom).sort((a, b) => a.left - b.left)
+  // The ↓ and "Top" at once are two holes: one from the first to the last left every word between them sharp (22 Dec).
+  // Two that touch, or more than two, are one from there on.
+  const [one, ...rest] = holes
+  const apart = rest.length > 0 && rest[0].left > one.right
+  for (const [name, group] of [['--mf-hole', apart ? [one] : holes], ['--mf-hole-two', apart ? rest : []]] as const) {
+    if (!f || !group.length) {
+      foot.style.removeProperty(`${name}-at`)
+      foot.style.removeProperty(`${name}-size`)
+      continue
+    }
+    const left = Math.min(...group.map((at) => at.left))
+    const top = Math.min(...group.map((at) => at.top))
+    foot.style.setProperty(`${name}-at`, `${Math.round(left - f.left)}px ${Math.round(top - f.top)}px`)
+    foot.style.setProperty(`${name}-size`, `${Math.round(Math.max(...group.map((at) => at.right)) - left)}px ${Math.round(Math.max(...group.map((at) => at.bottom)) - top)}px`)
+  }
 }
 
 /**
@@ -143,8 +155,12 @@ const cutHole = (card: HTMLElement): void => {
  * Told again whenever it may have moved (`at` false: it is gone, or there is words under it and it is put away).
  */
 export function clearOfFoot(el: Element | null, at: boolean, /** Room left round it, where only bare page is (a pill shown only there). */ room = 0): void {
-  const card = el?.closest<HTMLElement>('[data-pane-card]')
-  if (!el || !card) return
+  if (!el) return
+  // One going is let go in the pane it was told in: taken away with its page it is in no pane by then, and the foot kept
+  // its hole for every page after ("s bef", sharp in the Journal's soft foot, where Home's ↓ had stood: 22 Dec frames).
+  const card = at ? el.closest<HTMLElement>('[data-pane-card]') : stood.get(el)
+  if (!card) return
+  stood.set(el, card)
   const map = clear.get(card) ?? new Map<Element, { left: number; top: number; right: number; bottom: number }>()
   clear.set(card, map)
   // Measured only when it is told where it stands: one going away is let go unread (a read here, as a note closed, made

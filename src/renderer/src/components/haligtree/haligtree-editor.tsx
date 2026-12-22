@@ -2302,6 +2302,9 @@ function Surface({
   // over the words there once the block had settled (editor-stress crowd, 19 Dec: a picture carried one place down left
   // its grip over “Plutarch's” and a citation in the line above). Faded while the blocks land (haligtree-editor.scss),
   // it is placed at once beside its block when they have, and fades back in there, never gliding across the words.
+  // And whenever the words take another width or height with the pointer still (the window made narrower, the side panel
+  // opened, a picture above loaded): the plugin hears only the pointer and the text, so the grip stayed where the block
+  // had been, over the words of the line above (sandbox-works at 1180, 22 Dec).
   useEffect(() => {
     if (!editor || !handles) return
     const dom = editor.view.dom
@@ -2328,7 +2331,9 @@ function Surface({
     }
     dom.addEventListener(LINES, again)
     document.addEventListener(LANDED, again)
-    return () => (dom.removeEventListener(LINES, again), document.removeEventListener(LANDED, again))
+    const sized = new ResizeObserver(() => blockTarget.current && again())
+    sized.observe(dom)
+    return () => (dom.removeEventListener(LINES, again), document.removeEventListener(LANDED, again), sized.disconnect())
   }, [editor, handles])
 
   // A nested block's handle sits over its parent's padding, so reaching for it

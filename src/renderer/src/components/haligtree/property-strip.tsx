@@ -425,7 +425,8 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   return (
     <div data-property-strip data-in-panel={panel ? '' : undefined} data-properties-open={shut ? undefined : ''} ref={strip} inert={locked || undefined} data-locked={locked || undefined}
       className={panel ? 'mb-2 flex flex-col border-b border-border/60 pb-2 text-control' : '@container/props flex flex-col pt-1 pb-5 text-meta'} onMouseDown={(event) => event.stopPropagation()}>
-      {empty ? (locked ? null : <div className="flex flex-wrap items-center gap-1">{addButton}{addTagButton}</div>) : (
+      {/* Locked, the two buttons go unseen but keep their row on the note's page: the words jumped up 36px as it went. */}
+      {empty ? (locked && panel ? null : <div className={`flex flex-wrap items-center gap-1 ${locked ? 'invisible' : ''}`}>{addButton}{addTagButton}</div>) : (
         <>
           {panel ? (
             // As the details' other groups head themselves: a chevron, the name, folded by a click.
@@ -459,6 +460,8 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                 </div>
               )}
               {shown.map((prop) => {
+                // Words wrap: a meaning (a long value) was cut at one line on its own page (22 Dec).
+                const wraps = prop.type === 'text' || prop.type === 'long'
                 // The dictionary's meaning, offered while the word's meaning is empty and its editor is not open (typing your own puts it away).
                 const offered = prop === meaningRow && open !== prop.key ? offer : null
                 // Its lines take the room they need: in the one-line field of a long value (the meaning is one) they stood centred
@@ -478,10 +481,10 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                           if (event.key === 'Enter' && found) (event.preventDefault(), event.stopPropagation(), use())
                           else if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), hideOffer())
                         } : undefined}
-                        className={`inline-flex ${panel ? 'min-h-8 py-1.5' : prop.type === 'text' || found ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
+                        className={`inline-flex ${panel ? 'min-h-8 py-1.5' : wraps || found ? 'min-h-7 py-1' : 'h-7'} min-w-0 items-center rounded-md ${size.pad} text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none data-[state=open]:bg-accent`}>
                         {found ? <span data-meaning-offer className="mf-report-in private-text text-muted-foreground italic hyphens-auto [overflow-wrap:break-word]">{found.text}</span>
                           : prop.value === undefined || prop.value === '' ? <span className="text-muted-foreground">Empty</span>
-                          : prop.type === 'text' && typeof prop.value === 'string' && !/^\d{4}-\d\d-\d\dT/.test(prop.value) ? <LongValue text={prop.value} />
+                          : wraps && typeof prop.value === 'string' && !/^\d{4}-\d\d-\d\dT/.test(prop.value) ? <LongValue text={prop.value} />
                           : <span className={`private-text text-foreground ${panel ? 'line-clamp-2 hyphens-auto [overflow-wrap:break-word]' : 'truncate'}`}>{prop.type === 'link' ? <LinkName link={String(prop.value)} /> : said(prop)}</span>}
                       </button>
                     </PopoverTrigger>

@@ -209,6 +209,14 @@ try {
   const before = await ink()
   await openSettings()
   await section('Appearance')
+  // What hangs under a setting stands right under that one: “Smooth scrolling” stood between “Dark frame” and its two,
+  // so “How dark” hung off the scrolling (22 Dec).
+  const hangs = await h.evaluate(() => Object.fromEntries(['How dark', 'Grain'].map((title) => {
+    let above = document.querySelector(`[data-setting-title="${title}"]`)?.previousElementSibling
+    while (above?.hasAttribute('data-setting-under')) above = above.previousElementSibling
+    return [title, above?.getAttribute('data-setting-title') ?? null]
+  })))
+  check('Appearance: “How dark” and “Grain” hang off “Dark frame”', hangs['How dark'] === 'Dark frame' && hangs.Grain === 'Dark frame', JSON.stringify(hangs))
   const first = await h.locator('[data-theme-tile][aria-pressed="true"]').first().getAttribute('data-theme-tile')
   const other = await h.evaluate((was) => [...document.querySelectorAll('[data-theme-tile]')].map((one) => one.getAttribute('data-theme-tile')).find((one) => one !== was && /night|dark|forest|ink|midnight/i.test(one)) ?? [...document.querySelectorAll('[data-theme-tile]')].map((one) => one.getAttribute('data-theme-tile')).find((one) => one !== was), first)
   await h.locator(`[data-theme-tile="${other}"]`).first().click(); await wait(900)

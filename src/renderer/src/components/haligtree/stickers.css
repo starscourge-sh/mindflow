@@ -3,7 +3,9 @@
    a UI card: no box, no ring; picked, it glows on its own outline. */
 
 .hg-has-stickers { position: relative; }
-.hg-sticker-host { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+/* As wide as its line and no height: a sticker stuck near the right edge of a wide page is held at the edge when the page
+   is narrower (a split, a small window), as far over it as one may be dropped (stickers.tsx), never out of sight. */
+.hg-sticker-host { position: absolute; left: 0; top: 0; width: 100%; height: 0; }
 
 .hg-sticker {
   --hg-edge: #fffdf7;

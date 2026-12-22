@@ -929,7 +929,7 @@ export function QuietRow({ name, said, open, onOpen, row, children }: {
     <div data-quiet-row={row} data-open={open || undefined} className="flex flex-col">
       {/* A row of Display's panel (ui.tsx, PANEL_ROW): its name on the left, and on the right what it is set to, in the
           field Display's choices show theirs in; it opens its choices in place, under it in its island. */}
-      <button type="button" aria-expanded={open} onClick={() => (setKeyed(byKeys()), chime(open ? 'fold' : 'open'), onOpen(!open))}
+      <button type="button" data-own-focus="" aria-expanded={open} onClick={() => (setKeyed(byKeys()), chime(open ? 'fold' : 'open'), onOpen(!open))}
         // A press answers at once: the field gives a little, as every row of a list here does (DESIGN.md, Alive Not Ingratiating).
         className={`group/head ${PANEL_ROW} w-full text-left text-control outline-none`}>
         <span className={PANEL_LABEL}>{name}</span>

@@ -234,7 +234,8 @@ try {
   await h.waitForSelector('[data-meeting-line][data-found]', { timeout: 8000 }).catch(() => {})
   const landed = await h.evaluate(() => { const one = document.querySelector('[data-meeting-line][data-found]'); const a = document.querySelector('[data-meeting-page] audio'); const r = one?.getBoundingClientRect(); return one && { words: one.textContent, at: Number(one.dataset.at), time: a.currentTime, paused: a.paused, seen: r.top > 0 && r.bottom < innerHeight } })
   if (FRAMES) await h.screenshot({ path: join(FRAMES, 'search-jump.png') })
-  check('⌘K finds a line said in a meeting', hit.some((one) => /share the research notes/.test(one)), hit.join(' | '))
+  // Once: the task made from another of its lines, above, does not hold the meeting too (22 Dec).
+  check('⌘K finds a line said in a meeting, once', hit.filter((one) => /share the research notes/.test(one)).length === 1, hit.join(' | '))
   check('and opens the page on it: in sight, lit, the player paused at its time', !!landed && /share the research notes/.test(landed.words) && landed.seen && landed.paused && Math.abs(landed.time - landed.at) < 0.3, JSON.stringify(landed))
   await wait(1800)
   check('the light goes after a moment', await h.evaluate(() => !document.querySelector('[data-meeting-line][data-found]')))

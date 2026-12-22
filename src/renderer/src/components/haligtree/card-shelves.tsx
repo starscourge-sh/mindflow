@@ -153,7 +153,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   )
   const asked = card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
   return (
-    <div ref={lean.ref} {...lean.handlers} data-pick={`card:${card.id}`} tabIndex={0} role="button" aria-selected={picked} aria-label={`${card.prompt}. ${known}`} data-turned={over || undefined} data-set-aside={card.paused ? '' : undefined}
+    <div ref={lean.ref} {...lean.handlers} data-own-focus="" data-pick={`card:${card.id}`} tabIndex={0} role="button" aria-selected={picked} aria-label={`${card.prompt}. ${known}`} data-turned={over || undefined} data-set-aside={card.paused ? '' : undefined}
       className="mf-lean group/card min-w-0 outline-none"
       onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.stopPropagation(), onPick(event))}>
       <Flip over={over} onTurn={(to) => (chime('tap'), onTurn(to))}

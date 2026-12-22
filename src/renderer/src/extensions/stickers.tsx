@@ -984,7 +984,7 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
         onPointerEnter={(event) => editable && (hovering.current?.(), (hovering.current = copyLook(event.currentTarget, event.altKey)))}
         onPointerLeave={() => (hovering.current?.(), (hovering.current = null))}
         onContextMenu={() => editable && setPicked({ view, id })}
-        style={{ left: sticker.x, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z, ["--hg-spring" as string]: SETTLE.easing, ["--hg-settle" as string]: `${SETTLE.duration}ms` }}>
+        style={{ left: `min(${sticker.x}px, calc(100% + var(--hg-side, 4.75rem) - ${sticker.w * 0.6}px))`, top: sticker.y, width: sticker.w, zIndex: 3 + sticker.z, ["--hg-spring" as string]: SETTLE.easing, ["--hg-settle" as string]: `${SETTLE.duration}ms` }}>
         <div ref={body} className="hg-sticker-body" style={{ ["--r" as string]: `${sticker.r}deg`, ["--src" as string]: `url("${sticker.src.replace(/"/g, "%22")}")` }}>
           {/* Its shape known before it is read again (a sticker carried to another line is drawn afresh): never a blank frame. */}
           <Cut src={sticker.src} imgProps={{ decoding: "sync", style: shapes.has(sticker.src) ? { aspectRatio: shapes.get(sticker.src) } : undefined,
@@ -1106,6 +1106,8 @@ function glides(view: EditorView): () => void {
   // The note opened, a picture over one read, or the window another size: put right before it is seen, not at the next scroll.
   const sized = new ResizeObserver(() => {
     if (!liveOf(view)?.stickers.size) return
+    // The room beside the words, for a sticker stuck further along than the page is now wide (stickers.css).
+    view.dom.style.setProperty("--hg-side", getComputedStyle(view.dom).paddingRight)
     const box = scrollerOf(view)
     if (box) sized.observe(box)
     glide(view, box)

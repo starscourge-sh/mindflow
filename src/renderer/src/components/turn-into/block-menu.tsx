@@ -59,6 +59,7 @@ import { markdownOf } from "@/lib/export"
 import { chime } from "@/lib/sound"
 import { fromIphone } from "@/lib/iphone"
 import { isMac } from "@/lib/tiptap-utils"
+import { FLOAT_ROOM } from "@/lib/traffic-lights"
 import { num, plural } from "../../../../main/dates"
 import { quoted } from "../../../../main/clip"
 
@@ -718,7 +719,7 @@ export function BlockMenu({
         // From the grip, the note's own pane is its edge, never the list of notes beside it; at the pointer, the window.
         collisionBoundary={open && !point ? scrollerOf(editor.view.dom) : undefined}
         // The "Add a thought…" bar's top is the window's foot (dock-room.ts): low on the page, the menu goes up.
-        collisionPadding={{ top: 8, right: 8, left: 8, bottom: open ? dockRoom() : 8 }}
+        collisionPadding={{ ...FLOAT_ROOM, top: 8, bottom: open ? dockRoom() : 8 }}
         className="tiptap-block-menu"
         // Closing hands focus back to the anchor by default, which took it
         // straight out of a caption just opened from here (an empty caption

@@ -139,6 +139,11 @@
 [data-chip-ghosts] { container: ghosts / inline-size; }
 @container ghosts (max-width: 11em) { [data-chip-ghosts] > :not(:first-child) { display: none; } }
 @container ghosts (max-width: 5em) { [data-chip-ghosts] > * { display: none; } }
+/* On a card the name wraps instead, and a name that filled its line sent the unseen ghosts to one of their own: an empty
+   line under it ("Return the briefcase to Marsellus" on the Eisenhower matrix, 22 Dec). They take back the gap before
+   them, so beside such a name they stand on its line with no room at all, and so are not drawn. */
+[data-task-title]:not([data-name-room]) > [data-chip-ghosts] { margin-inline-start: -0.5rem; }
+[data-task-title]:not([data-name-room]) > [data-chip-ghosts] > :first-child { margin-inline-start: 0.5rem; }
 /* A task's name in a list keeps at least 60% of its row, as wide as its words and no wider, so a short name keeps its
    chip beside it: a real chip (its length, its day) that would leave it less goes onto the line under it (tasks-view.tsx
    TaskRow, data-name-room). Beside a task's page "~4 h 50 min" kept its room and the name read "Send the…" (19 Dec).
@@ -1514,8 +1519,10 @@ body > :not(#root, [data-paper-stage]),
    Nor on a button inside a row or a menu line, which fills instead (below): out-ranked by this rule, the "outline: none"
    for them never held, and a Queue row's words wore a square box inside the row (13 Dec gate). Nor on a ring of the notch,
    whose name coming out beside it says where the keys are. Nor on a panel's tile (tab-chips.tsx Tiles), which fills: a box
-   round one tile read as the chosen one (the owner, 21 Dec). */
-:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [data-notch-ring], [data-tile], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
+   round one tile read as the chosen one (the owner, 21 Dec). Nor on a shaped thing that shows the keys on itself, marked
+   `data-own-focus` (a pile of photographs lifts its top one, a sticker straightens): this rule outranks their
+   "outline: none", and a thin rectangle stood round the pile (22 Dec). */
+:is(button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [data-focus-ring]):focus-visible:not([tabindex="-1"]):not(:has(input, textarea, [contenteditable])):not(:is([data-row], [data-side-row], [data-tag-row], [role='treeitem'], [role^='menuitem'], [data-notch-ring], [data-tile], [data-own-focus], [role='option'], :is(h1, h2, h3, h4) > *, :is([data-row], [role='option'], [role^='menuitem']) *)) {
   outline: 1.5px solid color-mix(in srgb, var(--tt-brand-color-400) 70%, transparent);
   /* Drawn just inside the edge: outside it, any panel that clips its
      overflow cut the ring off wherever a control met the panel's edge. */
@@ -4976,18 +4983,20 @@ textarea[data-talking]::selection {
   background: none;
   /* Where something floats at the foot (a note's word count, the find bar: clearOfFoot, blur-edge.tsx), the foot
      leaves it out, blur and wash: the page is a layer of its own, and nothing in it reaches over the foot to stay
-     sharp. A hole of no size leaves the foot whole. Each layer's mask: its own fade, less the hole. Never a mask on
-     the foot itself, under which its blur would see nothing. */
+     sharp. A hole of no size leaves the foot whole. Each layer's mask: its own fade, less the two holes (apart, never
+     one over the other). Never a mask on the foot itself, under which its blur would see nothing. */
   --mf-hole-at: 0px 0px;
   --mf-hole-size: 0px 0px;
-  --mf-hole-masks: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  --mf-hole-two-at: 0px 0px;
+  --mf-hole-two-size: 0px 0px;
+  --mf-hole-masks: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
 }
 .mf-blur-edge.mf-blur-foot::before,
 .mf-blur-edge.mf-blur-foot > span {
-  mask-size: 100% 100%, var(--mf-hole-size), 100% 100%;
-  mask-position: 0 0, var(--mf-hole-at), 0 0;
+  mask-size: 100% 100%, var(--mf-hole-size), var(--mf-hole-two-size), 100% 100%;
+  mask-position: 0 0, var(--mf-hole-at), var(--mf-hole-two-at), 0 0;
   mask-repeat: no-repeat;
-  mask-composite: intersect, exclude, add;
+  mask-composite: intersect, exclude, exclude, add;
 }
 .mf-blur-edge.mf-blur-foot::before {
   content: '';
@@ -5402,7 +5411,7 @@ aside:has(> .mf-orbit) { isolation: isolate; }
 /* An open task beside its list (tasks-view.tsx, [data-open]): its words and subtasks, and its details, end clear of the
    floating switch and "New" (the owner, 6 Dec: the tabs sat over "Add a subtask"). Its words' column ends on its subtasks
    rather than scrolling to them, so it is given the room as padding, never a spacer met on a first scroll. */
-[data-float-room] [data-open] > [data-grow] { padding-bottom: 5rem; }
+[data-float-room] [data-open] [data-grow] { padding-bottom: 5rem; }
 [data-float-room] [data-open] > aside::after { content: ''; display: block; flex-shrink: 0; min-height: 3.5rem; pointer-events: none; }
 /* Settings searched (settings-view.tsx): the groups holding a setting found by its own name come first, the rest in
    the book's order after them; spaced by the column's gap, since the first in place may not be the first in order. */

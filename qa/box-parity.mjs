@@ -433,19 +433,24 @@ try {
     const NOTE = `:is([data-pane-front], body:not(:has([data-pane-front]))) [data-open="${kept?.id}"]`
     // The note's own words: the editor's text without what the app draws in it that is not the person's (the property
     // strip, “Add property” and “Add a tag”, a widget inside the editor, shown again once unlocked: r21 read it as typed).
-    const words = () => h.evaluate((sel) => {
-      const ed = document.querySelector(`${sel} .tiptap.ProseMirror`)
+    const words = (win = h, at = `${NOTE} .tiptap.ProseMirror`) => win.evaluate((sel) => {
+      const ed = document.querySelector(sel)
       if (!ed) return null
       const copy = ed.cloneNode(true)
       copy.querySelectorAll('[contenteditable="false"], .ProseMirror-widget').forEach((one) => one.remove())
       return copy.textContent.trim()
-    }, NOTE)
+    }, at)
+    // Where its first line stands: locked or not, the same (“Add property” went, and the words jumped up 36px, 22 Dec).
+    const lineAt = () => h.evaluate((sel) => Math.round(document.querySelector(`${sel} .tiptap.ProseMirror > p`)?.getBoundingClientRect().top ?? -1), NOTE)
     const notice = () => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].filter((one) => one.textContent?.includes('This note is locked')).map((one) => ({ text: one.textContent?.replace(/\s+/g, ' ').trim(), unlock: [...one.querySelectorAll('button')].some((b) => /Unlock/.test(b.textContent ?? '')) })))
     // Its ⋯, “Lock this note” in its “This note” group, kept in Writing now.
     await h.locator(`${NOTE} [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(600)
     const lockLine = h.locator('[role="menuitem"][data-menu-line="Lock this note"]').first()
     const offered = await lockLine.isVisible().catch(() => false)
+    const stood = await lineAt()
     await lockLine.click({ timeout: 2000 }).catch(() => h.keyboard.press('Escape')); await h.waitForTimeout(1200)
+    const stands = await lineAt()
+    check('main window: locking a note moves none of its words', stood > 0 && stands === stood, JSON.stringify({ stood, stands }))
     const sign = await h.locator(`${NOTE} [data-note-head] [data-note-lock]`).first().isVisible().catch(() => false)
     const signCursor = sign ? await h.locator(`${NOTE} [data-note-lock]`).first().evaluate((one) => getComputedStyle(one).cursor) : null
     // A word typed into it, as a person who forgot it was locked.
@@ -476,7 +481,7 @@ try {
       return { refused: drop.defaultPrevented }
     }, NOTE)
     await h.waitForTimeout(1200)
-    const afterDrop = await h.evaluate((sel) => ({ words: document.querySelector(`${sel} .tiptap.ProseMirror`)?.textContent?.trim() ?? null, pictures: document.querySelectorAll(`${sel} .tiptap.ProseMirror img`).length }), NOTE)
+    const afterDrop = { words: await words(), pictures: await h.locator(`${NOTE} .tiptap.ProseMirror img`).count() }
     const toldDrop = await notice()
     const storedDrop = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), kept?.id))?.body ?? '')
     check('main window: a picture dropped on the locked note is refused: nothing put in it, kept or shown, and “This note is locked” says why',
@@ -488,7 +493,7 @@ try {
     await boxUp(); await page.waitForTimeout(500)
     await command(WORDS); await page.waitForTimeout(1500)
     const boxLocked = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)
-    const boxWords = await page.evaluate((sel) => document.querySelector(sel)?.textContent?.trim() ?? null, EDITOR)
+    const boxWords = await words(page, EDITOR)
     const freed = await command('Unlock this note')
     await page.waitForTimeout(600)
     const boxOpen = await page.evaluate((sel) => document.querySelector(sel)?.getAttribute('contenteditable'), EDITOR)

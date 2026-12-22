@@ -626,7 +626,7 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [ ] "cmd+p?": asked what they expected ⌘P to open.
 - [x] (16 Dec, 4728b8830) "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
 - [x] (16 Dec, b9b1afe2d and 3e44ff0be: “Writing as” › List or Tree, and the look in the book menu) "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
-- [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed).
+- [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed). **The speed is done (22 Dec: 247 ms)**; the narrow Week line is not yet looked at again.
 - [x] Found in frames: Meditations' blank cover (made cover now), the cut tip (wraps with Motion off), the column drag label (kept inside) (16 Dec, loose-ends).
 - [x] "have a short grace period before switching on hover": a theme is tried on after 220 ms at rest (16 Dec, dbe793034).
 - [x] "maybe too large" (Dock icon): the leaves sit smaller on their tile (16 Dec, 264b87b8b).
@@ -659,7 +659,7 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] "this looks ridiculous ... whats up with this spacing" / "its all journal inputs": lines a small step apart, the Day's lines on its rules (16 Dec, f011807e1, 9f2db0d4a, in the owner's app).
 - [x] "leaves me confused after clicking it" (“Name it”): the month's story in view with the caret (16 Dec, 6a1b924b8, in the owner's app).
 - [x] "surely size and justification can be grouped into submenus": “Size” and “Align”, no “Save a copy” on the bar (16 Dec, 972f68dfa, in the owner's app).
-- [ ] A plain line steps 49 px, a bullet line 29 px, on main (the owner, 13 Dec: "No gap"; lost on the cuts side) (helper line-gap).
+- [x] A plain line steps 49 px, a bullet line 29 px, on main (the owner, 13 Dec: "No gap"; lost on the cuts side) (helper line-gap). **Done 16 Dec** (dbd52cb20); editor-walk checks it.
 - [x] (19 Dec, ec13e6542 and 1c16c0311: the details float beside the covers, and together-looks checks nothing is under “New”) Books: the floating “New” covers the book panel's “Start reading” in an 820-tall window (helper line-gap).
 - [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
 - [x] (16 Dec, 1818f7a59) The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
@@ -695,8 +695,8 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] Change kind kept which row it was opened for: it opens under that row, the row lit (15 Dec, 460adce6b).
 - [x] "im clicking the home page but it seems its just reopening the sidebar": Home stays when pressed from Books with a book open (16 Dec, d027d608b).
 - [x] On cuts only, for the owner's review: the quick sound toggle is back; the Journal's four writing boxes share one box and one size; sticky tape clear of the title.
-- [ ] The Week page opens in 835 ms against its 800 ms limit (15 Dec gate).
-- [ ] Switching from Day to Week takes 590 to 660 ms, timed from the press (15 Dec; the 780 to 940 counted the test's own trip to the window). Traced: the book's reads take 1 ms each; about 300 ms is the window building the Week page (its writing box's editor alone about 70 ms), then its parts ask for more and wait again. The test's line is 800 ms, guarding the 13 Dec 1,954 ms with the orb. To do: build the page in less, and ask for every part's reads at once.
+- [x] The Week page opens in 835 ms against its 800 ms limit (15 Dec gate). **Done**: 247 ms in the 22 Dec test run, limit 800.
+- [x] Switching from Day to Week takes 590 to 660 ms, timed from the press (15 Dec; the 780 to 940 counted the test's own trip to the window). Traced: the book's reads take 1 ms each; about 300 ms is the window building the Week page (its writing box's editor alone about 70 ms), then its parts ask for more and wait again. The test's line is 800 ms, guarding the 13 Dec 1,954 ms with the orb. To do: build the page in less, and ask for every part's reads at once. **Done**: 247 ms from the press in the 22 Dec test run.
 - [x] (16 Dec, ui-small) Settings search for "in the digest" lights every lone "in" and "the" on the page, not the phrase (seen in week-walk's frames, 14 Dec). The phrase was fixed 15 Dec (9b86bc070); now every search lights only where a word starts, never the "the" inside "other" (week-walk step).
 - [x] (17 Dec: the walk was behind the app; corrected) On Tasks with a task's details open beside it, the floating “New” stands on the Reminder's “Pull” and “Alert” (tasks-tabs-walk, 17 Dec; on main before that day's merge too).
 - [x] (17 Dec: the walk was behind the app; corrected) In the year's last weeks the year's digest and the week's come out the same Sunday, and only the year's is said in a notification; week-walk then opens the year's and five of its steps fail (17 Dec, on main too). Decide whether the week's is still said, then set the walk by it.

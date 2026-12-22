@@ -810,6 +810,16 @@ export function OpenHead({ left, menu, name, onClose, className = '' }: { left?:
 }
 
 /**
+ * What stands under that row, a task's words and a goal's the same: beside its details it scrolls by itself, faded at its
+ * top once scrolled, and the row stays, as a note's does. The row was in it until 22 Dec: scrolled, the name was cut
+ * across and its “…” and ✕ were gone. On a narrow page the whole of it scrolls as one, row and all, as a note does.
+ * data-grow: it keeps room at its foot for the floating switch, and its words take their full height (main.css).
+ */
+export const OpenWords = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
+  <div data-grow data-to-foot="" className="mf-more flex min-h-0 min-w-0 flex-1 flex-col @[40rem]/page:overflow-y-auto">{children}</div>
+)
+
+/**
  * Where an open item sits in its list, and the way to the next and the one
  * before, the way Linear's issue view has it: "3 / 426 ↓ ↑". ↓ and ↑ step
  * through the list whenever you are not typing. ⌃⌥J and ⌃⌥K step even while

@@ -22,7 +22,7 @@ export const WAY = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2
 
 /**
  * "Speak" on a box of a line or two (the Week's, Month's and Year's fields, the Week's notes): what you say is written
- * at its caret, in place, by the same voice as the Day's (talk.tsx). No quiet room for them (the owner, 18 Dec: "no
+ * at its caret (after what is there, if you are not writing in it), in place, by the same voice as the Day's (talk.tsx). No quiet room for them (the owner, 18 Dec: "no
  * quiet room for inputs meant to be 1 or 2 lines, but speak, yes"); the Day's box speaks into the room (speakEntry).
  * In the box's top right corner, shown as the box is pointed at or written in, so a page of fields is not a page of
  * buttons; a key reaches it as any button. While the box listens it says so itself, lit and always shown,
@@ -32,7 +32,8 @@ export function SpeakHere({ editor, label }: { editor: Editor | null; label: str
   const listening = useTalkingInto(editor)
   const speak = (): void => speakOrStop(() => {
     if (!editor || editor.isDestroyed) return
-    editor.commands.focus()
+    // At its caret while it is written in; pressed on a box not clicked into, after what is there, never in front of it.
+    editor.commands.focus(editor.isFocused ? null : 'end')
     void talkInto('tap', editor)
   })
   return (

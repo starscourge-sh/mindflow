@@ -36,3 +36,6 @@ export function spoken(heard: string, before = ''): string {
   if (text && before && !/\s$/.test(before) && !/^[.,?!:;\n]/.test(text)) text = ` ${text}`
   return text
 }
+
+/** The space between spoken words and what stands after them: said in front of a word, they ran into it ("a beatOne page"). */
+export const spokenGap = (text: string, after: string): string => (/\S$/.test(text) && /^[\p{L}\p{N}“‘"'(]/u.test(after) ? ' ' : '')

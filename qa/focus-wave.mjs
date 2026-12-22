@@ -64,7 +64,6 @@ try {
   const fresh = await v('settings')
   check('2: ticking is on to start', fresh.sessionTick === true, String(fresh.sessionTick))
   check('60: “Always block” is off to start in a book that is not the developer’s', fresh.alwaysBlock === false, String(fresh.alwaysBlock))
-  await electron.evaluate(({ ipcMain }) => { ipcMain.removeHandler('idle:seconds'); ipcMain.handle('idle:seconds', () => 0) })
   check('weather: “Fill in the weather” is on to start', fresh.journalWeather === true, String(fresh.journalWeather))
   // "Where you wrote it" off, as nearly everyone has it (the example book turns it on for its places): the weather below
   // must fill in from the time zone alone (the owner, 13 Dec: "no one will turn on, but everyone will love finding out").

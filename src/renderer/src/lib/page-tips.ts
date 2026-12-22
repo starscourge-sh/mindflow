@@ -7,7 +7,7 @@ import { APP_NAME } from '../../../main/name.ts'
  */
 
 /** The one way a note goes: said on the Inbox's example only, where it starts (it was said on three pages), so "here" is the Inbox. */
-export const LIFECYCLE = 'Catch it here, keep the best as gems, write it out as a page.'
+export const LIFECYCLE = 'Catch it here, keep it in Writing, and mark the best to remember.'
 
 /** Each page's line: its bold lead says what the page is for (⌘K's "Go to" rows read it), the rest the next step. */
 export const HINTS: Record<string, string> = {
