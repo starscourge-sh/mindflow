@@ -370,7 +370,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
             <Tip label={said ? <span className="block max-w-72 text-left leading-snug"><span className="mb-1 block font-medium">{said.kept ? `Week ${weekNumber(monday)}` : `Week ${weekNumber(monday)}, as Hal AI read it`}</span><span className={said.kept ? '' : 'italic'}>{text}</span></span> : `Open the week's page for week ${weekNumber(monday)}`}>
               <button type="button" data-week-number={dayKey(monday)} data-week-said={said ? (said.kept ? 'kept' : 'read') : undefined} onClick={() => (chime('open'), onWeek?.(dayKey(monday)))}
                 aria-label={said ? `Open week ${weekNumber(monday)}. ${said.kept ? 'Its summary' : "Hal AI's read of it"}: ${text}` : `Open week ${weekNumber(monday)}`}
-                className="flex cursor-pointer flex-col items-center gap-1 bg-background pt-1.5 text-control text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground">
+                className="flex cursor-pointer flex-col items-center bg-background pt-1.5 text-control text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground">
                 {weekNumber(monday)}
                 {said && <span aria-hidden className={`size-[5px] rounded-full ${said.kept ? 'bg-primary' : 'bg-foreground/35'}`} />}
               </button>
@@ -1007,6 +1007,10 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
   const more = !hiddenCount ? null : hiddenCount > lines.length - shown
     ? <button type="button" data-plan-more-events onClick={() => (chime('open'), onDay(key))} aria-label={`${num(hiddenCount)} more on ${day.format('dddd D MMMM')}`} className={MORE_LOOK}>+{num(hiddenCount)}{!beside && ' more'}</button>
     : <More day={day} lines={lines} hidden={hiddenCount} beside={beside} gone={gone} onDay={onDay} onLine={onLine} />
+  // A small window's day says its count in the same place: with no height for its dots under the date they were cut away
+  // whole, and a full month read as an empty one (22 Dec).
+  const tucked = !wide && room < 1 && total > 0 && !draft
+  const counted = { type: 'button' as const, 'data-month-dots': total, 'aria-label': `Open ${day.format('dddd D MMMM')}: ${plural(total, 'thing')}`, onClick: () => (chime('open'), onDay(key)) }
   const late = gone && all0.some((line) => line.kind === 'planned' || line.kind === 'due')
   // The day's empty part: anywhere in it that is not one of its things (each a button of its own) nor the draft being written.
   const empty = (event: React.MouseEvent): boolean => !(event.target as Element).closest('button, a, [role="button"], [data-cal-draft]')
@@ -1032,7 +1036,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
           </Tip>
         )}
         {wide && beside && more}
-        {sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="ml-auto grid shrink-0"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
+        {tucked && <button {...counted} className={MORE_LOOK}>+{num(total)}</button>}
+        {sky && !tucked && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="ml-auto grid shrink-0"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
         {/* Narrow, the draft stands on the date's own row, beside it: under it there is no room, and it pushed the date up out of the day. */}
         {!wide && isValidElement<{ style?: React.CSSProperties }>(draft) && cloneElement(draft, { style: { ...draft.props.style, flexShrink: 1, minWidth: 0, marginTop: 0 } })}
       </div>
@@ -1050,8 +1055,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
       </div>}
       {/* "+N more" sits outside the clipped list, so it is never cut. */}
       {wide && !beside && more && <div className="shrink-0">{more}</div>}
-      {total > 0 && !wide && (
-        <button type="button" data-month-dots={total} aria-label={`Open ${day.format('dddd D MMMM')}: ${plural(total, 'thing')}`} onClick={() => (chime('open'), onDay(key))}
+      {total > 0 && !wide && !tucked && (
+        <button {...counted}
           className="flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-sm px-1 text-meta text-(--mf-muted-strong) tabular-nums hover:bg-accent">
           <span aria-hidden className="flex gap-0.5">{Array.from({ length: Math.min(3, total) }, (_, at) => <span key={at} className={`size-1.5 rounded-full ${gone && all0.length ? 'bg-[var(--tt-color-text-orange)]' : 'bg-foreground/55'}`} />)}</span>
           {num(total)}

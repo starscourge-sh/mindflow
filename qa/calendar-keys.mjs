@@ -72,8 +72,9 @@ try {
   await h.keyboard.press('Escape')
   await wait(300)
 
-  // A smaller window, where a week has room for a line or two: every name in it is whole, and what has no line is counted.
-  for (const [wide, high] of [[1190, 730], [1190, 600]]) {
+  // A smaller window, where a week has room for a line or two (at the smallest, for none): every name in it is whole, and
+  // what has no line is counted in sight; so is the dot of a week with a summary. The smallest one drew its counts below the day's foot (22 Dec).
+  for (const [wide, high] of [[1190, 730], [1190, 600], [560, 400]]) {
     await size(wide, high); await wait(900)
     // The things in each day, and the bars across days in each week.
     const cutNow = () => h.evaluate(() => {
@@ -85,12 +86,12 @@ try {
           .map(({ one, r, list }) => `${box.dataset.day ?? box.dataset.monthWeek}: ${one.textContent.trim().slice(0, 24)} ${Math.round(r.bottom)} past ${Math.round(Math.min(at.bottom, list?.bottom ?? at.bottom))}`)
       }
       return [...[...document.querySelectorAll('[data-month-run] [data-day]')].flatMap((day) => past(day, [...day.querySelectorAll('button')])),
-        ...[...document.querySelectorAll('[data-month-run] [data-month-week]')].flatMap((week) => past(week, [...week.querySelectorAll('[data-month-bars] > div')]))]
+        ...[...document.querySelectorAll('[data-month-run] [data-month-week]')].flatMap((week) => past(week, [...week.querySelectorAll('[data-month-bars] > div, [data-week-number] > span')]))]
     })
     // The weeks glide to their new height: read once they stand still.
     let cut = await cutNow()
     for (let n = 0; n < 12 && cut.length; n++) (await wait(250), (cut = await cutNow()))
-    const days = await h.evaluate(() => document.querySelectorAll('[data-month-run] [data-day] [data-plan-more], [data-month-run] [data-day] [data-plan-more-events]').length)
+    const days = await h.evaluate(() => document.querySelectorAll('[data-month-run] [data-day] [data-plan-more], [data-month-run] [data-day] [data-plan-more-events], [data-month-run] [data-day] [data-month-dots]').length)
     check(`Month at ${wide} by ${high}: no name in a day is cut through, and what does not fit is counted`, !cut.length && days > 0, JSON.stringify({ cut: cut.slice(0, 6), counted: days }))
     await shot(`month-${high}`)
   }
