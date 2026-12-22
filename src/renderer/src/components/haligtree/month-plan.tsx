@@ -348,7 +348,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
     return said
   }
   /** How many lines a day in a week `height` tall holds, before its bars. */
-  const linesIn = (height: number): number => Math.max(1, Math.floor((height - 1 - HEAD() - FOOT) / LINE()))
+  const linesIn = (height: number): number => Math.max(0, Math.floor((height - 1 - HEAD() - FOOT) / LINE()))
   /** One week: its number, its seven days and the bars across them; `place` puts it in the run. */
   const week = (monday: Dayjs, room: number, laid: ReturnType<typeof layBars>, shown: Dayjs | null, edge: boolean, place?: React.CSSProperties): React.JSX.Element => {
     const weekDays = Array.from({ length: 7 }, (_, at) => monday.add(at, 'day'))
@@ -971,22 +971,34 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
   const lines = freshTask ? all0.filter((line) => line !== freshTask) : all0
   // A goal on its due day keeps its line as the day's own marks do (a milestone), never folded into "+N more": a busy
   // day hid it, and the day it is due is the one thing that day must say (calendar-view.tsx goalChips, keys "goal:…").
-  const pinned = given.filter((one) => isValidElement(one) && typeof one.key === 'string' && one.key.startsWith('goal:'))
+  const goals = given.filter((one) => isValidElement(one) && typeof one.key === 'string' && one.key.startsWith('goal:'))
   // Saved while its draft is still leaving, it is not counted in "+N more" for that moment: the draft is it.
-  const extra = given.filter((one) => one !== draft && !ours(one) && !pinned.includes(one))
+  const extra = given.filter((one) => one !== draft && !ours(one) && !goals.includes(one))
   const held = !!(freshEvent || freshLine)
-  const roomy = Math.max(1, room - flags.length - pinned.length - (draft || held ? 1 : 0))
+  // The lines the day has, counted out: what is being made, then goals, then its marks. A day with none left once counted
+  // on one all the same, and its goal and its "+2 more" shared a line, the goal's name cut through the middle (22 Dec).
+  const free = Math.max(0, room - (draft || held ? 1 : 0))
+  const pinned = goals.slice(0, free)
+  const marked = flags.slice(0, free - pinned.length)
+  const roomy = free - pinned.length - marked.length
+  const folded = goals.length + flags.length - pinned.length - marked.length
   // Come in where no draft stood, it makes its own line: it opens and the day's other things glide down.
   // Where another just-made one stood (one put down after it), it takes that line by fading in, as where a draft stood.
   const drafted = useRef(false)
   useEffect(() => void (drafted.current = !!draft || held))
   const total = given.length - (draft ? 1 : 0) + all0.length + flags.length
-  const all = extra.length + lines.length <= roomy
+  const all = !folded && extra.length + lines.length <= roomy
   const events = all ? extra : extra.slice(0, Math.max(0, roomy - 1))
   const shown = all ? lines.length : Math.max(0, roomy - 1 - events.length)
-  const hiddenCount = extra.length - events.length + lines.length - shown
+  const hiddenCount = folded + extra.length - events.length + lines.length - shown
   const weekend = day.day() === 0 || day.day() === 6
   const gone = key < today
+  // One count, in one look and the same words, whatever it hides (only tasks, or events too): it changing its words
+  // under a drop read as two different controls (6 Dec). With no line left under the date, it stands beside the date, its number alone.
+  const beside = roomy < 1
+  const more = !hiddenCount ? null : hiddenCount > lines.length - shown
+    ? <button type="button" data-plan-more-events onClick={() => (chime('open'), onDay(key))} aria-label={`${num(hiddenCount)} more on ${day.format('dddd D MMMM')}`} className={MORE_LOOK}>+{num(hiddenCount)}{!beside && ' more'}</button>
+    : <More day={day} lines={lines} hidden={hiddenCount} beside={beside} gone={gone} onDay={onDay} onLine={onLine} />
   const late = gone && all0.some((line) => line.kind === 'planned' || line.kind === 'due')
   // The day's empty part: anywhere in it that is not one of its things (each a button of its own) nor the draft being written.
   const empty = (event: React.MouseEvent): boolean => !(event.target as Element).closest('button, a, [role="button"], [data-cal-draft]')
@@ -1011,6 +1023,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
             <button type="button" data-day-dots tabIndex={-1} onClick={() => (chime('open'), onDay(key))} className="flex h-5 items-center rounded-sm px-1 transition-colors hover:bg-accent"><DayDots opened={count} caught={caught} /></button>
           </Tip>
         )}
+        {wide && beside && more}
         {sky && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="ml-auto grid shrink-0"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
         {/* Narrow, the draft stands on the date's own row, beside it: under it there is no room, and it pushed the date up out of the day. */}
         {!wide && isValidElement<{ style?: React.CSSProperties }>(draft) && cloneElement(draft, { style: { ...draft.props.style, flexShrink: 1, minWidth: 0, marginTop: 0 } })}
@@ -1021,18 +1034,13 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
       {wide && <div className={`flex min-h-0 flex-col overflow-hidden ${picture && !outside ? 'shrink' : 'flex-1'}`}>
         {draft}
         {held && (<FreshLine key={`fresh:${fresh}`} grow={!drafted.current}>{freshEvent ?? <LineChip line={freshLine!} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />}</FreshLine>)}
-        {flags.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}
+        {marked.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}
         {pinned}
         {events}
         {lines.slice(0, shown).map((line) => <LineChip key={lineKey(line)} line={line} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />)}
       </div>}
       {/* "+N more" sits outside the clipped list, so it is never cut. */}
-      {wide && <div className="shrink-0">
-        {/* One count, in one look and the same words, whatever it hides (only tasks, or events too): it changing its words
-            under a drop read as two different controls (6 Dec). */}
-        {events.length < extra.length && <button type="button" data-plan-more-events onClick={() => (chime('open'), onDay(key))} aria-label={`${num(hiddenCount)} more on ${day.format('dddd D MMMM')}`} className={MORE_LOOK}>+{num(hiddenCount)} more</button>}
-        {lines.length > shown && events.length === extra.length && <More day={day} lines={lines} hidden={lines.length - shown} gone={gone} onDay={onDay} onLine={onLine} />}
-      </div>}
+      {wide && !beside && more && <div className="shrink-0">{more}</div>}
       {total > 0 && !wide && (
         <button type="button" data-month-dots={total} aria-label={`Open ${day.format('dddd D MMMM')}: ${plural(total, 'thing')}`} onClick={() => (chime('open'), onDay(key))}
           className="flex h-5 min-w-0 shrink-0 items-center gap-1 rounded-sm px-1 text-meta text-(--mf-muted-strong) tabular-nums hover:bg-accent">
@@ -1122,7 +1130,7 @@ function LineChip({ line, late, onOpen, onPick, menu, drag = true }: { line: Lin
 /** A Month day's count of what it has no room to name, the one look for it ("+N more", quiet). */
 const MORE_LOOK = 'mf-hit relative h-5 shrink-0 cursor-pointer truncate rounded-sm px-1 text-left text-xs text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground'
 
-function More({ day, lines, hidden, gone, onDay, onLine }: { day: Dayjs; lines: Line[]; hidden: number; gone: boolean; onDay: (day: string) => void; onLine: (line: Line) => void }): React.JSX.Element {
+function More({ day, lines, hidden, beside, gone, onDay, onLine }: { day: Dayjs; lines: Line[]; hidden: number; /** Beside the date: its number alone. */ beside: boolean; gone: boolean; onDay: (day: string) => void; onLine: (line: Line) => void }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   // Opened by resting the pointer on it, it comes quietly: a sound there would be heard as a press.
@@ -1135,7 +1143,7 @@ function More({ day, lines, hidden, gone, onDay, onLine }: { day: Dayjs; lines: 
           // Quiet, as a count of what is under the fold: "+26 more" in full ink on today was the loudest thing in the
           // month, beside days that held one line each (3 Dec pass).
           className={MORE_LOOK}>
-          +{num(hidden)} more
+          +{num(hidden)}{!beside && ' more'}
         </button>
       </PopoverAnchor>
       {/* The islanded popover's frame (the marked-day popover, milestones.tsx): the day as its heading, which opens the

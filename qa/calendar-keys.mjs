@@ -72,6 +72,18 @@ try {
   await h.keyboard.press('Escape')
   await wait(300)
 
+  // A smaller window, where a week has room for a line or two: every name in it is whole, and what has no line is counted.
+  for (const [wide, high] of [[1190, 730], [1190, 600]]) {
+    await size(wide, high); await wait(900)
+    const cut = await h.evaluate(() => {
+      const run = document.querySelector('[data-month-run]')?.getBoundingClientRect()
+      return [...document.querySelectorAll('[data-month-run] [data-day]')].filter((day) => { const at = day.getBoundingClientRect(); return run && at.top >= run.top - 1 && at.bottom <= run.bottom + 1 })
+        .flatMap((day) => { const foot = day.getBoundingClientRect().bottom; return [...day.querySelectorAll('button')].filter((one) => { const list = one.closest('.overflow-hidden')?.getBoundingClientRect().bottom ?? foot; return one.getBoundingClientRect().height > 4 && one.getBoundingClientRect().bottom > Math.min(foot, list) + 1 }).map((one) => `${day.dataset.day}: ${one.textContent.trim().slice(0, 30)}`) })
+    })
+    const days = await h.evaluate(() => document.querySelectorAll('[data-month-run] [data-day] [data-plan-more], [data-month-run] [data-day] [data-plan-more-events]').length)
+    check(`Month at ${wide} by ${high}: no name in a day is cut through, and what does not fit is counted`, !cut.length && days > 0, JSON.stringify({ cut: cut.slice(0, 6), counted: days }))
+    await shot(`month-${high}`)
+  }
   // 560 by 400: N makes a new event on a day, in Month and in Week.
   await size(560, 400)
   await wait(700)
