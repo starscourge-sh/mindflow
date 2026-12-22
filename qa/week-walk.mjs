@@ -69,7 +69,7 @@ const boxLooks = async (sel) => {
   return h.evaluate((sel) => [...document.querySelectorAll(sel)].map((box) => {
     const css = getComputedStyle(box)
     const cap = box.querySelector(':scope > p, :scope > span')
-    return { radius: parseFloat(css.borderTopLeftRadius), padLeft: parseFloat(css.paddingLeft), padTop: parseFloat(css.paddingTop), edge: css.borderTopColor, cap: cap ? parseFloat(getComputedStyle(cap).fontSize) : null, name: box.getAttribute('data-field') ?? box.getAttribute('data-close-field') ?? [...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-')).join(' ') }
+    return { left: Math.round(box.getBoundingClientRect().left), radius: parseFloat(css.borderTopLeftRadius), padLeft: parseFloat(css.paddingLeft), padTop: parseFloat(css.paddingTop), edge: css.borderTopColor, cap: cap ? parseFloat(getComputedStyle(cap).fontSize) : null, name: box.getAttribute('data-field') ?? box.getAttribute('data-close-field') ?? [...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-')).join(' ') }
   }), sel)
 }
 // The close sheets' boxes, read while each sheet is open, held to the Day's box once both have closed.
@@ -1636,6 +1636,8 @@ try {
     const off = [...ahead, ...weekLooks].filter((one) => unlikeDay(dayLook, one, true))
     check('Journal: the Day\'s box, the box to add a task to a day to come and every Week box share one corner, padding, caption size and edge (the close sheets\' lines: Close the week)',
       !!dayLook && ahead.length === 1 && weekLooks.length >= 8 && !off.length, JSON.stringify({ dayLook, ahead: ahead.length, week: weekLooks.length, off }))
+    // It stood 8px in from every other box on the page, its lists under it too (22 Dec).
+    check('Journal: the box to add a task to a day to come starts on the same left edge as the Day\'s box', Math.abs((ahead[0]?.left ?? 0) - (dayLook?.left ?? -99)) <= 1, JSON.stringify({ day: dayLook?.left, ahead: ahead[0]?.left }))
 
     // A power user marks a day with an emoji of their own: a heart, then a thumbs up typed over it, keeps the thumb whole.
     await side('Journal'); await tab('Day'); await wait(600)

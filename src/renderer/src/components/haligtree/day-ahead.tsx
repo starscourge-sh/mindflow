@@ -54,7 +54,7 @@ export function DayAhead({ day, tasks, onOpen, menuFor }: {
           fields are: a bordered row of its own with a plus read as a second kind of input on the same page. Written in
           the one editor (PlainField), so ↵ waits for a word being picked in a Japanese or Chinese input, Vim keys it, and
           ⇧↵ makes no second line. */}
-      <div data-write-box data-day-ahead-box className={`flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
+      <div data-write-box data-day-ahead-box className={`list-out flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
         <span className={WRITE_LABEL}>Add a task for this day</span>
         <PlainField data-day-ahead-add line vimStart="insert" value={text} onChange={setText} label="Add a task for this day" placeholder="What to do, then ↵"
           onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), add()))} className="text-foreground" />
@@ -62,7 +62,7 @@ export function DayAhead({ day, tasks, onOpen, menuFor }: {
       {several.bar && <div data-pick-bar className="sticky top-0 z-20 flex min-h-11 items-center border-b bg-background py-1.5">{several.bar}</div>}
       {!shown.length && <p data-day-nothing className="text-body text-foreground/85">Nothing planned for this day yet. Add a task above, or drag one onto it in the Calendar.</p>}
       {lists.map(({ title, Icon, rows }) => (
-        <Island key={title} title={<span className="flex items-center gap-2"><Icon className="size-4 text-foreground/70" /> {title} <Count n={own(rows).length} className="font-normal" /></span>}>
+        <Island key={title} className="list-out" title={<span className="flex items-center gap-2"><Icon className="size-4 text-foreground/70" /> {title} <Count n={own(rows).length} className="font-normal" /></span>}>
           <div className="px-4 py-1">
             <TaskTree rows={rows} every={tasks} time={time} onOpen={onOpen}
               menu={(task) => several.menu(asTask(task)) ?? [...menuFor(task), ...several.rowItems(asTask(task))]}
@@ -72,7 +72,7 @@ export function DayAhead({ day, tasks, onOpen, menuFor }: {
         </Island>
       ))}
       {returning.length > 0 && (
-        <Island title={<span className="flex items-center gap-2"><Telescope className="size-4 text-foreground/70" /> Coming back <Count n={returning.length} className="font-normal" /></span>}>
+        <Island className="list-out" title={<span className="flex items-center gap-2"><Telescope className="size-4 text-foreground/70" /> Coming back <Count n={returning.length} className="font-normal" /></span>}>
           {returning.map((row, at) => (
             <RowMenu key={row.id} items={() => several.menu(row) ?? several.rowItems(row)}>
               <button type="button" data-pick={`${row.type}:${row.id}`} data-picked={several.picked(row) || undefined} data-run={runAt(returning, at, several.picked)}
