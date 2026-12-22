@@ -864,6 +864,15 @@ try {
     await tab('Week'); await wait(1200)
     const head = await h.evaluate(() => document.querySelector('[data-cal-subtitle] [data-week-said]')?.innerText ?? '')
     check('Calendar › Week: the week’s summary on the line under its title', head === summary, head)
+    // In a middling window the summary is what gives way, cut with "…", and the week's days beside it stay whole ("21 – 27
+    // D…" on the Calendar's pictures, 22 Dec).
+    await s.size(960, 900); await wait(900)
+    const squeezed = await h.evaluate(() => {
+      const line = [...document.querySelectorAll('[data-cal-subtitle]')].find((one) => one.checkVisibility({ visibilityProperty: true }))
+      const days = line?.querySelector('[data-unfaded]'), words = line?.querySelector('[data-week-said-text]')
+      return { days: days?.textContent, whole: !!days && days.scrollWidth <= days.clientWidth, line: words ? `${words.clientWidth} of ${words.scrollWidth}` : null }
+    })
+    check('Calendar › Week, middling: the week’s days are said whole beside its summary', squeezed.whole && !!squeezed.line, JSON.stringify(squeezed))
     // Narrow, the Week shows three days, which can cross into the next week: no one week's line, the days said whole.
     await s.size(820, 900); await wait(900)
     // Read on the Calendar on show: a copy kept behind another tab is a second one, hidden (sandbox-lib's go(), 15 Dec),

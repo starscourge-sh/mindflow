@@ -507,6 +507,10 @@ try {
   }
   await (await reveal(`[data-page="articles"] button[data-row][data-id="${loose}"]`)).click()
   await wait(1200)
+  // In no folder, its chip and its details name Writing, with its mark: the chip was a bare “⌄” and the details said “In a
+  // folder” (22 Dec, the action pictures).
+  const stands = await h.evaluate(() => { const at = [...document.querySelectorAll('[data-place-chip]')].find((one) => one.getClientRects().length); return { chip: at?.querySelector('[data-place-name]')?.textContent ?? null, details: document.querySelector('[data-where-now]')?.textContent ?? null } })
+  check('a note in no folder says it is in Writing, on its chip and in its details', stands.chip === 'Writing' && (stands.details === null || /In Writing/.test(stands.details)) && !/In a folder/.test(stands.details ?? ''), JSON.stringify(stands))
   await shot('writing-open')
   const listBeside = () => h.evaluate(() => [...document.querySelectorAll('button[data-row]')].filter((one) => { const r = one.getBoundingClientRect(); const top = r.width > 0 && r.bottom > 0 && r.top < innerHeight ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null; return !one.closest('aside') && !!top && one.contains(top) }).length)
   check('with a page open beside the tree, Writing draws no second list beside it', (await listBeside()) === 0, `${await listBeside()}`)

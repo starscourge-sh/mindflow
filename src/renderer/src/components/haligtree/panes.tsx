@@ -493,8 +493,10 @@ function PaneFrame({ pane, apis, places, split, front, hidden, least, groups, ac
             header lines muted and the page a touch dimmer. Nothing coloured.
             On its own, the page is the card it always was. */}
         <TabRow pane={pane.key} groups={groups} actions={actions} lead={lead} tail={tail} title={title} corner={corner} />
+        {/* Clipped, never "hidden": a hidden box can still be scrolled by code, and a key landing on something under its foot
+            pushed the whole page up out of its frame, with nothing to scroll it back (22 Dec, a task's page by 250px). */}
         <div ref={pageRef} data-pane-card
-          className={`@container/page relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border transition-[opacity,border-color,box-shadow] duration-150 ${
+          className={`@container/page relative flex min-h-0 min-w-0 flex-1 overflow-clip rounded-xl border transition-[opacity,border-color,box-shadow] duration-150 ${
           !split ? '' : `isolate after:pointer-events-none after:absolute after:inset-0 after:z-[2147483647] after:bg-white after:opacity-0 after:transition-opacity after:duration-150 ${front
             // In a dark theme (every theme carries .dark; light ones add data-light) a shadow barely reads, so the key pane's surface is raised a step, as macOS lifts its key window:
             // a veil of white at 6% over it, the same as its page mixed 6% toward white (the tab's fill, split.css). Not by changing

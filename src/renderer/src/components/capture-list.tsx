@@ -218,8 +218,8 @@ export const captureWays = (capture: Pick<CaptureMeta, 'id' | 'kind' | 'status'>
   if (capture.status !== 'open') return [
     // Kept in Writing, a note is yours to remember; it stays where it is.
     ...(capture.status === 'filed' ? [rememberLine(capture.id, !!capture.rememberedAt)] : []),
-    // A promoted capture stays out: what it became is where it lives now.
-    ...(capture.status !== 'promoted' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void backToInbox(capture.id) }] : []),
+    // A promoted capture stays out: what it became is where it lives now. So does a question, which is never in the Inbox.
+    ...(capture.status !== 'promoted' && capture.status !== 'asked' ? [{ id: 'back', label: 'Back to the Inbox', run: () => void backToInbox(capture.id) }] : []),
     // Dealt with, it can still go to the Bin, and comes back from there as it was.
     ...(capture.status !== 'discarded' ? [bin] : [])
   ]

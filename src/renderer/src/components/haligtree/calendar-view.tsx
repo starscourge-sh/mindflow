@@ -939,8 +939,9 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
             {tight && lateMenu}
             <span data-unfaded className="min-w-0 truncate"><span className="@[48rem]/head:hidden">{passing((month) => weeksSaid(month, true), said(true))}</span><span className="hidden @[48rem]/head:inline">{passing((month) => weeksSaid(month, false), subtitle)}</span></span>
             {!narrow && mode !== 'month' && <span className="hidden min-w-0 items-center gap-1 @[66rem]/head:inline-flex"><PlannedTotal lead tasks={tasks} from={dayKey(first)} to={dayKey(last)} span={mode === 'day' ? (first.isSame(dayjs(), 'day') ? 'today' : 'this day') : current(first) ? 'this week' : 'that week'} /></span>}
-            {/* The week's summary, or Hal AI's read of it, last on the line: it gives way first, cut with "…", whole in its tip. */}
-            {mode === 'week' && !few && weekLines.has(dayKey(first)) && <WeekLine monday={dayKey(first)} said={weekLines.get(dayKey(first))!} onOpen={openWeek} className="h-6 shrink-[9] text-control" />}
+            {/* The week's summary, or Hal AI's read of it, last on the line: it takes only what the week's days leave, cut
+                with "…", whole in its tip. Sharing the squeeze, a long one cut the days themselves ("21 – 27 D…", 22 Dec). */}
+            {mode === 'week' && !few && weekLines.has(dayKey(first)) && <WeekLine monday={dayKey(first)} said={weekLines.get(dayKey(first))!} onOpen={openWeek} className="h-6 max-w-max flex-[1_1_0] text-control" />}
           </p>
         </div>
         {/* This view's own: what it shows (⌘K searches it), and a new event. */}

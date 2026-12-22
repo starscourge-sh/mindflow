@@ -65,8 +65,9 @@ export const statusSaid = (status: string, keptIn?: string | null): string => {
     return keptIn.startsWith('question:') ? 'Made into a question' : short ? `A clue in ${quoted(short, 80)}` : 'A clue in a question'
   }
   // 'filed' (kept in a folder, out of the Inbox) says nothing on screen: inside the folder it is where you are, and
-  // elsewhere the folder's own name says where it went (the owner, 5 Dec: "what is 'filed' for"). Kept in the data.
-  return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Done with', discarded: 'In the Bin', filed: '' } as Record<string, string>)[status] ?? status
+  // elsewhere the folder's own name says where it went (the owner, 5 Dec: "what is 'filed' for"). Kept in the data. So
+  // with 'asked': a question is said to be one by its kind.
+  return ({ open: 'Open', promoted: 'Saved as a gem', resolved: 'Done with', discarded: 'In the Bin', filed: '', asked: '' } as Record<string, string>)[status] ?? status
 }
 
 /** What a kind of thing is called on screen: the code's gem is a gem; a note kept in Writing is a note like any other. */

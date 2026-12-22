@@ -1258,8 +1258,27 @@ export function GoThrough({ compact, className = '' }: { compact: boolean; class
 export const captureDots = (capture: CaptureMeta): (MenuItem | { label: string; items: RowItem[] })[] =>
   pageMenu(captureMenu(capture, { stage: 'page', copy: copiesOf([{ id: capture.id }]) }))
 
-/** The Inbox as the sidebar lists it: its mark and its colour. */
-const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
+/** The place a note's status puts it in, as the sidebar lists it: its name, its mark and its colour. */
+const STANDS_IN: Partial<Record<string, (typeof SECTIONS)[number]>> = Object.fromEntries(([['open', 'inbox'], ['filed', 'articles'], ['asked', 'questions']] as const).map(([status, place]) => [status, SECTIONS.find((one) => one.id === place)!]))
+
+/**
+ * Where a note is now, for its place chip and its details alike: a folder by its own name and mark, else the Archive, the
+ * Inbox, Writing or Questions as the sidebar draws them, else what became of it. Read live, so a note open in its own tab
+ * or window says where it went at once. At Writing's top a note had no name on its chip and “In a folder” in its details.
+ */
+function useStands(capture: Pick<CaptureMeta, 'id' | 'status' | 'keptIn'> & Partial<Pick<CaptureMeta, 'archivedAt'>>): { name: string; said: string; icon: React.ReactNode; inInbox: boolean } {
+  const folderOf = useCaptureFolderOf()[capture.id]
+  const folder = useFolders().find((one) => one.id === folderOf)
+  const mark = 'size-3.5 shrink-0'
+  // Archived, it is in the Archive whatever it was before.
+  if (capture.archivedAt && capture.status !== 'discarded') return { name: 'Archive', said: 'In the Archive', icon: <Archive aria-hidden className={mark} />, inInbox: false }
+  if (folder) return { name: folder.name, said: `In ${folder.name}`, icon: <FolderIcon folder={folder} />, inInbox: false }
+  const place = STANDS_IN[capture.status]
+  if (place) return { name: place.label, said: place.id === 'inbox' ? 'In the Inbox' : `In ${place.label}`, icon: <place.icon aria-hidden className={mark} style={{ color: `var(--tt-color-text-${place.tint})` }} />, inInbox: place.id === 'inbox' }
+  const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
+  const said = statusSaid(capture.status, capture.keptIn)
+  return { name: said, said, icon: <Status aria-hidden className={mark} />, inInbox: false }
+}
 
 /**
  * Where an open capture is, and where it can go, on the capture itself: “Inbox” beside its place in the list, which
@@ -1267,14 +1286,7 @@ const INBOX = SECTIONS.find((one) => one.id === 'inbox')!
  * “Move to folder in Writing…” for the folder picker. One that has left the Inbox says where it went, with the way back.
  */
 export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, 'id' | 'kind' | 'status' | 'keptIn'> & Partial<Pick<CaptureMeta, 'archivedAt' | 'label' | 'rememberedAt'>>; onBack?: (id: string) => void }): React.JSX.Element {
-  // Kept in a folder: the chip names it, read live, so a note open in its own tab or window says where it went at once.
-  const allFolders = useFolders()
-  const folderOf = useCaptureFolderOf()[capture.id]
-  const keptIn = folderOf ? allFolders.find((one) => one.id === folderOf) : undefined
-  // Archived, it is in the Archive whatever it was before: the chip says so, and offers only its way back and the Bin.
-  const archived = !!capture.archivedAt && capture.status !== 'discarded'
-  const inInbox = capture.status === 'open' && !keptIn && !archived
-  const Status = archived ? Archive : STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
+  const { name, icon, inInbox } = useStands(capture)
   // Each line its name alone, as its menus have it (capture-list.tsx `captureMenu`).
   const ways = captureWays(capture, { onBack }).map(({ hint: _, ...way }) => way)
   // What it can become, a rule, then the ways to be done with it; the menu puts the Bin last itself.
@@ -1282,9 +1294,8 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
   return (
     <>
       <PlaceChip
-        label={archived ? 'Archive' : keptIn ? keptIn.name : inInbox ? 'Inbox' : statusSaid(capture.status, capture.keptIn)}
-        // The Inbox's own mark and colour, as the sidebar draws its row; a folder's, as the sidebar draws it.
-        icon={archived ? <Status aria-hidden className="size-3.5 shrink-0" /> : keptIn ? <FolderIcon folder={keptIn} /> : inInbox ? <INBOX.icon aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--tt-color-text-${INBOX.tint})` }} /> : <Status aria-hidden className="size-3.5 shrink-0" />}
+        label={name}
+        icon={icon}
         tip={inInbox ? 'Where it goes' : 'Where it went'}
         items={[{ heading: inInbox ? 'Where it goes' : 'Where it went' }, ...(done > 0 ? [...ways.slice(0, done), 'separator' as const, ...ways.slice(done)] : ways)]} />
     </>
@@ -1294,10 +1305,7 @@ export function CapturePlace({ capture, onBack }: { capture: Pick<CaptureMeta, '
 /** Status and the exits, then what the capture is, then where it came from. */
 export function CaptureProps({ capture, onOpen, className, fold, onBack, margin }: { capture: CaptureMeta; onOpen?: (type: string, id: string) => void; className?: string; /** Beside the open note: put away until asked for. */ fold?: boolean; /** That way out undone: back on it. */ onBack?: (id: string) => void
   /** A note in Writing: who it names, and what the folder it was written from keeps, under its properties. */ margin?: React.ReactNode }): React.JSX.Element {
-  const Status = STATUS_ICON[capture.status as keyof typeof STATUS_ICON] ?? STATUS_ICON.open
-  // Kept in a folder, it says which (its 'filed' status says nothing on screen), read live as the chip above reads it.
-  const folderOf = useCaptureFolderOf()[capture.id]
-  const keptIn = useFolders().find((one) => one.id === folderOf)
+  const stands = useStands(capture)
   // Whichever window shows these, ⌘K there acts on this capture.
   useOpenNote({ table: 'captures', type: 'capture', id: capture.id, kind: capture.kind, archived: !!capture.archivedAt, status: capture.status })
   // Its lineage, its map and the notes like it come the frame after the note's words.
@@ -1345,7 +1353,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
       {/* Where it can go, open to see; where it is now is the island's own state, at its heading's end, never a row
           among the things to press. Folded by hand, it stays folded. */}
       <Island compact name="Status" filled title="Where it goes"
-        actions={<span data-where-now className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground"><Status aria-hidden className="size-3.5 shrink-0" /><Rolling text={inInbox ? 'In the Inbox' : capture.archivedAt && capture.status !== 'discarded' ? 'In the Archive' : statusSaid(capture.status, capture.keptIn) || (keptIn ? `In ${keptIn.name}` : 'In a folder')} /></span>}>
+        actions={<span data-where-now className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">{stands.icon}<Rolling text={stands.said} /></span>}>
         {ways.map((way) => (
           <Fragment key={way.id}>
             {/* The same thought caught twice: found by its words, not a number. Before the Bin, which is last. */}

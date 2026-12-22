@@ -54,6 +54,9 @@ const watchOpened = (): void => {
 // otherwise left the first one showing beside the second.
 let showing: (() => void) | null = null
 const TriggerRef = React.createContext<React.RefObject<HTMLElement | null> | null>(null)
+// Pressed, or something opened over it: the tip is gone at once, with no fade. Fading out as its control's menu came in,
+// it stood over the menu's first line for a moment ("More" over the note's "⋯" menu, 22 Dec).
+const Gone = React.createContext<{ gone: boolean; press: () => void }>({ gone: false, press: () => {} })
 
 function Tooltip({
   open: given,
@@ -68,12 +71,15 @@ function Tooltip({
   const trigger = React.useRef<HTMLElement | null>(null)
   const [own, setOwn] = React.useState(defaultOpen)
   const open = given ?? own
+  const [gone, setGone] = React.useState(false)
+  const press = React.useCallback(() => setGone(true), [])
   const change = (next: boolean): void => {
     if (next && covered(trigger.current)) return
     // One hover shows one thing: where a card shows (a note's, a person's, a PDF's), the card says it and no tip opens too.
     if (next && trigger.current?.closest(CARDED)) return
     // Nor inside a menu, a popover or a card: that surface is the one thing showing.
     if (next && !card && inFloating(trigger.current)) return
+    if (next) setGone(false)
     setOwn(next)
     onOpenChange?.(next)
   }
@@ -85,26 +91,29 @@ function Tooltip({
     const mine = (): void => changeNow.current(false)
     if (showing) showing()
     showing = mine
-    const shut = (): void => void (covered(trigger.current) && changeNow.current(false))
+    const shut = (): void => void (covered(trigger.current) && (press(), changeNow.current(false)))
     // The pointer left the window (off its edge, or the window lost the keys):
     // no move comes after to close the tip, so it goes now.
-    const gone = (): void => changeNow.current(false)
+    const left = (): void => changeNow.current(false)
     // What it points at scrolled away under a resting pointer: no move comes to close it, so it goes now.
-    const away = onScrollAway(() => trigger.current, gone)
+    const away = onScrollAway(() => trigger.current, left)
     window.addEventListener("haligtree:opened", shut)
-    document.documentElement.addEventListener("mouseleave", gone)
-    window.addEventListener("blur", gone)
+    document.documentElement.addEventListener("mouseleave", left)
+    window.addEventListener("blur", left)
     return () => {
       away()
       window.removeEventListener("haligtree:opened", shut)
-      document.documentElement.removeEventListener("mouseleave", gone)
-      window.removeEventListener("blur", gone)
+      document.documentElement.removeEventListener("mouseleave", left)
+      window.removeEventListener("blur", left)
       if (showing === mine) showing = null
     }
-  }, [open])
+  }, [open, press])
+  const going = React.useMemo(() => ({ gone, press }), [gone, press])
   return (
     <TriggerRef.Provider value={trigger}>
-      <TooltipPrimitive.Root data-slot="tooltip" open={open} onOpenChange={change} disableHoverableContent={disableHoverableContent} {...props} />
+      <Gone.Provider value={going}>
+        <TooltipPrimitive.Root data-slot="tooltip" open={open} onOpenChange={change} disableHoverableContent={disableHoverableContent} {...props} />
+      </Gone.Provider>
     </TriggerRef.Provider>
   )
 }
@@ -114,6 +123,7 @@ function TooltipTrigger({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
   const trigger = React.useContext(TriggerRef)
+  const { press } = React.useContext(Gone)
   // The same function from one draw to the next while what it sets is the same. Made anew in every draw, it was a new
   // ref each time, so Radix took the trigger off and put it back on every draw (its trigger state to null and back):
   // two updates in every commit of every tip. On a board carrying a card into another list, whose drag draws its lists
@@ -128,6 +138,7 @@ function TooltipTrigger({
       data-slot="tooltip-trigger"
       ref={set}
       {...props}
+      onPointerDown={(event) => (press(), props.onPointerDown?.(event))}
       // A tip opens on focus only when the focus can be seen (the keyboard put it there). Focus a panel hands its
       // first button as it opens would open that button's tip, and the first Esc would close the tip, not the panel.
       onFocus={(event) => {
@@ -146,11 +157,13 @@ function TooltipContent({
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  const { gone } = React.useContext(Gone)
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         data-tip-card=""
+        data-keyed={gone || undefined}
         sideOffset={sideOffset}
         collisionPadding={TIP_ROOM}
         // Inside the window always: slid along its side, or turned to the other side, never cut at an edge.

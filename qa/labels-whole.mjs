@@ -193,6 +193,10 @@ try {
     return { width: Math.round(head.getBoundingClientRect().width), lines, words: hint.textContent, inside: hint.getBoundingClientRect().right <= head.getBoundingClientRect().right + 1 }
   })
   if (shots) await h.screenshot({ path: `${shots}/maybe-beside-a-task.png` })
+  // Brought into view, a thing may scroll its own list, never the page's frame: a task's page went up 250px out of it and
+  // nothing brought it back (22 Dec, these pictures).
+  const pushed = await h.evaluate(() => [...document.querySelectorAll('[data-pane-card]')].map((one) => one.scrollTop))
+  check('bringing a row into view never pushes the page out of its frame', pushed.length > 0 && pushed.every((n) => n === 0), JSON.stringify(pushed))
   check('Maybe\'s hint reads on one line, inside its heading, in a list beside an open task', !!maybe && maybe.lines === 1 && maybe.inside, JSON.stringify(maybe))
 
   // Quick capture's "Still open" card: a question come back, its fact and its three buttons inside the card. The card

@@ -413,7 +413,7 @@ try {
     for (const [id, w] of Object.entries(wide)) if (w < widest - 2) wrong.push(`${id}: its example is ${w}px wide, the others ${widest}px`)
     await shot('empty-pages')
     // Nor is a digest or a milestone of the old book still in the corner: it said "You wrote on 107 days" (22 Dec).
-    const corner = await h.locator('[data-wrap-corner], [data-celebration]').filter({ visible: true }).allInnerTexts()
+    const corner = await h.locator('[data-wrap-corner], [data-celebration] > *').filter({ visible: true }).allInnerTexts()
     await check('no digest or milestone of the old book is left in the sidebar’s corner', corner.length === 0, JSON.stringify(corner))
     await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (examples: ${examples.join(', ') || 'none'}; not empty: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
     // Projects too: every project, done tasks and all, under “Archived”, so the page shows its example (the owner, 18 Dec,

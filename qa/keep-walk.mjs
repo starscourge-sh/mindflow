@@ -981,6 +981,14 @@ try {
     await h.locator('[role="status"]').getByRole('button', { name: /^Undo/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
     const after = await v('item', id)
     check('Undo: the note is gone from Writing and the question is open again', !(await c.writing()).some((one) => one.id === kept?.id) && !after?.closedAt, JSON.stringify({ closedAt: after?.closedAt }))
+    // Held open again, it stands on Home, the last written to first (22 Dec: with a status of their own, 'asked', since
+    // 20 Dec, Home took every question for settled and lost the whole part).
+    await side('Home')
+    const held = await h.evaluate(() => {
+      const part = [...document.querySelectorAll('section')].find((one) => /^Questions you/.test(one.querySelector('h2')?.textContent.trim() ?? ''))
+      return [...(part?.querySelectorAll('[data-drag-open]') ?? [])].map((one) => one.getAttribute('data-drag-open').split(':').pop())
+    })
+    check('Home shows it under “Questions you\'re holding”', held.includes(id), JSON.stringify({ held, id }))
     reached.add('question:answer-note')
   })
 
@@ -1464,7 +1472,22 @@ try {
     await h.locator(`[data-page="archived"] [data-archive-row][data-id="${kept.id}"]`).first().click(); await wait(1200)
     const lines = async () => (await h.locator('[role="menu"] [role="menuitem"]').allInnerTexts()).map((one) => one.split('\n')[0].trim())
     const opened = h.locator(`[data-open="${kept.id}"]`).first()
+    // The button rested on until its tip shows, then pressed: the tip is gone before its menu is there, never fading out
+    // over the menu's first line (22 Dec). Each frame of the half second after is looked at.
+    await opened.locator('button[aria-label="More"]').first().hover(); await wait(900)
+    const tipped = await h.evaluate(() => {
+      window.__tipOver = 0
+      const until = performance.now() + 600
+      const look = () => {
+        if (document.querySelector('[role="menu"][data-state="open"]') && document.querySelector('[data-slot="tooltip-content"]')) window.__tipOver++
+        if (performance.now() < until) requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+      return document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? null
+    })
     await opened.locator('button[aria-label="More"]').first().click(); await wait(500)
+    const over = await h.evaluate(() => window.__tipOver)
+    check('a button\'s tip is gone before the menu it opens is there', !!tipped && over === 0, `tip “${tipped}”, over the menu for ${over} frames`)
     const dots = await lines()
     // “Bring back” and the Bin together under their heading, shown, never a nameless line of one.
     const went = await h.evaluate(() => {
@@ -1499,6 +1522,12 @@ try {
     check('the tag\'s count is a number', Number.isFinite(n) && n > 0, n)
     await h.keyboard.press('Meta+['); await wait(1000)
     check('⌘[ goes back to the list of tags', (await h.locator('[data-tag-row]').count()) === tags, await said())
+    // A question among what a tag holds is said to be one by its kind, never by the book's own word for where it is.
+    const asking = (await v('questions')).find((one) => /linear perspective/.test(String(one.title ?? '')))
+    await h.locator('[data-tag-row="renaissance"]').first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
+    const told = await h.evaluate((id) => [...document.querySelectorAll('[data-page] [data-pick], [data-page] [data-id]')].filter((one) => one.getClientRects().length && [one.dataset.pick, one.dataset.id].some((at) => at?.endsWith(id))).map((one) => (one.closest('[data-entry]') ?? one).innerText.replace(/\s+/g, ' ')), String(asking?.id))
+    check('a tag\'s page lists a question without the word “asked”', told.length > 0 && !told.some((words) => /\basked\b/i.test(words)), JSON.stringify(told).slice(0, 300) || await said())
+    await h.keyboard.press('Meta+['); await wait(1000)
     reached.add('tags')
   })
 

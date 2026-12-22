@@ -30,7 +30,7 @@ const ICON: Record<string, Entry['icon']> = { nugget: Gem, day: CalendarRange }
 /** "Date it…": asks when, says what it was read as, and keeps the words as written; empty takes the date off. */
 export async function dateIt(table: NoteTable, id: string): Promise<void> {
   const was = String((await notes.fields(table, id))?.dated ?? '')
-  const typed = await ask('When is it dated?', '1831, 1818 to 1831, March 1990 or 12 March 1990', { action: 'Date it', initial: was || undefined })
+  const typed = await ask('When is it dated?', '1831, 1818 to 1831 or 12 March 1990', { action: 'Date it', initial: was || undefined })
   if (typed === null) return
   const words = typed.trim()
   if (words && !readDated(words)) return refuse(`“${words}” is not a date this can read: try 1831, 1818 to 1831, March 1990 or 12 March 1990`)

@@ -626,7 +626,7 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [ ] "cmd+p?": asked what they expected ⌘P to open.
 - [x] (16 Dec, 4728b8830) "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
 - [x] (16 Dec, b9b1afe2d and 3e44ff0be: “Writing as” › List or Tree, and the look in the book menu) "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
-- [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed). **The speed is done (22 Dec: 247 ms)**; the narrow Week line is not yet looked at again.
+- [x] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed). **The speed is done (22 Dec: 247 ms)** The narrow Week line is done too: three days have none, and in a middling window the week's days stay whole, its summary cut instead (22 Dec, `found-22dec.md` 133).
 - [x] Found in frames: Meditations' blank cover (made cover now), the cut tip (wraps with Motion off), the column drag label (kept inside) (16 Dec, loose-ends).
 - [x] "have a short grace period before switching on hover": a theme is tried on after 220 ms at rest (16 Dec, dbe793034).
 - [x] "maybe too large" (Dock icon): the leaves sit smaller on their tile (16 Dec, 264b87b8b).
@@ -661,7 +661,7 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] "surely size and justification can be grouped into submenus": “Size” and “Align”, no “Save a copy” on the bar (16 Dec, 972f68dfa, in the owner's app).
 - [x] A plain line steps 49 px, a bullet line 29 px, on main (the owner, 13 Dec: "No gap"; lost on the cuts side) (helper line-gap). **Done 16 Dec** (dbd52cb20); editor-walk checks it.
 - [x] (19 Dec, ec13e6542 and 1c16c0311: the details float beside the covers, and together-looks checks nothing is under “New”) Books: the floating “New” covers the book panel's “Start reading” in an 820-tall window (helper line-gap).
-- [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
+- [x] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left. **Done**: on a list the fold arrow stands on the left at every level (side-folder-section.tsx).
 - [x] (16 Dec, 1818f7a59) The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
 

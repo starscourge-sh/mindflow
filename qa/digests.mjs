@@ -105,12 +105,16 @@ const faults = () => h.evaluate(() => {
       if (rr.right > c.right + 1.5 || rr.bottom > c.bottom + 1.5 || rr.left < c.left - 1.5 || rr.top < c.top - 1.5) { out.push(`cut off: "${text.slice(0, 40)}" (${Math.round(rr.bottom - c.bottom)}px below, ${Math.round(rr.right - c.right)}px right of its box)`); break }
     }
   }
+  // Which words: two that read alike ("1" and "1") are told apart by where they stand.
+  const spot = ({ el, r }) => `${[...(el.closest('[data-wrap-figure], [data-tape-side], [data-wrap-keepsake], [data-wrap-object]')?.attributes ?? [])].find((one) => one.name.startsWith('data-'))?.name ?? 'page'} ${el.parentElement?.tagName}>${el.tagName} at ${Math.round(r.left)},${Math.round(r.top)}`.toLowerCase()
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
     const a = texts[i], b = texts[j]
     if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue
+    // One word printed twice a hair apart is one word, struck as a stamp strikes it (the figures page's prints).
+    if (a.text === b.text && Math.abs(a.r.left - b.r.left) < 3 && Math.abs(a.r.top - b.r.top) < 3) continue
     const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
     const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
-    if (x > 3 && y > Math.min(a.r.height, b.r.height) * 0.4) out.push(`over each other: "${a.text}" and "${b.text}"`)
+    if (x > 3 && y > Math.min(a.r.height, b.r.height) * 0.4) out.push(`over each other: "${a.text}" (${spot(a)}) and "${b.text}" (${spot(b)})`)
   }
   return [...new Set(out)].slice(0, 12)
 })
@@ -217,8 +221,10 @@ const read = () => h.evaluate(() => {
       if ((fill && fill[3] > 0.05) || st.backgroundImage.includes('url(')) { onPaper = false; break }
       // A sheet of its own drawn as a gradient of solid colours (the focus page's receipt, cream in every look) is the
       // words' ground, not the page's paper: read against the paper, its dark ink came out 1.07 to 1 in the dark look.
-      const sheet = st.backgroundImage.startsWith('linear-gradient(') ? rgba(st.backgroundImage.replace(/^linear-gradient\([^,]*?deg,\s*/, '').replace(/^linear-gradient\(/, '')) : null
-      if (sheet && sheet[3] >= 0.95 && !/transparent|rgba?\([^)]*,\s*0(\.\d+)?\)|\/ 0(\.\d+)?\)/.test(st.backgroundImage)) { own = sheet; break }
+      // Its lowest layer: what is laid over it (the fold line across the cassette's inlay) is seen through.
+      const layer = st.backgroundImage.split(/,\s*(?=(?:repeating-)?(?:linear|radial|conic)-gradient\()/).at(-1)
+      const sheet = layer.startsWith('linear-gradient(') ? rgba(layer.replace(/^linear-gradient\([^,]*?deg,\s*/, '').replace(/^linear-gradient\(/, '')) : null
+      if (sheet && sheet[3] >= 0.95 && !/transparent|rgba?\([^)]*,\s*0(\.\d+)?\)|\/ 0(\.\d+)?\)/.test(layer)) { own = sheet; break }
     }
     const ink = rgba(getComputedStyle(el).color)
     // Words set over a painting carry a shadow to lift them off it (the year's title on its film): not on the paper.
@@ -1152,7 +1158,10 @@ try {
         const unsent = await clock()
         await h.keyboard.press('Shift+Tab'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Tab'); await wait(300)
         const empty = await clock()
-        check(`${said}: the page waits while the note is being written or holds unsent words, and plays on once it is left empty`, typing === 'held' && unsent === 'held' && empty === 'running', JSON.stringify({ typing, unsent, empty }))
+        // What could still hold it: words left in the note, where the keys are, and what the pointer stands on.
+        const at = empty === 'running' ? {} : await h.evaluate(() => ({ left: document.querySelector('[data-letter-field]')?.value, keys: document.activeElement?.outerHTML.slice(0, 90), pointer: [...document.querySelectorAll(':hover')].at(-1)?.outerHTML.slice(0, 90), later: null }))
+        if (at.later === null) (await wait(1500), (at.later = await clock()))
+        check(`${said}: the page waits while the note is being written or holds unsent words, and plays on once it is left empty`, typing === 'held' && unsent === 'held' && empty === 'running', JSON.stringify({ typing, unsent, empty, ...at }))
       }
       let into = null
       if (writing) {
