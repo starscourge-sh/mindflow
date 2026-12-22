@@ -46,13 +46,14 @@ const id = await h.evaluate(() => window.api.captures.create({ kind: 'note', bod
 ] } }))
 await send('capture', id)
 await wait(1500)
-const editor = h.locator('.tiptap.ProseMirror[contenteditable="true"]').first()
+const editor = h.locator('.tiptap.ProseMirror[contenteditable="true"]', { hasText: 'Pick up the frames' }).first()
 // Select the last three lines.
 await h.evaluate(() => {
-  const ps = [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"] > p')]
+  // By their words, as a person finds them: counted down the page, the Journal's own line, still leaving, was one more.
+  const [first, last] = ['Pick up the frames', 'Post the parcel'].map((words) => [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"] > p')].find((one) => one.textContent === words))
   const range = document.createRange()
-  range.setStart(ps[1].firstChild, 0)
-  range.setEnd(ps[3].firstChild, ps[3].textContent.length)
+  range.setStart(first.firstChild, 0)
+  range.setEnd(last.firstChild, last.textContent.length)
   const selection = getSelection()
   selection.removeAllRanges()
   selection.addRange(range)
@@ -60,6 +61,13 @@ await h.evaluate(() => {
 await wait(700)
 const make = h.locator('[data-make-tasks]')
 check('three lines selected offer “3 tasks”', await make.waitFor({ timeout: 3000 }).then(() => true, () => false), await make.innerText().catch(() => ''))
+// The bar over a pick at the margin keeps to the note's own pane (22 Dec: in a note too short to scroll, it hung out over
+// the sidebar).
+const barAt = await h.evaluate(() => {
+  const bar = document.querySelector('[data-selection-layer] > *')?.getBoundingClientRect(), pane = document.querySelector('[data-open] .tiptap.ProseMirror')?.closest('[data-pane]')?.getBoundingClientRect()
+  return bar && pane ? { left: Math.round(bar.left - pane.left), right: Math.round(pane.right - bar.right) } : null
+})
+check('the bar over words at the margin stays inside the note’s pane', !!barAt && barAt.left >= 4 && barAt.right >= 4, JSON.stringify(barAt))
 await shot('1-selected')
 await make.click().catch(() => {})
 await wait(1500)
@@ -125,6 +133,14 @@ await h.keyboard.press('Enter')
 const mixedPage = ['Now:', '- [ ] Write the toast for Sam', '- [x] Book the hall', '  - [ ] Ring the caretaker', 'Next:', '- Choose the music', 'Bits:', '"Measure twice, cut once."', 'Words:', 'liminal', 'https://example.com/an-essay', 'Ideas:', 'A walking map of old shop signs'].join('\n')
 await paste(mixedPage)
 await wait(900)
+// A bullet under a checklist line is a bullet (its own mark, its lines one under the other), and the plain lines after it
+// in the text are lines after it here (22 Dec: they all went into the bullet, and stood side by side in columns).
+const under = await h.evaluate(() => {
+  const item = [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"] li')].findLast((one) => one.textContent.startsWith('Choose the music'))
+  const line = [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"] p')].find((one) => one.textContent === 'Bits:')
+  return { words: item?.textContent, drawn: item && getComputedStyle(item).display, below: !!item && !!line && line.getBoundingClientRect().top >= item.getBoundingClientRect().bottom - 1 }
+})
+check('a bullet pasted under a checklist is drawn as a bullet, and the plain lines after it are lines of their own', under.words === 'Choose the music' && under.drawn === 'list-item' && under.below, JSON.stringify(under))
 check('a pasted mixed page offers nothing (no “Sort this out”)', !(await h.getByRole('button', { name: /Sort this out/ }).isVisible().catch(() => false)))
 await h.evaluate(([text, origin]) => window.dispatchEvent(new CustomEvent('haligtree:sort-out', { detail: { text, origin } })), [mixedPage, id])
 await wait(900)
@@ -442,6 +458,43 @@ await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); aw
 // A goal hardly begun is seen to have begun: its line of the time gone shows a start, never an empty line beside "2%".
 const starts = await h.evaluate(() => [...document.querySelectorAll('[data-goals-table] [data-goal-gone] [role=progressbar]')].map((bar) => ({ at: Number(bar.getAttribute('aria-valuenow')), px: Math.round((bar.querySelector('[data-bar-fill]').getBoundingClientRect().right - bar.getBoundingClientRect().left) * 10) / 10 })))
 check('every goal under way shows some of its line filled, however little', starts.some((one) => one.at > 0 && one.at < 5) && starts.every((one) => !one.at || one.px >= 3), JSON.stringify(starts))
+// A person drags a goal up or down the table to put it in order, as in every list (the owner, 22 Dec: "why cant i drag to
+// order here?" ... "in a way consisstent with other pages"): sorted by day, the card says it also becomes your order, and
+// Undo gives the day's order back. Then ⌥↑ steps the keyboard's row, and nothing opens on the way.
+{
+  const order = async () => (await flat()).names
+  const sortSaid = () => h.evaluate(() => document.querySelector('[data-display]')?.textContent.replace(/\s+/g, ' ').trim() ?? '')
+  const carry = async (from, to, name) => {
+    const rows = h.locator('[data-goals-table] [data-goal-row]')
+    const [a, b] = [await rows.nth(from).boundingBox(), await rows.nth(to).boundingBox()]
+    await h.mouse.move(a.x + 160, a.y + a.height / 2); await h.mouse.down()
+    await h.mouse.move(a.x + 164, a.y + a.height / 2 + 8, { steps: 3 }); await h.mouse.move(b.x + 164, b.y + b.height / 2, { steps: 14 }); await wait(500)
+    const words = await h.evaluate(() => ({ card: [...document.querySelectorAll('[data-lifted] [data-drag-label]')].at(-1)?.textContent ?? '', line: !!document.querySelector('[data-goals-table] [data-drop-room]') }))
+    if (name) await shot(name)
+    await h.mouse.up(); await wait(900)
+    return words
+  }
+  const day = await order()
+  const said = await carry(0, 2, 'goals-table-carried')
+  const mine = await order()
+  const label = await sortSaid()
+  const undo = h.locator('[data-toast]', { hasText: 'Now in your own order' }).locator('button', { hasText: 'Undo' }).first()
+  const offered = await undo.count()
+  await undo.click({ timeout: 3000 }).catch(() => {}); await wait(900)
+  const back = await order()
+  const again = await carry(3, 1)
+  const second = await order()
+  await h.locator('[data-goals-table] [data-goal-row]').nth(0).hover(); await h.keyboard.press('ArrowDown'); await wait(200)
+  const at = await h.evaluate(() => [...document.querySelectorAll('[data-goals-table] [data-goal-row]')].findIndex((one) => one.hasAttribute('data-cursor')))
+  await h.keyboard.press('Alt+ArrowDown'); await wait(900)
+  const stepped = await order()
+  const swapped = second.map((one, n) => (n === at ? second[at + 1] : n === at + 1 ? second[at] : one))
+  check('a goal dragged in the table goes where it is let go, in your own order from then on, and Undo gives the day\'s order back',
+    JSON.stringify(mine) === JSON.stringify([day[1], day[2], day[0], ...day.slice(3)]) && /Your order/.test(said.card) && said.line && offered === 1 && JSON.stringify(back) === JSON.stringify(day)
+      && JSON.stringify(second) === JSON.stringify([day[0], day[3], day[1], day[2], ...day.slice(4)]) && !(await h.locator('[data-goal-row][data-open]').count()), JSON.stringify({ day, said, mine, label, offered, back, again, second }))
+  check('⌥↓ moves the goal under the keyboard\'s mark one place down', at >= 0 && JSON.stringify(stepped) === JSON.stringify(swapped), JSON.stringify({ at, second, stepped }))
+  await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
+}
 await display()
 await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
 await h.locator('[data-slot="dropdown-menu-content"] [role^="menuitem"]', { hasText: /^Needs you now/ }).first().click(); await wait(400)
@@ -472,7 +525,7 @@ await shot('goals-table')
 // Two goals picked: one run with round outer corners, as in every list, and no hairline where a row is lit (the owner,
 // 22 Dec: "corners should be rounded to follow the standard of other pages").
 {
-  const rows = h.locator('[data-goals-table] [data-goal-row]')
+  const rows = h.locator('[data-goals-table] [data-goals-rest] [data-goal-row]')
   for (const n of [1, 2]) await rows.nth(n).click({ modifiers: ['Meta'], position: { x: 200, y: 12 } })
   await wait(400)
   const run = await rows.evaluateAll((all) => all.slice(0, 4).map((one) => { const s = getComputedStyle(one); return [one.hasAttribute('data-picked') ? 'picked' : '', parseFloat(s.borderTopLeftRadius) > 2 ? 'round' : 'square', parseFloat(s.borderBottomRightRadius) > 2 ? 'round' : 'square', getComputedStyle(one, '::after').opacity] }))
@@ -491,6 +544,8 @@ const opened = await rowNow('[data-goal-row][data-open]')
 check('↓ then ↵ opens the next goal in the table', !!opened && opened === ids[Math.min(from + 1, ids.length - 1)], JSON.stringify({ from, opened, next: ids[from + 1] }))
 // Beside the goal just opened, the list dragged as narrow as it goes: every goal's name is still whole and its days left
 // beside it, the other columns gone (the owner, 21 Dec: names cut to “l…” and “g..”).
+// In a window wide enough for the two side by side: at 1100px an open goal has the page to itself.
+await c.size(1360, 820); await wait(500)
 const grip = await h.locator('[aria-label="Drag to resize the list"]:visible').first().boundingBox()
 await h.mouse.move(grip.x + grip.width / 2, grip.y + 300); await h.mouse.down(); await h.mouse.move(grip.x - 500, grip.y + 300, { steps: 8 }); await h.mouse.up(); await wait(500)
 const narrow = await h.evaluate(() => {
@@ -505,6 +560,16 @@ check('beside an open goal, at the narrowest the list gets, no goal\'s name is c
 // the pointer once it is back with no button held (the owner, 16 Dec, on the sidebar's: "it stuck and stayed enabled").
 {
   const wideNow = () => h.evaluate(() => Math.round(document.querySelector('[data-goals-table]').getBoundingClientRect().width))
+  // With no room to move (the list at its least, and at the most this window gives it) the edge offers no drag; in a wider one it does.
+  const offers = async () => {
+    const edge = await h.locator('[aria-label="Drag to resize the list"]:visible').first().boundingBox()
+    await h.mouse.move(edge.x - 60, edge.y + 200); await h.mouse.move(edge.x + edge.width / 2, edge.y + 200); await wait(200)
+    return h.evaluate(() => getComputedStyle([...document.querySelectorAll('[aria-label="Drag to resize the list"]')].find((one) => one.getClientRects().length)).cursor)
+  }
+  const tight = await offers()
+  await c.size(1640, 820); await wait(500)
+  const roomy = await offers()
+  check('a list\'s edge offers the drag only where there is room for it', tight === 'default' && roomy === 'col-resize', JSON.stringify({ tight, roomy }))
   const at = await h.locator('[aria-label="Drag to resize the list"]:visible').first().boundingBox()
   await h.mouse.move(at.x + at.width / 2, at.y + 300); await h.mouse.down(); await h.mouse.move(at.x + 30, at.y + 300, { steps: 4 }); await wait(200)
   const held = await wideNow()

@@ -70,6 +70,11 @@ try {
   check('to-dos marked on the item itself: checklist items with their ticks', lines.every((l) => l.list === 'taskItem') && at('pack')?.ticked === true && at('socks')?.ticked === false && at('charger')?.ticked === false && at('leave')?.ticked === true, JSON.stringify(lines))
   lines = await paste('→ step one\n→ step two\n→ step three')
   check('lines starting with arrows stay three lines', lines.length === 3 && lines[1].text === '→ step two', JSON.stringify(lines))
+  // A line of words between two steps is a line of its own, and the steps after it are still steps, numbered on.
+  lines = await paste('1. Whisk the eggs\nWhile it rests, warm the pan.\n2. Pour it in\n3. Fold it over')
+  const starts = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} ol`)].map((one) => one.start), EDITOR)
+  check('numbered steps with a plain line between them: the line is its own, the steps after it go on from 2',
+    lines.map((l) => `${l.depth}:${l.text}`).join('|') === '1:Whisk the eggs|0:While it rests, warm the pan.|1:Pour it in|1:Fold it over' && starts.join() === '1,2', JSON.stringify({ lines, starts }))
   lines = await paste('a -> b\nb -> c\nc -> d')
   check('lines with arrows in them stay three lines', lines.length === 3 && lines[2].text === 'c -> d', JSON.stringify(lines))
   lines = await paste('→\n→\n→')

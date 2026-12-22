@@ -209,15 +209,37 @@ function tidyDocument(node: JSONContent, inText = false): JSONContent {
  */
 function untab(markdown: string): string {
   let fenced = false
-  return markdown.split("\n").map((line) => {
+  let listed: string | null = null
+  // The quote marks of a plain line that came straight under a list.
+  let left: string | null = null
+  return markdown.split("\n").flatMap((line, at, lines) => {
     if (/^(```|~~~)/.test(line)) fenced = !fenced
     if (fenced) return line
-    // An empty task, `- [ ]` with nothing after it: the task reader wants a
-    // space after the box, which editors trim, and it came in as a bullet
-    // reading "[ ]".
-    return webEmbeds(line.replace(/^[ \t]+/, (lead) => lead.replace(/\t/g, "    ")).replace(/^((?:\s*>)*\s*[-+*]\s+\[[ xX]\])$/, "$1 "))
+    // A plain line at the margin straight under a list is a line of its own, as it stands in the text and as one under
+    // a checklist was: the reader took it, and every plain line after it, into the last bullet. Not one a line break
+    // was written before (two spaces, a backslash): that is the bullet's own second line. A quote's lines the same,
+    // each by the marks before it.
+    const quote = /^(?: {0,3}> ?)*/.exec(line)![0]
+    const words = line.slice(quote.length)
+    const under = listed === quote.trim()
+    // And a numbered line under such a plain line opens a list again: a list can start straight under a paragraph only
+    // at 1, so "2. Two" stayed as plain words.
+    const again = left === quote.trim() && /^\d+[.)]\s/.test(words)
+    const out = again || (under && NEW_LINE.test(words) && !/( {2}|\\)$/.test(lines[at - 1]))
+    listed = again || /^\s*([-+*]|\d+[.)])\s/.test(words) || (under && !out && words.trim()) ? quote.trim() : null
+    left = listed === null && words.trim() && (out || left === quote.trim()) ? quote.trim() : null
+    return out ? [quote.trimEnd(), tidyLine(line)] : tidyLine(line)
   }).join("\n")
 }
+
+/** Words at the margin that open no block of their own (a list, a heading, a rule, a fence, a table, a comment). */
+const NEW_LINE = /^(?![-+*]\s|\d+[.)]\s|#{1,6}\s|```|~~~|\$\$|===|---|:::|\||<(?!https?:)|\[\^)\S/
+/** One line of it: its tabs as spaces, an empty task given the space its box needs, web embeds as links. */
+const tidyLine = (line: string): string =>
+  // An empty task, `- [ ]` with nothing after it: the task reader wants a
+  // space after the box, which editors trim, and it came in as a bullet
+  // reading "[ ]".
+  webEmbeds(line.replace(/^[ \t]+/, (lead) => lead.replace(/\t/g, "    ")).replace(/^((?:\s*>)*\s*[-+*]\s+\[[ xX]\])$/, "$1 "))
 
 /**
  * Obsidian's `![[https://…]]` (a video or page shown in the note) and `[[https://…|words]]`, as a plain link. Read

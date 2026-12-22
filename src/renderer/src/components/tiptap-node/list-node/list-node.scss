@@ -116,7 +116,9 @@
   ul[data-type="taskList"] {
     padding-left: 0;
 
-    li {
+    // A checklist's own lines only (box, then words, in a row). Any `li` under it was laid out so: a bullet with two
+    // lines stood them side by side in columns, and a numbered line lost its number (22 Dec).
+    > li {
       display: flex;
       flex-direction: row;
       align-items: flex-start;
@@ -138,7 +140,7 @@
         }
       }
 
-      label {
+      > label {
         position: relative;
         padding-top: 0.375rem;
         padding-right: 0.5rem;
@@ -197,7 +199,7 @@
         }
       }
 
-      div {
+      > div {
         flex: 1 1 0%;
         min-width: 0;
       }

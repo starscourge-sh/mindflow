@@ -201,7 +201,8 @@ try {
       const page = [...document.querySelectorAll('[data-open] .tiptap.ProseMirror')].find((one) => one.checkVisibility())
       const text = document.createTreeWalker(page, NodeFilter.SHOW_TEXT)
       const range = document.createRange()
-      while (text.nextNode()) if (text.currentNode.textContent.includes('Milk')) { range.selectNodeContents(text.currentNode); break }
+      // The words on the line, not the ones a checkbox keeps out of sight for a screen reader (its label says “Milk” too).
+      while (text.nextNode()) if (text.currentNode.textContent.includes('Milk') && !text.currentNode.parentElement.closest('label')) { range.selectNodeContents(text.currentNode); break }
       return [mid([...document.querySelectorAll('[data-open] .mf-lines > .mf-line')].find((one) => one.checkVisibility())), mid(range)]
     })
     check(`…and its number is level with its words (${into})`, number !== null && Math.abs(number - words) <= 6, JSON.stringify({ number, words }))

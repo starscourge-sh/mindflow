@@ -232,9 +232,9 @@ export function setMarks(marks: HTMLElement[], rows: HTMLElement[], page: HTMLEl
     // every paragraph under it took the title's line height and its number stood half a line low.
     // A banner line, a quote's words and its credit are each set in a size of their own too: remembered as one kind
     // with the page's lines, a note that opened on a banner had every number under it 12px low (16 Dec). So is a folded
-    // heading's name, by the rank its toggle's inside keeps (toggle-inside.ts).
+    // heading's name, by the rank its toggle's inside keeps (toggle-inside.ts), and a checklist's line from a bullet's.
     const held = first.parentElement?.tagName === "BLOCKQUOTE" ? (first.classList.contains("mf-quote-credit") ? "credit:" : "quote:") : ""
-    const kind = `${row === title ? "title:" : ""}${first.hasAttribute("data-banner") ? "banner:" : ""}${held}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}${first.nextElementSibling?.getAttribute("data-level") ?? ""}`
+    const kind = `${row === title ? "title:" : ""}${first.hasAttribute("data-banner") ? "banner:" : ""}${first.hasAttribute("data-checked") ? "check:" : ""}${held}${first === row ? "" : `${row.tagName}.${row.className.split(" ")[0]}>`}${first.tagName}${first.nextElementSibling?.getAttribute("data-level") ?? ""}`
     let line = kinds.get(kind)
     if (!line) {
       const text = first.tagName === "LI" ? (first.querySelector<HTMLElement>("p") ?? first) : first.tagName === "PRE" ? (first.querySelector<HTMLElement>("code") ?? first) : first
