@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { folders, type Folder } from '@/lib/folders'
-import { ArchiveRestore, BookOpen, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, ListChecks, Trash2, User, Users, X } from 'lucide-react'
+import { ArchiveRestore, BookOpen, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, Highlighter, ListChecks, Trash2, User, Users, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
-import { archived, bringBack, type ArchiveFolder, type ArchiveList, type ArchivePerson, type Item, type Thing } from '@/lib/archive'
+import { archived, bringBack, type ArchiveFolder, type ArchiveList, type ArchiveMarks, type ArchivePerson, type Item, type Thing } from '@/lib/archive'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { useHere } from '@/lib/split'
@@ -12,6 +12,7 @@ import { menuOpen } from '@/lib/menu-keys'
 import { Button } from '@/components/ui/button'
 import { Gem, Layers } from '@/components/ui/icons'
 import { cn } from '@/lib/cn'
+import { followPdfLink } from '@/components/pdf/pdf-reader'
 import { Avatar } from './avatar'
 import { Branches } from './branches'
 import { GroupTile } from './kept-groups'
@@ -26,7 +27,7 @@ import { runAt } from '@/lib/picked-run'
 import { ROW_TILE } from './row-shape'
 import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { BesideContext } from '@/lib/show-in-list'
-import { FoldItem, MenuRows, NoMatch, Page, Stepper, Tip, toast, typing, useListKeys, VirtualList } from './ui'
+import { FoldItem, MenuRows, NoMatch, Page, Stepper, Tip, refuse, toast, typing, useListKeys, VirtualList } from './ui'
 import { age, num, plural } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 
@@ -54,12 +55,17 @@ const DRAWN = 40
 const LOOSE = 'loose'
 /** The group of people and works whose notes are all archived (main/archive.ts archivedPeople). */
 const PEOPLE = 'people'
+/** The group of highlights Start fresh put away, a row a book (main/fresh-marks.ts). */
+const MARKS = 'marks'
 
 const thingKey = (one: Thing): string => `t:${one.table}:${one.id}`
 const personKey = (one: ArchivePerson): string => `p:${one.field}:${one.name}`
-type Group = { key: string; kind: 'folder' | 'rest' | 'loose' | 'deck' | 'people'; name: string; folder?: ArchiveFolder; things: Thing[]; subs: Group[]; count: number
+const marksKey = (one: ArchiveMarks): string => `m:${one.src}`
+type Group = { key: string; kind: 'folder' | 'rest' | 'loose' | 'deck' | 'people' | 'marks'; name: string; folder?: ArchiveFolder; things: Thing[]; subs: Group[]; count: number
   /** The people group's rows: each person or work with every note archived. */
-  people?: ArchivePerson[] }
+  people?: ArchivePerson[]
+  /** The highlights group's rows: each book or article with highlights waiting. */
+  marks?: ArchiveMarks[] }
 
 /** The tree: each folder with its things and its folders under it, counted at every depth; loose things; decks. */
 function groupsOf(list: ArchiveList, words: string[]): Group[] {
@@ -87,6 +93,7 @@ function groupsOf(list: ArchiveList, words: string[]): Group[] {
   // A person or work with every note archived went into the Archive with them, off Sources (the owner, 6 Dec, "i want
   // to know why i see these sources?"), and is shown here, to bring back whole (13 Dec, "yes show them in the archive").
   const people = (list.people ?? []).filter((one) => words.every((word) => one.name.toLowerCase().includes(word)))
+  const marks = (list.marks ?? []).filter((one) => words.every((word) => one.name.toLowerCase().includes(word)))
   const tops = list.folders.filter((one) => !one.parent || !ids.has(one.parent)).sort((a, b) => a.name.localeCompare(b.name)).map(build)
     .filter((one) => one.count > 0 || (!words.length && one.folder?.archived))
   return [
@@ -94,6 +101,7 @@ function groupsOf(list: ArchiveList, words: string[]): Group[] {
     ...[...rests].sort(([a], [b]) => a.localeCompare(b)).map(([name, things]) => ({ key: `r:${name}`, kind: 'rest' as const, name, things, subs: [], count: things.length })),
     ...(loose.length ? [{ key: LOOSE, kind: 'loose' as const, name: 'Not in a folder', things: loose, subs: [], count: loose.length }] : []),
     ...(people.length ? [{ key: PEOPLE, kind: 'people' as const, name: 'People and works', things: [], people, subs: [], count: people.length }] : []),
+    ...(marks.length ? [{ key: MARKS, kind: 'marks' as const, name: 'Highlights in books', things: [], marks, subs: [], count: marks.length }] : []),
     ...[...decks].sort(([a], [b]) => a.localeCompare(b)).map(([name, things]) => ({ key: `d:${name}`, kind: 'deck' as const, name, things, subs: [], count: things.length }))
   ]
 }
@@ -103,6 +111,7 @@ const itemOf = (key: string): Item | null => {
   if (key.startsWith('f:')) return { kind: 'folder', id: key.slice(2) }
   if (key.startsWith('d:')) return { kind: 'deck', name: key.slice(2) }
   if (key.startsWith('p:')) { const field = key.slice(2, key.indexOf(':', 2)); return { kind: 'person', field: field as 'attribution' | 'medium', name: key.slice(key.indexOf(':', 2) + 1) } }
+  if (key.startsWith('m:')) return { kind: 'marks', src: key.slice(2) }
   const [, table, ...id] = key.split(':')
   return key.startsWith('t:') ? { kind: 'thing', table: table as 'nuggets' | 'captures', id: id.join(':') } : null
 }
@@ -113,11 +122,14 @@ const asFolder = (group: Group): Folder => ({
   notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null
 } as unknown as Folder)
 
+/** Something under it to unfold. */
+const holdsAny = (group: Group): boolean => group.things.length + group.subs.length + (group.people?.length ?? 0) + (group.marks?.length ?? 0) > 0
+
 /** Every folder's key, nested ones too. */
 const allKeys = (groups: Group[]): string[] => groups.flatMap((group) => [group.key, ...allKeys(group.subs)])
 
 export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: string) => void; /** The thing open beside the list (the step's focus, as Writing keeps it). */ focus?: string }): React.JSX.Element {
-  const list = useLive(archived, { folders: [], things: [], people: [] } as ArchiveList)
+  const list = useLive(archived, { folders: [], things: [], people: [], marks: [] } as ArchiveList)
   const [typed, setTyped] = useState('')
   const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups = useMemo(() => groupsOf(list, words), [list, typed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -134,13 +146,14 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       group.subs.forEach(walk)
       for (const one of group.things) out.push(thingKey(one))
       for (const one of group.people ?? []) out.push(personKey(one))
+      for (const one of group.marks ?? []) out.push(marksKey(one))
     }
     groups.forEach(walk)
     return out
   }, [groups, unfolded, typed]) // eslint-disable-line react-hooks/exhaustive-deps
   const titles = useMemo(() => {
     const out = new Map<string, string>()
-    const walk = (group: Group): void => (out.set(group.key, group.name), group.subs.forEach(walk), group.things.forEach((one) => out.set(thingKey(one), one.title)), group.people?.forEach((one) => out.set(personKey(one), one.name)))
+    const walk = (group: Group): void => (out.set(group.key, group.name), group.subs.forEach(walk), group.things.forEach((one) => out.set(thingKey(one), one.title)), group.people?.forEach((one) => out.set(personKey(one), one.name)), group.marks?.forEach((one) => out.set(marksKey(one), one.name)))
     groups.forEach(walk)
     return out
   }, [groups])
@@ -175,7 +188,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     setUnfolded(open ? unfolded.filter((one) => one !== key) : [...unfolded, key])
   }
   // Every folder at once, shut if any is open: the button by the count, or ⌥ on any fold, as in the sidebar.
-  const holders = allKeys(groups).filter((key) => { const group = groupOf(key); return !!group && group.things.length + group.subs.length + (group.people?.length ?? 0) > 0 })
+  const holders = allKeys(groups).filter((key) => { const group = groupOf(key); return !!group && holdsAny(group) })
   const anyOpen = holders.some((key) => !isFolded(key))
   const foldAll = (): void => (chime(anyOpen ? 'fold' : 'slide'), setUnfolded(anyOpen ? [] : holders))
   // ↵ or a press: a thing opens beside the list, a folder folds open or shut (it has no page of its own here).
@@ -183,18 +196,21 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     if (key.startsWith('t:')) return show(key.slice(key.indexOf(':', 2) + 1))
     // A person: their latest archived note, beside the list, still archived.
     if (key.startsWith('p:')) { const first = theirs(byPerson.get(key))[0]; return void (first && show(first.id)) }
+    // Highlights: the book they were made in, read as it is now.
+    if (key.startsWith('m:')) { const src = key.slice(2); return void followPdfLink(/^https?:/i.test(src) ? `haligtree://article?href=${encodeURIComponent(src)}` : src) }
     const group = groupOf(key)
-    if (group && (group.things.length || group.subs.length || group.people?.length)) toggle(key)
+    if (group && holdsAny(group)) toggle(key)
   }
   const back = (picked: string[]): void => {
     // A folder of Archive's own (Older captures) brings back each thing in it.
-    // The people group brings back each person in it, every note of theirs.
-    const keys = picked.flatMap((key) => (key.startsWith('r:') ? (groupOf(key)?.things ?? []).map(thingKey) : key === PEOPLE ? (groupOf(key)?.people ?? []).map(personKey) : [key]))
+    // The people group brings back each person in it, every note of theirs; the highlights group, each book's.
+    const keys = picked.flatMap((key) => (key.startsWith('r:') ? (groupOf(key)?.things ?? []).map(thingKey) : key === PEOPLE ? (groupOf(key)?.people ?? []).map(personKey) : key === MARKS ? (groupOf(key)?.marks ?? []).map(marksKey) : [key]))
     const items = keys.map(itemOf).filter((one): one is Item => !!one)
     if (!items.length) return
     setPicked([])
     const person = keys.length === 1 && keys[0].startsWith('p:') ? byPerson.get(keys[0]) : undefined
-    const said = person ? `${plural(person.things.length, 'note')} from ${quoted(person.name, 48)}, on Sources again`
+    const marks = keys.length === 1 && keys[0].startsWith('m:') ? list.marks.find((one) => marksKey(one) === keys[0]) : undefined
+    const said = marks ? `${plural(marks.n, 'highlight')} in ${quoted(marks.name, 48)}` : person ? `${plural(person.things.length, 'note')} from ${quoted(person.name, 48)}, on Sources again`
       : picked.length === 1 ? quoted(titles.get(picked[0]) ?? 'it', 48) : `${num(keys.length)} things, each where it came from`
     void bringBack(items, said)
   }
@@ -206,14 +222,17 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // Each row found by its key, never by walking every archived thing per picked row: with 846 picked, that walk ran once
   // per row drawn for its menu's count, and "846 selected" came up seconds after ⌘A (13 Dec, the owner's book).
   const thingsOf = (picked: string[]): Thing[] => [...new Map(picked.flatMap((key) => (key.startsWith('t:') ? [byKey.get(key)].filter((one): one is Thing => !!one) : key.startsWith('p:') ? theirs(byPerson.get(key)) : under(groupOf(key) ?? { things: [], subs: [] } as unknown as Group))).map((one) => [thingKey(one), one])).values()]
+  /** The books whose highlights are picked, on their own row or by the group's. */
+  const marksOf = (picked: string[]): string[] => [...new Set(picked.flatMap((key) => (key === MARKS ? (groupOf(key)?.marks ?? []).map(marksKey) : key.startsWith('m:') ? [key] : [])))]
   // Said as the things they are, as the page's count and the Bin's notice say them: ⌘A with two folders shut read
   // "850 selected" over "846 things", and ⌫ said "Moved 846 to the Bin" (13 Dec). Only empty folders: the folders.
-  const countOf = (picked: string[]): number => thingsOf(picked).length || picked.length
+  const countOf = (picked: string[]): number => thingsOf(picked).length + marksOf(picked).length || picked.length
   const toBin = (picked: string[]): void => {
     const things = thingsOf(picked)
     // Only a folder that is itself archived goes: one still in Writing (it holds some archived things) stays there.
     const folderIds = picked.filter((key) => key.startsWith('f:') && groupOf(key)?.folder?.archived).map((key) => key.slice(2))
-    if (!things.length && !folderIds.length) return
+    // A highlight has no place in the Bin: it is taken off in its book.
+    if (!things.length && !folderIds.length) return void (marksOf(picked).length && refuse('Highlights stay in Archive. Bring them back to take one off in its book'))
     setPicked([])
     chime('away')
     const removeFolders = (): Promise<Awaited<ReturnType<typeof folders.remove>>[]> => Promise.all(folderIds.map((id) => folders.remove(id)))
@@ -258,8 +277,10 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const total = list.things.length
+  const total = list.things.length + (list.marks?.length ?? 0)
   const empty = !unloaded(list) && !total && !list.folders.some((one) => one.archived)
+  /** Anything but highlights picked: they are the one thing here the Bin does not take. */
+  const binnable = (keys: string[]): boolean => keys.some((key) => key !== MARKS && !key.startsWith('m:'))
   // A row's right-click menu: one builder for one row and for several picked (the owner, 12 Dec: "the same job written
   // twice, and the copies disagree"). `own`: the row's own lines (its "Bring back"; a press or ↵ opens it, so no "Open"), for it alone; among several
   // picked, one "Bring back" for all of them, then the same picking lines and the Bin, said with the count.
@@ -270,8 +291,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       ...(one ? own : [{ label: `Bring back ${num(countOf(on))}`, hint: 'Each where it came from', run: () => back(on) }]),
       'separator',
       ...pickLines(on.length, { picked: isChosen(key), all: allPicked, toggle: () => picking.toggle(key), selectAll, clear }),
-      'separator',
-      { label: one ? 'Move to the Bin' : `Move ${num(countOf(on))} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }
+      ...(binnable(on) ? ['separator' as const, { label: one ? 'Move to the Bin' : `Move ${num(thingsOf(on).length || on.length)} to the Bin`, keys: '⌫', danger: true, run: () => toBin(on) }] : [])
     ]
   }
   // "Bring back", shown on the row under the pointer or the keys, left of a folder row's own "…" (FolderRow). One column
@@ -317,29 +337,45 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       </div>
     )
   }
-  // A person or work with every note archived: the row Sources lists them with (their face, their name), and under it
-  // how many notes of theirs are here. A press opens their latest archived note beside the list; "Bring back" brings every one
-  // back at once, and them onto Sources with it.
-  const personRow = (one: ArchivePerson): React.JSX.Element => {
-    const key = personKey(one)
+  // A row that is no note of its own (a person, a book's highlights): never the one open beside the list.
+  const besideRow = (key: string, marks: Record<string, string>, entry: Entry): React.JSX.Element => {
     const index = order.indexOf(key)
-    const n = one.things.length
-    const entry: Entry = {
-      id: key, type: 'source', title: one.name, tags: [], icon: one.field === 'attribution' ? User : BookOpen,
-      face: one.field === 'attribution' ? <Avatar name={one.name} size={36} /> : undefined,
-      sub: `${plural(n, 'note')} archived`,
-      menu: () => menuFor(key, [
-        { label: 'Bring back', hint: n === 1 ? 'Their note, and them on Sources again' : `All ${num(n)} notes, and them on Sources again`, run: () => back([key]) }
-      ])
-    }
     return (
-      <div key={key} data-archive-person={one.name} data-field={one.field} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}
+      <div key={key} {...marks} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}
         onClickCapture={(event) => void ((event.metaKey || event.shiftKey) && !event.altKey && !(event.target as Element).closest('[data-archive-back]') && (event.preventDefault(), event.stopPropagation(), press(key, event)))}
         className={cn('group/arch relative rounded-md', !opened && '[&:hover_button[data-row]]:pr-40 [&:focus-within_button[data-row]]:pr-40', lit(key, index))}>
         <EntryRow entry={entry} open={false} onPick={() => press(key, { metaKey: false, shiftKey: false, altKey: false })} />
         {!opened && backButton([key])}
       </div>
     )
+  }
+  // A person or work with every note archived: the row Sources lists them with (their face, their name), and under it
+  // how many notes of theirs are here. A press opens their latest archived note beside the list; "Bring back" brings every one
+  // back at once, and them onto Sources with it.
+  const personRow = (one: ArchivePerson): React.JSX.Element => {
+    const key = personKey(one)
+    const n = one.things.length
+    return besideRow(key, { 'data-archive-person': one.name, 'data-field': one.field }, {
+      id: key, type: 'source', title: one.name, tags: [], icon: one.field === 'attribution' ? User : BookOpen,
+      face: one.field === 'attribution' ? <Avatar name={one.name} size={36} /> : undefined,
+      sub: `${plural(n, 'note')} archived`,
+      menu: () => menuFor(key, [
+        { label: 'Bring back', hint: n === 1 ? 'Their note, and them on Sources again' : `All ${num(n)} notes, and them on Sources again`, run: () => back([key]) }
+      ])
+    })
+  }
+  // A book whose highlights Start fresh put away: its name, and how many wait. A press opens the book as it is now;
+  // "Bring back" puts each where it stood in it, and the passages kept from them back in Writing.
+  const marksRow = (one: ArchiveMarks): React.JSX.Element => {
+    const key = marksKey(one)
+    return besideRow(key, { 'data-archive-marks': one.src }, {
+      // Opened apart with ⌥⌘, it is the book, by the book's own id.
+      ...(/^https?:/i.test(one.src) ? { type: 'web', id: one.src } : { type: 'pdf', id: `${one.src}|${one.name}` }), title: one.name, tags: [], icon: Highlighter, tint: 'var(--tt-color-text-yellow)',
+      sub: `${plural(one.n, 'highlight')}${one.kept ? `, ${num(one.kept)} kept as ${one.kept === 1 ? 'a passage' : 'passages'}` : ''}`,
+      menu: () => menuFor(key, [
+        { label: 'Bring back', hint: one.kept ? 'Where they stood in it, and their passages' : 'Where they stood in it', run: () => back([key]) }
+      ])
+    })
   }
   // A folder (or Older captures, a deck, what was in no folder): Writing's own folder row (FolderRow), its drawn tile,
   // its name, and under it the quiet line of what it holds here; its fold's chevron in the margin at the top, with its
@@ -348,18 +384,19 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     const open = !isFolded(group.key)
     const index = order.indexOf(group.key)
     const people = group.people ?? []
-    const holds = group.things.length + group.subs.length + people.length > 0
+    const holds = holdsAny(group)
     const own: MenuItem[] = [
-      group.kind !== 'loose' && { label: group.kind === 'deck' ? 'Bring back the deck' : group.kind === 'rest' || group.kind === 'people' ? `Bring back all ${num(group.count)}` : 'Bring back the folder',
-        hint: group.kind === 'deck' ? 'Every card in it, back in Review' : group.kind === 'rest' ? 'Each back in the Inbox' : group.kind === 'people' ? 'Every note of theirs, and them on Sources again' : 'With all it holds, back where it was', run: () => back([group.key]) },
+      group.kind !== 'loose' && { label: group.kind === 'deck' ? 'Bring back the deck' : group.kind === 'rest' || group.kind === 'people' || group.kind === 'marks' ? `Bring back all ${num(group.count)}` : 'Bring back the folder',
+        hint: group.kind === 'deck' ? 'Every card in it, back in Review' : group.kind === 'rest' ? 'Each back in the Inbox' : group.kind === 'people' ? 'Every note of theirs, and them on Sources again' : group.kind === 'marks' ? 'Each where it stood in its book, and the passages kept from them' : 'With all it holds, back where it was', run: () => back([group.key]) },
       holds && { label: open ? 'Fold' : 'Unfold', run: () => toggle(group.key) }
     ]
     // An archived folder with nothing in it says so, never "0 things archived".
     const held = group.kind === 'people' ? `${group.count === 1 ? '1 person or work' : `${num(group.count)} people and works`}, every note of theirs archived`
+      : group.kind === 'marks' ? `${plural((group.marks ?? []).reduce((n, one) => n + one.n, 0), 'highlight')} in ${plural(group.count, 'book or article', 'books and articles')}`
       : `${group.count ? `${plural(group.count, 'thing')} archived` : 'An empty folder'}${group.kind === 'folder' && !group.folder?.archived ? ' · the folder is still in Writing' : ''}`
     const tile = group.kind === 'folder' || group.kind === 'rest'
       ? <GroupTile group={{ icon: group.folder?.icon ?? null, color: group.folder?.color ?? null }} empty={!group.count} />
-      : <span data-row-mark="" className={cn(ROW_TILE, 'bg-accent/60 text-muted-foreground')}>{group.kind === 'deck' ? <Layers className="size-[1.125rem]" /> : group.kind === 'people' ? <Users className="size-[1.125rem]" /> : <FileText className="size-[1.125rem]" />}</span>
+      : <span data-row-mark="" className={cn(ROW_TILE, 'bg-accent/60 text-muted-foreground')}>{group.kind === 'deck' ? <Layers className="size-[1.125rem]" /> : group.kind === 'people' ? <Users className="size-[1.125rem]" /> : group.kind === 'marks' ? <Highlighter className="size-[1.125rem]" /> : <FileText className="size-[1.125rem]" />}</span>
     // The cursor inside this folder's own rows, for its long list to bring into view.
     const at = cursor >= 0 && order[cursor]?.startsWith('t:') ? group.things.findIndex((one) => thingKey(one) === order[cursor]) : -1
     return (
@@ -384,6 +421,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
               {people.length > DRAWN ? (
                 <VirtualList items={people} keyOf={personKey} cursor={(() => { const i = people.findIndex((one) => personKey(one) === order[cursor]); return i >= 0 ? i : undefined })()} estimate={53} rowClass="pb-px">{personRow}</VirtualList>
               ) : people.map(personRow)}
+              {(group.marks ?? []).map(marksRow)}
             </Branches>
           </div>
         )}
@@ -410,12 +448,12 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       actions={chosen.length ? (
         <span className="flex items-center gap-1">
           <Tip label="Each back where it came from"><Button size="sm" variant="secondary" className="cursor-pointer" data-archive-back-picked onClick={() => back(chosen)}>{countOf(chosen) === 1 ? 'Bring back' : `Bring back ${num(countOf(chosen))}`}</Button></Tip>
-          <Tip label={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}><Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => toBin(chosen)}>Move to the Bin</Button></Tip>
+          {binnable(chosen) && <Tip label={`Into the Bin, where ${chosen.length === 1 ? 'it' : 'they'} can come back  ⌫`}><Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => toBin(chosen)}>Move to the Bin</Button></Tip>}
           {!allPicked && <Tip label="Everything on show  ⌘A"><Button size="sm" variant="ghost" className="cursor-pointer" onClick={selectAll}>Select all</Button></Tip>}
           <Tip label="Clear the selection  Esc"><Button variant="ghost" size="icon-sm" className="cursor-pointer" aria-label="Clear the selection" onClick={clear}><X className="size-3.5" /></Button></Tip>
           <MenuRows>
             <FoldItem icon={ArchiveRestore} label={countOf(chosen) === 1 ? 'Bring back' : `Bring back ${num(countOf(chosen))}`} onSelect={() => back(chosen)} />
-            <FoldItem icon={Trash2} label={countOf(chosen) === 1 ? 'Move to the Bin' : `Move ${num(countOf(chosen))} to the Bin`} keys="⌫" onSelect={() => toBin(chosen)} />
+            {binnable(chosen) && <FoldItem icon={Trash2} label={countOf(chosen) === 1 ? 'Move to the Bin' : `Move ${num(countOf(chosen))} to the Bin`} keys="⌫" onSelect={() => toBin(chosen)} />}
           </MenuRows>
           <MenuRows group="select">
             {!allPicked && <FoldItem icon={ListChecks} label="Select all" keys="⌘A" onSelect={selectAll} />}

@@ -43,7 +43,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     window.dispatchEvent(new Event('haligtree:uncelebrate'))
     setOpen(false)
     setPlan(null)
-    news(`Started fresh: ${plural(done.away, 'thing')} archived${inbox.moved ? `, ${plural(inbox.moved, 'capture')} from the Inbox put away` : ''}, ${plural(done.gone, 'record')} from PDFs and stats deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
+    news(`Started fresh: ${plural(done.away, 'thing')} archived${inbox.moved ? `, ${plural(inbox.moved, 'capture')} from the Inbox put away` : ''}, ${plural(done.gone, 'record')} of reading places and stats deleted. A whole copy is in “${done.backup.split('/').pop()}” in your backup folder.`, undefined, 'success', { label: 'Open Archive', key: 'V', run: showArchive })
   }
   const list = (lines: Plan['away']): React.JSX.Element => (
     <ul className="mt-2 grid gap-1.5">
@@ -56,9 +56,9 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     </ul>
   )
   return (
-    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page. **Deleted for good:** your PDF highlights and the passages kept from them, PDFs no note holds, and every stat. A whole copy is made first."
-      more="Every folder, page, gem, deck and project is archived where it is, open tasks go into Maybe, each in its own project, goals with a day go on ice, and the Journal, the Calendar’s own events, milestones and the pages of people with nothing left in sight are put away. Apple Calendar is left as it is. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
-      keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf stats"
+    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page, your highlights and the passages kept from them too. **Deleted for good:** your place in each book, PDFs with no note and no highlight, and every stat. A whole copy is made first."
+      more="Every folder, page, gem, deck and project is archived where it is, open tasks go into Maybe, each in its own project, goals with a day go on ice, and the Journal, the Calendar’s own events, milestones and the pages of people with nothing left in sight are put away. Highlights wait in Archive under their book, and come back where they stood in it, with the passages kept from them. Apple Calendar is left as it is. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
+      keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf highlights passages stats"
       below={open && (
         <Grows inner="pt-3" data-fresh-plan="">
           {!plan ? <p className="text-body text-muted-foreground">Counting what is in your book…</p> : (
@@ -72,9 +72,9 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
                 </div>
               </section>
               <section data-fresh-group="gone">
-                <p className="text-body text-foreground"><strong className="font-semibold">Deleted for good.</strong> What you made in PDFs, and every stat.</p>
+                <p className="text-body text-foreground"><strong className="font-semibold">Deleted for good.</strong> Your place in each book, PDFs with no note and no highlight, and every stat.</p>
                 {plan.gone.length ? list(plan.gone) : <p className="mt-2 text-body text-foreground">Nothing to delete.</p>}
-                {plan.stay > 0 && <p className="mt-2 text-body text-foreground">{plural(plan.stay, 'PDF')} {plan.stay === 1 ? 'stays' : 'stay'}: {plan.stay === 1 ? 'a note of yours holds it' : 'notes of yours hold them'}, and every note stays. Their highlights and reading progress go.</p>}
+                {plan.stay > 0 && <p className="mt-2 text-body text-foreground">{plural(plan.stay, 'PDF')} {plan.stay === 1 ? 'stays' : 'stay'}: {plan.stay === 1 ? 'a note of yours holds it, or you highlighted in it' : 'a note of yours holds each, or you highlighted in it'}. Only your place in {plan.stay === 1 ? 'it' : 'them'} goes.</p>}
               </section>
               <p data-fresh-backup className="text-body text-foreground"><strong className="font-semibold">A whole copy first,</strong> as “{plan.backup.split('/').pop()}” in your backup folder. If it can’t be made, nothing changes.</p>
               <div className="flex items-center gap-2">

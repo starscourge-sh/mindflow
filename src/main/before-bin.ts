@@ -68,7 +68,7 @@ export function forgetBeforeBin(db: DatabaseSync, kind: 'capture' | 'task', id: 
 }
 
 /**
- * A note deleted for good (the Bin emptied, Start fresh's highlight passages, a move settled): with it go its mark (its
+ * A note deleted for good (the Bin emptied, a move settled): with it go its mark (its
  * own row), the cards made of it (`nuggets` of the tier 'card' whose `capture_id` is the note), its clues and task
  * links, and the mark it left on a PDF (the plan, 19 Dec: "deleting a line also takes its mark off the PDF"; the
  * trigger in pdf-highlights.ts, for every way a note is deleted). A passage kept from it stays: it reads "from <its

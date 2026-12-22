@@ -11,10 +11,10 @@ import { dayKey } from './dates'
 import { assetsDir } from './pictures'
 import { pdfsToFind } from './find-files'
 import { subtree } from './archive'
-import { deleteNoteForGood } from './before-bin'
 import { LIGHT } from './light-subtask'
 import { freshSince } from './counts'
 import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft, putTasksAway, rowsToPutAway } from './fresh-goals'
+import { markedBooks, marksBack, putMarksAway } from './fresh-marks'
 
 /**
  * Start fresh (22 Nov 2026): the person's book put away, nothing of theirs deleted, so they bring back only what they
@@ -32,6 +32,8 @@ import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLef
  *   and stays on its life list.
  *   every project archived, under Projects' “Archived”, its tasks with it; done tasks in no project into "From before";
  *   a routine's practice is no longer offered while its task is on hold (practices.ts);
+ *   every highlight in a book or an article, whole, under its book on the Archive page; the passage kept from one is
+ *   archived as every note is, and each brings the other back (fresh-marks.ts; the owner, 22 Dec: "archive them").
  * Put away whole (each row written to fresh_away with all it held, then taken out of its table, as nothing reads them
  * archived; fresh-goals.ts putRowsAway): the Journal (day pages, its questions' answers, moods, places and
  * skies picked, week, month and year pages, week paragraphs, letters to the future), every Calendar event made here and
@@ -39,9 +41,9 @@ import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLef
  * left in sight. Kept, as it comes from outside: Apple Calendar's events (never stored), the weather fetched, web pages
  * saved for reading, looked-up meanings. Kept as settings: tag colours, properties, the look.
  * From then on every count, insight and digest reads from this moment (counts.ts `sinceFresh`).
- * Deleted for good (test material): everything made from PDFs (highlights, ribbons, reading progress, the gems made
- * from highlights, the PDFs added with no note and their files), and every stat. A note holding a PDF is kept, and so is
- * its PDF: the person keeps every capture.
+ * Deleted for good: the place and ribbons kept in each book, the PDFs with no note and no highlight, with their files,
+ * and every stat. A note holding a PDF is kept, and so is its PDF: the person keeps every capture. So is a PDF with a
+ * highlight in it, or the highlight would come back to nothing.
  * A whole copy of the book (and of each PDF file deleted) is made first, and nothing happens if it fails.
  */
 
@@ -93,22 +95,18 @@ const has = (db: DatabaseSync, table: string): boolean => !!db.prepare("select 1
 const count = (db: DatabaseSync, sql: string, ...args: string[]): number => (db.prepare(sql).get(...args) as { n: number | null }).n ?? 0
 
 const PDF_SRC = /^(haligtree|mindflow):\/\/assets\//
-/** What the PDFs come to: the ones added with no note, deleted with their files; the ones a note holds, kept with it. */
+/** What the PDFs come to: the ones with no note and no highlight, deleted with their files; the others kept. */
 function pdfPlan(db: DatabaseSync): { gone: string[]; stay: number } {
   const all = new Set(pdfsToFind(db).map((one) => one.id.slice(0, one.id.indexOf('|'))))
   const added = new Set(has(db, 'media_added') ? (db.prepare('select src from media_added where binned_at is null').all() as { src: string }[]).map((one) => one.src) : [])
   // In a note's words as well as added: kept, the note holds it.
-  const held = new Set<string>()
+  const held = new Set<string>(markedBooks(db))
   for (const row of db.prepare(`select body from captures where status != 'discarded' and body like '%"attachment"%' and body like '%.pdf%'
     union all select body from nuggets where binned_at is null and body like '%"attachment"%' and body like '%.pdf%'`).all() as { body: string | null }[])
     for (const src of [...all]) if (row.body?.includes(src)) held.add(src)
   const gone = [...all].filter((src) => added.has(src) && !held.has(src))
   return { gone, stay: all.size - gone.length }
 }
-
-
-/** The passages kept from a PDF's highlights: deleted with them. */
-const HIGHLIGHT_GEMS = "select gem_id from pdf_highlights where gem_id is not null and src like '%.pdf'"
 
 export type Line = { key: string; n: number; words: string }
 export type Plan = { away: Line[]; gone: Line[]; stay: number; backup: string; done: { at: string; backup: string } | null }
@@ -131,7 +129,6 @@ export function freshPlan(): Plan {
   freshTable(db)
   const live = 'binned_at is null and superseded_by is null and archived_at is null'
   const pdf = pdfPlan(db)
-  const highlightGems = has(db, 'pdf_highlights') ? count(db, `select count(*) as n from captures where id in (${HIGHLIGHT_GEMS})`) : 0
   const away = [
     line('folders', count(db, "select count(*) as n from note_groups where list = 'folders' and archived_at is null"), 'folder', 'folders', 'archived where they are, with what they hold'),
     // Every note kept in Writing: those at its top here, those in a folder on their own line below.
@@ -140,14 +137,13 @@ export function freshPlan(): Plan {
     line('gems', count(db, `select count(*) as n from captures where ${KEPT} and ${GEM}`), 'gem', 'gems', 'archived'),
     line('cards', count(db, `select count(*) as n from nuggets where ${live} and tier in ('card', 'deck')`), 'card', 'cards', 'archived, decks with them'),
     line('notes', count(db, `select count(*) as n from captures where ${KEPT} and not ${GEM} and folder_id is not null`), 'note filed in a folder', 'notes filed in folders', 'archived'),
+    line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'archived by book, with the passages kept from them'),
     line('tasks', count(db, `select count(*) as n from tasks where status = 'open' and not ${LIGHT}`), 'open task', 'open tasks', 'put on hold, archived with their projects'),
     line('goals', count(db, `select count(*) as n from nuggets where ${GOALS}`), 'goal', 'goals', 'put on ice, in Goals’ “On ice”'),
     line('rows', rowsToPutAway(db), 'Journal page, event, milestone or other thing made here', 'Journal pages, events, milestones and other things made here', 'put away')
   ].filter((one) => one.n > 0)
   const gone = [
-    line('highlights', has(db, 'pdf_highlights') ? count(db, 'select count(*) as n from pdf_highlights') : 0, 'highlight', 'highlights', 'deleted'),
-    line('highlightGems', highlightGems, 'passage kept from a PDF highlight', 'passages kept from PDF highlights', 'deleted'),
-    line('pdfs', pdf.gone.length, 'PDF added to Books with no note', 'PDFs added to Books with no note', 'deleted, with its file'),
+    line('pdfs', pdf.gone.length, 'PDF in Books with no note and no highlight', 'PDFs in Books with no note and no highlight', 'deleted, with its file'),
     line('ribbons', has(db, 'ribbons') ? count(db, 'select count(*) as n from ribbons') : 0, 'ribbon', 'ribbons', 'deleted'),
     line('reading', has(db, 'pdf_reading') ? count(db, 'select count(*) as n from pdf_reading') : 0, 'book’s reading progress', 'books’ reading progress', 'deleted'),
     line('schedules', count(db, 'select count(*) as n from nuggets where state is not null or due_at is not null'), 'card schedule', 'card schedules', 'started over'),
@@ -184,10 +180,6 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
   atomically(() => {
     const record = db.prepare(`insert or replace into ${AWAY} (kind, id, was, at) values (?, ?, ?, ?)`)
     const said = setting<{ project?: string } | null>('startFresh', null)
-    // Deleted first, so nothing about to go is put away: the passages kept from PDF highlights, with their cards.
-    const dropped = has(db, 'pdf_highlights') ? (db.prepare(`select id from captures where id in (${HIGHLIGHT_GEMS})`).all() as { id: string }[]).map((one) => one.id) : []
-    for (const id of dropped) (deleteNoteForGood(db, id), db.prepare('delete from versions where item_id = ?').run(id))
-    gone += dropped.length
     // Every card and deck: archived where it is, its pin and reminder kept for when it comes back. Earlier wordings
     // (superseded) too, so nothing of the old book is left in sight anywhere; the pass lists only the current ones.
     // (Gems and questions are notes, archived with Writing's below.)
@@ -230,9 +222,11 @@ export async function startFresh(copy: (to: string) => Promise<void> = (to) => c
     // milestones, study sets, reading collections, and the People and Sources pages of names with nothing left in sight.
     // Each row written whole to fresh_away and taken out of its table (fresh-goals.ts putRowsAway).
     away += putRowsAway(db, at)
-    // Deleted for good: what PDFs made, and every stat.
+    // Every highlight, whole, to come back with its passage or its book.
+    away += putMarksAway(db, at)
+    // Deleted for good: the place kept in each book, and every stat.
     const wipe = (table: string, where = ''): void => void (has(db, table) && (gone += Number(db.prepare(`delete from ${table}${where ? ` where ${where}` : ''}`).run().changes)))
-    for (const table of ['pdf_highlights', 'ribbons', 'pdf_reading', 'pdf_days']) wipe(table)
+    for (const table of ['ribbons', 'pdf_reading', 'pdf_days']) wipe(table)
     for (const src of plan.gone) {
       for (const table of ['pdf_covers', 'pdf_titles', 'media_added', 'pdf_downloads', 'media_how', 'reading_kept', 'reading_collection_books']) if (has(db, table)) db.prepare(`delete from ${table} where src = ?`).run(src)
       gone++
@@ -282,6 +276,8 @@ export function broughtBack(table: 'nuggets' | 'captures' | 'tasks' | 'goal', id
   const db = database()
   freshTable(db)
   const kind = table === 'nuggets' ? 'nugget' : table === 'captures' ? 'capture' : table === 'tasks' ? 'task' : 'goal'
+  // A passage brings the highlight it was kept from back into its book.
+  if (table === 'captures') marksBack(db, { passage: id }, now())
   const row = db.prepare(`select was from ${AWAY} where kind = ? and id = ? and back_at is null`).get(kind, id) as { was: string } | undefined
   // A task of a project archived by hand: the project comes back with it, or it would ring from out of sight.
   if (!row && table === 'tasks') db.prepare("update note_groups set archived_at = null where list = 'projects' and id = (select project_id from tasks where id = ?)").run(id)

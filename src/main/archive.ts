@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { LABEL, atomically, changed, database } from './captures'
 import { personKey } from './names'
+import { bookNamer } from './find-files'
+import { markAwayAgain, marksBack, marksWaiting, passagesWaiting, type WaitingMarks } from './fresh-marks'
 
 /**
  * The one Archive (24 Nov 2026). Anything archived (a page, gem, card, note, or a folder with all it holds) is out of
@@ -18,7 +20,7 @@ const TITLE = "gem_name(title, body)"
 
 export type Table = 'nuggets' | 'captures' | 'note_groups'
 /** One row as it was before a change: put back whole by `restore`. */
-export type Was = { t: Table; id: string; archived_at: string | null; archived_was?: string | null; pinned_at?: string | null; remind_at?: string | null; away?: string | null }
+export type Was = { t: Table | 'pdf_highlights'; id: string; archived_at: string | null; archived_was?: string | null; pinned_at?: string | null; remind_at?: string | null; away?: string | null }
 
 export type Thing = { table: 'nuggets' | 'captures'; id: string; type: 'page' | 'gem' | 'question' | 'card' | 'note'; kind: string | null; title: string; at: string; folder: string | null; deck: string | null
   /** Put away on its own by an Inbox run: the folder of Archive it rests in ("Older captures"). */
@@ -26,8 +28,10 @@ export type Thing = { table: 'nuggets' | 'captures'; id: string; type: 'page' | 
 export type ArchiveFolder = { id: string; name: string; parent: string | null; archived: boolean; icon: string | null; color: string | null; at: string | null }
 /** A person or work every one of whose notes is archived: off Sources, here with them (the owner, 13 Dec). */
 export type ArchivePerson = { field: 'attribution' | 'medium'; name: string; things: { table: 'nuggets' | 'captures'; id: string }[] }
-export type ArchiveList = { folders: ArchiveFolder[]; things: Thing[]; people: ArchivePerson[] }
-export type Item = { kind: 'thing'; table: 'nuggets' | 'captures'; id: string } | { kind: 'folder'; id: string } | { kind: 'deck'; name: string } | { kind: 'person'; field: 'attribution' | 'medium'; name: string }
+/** A book or article whose highlights Start fresh put away, by its name (fresh-marks.ts). */
+export type ArchiveMarks = WaitingMarks & { name: string }
+export type ArchiveList = { folders: ArchiveFolder[]; things: Thing[]; people: ArchivePerson[]; marks: ArchiveMarks[] }
+export type Item = { kind: 'thing'; table: 'nuggets' | 'captures'; id: string } | { kind: 'folder'; id: string } | { kind: 'deck'; name: string } | { kind: 'person'; field: 'attribution' | 'medium'; name: string } | { kind: 'marks'; src: string }
 
 const has = (db: DatabaseSync, table: string): boolean => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)
 
@@ -66,6 +70,13 @@ function unarchiveRow(db: DatabaseSync, t: Table, id: string, at: string, done: 
     db.prepare(`update ${t} set archived_at = null, archived_was = null, pinned_at = coalesce(pinned_at, ?), remind_at = coalesce(remind_at, ?) where id = ?`).run(kept?.pinned_at ?? null, kept?.remind_at ?? null, id)
   }
   if (was.away === null || typeof was.away === 'string') db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(at, awayKind(t), id)
+  // A passage brings the highlight it was kept from back into its book.
+  if (t === 'captures') marksBackIn(db, { passage: id }, at, done)
+}
+
+/** Highlights Start fresh put away, back in their book. */
+const marksBackIn = (db: DatabaseSync, of: Parameters<typeof marksBack>[1], at: string, done: Was[]): void => {
+  if (has(db, AWAY)) for (const id of marksBack(db, of, at)) done.push({ t: 'pdf_highlights', id, archived_at: null })
 }
 
 /** The archived folders a thing (or folder) sits in, brought back so it shows where it came from. */
@@ -98,7 +109,7 @@ export function archiveFolders(ids: string[], at = now()): Was[] {
 
 /**
  * Back from the Archive, each where it came from: a thing in its folder (any archived folder round it back too); a
- * folder with every folder and thing inside it; a deck with all its cards. Gives back what changed, for Undo.
+ * folder with every folder and thing inside it; a deck with all its cards; a book's highlights where they stood in it. Gives back what changed, for Undo.
  */
 export function bringBack(items: Item[]): Was[] {
   const db = database()
@@ -113,6 +124,11 @@ export function bringBack(items: Item[]): Was[] {
       if (item.kind === 'thing') thing(item.table, item.id)
       else if (item.kind === 'person') {
         for (const one of archivedPeople(db).find((who) => who.field === item.field && personKey(who.name) === personKey(item.name))?.things ?? []) thing(one.table, one.id)
+      }
+      // A book's highlights, with the passages kept from them.
+      else if (item.kind === 'marks') {
+        for (const id of passagesWaiting(db, item.src)) thing('captures', id)
+        marksBackIn(db, { src: item.src }, at, done)
       }
       else if (item.kind === 'deck') {
         for (const one of db.prepare("select id from nuggets where (deck = ? or deck like ? || '::%') and archived_at is not null and binned_at is null").all(item.name, item.name) as { id: string }[]) thing('nuggets', one.id)
@@ -135,6 +151,7 @@ export function restore(was: Was[]): void {
   const db = database()
   atomically(() => {
     for (const one of [...was].reverse()) {
+      if (one.t === 'pdf_highlights') { markAwayAgain(db, one.id); continue }
       if (one.t === 'note_groups') db.prepare('update note_groups set archived_at = ? where id = ?').run(one.archived_at, one.id)
       else db.prepare(`update ${one.t} set archived_at = ?, archived_was = ?, pinned_at = ?, remind_at = ? where id = ?`).run(one.archived_at, one.archived_was ?? null, one.pinned_at ?? null, one.remind_at ?? null, one.id)
       if (one.away !== undefined) db.prepare(`update ${AWAY} set back_at = ? where kind = ? and id = ?`).run(one.away, awayKind(one.t), one.id)
@@ -182,6 +199,13 @@ export function archivedPeople(db: DatabaseSync = database()): ArchivePerson[] {
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** The books and articles whose highlights wait here, each by the name its shelf gives it. */
+function archivedMarks(db: DatabaseSync): ArchiveMarks[] {
+  if (!has(db, AWAY)) return []
+  const named = bookNamer(db)
+  return marksWaiting(db).map((one) => ({ ...one, name: named(one.src) })).sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /** Everything archived, with the folders it came from (archived or not) and the folders round those, for the Archive page. */
 export function archiveList(): ArchiveList {
   const db = database()
@@ -208,7 +232,8 @@ export function archiveList(): ArchiveList {
   return {
     folders: all.filter((one) => wanted.has(one.id)).map((one) => ({ ...one, archived: !!one.archived })),
     things: things.map((one) => ({ ...one, title: one.title || 'Untitled', folder: one.folder && byId.has(one.folder) ? one.folder : null })),
-    people: archivedPeople(db)
+    people: archivedPeople(db),
+    marks: archivedMarks(db)
   }
 }
 

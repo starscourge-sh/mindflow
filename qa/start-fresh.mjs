@@ -1,7 +1,7 @@
 // Start fresh, as the person who imported Obsidian and tested for months runs it (start-fresh.ts, start-fresh.tsx): Settings ›
 // Your book, "Start fresh…" unfolds what it will do with the book's real counts; they hold to confirm; Writing is empty
-// (every folder archived where it was, no "From Obsidian"), the Feed, Home and Review show nothing archived, the PDFs and
-// stats are gone, and a whole copy was made first. Bringing things back from the Archive page is qa/archive-one.mjs.
+// (every folder archived where it was, no "From Obsidian"), the Feed, Home and Review show nothing archived, the stats are
+// gone, highlights wait in the Archive and come back whole, and a whole copy was made first. Bringing things back from the Archive page is qa/archive-one.mjs.
 //   cp -cR <sandbox-seed.noindex/c-tip> <yours>; QA_ARGS=--sandbox QA_DATA=<yours> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/start-fresh.mjs
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -47,9 +47,15 @@ try {
   await h.locator('form input[data-task-input]').first().click(); await wait(300)
   await h.keyboard.type('Ring the framer #framing-shop about the print', { delay: 8 }); await wait(300); await h.keyboard.press('Enter'); await wait(900)
   await check('set up: a task typed with #framing-shop is counted under its tag', (await v('tags')).some((one) => one.tag === 'framing-shop' && one.count === 1), JSON.stringify((await v('tags')).find((one) => one.tag === 'framing-shop') ?? null))
-  // Test material to delete: a highlight and a ribbon in a PDF, a grade in Review's history.
-  await v('pdf:highlight', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 1, quote: 'a test mark', start: 0, end: 11 })
-  await v('ribbon:lay', 'haligtree://assets/' + 'a'.repeat(64) + '.pdf', { page: 3 })
+  // A reader's marks in a PDF that no note holds, kept only in Books: a line highlighted in blue with a note on it and
+  // kept as a passage, and a ribbon. The PDF went with its file, and the line and its passage were deleted for good.
+  const pdf = sql("select src from media_added where binned_at is null and src like '%.pdf' and not exists (select 1 from captures where instr(coalesce(body, ''), media_added.src) > 0) limit 1")?.src ?? 'haligtree://assets/' + 'a'.repeat(64) + '.pdf'
+  const passage = await v('gem:from', 'A line worth keeping from the book', { passage: 'p. 1' })
+  const markId = await v('pdf:highlight', pdf, { page: 1, quote: 'A line worth keeping from the book', start: 0, end: 34, gemId: passage, color: 'blue' })
+  await v('pdf:mark', markId, { note: 'Say this to Sam' })
+  const markOf = () => JSON.stringify(sql('select * from pdf_highlights where id = ?', markId) ?? null)
+  const markBefore = markOf()
+  await v('ribbon:lay', pdf, { page: 3 })
   const before = {
     folders: n("select count(*) from note_groups where list = 'folders' and archived_at is null"),
     // A gem is a note marked to remember, wherever it is (kept things, 19 Dec).
@@ -153,6 +159,7 @@ try {
   const standing = n(`select count(*) from tasks where status = 'open' and held_at is null and not ${LIGHT}`)
   const leftBehind = n(`select count(*) from tasks k join tasks p on p.id = k.step_of where k.status = 'open' and p.held_at is not null and k.project_id is not p.project_id`)
   await check('Tasks shows none of the old open tasks, their light subtasks gone with them', standing === 0 && leftBehind === 0, JSON.stringify({ standing, leftBehind }))
+  await check('no highlight left in sight, each one waiting in the Archive', n("select count(*) from fresh_away where kind = 'highlight' and back_at is null") === before.highlights, String(before.highlights))
   await check('highlights, ribbons, reading progress and review history at zero', n('select count(*) from pdf_highlights') + n('select count(*) from ribbons') + n('select count(*) from pdf_reading') + n('select count(*) from review_log') === 0)
   // Put away, by id (a deck is listed by its name, so its cards are checked by their own ids): none in the Feed or Home.
   const away = new Set([
@@ -516,6 +523,24 @@ try {
     const faded = await h.evaluate(() => ({ drawn: window.__ghosts.length, left: window.__ghosts.filter((one) => one.isConnected).length }))
     await check('with Scenery off, the first task fades the example out over the page, and nothing of it is left', shown === 1 && faded.drawn === 1 && faded.left === 0, JSON.stringify({ shown, ...faded }))
     await check('with Scenery off, an empty page starts as far under its bar as any other', turned === 'false' && Object.values(tops).every((gap) => gap >= 16 && gap <= 25), JSON.stringify({ turned, tops }))
+  }
+  // Weeks on, the reader wants that book's marks again (the owner, 22 Dec: "archive them"). The Archive lists the book
+  // under “Highlights in books”; “Bring back” puts the line where it stood, its colour, note and passage with it, and ⌘Z
+  // puts both away again. The PDF itself never went.
+  {
+    await c.go('archived'); await wait(1000)
+    await h.locator('[data-page="archived"] [data-archive-group="marks"]').first().click(); await wait(700)
+    const row = h.locator(`[data-page="archived"] [data-archive-marks="${pdf}"]`).first()
+    const words = (await row.innerText().catch(() => '')).replace(/\s+/g, ' ')
+    await shot('highlights-archived')
+    await check('the Archive lists the book’s highlights and the passage kept from them', /\d+ highlights?, \d+ kept as (a passage|passages)/.test(words), words)
+    const waits = () => n('select count(*) from captures where id = ? and archived_at is not null', passage)
+    await row.hover(); await wait(300)
+    await row.locator('[data-archive-back]').first().click(); await wait(1200)
+    await check('“Bring back” puts the highlight back whole, its passage with it', markOf() === markBefore && markBefore !== 'null' && waits() === 0, JSON.stringify({ was: markBefore, now: markOf(), passageWaits: waits() }))
+    await check('the book they are in was kept', !pdf.includes('aaaa') && n('select count(*) from media_added where src = ?', pdf) === 1, pdf)
+    await h.keyboard.press('Meta+z'); await wait(1200)
+    await check('⌘Z puts both away again', markOf() === 'null' && waits() === 1 && (await row.count()) === 1, JSON.stringify({ now: markOf(), passageWaits: waits() }))
   }
 } catch (error) {
   await check('the run finished', false, error.message.split('\n')[0])
