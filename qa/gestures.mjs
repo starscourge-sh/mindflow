@@ -727,15 +727,20 @@ try {
     const aboveFoot = await h.evaluate(([root, ROW, id]) => { const row = document.querySelector(`${root} ${ROW}[data-id="${id}"]`); return (row?.closest('[data-index]') ?? row)?.getBoundingClientRect().bottom }, [IN, ROW, above])
     const firstTop = (await topOf(picks[0])) - aboveFoot
     const underTop = (await topOf(under)) - aboveFoot
+    // The run's own pictures wait while the glide is timed: one holds the window's thread, and would count as a dropped frame.
+    await c.holdFrames(true)
     const out = watch()
     await h.keyboard.press('Backspace')
     judge(`⌫ on ${n} picked`, await out, -1, firstTop)
+    await c.holdFrames(false)
     await h.waitForTimeout(900)
     const gone = await h.evaluate(([root, ROW, ids]) => ids.filter((id) => document.querySelector(`${root} ${ROW}[data-id="${id}"]`)), [IN, ROW, picks])
     check(`Glide, ${name}: the ${n} are gone from the list after ⌫`, !gone.length, gone.join(', '))
+    await c.holdFrames(true)
     const back = watch()
     await h.keyboard.press('Meta+z')
     judge('⌘Z after it', await back, 1, underTop)
+    await c.holdFrames(false)
     await h.waitForTimeout(900)
     const again = await h.evaluate(([root, ROW, ids]) => ids.filter((id) => document.querySelector(`${root} ${ROW}[data-id="${id}"]`)?.getBoundingClientRect().height), [IN, ROW, picks])
     check(`Glide, ${name}: ⌘Z puts all ${n} back in their places`, again.length === n, again.join(', '))

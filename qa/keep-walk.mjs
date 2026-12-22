@@ -57,9 +57,12 @@ const anyDialog = () => h.evaluate(() => [...document.querySelectorAll('[role="d
 // opening in that time (the open one carried off, so the next comes in) is told apart: `own` are the frames before it,
 // the drop's; `opening` the one it opens in and those after, which cost what a note's page costs however it is opened.
 const letGoWatched = async (act = () => h.mouse.up()) => {
+  // The run's own pictures wait: one taken in this second holds the window's thread, and was counted as the drop's (22 Dec).
+  await c.holdFrames(true)
   await h.evaluate(() => { window.__drop = { from: performance.now(), frames: [], opened: null }; const openNow = () => document.querySelector('.note-pane[data-open]')?.dataset.open ?? null; const was = openNow(); window.__drop.turn = new MutationObserver(() => { const now = openNow(); if (window.__drop && window.__drop.opened === null && now && now !== was) window.__drop.opened = Math.round(performance.now() - window.__drop.from) }); window.__drop.turn.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open'] }); try { const watch = new PerformanceObserver((list) => window.__drop?.frames.push(...list.getEntries().filter((one) => one.duration > 20 && one.startTime + one.duration >= window.__drop.from).map((one) => ({ ms: Math.round(one.duration), at: Math.round(one.startTime - window.__drop.from), style: Math.round(one.styleAndLayoutStart ? one.startTime + one.duration - one.styleAndLayoutStart : 0), work: Math.round((one.renderStart || one.startTime + one.duration) - one.startTime), render: Math.round(one.renderStart ? one.startTime + one.duration - one.renderStart : 0), inScripts: Math.round(one.scripts.reduce((sum, run) => sum + run.duration, 0)), scripts: one.scripts.map((run) => `${run.invoker} ${run.sourceFunctionName || '?'} ${(run.sourceURL || '').split('/').pop()}:${run.sourceCharPosition} ${Math.round(run.duration)}ms (layout forced ${Math.round(run.forcedStyleAndLayoutDuration)}ms)`) })))); watch.observe({ type: 'long-animation-frame' }); window.__drop.watch = watch } catch {} })
   await act()
   await wait(800)
+  await c.holdFrames(false)
   // Each slow frame says where its time went: the task before drawing (`work`, of it `inScripts` in scripts the frame
   // names) and the drawing (`render`, of it `style` for style and layout); the drop's own handler is timed apart (`letGo`).
   return h.evaluate(() => {
@@ -1018,9 +1021,6 @@ try {
     const on = `[data-page="questions"] [data-open="${id}"]`
     const head = h.locator(`${on} [data-question-head]`).first()
     check('the new question opens on its own page', !!id && await head.waitFor({ timeout: 6000 }).then(() => true, () => false), await said())
-    // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
-    await h.locator(`${on} [data-question-add]`).first().click(); await wait(600)
-    await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
     // What the page says under the question starts on the question's own edge, its last line clear of the buttons. It all
     // began 6px left of the words, and the help stood against the buttons, in a paragraph's size (22 Dec).
     const edges = await h.evaluate((on) => {
@@ -1034,11 +1034,17 @@ try {
       }
     }, on)
     check('under a question, its line, buttons and help start on its own edge, the help clear of the buttons', edges.asked !== null && [edges.line, edges.buttons, edges.help].every((one) => one !== null && Math.abs(one - edges.asked) <= 1.5) && edges.gap >= 10, JSON.stringify(edges))
+    // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
+    await h.locator(`${on} [data-question-add]`).first().click(); await wait(600)
+    await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
     await h.keyboard.press('Enter'); await wait(1000)
     // Kept as a line of the question's own words, under the question (kept things, 19 Dec), and on its page.
     const words = id ? JSON.stringify((await h.evaluate((one) => window.api.captures.get(one), id))?.body ?? null) : ''
     const onPage = await h.locator(`[data-open="${id}"] .ProseMirror`).first().innerText().catch(() => '')
     check('the clue is kept on the question, a line of its words', /someone is watching/.test(words) && /someone is watching/.test(onPage), words.slice(0, 300))
+    // Counted at once, on its page and in the list beside it: a clue just written stood under "no clues yet" (22 Dec).
+    const counts = await h.evaluate((one) => ({ page: document.querySelector(`[data-page="questions"] [data-open="${one}"] [data-question-meta]`)?.textContent ?? '', row: document.querySelector(`[data-page="questions"] [data-id="${one}"]`)?.innerText.replace(/\s+/g, ' ') ?? '' }), id)
+    check('the clue is counted, on the question and in the list', /\b1 clue\b/.test(counts.page) && /\b1 clue\b/.test(counts.row), JSON.stringify(counts))
     // “Answered”, then Esc: asked, and left open.
     await h.locator(`${on} [data-question-answered]`).first().click(); await wait(600)
     const line = h.locator('[data-ask] [data-ask-field]').first()
@@ -1055,9 +1061,6 @@ try {
     await h.keyboard.press('Enter'); await wait(1500)
     const answer = h.locator('[data-question-answer-box]').first()
     const shown = (await answer.innerText().catch(() => '')).replace(/\s+/g, ' ')
-    // Counted at once, on its page and in the list beside it: a clue just written stood under "no clues yet" (22 Dec).
-    const counts = await h.evaluate((one) => ({ page: document.querySelector(`[data-page="questions"] [data-open="${one}"] [data-question-meta]`)?.textContent ?? '', row: document.querySelector(`[data-page="questions"] [data-id="${one}"]`)?.innerText.replace(/\s+/g, ' ') ?? '' }), id)
-    check('the clue is counted, on the question and in the list', /\b1 clue\b/.test(counts.page) && /\b1 clue\b/.test(counts.row), JSON.stringify(counts))
     check('the question\'s page shows the answer, named “Answer”', /^Answer\b/.test(shown) && /things fall, and us come running/.test(shown), shown || await said())
     const order = await h.evaluate(() => {
       const top = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? null
@@ -1225,13 +1228,13 @@ try {
       return { n: faces.length, across: tops.length > 1 && new Set(tops).size < tops.length }
     })
     check('Sources › Grid shows each person as a face, several to a row', sgrid.across, JSON.stringify(sgrid))
-    check('Sources\' count is the same as a grid', (await count()) === sourceCount, `${await count()} vs ${sourceCount}`)
-    await display('List')
-    await footClear('Sources › Grid')
     // The page's parts are headed alike, whichever way it shows them (“People 12” stood in bigger type than “Sources 9” under it, 22 Dec).
     const heads = await h.evaluate(() => [...document.querySelectorAll('[data-page="sources"] [data-group-head]')].filter((el) => el.getClientRects().length)
       .map((el) => `${el.dataset.groupHead}: ${getComputedStyle(el).fontSize}, ${Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft))}`))
     check('Sources › Grid heads every part in one size, on one left edge', heads.length > 1 && new Set(heads.map((one) => one.split(': ')[1])).size === 1, heads.join(' | '))
+    check('Sources\' count is the same as a grid', (await count()) === sourceCount, `${await count()} vs ${sourceCount}`)
+    await display('List')
+    await footClear('Sources › Grid')
     reached.add('sources:grid')
   })
 
@@ -1500,6 +1503,9 @@ try {
     await h.locator(`[data-page="archived"] [data-archive-row][data-id="${kept.id}"]`).first().click(); await wait(1200)
     const lines = async () => (await h.locator('[role="menu"] [role="menuitem"]').allInnerTexts()).map((one) => one.split('\n')[0].trim())
     const opened = h.locator(`[data-open="${kept.id}"]`).first()
+    // Its row of controls has the room over it that a note has on any page: its “Bring back” touched the page's top edge (22 Dec).
+    const room = await opened.evaluate((pane) => Math.round(pane.querySelector('[data-note-head]').getBoundingClientRect().top - pane.getBoundingClientRect().top))
+    check('archive walk: the note opened from the Archive has room over its head, as on every page', room >= 10 && room <= 16, `${room}px`)
     // The button rested on until its tip shows, then pressed: the tip is gone before its menu is there, never fading out
     // over the menu's first line (22 Dec). Each frame of the half second after is looked at.
     await opened.locator('button[aria-label="More"]').first().hover(); await wait(900)
@@ -1520,9 +1526,6 @@ try {
     // “Bring back” and the Bin together under their heading, shown, never a nameless line of one.
     const went = await h.evaluate(() => {
       const group = [...document.querySelectorAll('[role="menu"] [data-menu-group="Where it went"]')].at(-1)
-    // Its row of controls has the room over it that a note has on any page: its “Bring back” touched the page's top edge (22 Dec).
-    const room = await opened.evaluate((pane) => Math.round(pane.querySelector('[data-note-head]').getBoundingClientRect().top - pane.getBoundingClientRect().top))
-    check('archive walk: the note opened from the Archive has room over its head, as on every page', room >= 10 && room <= 16, `${room}px`)
       const label = group?.querySelector('[data-menu-island-label]')
       return { said: !!label && !!label.getClientRects().length, lines: [...(group?.querySelectorAll('[role="menuitem"]') ?? [])].map((one) => one.textContent.trim()) }
     })
@@ -1557,6 +1560,13 @@ try {
     const asking = (await v('questions')).find((one) => /linear perspective/.test(String(one.title ?? '')))
     await h.locator('[data-tag-row="renaissance"]').first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
     // Found as a person finds one row among many, by typing in the tag's own field (the list draws only what is in view).
+    // Its runs are headed as every page heads them (“Notes 9”, it said “Note 9”), and a line quoted from a note is whole:
+    // the notes it links to and its formulas said too, never “eighty years after , the whole ceiling” (22 Dec).
+    const tagRows = await h.evaluate(() => {
+      const page = [...document.querySelectorAll('[data-page="tags"]')].find((one) => one.getClientRects().length)
+      return { heads: [...page.querySelectorAll('[data-island-head], [data-group-head], h3')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter((one) => /\d$/.test(one)), quotes: [...page.querySelectorAll('[data-id]')].map((one) => one.innerText.match(/“[^”]*”/)?.[0]).filter(Boolean) }
+    })
+    check('a tag\'s page heads its notes “Notes”, and quotes their lines whole', tagRows.heads.some((one) => /^Notes ?\d/.test(one)) && !tagRows.heads.some((one) => /^Note ?\d/.test(one)) && tagRows.quotes.length > 0 && !tagRows.quotes.some((one) => /\s[,.;:]|:\s*[,.]/.test(one)), JSON.stringify(tagRows))
     await h.locator('[data-tag-toolbar] input').first().click(); await h.keyboard.type('linear perspective', { delay: 15 }); await wait(700)
     const told = await h.evaluate((id) => [...document.querySelectorAll('[data-tag-list] [data-id], [data-tag-stream] [data-id]')].filter((one) => one.getClientRects().length && one.dataset.id === id).map((one) => one.innerText.replace(/\s+/g, ' ')), String(asking?.id))
     check('a tag\'s page lists a question without the word “asked”', told.length > 0 && !told.some((words) => /\basked\b/i.test(words)), JSON.stringify(told).slice(0, 300) || await said())
@@ -1580,13 +1590,6 @@ try {
     // The key names the six fullest colours: a folder is among them only when it holds more untagged notes than the
     // sixth tag has notes. The dots themselves say it: a note with no tag in a folder wears that folder's colour.
     const foldered = (await v('notes:graph:all')).nodes.filter((one) => one.type !== 'source' && !one.tag && one.folder)
-    // Its runs are headed as every page heads them (“Notes 9”, it said “Note 9”), and a line quoted from a note is whole:
-    // the notes it links to and its formulas said too, never “eighty years after , the whole ceiling” (22 Dec).
-    const tagRows = await h.evaluate(() => {
-      const page = [...document.querySelectorAll('[data-page="tags"]')].find((one) => one.getClientRects().length)
-      return { heads: [...page.querySelectorAll('[data-island-head], [data-group-head], h3')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter((one) => /\d$/.test(one)), quotes: [...page.querySelectorAll('[data-id]')].map((one) => one.innerText.match(/“[^”]*”/)?.[0]).filter(Boolean) }
-    })
-    check('a tag\'s page heads its notes “Notes”, and quotes their lines whole', tagRows.heads.some((one) => /^Notes ?\d/.test(one)) && !tagRows.heads.some((one) => /^Note ?\d/.test(one)) && tagRows.quotes.length > 0 && !tagRows.quotes.some((one) => /\s[,.;:]|:\s*[,.]/.test(one)), JSON.stringify(tagRows))
     const keyFolder = key.some((one) => !one.name.startsWith('#') && one.name !== 'No tag or folder')
     check('the Map colours a note with no tag by its folder, and the key names the folder when it is among the fullest', foldered.length > 0 && foldered.every((one) => !!one.tint)
       && (keyFolder || key.filter((one) => one.name.startsWith('#')).length === 6), JSON.stringify({ key: key.map((one) => one.name), foldered: foldered.length }))
@@ -1688,7 +1691,6 @@ try {
       return { id, moved: true }
     }
     await side('Inbox')
-    await h.locator('[data-page="inbox"] [data-filter-chips] button[aria-pressed]', { hasText: /^Note/ }).first().click().catch(() => {}); await wait(800)
     const note = await move('inbox')
     check('an Inbox note\'s right-click moves it into a folder', note.moved, note.menu)
     // A private note kept in a folder keeps its name blurred in the sidebar's fold, as in the Inbox it came from (its name
@@ -1702,7 +1704,6 @@ try {
       await row.waitFor({ timeout: 4000 }).catch(() => {})
       check('a private note in a folder is blurred in the sidebar, its name not in a hover title', (await row.count()) === 1 && (await row.getAttribute('data-private')) !== null && !(await row.getAttribute('title')), `${await row.count()} rows, private=${await row.getAttribute('data-private').catch(() => 'none')}`)
     }
-    await h.locator('[data-page="inbox"] [data-filter-chips] button[aria-pressed]', { hasText: /^Note/ }).first().click().catch(() => {}); await wait(500)
     await keys('g', 'h')
     // A question is filed in no folder (80c5947ff, the owner, 20 Dec: "treat questions like tasks in that they are not
     // notes"): its right-click offers no folder to move into.

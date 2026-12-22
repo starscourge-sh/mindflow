@@ -429,7 +429,9 @@ const restRows = await h.locator('[data-goals-table] [data-goals-rest] [data-goa
 check('Grouping “Needs you now” shows both parts as rows under the one head', needRows > 0 && restRows > 0 && (await flat()).heads === 1, JSON.stringify({ needRows, restRows }))
 const row = h.locator('[data-goals-rest] [data-goal-row]').first()
 const rowId = await row.getAttribute('data-goal-row')
-const openBefore = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
+// Which row it is now, or none: read at once, never waited for (no row open is an answer, and each took half a minute).
+const rowNow = (which) => h.evaluate((which) => document.querySelector(which)?.getAttribute('data-goal-row') ?? null, which)
+const openBefore = await rowNow('[data-goal-row][data-open]')
 await row.locator('[data-goal-dot]').click()
 await wait(500)
 const swatch = h.locator('[data-goal-colours] [data-goal-swatch]:not([aria-pressed="true"])').first()
@@ -439,19 +441,19 @@ await shot('goals-table-colours')
 await swatch.click().catch(() => {})
 await wait(1000)
 const coloured = (await v('item', rowId))?.goalColor
-const openAfter = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
+const openAfter = await rowNow('[data-goal-row][data-open]')
 check('a row’s dot changes its colour in place, with On screen beside it, the goal left unopened',
   !!colour && coloured === colour && beaconShown === 1 && openAfter === openBefore, JSON.stringify({ colour, coloured, beaconShown, openBefore, openAfter }))
 await h.keyboard.press('Escape')
 await wait(400)
 await shot('goals-table')
 const ids = await h.locator('[data-goals-table] [data-goal-row]').evaluateAll((rows) => rows.map((one) => one.getAttribute('data-goal-row')))
-const from = ids.indexOf(await h.locator('[data-goal-row][data-cursor]').getAttribute('data-goal-row').catch(() => null))
+const from = ids.indexOf(await rowNow('[data-goal-row][data-cursor]'))
 await h.keyboard.press('ArrowDown')
 await wait(300)
 await h.keyboard.press('Enter')
 await wait(1200)
-const opened = await h.locator('[data-goal-row][data-open]').getAttribute('data-goal-row').catch(() => null)
+const opened = await rowNow('[data-goal-row][data-open]')
 check('↓ then ↵ opens the next goal in the table', !!opened && opened === ids[Math.min(from + 1, ids.length - 1)], JSON.stringify({ from, opened, next: ids[from + 1] }))
 // Beside the goal just opened, the list dragged as narrow as it goes: every goal's name is still whole and its days left
 // beside it, the other columns gone (the owner, 21 Dec: names cut to “l…” and “g..”).

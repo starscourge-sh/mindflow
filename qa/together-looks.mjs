@@ -256,15 +256,6 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       return { lefts: [...new Set(lines.map((one) => Math.round(one.getBoundingClientRect().left - words)))], lines: lines.length, first: lines[0]?.tagName }
     }, ED)
     check('margin on: the first line and every other line of words start at one edge, none pulled out over the margin', edge.lines > 1 && edge.lefts.length === 1 && Math.abs(edge.lefts[0]) <= 1, JSON.stringify(edge))
-    // What stands under the words keeps their edge too: “No source yet…” and what links here stayed at the page's edge,
-    // 13rem left of the words (22 Dec pictures). Their rows' own half rem is taken off.
-    const under = await h.evaluate((ED) => {
-      const ed = document.querySelector(ED), rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-      const words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
-      return [...document.querySelectorAll('[data-open] .page-narrow[data-chrome]')].filter((one) => one.getClientRects().length && !one.closest(ED))
-        .map((one) => ({ part: one.innerText.split('\n')[0].slice(0, 30), off: Math.round(one.getBoundingClientRect().left + parseFloat(getComputedStyle(one).paddingLeft) + rem / 2 - words) }))
-    }, ED)
-    check('margin on: every part under the words starts at the words\' edge', under.length > 0 && under.every((one) => Math.abs(one.off) <= 2), JSON.stringify(under))
     // The grip beside its line, between the rule and the words, as on every other page: it stood at the page's outer
     // edge, past the note's column, and the hand crossed a note to reach the line it meant (the owner, 17 Dec:
     // "something is feeling unnatural about having to traverse that gap just to drag the thing you left").
@@ -421,6 +412,22 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
       await lookMenu('Dictionary entry')
     } else if (book === 'sandbox') check('the sandbox has a word to set as a dictionary entry', false)
     else console.log('NOTE  no word in this book yet: the dictionary entry is left to the walk on the sandbox')
+    // With “Margin” on, what stands under a note's words keeps their edge: who said it, its source and what links here
+    // stayed at the page's edge, 13rem left of the words (22 Dec pictures). On a quote, which has them; their rows' own
+    // half rem is taken off.
+    const quote = await h.evaluate(async () => (await window.api.captures.list()).find((one) => one.kind === 'quote' && one.attribution)?.id ?? null)
+    if (quote) {
+      await c.send('capture', quote); await wait(1500)
+      await lookMenu('Margin'); await wait(600)
+      const under = await h.evaluate((ED) => {
+        const ed = document.querySelector(ED), rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+        const words = ed.getBoundingClientRect().left + parseFloat(getComputedStyle(ed).paddingLeft)
+        return [...document.querySelectorAll('[data-open] .page-narrow[data-chrome]')].filter((one) => one.innerText.trim() && one.getClientRects().length && !one.closest(ED))
+          .map((one) => ({ part: one.innerText.split('\n')[0].slice(0, 30), off: Math.round(one.getBoundingClientRect().left + parseFloat(getComputedStyle(one).paddingLeft) + rem / 2 - words) }))
+      }, ED)
+      check('margin on: who said a quote and what stands under it start at its words\' edge', under.length > 0 && under.every((one) => Math.abs(one.off) <= 2), JSON.stringify(under))
+      await lookMenu('Margin')
+    } else if (book === 'sandbox') check('the sandbox has a quote with a name to it', false)
     await open()
 
     // Off again, in another order.

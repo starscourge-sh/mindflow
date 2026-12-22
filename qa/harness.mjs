@@ -127,6 +127,9 @@ export async function launch({ timing = false } = {}) {
   const clock = process.env.HALIGTREE_QA_SHIFT ? ['-r', fileURLToPath(new URL('./clock.cjs', import.meta.url))] : []
   const how = packaged ? { executablePath: packaged, args: extra } : timing ? { executablePath: createRequire(import.meta.url)('electron'), args: [...clock, entry, ...extra] } : { args: [...clock, entry, ...extra] }
   const app = await electron.launch({ ...how, env: { HALIGTREE_QA_AWAY: '1', ...process.env, HALIGTREE_USER_DATA: data } })
+  // A step waits ten seconds for what it names, never Playwright's thirty: a step on something the page no longer has
+  // stood still for half a minute and said nothing (nine runs of one gate, six minutes in all, 22 Dec).
+  app.context().setDefaultTimeout(10000)
   // Never left running: the app keeps its windows when asked to close (a
   // window put away, not quit), so a plain kill can leave it stuck exiting.
   const child = app.process()
