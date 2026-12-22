@@ -350,6 +350,12 @@ try {
     // the day sent on, leaving "What moves on" empty (the 14 Dec run).
     await h.getByPlaceholder(/^Add a task/).first().click(); await h.keyboard.type('Finish packing the kitchen'); await h.keyboard.press('Enter'); await wait(1000)
     await h.keyboard.press('Escape'); await wait(300)
+    // Two subtasks under it, one for today and one with no day of its own, by its row's +, as an everyday user writes them.
+    const kitchen = h.locator('[data-page] [data-task-row]', { hasText: 'Finish packing the kitchen' }).first()
+    await kitchen.locator('[data-title]').first().hover(); await wait(300)
+    await kitchen.locator('[data-add-subtask]').first().click(); await wait(700)
+    for (const words of ['Wrap the plates today', 'Label the boxes']) (await h.keyboard.type(words), await h.keyboard.press('Enter'), await wait(900))
+    await h.keyboard.press('Escape'); await wait(300)
   })
 
   // ---- A practice from ⌘K, ended from the focus pill.
@@ -404,11 +410,20 @@ try {
     })
     check('Close the day: the painting runs the page\'s width, its left and right on the parts\' under it, date and hour over its edges',
       !!opening.fig && !!opening.part && Math.abs(opening.fig[0] - opening.part[0]) <= 2 && Math.abs(opening.fig[1] - opening.part[1]) <= 2 && opening.dateIn && opening.hourIn, JSON.stringify(opening))
-    const open = h.locator('[data-close-task]')
+    // A task's subtasks stand under it on its tree, folded at its count (the owner, 20 Dec: "should also respect hierarchy
+    // and subtask relationships"): opened, the one for today can be sent somewhere itself, the other says it goes along.
+    const open = h.locator('[data-close-task]', { hasText: 'Finish packing the kitchen' })
     const n = await open.count()
     let sent = null
     if (n) {
       sent = await open.first().getAttribute('data-close-task')
+      const plates = h.locator('[data-close-task]', { hasText: 'Wrap the plates' })
+      const count = open.first().locator('[data-kids-fold]')
+      if ((await count.getAttribute('aria-expanded')) === 'true') (await count.click(), await wait(600))
+      const folded = !(await plates.count())
+      await count.click(); await wait(700)
+      const tree = await h.evaluate((id) => [...document.querySelectorAll(`[data-close-day] [data-close-open] [data-twig-of="${id}"]`)].map((row) => `${row.innerText.split('\n')[0].trim()}: ${row.hasAttribute('data-close-task') ? 'asked' : 'rides'}`), sent)
+      check('Close the day: subtasks stand under their task, folded until its count is pressed; one with no day of its own goes along with it', folded && tree.length === 2 && tree.some((one) => /plates.*: asked/.test(one)) && tree.includes('Label the boxes: rides'), JSON.stringify({ folded, tree }))
       await open.first().hover(); await wait(300)
       // Every frame for a second after T: the row's three choices and the words saying where it went never stand
       // together, half faded over each other ("Tomorrow T Next weekTo tomorrow", 13 Dec sheets).
@@ -441,7 +456,8 @@ try {
     const due = tomorrow?.dueAt ? new Date(tomorrow.dueAt) : null
     // Tomorrow by the app's clock (set to Sunday evening for this walk), never the test's own.
     const next = new Date(await h.evaluate(() => Date.now())); next.setDate(next.getDate() + 1)
-    check('Close the day: the task sent on is due tomorrow', !!due && due.toDateString() === next.toDateString(), JSON.stringify({ due: tomorrow?.dueAt }))
+    const along = (await tasks()).filter((t) => t.stepOf === sent && t.dueAt)
+    check('Close the day: the task sent on is due tomorrow, and its subtask for today went with it', !!due && [due, ...along.map((one) => new Date(one.dueAt))].every((one) => one.toDateString() === next.toDateString()) && along.length === 1, JSON.stringify({ due: tomorrow?.dueAt, along: along.map((one) => one.dueAt) }))
     await side('Journal'); await wait(600)
     check("Close the day: the day's line is on today's Journal page", (await pageText()).includes('Packed half the books'), (await pageText()).slice(0, 300))
   })
@@ -578,7 +594,9 @@ try {
       await open.first().getByRole('button', { name: /^Next week/ }).click(); await wait(900)
     }
     const decided = await h.locator('[data-close-moves] h3').innerText().catch(() => '')
-    check('Close the week: "Next week" on one task counts it decided', n > 0 && new RegExp(`1 of ${n} decided`).test(decided), JSON.stringify({ n, head, decided }))
+    // Its subtasks here, folded or not, are decided with it, so the count may move by more than the one.
+    const [, settled, of] = decided.match(/(\d+) of (\d+) decided/) ?? []
+    check('Close the week: "Next week" on one task counts it decided', n > 0 && Number(settled) >= 1 && Number(of) >= n && /\b0 of/.test(head), JSON.stringify({ n, head, decided }))
     // The field holds next week's theme when next week's page already has one (the seed's own week, made on a Monday,
     // is next week by this Sunday clock): replaced as a person replaces it, all of it selected and typed over.
     await h.getByLabel('The one thing for next week').click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('Finish the move')

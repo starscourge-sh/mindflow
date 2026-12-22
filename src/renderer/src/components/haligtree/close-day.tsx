@@ -5,16 +5,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useMinute } from '@/lib/clock'
 import { chime, binSound } from '@/lib/sound'
-import { realMove } from '@/lib/real-move'
 import { EASING, glideWay, motionNow, useByKeys } from '@/lib/motion'
 import { notes, type Day } from '@/lib/notes'
-import { unloaded, useLive, haligtree, when, type Settings, type Task } from '@/lib/haligtree'
+import { useLive, haligtree, when, type Settings, type Task } from '@/lib/haligtree'
 import { placed, taskName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
 import { CloseBeside, Kbd, Tags, Tip, listEnd, toast, WRITE_BOX, writeHere } from './ui'
 import { PlainField } from './presets'
 import { carried, shiftTo } from './tasks-view'
+import { ClosingRows, useClosing, useSheetRows } from './closing-rows'
 import { Sticker } from './home-brief'
 import { paintingCredit } from './scenery'
 import { CloseWeekSheet, openCloseWeek, weekDue } from './close-week'
@@ -226,15 +226,9 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const settings = useLive(haligtree.settings, null as Settings | null)
   const day = useLive(() => notes.day(today), null as Day | null, [today])
-  // What each open task was when the pass opened: the list stays put as you choose.
-  const [still, setStill] = useState<Task[] | null>(null)
-  useEffect(() => {
-    if (still || unloaded(tasks)) return
-    setStill(tasks.filter((task) => task.status === 'open' && !task.waitingOn && (placed(task) ?? Infinity) < startOfDay(1, today)))
-  }, [tasks, still])
-  const open = useMemo(() => still ?? [], [still])
-  const [chosen, setChosen] = useState<Record<string, Choice>>({})
-  const [cursor, setCursor] = useState(0)
+  const pass = useClosing<Choice>(tasks, (all) => all.filter((task) => task.status === 'open' && !task.waitingOn && (placed(task) ?? Infinity) < startOfDay(1, today)),
+    (task, choice) => (choice === 'bin' ? { status: 'dropped' } : { due: shiftTo(choice === 'tomorrow' ? ahead : ahead + 6, task.dueAt) }))
+  const { open, chosen } = pass
   const [line, setLine] = useState('')
   const [lineKept, setLineKept] = useState(false)
   // The signed end, once the day is closed: its line shows and the light dims round it.
@@ -254,6 +248,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   // so no task is both done and open, and every figure on the page reads this one list.
   const openIds = new Set(open.map((task) => task.id))
   const done = (day?.done ?? []).filter((one) => !openIds.has(one.id) && fresh.get(one.id)?.status !== 'open')
+  const ticked = useSheetRows(done.flatMap((one) => fresh.get(one.id) ?? []), tasks)
   const caught = day?.captured ?? []
   const painting = nightPainting(today)
   const credit = paintingCredit(painting.name)
@@ -263,32 +258,22 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     ...open.filter((task) => chosen[task.id] === 'tomorrow').map((task) => fresh.get(task.id) ?? task),
     ...tasks.filter((task) => task.status === 'open' && !open.some((one) => one.id === task.id) && dayKey(new Date(placed(task) ?? 0)) === tomorrow)
   ]
+  const candidates = useSheetRows(forTomorrow, tasks)
 
   const choose = async (task: Task, choice: Choice): Promise<void> => {
-    const was = chosen[task.id]
-    if (was === choice) return chime('nope')
-    // Back to how it was first, then the new choice: changing your mind is free.
-    if (was) await haligtree.saveTask(task.id, { status: 'open', due: task.dueAt, plan: task.planFor })
-    if (choice === 'bin') await haligtree.saveTask(task.id, { status: 'dropped' })
-    else await haligtree.saveTask(task.id, { due: shiftTo(choice === 'tomorrow' ? ahead : ahead + 6, task.dueAt) })
+    const lot = await pass.choose(task, choice)
+    if (!lot.length) return
     choice === 'bin' ? binSound() : chime(choice === 'tomorrow' ? 'later' : 'move')
-    setChosen((all) => ({ ...all, [task.id]: choice }))
     // A frog moved to the Bin or past tomorrow is no longer tomorrow's.
-    if (frog === task.id && choice !== 'tomorrow') void haligtree.setSettings({ frog: null })
-    const next = open.findIndex((one, at) => at > open.indexOf(task) && !chosen[one.id] && one.id !== task.id)
-    if (next >= 0) setCursor(next)
+    if (choice !== 'tomorrow' && lot.some((one) => one.id === frog)) void haligtree.setSettings({ frog: null })
   }
   // Every one not decided yet, to tomorrow at once: the usual end of a written day. One undo for all.
   const carry = async (): Promise<void> => {
     const rest = open.filter((task) => !chosen[task.id])
     if (!rest.length) return chime('nope')
-    await haligtree.saveTasks(rest.map((task) => ({ id: task.id, patch: { due: shiftTo(ahead, task.dueAt) } })))
+    await pass.put(rest, 'tomorrow')
     chime('later')
-    setChosen((all) => ({ ...all, ...Object.fromEntries(rest.map((task) => [task.id, 'tomorrow' as Choice])) }))
-    toast(rest.length === 1 ? 'Carried to tomorrow' : `${num(rest.length)} carried to tomorrow`, () => {
-      void haligtree.saveTasks(rest.map((task) => ({ id: task.id, patch: { due: task.dueAt, plan: task.planFor } })))
-      setChosen((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !rest.some((task) => task.id === id))))
-    })
+    toast(rest.length === 1 ? 'Carried to tomorrow' : `${num(rest.length)} carried to tomorrow`, () => void pass.put(rest, null))
   }
   const pickFrog = (task: Task): void => {
     const off = frog === task.id
@@ -378,11 +363,11 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       if (event.key === 'Enter' && event.metaKey) return void (event.preventDefault(), finish())
       const field = (document.activeElement as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
       if (field || event.metaKey || event.ctrlKey || event.altKey) return
-      const task = open[cursor]
+      const task = pass.on
       const last = listEnd(event)
-      if (last) (event.preventDefault(), setCursor(last === 'last' ? Math.max(0, open.length - 1) : 0))
-      else if (event.key === 'j' || event.key === 'ArrowDown') (event.preventDefault(), setCursor((at) => Math.min(open.length - 1, at + 1)))
-      else if (event.key === 'k' || event.key === 'ArrowUp') (event.preventDefault(), setCursor((at) => Math.max(0, at - 1)))
+      if (last) (event.preventDefault(), pass.end(last === 'last'))
+      else if (event.key === 'j' || event.key === 'ArrowDown') (event.preventDefault(), pass.down())
+      else if (event.key === 'k' || event.key === 'ArrowUp') (event.preventDefault(), pass.up())
       else if (task && ['t', 'n', 'b', 'd'].includes(event.key.toLowerCase())) (event.preventDefault(), void choose(task, ({ t: 'tomorrow', n: 'move', b: 'bin', d: 'bin' } as const)[event.key.toLowerCase() as 't' | 'n' | 'b' | 'd']))
       else return
       event.stopPropagation()
@@ -424,7 +409,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           </figure>
           <div className="mt-3 flex items-baseline justify-between gap-6">
             <p data-close-line-of-day className="m-0 text-[1.125rem] leading-snug italic text-foreground" style={SERIF}>
-              {day && still ? openingLine(doneFacts, open.length, caught.length) : ' '}
+              {day && pass.loaded ? openingLine(doneFacts, open.length, caught.length) : ' '}
             </p>
             {credit && <p data-close-credit className="m-0 max-w-[18rem] shrink-0 text-right font-mono text-[0.6875rem] leading-snug text-muted-foreground">{credit}</p>}
           </div>
@@ -434,18 +419,20 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           {/* What got done: each its own line, and when. */}
           <Part name="What got done" mark="done">
             {done.length ? (
-              <ul className="flex flex-col gap-3">
-                {done.slice(0, 8).map((one) => {
-                  const times = fresh.has(one.id) ? carried(fresh.get(one.id)!) : 0
-                  return (
-                    <li key={one.id} className="min-w-0">
-                      <p className="truncate text-body font-medium text-foreground">{taskName(one.title).text}</p>
-                      <p className="text-control text-muted-foreground">{[one.at ? `Done at ${dayjs(one.at).format('HH:mm')}` : 'Done today', times > 1 ? `carried ${num(times)} times first` : ''].filter(Boolean).join(', ')}</p>
-                    </li>
-                  )
-                })}
-                {done.length > 8 && <li className="text-control text-muted-foreground">and {num(done.length - 8)} more</li>}
-              </ul>
+              <div className="-my-1.5">
+                <ClosingRows closing={{ ...ticked, rows: ticked.rows.slice(0, 8) }} row="-mx-3 px-3 py-1.5">
+                  {({ task, rides, fold }) => {
+                    const at = done.find((one) => one.id === task.id)?.at
+                    return (
+                      <div className="min-w-0">
+                        <p className={`flex min-w-0 items-center gap-2 text-body font-medium ${rides ? 'text-muted-foreground' : 'text-foreground'}`}><span className="min-w-0 truncate">{taskName(task.title).text}</span>{fold}</p>
+                        <p className="text-control text-muted-foreground">{rides ? (task.status === 'done' ? 'Done before today' : 'Still open') : [at ? `Done at ${dayjs(at).format('HH:mm')}` : 'Done today', carried(task) > 1 ? `carried ${num(carried(task))} times first` : ''].filter(Boolean).join(', ')}</p>
+                      </div>
+                    )
+                  }}
+                </ClosingRows>
+                {ticked.rows.length > 8 && <p className="py-1.5 text-control text-muted-foreground">and {num(ticked.rows.length - 8)} more</p>}
+              </div>
             ) : day && <Plain>Nothing ticked off today.</Plain>}
           </Part>
 
@@ -453,26 +440,26 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           <Part name="Still open" mark="open"
             aside={undecided && <Sticker label="Carry the rest to tomorrow" data-close-carry words={<>Carry the<br />rest to<br />tomorrow →</>} onClick={() => void carry()} />}>
             {open.length ? (
-              <ul className="flex flex-col">
-                {open.map((task, at) => {
+              <ClosingRows closing={pass} row="group/row -mx-3 flex items-center gap-4 rounded-md px-3 py-2.5 transition-colors duration-150 data-[cursor]:bg-accent">
+                {({ task, on, rides, fold }) => {
                   const sent = chosen[task.id]
                   return (
-                    <li key={task.id} data-close-task={task.id} data-cursor={at === cursor || undefined} onMouseMove={(event) => realMove(event) && setCursor(at)}
-                      className="group/row -mx-3 flex items-center gap-4 rounded-md px-3 py-2.5 transition-colors duration-150 data-[cursor]:bg-accent">
+                    <>
                       <div className="min-w-0 flex-1">
-                        <p className={`flex min-w-0 items-center gap-2 text-body font-medium ${sent === 'bin' ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
+                        <p className={`flex min-w-0 items-center gap-2 text-body font-medium ${sent === 'bin' || task.status === 'done' ? 'text-muted-foreground line-through' : rides ? 'text-muted-foreground' : 'text-foreground'}`}>
                           <span className="min-w-0 truncate">{taskName(task.title).text}</span>
                           <Tags tags={taskName(task.title).tags} go={false} />
+                          {fold}
                         </p>
-                        <p className="text-control text-muted-foreground">{whyOpen(task, today)}</p>
+                        <p className="text-control text-muted-foreground">{rides ?? whyOpen(task, today)}</p>
                       </div>
                       {/* Its three choices show on pointing (or the row the keys are on); decided, it says where it went. One
                           after the other, never both: the words stand where the choices were, and crossing at once they
                           read "Tomorrow T Next weekTo tomorrow" (13 Dec sheets, week-walk). The one coming waits out the
                           one going (150ms). The words are always there, empty until decided: drawn only once decided, they came in whole at
                           once, with no fade to wait. */}
-                      <span className="relative flex shrink-0 items-center gap-1">
-                        <span data-close-choices className={`flex items-center gap-1 transition-opacity duration-150 ${at === cursor ? `opacity-100 ${sent ? 'delay-150' : ''}` : 'pointer-events-none opacity-0'}`}>
+                      {!rides && <span className="relative flex shrink-0 items-center gap-1">
+                        <span data-close-choices className={`flex items-center gap-1 transition-opacity duration-150 ${on ? `opacity-100 ${sent ? 'delay-150' : ''}` : 'pointer-events-none opacity-0'}`}>
                           {CHOICES.map((one) => (
                             <button key={one.id} type="button" aria-pressed={sent === one.id} onClick={() => void choose(task, one.id)}
                               className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors ${sent === one.id ? 'bg-foreground text-background' : 'text-foreground hover:bg-accent'}`}>
@@ -480,13 +467,13 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
                             </button>
                           ))}
                         </span>
-                        <span data-close-sent className={`pointer-events-none absolute inset-y-0 right-0 flex items-center text-control text-muted-foreground transition-opacity duration-150 ${!sent || at === cursor ? 'opacity-0' : 'opacity-100 delay-150'}`}>{sent ? SENT[sent] : null}</span>
-                      </span>
-                    </li>
+                        <span data-close-sent className={`pointer-events-none absolute inset-y-0 right-0 flex items-center text-control text-muted-foreground transition-opacity duration-150 ${!sent || on ? 'opacity-0' : 'opacity-100 delay-150'}`}>{sent ? SENT[sent] : null}</span>
+                      </span>}
+                    </>
                   )
-                })}
-              </ul>
-            ) : still && <Plain>Nothing left open.</Plain>}
+                }}
+              </ClosingRows>
+            ) : pass.loaded && <Plain>Nothing left open.</Plain>}
           </Part>
 
           {/* Anything on your mind for tomorrow: a line each, a task each, so it is out of your head before bed. */}
@@ -506,21 +493,24 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
           <Part name="Tomorrow's one big thing" mark="frog">
             {forTomorrow.length ? (
               <>
-                <ul className="-mx-2 flex flex-col">
-                  {forTomorrow.map((task) => (
-                    <li key={task.id}>
+                <div className="-mx-2">
+                  <ClosingRows closing={candidates} row="flex" parent="px-2 pt-2" inset="ml-7">
+                    {({ task, rides, fold }) => rides ? (
+                      <span className="flex min-w-0 items-center gap-3 px-2 py-2 text-body text-muted-foreground"><span className={`min-w-0 truncate ${task.status === 'done' ? 'line-through' : ''}`}>{taskName(task.title).text}</span></span>
+                    ) : (
                       <button type="button" role="radio" aria-checked={frog === task.id} onClick={() => pickFrog(task)}
-                        className="flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent">
-                        <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: frog === task.id ? 'var(--tt-color-text-green)' : 'var(--muted-foreground)' }}>
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent">
+                        <span aria-hidden data-twig-anchor="" className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: frog === task.id ? 'var(--tt-color-text-green)' : 'var(--muted-foreground)' }}>
                           {frog === task.id && <span className="size-2 shrink-0 rounded-full bg-[var(--tt-color-text-green)]" />}
                         </span>
                         <span dir="auto" className="min-w-0 flex-auto truncate text-body font-medium text-foreground">{taskName(task.title).text}</span>
                         <Tags tags={taskName(task.title).tags} go={false} />
+                        {fold}
                         {task.dueAt && <span className="shrink-0 text-control text-muted-foreground">{when(task.dueAt, !!task.allDay)}</span>}
                       </button>
-                    </li>
-                  ))}
-                </ul>
+                    )}
+                  </ClosingRows>
+                </div>
                 {frog && <p className="mt-2 text-control text-muted-foreground">First on tomorrow's list, and in the morning's report.</p>}
               </>
             ) : <Plain>Send a task to tomorrow above, then pick the one to start with.</Plain>}

@@ -25,15 +25,17 @@ export const twigs = (row: TreeRow): Record<string, string | undefined> => ({
 
 /**
  * The task a subtask belongs to, where that task is on another day: its name alone, quiet, over the subtasks that are
- * here. Pressed, it opens.
+ * here. Pressed, it opens; on a sheet that opens nothing (Close the day) it is the name and no more.
  */
-export function ParentLine({ task, onOpen, className = '' }: { task: Task; onOpen: () => void; className?: string }): React.JSX.Element {
+export function ParentLine({ task, onOpen, className = '' }: { task: Task; onOpen?: () => void; className?: string }): React.JSX.Element {
+  const name = <span className="private-text min-w-0 truncate">{taskName(task.title).text}</span>
+  if (!onOpen) return <span data-parent-line={task.id} data-private={task.private ? '' : undefined} className="flex min-w-0 text-muted-foreground">{name}</span>
   return (
     <button type="button" data-parent-line={task.id} data-private={task.private ? '' : undefined} onClick={onOpen}
       className={`flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md text-left text-muted-foreground transition-colors hover:text-foreground ${className}`}>
       {/* A dot in the circle's column, where the tree line starts: this one is not here to be ticked. */}
       <span aria-hidden data-twig-anchor="" className="grid size-[1.0588rem] shrink-0 place-items-center"><span className="size-1.5 shrink-0 rounded-full bg-current opacity-60" /></span>
-      <span className="private-text min-w-0 truncate">{taskName(task.title).text}</span>
+      {name}
     </button>
   )
 }

@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { chime, binSound } from '@/lib/sound'
-import { realMove } from '@/lib/real-move'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
-import { unloaded, useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
+import { useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { CloseBeside, Kbd, Tags, listEnd, toast, WRITE_BOX, writeHere } from './ui'
 import { PlainField } from './presets'
 import { onTodayIn, taskName, todayInOrder } from '@/lib/tasks'
 import { shiftTo } from './tasks-view'
+import { ClosingRows, useClosing } from './closing-rows'
 import { WeekFit } from './week-fit'
 import { PlannedVsDid } from './planned-did'
 import { dated, dayjs, dayKey, num } from '../../../../main/dates'
@@ -76,37 +76,20 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const week = keptApart(useLive(() => window.api.haligtree<Week>('digest:week'), null as Week | null))
   const page = useLive(() => haligtree.period(`week:${monday}`), null as PeriodPage | null, [monday])
   const ahead = useLive(() => haligtree.period(`week:${nextMonday}`), null as PeriodPage | null, [nextMonday])
-  // What was open when the pass opened: the list stays put as you choose.
-  const [still, setStill] = useState<Task[] | null>(null)
-  useEffect(() => {
-    if (still || unloaded(tasks)) return
-    // In Today's own order (lib/tasks.ts todayInOrder), as Tasks › Today lists them; those waiting on someone after.
-    const place = new Map(todayInOrder(tasks, { frog: null, open: () => true }).tasks.map((task, at) => [task.id, at]))
-    setStill(tasks.filter(onTodayIn(tasks)).sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity)))
-  }, [tasks, still])
-  const open = useMemo(() => still ?? [], [still])
-  const [chosen, setChosen] = useState<Record<string, Choice>>({})
-  const [cursor, setCursor] = useState(0)
+  // Monday is day 1: the days of this week gone by, today counted.
+  const gone = ((new Date().getDay() + 6) % 7) + 1
+  // In Today's own order (lib/tasks.ts todayInOrder), as Tasks › Today lists them; those waiting on someone after.
+  const pass = useClosing<Choice>(tasks, (all) => {
+    const place = new Map(todayInOrder(all, { frog: null, open: () => true }).tasks.map((task, at) => [task.id, at]))
+    return all.filter(onTodayIn(all)).sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity))
+  // “Next week” is next Monday, at the time it had.
+  }, (task, choice) => (choice === 'bin' ? { status: 'dropped' } : choice === 'someday' ? { due: null, plan: 'someday' } : { due: shiftTo(8 - gone, task.dueAt) }))
+  const { open, chosen } = pass
   const [well, setWell] = useState<string | null>(null)
   const [one, setOne] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
   const ringClosed = useRef<(() => void) | null>(null)
-  // Monday is day 1: the days of this week gone by, today counted.
-  const gone = ((new Date().getDay() + 6) % 7) + 1
-
-  const choose = async (task: Task, choice: Choice): Promise<void> => {
-    const was = chosen[task.id]
-    if (was === choice) return chime('nope')
-    if (was) await haligtree.saveTask(task.id, { status: 'open', due: task.dueAt, plan: task.planFor })
-    if (choice === 'bin') await haligtree.saveTask(task.id, { status: 'dropped' })
-    else if (choice === 'someday') await haligtree.saveTask(task.id, { due: null, plan: 'someday' })
-    // Next Monday, at the time it had.
-    else await haligtree.saveTask(task.id, { due: shiftTo(8 - gone, task.dueAt) })
-    choice === 'bin' ? binSound() : chime(choice === 'someday' ? 'later' : 'move')
-    setChosen((all) => ({ ...all, [task.id]: choice }))
-    const next = open.findIndex((other, at) => at > open.indexOf(task) && !chosen[other.id] && other.id !== task.id)
-    if (next >= 0) setCursor(next)
-  }
+  const choose = (task: Task, choice: Choice): Promise<unknown> => pass.choose(task, choice).then((lot) => lot.length && (choice === 'bin' ? binSound() : chime(choice === 'someday' ? 'later' : 'move')))
   const save = (period: string, key: string, text: string | null): Promise<unknown> | null =>
     text === null ? null : haligtree.savePeriod(period, { fields: { [key]: text.trim() || null } })
   const finish = (): void => {
@@ -150,11 +133,11 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       if (event.key === 'Enter' && event.metaKey) return void (event.preventDefault(), finish())
       const field = (document.activeElement as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
       if (field || event.metaKey || event.ctrlKey || event.altKey) return
-      const task = open[cursor]
+      const task = pass.on
       const end = listEnd(event)
-      if (end) (event.preventDefault(), setCursor(end === 'last' ? Math.max(0, open.length - 1) : 0))
-      else if (event.key === 'j' || event.key === 'ArrowDown') (event.preventDefault(), setCursor((at) => Math.min(open.length - 1, at + 1)))
-      else if (event.key === 'k' || event.key === 'ArrowUp') (event.preventDefault(), setCursor((at) => Math.max(0, at - 1)))
+      if (end) (event.preventDefault(), pass.end(end === 'last'))
+      else if (event.key === 'j' || event.key === 'ArrowDown') (event.preventDefault(), pass.down())
+      else if (event.key === 'k' || event.key === 'ArrowUp') (event.preventDefault(), pass.up())
       else if (task && ['n', 's', 'b', 'd'].includes(event.key.toLowerCase())) (event.preventDefault(), void choose(task, ({ n: 'next', s: 'someday', b: 'bin', d: 'bin' } as const)[event.key.toLowerCase() as 'n' | 's' | 'b' | 'd']))
       else return
       event.stopPropagation()
@@ -218,26 +201,30 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
 
           {/* 2. What moves on. */}
           <section data-close-moves>
-            <h3 className={heading}>What moves on <span className="font-normal text-muted-foreground">{open.length ? `${num(Object.keys(chosen).length)} of ${num(open.length)} decided` : ''}</span></h3>
+            <h3 className={heading}>What moves on <span className="font-normal text-muted-foreground">{open.length ? `${num(open.filter((task) => chosen[task.id]).length)} of ${num(open.length)} decided` : ''}</span></h3>
             {open.length ? (
-              <ul className="mt-1.5 flex flex-col">
-                {open.map((task, at) => (
-                  <li key={task.id} data-close-task={task.id} data-cursor={at === cursor || undefined} onMouseMove={(event) => realMove(event) && setCursor(at)}
-                    className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${at === cursor ? 'bg-accent/50' : ''}`}>
-                    <span className={`line-clamp-2 min-w-0 flex-auto text-body hyphens-auto [overflow-wrap:break-word] ${chosen[task.id] === 'bin' ? 'text-muted-foreground line-through' : 'text-foreground'}`}>{taskName(task.title).text}</span>
-                    <Tags tags={taskName(task.title).tags} go={false} />
-                    <span className="flex shrink-0 items-center gap-1">
-                      {CHOICES.map((choice) => (
-                        <button key={choice.id} type="button" aria-pressed={chosen[task.id] === choice.id} onClick={() => void choose(task, choice.id)}
-                          className={`flex h-6 items-center gap-1 rounded-md px-2 text-control transition-colors ${chosen[task.id] === choice.id ? 'bg-foreground text-background' : `${at === cursor ? 'text-foreground' : 'text-muted-foreground'} hover:bg-accent hover:text-foreground`}`}>
-                          {choice.label}<kbd className={`font-sans text-[0.6875rem] ${chosen[task.id] === choice.id ? '' : at === cursor ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'}`}>{choice.key}</kbd>
-                        </button>
-                      ))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : still && <p className="mt-1 text-body text-muted-foreground">Nothing left open this week. A clean finish.</p>}
+              <div className="mt-1.5">
+                <ClosingRows closing={pass} row="flex items-center gap-2 rounded-md px-2 py-1.5 data-[cursor]:bg-accent/50">
+                  {({ task, on, rides, fold }) => (
+                    <>
+                      <span className={`line-clamp-2 min-w-0 flex-auto text-body hyphens-auto [overflow-wrap:break-word] ${chosen[task.id] === 'bin' || task.status === 'done' ? 'text-muted-foreground line-through' : rides ? 'text-muted-foreground' : 'text-foreground'}`}>{taskName(task.title).text}</span>
+                      <Tags tags={taskName(task.title).tags} go={false} />
+                      {fold}
+                      {rides ? <span className="shrink-0 px-2 text-control text-muted-foreground">{rides}</span> : (
+                        <span className="flex shrink-0 items-center gap-1">
+                          {CHOICES.map((choice) => (
+                            <button key={choice.id} type="button" aria-pressed={chosen[task.id] === choice.id} onClick={() => void choose(task, choice.id)}
+                              className={`flex h-6 items-center gap-1 rounded-md px-2 text-control transition-colors ${chosen[task.id] === choice.id ? 'bg-foreground text-background' : `${on ? 'text-foreground' : 'text-muted-foreground'} hover:bg-accent hover:text-foreground`}`}>
+                              {choice.label}<kbd className={`font-sans text-[0.6875rem] ${chosen[task.id] === choice.id ? '' : on ? 'text-(--mf-muted-strong)' : 'text-muted-foreground'}`}>{choice.key}</kbd>
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </ClosingRows>
+              </div>
+            ) : pass.loaded && <p className="mt-1 text-body text-muted-foreground">Nothing left open this week. A clean finish.</p>}
           </section>
 
           {/* Does next week fit: each day's meetings and tasks against the working day. */}
