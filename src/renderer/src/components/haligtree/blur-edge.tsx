@@ -167,10 +167,15 @@ export function clearOfFoot(el: Element | null, at: boolean, /** Room left round
   // the window lay itself out in the middle of the next one opening: 19 Dec trace, 103 ms).
   const r = at ? el.getBoundingClientRect() : null
   if (r && r.width && r.height) {
-    // Where it comes to rest, not where its rise in has it now: read on the way, the ↓'s place was cut 4px too low, and
-    // a slice of the words under it stood sharp in the soft foot until it had come (Gems, 22 Dec frames).
-    const { e, f } = new DOMMatrixReadOnly(getComputedStyle(el).transform)
-    map.set(el, { left: r.left - e - room, top: r.top - f - room, right: r.right - e + room, bottom: r.bottom - f + room })
+    // Where it comes to rest, not where its rise in (4px) and its page's settle (6px, the other way) have it now: read on
+    // the way, a slice of the words beside it stood sharp in the soft foot until it had come (Gems, 22 Dec frames).
+    let x = 0
+    let y = 0
+    for (let one: Element | null = el; one && one !== card; one = one.parentElement) {
+      const { e, f } = new DOMMatrixReadOnly(getComputedStyle(one).transform)
+      ;(x += e), (y += f)
+    }
+    map.set(el, { left: r.left - x - room, top: r.top - y - room, right: r.right - x + room, bottom: r.bottom - y + room })
   }
   else if (at) map.delete(el)
   else if (!map.delete(el)) return
