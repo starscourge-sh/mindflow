@@ -779,9 +779,8 @@ try {
     })
     check("Week's page: a long summary leaves the banner the week's name, whole inside it", !banner.text.includes('fixing how the menu') && (banner.none || banner.fits), JSON.stringify(banner))
     // The same in the light look, in a narrow window (720 wide), where the banner is at its shortest.
-    const sized = (w, hh) => electron.evaluate(({ BrowserWindow }, [w, hh]) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home')); win?.setBounds({ x: 40, y: 40, width: w, height: hh }) }, [w, hh])
     const had = await h.evaluate(() => localStorage.getItem('theme'))
-    await s.look('light'); await sized(720, 700); await wait(1200)
+    await s.look('light'); await s.size(720, 700); await wait(1200)
     await h.evaluate(() => document.querySelector('[data-banner-title]')?.scrollIntoView({ block: 'center' }))
     await wait(600)
     const narrow = await h.evaluate(() => {
@@ -791,7 +790,7 @@ try {
       return { text: words.innerText, fits: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && inner.left >= outer.left - 1 && inner.right <= outer.right + 1 }
     })
     check("Week's page: light look, narrow window: the banner's name still whole inside it", narrow.none || narrow.fits, JSON.stringify(narrow))
-    await sized(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
+    await s.size(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
     await field('People').scrollIntoViewIfNeeded(); await field('People').click(); await wait(400)
     check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
     // "@ng" in "People": the person, by part of their name, first; a name nobody has offers a new person, not a quote.
@@ -1820,15 +1819,14 @@ try {
       const rows = new Set([...range.getClientRects()].filter((one) => one.width).map((one) => Math.round((one.top + one.bottom) / 2 / 8)))
       return { wide: Math.round(card.clientWidth), tall: Math.round(card.getBoundingClientRect().height), room, needs: 12 * rem, under, edge: Math.round(button.left - words.left), wordsTall: Math.round(words.height), lines: rows.size }
     })
-    const sizedTo = (w, hh) => electron.evaluate(({ BrowserWindow }, [w, hh]) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds({ x: 40, y: 40, width: w, height: hh }), [w, hh])
     const shapes = []
     for (const wide of [1300, 860, 700]) {
-      await sizedTo(wide, wide === 1300 ? 900 : 800); await wait(900)
+      await s.size(wide, wide === 1300 ? 900 : 800); await wait(900)
       const shape = await offerShape()
       shapes.push({ window: wide, ...shape })
       if (shots) await h.screenshot({ path: `${shots}/offer-shape-${wide}.png` })
     }
-    await sizedTo(1300, 900); await wait(900)
+    await s.size(1300, 900); await wait(900)
     const shaped = shapes.filter((one) => one.wide)
     check('Names: an offer\'s button stands beside its words only while they read in three lines or fewer, and the offer is then no taller than its words ask',
       shaped.length === 3 && shaped.every((one) => one.under || (one.room >= one.needs && one.lines <= 3 && one.tall <= Math.max(44, one.wordsTall + 12))) && shaped.some((one) => !one.under), JSON.stringify(shapes))

@@ -51,10 +51,6 @@ const theme = async (name) => {
   await h.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })))
   await h.waitForTimeout(500)
 }
-const sized = async (w, hh) => {
-  await electron.evaluate(({ BrowserWindow }, [w, hh]) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds({ x: 40, y: 40, width: w, height: hh }), [w, hh])
-  await h.waitForTimeout(700)
-}
 
 try {
   // Walked without a notch until one is stood in (below): the test Mac has a real one, under which the pill sat from
@@ -279,11 +275,11 @@ try {
   check('61: the offer reads “Block Social media (8)”, on one line, not cut', /^Block Social media \(8\)/.test(roomy.starter ?? '') && roomy.starterTall <= 30 && !roomy.cut, `${roomy.starter} ${roomy.starterTall}px cut ${roomy.cut}`)
   check('60: “Manage” beside the sites', roomy.manage)
   for (const [w, hh] of [[900, 700], [1600, 1000]]) for (const name of ['paper', 'dark']) {
-    await sized(w, hh)
+    await c.size(w, hh)
     await theme(name)
     await (await h.$('[data-task-sessions]'))?.screenshot({ path: `${SHOT}/61-sessions-${w}-${name}.png` })
   }
-  await sized(1100, 860)
+  await c.size(1100, 860)
   await h.click('[data-site-starter="@social"]')
   await h.waitForTimeout(700)
   const chip = await h.evaluate(() => { const name = document.querySelector('[data-site-chip="@social"] [data-site-group-name]'); return { name: name?.textContent, cut: name ? name.scrollWidth > name.clientWidth + 1 : true, count: document.querySelector('[data-site-chip="@social"] [data-site-group-count]')?.textContent, title: document.querySelector('[data-site-field]')?.closest('section')?.querySelector('h2')?.textContent } })

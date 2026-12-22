@@ -140,7 +140,8 @@ try {
     return { pill: at('view=focus'), home: at('view=home'), seen: pill?.qaBoundsSeen ?? null }
   })
   const untiled = await places()
-  await electron.evaluate(({ BrowserWindow, screen }, pill) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds(screen.getDisplayMatching(pill).workArea), untiled.pill)
+  const area = await electron.evaluate(({ screen }, pill) => screen.getDisplayMatching(pill).workArea, untiled.pill)
+  await c.size(area.width, area.height, area)
   await wait(600)
   const { pill: hung, home: tiled, seen: pillSeen } = await places()
   const over = { left: hung.x - tiled.x, right: hung.x + hung.width - tiled.x, top: hung.y - tiled.y, bottom: hung.y + hung.height - tiled.y }
@@ -159,7 +160,7 @@ try {
   // Put back as it was: the tabs opened for this closed, the one open before open again, the window its old size.
   for (const key of (await tabKeys()).filter((one) => !had.includes(one))) (await h.locator(`[data-tabs] [data-tab="${key}"] [data-tab-close]`).first().click({ force: true }).catch(() => {}), await wait(300))
   if (wasOn) await h.locator(`[data-tabs] [data-tab="${wasOn}"] [role="tab"]`).first().click().catch(() => {})
-  await electron.evaluate(({ BrowserWindow }, back) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home'))?.setBounds(back), { x: untiled.home.x, y: untiled.home.y, width: untiled.home.width, height: untiled.home.height })
+  await c.size(untiled.home.width, untiled.home.height, untiled.home)
   await wait(600)
 
   // The Journal open beside it, as many keep it: the session's block in Today by the hour, Now after its start.

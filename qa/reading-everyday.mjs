@@ -212,8 +212,8 @@ try {
   // In a window about 820 tall the panel's “Start reading” (or “Finished” a row down) stood at the window's foot, under
   // the floating “New” (the owner, 16 Dec). The panel runs to the window's foot with its own main button, so no button in
   // it is ever under “New”, at rest.
-  const homeBounds = (size) => electron.evaluate(({ BrowserWindow }, size) => { const win = BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('view=home')); const was = win?.getBounds(); if (win && size) win.setBounds({ ...was, ...size }); return was }, size)
-  const tall = await homeBounds({ height: 820 })
+  const { width: wide, height: tall } = await (await electron.browserWindow(h)).evaluate((one) => one.getBounds())
+  await c.size(wide, 820)
   await waitFor(() => h.evaluate(() => innerHeight < 840), 3000)
   await wait(600)
   const under = await h.evaluate(() => {
@@ -223,7 +223,7 @@ try {
   })
   await shot('details-820')
   check('in a window 820 tall, no button on a book’s panel stands under the floating “New”', under.height <= 840 && under.under.length === 0, JSON.stringify(under))
-  if (tall) await homeBounds({ height: tall.height })
+  await c.size(wide, tall)
   await wait(400)
   // The pages its details give before it is opened: what its file has, or "Not counted yet" for a book the reader counts
   // as it lays it out (an EPUB never opened). Never a count the reader then contradicts (13 Dec: "Pages 635", then

@@ -1199,7 +1199,7 @@ try {
       await step(`Return in the middle of “${words}” splits it, its note with its first half`, async () => { const at = await find({ words }); await h.mouse.click(at.x + 30, at.y); await h.keyboard.press('Enter'); await wait(400) })
     }
     for (const [w, hh] of [[760, 820], [1000, 800], [2200, 1000], [1440, 900]]) {
-      await step(`the window ${w}×${hh} with every margin note`, async () => { await h.setViewportSize({ width: w, height: hh }).catch(() => {}); await c.electron?.evaluate?.(({ BrowserWindow }, [w, hh]) => BrowserWindow.getAllWindows()[0]?.setSize(w, hh), [w, hh]).catch(() => {}); await wait(900) }, { keep: true })
+      await step(`the window ${w}×${hh} with every margin note`, async () => { await c.size(w, hh); await wait(900) }, { keep: true })
     }
     await reopened('break-margin')
   }
