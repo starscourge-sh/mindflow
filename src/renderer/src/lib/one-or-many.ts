@@ -98,6 +98,7 @@ type Rows<T> = (T | false | null | undefined)[]
  */
 export function noteIslands<T>(stage: MenuStage, n: number, parts: {
   /** “Kind ›”: the six kinds, the current one ticked. Inbox and page. */ kind?: T | false
+  /** “Shorten the name”: one whose name is long. Inbox and page. */ shorten?: T | false | null
   /** “Remember” or “Stop remembering” (P): kept notes only. */ remember?: T | false
   pin?: Toggle
   /** Page only. */ lock?: Toggle
@@ -117,7 +118,7 @@ export function noteIslands<T>(stage: MenuStage, n: number, parts: {
 }): NoteIsland<T>[] {
   const { what, note, where, study, look, copy } = NOTE_ISLANDS
   if (stage === 'inbox') return [
-    { island: what, rows: [parts.kind] },
+    { island: what, rows: [parts.kind, parts.shorten] },
     { island: where, rows: [parts.toWriting && toWritingLine(n, parts.toWriting), parts.move && inboxFolderLine(n, parts.move), parts.clue && clueLine(n, parts.clue)] }
   ]
   const moves = [...(parts.back ?? []), parts.move && folderLine(n, parts.move), ...(parts.placed ?? [])]
@@ -131,7 +132,7 @@ export function noteIslands<T>(stage: MenuStage, n: number, parts: {
     ways
   ]
   return [
-    { island: note, rows: [parts.kind, parts.remember, parts.pin && pinLine(n, parts.pin), parts.lock && lockLine(n, parts.lock), parts.private && privateLine(n, parts.private)] },
+    { island: note, rows: [parts.kind, parts.shorten, parts.remember, parts.pin && pinLine(n, parts.pin), parts.lock && lockLine(n, parts.lock), parts.private && privateLine(n, parts.private)] },
     { island: where, rows: [...moves, parts.archive && archiveLine(n, parts.archive)] },
     { island: study, rows: [...(parts.turn ?? []), parts.study, parts.clue && clueLine(n, parts.clue)] },
     ways,

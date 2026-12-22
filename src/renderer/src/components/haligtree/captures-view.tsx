@@ -60,7 +60,9 @@ import { OneAtATime } from './one-at-a-time'
 import { copiesOf, fromCapture } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
-import { BookOpen, Inbox, Quote, TextSelect, Waypoints } from 'lucide-react'
+import { BookOpen, Inbox, Quote, TextSelect, WandSparkles, Waypoints } from 'lucide-react'
+import { useHas } from '@/lib/needs'
+import { tidyNames } from './names-preview'
 import { enqueue, readQueue } from '@/lib/reading-queue'
 import { showDetails } from '@/lib/reading'
 import { MergeInto } from './merge-picker'
@@ -291,6 +293,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const { groups: islanded, islands } = (olderShown ? olderIsland : island)(narrowed, query)
   // x selects, as in Linear, for an exit on many at once.
   const [chosen, setChosen] = useState<string[]>([])
+  const hasAi = useHas('ai')
   // Writing's groups: its notes read as kept things (inside-folders.tsx `fromCapture`) so Gems' own grouping serves both,
   // the panels drawn in the list, the rows in the order it draws them. Only as rows (list or compact) and unsearched.
   const ownWriting = useOwnOrder(WRITING_LIST)
@@ -810,6 +813,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {cloneElement(display, { middle: title === 'Inbox'
               ? <GoThrough compact />
               : menu })}
+            {title === 'Inbox' && kept.length > 0 && hasAi && <Act label="Tidy names…" tip="Short names for the long ones, looked over first" icon={WandSparkles} group="graph" onSelect={() => tidyNames('inbox')} />}
             {/* The Inbox as a map is the Map, turned to “Inbox only” (cut list #113): one map, never a second. */}
             {title === 'Inbox' && kept.length > 0 && !!onOpen && (
               <Act label="See on the Map" tip="The Map, showing only what is still in your Inbox" icon={Waypoints} group="graph"

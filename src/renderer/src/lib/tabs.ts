@@ -9,7 +9,8 @@ import type { PaneWidth } from './split'
  */
 export type Trail = { views: Step[]; at: number }
 /** `pinned`: a tab that stays, drawn small at the left of its row, kept through restarts (Safari's and Chrome's pinned tabs). */
-export type Tab = { key: string; trail: Trail; pinned?: true }
+/** `seen`: when it was last on show, as launch read it back; while the window is up home.tsx keeps the times (`seenAt`). */
+export type Tab = { key: string; trail: Trail; pinned?: true; seen?: number }
 export type Pane = { key: string; tabs: Tab[]; active: string; width?: PaneWidth }
 export type Split = { panes: Pane[]; front: string; sizes: number[] }
 
@@ -106,6 +107,34 @@ export function closeTab(split: Split, key: string, tab: string, landing: () => 
   return changePane(split, key, (one) => ({ ...one, tabs: [fresh], active: fresh.key }))
 }
 
+/**
+ * “Tidy tabs”: in each pane, the tabs `old` says yes to close, and those that belong together (`home`: the folder, project
+ * or place each is in) stand side by side, where the first of them stood. The open one and the pinned ones stay as they are.
+ */
+export function tidied(split: Split, old: (tab: Tab) => boolean, home: (tab: Tab) => string): { split: Split; closed: { pane: Pane; tab: Tab }[]; moved: boolean } {
+  const closed: { pane: Pane; tab: Tab }[] = []
+  let moved = false
+  const panes = split.panes.map((pane) => {
+    const left = pane.tabs.filter((one) => one.pinned || one.key === pane.active || !old(one) || !closed.push({ pane, tab: one }))
+    const homes = new Map<string, Tab[]>()
+    for (const one of left.filter((tab) => !tab.pinned)) homes.set(home(one), [...(homes.get(home(one)) ?? []), one])
+    const tabs = [...left.filter((one) => one.pinned), ...[...homes.values()].flat()]
+    moved ||= tabs.some((one, at) => one !== left[at])
+    return { ...pane, tabs }
+  })
+  return { split: { ...split, panes }, closed, moved }
+}
+
+/** A tidy taken back: what it closed is there again and each row has the order it had. A tab opened since stays, one closed since stays closed. */
+export const untidied = (split: Split, was: Split, closed: { tab: Tab }[]): Split => ({
+  ...split,
+  panes: split.panes.map((pane) => {
+    const before = was.panes.find((one) => one.key === pane.key)?.tabs ?? []
+    const back = before.flatMap((one) => pane.tabs.find((tab) => tab.key === one.key) ?? (closed.some(({ tab }) => tab === one) ? one : []))
+    return pinnedFirst({ ...pane, tabs: [...back, ...pane.tabs.filter((tab) => !before.some((one) => one.key === tab.key))] })
+  })
+})
+
 /** Keep only the tabs `keep` says, in a pane; the open one stays if it can. */
 export function keepTabs(split: Split, key: string, keep: (tab: Tab, at: number) => boolean, open: string): Split {
   return changePane(split, key, (pane) => {
@@ -153,7 +182,7 @@ export function readSplit(kept: unknown, step: (one: Step) => Step): Split | nul
     if (typeof one?.key !== 'string') return null
     const tabs: Tab[] = fineTrail(one.trail) ? [{ key: newKey('t'), trail: one.trail }] : Array.isArray(one.tabs) ? one.tabs : []
     if (!tabs.length || !tabs.every((tab) => typeof tab?.key === 'string' && fineTrail(tab.trail))) return null
-    panes.push(pinnedFirst({ key: one.key, width: one.width, active: tabs.some((tab) => tab.key === one.active) ? one.active : tabs[0].key, tabs: tabs.map((tab) => ({ key: tab.key, ...(tab.pinned === true && { pinned: true as const }), trail: { ...tab.trail, views: tab.trail.views.map(step) } })) }))
+    panes.push(pinnedFirst({ key: one.key, width: one.width, active: tabs.some((tab) => tab.key === one.active) ? one.active : tabs[0].key, tabs: tabs.map((tab) => ({ key: tab.key, ...(tab.pinned === true && { pinned: true as const }), ...(typeof tab.seen === 'number' && { seen: tab.seen }), trail: { ...tab.trail, views: tab.trail.views.map(step) } })) }))
   }
   const sizes = raw.sizes as number[]
   return {
@@ -163,14 +192,14 @@ export function readSplit(kept: unknown, step: (one: Step) => Step): Split | nul
   }
 }
 
-/** Each tab's trail without its scroll, and only its last fifty steps: what is kept on disk. */
-export const bareSplit = (split: Split): Split => ({
+/** Each tab's trail without its scroll, only its last fifty steps, and when it was last on show: what is kept on disk. */
+export const bareSplit = (split: Split, seen: ReadonlyMap<string, number>): Split => ({
   ...split,
   panes: split.panes.map((pane) => ({
     ...pane,
     tabs: pane.tabs.map(({ key, trail, pinned }) => {
       const from = Math.max(0, Math.min(trail.at, trail.views.length - 50))
-      return { key, ...(pinned && { pinned }), trail: { views: trail.views.slice(from).map(({ id, focus, tab, folder }) => ({ id, focus, tab, folder })), at: trail.at - from } }
+      return { key, ...(pinned && { pinned }), seen: seen.get(key), trail: { views: trail.views.slice(from).map(({ id, focus, tab, folder }) => ({ id, focus, tab, folder })), at: trail.at - from } }
     })
   }))
 })

@@ -16,8 +16,9 @@ import { transcriptLines, type MeetingLine } from './meeting-doc'
  * as another name of the note (its aliases, which search and links read). A task's long words move to its
  * description, and the short name is its title. Every change is given back as it was before, for one Undo.
  *
- * Settings' "Name long notes for me" does this as each note or task is made; "Rename the long ones…" does the ones
- * already kept, after a preview. Under HALIGTREE_QA_CAPS=ai the stand-in in write.ts answers.
+ * Settings' "Name long notes for me" does this as each note or task is made; "Rename the long ones…" there, and “Tidy
+ * names…” on the Inbox and Tasks, do the ones already kept, after a preview; a row's “Shorten the name” does its own, and
+ * “Tidy tabs” those of the open tabs (names-preview.tsx). Under HALIGTREE_QA_CAPS=ai the stand-in in write.ts answers.
  */
 
 import { isLong } from './long-rule'
@@ -25,6 +26,8 @@ export { isLong }
 
 export type Long = { kind: 'capture' | 'task'; id: string; name: string }
 export type Renamed = Long & { to: string }
+/** Which long ones: one page's (the Inbox's notes, Tasks' open tasks), these alone (a row's own, the open tabs'), or, left out, every one kept. */
+export type Which = 'inbox' | 'tasks' | { ids: string[] }
 /**
  * As it was, for Undo; `heading`: the name its heading was given (a note named for itself), put back alone. `to`: the
  * short name given, and `wrote`: the body (or a task's description) as the rename left it, so Undo can tell what was
@@ -35,10 +38,14 @@ type Was = { kind: 'capture' | 'task'; id: string; title: string; body: string |
 type Doc = { type: 'doc'; content?: { type: string; attrs?: Record<string, unknown>; content?: unknown[] }[] }
 const text = (words: string): { type: 'text'; text: string } => ({ type: 'text', text: words })
 
-/** What the model is shown: the long name, and the first words after it. Kept only when it is short and new. */
+/**
+ * What the model is shown: the long name, and the first words after it. Kept only when it is short and new. Null when it
+ * found no better name; a model that could not answer throws its own reason, so whoever asked can say which it was.
+ */
 const askName = async (name: string, more = ''): Promise<string | null> => {
   const said = await titled(name, more)
-  const short = 'error' in said ? '' : String(said.title ?? '').trim()
+  if ('error' in said) throw new Error(said.error)
+  const short = String(said.title ?? '').trim()
   return short && short.length <= 60 && !isLong(short) && short.toLowerCase() !== name.toLowerCase() ? short : null
 }
 
@@ -50,11 +57,13 @@ const askName = async (name: string, more = ''): Promise<string | null> => {
  * made: a note dated ahead of today (an import, a clock moved, the example book laid down under another clock) put a
  * note just typed behind twenty others (16 Dec). The kinds are woven together by that time, none counted past now.
  */
-function longOnes(): Long[] {
+function longOnes(which?: Which): Long[] {
   const db = database()
+  const ids = which && typeof which === 'object' ? JSON.stringify(which.ids) : null
+  const asked = '(@ids is null or id in (select value from json_each(@ids)))'
   type Made = Long & { at: string }
-  const notes = db.prepare(`select 'capture' as kind, id, ${LABEL} as name, captured_at as at from captures where status in ('open', 'filed') and archived_at is null and private = 0 order by number desc limit 4000`).all() as Made[]
-  const tasks = db.prepare("select 'task' as kind, id, title as name, created_at as at from tasks where status = 'open' and private = 0 order by created_at desc limit 4000").all() as Made[]
+  const notes = which === 'tasks' ? [] : db.prepare(`select 'capture' as kind, id, ${LABEL} as name, captured_at as at from captures where status in ('open', ${which === 'inbox' ? "'open'" : "'filed'"}) and archived_at is null and private = 0 and ${asked} order by number desc limit 4000`).all({ ids }) as Made[]
+  const tasks = which === 'inbox' ? [] : db.prepare(`select 'task' as kind, id, title as name, created_at as at from tasks where status = 'open' and private = 0 and ${asked} order by created_at desc limit 4000`).all({ ids }) as Made[]
   const lists = [notes, tasks].map((list) => list.filter((one) => one.name && isLong(one.name)))
   const now = new Date().toISOString()
   const when = (one: Made): string => (one.at && one.at < now ? one.at : now)
@@ -272,7 +281,7 @@ export function nameIfLong(kind: 'capture' | 'task', id: string): void {
     if (!to || !was) return
     told({ id, from: row.name, to, was: [was], quiet: true })
     changed()
-  })
+  }, () => undefined /* Nobody asked: it keeps its long name, and its page's “Tidy names…” offers it again. */)
 }
 
 export function registerLongNames(on: () => boolean, ai: () => boolean, main: () => BrowserWindow | null): void {
@@ -286,7 +295,10 @@ export function registerLongNames(on: () => boolean, ai: () => boolean, main: ()
     const topic = one && (await topicOf(one))
     return one && topic ? saidName(topic, one.at) : null
   })
-  ipcMain.handle('haligtree:names:long', () => longOnes())
+  ipcMain.handle('haligtree:names:long', (_event, which: unknown) => {
+    const ids = (which as { ids?: unknown } | null | undefined)?.ids
+    return longOnes(which === 'inbox' || which === 'tasks' ? which : Array.isArray(ids) ? { ids: ids.map(String) } : undefined)
+  })
   ipcMain.handle('haligtree:names:ask', (_event, name: unknown) => askName(String(name ?? '')))
   ipcMain.handle('haligtree:names:apply', (_event, list: unknown) => {
     const done = (Array.isArray(list) ? list : []).flatMap((one: Renamed) => {

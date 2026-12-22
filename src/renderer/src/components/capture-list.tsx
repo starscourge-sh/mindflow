@@ -19,6 +19,7 @@ import { archive, changeKind, changeKinds, notes, notes as noteFields, openNoteI
 import { LOOK_FIELD, lockedIn } from '@/lib/page-look-keys'
 import { type Copies, type Selecting, NOTE_ISLANDS, REMEMBER_HINT, STUDY, clueLine, inboxFolderLine, noteIslands, pickLines, toWritingLine } from '@/lib/one-or-many'
 import { makeQuestions, questionsFit } from './haligtree/note-questions'
+import { shortenLine } from './haligtree/names-preview'
 import { frontPane } from '@/lib/split'
 import { TAGS_KEY, tagsKept } from '../../../main/property-tags'
 import { openItems } from '@/lib/open-ways'
@@ -352,12 +353,14 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { after = () =>
     ...(pick ? ['separator' as const, ...pickLines(refs.length || n, pick)] : [])
   ])
   const kind = live.length > 0 && kindItem(live, after)
+  const shorten = one && live.length > 0 && shortenLine(capture.id, capture.label, !!capture.private)
   // An Inbox note is not settled yet: what it is and where it goes, nothing meant for kept notes (the owner, 19 Dec:
   // "why did you make this longer?", "why am i locking an inbox item? it has to go somewhere first").
   if (inbox.length === all.length) return plain([
     ...head,
     ...noteIslands<RowItem>('inbox', n, {
       kind,
+      shorten,
       toWriting: () => void exitMany(ids, 'writing').then((went) => went && !one && after()),
       move: () => askFolder(things),
       clue: then(() => addToQuestion(ids))
@@ -386,6 +389,7 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { after = () =>
   const keptAll = kept.every((each) => !!each.private)
   const islands = noteIslands<RowItem>(stage, kept.length, {
     kind,
+    shorten,
     remember,
     pin: kept.length ? { on: pinnedAll, run: then(() => pinMany('captures', keptIds, !pinnedAll)) } : undefined,
     lock: kept.length ? { on: lockedAll, run: then(() => lockMany('captures', keptIds, !lockedAll)) } : undefined,

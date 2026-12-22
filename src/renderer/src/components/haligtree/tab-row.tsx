@@ -20,6 +20,8 @@ export type TabActions = {
   close: (pane: string, tab: string) => void
   add: (pane: string) => void
   menu: (pane: string, tab: string) => RowItem[]
+  /** “Tidy tabs”, at the foot of the list of every tab and in a tab's own menu; false where it is not offered. */
+  tidy: RowItem
   step: (pane: string, by: -1 | 1) => void
   canStep: (pane: string, by: -1 | 1) => boolean
   /** Back's or Forward's menu: this tab's own steps that way, nearest first, then "Show all history". */
@@ -532,7 +534,7 @@ export function TabRow({ groups, actions, pane, lead, tail, title, corner }: { g
         <Tip label={<span className="flex items-center gap-1.5">New tab <Pressed keys="⌘T" /></span>}>
           <button type="button" data-tab-add aria-label="New tab" onClick={() => actions.add(pane)} className={ROUND}><Plus /></button>
         </Tip>
-        <RowMenu items={[{ heading: plural(count, 'tab', 'tabs') }, ...all]}>
+        <RowMenu items={[{ heading: plural(count, 'tab', 'tabs') }, ...all, 'separator', actions.tidy]}>
           <span className="flex">
             <Tip label="Every tab">
               <button type="button" data-tab-all aria-label="Every tab" onClick={openFromGrip} className={ROUND}><ChevronDown /></button>

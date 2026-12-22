@@ -483,6 +483,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^abandon (the )?session|^give it up/i, CircleOff],
   [/^finish the session/i, CircleCheck],
   [/^name this/i, Pencil],
+  [/^shorten the name$/i, WandSparkles],
   [/^not done/i, RotateCcw],
   [/^mark as read/i, CheckCheck],
   [/^unmark/i, RotateCcw],

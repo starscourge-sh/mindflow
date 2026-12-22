@@ -2,7 +2,7 @@
 // The tabs and panes of the main window, as plain data: what each move leaves behind.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addTab, closeTab, insertPane, keepTabs, moveTab, newTab, paneOf, readSplit, removePane, selectTab, tabToNewPane, withoutNote, type Split } from '../src/renderer/src/lib/tabs.ts'
+import { addTab, closeTab, insertPane, keepTabs, moveTab, newTab, paneOf, readSplit, removePane, selectTab, tabToNewPane, tidied, untidied, withoutNote, type Split } from '../src/renderer/src/lib/tabs.ts'
 
 const two = (): Split => {
   const a = paneOf(newTab([{ id: 'inbox' }]))
@@ -103,6 +103,21 @@ test('keeping some tabs: the open one stays if it can, or the one asked for open
   const others = keepTabs(s, key, (one) => one.key === x.key, x.key)
   assert.deepEqual(others.panes[0].tabs.map((one) => one.key), [x.key])
   assert.equal(others.panes[0].active, x.key)
+})
+
+test('“Tidy tabs”, a busy day: old ones close, a folder\'s notes stand together, the open and the pinned stay; Undo puts it all back but what was done since', () => {
+  const of = (id: string, focus?: string) => ({ ...newTab([{ id, focus }]), key: focus ?? id })
+  const [pinned, a, tasks, b, stale, open] = [{ ...of('home'), pinned: true as const }, of('folders', 'a'), of('today'), of('folders', 'b'), of('reading'), of('goals')]
+  const was: Split = { panes: [{ key: 'p', tabs: [pinned, a, tasks, b, stale, open], active: 'goals' }], front: 'p', sizes: [1] }
+  const keys = (split: Split) => split.panes[0].tabs.map((one) => one.key)
+  const { split, closed, moved } = tidied(was, (one) => ['reading', 'goals', 'home'].includes(one.key), (one) => one.trail.views[0].id)
+  assert.deepEqual(keys(split), ['home', 'a', 'b', 'today', 'goals'])
+  assert.deepEqual([closed.map(({ tab }) => tab.key), moved], [['reading'], true])
+  // A tab opened and one closed while the names were still coming: Undo leaves both as they were left.
+  const since = closeTab(addTab(split, 'p', of('review')), 'p', 'today', () => newTab([{ id: 'home' }]))
+  assert.deepEqual(keys(untidied(since, was, closed)), ['home', 'a', 'b', 'reading', 'goals', 'review'])
+  // Nothing to tidy says so.
+  assert.deepEqual([tidied(split, () => false, (one) => one.trail.views[0].id)].map((one) => [one.closed.length, one.moved]), [[0, false]])
 })
 
 test('old values read as one tab a pane; bad ones as nothing', () => {

@@ -66,6 +66,8 @@ import { Lineage } from './lineage'
 import { TaskRemindBefore } from './calendar-events'
 import { TomorrowBox } from './tomorrow-lines'
 import { RowMenu, copy, copyLinkItem, type RowItem } from './row-menu'
+import { shortenLine, tidyNames } from './names-preview'
+import { useHas } from '@/lib/needs'
 import { Input } from '@/components/ui/input'
 import { Command, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -1046,7 +1048,7 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
   return [
     { island: 'When', rows: [...quick, ...date, ...(about?.when ?? [])] },
     { island: 'Priority', rows: priority },
-    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub] },
+    { island: 'Do', rows: [...session.filter((item) => item !== 'separator'), ...finish, sub, alone(open_ && shortenLine(task.id, task.title, !!task.private))] },
     { island: 'Elsewhere', rows: [...out, ...opening.slice(0, movesAt), about?.goal, { label: one ? 'Move to…' : `Move ${n} to…`, items: [...moves, ...moreMoves] }, { label: 'Share', items: share }, ...elsewhere] },
     // Private as a note is, by the note's own line and words (one-or-many.ts privateLine, notes.ts privateMany).
     { island: ISLANDS.mark, rows: [privateLine(all.length, { on: allAre((each) => !!each.private), run: then(() => privateMany('tasks', ids, !allAre((each) => !!each.private))) })] },
@@ -1298,6 +1300,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   useStepKept('tab', filter, (tab) => setFilter(tab === 'new' ? 'new' : 'all'), 'all')
   const newOnly = listsHidden && filter === 'new'
   const focusTools = useFocusTools()
+  const hasAi = useHas('ai')
   // Today's list is written in where it stands: a new line under a task (or at the end), or a step of one.
   // The line being written: an editor line, as the "For tomorrow" box's, so @ picks a note there too (day-line.tsx).
   // Known by its place, so the caret goes only to the line where the writing now stands: a line on its way out (a step
@@ -2468,6 +2471,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               // Only while there is an open task to do: with every one in Maybe, these did nothing a person could see.
               ...(focusTools && openHere ? [{ label: 'I have 15 min', hint: 'What fits in the time you have, to start one', run: () => openFits() }] : []),
               { label: 'Stick Today on the desktop', run: () => stickOnDesktop('today', 'today') },
+              ...(openHere && hasAi ? [{ label: 'Tidy names…', hint: 'Short names for the long ones, looked over first', run: () => tidyNames('tasks') }] : []),
               ...(openHere ? [{ label: 'Move every open task to Maybe', run: freshStart }] : [])
             ] }
           ]} />

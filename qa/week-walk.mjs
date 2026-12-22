@@ -1891,6 +1891,55 @@ try {
     const notes = shownRows.filter((one) => one.id in undone)
     const stuck = notes.filter((one) => undone[one.id] !== one.was.trim())
     check('…and one Undo puts every name back', notes.length > 0 && !stuck.length, JSON.stringify({ notes: notes.length, stuck: stuck.slice(0, 3).map((one) => ({ was: one.was.slice(0, 40), now: undone[one.id]?.slice(0, 40) })) }))
+    // The same where things are caught (the owner, 20 Dec: "a tidy option, similar to arc", "for the whole (inbox) or per
+    // item in inbox … the same for the tasks page"). In the Inbox one long name is made short from its own right-click, with
+    // one Undo; the page's “⋯” › “Tidy names…” lists that page's long ones, and only those, to look over; Escape leaves them.
+    const undoLast = async (words) => { await h.locator('[data-toast]', { hasText: words }).getByRole('button', { name: /Undo/ }).first().click(); await wait(1500) }
+    const nameOf = async (id) => (await labels())[id]
+    await side('Inbox')
+    const waiting = await s.v('names:long', 'inbox')
+    const mine = await h.evaluate((ids) => [...document.querySelectorAll('[data-page="inbox"] button[data-row][data-id]')].find((one) => one.checkVisibility() && ids.includes(one.dataset.id))?.dataset.id ?? null, waiting.map((one) => one.id))
+    const itsName = waiting.find((one) => one.id === mine)?.name.trim() ?? ''
+    await h.locator(`[data-page="inbox"] button[data-row][data-id="${mine}"]`).first().click({ button: 'right' }); await wait(500)
+    await h.getByRole('menuitem', { name: /^Shorten the name/ }).first().click(); await wait(1800)
+    const shorter = await nameOf(mine)
+    check('Inbox: a long note’s right-click › “Shorten the name” gives it a short one', !!mine && !!shorter && shorter !== itsName && shorter.length < itsName.length, JSON.stringify({ itsName, shorter }))
+    await undoLast('its long name kept')
+    check('…and Undo gives the long one back', (await nameOf(mine)) === itsName, await nameOf(mine))
+    for (const [place, page, kind] of [['Inbox', 'inbox', 'Note'], ['Today', 'tasks', 'Task']]) {
+      await side(place === 'Today' ? 'Tasks' : place)
+      const want = (await s.v('names:long', page)).map((one) => one.id)
+      await h.locator('[data-page] header').getByRole('button', { name: 'More', exact: true }).first().click(); await wait(500)
+      await h.getByRole('menuitem', { name: /^Tidy names…/ }).first().click()
+      const sheet = h.locator(`[data-tidy-names="${page}"]`)
+      for (let i = 0; i < 40 && (await sheet.locator('[data-rename-run="ready"]').count()) === 0; i++) await wait(150)
+      const listed = await sheet.locator('[data-long-name]').evaluateAll((all) => all.map((one) => ({ id: one.dataset.longName, was: one.querySelector('[data-long-was]').textContent })))
+      const words = await sheet.locator('[data-rename-apply]').innerText().catch(() => '')
+      if (shots) await h.screenshot({ path: `${shots}/tidy-names-${page}.png` })
+      await h.keyboard.press('Escape'); await wait(500)
+      check(`${place}: “⋯” › “Tidy names…” lists that page's long names and no other's, and Escape renames none`,
+        want.length > 0 && listed.length > 0 && listed.every((one) => want.includes(one.id) && one.was.startsWith(`${kind} · was`)) && /^Rename all/.test(words) && !(await sheet.count()) && (await s.v('names:long', page)).length === want.length,
+        JSON.stringify({ want: want.length, listed: listed.length, words, first: listed[0] }))
+    }
+    // “Tidy tabs”, at the foot of the list of every tab: two notes with a page opened between them, in tabs of one row, stand
+    // together, and the long-named one is made short in its own tab. One Undo takes back both.
+    await side('Inbox')
+    const rowOf = (id) => h.locator(`[data-page="inbox"] button[data-row][data-id="${id}"]`).first()
+    const two = await h.evaluate((mine) => [mine, [...document.querySelectorAll('[data-page="inbox"] button[data-row][data-id]')].find((one) => one.checkVisibility() && one.dataset.id !== mine)?.dataset.id], mine)
+    await rowOf(two[0]).click(); await wait(700)
+    await h.keyboard.press('Meta+t'); await wait(700); await side('Goals')
+    await h.keyboard.press('Meta+t'); await wait(700); await side('Inbox'); await rowOf(two[1]).click(); await wait(700)
+    const tabsNow = () => h.locator('[data-tabs] [data-tab]').evaluateAll((all) => all.map((one) => one.innerText.replace(/\s+/g, ' ').trim()))
+    const tabsWere = await tabsNow()
+    await h.locator('[data-tab-all]').first().click(); await wait(500)
+    await h.getByRole('menuitem', { name: /^Tidy tabs/ }).first().click()
+    for (let i = 0; i < 40 && !/Tidied your tabs/.test(await toastText()); i++) await wait(150)
+    const tabsTidy = await tabsNow()
+    const goalsAt = tabsTidy.findIndex((one) => /^Goals/.test(one))
+    check('“Tidy tabs”: tabs that belong together stand side by side, a long name is made short, and the notice says so',
+      tabsWere.length >= 3 && tabsTidy.length === tabsWere.length && (goalsAt === 0 || goalsAt === tabsTidy.length - 1) && (await nameOf(mine)) !== itsName && /side by side/.test(await toastText()), JSON.stringify({ tabsWere, tabsTidy, said: await toastText() }))
+    await undoLast('Tidied your tabs')
+    check('…and one Undo puts the tabs back in their order, and the name', (await tabsNow()).join('|') === tabsWere.join('|') && (await nameOf(mine)) === itsName, JSON.stringify(await tabsNow()))
   })
   // ---- An everyday user takes the tag a note is offered: it goes in the note's Properties and nowhere else (the owner, 18
   // Dec, of “Add the tag” leaving a new last line "#ideas": "why not just add to properities?"). The words stay as

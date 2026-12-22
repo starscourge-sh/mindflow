@@ -91,7 +91,10 @@ import { matrixOnAll } from './components/haligtree/matrix-view'
 import { comingBack } from '@/lib/note-place'
 import { bucket, onToday, onTodayIn, picked, taskName } from './lib/tasks'
 import { stickOnDesktop } from './components/haligtree/sticky-note'
-import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, SoundToggle, quietly, askSure } from './components/haligtree/ui'
+import { AskKey, Count, Kbd, POP_ISLANDS, Toaster, sayNow, toast, refuse, typing, HELD, SoundToggle, quietly, askSure, whyFailed } from './components/haligtree/ui'
+import { shortNames, TidyNames } from './components/haligtree/names-preview'
+import { working } from './components/haligtree/beam'
+import { useHas } from './lib/needs'
 import { shownName } from '@/lib/haligtree'
 import { GrowFrom } from './components/haligtree/grow-from'
 import { TooltipProvider } from './components/ui/tooltip'
@@ -157,7 +160,7 @@ import { SplitPanes, type PaneApi } from '@/components/haligtree/panes'
 import { SplitDrop, type Carried } from '@/components/haligtree/split-drop'
 import { dropLayout, PinnedSplit, pinLayout, sameLayout, short, usePinnedLayouts, type PaneName } from '@/components/haligtree/split-pairs'
 import type { TabActions } from '@/components/haligtree/tab-row'
-import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tabToNewPane, withoutNote, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
+import { activeTab, addTab, bareSplit, closeTab, frontOf, insertPane, keepTabs, moveTab, newTab, onShow, paneOf, pinTab, readSplit, removePane, selectTab, tabStep, tidied, untidied, tabToNewPane, withoutNote, type Split as SplitState, type Pane as PaneState, type Tab, type Trail } from '@/lib/tabs'
 import type { RowItem } from '@/components/haligtree/row-menu'
 import { PaneContext, keepTitle, setPaneNotes, setPanes, spendAsideClick, takeClick, takeOver, titleOf, type PaneWidth } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
@@ -470,9 +473,9 @@ const firstPage: string = ((look) => {
   const to = startPageOf(look as unknown as Settings)
   return SECTIONS.some((one) => one.id === to) ? to : 'day'
 })(typeof window !== 'undefined' ? window.api?.startLook : null)
-function saveSplit(split: SplitState): void {
+function saveSplit(split: SplitState, seen: ReadonlyMap<string, number>): void {
   try {
-    localStorage.setItem(SPLIT, JSON.stringify(bareSplit(split)))
+    localStorage.setItem(SPLIT, JSON.stringify(bareSplit(split, seen)))
     localStorage.removeItem('pane-one')
   } catch {
     // Kept for this run only.
@@ -813,8 +816,17 @@ export function Home(): React.JSX.Element {
     const there = onShow(one)
     return holdsNotes(there.id) ? there.focus ?? null : null
   })), [split])
-  // Kept across launches: every pane, every tab, the one open in each.
-  useEffect(() => saveSplit(split), [split])
+  // Kept across launches: every pane, every tab, the one open in each, and when each was last on show (“Tidy tabs” closes
+  // those not opened in the Inbox's days): written as a tab comes on show and as it leaves. One kept before this was
+  // read counts from now, so none is closed for a time nobody knows.
+  const seenAt = useRef(new Map(split.panes.flatMap((pane) => pane.tabs.map((tab) => [tab.key, tab.seen ?? Date.now()] as const))))
+  useEffect(() => {
+    const onNow = (): void => split.panes.forEach((pane) => void seenAt.current.set(activeTab(pane).key, Date.now()))
+    onNow()
+    for (const pane of split.panes) for (const tab of pane.tabs) if (!seenAt.current.has(tab.key)) seenAt.current.set(tab.key, Date.now())
+    saveSplit(split, seenAt.current)
+    return onNow
+  }, [split])
   // Back returns to exactly what you saw: each step keeps how far its page
   // was scrolled, read as you leave it and put back when you return (panes.tsx).
   // Each tab keeps its own: its step on show holds its scroll while it is not.
@@ -1284,6 +1296,41 @@ export function Home(): React.JSX.Element {
     setSplit(keepTabs(now, key, (one, at) => !!one.pinned || keep(one, at), tab))
     toast(`Closed ${plural(gone.length, 'tab', 'tabs')}`, () => setSplit(now))
   }
+  /**
+   * “Tidy tabs” (every row's ⌄, a tab's right-click): tabs that belong together stand side by side, those not opened
+   * within the Inbox's own days (Settings' “Put away captures I haven't sorted after”; none with Never) close, and long
+   * names are made short (names-preview.tsx). The row answers at once; the names roll in as Hal AI gives them, then one
+   * notice says what was done, and its Undo takes back all of it.
+   */
+  const tidyTabs = async (): Promise<void> => {
+    const was = splitRef.current
+    const days = Number(settings?.autoArchive ?? 0)
+    const since = Date.now() - days * 86_400_000
+    const { split: next, closed: gone, moved } = tidied(was, (tab) => days > 0 && (seenAt.current.get(tab.key) ?? since) < since, tabHome)
+    if (gone.length || moved) {
+      chime(gone.length ? 'fold' : 'slide')
+      closed.current = [...closed.current.slice(-19), ...gone.map(({ pane, tab }) => ({ tab, pane: pane.key, at: pane.tabs.indexOf(tab), paneAt: was.panes.indexOf(pane) }))]
+      setSplit(next)
+    }
+    const { count, undo, failed } = await working(shortNames(next.panes.flatMap((pane) => pane.tabs.flatMap((tab) => noteIn(tabStep(tab))?.id ?? []))))
+    const did = [
+      gone.length > 0 && `closed ${num(gone.length)} not opened in ${plural(days, 'day', 'days')}`,
+      moved && 'put those that belong together side by side',
+      count > 0 && `made ${plural(count, 'long name', 'long names')} short`
+    ].filter(Boolean)
+    const unread = failed ? `Hal AI couldn't make a long name short: ${whyFailed(failed)}` : ''
+    if (!did.length) return failed ? refuse(`${unread}.`) : (chime('nope'), toast('Your tabs are tidy already', undefined, 'info'))
+    if (count) chime('noted')
+    toast(`Tidied your tabs: ${did.join(', ')}${unread && `. ${unread}`}`, () => (setSplit((now) => untidied(now, was, gone)), void undo().then(() => chime('undo'))))
+  }
+  /** Where a tab belongs, for “Tidy tabs”: the folder or project it is, or is kept in, else its place in the sidebar. */
+  const tabHome = (tab: Tab): string => {
+    const at = tabStep(tab)
+    const note = noteIn(at)
+    const project = note?.type === 'task' ? known.get(note.id)?.task?.projectId : at.id === 'project' ? at.folder : undefined
+    const folder = note ? keptCaptures[note.id] : at.id === 'folders' ? at.folder : undefined
+    return project ? `project:${project}` : folder ? `folder:${folder}` : litRow(note?.type === 'task' ? 'today' : at.id)
+  }
   /** ⇧⌘T: the last tab closed comes back where it was, or the last note left opens again. */
   const reopen = (): void => {
     const last = closed.current.pop()
@@ -1573,6 +1620,7 @@ export function Home(): React.JSX.Element {
   const sideHover = useFluidHover(sideList, { items: '[data-side-row]:not([inert] *)' })
   // A calm sidebar: what serves capturing and coming back. One switched off is not there at all, a G or ⌘K away.
   const settings = useLive(haligtree.settings, null as Settings | null)
+  const hasAi = useHas('ai')
   // The floating "New" up: lists keep room under their last row for it, and a page's "Top" stands over it (main.css).
   // Said on the root only while it is really there: every page's scroller ends above its room (main.css), and the PDF
   // reader and the Calendar, which it never floats over, keep their foot.
@@ -2477,6 +2525,7 @@ export function Home(): React.JSX.Element {
    * A tab's one menu: what closes it, where it can move, and for a note what
    * every note's menu has. A place like Calendar has nothing to pin or link.
    */
+  const tidyLine: RowItem = hasAi && split.panes.some((pane) => pane.tabs.length > 1) && { label: 'Tidy tabs', hint: 'Long names made short, those that belong together side by side, old ones closed', run: () => void tidyTabs() }
   const tabMenu = (key: string, tabKey: string): RowItem[] => {
     const now = splitRef.current
     const pane = now.panes.find((one) => one.key === key)
@@ -2501,7 +2550,8 @@ export function Home(): React.JSX.Element {
         pane.tabs.some((_, index) => index > at && loose(index)) && { label: 'Close to the right', run: () => closeMany(key, tabKey, (_, index) => index <= at) },
         tab.pinned
           ? { label: 'Unpin tab', hint: 'Back among the others, with its name and ✕', run: () => pinTabIn(key, tabKey, false) }
-          : { label: 'Pin tab', hint: 'Small, at the left, kept through restarts', run: () => pinTabIn(key, tabKey, true) }
+          : { label: 'Pin tab', hint: 'Small, at the left, kept through restarts', run: () => pinTabIn(key, tabKey, true) },
+        tidyLine
       ] },
       { island: 'Split', rows: [
         paneAt > 0 && { label: 'Move to the split on the left', run: () => moveTo(now.panes[paneAt - 1]) },
@@ -2518,6 +2568,7 @@ export function Home(): React.JSX.Element {
     close: closeAsked,
     add: newTabHere,
     menu: tabMenu,
+    tidy: tidyLine,
     // Back by a click on the button, onto the page something grew open from: it shrinks back into its place (lib/hero.ts).
     step: (key, by) => (by < 0 ? heroBack(() => stepBy(by, key)) : stepBy(by, key)),
     // Held or right-clicked, Back and Forward list this tab's own last five steps, nearest first, as a browser's do,
@@ -2742,6 +2793,7 @@ export function Home(): React.JSX.Element {
       <ShortcutSheet />
       <WordNotes />
       <UnusedFiles />
+      <TidyNames />
       <Passes onOpen={(type, id) => open(type, id)} />
       <QueueReader />
       <Welcome />
