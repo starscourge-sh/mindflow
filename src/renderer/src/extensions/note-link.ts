@@ -328,7 +328,7 @@ const madeWhy = new Map<string, string>()
 export const madeByLink = (id: string): string | null => (unsure(id) ? madeWhy.get(id) ?? null : null)
 
 /** What main found for a link's name in the Obsidian vault (index.ts bringLinked). */
-export type Brought = { found: "brought" | "here"; link: string; title: string; path: string; groups?: string[] } | { found: "several"; paths: string[]; names: string[] } | { found: "none"; vault: boolean; unread: string[] } | { found: "busy" }
+export type Brought = { found: "brought" | "here"; link: string; title: string; path: string; groups?: string[] } | { found: "several"; paths: string[]; names: string[] } | { found: "none"; vault: boolean; /** Each vault that could not be read, and why. */ unread: string[]; /** Found, with no words in it. */ empty?: boolean } | { found: "busy" }
 
 /**
  * The note of this name in the Obsidian vault the book's notes came from (or
@@ -401,7 +401,7 @@ async function makeGhost(label: string, findNotes: NoteLinkOptions["findNotes"],
     // Said after "A new note:".
     madeWhy.set(note.id, brought?.found === "busy" ? "an import is under way, so nothing was brought in from your vault yet."
       : brought?.found === "none" && brought.vault
-      ? unread.length ? `your Obsidian vault could not be read at ${unread[0].replace(/^\/Users\/[^/]+/, "~")} (moved or renamed?), so nothing was brought in.` : "nothing named this in your book or your vault yet."
+      ? unread.length ? `your Obsidian vault could not be read at ${unread[0]}, so nothing was brought in.` : brought.empty ? "the note of this name in your vault has no words in it." : "nothing named this in your book or your vault yet."
       : "nothing named this in your book yet.")
   }
   go(note.id)

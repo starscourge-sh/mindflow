@@ -142,7 +142,7 @@ import { stickyKindWord } from './sticky-kind'
 import { cardInView, cardOf, inOutCubic, onFrames, outCubic, outQuart, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
-import { findVaultNotes, isVault, keepFile, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
+import { findVaultNotes, isVault, keepFile, registerObsidian, vaultChoices, vaultRoots, whyShut } from './obsidian'
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
 import { fileIntoGroups, filedSaid, folderFinder, importFolder, registerNoteImports, type ImportKind } from './note-imports'
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
@@ -4666,12 +4666,6 @@ function importProgress(at: { done: number; total: number; what: 'notes' | 'open
   if (home && !home.isDestroyed()) home.webContents.send('import:progress', at)
 }
 
-/** Why a folder or file on the Mac could not be read, in words. */
-const whyShut = (error: unknown): string => {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code
-  return code === 'EPERM' || code === 'EACCES' ? `your Mac does not let ${APP_NAME} open it` : code === 'ENOENT' ? 'it is no longer there' : error instanceof Error ? error.message : String(error)
-}
-
 /**
  * A vault's folders at its top, each with how many notes it holds (however
  * deep), for choosing which to bring in. Notes at the top of the vault are
@@ -5082,14 +5076,14 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
  * None, or no vault to look in, or the vault gone: said, so the link can make
  * an empty note and say why. Nothing in a vault is ever written to.
  */
-async function bringLinked(name: string, path?: string): Promise<{ found: 'brought' | 'here'; link: string; title: string; path: string; groups?: string[] } | { found: 'several'; paths: string[]; names: string[] } | { found: 'none'; vault: boolean; unread: string[] } | { found: 'busy' }> {
+async function bringLinked(name: string, path?: string): Promise<{ found: 'brought' | 'here'; link: string; title: string; path: string; groups?: string[] } | { found: 'several'; paths: string[]; names: string[] } | { found: 'none'; vault: boolean; unread: string[]; empty?: boolean } | { found: 'busy' }> {
   const roots = await vaultRoots(keptVaults())
   if (!roots.length) return { found: 'none', vault: false, unread: [] }
   const { found, unread } = await findVaultNotes(name, roots)
   const one = path ? found.find((note) => note.path === path) : found.length === 1 ? found[0] : undefined
-  // Said as unread only when no vault could be looked in: one gone among several that were read changes nothing found.
+  // One long gone is said only when no vault could be looked in; one that is there and cannot be read, always: the note may be in it.
   // Several: each named as Obsidian's own list of files names it, by its vault and its folders there.
-  if (!one) return found.length > 1 ? { found: 'several', paths: found.map((note) => note.path), names: found.map((note) => join(basename(note.root), relative(note.root, note.path))) } : { found: 'none', vault: true, unread: unread.length === roots.length ? unread : [] }
+  if (!one) return found.length > 1 ? { found: 'several', paths: found.map((note) => note.path), names: found.map((note) => join(basename(note.root), relative(note.root, note.path))) } : { found: 'none', vault: true, unread: (unread.length === roots.length ? unread : unread.filter((one) => !one.gone)).map((one) => `${shortPath(one.path)} (${one.why})`) }
   // Brought in before (and renamed since, so its old name finds nothing): that one.
   const before = alreadyImported(relative(one.root, one.path))
   if (before) return { found: 'here', link: before.link, title: before.title, path: one.path }
@@ -5101,8 +5095,10 @@ async function bringLinked(name: string, path?: string): Promise<{ found: 'broug
     // The folders filing it made, for the notice's Undo to take back with it.
     const groups: string[] = []
     const made = await busy(() => bringVault(one.root, true, { folders: [], signal: new AbortController().signal }, undefined, [one.path], groups))
-    // Nothing came in: the file was empty (as the import skips one).
-    return made[0] ? { found: 'brought', link: made[0].link, title: made[0].title, path: one.path, groups } : { found: 'none', vault: true, unread: [] }
+    if (made[0]) return { found: 'brought', link: made[0].link, title: made[0].title, path: one.path, groups }
+    // Nothing came in: a file that cannot be read fails here, and is said with why; else it holds no words (as the import skips one).
+    await readFile(one.path)
+    return { found: 'none', vault: true, unread: [], empty: true }
   } finally {
     setImporting(false)
     changed()

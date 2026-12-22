@@ -326,6 +326,25 @@ try {
   await paste(h, '![[party film.mov]]')
   const film = await waitFor(() => h.evaluate(() => { const said = document.querySelector('.tiptap.ProseMirror.haligtree-editor .tiptap-image-placeholder')?.textContent ?? ''; return /party film/.test(said) ? said : null }), 8000)
   check('a film too big for a note says so, with its size and the most a note takes', /Too big to keep in a note.*party film\.mov, 101 MB \(100 MB is the most\)/.test(film ?? ''), String(film))
+  // A link to a note left in the vault, pressed: the file will not open, then the whole vault will not. Each is said as
+  // it is, and the first makes no empty page (22 Dec: either was “nothing named this in your book yet”).
+  const pointing = await h.evaluate(() => window.api.captures.create({ kind: 'note', title: 'Two links', body: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Two links' }] },
+    { type: 'paragraph', content: [{ type: 'noteLink', attrs: { id: '', label: 'Archive 1' } }, { type: 'text', text: ' and ' }, { type: 'noteLink', attrs: { id: '', label: 'Archive 2' } }] }] } }))
+  const press = async (name) => {
+    await h.evaluate((id) => window.api.openInHome('capture', id), pointing)
+    await h.locator('.tiptap.ProseMirror.haligtree-editor .tiptap-note-link', { hasText: name }).first().click()
+  }
+  chmodSync(join(vault, 'Archive', 'Archive 1.md'), 0o000)
+  await press('Archive 1')
+  const refusedFile = await waitFor(() => h.evaluate(() => [...document.querySelectorAll('[role="status"]')].map((one) => one.textContent).find((one) => /did not go through/.test(one ?? '')) ?? null), 8000)
+  check('a vault note that will not open: the link says why, and makes no empty page', /your Mac does not let Haligtree use .*Archive 1\.md/.test(refusedFile ?? '') && !(await articles()).some((one) => one.title === 'Archive 1'), String(refusedFile))
+  chmodSync(vault, 0o000)
+  await press('Archive 2')
+  const refusedVault = await waitFor(() => h.evaluate(() => /A new note:[^.]*\./.exec(document.body.innerText)?.[0] ?? null), 8000)
+  check('a vault that will not open: the new note says so, never “nothing named this”', /could not be read at .*Garden \(your Mac does not let Haligtree open it\)/.test(refusedVault ?? ''), String(refusedVault))
+  chmodSync(vault, 0o755)
+  // The one failure staged above (a file that will not open) is the walk's own doing.
+  c.errors.splice(0, c.errors.length, ...c.errors.filter((one) => !/vault:bring.*EACCES/.test(one)))
   check('no page errors', !c.errors.length, c.errors.join(' | '))
 
   // Dark, for the look.
@@ -341,6 +360,7 @@ try {
   await h.waitForTimeout(400)
   await h.screenshot({ path: join(shots, 'obsidian-choose-dark.png') })
 } finally {
+  chmodSync(vault, 0o755)
   chmodSync(join(vault, 'Locked'), 0o755)
   await c.close()
 }

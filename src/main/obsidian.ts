@@ -6,6 +6,7 @@ import { join, sep } from 'path'
 import { EMBED_MOST, SHOWN, cleanRef, nameOf, tailOf } from './embeds'
 import { convertOnMac, turnsInto } from './mac-convert'
 import { PICTURE_END, endOf } from './media-words'
+import { APP_NAME } from './name'
 import { assetsDir, lookAhead } from './pictures'
 
 /**
@@ -81,6 +82,12 @@ export const isVault = async (path: string): Promise<boolean> => (await vaults()
 
 /** Each vault's files Haligtree can show, and its notes, by lowercased name. */
 const indexes = new Map<string, { at: number; byName: Map<string, string[]>; capped: boolean }>()
+
+/** Why a folder or file on the Mac could not be read, in words. */
+export const whyShut = (error: unknown): string => {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  return code === 'EPERM' || code === 'EACCES' ? `your Mac does not let ${APP_NAME} open it` : code === 'ENOENT' ? 'it is not there any more: moved or renamed?' : error instanceof Error ? error.message : String(error)
+}
 
 /**
  * Walk a vault for files Haligtree shows and for its notes, folders nearest
@@ -195,16 +202,20 @@ export const vaultRoots = async (kept: string[]): Promise<string[]> => [...new S
  * the end of its path. A vault that is gone or cannot be read is said apart,
  * so a link can say why it found nothing.
  */
-export async function findVaultNotes(name: string, roots: string[]): Promise<{ found: VaultNote[]; unread: string[] }> {
+export async function findVaultNotes(name: string, roots: string[]): Promise<{ found: VaultNote[]; unread: { path: string; why: string; gone: boolean }[] }> {
   const wanted = name.trim().replace(/\.md$/i, '').replace(/^\/+/, '')
   const file = `${wanted.split('/').pop()!.toLowerCase()}.md`
   const ending = wanted.includes('/') ? `/${wanted.toLowerCase()}.md` : null
   const found = new Map<string, VaultNote>()
-  const unread: string[] = []
+  const unread: { path: string; why: string; gone: boolean }[] = []
   for (const root of roots) {
-    const top = await realpath(root).catch(() => null)
-    if (!top || !(await stat(top).then((info) => info.isDirectory(), () => false))) {
-      unread.push(root)
+    // Opened, not only looked at: a vault the Mac will not let the app read is there to `stat`, and read as holding nothing.
+    let top: string
+    try {
+      top = await realpath(root)
+      await readdir(top)
+    } catch (error) {
+      unread.push({ path: root, why: whyShut(error), gone: ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '') })
       continue
     }
     // As the picture finder does: the walk kept a while, walked again when it finds nothing.

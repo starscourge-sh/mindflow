@@ -1511,7 +1511,10 @@ export const whyFailed = (error: unknown, button = false): string => {
   // The channel's name ('haligtree:books:order') holds colons of its own: the whole quoted name is taken off, never up to its first colon.
   const raw = String((error as Error | undefined)?.message ?? error ?? '').replace(/^Error invoking remote method(?: '[^']*')?:\s*(?:\w*Error:\s*)?/, '').split('\n')[0].trim()
   if (/database is not open|database connection is not open/i.test(raw)) return `the book was closing just then${button ? '' : '. Open it again, then try again'}`
-  if (/full|SQLITE_FULL|ENOSPC/i.test(raw)) return 'your disk is full. Free up some space, then try again'
+  // A file or folder of the Mac's, named: the vault a link looks in, a backup folder. Never taken for the app's own.
+  const shut = /\b(?:EACCES|EPERM)\b.*?'([^']+)'/.exec(raw)?.[1]
+  if (shut) return `your Mac does not let ${APP_NAME} use ${shut.replace(/^\/Users\/[^/]+/, '~')}. Check its permissions in Finder, then try again`
+  if (/disk is full|SQLITE_FULL|ENOSPC/i.test(raw)) return 'your disk is full. Free up some space, then try again'
   if (/locked|busy/i.test(raw)) return `your notes were busy for a moment${button ? '' : '. Try again'}`
   // A write that would give two of the book's records one name ("UNIQUE constraint failed: picture_looks.name", the owner, 19 Dec): SQLite turns it down whole.
   if (/UNIQUE constraint failed/i.test(raw)) return `two records in your book would have had the same name, so that change was not kept${button ? '' : `. Try again, and restart ${APP_NAME} if it keeps happening`}`
