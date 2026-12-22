@@ -21,7 +21,21 @@ try {
   })
   check('the sandbox at 900 tall: one card in the sidebar\'s corner at a time, the list keeps 12 rows or more', corner.cards <= 1 && corner.rows >= 12, JSON.stringify(corner))
   await s.v('settings:set', { carryAsk: 2 })
-  await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1500)
+  // Tasks' first opening brings its tip line under the page: the tabs at the foot stand over it from the frame it takes its
+  // room. They glided up after it, on the tip's own words for a third of a second (22 Dec).
+  await h.evaluate(() => {
+    const till = performance.now() + 1500
+    window.__onTip = { frames: 0, over: [] }
+    const read = () => {
+      const [tabs, tip] = ['[data-float-switch]', '[data-hint-line]'].map((one) => document.querySelector(one)?.getBoundingClientRect())
+      if (tabs?.height && tip?.height) { window.__onTip.frames++; if (tabs.bottom > tip.top + 1) window.__onTip.over.push(Math.round(tabs.bottom - tip.top)) }
+      if (performance.now() < till) requestAnimationFrame(read)
+    }
+    requestAnimationFrame(read)
+  })
+  await h.locator('aside [data-side-row]', { hasText: /^Tasks/ }).first().click(); await h.waitForTimeout(1700)
+  const onTip = await h.evaluate(() => window.__onTip)
+  check('Tasks opened the first time: its tabs never stand on its tip line', onTip.frames > 10 && onTip.over.length <= 1, JSON.stringify({ frames: onTip.frames, over: onTip.over.slice(0, 12) }))
   // A fresh start's leftovers: some on hold, as on the user's book.
   const at = await h.evaluate(() => new Date().toISOString())
   // Light subtasks (item 286) are counted nowhere: steps under a task, never tasks to go.

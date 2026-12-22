@@ -142,6 +142,9 @@ try {
     await shot('project-notes-folder')
     await h.locator(`[data-folder-picker] [data-folder-pick="${folder?.id}"]`).click({ timeout: 4000 }).catch(() => {}); await wait(900)
     const said = await h.evaluate(() => document.body.innerText)
+    // The panel is still out over the days: the notice stands whole in the room beside it (it began under the panel, 22 Dec).
+    const apart = await h.evaluate(() => { const [notice, panel] = ['[data-toast]', '[data-cal-side-out]'].map((one) => document.querySelector(one)?.getBoundingClientRect()); return notice && panel ? Math.round(notice.left - panel.right) : null })
+    check('its notice stands clear of the panel out over the days', apart !== null && apart >= 0, JSON.stringify({ apart }))
     check('a project on the Calendar keeps its event notes in the folder picked by its name', !!folder && said.includes(`now goes to ${folder.name}`), JSON.stringify({ folder: folder?.name }))
   }
 

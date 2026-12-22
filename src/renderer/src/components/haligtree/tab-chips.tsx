@@ -179,7 +179,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const measured = useRef(false)
   const id = useId()
   // `inline`: standing at the page's top, not floating. `seen`: measured once, so it never shows a frame in the wrong place.
-  const [at, setAt] = useState<{ left: number; bottom: number; inline: boolean; seen: boolean; gone?: boolean } | null>(null)
+  const [at, setAt] = useState<{ left: number; foot: number; lift: number; inline: boolean; seen: boolean; gone?: boolean } | null>(null)
   // Drawn into the app's own top element, not the document's: there the sheets that cover the whole window (Close the
   // day, the sandbox's cover, the tour) stand over it by their own layer, where from the document it showed through them
   // (the owner, 2 Dec, "Day Week Month Year" floating on the sandbox's blank cover).
@@ -227,13 +227,17 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       // button too, beside an open item (ui.tsx ListFoot).
       const bars = [...pane.querySelectorAll<HTMLElement>('[data-composer], [data-list-foot]')].filter(mine).map((one) => one.getBoundingClientRect())
         .filter((one) => one.height && one.top > window.innerHeight / 2 && one.left < r.right && one.right > r.left)
-      const bottom = Math.max(window.innerHeight - r.bottom + 20, ...bars.map((one) => window.innerHeight - one.top + 12))
+      // On its column's foot, and lifted off it over a bar, as "New" is (home.tsx, --mf-new-lift): the foot is followed as
+      // it moves, only the lift glides. Gliding to the foot too, it stood on a page's tip line for the 300ms after the line
+      // had taken its room (22 Dec).
+      const foot = window.innerHeight - r.bottom + 20
+      const lift = Math.max(0, ...bars.map((one) => r.bottom - one.top + 12 - 20))
       // Room at the foot: the pill whole inside its column, and clear of "New" where New stands beside it.
       const inNew = !!fresh && !!fresh.width && fresh.left < r.right && fresh.right > r.left && left + wide / 2 > fresh.left - 12
       // Its list put away while the open item takes the whole page (a narrow window): the switch goes with the list it
       // switches. Centred on the item's page instead, it stood over the task's Log and Focus bars at 900 wide (13 Dec).
       const gone = !!column && !column.width
-      setAt({ left, bottom, inline: wide + 16 > r.width || inNew, seen: !!wide, gone })
+      setAt({ left, foot, lift, inline: wide + 16 > r.width || inNew, seen: !!wide, gone })
       // Its width is known only once it is drawn: placed again then, so a long switch is measured, not taken as nothing.
       // Not while its page is off show, nor once it is gone or its list put away: there is no pill then, and the asking
       // would never end.
@@ -257,7 +261,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
   const row = useSideways()
   // The lists under a floating switch keep room for it at their foot, as they do for "New" (main.css), so the last row
   // scrolls clear; standing at the top, it needs none.
-  useLayoutEffect(() => keepRoom(), [inline, !!at, !!at?.gone, onShow])
+  useLayoutEffect(() => keepRoom(), [inline, !!at, !!at?.gone, onShow, at?.foot])
   // Its page on show again (read in, or come back to): placed as it is drawn, before that frame is painted.
   useLayoutEffect(() => void (onShow && placeNow.current()), [onShow])
   // Its pill is first drawn unseen, to be measured: placed again as it stands, before the frame is drawn, so a pill that
@@ -283,7 +287,7 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       {at && !at.gone && !inline && layer && onShow && createPortal(<div ref={pill} data-float-switch={id}
         // Come to rest somewhere else (a window made smaller): said again, or the round ↓, placed by where the pill was on its
         // way, stood half behind it.
-        onTransitionEnd={(event) => event.target === event.currentTarget && keepRoom()} className={`fixed z-[30] -translate-x-1/2 rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,bottom] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.bottom }}>{children}</div>, layer)}
+        onTransitionEnd={(event) => event.target === event.currentTarget && keepRoom()} className={`fixed z-[30] rounded-full border bg-popover p-1 shadow-(--mf-panel-shadow) ${at.seen ? '' : 'invisible'} ${still() ? '' : 'transition-[left,translate] duration-300 ease-(--mf-ease)'}`} style={{ left: at.left, bottom: at.foot, translate: `-50% ${-at.lift}px` }}>{children}</div>, layer)}
     </span>
   )
 }

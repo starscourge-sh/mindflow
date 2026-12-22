@@ -1856,6 +1856,8 @@ export function controlsIn(box: { left: number; right: number; top: number; bott
  */
 /** The toast stepping aside for a celebration: a glide on a transform, not a jump. */
 const STEP_ASIDE = 'transform 220ms var(--mf-ease)'
+/** What slides out over one side of a pane while the hand is there: the hidden sidebar, the Calendar's own panel. */
+const OVER_SIDE = '[data-sidebar-peek="in"], [data-cal-side-out]'
 /** The room a notice keeps from a box it steps round, above or below it. */
 const AIR = 16
 
@@ -1947,6 +1949,14 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // less than a toast's room of it inside the window, the window's own lane.
       const front = document.querySelector<HTMLElement>('[data-pane-front]')?.getBoundingClientRect()
       const inside = front && { left: Math.max(0, front.left), right: Math.min(width, front.right) }
+      // And only the part no panel stands over: centred in the whole pane, a notice began under the Calendar's panel, its
+      // mark and first letters out of sight (22 Dec).
+      if (inside) for (const one of document.querySelectorAll<HTMLElement>(OVER_SIDE)) {
+        const over = one.getBoundingClientRect()
+        if (!over.width) continue
+        if (over.left - inside.left < inside.right - over.right) inside.left = Math.max(inside.left, over.right)
+        else inside.right = Math.min(inside.right, over.left)
+      }
       const pane = front && inside && inside.right - inside.left >= 320 ? new DOMRect(inside.left, front.top, inside.right - inside.left, front.height) : undefined
       const sides: React.CSSProperties | undefined = pane?.width ? { left: Math.round(pane.left), right: Math.round(width - pane.right) } : undefined
       // The toast's lane: the middle of the window, as wide as a toast gets.

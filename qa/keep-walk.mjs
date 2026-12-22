@@ -1368,7 +1368,7 @@ try {
     const wordsOf = (title) => String(title).replace(/#\S+/g, '').replace(/[^\p{L}\p{N}\s']/gu, ' ').trim().split(/\s+/).slice(0, 3).join(' ')
     const things = [
       { name: 'the note', id: note, words: noteWords, type: 'capture' },
-      { name: 'the gem', id: gem.id, words: wordsOf(gem.title), type: 'capture' },
+      { name: 'the gem', id: gem.id, words: wordsOf(gem.title), type: 'capture', kind: gem.kind },
       { name: 'the page in a folder', id: filedPage.id, words: wordsOf(filedPage.title), type: 'capture' }
     ]
     // A list's own search: words typed, then whether the row is on show; the search emptied again after.
@@ -1394,6 +1394,11 @@ try {
       if (!there) return false
       // Opened, its page's “…” offers “Archive” (the owner, 20 Dec: a kept note's rare lines "only on note page").
       await row.click(); await wait(1000)
+      // Its Kind is the one its list has it under: a passage's said “Note” in Gems' own Passages (22 Dec).
+      if (thing.kind) {
+        const says = (await h.locator(`[data-open="${thing.id}"] [data-kind-property]`).filter({ visible: true }).first().textContent().catch(() => ''))?.trim()
+        check(`archive walk: ${thing.name}'s page says the kind Gems lists it under`, says === { note: 'Note', quote: 'Quote', word: 'Term', link: 'Link', passage: 'Passage' }[thing.kind], JSON.stringify({ kind: thing.kind, says }))
+      }
       await h.locator(`[data-open="${thing.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(400)
       const line = h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Archive/ }).first()
       const offered = (await line.count()) === 1
@@ -1716,7 +1721,8 @@ try {
       await h.mouse.move(held.x + 40, held.y + held.height / 2); await h.mouse.down()
       for (let i = 1; i <= 12; i++) { await h.mouse.move(held.x + 40 + ((top.x - held.x - 40) * i) / 12, held.y + held.height / 2 + ((top.y - held.y - held.height / 2) * i) / 12); await wait(40) }
       await wait(300)
-      const card = await h.evaluate(() => document.querySelector('[data-split-card] [data-drag-label]')?.textContent ?? '')
+      const { card, whole } = await h.evaluate(() => { const one = document.querySelector('[data-split-card] [data-drag-label]'); const said = one?.lastElementChild; return { card: one?.textContent ?? '', whole: !!said && said.scrollHeight <= said.clientHeight + 1 && said.scrollWidth <= said.clientWidth + 1 } })
+      check('…and the card says all of it, however narrow the sidebar', whole, card)
       await h.mouse.up(); await wait(900)
       const notice = await h.locator('[data-toast]').last().innerText().catch(() => '')
       const after = await h.evaluate((id) => Promise.all([window.api.captures.list(), window.api.haligtree('folders:of', 'captures')]).then(([all, of]) => ({ status: all.find((one) => one.id === id)?.status ?? 'gone', folder: of[id] ?? null })), note.id)

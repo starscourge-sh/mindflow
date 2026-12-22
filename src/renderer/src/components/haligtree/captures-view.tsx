@@ -900,7 +900,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <SnoozedChip />
           </div>
         ) : (
-          <div data-kind-chips className="list-over">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out empty:hidden">{chips}</div></div>
+          <div data-kind-chips className="list-over">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out not-first:mt-2 empty:hidden">{chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
         {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null : <div data-keeps={keepsSaid} className="contents">

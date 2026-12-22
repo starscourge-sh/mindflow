@@ -305,7 +305,8 @@ export const comesBack = (item: KeptNote, on = true): string | null => {
   // Off for the whole book: said once, under the tabs (QuestionsSaid), never on every row.
   if (!on) return null
   const next = item.backAt ? new Date(new Date(item.backAt).getTime() + 14 * 86_400_000) : null
-  return next && next.getTime() > Date.now() ? `can come back from ${dayMonth(next.toISOString())}` : 'can come back any day'
+  // Any day is the usual way, and not said: "can come back any day" stood on every row of the list (22 Dec).
+  return next && next.getTime() > Date.now() ? `can come back from ${dayMonth(next.toISOString())}` : null
 }
 
 /**

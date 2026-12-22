@@ -4299,7 +4299,7 @@ html:not([data-light]) {
    words are never cut at the notice's edge ("A though", 13 Dec, the long run). Never while it is being typed in. */
 .mf-composer { transition: opacity 200ms var(--mf-ease); }
 :root[data-notice-on-bar] .mf-composer:not(:focus-within) { opacity: 0; pointer-events: none; }
-[data-float-switch] { transition-property: left, bottom, opacity; }
+[data-float-switch] { transition-property: left, translate, opacity; }
 :root[data-notice-on-switch] [data-float-switch] { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .mf-composer { transition: none; } }
 :root[data-writer-shown]:not([data-in-room]) [data-day-write] [data-word-aim] { display: none; }

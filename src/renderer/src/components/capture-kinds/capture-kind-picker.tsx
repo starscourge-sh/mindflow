@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { ChevronDown, Layers, Sparkles, SquareKanban, type LucideIcon } from "lucide-react"
+import { ChevronDown, Layers, Sparkles, SquareKanban, TextQuote, type LucideIcon } from "lucide-react"
 import { useIsBoard } from "@/lib/boards"
 
 import { Button } from "@/components/ui/button"
@@ -52,6 +52,11 @@ export const CAPTURE_TYPES = [
   { id: "question", label: "Question", job: "A question", many: "Questions", icon: Orbit, hue: "gray", tint: tint("gray"), does: "Gathers clues, and comes back to you" },
   // A date, then a question back to you: what a decision and an experiment both were.
 ] as const
+/**
+ * A line kept from a note, PDF or web page: a kind lists and a note's own Kind name, never one to pick (kindRank), so it
+ * is no row of CAPTURE_TYPES. Its Kind said "Note" while Gems listed it under Passages (22 Dec).
+ */
+export const PASSAGE = { id: "passage", label: "Passage", many: "Passages", icon: TextQuote, hue: "brown", tint: tint("brown"), does: "A line kept from something you read" } as const
 /** A kind by its id; an unknown one reads as a Note. */
 export const kindOf = (id: string): (typeof CAPTURE_TYPES)[number] => CAPTURE_TYPES.find((type) => type.id === id) ?? CAPTURE_TYPES[0]
 
@@ -113,7 +118,7 @@ export const KIND_LIST = '[&_[data-slot=command-input-wrapper]]:rounded-lg [&_[d
 const PILL_MARK = { current: { getBoundingClientRect: (): DOMRect => document.querySelector('[data-pill-kind]')?.getBoundingClientRect() ?? new DOMRect() } }
 
 export function CaptureKindPicker({ value, onChange, suggested = false, asked, pill = false }: {
-  value: CaptureType
+  value: CaptureType | typeof PASSAGE.id
   /** Shown as quick capture's one-line pill: the footer, and this chip in it, are out of sight. */
   pill?: boolean
   onChange: (kind: CaptureType) => void
@@ -165,7 +170,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
     addEventListener('resize', size)
     return () => (watch.disconnect(), removeEventListener('resize', size))
   }, [pill])
-  const current = CAPTURE_TYPES.find((Ctype) => Ctype.id === value) ?? CAPTURE_TYPES[0]
+  const current = value === PASSAGE.id ? PASSAGE : kindOf(value)
   // Always the one order (kindRank), Note first: each kind keeps its own number for ⌘1-9.
   const order: CaptureType[] = CAPTURE_TYPES.map((type) => type.id)
 
@@ -174,7 +179,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
   const byKey = useCallback((next: boolean) => void (setKeyed(true), setOwn(next)), [])
   useShortcut(asked ? null : 'l', byKey, open)
   // Opened by click or ⌃L, the cursor starts on the type it is now.
-  useEffect(() => void (open && setRow(current.job)), [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => void (open && setRow(current.id === PASSAGE.id ? CAPTURE_TYPES[0].job : current.job)), [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const Icon = current.icon
 
   return (

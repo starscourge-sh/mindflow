@@ -1342,7 +1342,8 @@ export function CarriedCard({ icon, title, marks, strong = false, words, tint, r
               style={on ? { backgroundColor: on.ground, color: 'var(--foreground)' } : undefined}
               initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }} transition={still() ? { duration: 0 } : springs.fast}>
               <InkDot ink={tint ?? 'var(--muted-foreground)'} size={2} className={(refused || on) ? 'mt-[0.4em]' : undefined} />
-              <span className={cn(on ? 'line-clamp-2 min-w-0' : !refused && 'min-w-0 truncate')}>{words}</span>
+              {/* Room for it whole on a narrow sidebar's row: at two lines “Move to the top of Writing” lost its last word, the one that says where (22 Dec). */}
+              <span className={cn(on ? 'line-clamp-4 min-w-0' : !refused && 'min-w-0 truncate')}>{words}</span>
             </motion.span>
           )}
         </AnimatePresence>

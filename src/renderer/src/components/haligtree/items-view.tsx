@@ -23,7 +23,7 @@ import { SimilarNotes } from './similar-notes'
 import { chime, pageShown, pageTurn } from '@/lib/sound'
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/core'
-import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, TextQuote, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, ArrowUpRight, Calendar, Check, ChevronRight, FilePlus, FolderInput, Group, Library, ListChecks, ListPlus, ListStart, ListTodo, Plus, SquareDashed, Trash2 } from 'lucide-react'
 
 
 import { HaligtreeEditor } from '../haligtree'
@@ -32,7 +32,7 @@ import { Board, useBoard } from './board-view'
 import { firstLineOf } from '@/extensions/tokens'
 import { OneAtATime } from './one-at-a-time'
 import { enqueue } from '@/lib/reading-queue'
-import { CAPTURE_TYPES, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, PASSAGE, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { age, fieldOf, kindItem } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { exitMany, follow, forget, noteLinkText, recallOffered, rememberLine } from '@/lib/capture-links'
@@ -2009,8 +2009,6 @@ const STATE = 'state'
 export const YOUR_GROUPS = 'groups'
 /** Gems opened on its Term filter: ⌘K's "Go to Gems: Terms", and the Words page that was. */
 export const TERMS = 'terms'
-/** A line kept from a note, PDF or web page: a kind lists name, never one to pick (capture-kind-picker.tsx kindRank). */
-const PASSAGE = { id: 'passage', label: 'Passage', many: 'Passages', icon: TextQuote, tint: 'var(--tt-color-text-brown)' }
 
 /** Where a gem came from, as Sources files it (main/sources.ts): its book or site, else its person; `key` as Sources keys a page, whatever the case. */
 const sourceOf = (one: KeptNote): { field: SourceField; name: string; key: string } | null => {
