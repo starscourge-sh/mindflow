@@ -648,12 +648,12 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
             <div className="flex min-w-[10rem] flex-1 flex-col justify-center gap-1 py-3 pr-4">
               <span className="truncate text-xs text-muted-foreground">{kindLabel(lead)} · {lead.sub ?? 'Coming back'}</span>
               <span className="private-text line-clamp-3 text-heading leading-tight font-semibold tracking-[-0.01em] hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(lead)}</span>
-              {/* Review now first, then Read, then the menu. */}
+              {/* Review now, then the menu. Quiet: the page's one filled button is the card's “Open” at its top. */}
               <span className="pointer-events-auto flex items-center gap-2 pt-2 [&_button]:shrink-0">
                 {onReview && (
                   <Tip label="Review now" offset={6}>
                     <button type="button" onClick={() => (chime('tap'), onReview())}
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_45%,transparent)] transition-[scale] duration-150 motion-safe:hover:scale-[1.04] active:scale-[0.95]">
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-popover text-foreground transition-[background-color,scale] duration-150 hover:bg-accent motion-safe:hover:scale-[1.04] active:scale-[0.95]">
                       <Repeat2 className="size-4" />
                     </button>
                   </Tip>

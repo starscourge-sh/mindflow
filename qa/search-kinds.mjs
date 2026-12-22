@@ -49,8 +49,8 @@ try {
   made.push({ what: 'question', type: 'capture', id: questionId, name: 'Zephyrquestionname', body: 'Quillonquestionbody' })
   const goal = await v('goal:new', 'Zephyrgoalname', null)
   const goalId = typeof goal === 'string' ? goal : goal.id
-  // A goal's page shows "Why it matters", not a body: found by that, and never by words it hides.
-  await v('item:save', goalId, { why: 'Quillongoalbody', body: doc('Hiddengoalwords') })
+  // A goal's page shows "Why it matters" and, under it, words of its own (20 Dec): found by either.
+  await v('item:save', goalId, { why: 'Quillongoalbody', body: doc('Quillongoalwords') })
   made.push({ what: 'goal', type: 'goal', id: goalId, name: 'Zephyrgoalname', body: 'Quillongoalbody' })
   const start = new Date(Date.now() + 86400000).toISOString()
   const event = await v('event:add', { title: 'Zephyreventname', start, end: new Date(Date.now() + 90000000).toISOString(), notes: 'Quilloneventbody' })
@@ -67,8 +67,8 @@ try {
     check(`${one.what}: found by a word in its name`, byName.some((r) => r.id === one.id), byName.map((r) => r.type).join(',') || 'nothing')
     check(`${one.what}: found by a word in its body`, byBody.some((r) => r.id === one.id), byBody.map((r) => r.type).join(',') || 'nothing')
   }
-  const hidden = await h.evaluate((w) => window.api.captures.find(w), 'Hiddengoalwords')
-  check('goal: words its page does not show are not found', !hidden.some((r) => r.id === goalId), JSON.stringify(hidden.map((r) => r.type)))
+  const written = await h.evaluate((w) => window.api.captures.find(w), 'Quillongoalwords')
+  check('goal: found by the words written on its page, not only why it matters', written.some((r) => r.id === goalId), JSON.stringify(written.map((r) => r.type)))
   // A slip of the keys forgiven for every kind, events too.
   for (const one of made) {
     const slip = one.body.slice(0, -2) + one.body.slice(-1) + one.body.slice(-2, -1)
@@ -283,7 +283,8 @@ try {
       await h.evaluate(() => { for (const one of document.querySelectorAll('main *')) if (one.scrollHeight > one.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(one).overflowY)) one.scrollTop = one.scrollHeight })
       await h.waitForTimeout(500)
       const atEnd = await under()
-      if (atEnd.length) endOn.push(`${name}: ${atEnd.join(', ')}`)
+      // Goals has no floating “New note”: what is made there is a goal, by the page's own “New goal” (22 Dec).
+      if (name.startsWith('Goals') ? atEnd[0] !== 'no New' : atEnd.length) endOn.push(`${name}: ${atEnd.join(', ')}`)
       const blurred = await under(true)
       if (blurred.length) endBlurred.push(`${name}: ${blurred.join(', ')}`)
       if (shots && tall === 600) await h.screenshot({ path: `${shots}/new-820-end-${id}.png` })
