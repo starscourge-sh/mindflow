@@ -13,6 +13,7 @@ import { assetsDir, lookAhead } from './pictures'
 import { wordsOfPicture } from './picture-words'
 import { IN_PICTURE } from './picture-lines'
 import { BOOK_END, MEDIA_ADDED as ADDED, PDF_TITLES, addedRows, bookTitle, kindByEnd } from './find-files'
+import { wordsOf } from './blocks'
 import { TURNED, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
 
 /**
@@ -163,10 +164,6 @@ export function kindOf(node: 'image' | 'attachment', src: string, name: string):
   return 'document'
 }
 const VIDEO = /\.(mp4|m4v|mov|webm)$/i
-
-/** A line's words, plainly: a link reads as its name. */
-const wordsOf = (node: Doc): string =>
-  node.type === 'noteLink' ? String(node.attrs?.label ?? '') : node.text ?? (node.content ?? []).map(wordsOf).join('')
 
 const cut = (text: string, room: number): string => (text.length > room ? text.slice(0, room) : text)
 

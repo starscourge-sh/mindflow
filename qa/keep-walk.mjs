@@ -1560,6 +1560,13 @@ try {
     // The key names the six fullest colours: a folder is among them only when it holds more untagged notes than the
     // sixth tag has notes. The dots themselves say it: a note with no tag in a folder wears that folder's colour.
     const foldered = (await v('notes:graph:all')).nodes.filter((one) => one.type !== 'source' && !one.tag && one.folder)
+    // Its runs are headed as every page heads them (“Notes 9”, it said “Note 9”), and a line quoted from a note is whole:
+    // the notes it links to and its formulas said too, never “eighty years after , the whole ceiling” (22 Dec).
+    const tagRows = await h.evaluate(() => {
+      const page = [...document.querySelectorAll('[data-page="tags"]')].find((one) => one.getClientRects().length)
+      return { heads: [...page.querySelectorAll('[data-island-head], [data-group-head], h3')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).filter((one) => /\d$/.test(one)), quotes: [...page.querySelectorAll('[data-id]')].map((one) => one.innerText.match(/“[^”]*”/)?.[0]).filter(Boolean) }
+    })
+    check('a tag\'s page heads its notes “Notes”, and quotes their lines whole', tagRows.heads.some((one) => /^Notes ?\d/.test(one)) && !tagRows.heads.some((one) => /^Note ?\d/.test(one)) && tagRows.quotes.length > 0 && !tagRows.quotes.some((one) => /\s[,.;:]|:\s*[,.]/.test(one)), JSON.stringify(tagRows))
     const keyFolder = key.some((one) => !one.name.startsWith('#') && one.name !== 'No tag or folder')
     check('the Map colours a note with no tag by its folder, and the key names the folder when it is among the fullest', foldered.length > 0 && foldered.every((one) => !!one.tint)
       && (keyFolder || key.filter((one) => one.name.startsWith('#')).length === 6), JSON.stringify({ key: key.map((one) => one.name), foldered: foldered.length }))

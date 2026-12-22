@@ -1,3 +1,5 @@
+import { formulaWords } from './blocks.ts'
+
 /** Code's own "#" left out: a shell comment ("rm -rf x #then…") or a CSS colour is no tag. */
 export const uncoded = (text: string): string => text.replace(/#/g, '')
 
@@ -25,7 +27,7 @@ export function mdWords(text: string, links = false): string {
     .replace(/<\/?[a-zA-Z][^>\n]*>/g, '')
     // The marks a line starts with: quote, callout, heading or list, then a task's box.
     .replace(/^[ \t]*(?:>[ \t]?)*(?:\[![\w-]+\][+-]?[ \t]*)?(?:#{1,6}[ \t]+|(?:[-*+•]|\d{1,3}[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?/gm, '')
-    .replace(/\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, '$1')
+    .replace(/\$(?=\S)([^$\n]*?\S)\$(?!\d)/g, (_, formula: string) => formulaWords(formula))
     .replace(/\*\*|__|~~|==|`/g, '')
     .replace(/(^|[\s(])[*_](?=\S)([^*_\n]*?\S)[*_](?=$|[\s).,;:!?])/gm, '$1$2')
     .replace(/\\([\\`*_{}[\]()#+\-.!>|~=])/g, '$1')

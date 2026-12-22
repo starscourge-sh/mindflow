@@ -4,6 +4,8 @@
  * by the editor (extensions/block-ids.ts). Plain data in, plain data out.
  */
 
+import { chipLabel } from './cite-ids.ts'
+
 type JSONContent = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: JSONContent[]; marks?: { type: string; attrs?: Record<string, unknown> }[]; [key: string]: unknown }
 
 /** The kinds of line a link can land on. */
@@ -36,9 +38,36 @@ export function blockIn(body: unknown, id: string): JSONContent | null {
   return found
 }
 
-/** The words of a stored line, plainly: a link reads as its name. */
+const SIGNS: Record<string, string> = {
+  cdot: '·', times: '×', div: '÷', pm: '±', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', equiv: '≡', propto: '∝', infty: '∞',
+  to: '→', rightarrow: '→', sum: '∑', int: '∫', partial: '∂', nabla: '∇', sqrt: '√', in: '∈', ldots: '…', dots: '…', quad: ' ', left: '', right: '',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', psi: 'ψ', omega: 'ω',
+  Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω', hbar: 'ħ'
+}
+/** A formula said on one line of words, where it cannot be drawn: `\\frac{1}{d}` is 1/d, `e^{i\\pi} + 1` is e^iπ + 1. */
+export const formulaWords = (latex: string): string => {
+  const whole = (part: string): string => (/^\\?[\p{L}\p{N}.]+$/u.test(part.trim()) ? part.trim() : `(${part.trim()})`)
+  return latex
+    .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, over: string, under: string) => `${whole(over)}/${whole(under)}`)
+    .replace(/\\([a-zA-Z]+)/g, (_, name: string) => SIGNS[name] ?? name)
+    .replace(/\\[,;:!]?/g, '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * The words of a piece of a line that holds none as text: a link's name, a formula said in signs, a cited source, a line
+ * break as a space. Null for anything else. Every place that says a line in words asks here: a tag's page read "the size
+ * of a thing falls as , its distance from the eye" (22 Dec), its formula left out, and its links too.
+ */
+export const pieceWords = (node: { type?: string; attrs?: Record<string, unknown> }): string | null =>
+  node.type === 'noteLink' ? String(node.attrs?.text || node.attrs?.label || '')
+    : node.type === 'inlineMath' ? formulaWords(String(node.attrs?.latex ?? ''))
+      : node.type === 'citation' ? chipLabel((node.attrs ?? {}) as Record<string, string>)
+        : node.type === 'hardBreak' ? ' ' : null
+
+/** The words of a stored line, plainly. */
 export const wordsOf = (node: JSONContent | null | undefined): string =>
-  !node ? '' : node.type === 'noteLink' ? String(node.attrs?.text || node.attrs?.label || '') : node.text ?? (node.content ?? []).map(wordsOf).join('')
+  !node ? '' : pieceWords(node) ?? node.text ?? (node.content ?? []).map(wordsOf).join('')
 
 /**
  * Every line of a stored body that a link could land on, in order, with its

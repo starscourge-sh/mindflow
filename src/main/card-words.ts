@@ -1,3 +1,4 @@
+import { pieceWords } from './blocks'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { mdWords, uncoded } from './md-words'
 
@@ -23,6 +24,7 @@ export function plain(value: unknown, links = false): string {
     node.type === 'noteLink' ? (links && node.attrs?.id && node.attrs.label ? `[[@${node.attrs.id}|${node.attrs.label}]]` : node.attrs?.label ?? '') :
     node.text !== undefined ? (code || node.marks?.some((mark) => mark.type === 'code') ? uncoded(node.text) : node.text) :
     node.type === 'hardBreak' ? '\n' :
+    pieceWords(node) ??
     // A line's pieces (words, a bold word, a link to a note) run on in the line: "Connected to: A, B" stays one line.
     // Blocks (paragraphs, list items, quotes) each start a line of their own.
     (node.content ?? []).map((child) => walk(child as typeof node, code || node.type === 'codeBlock')).join(INLINE_HOLDERS.has(node.type ?? '') ? '' : '\n')

@@ -1,9 +1,7 @@
+import { wordsOf } from '../../../main/blocks.ts'
 import { tagsIn, withoutTags } from '../../../main/tag-words.ts'
 
 type Node = { type?: string; text?: string; content?: Node[] }
-
-/** A block's own words, a line break as a space. */
-const textOf = (node: Node): string => node.text ?? (node.type === 'hardBreak' ? ' ' : (node.content ?? []).map(textOf).join(''))
 
 /** Every block of words in a stored body, in order: each paragraph and heading (inside lists and quotes too), or each line of Markdown. */
 function blocksOf(body: unknown): string[] {
@@ -12,7 +10,7 @@ function blocksOf(body: unknown): string[] {
   const out: string[] = []
   const walk = (node: Node): void => {
     if (node.type === 'paragraph' || node.type === 'heading') {
-      const text = textOf(node).trim()
+      const text = wordsOf(node).trim()
       if (text) out.push(text)
       return
     }

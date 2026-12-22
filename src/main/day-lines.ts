@@ -1,3 +1,4 @@
+import { wordsOf } from './blocks.ts'
 import { num, plural } from './dates.ts'
 /**
  * Lines of a written list, read the way people write them in Raycast Notes or
@@ -178,12 +179,10 @@ const ITEMS = new Set(['listItem', 'taskItem'])
  */
 function docLines(doc: unknown): (Line & { item: boolean })[] {
   const out: (Line & { item: boolean })[] = []
-  const words = (node: DocNode): string =>
-    node.type === 'noteLink' ? String(node.attrs?.label ?? '') : node.text ?? (node.content ?? []).map(words).join('')
   const walk = (node: DocNode, depth: number, done: boolean, item: boolean): void => {
     if (!node || typeof node !== 'object' || node.type === 'codeBlock') return
     if (node.type === 'paragraph' || node.type === 'heading') {
-      const text = words(node).trim()
+      const text = wordsOf(node).trim()
       if (text) out.push({ text, depth, done, item })
       return
     }

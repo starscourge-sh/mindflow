@@ -13,7 +13,7 @@ import { Quote as MessageSquareText } from '@/components/ui/icons'
 import { canSplit } from '@/lib/split'
 import { realMove } from '@/lib/real-move'
 import { linkKind, kindOfLink } from '@/extensions/note-link'
-import { blockIn, wordsOf } from '../../../../main/blocks'
+import { blockIn, pieceWords, wordsOf } from '../../../../main/blocks'
 import { cut } from '../../../../main/clip'
 import { withoutTags } from '../../../../main/tag-words'
 import { sources } from '@/lib/sources'
@@ -68,7 +68,7 @@ export const glance = (body: unknown): string => {
   const walk = (node: { type?: string; text?: string; attrs?: { label?: string }; content?: unknown[] }): string =>
     node.type === 'noteLink' ? `@${node.attrs?.label ?? ''}` :
     node.type === 'hardBreak' ? '\n' :
-    node.text ?? (node.content ?? []).map((child) => walk(child as typeof node)).join(INLINE.has(node.type ?? '') ? '' : '\n')
+    pieceWords(node) ?? node.text ?? (node.content ?? []).map((child) => walk(child as typeof node)).join(INLINE.has(node.type ?? '') ? '' : '\n')
   return body ? walk(body as { content?: unknown[] }) : ''
 }
 

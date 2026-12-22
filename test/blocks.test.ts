@@ -85,3 +85,12 @@ test('a margin note leaves in Markdown on the line it stands beside, and comes b
   assert.equal(text(written.content![0]), 'We should follow^[letter 84]<!--margin--> the bees')
   assert.ok(!JSON.stringify(written).includes('marginNote'))
 })
+
+test('a line said in words says its links, formulas and sources too, never a gap where they stood', () => {
+  const said = (...content: unknown[]): string => wordsOf({ type: 'paragraph', content } as never)
+  const text = (words: string) => ({ type: 'text', text: words })
+  assert.equal(said(text('Eighty years after '), { type: 'noteLink', attrs: { id: 'capture:a', label: 'The Sistine ceiling' } }, text(', the whole ceiling')), 'Eighty years after The Sistine ceiling, the whole ceiling')
+  assert.equal(said(text('the size of a thing falls as '), { type: 'inlineMath', attrs: { latex: '\\frac{1}{d}' } }, text(', its distance')), 'the size of a thing falls as 1/d, its distance')
+  assert.equal(said({ type: 'inlineMath', attrs: { latex: 'r_s = \\frac{2GM}{c^2}, \\; e^{i\\pi} + 1 \\approx 0' } }), 'r_s = 2GM/(c^2), e^iπ + 1 ≈ 0')
+  assert.equal(said(text('one'), { type: 'hardBreak' }, text('two')), 'one two')
+})

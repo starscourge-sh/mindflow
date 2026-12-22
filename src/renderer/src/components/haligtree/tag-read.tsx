@@ -308,14 +308,16 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const here = useHere()
   // ⇧-click, x and ⌘A pick several of what is shown, to make tasks of or queue together.
   const several = usePickMixed(shown, { here })
-  const kindName = (item: TagRead): string => item.type === 'task' || (item.type === 'capture' && item.kind === 'todo') ? 'Tasks'
+  // One row's kind, and what a run of them is headed: “Notes 9”, as every other page heads them.
+  const kindName = (item: TagRead): string => item.type === 'task' || (item.type === 'capture' && item.kind === 'todo') ? 'Task'
     : item.type === 'capture' ? CAPTURE_TYPES.find((one) => one.id === item.kind)?.label ?? 'Note' : NAME[item.type] ?? 'Gem'
+  const kindsName = (item: TagRead): string => (item.type === 'capture' && item.kind !== 'todo' && CAPTURE_TYPES.find((one) => one.id === item.kind)?.many) || `${kindName(item)}s`
   // The list by kind (Display's "Group"), only where kinds are mixed: one kind alone is one run, in the order picked.
   const oneKind = new Set(shown.map(kindName)).size <= 1
   const grouped: [string, TagRead[]][] = (() => {
     if (display.group !== 'kind' || oneKind) return [['', shown]]
     const groups = new Map<string, TagRead[]>()
-    for (const item of shown) (groups.get(kindName(item)) ?? groups.set(kindName(item), []).get(kindName(item))!).push(item)
+    for (const item of shown) (groups.get(kindsName(item)) ?? groups.set(kindsName(item), []).get(kindsName(item))!).push(item)
     return [...groups]
   })()
   // The rows in the order the list draws them, for the keys: ↑ ↓ (and j k) move, ↵ opens, ⇧↑ ⇧↓ pick a run.
@@ -372,7 +374,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
     const status = item.type === 'capture' && item.status !== 'open' ? statusSaid(item.status, item.keptIn) : item.type === 'task' && item.status === 'done' ? 'Done' : ''
     // Tagged on a block of a longer note: that block, as the line under its name.
     const block = taggedBlocks(item.body, tag)?.lines[0]
-    const sub = [block ? quoted(block, 90) : '', differs.kind && display.group !== 'kind' ? kindName(item).replace(/s$/, '') : '', status].filter(Boolean).join(' · ')
+    const sub = [block ? quoted(block, 90) : '', differs.kind && display.group !== 'kind' ? kindName(item) : '', status].filter(Boolean).join(' · ')
     // A task says the day it is for, as on Today; everything else when it was written. A task in a focus session wears the
     // session's dot at the head of its small line, with the day after it.
     const day = item.type === 'task' ? (task?.dueAt ? dayMonth(task.dueAt) : undefined) : age(item.at)
