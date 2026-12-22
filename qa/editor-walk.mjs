@@ -1413,16 +1413,25 @@ try {
   const dayCard = await h.evaluate((sel) => {
     const note = document.querySelector(`${sel} [data-margin-note][data-writing]`)
     const r = note?.querySelector('.mf-margin-text')?.getBoundingClientRect()
-    return { card: !!note?.hasAttribute('data-open'), box: r ? { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) } : null, seen: !!r && r.width > 40 && r.height > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }
+    // Whole: nothing round the card (the editor cuts off what passes its sides) starts to the right of its left edge.
+    let cut = 0
+    for (let up = note?.parentElement; r && up; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') cut = Math.max(cut, Math.round(up.getBoundingClientRect().left - r.left))
+    const empty = note?.querySelector('.is-empty')
+    // Under its line, none of it over the line's letters or their tails.
+    const under = r ? Math.round(r.top - note.closest('p').getBoundingClientRect().bottom) : null
+    return { cut, under, asks: empty ? getComputedStyle(empty, '::before').content : null, card: !!note?.hasAttribute('data-open'), box: r ? { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) } : null, seen: !!r && r.width > 40 && r.height > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }
   }, daySel)
+  await shot('margin-day-0-open')
+  check('margin, on the Day page: the note’s card is whole, under its line and over none of its letters, none of it cut at the words’ edge, and asks for a note, not the day’s own question', dayCard.cut <= 0 && dayCard.under >= 0 && /A note in the margin/.test(dayCard.asks ?? ''), JSON.stringify(dayCard))
   await type('for tomorrow'); await wait(150)
   await shot('margin-day-1-writing')
   await h.keyboard.press('Enter'); await wait(500)
   const dayKept = await noteState(h, daySel)
+  const dayMark = await h.evaluate((sel) => { const r = document.querySelector(`${sel} .mf-margin-mark`)?.getBoundingClientRect(); return !!r && !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.mf-margin-mark') }, daySel)
   await shot('margin-day-2-kept')
-  check('margin, outside a note’s page: ⌥⌘M on a line of the Day page opens its note where it can be seen and written in, and ↵ keeps the words with the caret back in the line',
-    dayOpen.inNote && dayCard.seen && dayKept.inPage && dayKept.notes.includes('for tomorrow') && dayKept.caret === 'Walked to the river.',
-    JSON.stringify({ inNote: dayOpen.inNote, card: dayCard, kept: { inPage: dayKept.inPage, notes: dayKept.notes, caret: dayKept.caret } }))
+  check('margin, outside a note’s page: ⌥⌘M on a line of the Day page opens its note where it can be seen and written in, and ↵ keeps the words with the caret back in the line and the note’s mark in sight beside it',
+    dayOpen.inNote && dayCard.seen && dayMark && dayKept.inPage && dayKept.notes.includes('for tomorrow') && dayKept.caret === 'Walked to the river.',
+    JSON.stringify({ inNote: dayOpen.inNote, card: dayCard, mark: dayMark, kept: { inPage: dayKept.inPage, notes: dayKept.notes, caret: dayKept.caret } }))
   // The day is left as it was found: the note and the line taken back.
   for (let i = 0; i < 3; i++) { await h.keyboard.press('Meta+z'); await wait(200) }
   // Back by Writing, as a person goes: the Day page's own list stands where Writing's rows are.

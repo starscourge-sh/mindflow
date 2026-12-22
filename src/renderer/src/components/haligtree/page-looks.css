@@ -98,11 +98,14 @@ html[data-motion='off'] .tiptap.ProseMirror [data-margin-words] { transition: no
 @keyframes mf-margin-cue-in { from { opacity: 0; } }
 html[data-motion='off'] .mf-margin-cue { transition: none; }
 .mf-margin-text:empty::before { content: attr(data-placeholder); color: var(--mf-muted, var(--muted-foreground)); pointer-events: none; }
+.mf-margin-note[data-open] { height: calc(1lh - 0.35em); }
 .mf-margin-note[data-open] .mf-margin-text {
   display: block;
   position: absolute;
-  top: 1.25rem;
-  left: -0.25rem;
+  /* Under its line whatever size the line is (1.25rem down, it lay over a heading's words and the tail of a "y"), from
+     the words' own left edge: the note's box hangs 1.15rem left of it. */
+  top: 100%;
+  left: 1.15rem;
   width: min(15rem, 70vw);
   padding: 0.4rem 0.6rem;
   border-radius: 0.5rem;

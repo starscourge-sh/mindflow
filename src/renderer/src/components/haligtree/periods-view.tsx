@@ -473,7 +473,7 @@ export function WeekPage({ start, onOpen, onScale, onRecent, recentOpen, onDay }
                 second kind of input beside the Day's box and the Month's fields (the owner, 15 Dec). A click anywhere
                 on it puts the caret in, as the Day's does. */}
             <div data-week-write data-write-box onClick={(event) => void (event.target === event.currentTarget && event.currentTarget.querySelector<HTMLElement>('[contenteditable="true"]')?.focus())}
-              className={`group/box list-out mt-8 min-h-28 ${WRITE_BOX} [--mf-padding:0.25rem_0]`}>
+              className={`group/box list-out mt-8 min-h-28 ${WRITE_BOX} [--mf-padding:0.25rem_1.25rem]`}>
             <p className={WRITE_LABEL}>This week in notes</p>
             <SpeakHere editor={weekEditor} label="This week in notes" />
             <HaligtreeEditor

@@ -480,6 +480,8 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
     const lane = document.querySelector<HTMLElement>('[data-toast-lane]')
     const measure = (): void => {
       const box = dom.getBoundingClientRect()
+      const side = parseFloat(getComputedStyle(dom).paddingLeft) || 0
+      const [left, width] = [box.left + side, box.width - 2 * side]
       // Lifted by what sits under the page (a hint), never by the window's own frame round it: with nothing under the
       // page it sits on the window's foot, exactly where the quiet room's foot sits.
       const bottom = page?.getBoundingClientRect().bottom ?? window.innerHeight
@@ -487,7 +489,7 @@ export function WriterLine({ editor, day, spent, today }: { editor: Editor | nul
       const foot = Math.max(0, window.innerHeight - bottom)
       // Notices keep clear of the line, in plain pixels: the toast lane reads this as a number.
       lane?.style.setProperty('--mf-writer-toast', `${foot + 60}px`)
-      setColumn((was) => (was && Math.abs(was.left - box.left) < 1 && Math.abs(was.width - box.width) < 1 && Math.abs(was.foot - foot) < 1 ? was : { left: box.left, width: box.width, foot }))
+      setColumn((was) => (was && Math.abs(was.left - left) < 1 && Math.abs(was.width - width) < 1 && Math.abs(was.foot - foot) < 1 ? was : { left, width, foot }))
     }
     measure()
     const watch = new ResizeObserver(measure)

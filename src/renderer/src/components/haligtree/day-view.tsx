@@ -166,7 +166,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
           // The words on a sheet of their own, a shade lighter than the page, its edges the banner's: plainly the place to
           // start (the owner, 6 Dec). A click anywhere on it puts the caret in.
           <div data-day-write data-caret-room {...room.room} onClick={(event) => void (event.target === event.currentTarget && writer && !writer.isDestroyed && writer.commands.focus('end'))}
-            data-write-box className={`list-out mt-3 min-h-24 ${WRITE_BOX} [--mf-padding:0.25rem_0]`}>
+            data-write-box className={`list-out mt-3 min-h-24 ${WRITE_BOX} [--mf-padding:0.25rem_1.25rem]`}>
           {room.on && <RoomFirst way={room.way} />}
           {day === today && <p data-day-caption className={WRITE_LABEL}>{caption}</p>}
           {/* The caption above, and the question for the hour that types into the empty page (DayBreath). */}

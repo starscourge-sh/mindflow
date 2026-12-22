@@ -1559,9 +1559,13 @@ html:is([data-width='page'], [data-width='wide']) .note-pane .haligtree-editor-w
 /* A day's writing in the Journal reads as a note does: lines of about seventy characters, from the same left edge
    as the day's name and tasks, not across the whole sheet (note 1c7d6afe, "too long": a hundred and twenty a line). */
 html:is([data-width='page'], [data-width='wide']) [data-write-box] .haligtree-editor-wrapper:not(.is-line, .is-plain) .tiptap.ProseMirror.haligtree-editor {
-  max-width: var(--mf-col-note);
+  max-width: calc(var(--mf-col-note) + 2.5rem);
   margin-inline: 0;
 }
+/* The Day's and the Week's words run to their sheet's edges and hold its side room (WRITE_BOX, 1.25rem) themselves. An
+   editor cuts off what passes its sides, so with that room outside it whatever hangs left of a line was cut at the
+   words' own edge: a margin note's mark was never seen, and its card had lost its first letters (22 Dec). */
+:is([data-day-write], [data-week-write]) > .haligtree-editor-wrapper { width: calc(100% + 2.5rem); margin-inline: -1.25rem; }
 /* An open note's writing column is measured on its own: beside a list and
    its details it can be far narrower than the page, and gutters set for the
    page's width left a title a word a line. Narrow, the left keeps room for the
@@ -4018,7 +4022,8 @@ html:not([data-light]) {
 [data-cal-allday-lane] [data-cal-allday-more]:not(:hover) { background-color: var(--background); }
 :root { --cal-allday-ring: color-mix(in oklab, var(--ring) 25%, transparent); }
 /* Today's empty page: the question it is typing (DayBreath, day-view.tsx). */
-[data-day-write] .tiptap.ProseMirror .is-empty[data-placeholder]:not([data-placeholder=""]):has(> .ProseMirror-trailingBreak:only-child)::before {
+/* The page's own line only: a margin note's small editor on it has its own hint, and asked the day's question instead. */
+[data-day-write] .tiptap.ProseMirror:not(.is-line, .is-plain) > .is-empty[data-placeholder]:not([data-placeholder=""]):has(> .ProseMirror-trailingBreak:only-child)::before {
   content: var(--mf-day-ph, attr(data-placeholder));
 }
 
