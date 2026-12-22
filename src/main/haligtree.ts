@@ -1946,7 +1946,7 @@ export function registerHaligtree(): void {
   const mcpBook = {
     // The search ⌘K has (book-find.ts), without anything private. Read out of the notes as they are stored, "text" or
     // "paragraph" gave twenty notes with no such word in them: every note's own JSON says both.
-    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], true]))
+    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], { forOthers: true }]))
       .filter((one) => one.match !== 'near').slice(0, 20).map(({ id, label }) => ({ id, title: label.trim() || 'Note' })),
     read: (id: string) => {
       const cap = db.prepare(`select ${LABEL} as title, body, private from captures where id = ?`).get(id) as { title: string; body: string | null; private: number } | undefined
