@@ -177,7 +177,7 @@ const Row = memo(function Row({ one, at, picked, run, playing, facts, showKind, 
   return (
     <RowMenu items={menu}>
       <div role="row" data-table-row data-files-row data-media={one.kind} data-src={one.src} data-id={one.src} data-cursor={at || undefined} data-picked={picked || undefined} data-run={run} data-playing={playing || undefined}
-        onClick={onClick} className={`${TABLE_ROW} border-b border-border/60 [contain:layout_style] ${picked ? PICKED : at ? TABLE_CURSOR : ''}`}>
+        onClick={onClick} className={`${TABLE_ROW} [contain:layout_style] ${picked ? PICKED : at ? TABLE_CURSOR : ''}`}>
         {one.kind === 'audio' ? (
           // A recording's face is its play mark: it plays where it sits, as on the Audio list.
           <span data-files-face className={`${COL.face} flex items-center justify-center rounded-[4px] bg-[color-mix(in_oklab,var(--foreground)_80%,var(--card))] text-[color-mix(in_oklab,var(--card)_85%,transparent)]`}>

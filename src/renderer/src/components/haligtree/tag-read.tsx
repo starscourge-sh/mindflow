@@ -662,7 +662,7 @@ export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs 
   const aside = differs.kind || others.length > 0 || !!status
   return (
     <RowMenu items={menu}>
-    <article data-entry data-private={item.private ? '' : undefined} data-picked={picked || undefined} className={`group/entry -mx-2 flex min-w-0 flex-col gap-1.5 border-b border-border/50 px-2 py-3.5 last:border-b-0 @[44rem]/page:flex-row @[44rem]/page:gap-6 ${picked ? PICKED : ''}`}>
+    <article data-entry data-private={item.private ? '' : undefined} data-picked={picked || undefined} className={`group/entry mf-line-row -mx-2 flex min-w-0 flex-col gap-1.5 px-2 py-3.5 last:after:hidden @[44rem]/page:flex-row @[44rem]/page:gap-6 ${picked ? PICKED : ''}`}>
       <div
         data-pick={`${item.type}:${item.id}`}
         role="link"

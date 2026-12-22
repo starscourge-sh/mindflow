@@ -3843,6 +3843,22 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+/* A row of a hairline table (table-look.tsx) or stream (tag-read.tsx): lit, its corners are a list row's (the owner, 22
+   Dec: picked goals stood square). The hairline under it is drawn apart from its box, since a border follows a round
+   corner and curled up at both ends; it goes where it touches a lit row, on either side, as a Mac table's does. */
+.mf-line-row { position: relative; border-radius: var(--radius-sm); }
+.mf-line-row::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--border) 60%, transparent);
+  transition: opacity 100ms;
+}
+.mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open])::after,
+.mf-line-row:has(+ .mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open]))::after,
+[data-index]:has(+ [data-index] .mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open])) .mf-line-row::after { opacity: 0; }
 /* A row set aside (a question answered or let go, a closed goal, a paused card, a held task, a capture dealt with)
    stays plainly set aside and readable: every word in it, its name too, wears Faded Ink (4.5:1 or more on every ground,
    and stepped up where a hover or a pick steps quiet words up), and its pictures, icons and marks drop to half. Its own

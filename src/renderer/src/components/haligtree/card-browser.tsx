@@ -728,7 +728,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     const fixing = fixes(card)
     return (
       <div {...common} data-picked={on || undefined} data-set-aside={card.paused ? '' : undefined} data-table-row
-        className={`${TABLE_ROW} border-b border-border/60 ${fixing ? 'flex-wrap' : ''} ${on ? PICKED_ROW : ''}`}>
+        className={`${TABLE_ROW} ${fixing ? 'flex-wrap' : ''} ${on ? PICKED_ROW : ''}`}>
         <span data-table-lead data-card-stage className={`${TABLE_LEAD} flex items-center gap-1.5 overflow-visible!`}><InkDot ink={tintOf(card)} size={1.5} /><span className="truncate">{STAGES.find((one) => one.id === stageOf(card))!.word}</span></span>
         {question(card, `${TABLE_NAME} ${COLUMNS.name}`)}
         {mark(card)}

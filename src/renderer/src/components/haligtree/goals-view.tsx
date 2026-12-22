@@ -674,7 +674,7 @@ function GoalRow({ item, days, today, open, cursor, picked, run, onRow, onLog, m
     <RowMenu items={menu}>
       <div role="listitem" tabIndex={0} data-goal-row={item.id} data-id={item.id} data-open={open ? '' : undefined} data-picked={picked || undefined} data-run={run} data-cursor={cursor || undefined}
         onClick={(event) => onRow(event, item.id)}
-        className={`group/goalrow ${TABLE_ROW} min-h-11 border-b border-border/60 ${picked ? PICKED : open ? '' : cursor ? TABLE_CURSOR : ''}`}
+        className={`group/goalrow ${TABLE_ROW} min-h-11 ${picked ? PICKED : open ? '' : cursor ? TABLE_CURSOR : ''}`}
         style={open && !picked ? { background: `color-mix(in oklab, ${ACCENT} 9%, transparent)` } : undefined}>
         <span className={`${GOAL_COLUMNS.name} flex items-center gap-3`}>
           <Popover open={colours} onOpenChange={setColours}>
