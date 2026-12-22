@@ -127,6 +127,19 @@ const whiteUnderWords = async () => {
   }, shot.toString('base64'))
 }
 
+/** How light a control's own ground is as drawn, 0 to 255: a spot just inside its left edge, clear of its picture and word. */
+const shadeOf = async (selector) => {
+  const at = await h.evaluate((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? { x: r.left + 5, y: r.top + r.height / 2, width: 2, height: 2 } : null }, selector)
+  if (!at) return -1
+  const shot = await h.screenshot({ clip: at })
+  return h.evaluate(async (b64) => {
+    const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode()
+    const ctx = document.createElement('canvas').getContext('2d'); ctx.drawImage(img, 0, 0)
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    return Math.round((r + g + b) / 3)
+  }, shot.toString('base64'))
+}
+
 /** The share of the words' box in the page's own colour, read from a bare spot of the same page (dimmed or not). */
 const pageUnderWords = async () => {
   const box = await h.evaluate(() => {
@@ -666,6 +679,22 @@ try {
     }); await wait(300)
     await h.keyboard.press('l'); await h.waitForSelector('.look-up', { timeout: 5000 }).catch(() => {}); await wait(300)
   }
+  // The words near the foot of what is seen: the card stands over them, whole; it opened half out of the window (22 Dec).
+  const wasAt = await h.evaluate(() => {
+    const span = [...document.querySelectorAll('.pdf-reader .pdf-page[data-page="3"] .textLayer span')].find((one) => /quiet sentence/.test(one.textContent))
+    const box = span.closest('.pdf-reader-scroll'), was = box.scrollTop
+    box.scrollTop += span.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 60
+    return was
+  }); await wait(400)
+  await pickAndLook()
+  const atFoot = await h.evaluate(() => {
+    const at = (one) => { const r = one.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)] }
+    return { card: at(document.querySelector('.look-up')), words: at(getSelection().getRangeAt(0)), pane: at(document.querySelector('.pdf-reader-scroll')) }
+  })
+  await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-look-up-foot.png` })
+  check('looked up near the foot, the card stands whole over the words, never on them', atFoot.words[1] > atFoot.pane[1] - 120 && atFoot.card[0] >= atFoot.pane[0] && atFoot.card[1] <= atFoot.words[0], JSON.stringify(atFoot))
+  await h.keyboard.press('Escape'); await wait(200)
+  await h.evaluate((was) => { document.querySelector('.pdf-reader-scroll').scrollTop = was }, wasAt); await wait(400)
   await pickAndLook()
   await h.keyboard.press('Escape'); await wait(300)
   check('with words picked, Esc puts the card away', await h.evaluate(() => !document.querySelector('.look-up')), '')
@@ -1000,7 +1029,14 @@ try {
   await c.go('home'); await wait(1500)
   // Its covers row (picture-row.tsx): the book's cover, its title and page under it. One book fits whole, so it is the
   // still row (as Home's other shelves), not the flowing Flex Carousel, which only comes when more covers than fit.
-  await h.evaluate(() => document.querySelector('[data-continue-reading] [data-picture-row]')?.scrollIntoView({ block: 'center' })); await wait(2500)
+  await h.evaluate(() => document.querySelector('[data-continue-reading] [data-picture-row]')?.scrollIntoView({ block: 'center' }))
+  // Read once the row says what it shows: after a set 2.5 s, a busy Mac had drawn no words and no cover yet (22 Dec).
+  await h.waitForFunction(() => {
+    const row = document.querySelector('[data-continue-reading] [data-picture-row]')
+    const flowing = row?.querySelector('[data-flex-carousel]')
+    return flowing ? Number(flowing.dataset.fetched ?? 0) > 0 && row.querySelector('[data-flex-carousel-caption] span:not(.mf-caption-out)')?.textContent : row?.querySelector('[data-still-picture] img')?.naturalWidth
+  }, null, { timeout: 15000 }).catch(() => {})
+  await wait(600)
   const going = await h.evaluate(() => {
     const row = document.querySelector('[data-continue-reading] [data-picture-row]')
     if (!row) return null
@@ -1031,6 +1067,12 @@ try {
   await pickOn(2, 'worth keeping'); await wait(500)
   await h.keyboard.press('c'); await wait(400)
   check('C opens the question field where the words were, focused', await h.evaluate(() => document.activeElement?.getAttribute('aria-label') === "The card's question"), '')
+  // Beside another pane it was measured squeezed, then grew past this pane's right edge, its two halves on two lines (22 Dec).
+  const inPane = await h.evaluate(() => {
+    const [bar, pane, field] = ['.pdf-why', '.pdf-reader-scroll', '.pdf-why-field'].map((one) => document.querySelector(one).getBoundingClientRect())
+    return { left: Math.round(bar.left - pane.left), right: Math.round(pane.right - bar.right), tall: Math.round(bar.height), field: Math.round(field.height) }
+  })
+  check('it stands whole inside its pane, on one line', inPane.left >= 8 && inPane.right >= 8 && inPane.tall < inPane.field * 2, JSON.stringify(inPane))
   check('the question field hides none of the page\'s words (it goes under the line when the line above has words)', (await hiddenWords()).length === 0, JSON.stringify(await hiddenWords()))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-card.png` })
   await h.keyboard.type('What is the sentence on page 2 worth?'); await h.keyboard.press('Enter'); await wait(900)
@@ -1124,7 +1166,13 @@ try {
     if (theme === 'dark') {
       // One page look in both places: "Paper pages" turned on in the reader turns the PDF in the note to paper too, and back.
       await h.mouse.move(0, 0); await wait(200)
-      await tool('View'); await wait(300); await h.locator('[data-page-layout-menu] [data-look-choice="paper"]').click(); await h.keyboard.press('Escape'); await wait(500)
+      await tool('View'); await wait(300)
+      // Over a white page the menu's frost comes up lighter: the layout picked still stands a step above the others. It
+      // was darker than the menu itself, 45 against 48, and could not be told (22 Dec).
+      const picked = await shadeOf('[data-page-layout-menu] [data-layout-choice][aria-checked="true"]')
+      const plain = await shadeOf('[data-page-layout-menu] [data-layout-choice][aria-checked="false"]')
+      check('in the dark, over a white page, the layout picked is lighter than the others', picked - plain >= 8, `${picked} against ${plain}`)
+      await h.locator('[data-page-layout-menu] [data-look-choice="paper"]').click(); await h.keyboard.press('Escape'); await wait(500)
       const looks = await h.evaluate(() => ({ reader: getComputedStyle(document.querySelector('.pdf-reader .pdf-page')).backgroundColor, note: getComputedStyle(document.querySelector('.tiptap-attachment.is-pdf .pdf-page')).backgroundColor }))
       await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-paper-both-dark.png` })
       await tool('View'); await wait(300); await h.locator('[data-page-layout-menu] [data-look-choice="white"]').click(); await h.keyboard.press('Escape'); await wait(400)

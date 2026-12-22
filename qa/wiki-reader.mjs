@@ -187,7 +187,7 @@ try {
   // Nothing in the reader's bar moves as a page comes: each tool stands where it stood while the page was read.
   await h.evaluate((href) => window.dispatchEvent(new CustomEvent('haligtree:web', { detail: { href } })), CARTHAGE)
   await until(() => h.evaluate(() => !!document.querySelector('.web-reader-reading')))
-  const tools = () => h.evaluate(() => [...document.querySelectorAll('.web-reader .pdf-reader-tools button')].map((one) => `${one.getAttribute('aria-label')}@${Math.round(one.getBoundingClientRect().left)}`))
+  const tools = () => h.evaluate(() => [...document.querySelectorAll('.web-reader .pdf-reader-bar button')].map((one) => `${one.getAttribute('aria-label')}@${Math.round(one.getBoundingClientRect().left)}`))
   const whileReading = await tools()
   await until(async () => (await heading()) === 'Carthage', 15000)
   await wait(400)

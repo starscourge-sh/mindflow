@@ -114,7 +114,7 @@ try {
       missing: [...(body?.querySelectorAll('[data-missed]') ?? [])].map((one) => [one.textContent, one.tagName]).find(([words]) => /old gate/.test(words)),
       scripts: body?.querySelectorAll('script, nav, footer').length ?? -1,
       family: s?.fontFamily,
-      tools: [...document.querySelectorAll('.web-reader .pdf-reader-tools button')].map((one) => one.getAttribute('aria-label'))
+      tools: [...document.querySelectorAll('.web-reader .pdf-reader-bar button')].map((one) => one.getAttribute('aria-label'))
     }
   })
   check('the article opens in its own pane under its title', shown.bar === 'The Garden Essay' && shown.heading === 'The Garden Essay', JSON.stringify(shown).slice(0, 300))
@@ -307,6 +307,38 @@ try {
   check('two articles open side by side', side.length === 2 && side.includes('The Garden Essay') && side.includes('A Second Essay'), JSON.stringify(side))
   check('each keeps its own highlights: the first still drawn, none on the second', both.length === 2 && both[side.indexOf('The Garden Essay')] === 1 && both[side.indexOf('A Second Essay')] === 0, JSON.stringify(both))
   await h.screenshot({ path: `${shots}/web-side-by-side.png` })
+  // In half a window every tool on the bar stands whole inside its pane: what is done to the page as a whole waits behind
+  // “More”. With no “More” here, “Larger” was cut off at the pane's edge (22 Dec, this walk's own frames).
+  const bars = await h.evaluate(() => [...document.querySelectorAll('.web-reader')].map((one) => {
+    const edge = one.getBoundingClientRect().right
+    const tools = [...one.querySelectorAll('.pdf-reader-bar button')].filter((tool) => tool.offsetWidth)
+    return { shown: tools.map((tool) => tool.getAttribute('aria-label')), cut: tools.filter((tool) => tool.getBoundingClientRect().right > edge - 4).map((tool) => tool.getAttribute('aria-label')) }
+  }))
+  check('in half a window every tool stands whole inside its pane, the rest behind “More”', bars.length === 2 && bars.every((one) => !one.cut.length && one.shown.includes('Larger') && one.shown.includes('More')), JSON.stringify(bars))
+  await h.locator('.web-reader [data-fit-more]').first().click()
+  await h.waitForSelector('[data-fit-menu] [data-tool]', { timeout: 3000 }).catch(() => {})
+  const waiting = await h.evaluate(() => [...document.querySelectorAll('[data-fit-menu] [data-tool]')].map((one) => one.getAttribute('data-tool')))
+  check('“More” holds fetching the page again, your browser, its link and reading it aloud', waiting.join() === 'Fetch the page again,Open the page in your browser,Copy link,Read to me', waiting.join())
+  await h.keyboard.press('Escape'); await wait(300)
+  // Looking up a word at a line's end: the card ran out past its pane's edge (22 Dec).
+  await h.locator('.web-reader').last().locator('.web-reader-body p').first().click(); await wait(200)
+  await h.evaluate(() => {
+    const text = [...document.querySelectorAll('.web-reader')].at(-1).querySelector('.web-reader-body p').firstChild
+    const words = [...text.data.matchAll(/\p{L}{4,}/gu)].map((one) => {
+      const range = document.createRange(); range.setStart(text, one.index); range.setEnd(text, one.index + one[0].length)
+      return range
+    }).filter((range) => range.getClientRects().length === 1)
+    const last = words.reduce((was, one) => (one.getBoundingClientRect().right > was.getBoundingClientRect().right ? one : was))
+    getSelection().removeAllRanges(); getSelection().addRange(last)
+  }); await wait(400)
+  await h.keyboard.press('l'); await h.waitForSelector('.look-up', { timeout: 5000 }).catch(() => {}); await wait(400)
+  const inPane = await h.evaluate(() => {
+    const at = (one) => { const r = one?.getBoundingClientRect(); return r && [r.left, r.right, r.top, r.bottom].map(Math.round) }
+    return { card: at(document.querySelector('.look-up')), pane: at([...document.querySelectorAll('.web-reader .pdf-reader-scroll')].at(-1)), word: at(getSelection().getRangeAt(0)) }
+  })
+  await h.screenshot({ path: `${shots}/web-look-up-edge.png` })
+  check('looked up at a line’s end, the card stands whole inside its pane', !!inPane.card && inPane.card[0] >= inPane.pane[0] && inPane.card[1] <= inPane.pane[1] && inPane.card[3] <= inPane.pane[3], JSON.stringify(inPane))
+  await h.keyboard.press('Escape'); await wait(300)
 
   // A link kept to Writing waits under “To read” until it is opened (the owner, 19 Dec: a link is a note holding the
   // link). An everyday reader types the address in quick capture, keeps it to Writing from the Inbox's right-click menu,

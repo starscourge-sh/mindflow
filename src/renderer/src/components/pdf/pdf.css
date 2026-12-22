@@ -392,18 +392,8 @@
   margin-inline-start: 0.25rem;
 }
 
-.pdf-reader-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-}
-
-.pdf-reader-tools button {
-  cursor: pointer;
-}
-
 /* One that cannot be pressed yet (no highlights, no sections) does not offer the hand. */
-.pdf-reader-tools button:disabled {
+.pdf-reader-bar button:disabled {
   cursor: default;
 }
 
@@ -504,6 +494,9 @@
 .pdf-keep-bar {
   position: absolute;
   z-index: 5;
+  /* As wide as what it holds, wherever it stands: left to its place, it was measured squeezed where it first stood, then
+     moved left, grew, and ran on past the pane's right edge (22 Dec). */
+  width: max-content;
   /* Never wider than the pane it floats in: in a narrow one its buttons go onto a second row. */
   max-width: calc(100% - 1rem);
 }
@@ -708,9 +701,8 @@
   :root:not([data-reader-width='book']) & {
     --web-measure: var(--mf-col-note, 52em);
   }
-  /* The page's own marks (the site over the title, its rule, the drop cap): the theme's accent, a quarter of the way to
-     its ink so the small line reads at 4.5:1 or more on every theme's page (the Dark theme's own accent read 2.6:1). */
-  --web-accent: color-mix(in oklab, var(--mf-accent-ink, var(--tt-brand-color-400)) 75%, var(--foreground));
+  /* The page's own marks (the site over the title, its rule, the drop cap): the accent as words. */
+  --web-accent: var(--mf-accent-words);
   /* Never below nothing: a pane narrower than the measure (a split, with "As wide as notes" at 72rem) made it negative,
      and the padding fell to 0, the words against the pane's edges (20 Nov). */
   --web-margin: max(0px, min(20em, (100cqi - var(--web-measure)) * 0.3));
@@ -970,7 +962,7 @@
   padding: 0 0.2em;
   border-radius: 999px;
   corner-shape: round;
-  background-color: var(--mf-accent-ink, var(--tt-brand-color-500));
+  background-color: var(--mf-accent-words);
   color: var(--background);
   font-size: 0.625rem;
   font-weight: 600;
@@ -1085,7 +1077,7 @@
 }
 
 .web-reader-failed a {
-  color: var(--tt-brand-color-500);
+  color: var(--mf-accent-words);
   cursor: pointer;
   word-break: break-all;
 }
@@ -1097,7 +1089,7 @@
 
 .pdf-gather {
   margin-top: 0.25rem;
-  color: var(--tt-brand-color-500, #c08a2e);
+  color: var(--mf-accent-words);
   font-weight: 500;
 }
 
@@ -1852,7 +1844,7 @@
 
 .look-up-known:hover,
 .look-up-known:focus-visible {
-  color: var(--tt-brand-color-500, #c08a2e);
+  color: var(--mf-accent-words);
   text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
   text-underline-offset: 0.18em;
 }

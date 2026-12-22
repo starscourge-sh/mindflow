@@ -10,14 +10,14 @@ import { Headphones, Presentation, Sparkles } from "lucide-react"
 import { ReadPlayer, pdfSource, readFromHere } from "./read-player"
 import { stopReadOn, useReadOn } from "@/lib/read-on"
 import { Laser } from "./laser"
-import { BookOpen, Check, ChevronDown, ChevronUp, Copy, Gem, Minus, PanelLeft, PanelRight, Plus, Scissors, Search, SquareStack, X, ZoomIn } from "lucide-react"
+import { BookOpen, ChevronDown, ChevronUp, Copy, Gem, Minus, PanelLeft, PanelRight, Plus, Scissors, Search, SquareStack, X } from "lucide-react"
 import { Button } from "@/components/tiptap-ui-primitive/button"
 import { Toolbar, ToolbarGroup } from "@/components/tiptap-ui-primitive/toolbar"
 import { saveAttachment } from "@/extensions/image-drop"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { MenuIsland } from "@/components/haligtree/menu-island"
 import { Swatch } from "@/components/haligtree/dot"
-import { LayoutIsland, PageColourIsland } from "./view-tiles"
+import { LayoutIsland, MenuCheck, PageColourIsland, ZoomRow } from "./view-tiles"
 import { hueName, type Hue } from "@/lib/books"
 import { ChapterCards } from "./chapter-cards"
 import { useStudyAi } from "@/lib/study-ai"
@@ -602,7 +602,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     said("Copied with its citation")
   }
   // Words looked up: the card under them, until Esc or a click away.
-  const [looking, setLooking] = useState<{ words: string; x: number; y: number; inside?: { left: number; right: number }; from: LookedUpIn } | null>(null)
+  const [looking, setLooking] = useState<{ words: string; x: number; y: number; top: number; inside?: { left: number; right: number }; from: LookedUpIn } | null>(null)
   /** The sentence round picked words, from the page's own text. */
   const sentenceOf = (at: { page: number; start: number; end: number }): string => {
     const layer = document.querySelector(`.pdf-page[data-page="${at.page}"] .textLayer`)
@@ -807,7 +807,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       const sheet = scroller.current?.querySelector(`.pdf-page[data-page="${picked.page}"]`)?.getBoundingClientRect()
       const frame = scroller.current?.getBoundingClientRect()
       const inside = sheet && frame ? { left: sheet.left - frame.left, right: sheet.right - frame.left } : undefined
-      setLooking({ words: picked.quote, x: picked.x, y: picked.y + 24, inside, from: { where: `${title}, p. ${label(picked.page)}`, source: title, page: picked.page, link: pdfLink(src, name, picked.page, ""), sentence: sentenceOf(picked) } })
+      setLooking({ words: picked.quote, x: picked.x, y: picked.bottom, top: picked.y, inside, from: { where: `${title}, p. ${label(picked.page)}`, source: title, page: picked.page, link: pdfLink(src, name, picked.page, ""), sentence: sentenceOf(picked) } })
       chime("open")
     },
     card: (gem) => {
@@ -1324,14 +1324,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
       <DropdownMenuItem data-tool="Laser pointer" onSelect={toggleLaser}><Presentation />Laser pointer{laser && <MenuCheck />}<DropdownMenuShortcut>L</DropdownMenuShortcut></DropdownMenuItem>
       {readRow}
       <DropdownMenuItem data-tool="Find" onSelect={() => (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))}><Search />Find<DropdownMenuShortcut>⌘F</DropdownMenuShortcut></DropdownMenuItem>
-      {/* Not a line that closes the menu: each press steps the size, the menu staying open to step again. */}
-      <div data-more-row role="group" aria-label="Zoom" className="flex min-h-7 items-center gap-2 px-2 py-1 text-control">
-        <ZoomIn aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="flex-1">Zoom</span>
-        <button type="button" aria-label="Smaller" title="Smaller  ⌘−" className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => step(-1)}><Minus className="size-3.5" /></button>
-        <button type="button" aria-label="Fit width" title="Fit width  ⌘0" className="min-w-11 cursor-pointer rounded-sm px-1 text-center tabular-nums hover:bg-accent" data-zoom-readout onClick={() => zoomTo(1)}><Roll text={zoomWords} /></button>
-        <button type="button" aria-label="Larger" title="Larger  ⌘+" className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => step(1)}><Plus className="size-3.5" /></button>
-      </div>
+      <ZoomRow words={zoomWords} usual="Fit width" onStep={step} onUsual={() => zoomTo(1)} />
       </MenuIsland>
       <div data-page-layout-menu className="mt-1.5">{viewItems}</div>
     </>
@@ -1675,6 +1668,3 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
     </div>
   )
 }
-
-/** A menu row's mark that it is on, at the row's end. */
-const MenuCheck = (): React.JSX.Element => <Check aria-hidden className="ml-auto size-3.5" />

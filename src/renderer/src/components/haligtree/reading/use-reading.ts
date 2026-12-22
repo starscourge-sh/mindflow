@@ -28,7 +28,7 @@ export type Shelved = {
   format: 'PDF' | 'EPUB'
   /** Null: never opened and not on the Want to Read list. */
   status: Status | null
-  /** Never opened: the grid says NEW. */
+  /** Never opened, and nothing said of it (Want to Read, or Reading on its page in Sources): the grid says NEW. */
   fresh: boolean
   /** The ids of the collections it is in. */
   collections: string[]
@@ -49,7 +49,7 @@ export function useReading(): ReadingShelf {
         title: titleOf(entry as unknown as Book),
         format: entry.format === 'epub' ? 'EPUB' : 'PDF',
         status: entry.status,
-        fresh: !entry.readAt,
+        fresh: !entry.readAt && !entry.status,
         collections: entry.collections
       }))
     return { books, loaded: shelf.loaded, offers: shelf.offers, collections: shelf.collections.map((each) => ({ id: each.id, name: each.name, count: each.count })) }

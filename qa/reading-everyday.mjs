@@ -203,7 +203,10 @@ try {
   })
   check('the book’s panel runs to the window’s foot, and scrolled to its end its last line stands above “New”', !!panelFoot && panelFoot.gap <= 2 && (panelFoot.newTop === null || panelFoot.last <= panelFoot.newTop + 1), JSON.stringify(panelFoot))
   const read = h.locator('[data-reading-read]')
-  check('the details offer to continue, or to start a book with no place yet', /Continue at p\.|Start reading/.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
+  check('the details offer to continue, or to start a book with no place yet', /Continue at p\.|Start reading|Keep reading/.test((await read.textContent()) ?? ''), (await read.textContent()) ?? '')
+  // One story of a book: its cover said “New” while its page said “Reading”, its Source marked so (22 Dec).
+  const story = await h.evaluate((src) => ({ page: document.querySelector('[data-reading-panel]')?.innerText.split('\n')[0].trim() ?? '', fresh: !!document.querySelector(`[data-reading-book="${src}"] [data-reading-new]`) }), moby)
+  check('a cover says “New” only when the book’s page does too', story.fresh === (story.page === 'New'), JSON.stringify(story))
   await wait(400)
   await shot('details')
   // In a window about 820 tall the panel's “Start reading” (or “Finished” a row down) stood at the window's foot, under
@@ -232,7 +235,19 @@ try {
   const chaptersSaid = () => h.evaluate(() => /Chapters\s*([\d,]+)/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[1] ?? '')
   const chaptersBefore = (await waitFor(() => chaptersSaid().then(Boolean), 8000)) ? await chaptersSaid() : ''
 
-  // 4. Opens it: the app's own reader comes up on that book.
+  // 4. Opens it for a moment and comes straight back, before its pages are counted (8 seconds for these 135 chapters):
+  // it is a book being read all the same. It stayed “New”, “Last read: Not yet” (22 Dec).
+  const sayToday = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
+  await read.click()
+  const looked = await waitFor(() => h.evaluate(() => !!document.querySelector('.epub-reader[data-ready]')), 15000)
+  const uncounted = await h.evaluate(() => !/p\. \d+ of/.test(document.querySelector('.pdf-reader-bar')?.textContent ?? ''))
+  await h.keyboard.press('Meta+[')
+  const glanced = () => h.evaluate(() => { const said = document.querySelector('[data-reading-panel]')?.textContent ?? ''; return { button: document.querySelector('[data-reading-read]')?.textContent.trim() ?? '', last: /Last read(\d+ \w+ \d+|Not yet)/.exec(said)?.[1] ?? '' } })
+  await waitFor(() => glanced().then((one) => one.last === sayToday), 5000)
+  const glance = await glanced()
+  check('opened and left again before its pages are counted, it is a book being read: “Continue at p. 1”, last read today', looked && uncounted && glance.button === 'Continue at p. 1' && glance.last === sayToday, JSON.stringify({ looked, uncounted, ...glance }))
+
+  // Opens it to read: the app's own reader comes up on that book.
   const wanted = Number(/p\. (\d+)/.exec((await read.textContent()) ?? '')?.[1] ?? 0)
   await read.click()
   check('the button opens the reader', await waitFor(() => h.evaluate(() => !!document.querySelector('.pdf-reader-bar')), 15000))
@@ -241,7 +256,7 @@ try {
   const landed = await waitFor(() => h.evaluate((want) => {
     const [, on, of] = /p\. (\d+) of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '') ?? []
     return !!on && Number(on) === Math.min(want, Number(of))
-  }, wanted), 8000)
+  }, wanted), 25000) // Its 135 chapters are counted first: 8 seconds on a calm Mac.
   const readerOf = await h.evaluate(() => /p\. \d+ of (\d+)/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[1] ?? '')
   check('"Continue at p." opens at that page, or the last the file has; "Start reading" at the first', wanted ? landed : await h.evaluate(() => /p\. 1 of/.test(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')), await h.evaluate(() => /p\. \d+ of \d+/.exec(document.querySelector('.pdf-reader-bar .pdf-reader-of')?.textContent ?? '')?.[0] ?? 'no page'))
   await wait(800)
@@ -260,8 +275,7 @@ try {
     chaptersBefore ? chaptersAfter === chaptersBefore && !pagesBefore && !pagesAfter : !!readerOf && pagesAfter === readerOf && (pagesBefore === 'Not counted yet' || pagesBefore === readerOf),
     `pages before ${pagesBefore}, reader ${readerOf}, after ${pagesAfter}; chapters before ${chaptersBefore}, after ${chaptersAfter}`)
   // Just read: its details say today, not the day before it was opened.
-  const today = await h.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))
-  check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), today), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
+  check('"Last read" says today after reading it', await waitFor(() => h.evaluate((day) => (document.querySelector('[data-reading-panel]')?.textContent ?? '').includes(`Last read${day}`), sayToday), 4000), await h.evaluate(() => /Last read[^A-Z]*/.exec(document.querySelector('[data-reading-panel]')?.textContent ?? '')?.[0] ?? 'no panel'))
   // The panel's "…" opens the book's own menu, the one its cover's right-click gives, hanging under the button with its
   // right edge on the button's (the panel is at the window's right, so the menu opens toward the covers).
   await h.locator('[data-reading-panel] [data-reading-more]').click()
@@ -472,6 +486,9 @@ try {
   await shot('drop-frame')
   await carry('[data-reading-grid]', [{ name: 'notebook-page.png', b64: PNG }], true)
   check('let go, the notice names the picture and says Books takes PDFs and EPUBs; nothing comes in, and the frame is gone', await waitFor(() => notice().then((said) => /notebook-page\.png: not a book\. Books takes PDFs and EPUBs/.test(said))) && (await allCount()) === shelfBefore && (await count('[data-finder-mark]')) === 0, JSON.stringify({ said: await notice(), before: shelfBefore, after: await allCount() }))
+  // It stands over the shelf, never across the book's own page open beside it: it lay on “Want to Read” (22 Dec).
+  const stands = await h.evaluate(() => { const [one, page] = ['[data-toast]', 'aside[data-reading-panel]'].map((each) => document.querySelector(each)?.getBoundingClientRect()); return { notice: one && Math.round(one.right), page: page && Math.round(page.left) } })
+  check('the notice stands over the shelf, clear of the book’s page open beside it', !!stands.notice && !!stands.page && stands.notice <= stands.page, JSON.stringify(stands))
   // An EPUB on the shelf that is not in the collection: its bytes, read from the book's own store.
   await h.locator('[data-reading-filters] [data-reading-filter="all"]').click()
   await waitFor(() => count('[data-reading-book]').then((n) => n > 1))

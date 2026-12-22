@@ -41,7 +41,7 @@ export type LookedUpIn = { where: string; link: string; sentence?: string; /** F
  * names under a hairline. One "Keep" keeps both together as a Lookup, said
  * where it was looked up; then "Why keep this?" asks one line, in place.
  */
-export function LookUpCard({ words, at, inside, from, range, put, onClose }: { words: string; at: { x: number; y: number }; /** The page the words are on, its two edges in the same terms as `at`: the card stays over it. */ inside?: { left: number; right: number }; from: LookedUpIn; /** Where the words sit on the page; else the words picked as the card opens. */ range?: Spot; /** In a note: the meaning put under the line, set apart as the app's words; gives back its undo. */ put?: (text: string) => () => void; onClose: () => void }): React.JSX.Element {
+export function LookUpCard({ words, at, inside, from, range, put, onClose }: { words: string; at: { x: number; /** The foot of the words, and their top. */ y: number; top?: number }; /** The page the words are on, its two edges in the same terms as `at`: the card stays over it. */ inside?: { left: number; right: number }; from: LookedUpIn; /** Where the words sit on the page; else the words picked as the card opens. */ range?: Spot; /** In a note: the meaning put under the line, set apart as the app's words; gives back its undo. */ put?: (text: string) => () => void; onClose: () => void }): React.JSX.Element {
   const one = /^\p{L}[\p{L}'-]{1,40}$/u.test(words)
   // A phrase WordNet holds ("dry run", "rule of thumb", "ad hoc"): its meaning from there, as a word's is from the dictionary.
   const phrase = !one && PHRASE.test(words)
@@ -56,8 +56,29 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   const [term, setTerm] = useState<{ id: string; title: string } | null>(null)
   const [used, setUsed] = useState(false)
   const card = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => setWidth(card.current?.offsetWidth ?? 0), [])
+  // Under the words, over the page they are on: never past its edge onto the sidebar (13 Dec sheets: "quiet" opened over
+  // the Questions and Gems rows), a page narrower than the card having it centred. Over the words instead where there is
+  // more room there, and never taller than its room: a word near the foot of a book's page opened a card half out of
+  // the window, and one near the right edge of an article or an EPUB ran past the pane (22 Dec).
+  const [place, setPlace] = useState<React.CSSProperties>({ top: at.y + 8, opacity: 0 })
+  useLayoutEffect(() => {
+    const el = card.current
+    const holder = el?.offsetParent
+    if (!el || !holder) return
+    const low = inside ? inside.left : 8
+    const high = (inside ? inside.right : holder.clientWidth - 8) - el.offsetWidth
+    const words = at.top ?? at.y - 24
+    const under = holder.scrollTop + holder.clientHeight - at.y - 16
+    const over = words - holder.scrollTop - 16
+    const most = parseFloat(getComputedStyle(el).maxHeight)
+    const up = under < most && over > under
+    setPlace({
+      left: high < low ? (low + high) / 2 : Math.min(high, Math.max(low, at.x - el.offsetWidth / 2)),
+      top: up ? words - 8 : at.y + 8,
+      translate: up ? "0 -100%" : undefined,
+      maxHeight: Math.min(most, up ? over : under)
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useLooked(range)
   useEffect(() => {
     let live = true
@@ -183,18 +204,13 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
     onClose()
   }
 
-  // Under the words, and over the page they are on: never past its edge onto the sidebar (13 Dec sheets: "quiet" opened
-  // over the Questions and Gems rows). A page narrower than the card has it centred on the page.
-  const low = inside ? inside.left : 8
-  const high = inside ? inside.right - width : Infinity
-  const left = high < low ? (low + inside!.right - width) / 2 : Math.min(high, Math.max(low, at.x - width / 2))
   return (
     <div
       ref={card}
       className={cn("look-up", FLOAT)}
       role="dialog"
       aria-label={`Look up ${quoted(words, 80)}`}
-      style={{ left, top: at.y + 8 }}
+      style={place}
       // A press on a button keeps the note's selection where it was; anywhere else on the card selects its words to copy.
       onMouseDown={(event) => void ((event.target as Element).closest?.("button, a") && event.preventDefault())}
     >
@@ -380,7 +396,7 @@ export function LookUpHost(): React.JSX.Element | null {
   if (!ask) return null
   return (
     <div className="look-up-layer" data-look-up-host>
-      <LookUpCard key={`${ask.words}|${ask.x}|${ask.y}`} words={ask.words} at={{ x: Math.min(ask.x, innerWidth - 180), y: Math.max(8, Math.min(ask.y, innerHeight - 470)) }} from={ask.from} range={ask.range} put={ask.put} onClose={() => setAsk(null)} />
+      <LookUpCard key={`${ask.words}|${ask.x}|${ask.y}`} words={ask.words} at={ask} from={ask.from} range={ask.range} put={ask.put} onClose={() => setAsk(null)} />
     </div>
   )
 }

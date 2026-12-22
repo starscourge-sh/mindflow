@@ -116,7 +116,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
 
 .reading-new {
   flex: none;
-  color: var(--tt-brand-color-500);
+  color: var(--mf-accent-words);
   font-weight: 600;
 }
 
@@ -279,7 +279,7 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   color: var(--muted-foreground);
 }
 .reading-month[data-now] .reading-month-name {
-  color: var(--tt-brand-color-500);
+  color: var(--mf-accent-words);
 }
 /* A month still to come: only its name, faint; nothing is drawn where nothing can be yet. */
 .reading-month.is-ahead .reading-month-name {

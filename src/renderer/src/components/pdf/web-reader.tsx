@@ -52,7 +52,9 @@ import { said } from '@/lib/host'
 import { keepLink } from '@/lib/keep-link'
 import { InkDot } from '@/components/haligtree/dot'
 import { Orb } from '@/components/haligtree/orb'
-import { listEnd, stopJob } from '@/components/haligtree/ui'
+import { FitActions, listEnd, stopJob } from '@/components/haligtree/ui'
+import { DropdownMenuItem, DropdownMenuShortcut } from '@/components/ui/dropdown-menu'
+import { MenuCheck, ZoomRow } from './view-tiles'
 import { markRoom } from '@/extensions/block-room'
 import { minutesToRead } from '@/lib/note-size'
 import { useReadTime } from '@/lib/read-time'
@@ -389,7 +391,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   // Right-clicked where nothing has a menu of its own: the page's own rows.
   const [blankHit, setBlankHit] = useState(false)
   // Words looked up: the card under them, until Esc or a click away.
-  const [looking, setLooking] = useState<{ words: string; x: number; y: number; from: LookedUpIn } | null>(null)
+  const [looking, setLooking] = useState<{ words: string; x: number; y: number; top: number; from: LookedUpIn } | null>(null)
   /** The sentence round the picked words, inside their own paragraph, so a heading above is never taken in. */
   const sentenceHere = (quote: string): string => {
     const chosen = getSelection()
@@ -460,7 +462,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
       const from = Math.max(0, text.lastIndexOf('.', picked.start) + 1)
       const to = text.indexOf('.', picked.end)
       const sentence = text.slice(from, to < 0 ? undefined : to + 1).replace(/\s+/g, ' ').trim()
-      setLooking({ words: picked.quote, x: picked.x, y: picked.y + 24, from: { where: whereFrom() || href, link: articleLink(href, ''), sentence } })
+      setLooking({ words: picked.quote, x: picked.x, y: picked.bottom, top: picked.y, from: { where: whereFrom() || href, link: articleLink(href, ''), sentence } })
       chime('open')
     }
   }
@@ -862,17 +864,71 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
     const source = webSource(root.current, href)
     readFromHere(source, Math.max(0, source.blocks.findIndex((one) => one.getBoundingClientRect().bottom > 80)))
   }
+  const toggleRail = (): void => (chime('tap'), setRail(!railShown))
+  const toggleFind = (): void => void (finding ? closeFind() : (setFinding(true), requestAnimationFrame(() => findField.current?.focus())))
+  const openInBrowser = (): void => void window.open(href, '_blank', 'noopener')
+  const sizeWords = `${Math.round(size * 100)}%`
+  // The bar's tools as a menu's rows, in the bar's order, for a pane too narrow for them: what is done to the page as a
+  // whole gives way first, on its own, then all of it (as the PDF reader's "…", pdf-reader.tsx).
+  const pageRows = (
+    <MenuIsland title="Page">
+      <DropdownMenuItem data-tool="Fetch the page again" disabled={!article && !failed} onSelect={readAgain}><RotateCw />Fetch the page again<DropdownMenuShortcut>⌘R</DropdownMenuShortcut></DropdownMenuItem>
+      <DropdownMenuItem data-tool="Open the page in your browser" onSelect={openInBrowser}><ExternalLink />Open in your browser</DropdownMenuItem>
+      <DropdownMenuItem data-tool="Copy link" onSelect={() => copyLink()}><LinkIcon />Copy link<DropdownMenuShortcut>⇧⌘C</DropdownMenuShortcut></DropdownMenuItem>
+      <DropdownMenuItem data-tool="Read to me" disabled={!article} onSelect={readAloud}><Headphones />{aloud ? 'Stop reading' : 'Read to me'}{aloud && <MenuCheck />}</DropdownMenuItem>
+    </MenuIsland>
+  )
+  const moreMenu = (
+    <>
+      <MenuIsland title="Show">
+        <DropdownMenuItem data-tool="Contents" disabled={outline.length < 2} onSelect={toggleRail}><PanelLeft />Contents{railShown && <MenuCheck />}</DropdownMenuItem>
+        <DropdownMenuItem data-tool="Highlights" disabled={!marks.length} onSelect={() => setShowMarks(!showMarks)}><Highlighter />Highlights{marks.length > 0 && <DropdownMenuShortcut>{num(marks.length)}</DropdownMenuShortcut>}</DropdownMenuItem>
+        <DropdownMenuItem data-tool="Find" disabled={!article} onSelect={toggleFind}><Search />Find<DropdownMenuShortcut>⌘F</DropdownMenuShortcut></DropdownMenuItem>
+        <ZoomRow words={sizeWords} usual="Usual size" onStep={step} onUsual={() => setSize(1)} />
+      </MenuIsland>
+      {pageRows}
+    </>
+  )
   return (
     <div ref={root} className="pdf-reader web-reader">
       <style>{MARK_COLORS.map((one) => (one.id === "later" ? `${HIGHLIGHT}(${markName(names, one.id)}) { text-decoration: underline dashed var(--tt-brand-color-500, #c08a2e) 2px; text-underline-offset: 3px }` : tint(markName(names, one.id), 28, one.css))).join('') + tint(`${names}-found`, 22, '#8b5cf6') + tint(`${names}-found-now`, 45, '#8b5cf6') + tint(`${names}-flash`, 55)}</style>
       <div className="pdf-reader-bar">
-        {/* As the PDF reader's bar: the title takes the free room, so the tools never move as it changes, and the
-            section you are in stands beside it as a PDF's chapter does. */}
+        {/* The section you are in stands beside the title, as a PDF's chapter does. */}
         <span className="pdf-reader-heading" title={outline[sectionHere] ? `${title}: ${outline[sectionHere].title}` : title}>
           <Marquee className="pdf-reader-title">{title}</Marquee>
           {outline[sectionHere] && <span data-pdf-chapter className="pdf-reader-chapter">{outline[sectionHere].title}</span>}
         </span>
-        <span className="pdf-reader-tools">
+        {/* As the PDF reader's bar: the title wins the room. In a narrow pane what is done to the page as a whole waits
+            behind "More" first, then every tool, in the same order: with no "More" here, a split page cut “Larger” off
+            at its edge, and a pane narrower still lost the size with it (22 Dec). */}
+        <FitActions room={title} menu={moreMenu} spare={{ rows: pageRows, actions: (
+            <>
+              <Button
+                data-style="ghost"
+                aria-label="Fetch the page again"
+                title="Fetch the page again  ⌘R"
+                disabled={!article && !failed}
+                onClick={readAgain}
+              >
+                <RotateCw className="tiptap-button-icon" />
+              </Button>
+              <Button
+                data-style="ghost"
+                aria-label="Open the page in your browser"
+                title="Open the page in your browser"
+                onClick={openInBrowser}
+              >
+                <ExternalLink className="tiptap-button-icon" />
+              </Button>
+              <Button data-style="ghost" data-copy-link aria-label="Copy link" title="Copy the page's link  ⇧⌘C" onClick={() => copyLink()}>
+                <LinkIcon className="tiptap-button-icon" />
+              </Button>
+              <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!article} data-active-state={aloud ? 'on' : 'off'}
+                title={aloud ? 'Stop reading  Esc' : 'Read aloud from here'} onClick={readAloud}>
+                <Headphones className="tiptap-button-icon" />
+              </Button>
+            </>
+          ) }}>
           {/* Always in its place, so nothing in the bar moves when the article comes; it says why when there is nothing to show. */}
           <Button
             data-style="ghost"
@@ -880,7 +936,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
             title={outline.length > 1 ? 'Contents' : article ? 'Contents: this page has no sections' : 'Contents: once the page is read'}
             disabled={outline.length < 2}
             data-active-state={railShown ? 'on' : 'off'}
-            onClick={() => (chime('tap'), setRail(!railShown))}
+            onClick={toggleRail}
           >
             <PanelLeft className="tiptap-button-icon" />
           </Button>
@@ -901,39 +957,11 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
           </Button>
           <Button
             data-style="ghost"
-            aria-label="Fetch the page again"
-            title="Fetch the page again  ⌘R"
-            disabled={!article && !failed}
-            onClick={readAgain}
-          >
-            <RotateCw className="tiptap-button-icon" />
-          </Button>
-          <Button
-            data-style="ghost"
-            aria-label="Open the page in your browser"
-            title="Open the page in your browser"
-            onClick={() => window.open(href, '_blank', 'noopener')}
-          >
-            <ExternalLink className="tiptap-button-icon" />
-          </Button>
-          <Button data-style="ghost" data-copy-link aria-label="Copy link" title="Copy the page's link  ⇧⌘C" onClick={() => copyLink()}>
-            <LinkIcon className="tiptap-button-icon" />
-          </Button>
-          <Button data-style="ghost" aria-label="Read to me" data-read-to-me disabled={!article} data-active-state={aloud ? 'on' : 'off'}
-            title={aloud ? 'Stop reading  Esc' : 'Read aloud from here'} onClick={readAloud}>
-            <Headphones className="tiptap-button-icon" />
-          </Button>
-          <Button
-            data-style="ghost"
             aria-label="Find"
             title="Find  ⌘F"
             data-active-state={finding ? 'on' : 'off'}
             disabled={!article}
-            onClick={() =>
-              finding
-                ? closeFind()
-                : (setFinding(true), requestAnimationFrame(() => findField.current?.focus()))
-            }
+            onClick={toggleFind}
           >
             <Search className="tiptap-button-icon" />
           </Button>
@@ -952,13 +980,13 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
             onClick={() => setSize(1)}
           >
             <span className="tiptap-button-text">
-              <Roll text={`${Math.round(size * 100)}%`} />
+              <Roll text={sizeWords} />
             </span>
           </Button>
           <Button data-style="ghost" aria-label="Larger" title="Larger  ⌘+" onClick={() => step(1)}>
             <Plus className="tiptap-button-icon" />
           </Button>
-        </span>
+        </FitActions>
       </div>
       {/* The words are in and read; the pictures fill their places as each comes, and “Stop” ends the asking. Under
           the bar as a scanned PDF's line is (pdf-scan.tsx), so it is there wherever you have read to. */}

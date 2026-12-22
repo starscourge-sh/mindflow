@@ -443,7 +443,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
           event.preventDefault()
           window.open((event as CustomEvent<{ href: string }>).detail.href, "_blank", "noopener")
         })
-        const placed = at && at.startsWith("epubcfi(") ? null : await call<{ cfi: string | null; page: number } | null>("pdf:place", src)
+        const placed = at && at.startsWith("epubcfi(") ? null : await call<{ cfi: string | null; page: number; pages: number } | null>("pdf:place", src)
         const kept = at && at.startsWith("epubcfi(") ? at : placed?.cfi
         // By its page: one asked for that is not the place kept (a ribbon), or a place kept with no words to find it by.
         // "Continue at p. 388" opened an EPUB on its first page: the page asked was never handed to this reader.
@@ -452,7 +452,13 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
         const counted = sheetNow.current ? keptCount(countKey(src, sheetNow.current, readingNow())) : null
         if (counted) (made.renderer.setLeads(leadsOf(counted)), setCount(counted))
         await made.init({ lastLocation: kept ?? null, showTextStart: true })
-        if (live) setReady(true)
+        if (!live) return
+        setReady(true)
+        // Opened is read, from the first page drawn, as a PDF is: the place it had, read now, or its first page. Kept only
+        // once the pages were counted (8 seconds for Moby-Dick), a long book opened and left sooner was “New” and “Last
+        // read: Not yet” still (22 Dec). The count then puts its own numbers in.
+        const from = placed ?? { page: 1, pages: made.lastLocation?.location?.total ?? 1, cfi: made.lastLocation?.cfi }
+        if (!at && from.cfi) void call("pdf:read", src, from.page, Math.max(from.page, from.pages), from.cfi)
       } catch (error) {
         console.error(error)
         if (live) setFailed("This book could not be opened: its file is not an EPUB the reader can lay out.")
@@ -896,7 +902,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     return id
   }
   const [carding, setCarding] = useState<(Pick & { gem?: boolean; page: number }) | null>(null)
-  const [looking, setLooking] = useState<{ words: string; x: number; y: number; from: LookedUpIn } | null>(null)
+  const [looking, setLooking] = useState<{ words: string; x: number; y: number; top: number; from: LookedUpIn } | null>(null)
   const about = (one: Pick): Picked => ({ words: one.quote, sentence: one.sentence, where: whereOf(pickedPage(one)), by: author })
   const actions: ReadActions = {
     highlight: (color) => (rememberColor(color), void mark(color, false)),
@@ -922,7 +928,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
     lookUp: () => {
       if (!picked) return
       const at = pickedPage(picked)
-      setLooking({ words: picked.quote, x: picked.x, y: picked.y + 24, from: { where: whereOf(at), link: epubLink(src, name, at, picked.cfi, ""), sentence: picked.sentence, source: title, page: at } })
+      setLooking({ words: picked.quote, x: picked.x, y: picked.bottom, top: picked.y, from: { where: whereOf(at), link: epubLink(src, name, at, picked.cfi, ""), sentence: picked.sentence, source: title, page: at } })
       chime("open")
     },
   }
