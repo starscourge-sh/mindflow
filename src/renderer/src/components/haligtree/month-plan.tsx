@@ -1022,7 +1022,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
         <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${picture ? `. ${picture.more ? `${num(picture.more + 1)} pictures` : 'A picture'} kept` : ''}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
           aria-current={key === today ? 'date' : undefined}
           data-day-number className={dayNumberLook(key === today, !!outside, day.date() === 1)}>
-          {day.date() === 1 ? day.format('D MMM') : day.date()}
+          {/* Beside a tucked count there is no room for the month's name: “1 Jan” pushed its “+2” out of the day (22 Dec). */}
+          {day.date() === 1 && !tucked ? day.format('D MMM') : day.date()}
         </button>
         {/* The dots say what the day held: a click opens the day's page, where it is. */}
         {(count > 0 || caught !== undefined) && (
