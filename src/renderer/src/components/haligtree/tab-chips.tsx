@@ -210,6 +210,9 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const edges = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) + parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth)
       return parts.reduce((sum, one) => sum + one.offsetWidth, 0) + gap * Math.max(0, parts.length - 1) + edges
     }
+    // Never the page this one takes the place of, still drawn while it goes (page-swap.tsx): the Feed opened from a gem stood
+    // its Notes and Liked over that gem's thought bar, and stayed 60px up with nothing under it (22 Dec).
+    const mine = (one: HTMLElement): boolean => one.closest('[data-page-place]')?.contains(mark.current) ?? true
     // Centred on its pane.
     const place = (): void => {
       const column = list?.hasAttribute('data-chrome') ? list.getBoundingClientRect() : null
@@ -217,12 +220,12 @@ export function FloatingSwitch({ children }: { children: React.ReactNode }): Rea
       const r = column && column.width ? column : whole
       const wide = natural()
       // Its own column's "New": the window's first one was the other pane's in a split, and pushed this pill aside.
-      const fresh = [...document.querySelectorAll<HTMLElement>('[data-new]')].map((one) => one.getBoundingClientRect()).find((one) => one.width && one.left < r.right && one.right > r.left)
+      const fresh = [...document.querySelectorAll<HTMLElement>('[data-new]')].filter(mine).map((one) => one.getBoundingClientRect()).find((one) => one.width && one.left < r.right && one.right > r.left)
       const left = r.left + r.width / 2
       // Over a docked bar at its column's foot, never on it: a question opened from Questions has its "Add a clue…" bar
       // there, and Open / Answered / Looked up / Words stood on the bar's words (13 Dec gate). Over its list's own main
       // button too, beside an open item (ui.tsx ListFoot).
-      const bars = [...pane.querySelectorAll<HTMLElement>('[data-composer], [data-list-foot]')].map((one) => one.getBoundingClientRect())
+      const bars = [...pane.querySelectorAll<HTMLElement>('[data-composer], [data-list-foot]')].filter(mine).map((one) => one.getBoundingClientRect())
         .filter((one) => one.height && one.top > window.innerHeight / 2 && one.left < r.right && one.right > r.left)
       const bottom = Math.max(window.innerHeight - r.bottom + 20, ...bars.map((one) => window.innerHeight - one.top + 12))
       // Room at the foot: the pill whole inside its column, and clear of "New" where New stands beside it.

@@ -1866,7 +1866,16 @@ try {
       await h.keyboard.press('Escape'); await wait(600)
     }
     await c.v('settings:set', { spellcheck: false }); await wait(300)
-    await keys('g', 'w'); await tab('feed', 'liked')
+    await keys('g', 'w')
+    // Come from an open gem, whose thought bar is still drawn while the page changes: the Feed's switch stands at its own
+    // page's foot, never over the bar that has gone (60px up with nothing under it, 22 Dec).
+    const lift = await h.evaluate(() => {
+      const pill = [...document.querySelectorAll('[data-float-switch]')].find((one) => one.checkVisibility() && one.querySelector('[data-chips="feed"], [data-tab-chips="feed"], [role="tablist"]'))
+      const pane = [...document.querySelectorAll('[data-pane]')].find((one) => one.getClientRects().length)
+      return pill && pane ? Math.round(pane.getBoundingClientRect().bottom - pill.getBoundingClientRect().bottom) : null
+    })
+    check('the Feed opened from a gem has its switch at the foot of its page', lift !== null && Math.abs(lift - 20) <= 2, `${lift}px over the foot`)
+    await tab('feed', 'liked')
     const liked = await h.locator('[data-liked-row]').count()
     if (liked) {
       await h.locator('[data-liked-row] [data-feed-reaction="like"]').first().click(); await wait(900)
