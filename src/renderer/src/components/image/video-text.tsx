@@ -8,6 +8,7 @@ import { lookUp } from "@/components/pdf/look-up"
 import { said } from "@/lib/host"
 import { chime } from "@/lib/sound"
 import { num } from "../../../../main/dates"
+import { clip } from "../../../../main/clip"
 
 /** The longest side a frame is read at: a 4K screen recording's words are read as well at this, and sent in a quarter of the bytes. */
 const LONGEST = 2400
@@ -203,7 +204,7 @@ export function VideoText({ media, paused, touched, onPicked, at }: {
     return picked && at
       ? [
           { label: "Copy", keys: "⌘C", run: () => copyWords(picked) },
-          { label: `Look Up “${picked.length > 24 ? `${picked.slice(0, 22).trim()}…` : picked}”`, run: () => lookUp({ words: picked.replace(/\s+/g, " "), x: at.left + at.width / 2, y: at.bottom, from: { where: "", link: "" }, range }) },
+          { label: `Look Up “${clip(picked, 24)}”`, run: () => lookUp({ words: picked.replace(/\s+/g, " "), x: at.left + at.width / 2, y: at.bottom, from: { where: "", link: "" }, range }) },
         ]
       : [{ label: "Select all text", run: () => void (pickAll(layer.current) && (chime("select"), setLit(true))) }]
   }

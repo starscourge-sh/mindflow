@@ -1,4 +1,5 @@
 import { names, surname } from './cite-ids.ts'
+import { clip } from './clip.ts'
 
 /**
  * A work written out in APA (7th), MLA (9th) or Chicago (17th), for a note's works cited, its in-text citations and
@@ -76,7 +77,7 @@ export function inText(one: Cited, style: CiteStyle): string {
   const all = names(one.authors ?? '')
   const join = style === 'apa' ? ' & ' : ' and '
   const title = titleOf(one)
-  const lead = all.length > 2 ? `${surname(all[0])} et al.` : all.length === 2 ? `${surname(all[0])}${join}${surname(all[1])}` : all.length ? surname(all[0]) : title.length > 28 ? `${title.slice(0, 26).trim()}…` : title
+  const lead = all.length > 2 ? `${surname(all[0])} et al.` : all.length === 2 ? `${surname(all[0])}${join}${surname(all[1])}` : all.length ? surname(all[0]) : clip(title, 28)
   const page = one.page?.trim() ?? ''
   if (style === 'apa') return `(${[lead, one.year || 'n.d.', page && `${/[-–]/.test(page) ? 'pp.' : 'p.'} ${page}`].filter(Boolean).join(', ')})`
   if (style === 'mla') return `(${[lead, page].filter(Boolean).join(' ')})`

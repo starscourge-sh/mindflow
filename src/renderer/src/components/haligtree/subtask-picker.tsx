@@ -8,6 +8,7 @@ import { chime } from '@/lib/sound'
 import { haligtree, useLive, type Task } from '@/lib/haligtree'
 import { onToday, taskName, yourOrder } from '@/lib/tasks'
 import { num } from '../../../../main/dates'
+import { clip } from '../../../../main/clip'
 
 
 /**
@@ -76,7 +77,7 @@ function Parents({ id, at, onClose }: { id: string; at: DOMRect; onClose: () => 
             ))}
           </CommandList>
         </Command>
-        <PickFoot what={`Put “${name.length > 40 ? `${name.slice(0, 39)}…` : name}” under another task.`}>Still a whole task, its date and priority kept.</PickFoot>
+        <PickFoot what={`Put “${clip(name, 40)}” under another task.`}>Still a whole task, its date and priority kept.</PickFoot>
       </div>
     </PickerAt>
   )

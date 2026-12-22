@@ -31,6 +31,7 @@ import { LOOKS, PAGE_COLOURS, usePageLook } from "./paper"
 import { LookArt, PagesArt } from "./view-tiles"
 import { bookPlaces, epubLink, learnTitle, pdfFocus, pdfName } from "./pdf-reader"
 import { num, plural } from "../../../../main/dates"
+import { clip } from "../../../../main/clip"
 import "./pdf.css"
 
 /** How a book set in type reads: its face, its size, the room between its lines, and one page or two side by side. */
@@ -1131,7 +1132,7 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
           )}
           {failed && <p className="epub-reader-failed" role="status">{failed}</p>}
           {carding && (
-            <WhyAfter at={carding} ask={{ kept: `Answer: ${carding.quote.length > 28 ? `${carding.quote.slice(0, 27)}…` : carding.quote}`, label: "The card's question", placeholder: "The question these words answer", about: carding.quote }}
+            <WhyAfter at={carding} ask={{ kept: `Answer: ${clip(carding.quote, 28)}`, label: "The card's question", placeholder: "The question these words answer", about: carding.quote }}
               onSave={(question) => void cardOf(question, carding.quote, carding.page, carding.cfi, carding.gem)} onDone={() => (done(), setCarding(null))} />
           )}
           {whyFor && <WhyAfter at={whyFor} onSave={(why) => void call("gloss", whyFor.id, why).then(() => said("Why kept with the gem"))} onDone={() => setWhyFor(null)} />}

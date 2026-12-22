@@ -55,7 +55,7 @@ import { useHere } from '@/lib/split'
 import { followLink, followPdfLink } from '@/components/pdf/pdf-reader'
 import { OfferNote } from './note-offers'
 import { Example } from './example'
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 import { VIDEO_END } from '../../../../main/media-words'
 
 /**
@@ -1548,7 +1548,7 @@ function Webbed({ text }: { text: string }): React.JSX.Element {
     const short = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
     parts.push(
       <a key={at} href={url} target="_blank" rel="noreferrer" data-feed-web onClick={(event) => (event.stopPropagation(), chime('open'))}
-        className="cursor-pointer rounded-sm text-primary underline-offset-2 hover:underline">{short.length > 48 ? `${short.slice(0, 47)}…` : short}</a>
+        className="cursor-pointer rounded-sm text-primary underline-offset-2 hover:underline">{clip(short, 48)}</a>
     )
     from = at + url.length
   }

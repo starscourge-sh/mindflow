@@ -10,6 +10,7 @@ import { kindOf } from '@/components/capture-kinds/capture-kind-picker'
 import { GrainFill, onPaper, useNoteCover } from './grain'
 import { SECTIONS } from './places'
 import type { Shelf } from './deck-shelf'
+import { clip } from '../../../../main/clip'
 
 /** Each card's kind: its colour and icon from the app's own sets (Review's place, a note, a link). */
 const REVIEW = SECTIONS.find((one) => one.id === 'review')!
@@ -117,7 +118,7 @@ export function useResumeCards(onView: (id: string, focus?: string) => void): Re
         where={`${num(sitting.done)} done ${partOfDay(sitting.last)}`} share={sitting.done / (sitting.done + sitting.left)} label={`${num(sitting.done)} of ${num(sitting.done + sitting.left)} cards reviewed`} onOpen={() => onView('review', ':today')} />
     ),
     draft && (
-      <Card key="draft" data="draft" cover={<Cover kind="draft" seed={`draft-${draft.slice(0, 20)}`} />} title={draft.length > 60 ? `${draft.slice(0, 60).trim()}…` : draft}
+      <Card key="draft" data="draft" cover={<Cover kind="draft" seed={`draft-${draft.slice(0, 20)}`} />} title={clip(draft, 60)}
         where="A draft in quick capture" grows={false} onOpen={() => window.api.showPrompt()} />
     ),
     ...articles.map((one) => (

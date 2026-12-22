@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import HoloCard from '@/components/ui/holo-card-rb'
 import { still } from '@/lib/motion'
 import { dayjs } from '../../../../main/dates'
+import { clip } from '../../../../main/clip'
 
 /**
  * A digest's stamp: how a finished week, month or year announces itself (on Home's cover, in the sidebar's corner
@@ -42,7 +43,6 @@ const WORD: [RegExp, string][] = [[/caught/i, 'CAUGHT'], [/kept/i, 'KEPT'], [/wr
 /** The foil each span is struck with, by its draw: some stamps catch the light in glitter, some in a rainbow. */
 const FOILS = ['glitter', 'rainbow', 'shards', 'stars', 'swirl', 'cosmos'] as const
 const esc = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const clip = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text)
 
 /**
  * The ticket's printed face, as a picture (an SVG, 600 by 372): what the holographic card lays its foil over, so the

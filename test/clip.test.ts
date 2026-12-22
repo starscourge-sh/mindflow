@@ -2,6 +2,7 @@
 // Words cut short never split an emoji or leave a lone half of one.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { globSync, readFileSync } from 'node:fs'
 import { clip, clipMiddle, cut, fittedTitle, quoted, unquoted } from '../src/main/clip.ts'
 
 const lone = (text: string): boolean => /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text)
@@ -35,4 +36,12 @@ test('a long quote is cut at a word, once quoted', () => {
   assert.equal(quoted(line, 44, (text, n) => fittedTitle(text, n) ?? text), '“You either get what you want, or you just…”')
   assert.equal(unquoted(line), 'You either get what you want, or you just get old')
   assert.equal(unquoted('Plain words'), 'Plain words')
+})
+
+// Seventeen places still cut a name by counting code units and adding "…", after the shared cut was made: an emoji on
+// the cut showed "�" in a menu, a digest or a citation (22 Dec). One cut at a word's end may stay: it leaves no half.
+test('every name shown short is cut by the one shared cut', () => {
+  const byHand = globSync('src/**/*.{ts,tsx}').filter((file) => !file.endsWith('src/main/clip.ts'))
+    .flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, n) => (/\.slice\(0, [^()]*\)(\.trim(End)?\(\))?\}…/.test(line) ? [`${file}:${n + 1}`] : [])))
+  assert.deepEqual(byHand, [])
 })

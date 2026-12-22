@@ -25,6 +25,7 @@ import { useLive, haligtree, type Settings } from "@/lib/haligtree"
 import { ChevronLeft, ChevronRight, Copy, X } from "@/components/ui/icons"
 import { useEditorDom } from '@/lib/editor-dom'
 import { num } from '../../../../main/dates'
+import { clip } from '../../../../main/clip'
 
 /** Asked for by the image menu's own Look button. */
 const LOOK = "mf-look"
@@ -706,7 +707,7 @@ export function Viewer({ pictures, start, onClose, awayRef }: {
     const own: RowItem[] = picked && box
       ? [
           { label: "Copy", keys: "⌘C", run: () => copyWords(picked) },
-          { label: `Look Up “${picked.length > 24 ? `${picked.slice(0, 22).trim()}…` : picked}”`, run: () => lookUp({ words: picked.replace(/\s+/g, " "), x: box.left + box.width / 2, y: box.bottom, from: { where: caption, link: "" }, range }) },
+          { label: `Look Up “${clip(picked, 24)}”`, run: () => lookUp({ words: picked.replace(/\s+/g, " "), x: box.left + box.width / 2, y: box.bottom, from: { where: caption, link: "" }, range }) },
           "separator",
         ]
       : []

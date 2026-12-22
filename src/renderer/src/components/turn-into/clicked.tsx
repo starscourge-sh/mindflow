@@ -71,7 +71,7 @@ import { keptAs } from "@/lib/capture-links"
 import { followGhost } from "@/extensions/note-link"
 import { chime } from "@/lib/sound"
 import { enqueue } from "@/lib/reading-queue"
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 import { helpLines, helpWith } from "@/components/haligtree/writing-help"
 import { capsNow, meets } from "@/lib/needs"
 
@@ -197,7 +197,6 @@ type Line = { label: string; run: () => void; hint?: string; data?: string; edit
 const split = (link: string): [string, string] =>
   link.includes(":") ? [link.slice(0, link.indexOf(":")), link.slice(link.indexOf(":") + 1)] : ["capture", link]
 
-const cut = (words: string, most = 40): string => (words.length > most ? `${words.slice(0, most).trim()}…` : words)
 
 /** Put words on the clipboard and say so. */
 const copyText = (text: string, done: string): void =>
@@ -439,7 +438,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
   const lines: Array<Line | false> = [
     // The one Look Up card, under the words: the meaning and Wikipedia, kept with one press.
     { label: "Look up", hint: "Meaning and Wikipedia", data: "look-up", run: () => lookUpIn(editor, from, to, words) },
-    canSplit() && { label: `Search for ${quoted(cut(words, 24), 80)}`, data: "search", run: () => void window.dispatchEvent(new CustomEvent("haligtree:search", { detail: { words } })) },
+    canSplit() && { label: `Search for ${quoted(clip(words, 24), 80)}`, data: "search", run: () => void window.dispatchEvent(new CustomEvent("haligtree:search", { detail: { words } })) },
     {
       label: "Make a card", edits: true,
       hint: meets(capsNow(), "ai") ? "Its question written on this Mac, to keep with ↵" : "A new line: these words, then ::",

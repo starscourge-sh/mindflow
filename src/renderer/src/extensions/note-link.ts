@@ -21,6 +21,7 @@ import { nameWithoutTags } from "../../../main/tag-words"
 import { num } from "../../../main/dates"
 import { keepClick } from "@/lib/split"
 import { ghosts, haunt, letGo } from "@/lib/ghosts"
+import { clip } from "../../../main/clip"
 
 /** One note the `@` menu can offer. The app decides what is findable. */
 export interface NoteSuggestion {
@@ -624,7 +625,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       class: (id && !(kind === "" && knownKinds.get(id) === "")) || !label ? "tiptap-note-link" : "tiptap-note-link is-unresolved",
     })
     const words = String(blockText || "a line").trim()
-    const line = block ? `“${words.length > 48 ? `${words.slice(0, 48).trim()}…` : words}”` : ""
+    const line = block ? `“${clip(words, 48)}”` : ""
     const name = label ? nameWithoutTags(label) || label.replace(/#/g, "").trim() : ""
     const shown = text || [name, heading || line].filter(Boolean).join(" › ")
     const lead = icon ? [icon] : []

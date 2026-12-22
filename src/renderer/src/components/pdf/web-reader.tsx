@@ -65,7 +65,7 @@ import { Search as NotePicker } from '@/components/search'
 import { HOLDERS, keepInFiles, noteTitle, putInNote } from '@/lib/media-files'
 import { pictureLines } from '@/lib/picture-actions'
 import { openLook } from '@/components/image/image-look'
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 
 /** A web page kept as an article: its words and pictures, read offline. */
 export type Article = {
@@ -1128,7 +1128,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
             {carding && (
               <WhyAfter
                 at={carding}
-                ask={{ kept: `Answer: ${carding.quote.length > 28 ? `${carding.quote.slice(0, 27)}…` : carding.quote}`, label: "The card's question", placeholder: 'The question these words answer', about: carding.quote }}
+                ask={{ kept: `Answer: ${clip(carding.quote, 28)}`, label: "The card's question", placeholder: 'The question these words answer', about: carding.quote }}
                 onSave={(question) => void cardOf(question, carding.quote, carding.gem)}
                 onDone={() => (getSelection()?.removeAllRanges(), setCarding(null))}
               />

@@ -15,6 +15,7 @@ import { notePage, wholeNote } from './note-picture'
 import { linesIn } from '../../../main/blocks'
 import { dayjs, num, weekNumber } from '../../../main/dates'
 import { STORED_PICTURE } from '../../../main/media-words'
+import { clip } from '../../../main/clip'
 
 /**
  * A note, quote or gem as a picture to send or post. First a spread: the book lying open on a desk, a picture from
@@ -401,7 +402,7 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
   ink.textBaseline = 'top'
   let y = sheet.h * 0.09
   const named = (quote.title?.trim() && !quote.words.trim().startsWith(quote.title.trim()) ? quote.title.trim() : '') || from
-  caps(named ? `From ${named.length > 38 ? `${named.slice(0, 37).trimEnd()}…` : named}` : who ? 'A line kept' : 'From my book', left, y, 24, quiet)
+  caps(named ? `From ${clip(named, 38)}` : who ? 'A line kept' : 'From my book', left, y, 24, quiet)
   y += 70
 
   // The passage as large as fits the room above who said it, each paragraph its own block half a line apart.
@@ -431,7 +432,7 @@ export async function drawCard(canvas: HTMLCanvasElement, quote: CardQuote, size
     ink.fillStyle = red
     ink.fillRect(left, y, 56, 4)
     y += 26
-    caps(who.length > 40 ? `${who.slice(0, 39)}…` : who, left, y, 26, words)
+    caps(clip(who, 40), left, y, 26, words)
     y += 50
   }
   if (from && named !== from) {

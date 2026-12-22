@@ -15,6 +15,7 @@ import { useFaceDetail } from '@/lib/picture-focus'
 import { useDecoded } from '@/lib/decoded'
 import { sameName } from '@/lib/clean-title'
 import { coverTitle } from '@/lib/cover-title'
+import { clip } from '../../../../main/clip'
 
 /**
  * The digest as a series of printed things (work list 244, Studio/research/digest-244-plan.md, from the owner's board in
@@ -403,7 +404,7 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(105deg, rgb(255 255 255 / 0.1), transparent 45%, rgb(0 0 0 / 0.22))' }} />
         <span className="mf-book-spine-title text-pretty" style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, '--mf-foil-way': '100deg', '--mf-foil-at': 0.35, fontSize: `${coverTitle(whole(top.title), { weight: 700, family: "'Fraunces Variable', Georgia, serif", px: 11 }, { w: 5.85, h: 3.6 }, 1.05, 0.6, 1.12).size.toFixed(2)}em`, lineHeight: 1.12, overflowWrap: 'anywhere' } as CSSProperties}>{whole(top.title)}</span>
         {/* Named after itself (a work whose author was never written down), its name is said once. */}
-        {top.by && !sameName(top.by, top.title) && <span data-series-cover-by className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
+        {top.by && !sameName(top.by, top.title) && <span data-series-cover-by className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{clip(top.by, 32)}</span>}
         <span className="relative my-auto block aspect-[4/3] min-h-0 w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><Art src={paintingFor(top.title, top.by).thumb} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.68em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
@@ -611,7 +612,7 @@ export function ThemeCountdown({ themes, at }: { themes: { name: string; n: numb
           <span className="w-[1.4em] shrink-0 text-right tabular-nums" style={{ fontFamily: TYPE.display, fontSize: '2em', lineHeight: 1, color: 'var(--wp-red)' }}>{i + 2}</span>
           <span className="flex min-w-0 items-baseline gap-[0.8em] px-[0.8em] py-[0.35em]" style={{ ...LIFT, background: 'var(--wp-ink)', color: 'var(--wp-page)', rotate: `${((i * 7) % 3) - 1}deg`,
             clipPath: 'polygon(0.6% 4%, 99.2% 0, 100% 52%, 99.4% 100%, 0 96%, 0.8% 48%)' }}>
-            <span className="min-w-0 truncate" style={caps('1.05em', { letterSpacing: '0.1em' })}>#{one.name.length > 22 ? `${one.name.slice(0, 21)}…` : one.name}</span>
+            <span className="min-w-0 truncate" style={caps('1.05em', { letterSpacing: '0.1em' })}>#{clip(one.name, 22)}</span>
             <span className="shrink-0 tabular-nums" style={caps('max(0.7em, var(--wp-floor, 0px))', { opacity: 0.75 })}>{num(one.n)} {one.n === 1 ? 'note' : 'notes'}</span>
           </span>
         </motion.li>

@@ -6,6 +6,7 @@ import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { EASE } from '@/lib/motion'
 import { Tip } from './ui'
+import { clip } from '../../../../main/clip'
 
 /**
  * "How I got here": the notes you came through to the one open, as a trail above its header, each a step back along
@@ -58,7 +59,7 @@ const nameOf = (item: { title?: string; line?: string | null; body?: unknown } |
     }
   })()
   const words = (item?.line?.trim() || wordsOf(body)).replace(/\s+/g, ' ').trim()
-  return words ? (words.length > 48 ? `${words.slice(0, 46).trim()}…` : words) : 'Untitled'
+  return words ? clip(words, 48) : 'Untitled'
 }
 
 export function CameBy({ id }: { id: string }): React.JSX.Element | null {

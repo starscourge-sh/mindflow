@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 
 import { changed, database, rememberedNote } from './captures'
+import { clip } from './clip'
 import { dayKey } from './dates'
 import { gate } from './haligtree'
 import { practicesToTasks } from './properties'
@@ -40,7 +41,6 @@ export type Offer = { id: string; name: string; at: string; later: boolean; sugg
 export type Ended = { minutes: number; stage: Stage; target: number; name: string; line: string }
 
 const now = (): string => new Date().toISOString()
-const cut = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1)}…` : text)
 type Row = { id: string; name: string; days: string; at: string; target_min: number; created_at: string; skipped_on: string | null; later_at: string | null; last_note: string | null; kept_time_at: string | null }
 const asPractice = (row: Row): Practice => {
   let days: number[] = []
@@ -164,11 +164,11 @@ export function registerPractices(): void {
     const at = /^\d{2}:\d{2}$/.test(String(raw.at ?? '')) ? String(raw.at) : '21:00'
     const target = Math.min(240, Math.max(5, Math.round(Number(raw.targetMin) || 30)))
     if (raw.id && one(raw.id)) {
-      db.prepare('update practices set name = ?, days = ?, at = ?, target_min = ? where id = ?').run(cut(name, 120), JSON.stringify(days), at, target, raw.id)
+      db.prepare('update practices set name = ?, days = ?, at = ?, target_min = ? where id = ?').run(clip(name, 120), JSON.stringify(days), at, target, raw.id)
       return write(raw.id)
     }
     const id = randomUUID()
-    db.prepare('insert into practices (id, name, days, at, target_min, created_at) values (?, ?, ?, ?, ?, ?)').run(id, cut(name, 120), JSON.stringify(days), at, target, now())
+    db.prepare('insert into practices (id, name, days, at, target_min, created_at) values (?, ?, ?, ?, ?, ?)').run(id, clip(name, 120), JSON.stringify(days), at, target, now())
     // Made as a repeating task with "Practise it" on, as every practice is now.
     practicesToTasks(db)
     return write(id)
@@ -190,7 +190,7 @@ export function registerPractices(): void {
     let id = switchOf(task).id
     if (!id) {
       id = randomUUID()
-      db.prepare('insert into practices (id, name, created_at, task_id, off) values (?, ?, ?, ?, 1)').run(id, cut(owner.title, 120), now(), String(task))
+      db.prepare('insert into practices (id, name, created_at, task_id, off) values (?, ?, ?, ?, 1)').run(id, clip(owner.title, 120), now(), String(task))
     }
     if (patch.on !== undefined) db.prepare('update practices set off = ? where id = ?').run(patch.on ? 0 : 1, id)
     if (patch.targetMin !== undefined) db.prepare('update practices set target_min = ? where id = ?').run(Math.min(240, Math.max(5, Math.round(Number(patch.targetMin) || 30))), id)
