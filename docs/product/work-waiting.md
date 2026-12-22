@@ -396,6 +396,19 @@ Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Thei
 12. "once again , everything should be fixed" (the 14 bugs of the two audits). **working**: seven done by the first helper (e2cbb11c8 to b111329c0), the rest with the second.
 13. "archive them" (PDF highlights on Start fresh). **Done** (ba98c10e6).
 
+## 22 Dec, afternoon: two things worth taking from Woday's roadmap
+
+The owner: "add the tag table and daily gem to the work list". Every Woday card with its ruling is in
+~/Documents/haligtree/Studio/research/woday-22dec.md. Neither was built or turned down before (searched the lists and the log).
+
+1. **Tag table**: a tag's page read as a table. The properties given to a tag (“Give it to every note tagged”) are its
+   columns; click a column to sort, filter by any of them, and a number column has its total at the foot. A tag can also
+   bring a starting page for its new notes, so there is no separate templates feature. Today a tag's page filters only by
+   “Kind” and “Is” (tag-read.tsx). Reuse the table Goals and Review's cards already have; never a second one. **queued**
+2. **Daily gem**: one gem of your own brought back each day. Where it shows is being decided; the owner asks: "where would
+   we display the daily gem? like a celebration? as a component on the home page? like the way dia does morning briefs?
+   (which is very similar to my celebration but appears in the corner whether im in the app or not)". **ask first**
+
 ## Audit, 14 Dec: the true state of every item not marked done below
 
 Read-only check of docs/product/work-waiting.md items not marked done. Verdicts: FIXED (code evidence), PARTLY, OPEN (with size), OWNER (quoted).
