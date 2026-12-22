@@ -1017,7 +1017,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
       onDoubleClick={onPick ? (event) => empty(event) && onAdd() : undefined}
       data-picture={picture ? '' : undefined}
       className={`group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden p-1.5 transition-colors ${onPress ? 'select-none' : ''} ${isOver ? 'bg-accent ring-1 ring-foreground/25 ring-inset' : adding ? 'bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))]' : rest} ${outside ? '[&_:is([data-plan-more],[data-plan-task])]:[--foreground:var(--muted-foreground)] [&_:is([data-plan-more],[data-plan-task])]:text-foreground [&_:is([data-plan-more],[data-plan-task],[data-mark-flag])_:is(svg,img)]:opacity-50' : ''}`}>
-      <div className="flex items-center gap-1.5">
+      {/* A count tucked beside the date ends where the day's weather does, off the day's own line: at the smallest window it stood on it (22 Dec). */}
+      <div className={`flex items-center ${tucked ? 'gap-0.5' : 'gap-1.5'}`}>
         <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${picture ? `. ${picture.more ? `${num(picture.more + 1)} pictures` : 'A picture'} kept` : ''}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
           aria-current={key === today ? 'date' : undefined}
           data-day-number className={dayNumberLook(key === today, !!outside, day.date() === 1)}>
@@ -1030,7 +1031,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
           </Tip>
         )}
         {wide && beside && more}
-        {tucked && <button {...counted} className={MORE_LOOK}>+{num(total)}</button>}
+        {tucked && <button {...counted} className={`${MORE_LOOK} -mr-1 ml-auto`}>+{num(total)}</button>}
         {sky && !tucked && <Tip label={`${SKY_WORD[sky.sky][0].toUpperCase()}${SKY_WORD[sky.sky].slice(1)}${sky.said ? `: ${sky.said}` : ', set by you'}`}><span data-day-weather={sky.sky} className="ml-auto grid shrink-0"><SkyMark sky={sky.sky} size={14} /></span></Tip>}
         {/* Narrow, the draft stands on the date's own row, beside it: under it there is no room, and it pushed the date up out of the day. */}
         {!wide && isValidElement<{ style?: React.CSSProperties }>(draft) && cloneElement(draft, { style: { ...draft.props.style, flexShrink: 1, minWidth: 0, marginTop: 0 } })}

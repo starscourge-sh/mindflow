@@ -82,7 +82,7 @@ try {
   await wait(300)
 
   // A smaller window, where a week has room for a line or two (at the smallest, for none): every name in it is whole, and
-  // what has no line is counted in sight; so is the dot of a week with a summary. The smallest one drew its counts below the day's foot (22 Dec).
+  // what has no line is counted in sight; so is the dot of a week with a summary. The smallest one drew its counts below the day's foot, then over its line at the right (22 Dec).
   for (const [wide, high] of [[1190, 730], [1190, 600], [560, 400]]) {
     await size(wide, high); await wait(900)
     // The things in each day, and the bars across days in each week.
@@ -91,7 +91,7 @@ try {
       const past = (box, things) => {
         const at = box.getBoundingClientRect()
         if (!run || at.top < run.top - 1 || at.bottom > run.bottom + 1) return []
-        return things.map((one) => ({ one, r: one.getBoundingClientRect(), list: one.closest('.overflow-hidden')?.getBoundingClientRect() })).filter(({ r, list }) => r.height > 4 && r.bottom > Math.min(at.bottom, list?.bottom ?? at.bottom) + 1)
+        return things.map((one) => ({ one, r: one.getBoundingClientRect(), list: one.closest('.overflow-hidden')?.getBoundingClientRect() })).filter(({ r, list }) => r.height > 4 && (r.bottom > Math.min(at.bottom, list?.bottom ?? at.bottom) + 1 || r.right > at.right + 1))
           .map(({ one, r, list }) => `${box.dataset.day ?? box.dataset.monthWeek}: ${one.textContent.trim().slice(0, 24)} ${Math.round(r.bottom)} past ${Math.round(Math.min(at.bottom, list?.bottom ?? at.bottom))}`)
       }
       return [...[...document.querySelectorAll('[data-month-run] [data-day]')].flatMap((day) => past(day, [...day.querySelectorAll('button')])),

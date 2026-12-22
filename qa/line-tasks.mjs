@@ -566,6 +566,8 @@ check('beside an open goal, at the narrowest the list gets, no goal\'s name is c
     await h.mouse.move(edge.x - 60, edge.y + 200); await h.mouse.move(edge.x + edge.width / 2, edge.y + 200); await wait(200)
     return h.evaluate(() => getComputedStyle([...document.querySelectorAll('[aria-label="Drag to resize the list"]')].find((one) => one.getClientRects().length)).cursor)
   }
+  // 1230px: about the narrowest window that still shows the two side by side, where the most and the least are 10px apart.
+  await c.size(1230, 820); await wait(500)
   const tight = await offers()
   await c.size(1640, 820); await wait(500)
   const roomy = await offers()
