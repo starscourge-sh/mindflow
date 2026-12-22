@@ -6030,12 +6030,20 @@ export function registerHaligtree(): void {
   })
   /** What is running, with its task's name, for the floating timer: of a session and a timer both on, the one to show (running.ts). */
   handle('focus:now', () => onTop(db.prepare(allRunning(', s.over_ms as overMs, s.practice_id as practiceId, (select target_min from practices p where p.id = s.practice_id) as practiceTarget')).all() as Running[], Date.now()))
+  const resume = (id: string): boolean => {
+    const at = db.prepare('select paused_at from sessions where id = ?').get(id) as { paused_at: string | null } | undefined
+    if (!at?.paused_at) return false
+    return db.prepare('update sessions set paused_ms = paused_ms + ?, paused_at = null where id = ?').run(Date.now() - new Date(at.paused_at).getTime(), id).changes > 0
+  }
   // A timer from the box ("5m tea"): a session with no task behind it, so the
   // floating timer shows it as it shows any other. Ending it deletes it: a
   // kettle is not effort worth a record.
   // One timer at a time; what you focus on (a session, rounds, a break) carries on underneath it.
   handle('timer:start', (goal: string, ms: number) => {
     db.prepare(`delete from sessions where ${PLAIN} and ended_at is null`).run()
+    // One still held for its count of five (startOne) begins now: the pill shows the timer, and nothing else lets it go.
+    const held = db.prepare('select id from sessions where ended_at is null and paused_at = started_at and paused_ms = 0').get() as { id: string } | undefined
+    if (held) resume(held.id)
     const id = randomUUID()
     db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms) values (?, '', ?, ?, ?)").run(id, now(), goal.trim() || null, ms)
     return write(id)
@@ -6058,12 +6066,7 @@ export function registerHaligtree(): void {
     return write(true)
   })
   handle('session:pause', (id: string) => write(db.prepare('update sessions set paused_at = ? where id = ? and paused_at is null').run(now(), id)))
-  handle('session:resume', (id: string) => {
-    const at = db.prepare('select paused_at from sessions where id = ?').get(id) as { paused_at: string | null } | undefined
-    if (!at?.paused_at) return
-    db.prepare('update sessions set paused_ms = paused_ms + ?, paused_at = null where id = ?').run(Date.now() - new Date(at.paused_at).getTime(), id)
-    return write(true)
-  })
+  handle('session:resume', (id: string) => resume(id) && write(true))
   // Called off: no record that it happened.
   handle('session:cancel', (id: string) => write(db.prepare('delete from sessions where id = ?').run(id)))
   // Abandoned: a session on a task ends, kept in the log marked abandoned and

@@ -192,11 +192,18 @@ try {
   check('at time up only its words and ring are in the accent, no button', filledLoud.length === 0, filledLoud.join(' | '))
   await both('1-pill-over', (path) => pill.screenshot({ path }))
 
-  // Looked at and left, it shuts, and the name is still whole beside “+10 min” and “Time's up” (22 Dec: larger words beside it cut it).
+  // Looked at and left, it shuts, and a name of three words still has its room beside “+10 min” and “Time's up” (22 Dec:
+  // larger words beside it cut “Hang the washing”). A longer one ends in “…”, as a name does anywhere.
   await pill.hover('[data-island]').catch(() => {}); await wait(700)
-  await pill.mouse.move(-40, -40)
-  const named = await until(() => pill.evaluate(() => { const one = document.querySelector('[data-session-goal]'); const chip = document.querySelector('[data-more-chip]'); return !!one && !!chip && one.scrollWidth <= one.clientWidth }), 40)
-  check('shut, at Time’s up, the pill shows the task’s whole name beside “+10 min”', named, await pill.evaluate(() => { const one = document.querySelector('[data-session-goal]'); return JSON.stringify({ words: one?.textContent, needs: one?.scrollWidth, has: one?.clientWidth, chip: !!document.querySelector('[data-more-chip]') }) }))
+  await pill.mouse.move(-40, -40); await wait(1200)
+  const room = await pill.evaluate(() => {
+    const one = document.querySelector('[data-session-goal]')
+    if (!one || !document.querySelector('[data-more-chip]')) return null
+    const copy = Object.assign(one.cloneNode(), { textContent: 'Hang the washing' }); copy.style.cssText = 'position:fixed;width:max-content'
+    one.parentElement.append(copy); const needs = copy.getBoundingClientRect().width; copy.remove()
+    return { needs: Math.round(needs), has: one.clientWidth }
+  })
+  check('shut, at Time’s up, the pill has room for “Hang the washing” beside “+10 min”', !!room && room.needs > 60 && room.needs <= room.has, JSON.stringify(room))
 
   // Done, from the open pill.
   await pill.hover('[data-island]').catch(() => {})

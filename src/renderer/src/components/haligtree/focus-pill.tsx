@@ -439,9 +439,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   // each run the pill shows, since one pill can go from a break to the session again.
   const [count, setCount] = useState<number | null>(null)
   useEffect(() => {
-    // Held since the moment it began: how the main process starts one with the rule on.
-    if (focus.pausedAt !== focus.startedAt || focus.pausedMs) return
-    setCount(5)
+    // Held since the moment it began: how the main process starts one with the rule on. Another shown in its place: no count.
+    setCount(focus.pausedAt === focus.startedAt && !focus.pausedMs ? 5 : null)
   }, [focus.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (count === null) return
@@ -1631,10 +1630,10 @@ const SLEPT_BAND = 92
 
 /** The answer a band or Time's up hopes for: a key of the pill's own material, raised a hair by the light on its top edge.
  *  Never filled with the accent: that is kept for what the pill says (the owner, 20 Dec: "your usual a.i generated taste ui"). */
-const KEY = 'flex shrink-0 cursor-pointer items-center rounded-full text-[0.7059rem] font-semibold whitespace-nowrap text-foreground tabular-nums outline-none transition-[background-color] duration-150 mf-pill-key'
-const PRIMARY = `${KEY} h-7 px-3`
+const KEY = 'flex shrink-0 cursor-pointer items-center text-[0.7059rem] font-semibold whitespace-nowrap text-foreground tabular-nums outline-none transition-[background-color] duration-150 mf-pill-key'
+const PRIMARY = `${KEY} h-7 rounded-md px-3`
 /** The same on the pill at rest: “+10 min”, “Go again”. */
-const CHIP_KEY = `${KEY} h-6 px-2`
+const CHIP_KEY = `${KEY} h-6 rounded-float px-2`
 const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
 const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-md px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
 /** A second answer that must read as a button, never as words: outlined (Keep going). */
