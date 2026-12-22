@@ -225,6 +225,7 @@ html:root[data-style='brutal']:not([data-light]) {
   height: 1.625rem;
   padding: 0 0.75rem;
   border-radius: 999px;
+  corner-shape: round;
   font-size: var(--text-control);
   color: color-mix(in oklab, var(--foreground) 80%, transparent);
   background: color-mix(in oklab, var(--foreground) 6%, transparent);

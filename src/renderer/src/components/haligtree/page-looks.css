@@ -379,6 +379,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 .mf-picture-busy .mf-orb-pill {
   padding: 4px 10px 4px 6px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--mf-float);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }

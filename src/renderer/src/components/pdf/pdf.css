@@ -964,6 +964,7 @@
   min-width: 1.1em;
   padding: 0 0.2em;
   border-radius: 999px;
+  corner-shape: round;
   background-color: var(--mf-accent-ink, var(--tt-brand-color-500));
   color: var(--background);
   font-size: 0.625rem;
@@ -2568,6 +2569,7 @@
   left: calc(100% + 0.5rem);
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--popover);
   color: var(--popover-foreground);
   box-shadow: var(--mf-panel-shadow), 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent);

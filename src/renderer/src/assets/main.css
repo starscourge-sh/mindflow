@@ -80,6 +80,7 @@
   width: round(var(--dot-size), 1px);
   height: round(var(--dot-size), 1px);
   border-radius: 999px;
+  corner-shape: round;
   background-color: var(--dot-ink);
   box-shadow: inset 0 0 0 1px var(--dot-edge, transparent), 0 0 0 var(--dot-halo) color-mix(in oklab, var(--dot-ink) var(--dot-glow), transparent);
   transition: box-shadow 150ms var(--mf-ease, ease-in-out);
@@ -4469,7 +4470,7 @@ html:not([data-light]) {
 [data-notch]:not([data-open], [data-carried]) [data-notch-ring]:is(:hover, :focus-visible) [data-notch-pill] { opacity: 1; transform: none; transition: opacity 0.2s ease-out 0.03s, transform 0.28s var(--notch-out) 0.03s; }
 /* One name at a time: the pointer's, over the one the keys are on, whose name is all its focus shows. */
 [data-notch]:has([data-notch-ring]:hover) [data-notch-ring]:focus-visible:not(:hover) [data-notch-pill] { opacity: 0; }
-[data-notch-ring] > span:first-child { border-radius: 9999px; transition: transform 0.12s, background-color 0.12s; }
+[data-notch-ring] > span:first-child { border-radius: 9999px; corner-shape: round; transition: transform 0.12s, background-color 0.12s; }
 /* The “+” has no ring of its own to show it is pointed at: a shade of the ink where one would be. */
 [data-notch-ring='plus']:is(:hover, :focus-visible) > span:first-child { background-color: color-mix(in oklab, var(--foreground) 9%, transparent); }
 [data-notch-ring]:active > span:first-child { transform: scale(0.95); }
@@ -5327,14 +5328,14 @@ aside:has(> .mf-orbit) { isolation: isolate; }
    value that already follows the hand made it trail the hand: the owner, 20 Dec, "i dont like how slow it is"). The
    ring's edge, which comes and goes at the ring, and the quiet while a sidebar place has the hand, are one short fade. */
 .mf-orbit-circle { position: absolute; transition: opacity 100ms var(--mf-ease); }
-.mf-orbit-circle > * { position: absolute; inset: 0; border-radius: 9999px; }
+.mf-orbit-circle > * { position: absolute; inset: 0; border-radius: 9999px; corner-shape: round; }
 :root[data-bin-hushed] .mf-orbit-circle { opacity: 0.15; }
 .mf-orbit-haze { background: radial-gradient(closest-side, color-mix(in srgb, var(--orbit-red) 38%, transparent), color-mix(in srgb, var(--orbit-red) 16%, transparent) 62%, transparent 100%); }
 .mf-orbit-ring { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-red) 22%, transparent), inset 0 0 18px color-mix(in srgb, var(--orbit-red) 10%, transparent);; transition: opacity 100ms var(--mf-ease); }
 .mf-orbit-air { overflow: hidden; -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
 .mf-orbit-grain { position: absolute; inset: 0; mix-blend-mode: screen; opacity: 0.14; }
 .mf-orbit-grain-on { animation: mf-orbit-grain 2.8s ease-in-out infinite; }
-.mf-mote { position: absolute; border-radius: 9999px; background: color-mix(in srgb, var(--orbit-red) 55%, white); opacity: 0.3; }
+.mf-mote { position: absolute; border-radius: 9999px; corner-shape: round; background: color-mix(in srgb, var(--orbit-red) 55%, white); opacity: 0.3; }
 .mf-mote-cream { background: #efe9dc; }
 .mf-mote-calm { animation: mf-mote 3s ease-in-out infinite; }
 .mf-mote-lively { box-shadow: 0 0 4px currentColor; color: color-mix(in srgb, var(--orbit-red) 55%, white); animation: mf-mote-lively 1s ease-in-out infinite; }
@@ -5611,9 +5612,11 @@ html:is([data-dragging], [data-split-drag]) [data-task-row] button[data-add-subt
 /* Apple's continuous corners on everything rounded (the owner, 7 Dec: "the apple version has a better roundedness,
    yours almost seems like its got sharp edges before it starts curving"). A plain radius is a circle's arc, so the
    straight edge turns into the curve all at once; a superellipse eases into it. Zero weight (:where), so any part can
-   ask for another shape. Circles stay circles: a dot, a tick, a face or a capsule is round on purpose, as in macOS. */
+   ask for another shape. Circles stay circles: a dot, a tick, a face or a capsule is round on purpose, as in macOS. One
+   rounded by a rule of its own (`border-radius: 50%` or 999px) says `corner-shape: round` beside it: without it a circle
+   stands 9% proud at its four corners, which is why the Bin's orbit never read as one (22 Dec). */
 :where(*, ::before, ::after) { corner-shape: superellipse(1.4); }
-:where(.rounded-full, .ink-dot) { corner-shape: round; }
+:where(.rounded-full, .rounded-\[50\%\]) { corner-shape: round; }
 /* A rounded box that clips a soft blur at its foot keeps the circle's arc: Chromium clips a continuous corner with a
    path, and under that path the blur's fading mask is dropped, so the fade at a page's foot became a hard-edged
    square (the owner, 7 Dec, Home's "From this week"). */
