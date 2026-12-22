@@ -157,7 +157,6 @@ import { sizeOfStored } from './lib/note-size'
 import { APP_NAME } from '../../main/name'
 import { plainWords } from '../../main/near'
 import { AUDIO_END } from '../../main/media-words'
-import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
 import { collectingNow, collectLine } from '@/lib/collect'
@@ -1642,6 +1641,17 @@ export default function App(): React.JSX.Element {
   attachRef.current = attachScreenshot
   // Always a fresh note: an old capture open stays as it was, and words half
   // written stay the draft, waiting as they do while any kept capture is open.
+  // The note a shot opened: as its editor is made it gets a line above the picture and one under it (a note stored may
+  // have lost its empty ones), the caret on the one under, as a shot into the box leaves it.
+  const shotNote = useRef('')
+  const roomRound = (editor: Editor): void => {
+    const line = { type: 'paragraph' }
+    const { firstChild, lastChild, content } = editor.state.doc
+    const chain = editor.chain()
+    if (lastChild?.type.name !== 'paragraph') chain.insertContentAt(content.size, line)
+    if (firstChild?.type.name !== 'paragraph') chain.insertContentAt(0, line)
+    chain.focus('end').run()
+  }
   const openRef = useRef(openCapture)
   openRef.current = openCapture
   useEffect(() => window.api.onPicture((shot) => {
@@ -1651,23 +1661,8 @@ export default function App(): React.JSX.Element {
     void window.api.captures.create({ kind: 'note', body: { type: 'doc', content: [{ type: 'paragraph' }, { type: 'image', attrs: { src: shot.url, caption } }, { type: 'paragraph' }] } }).then((id) => {
       if (!id) return refuse('The screenshot could not be saved. Try again')
       chime('shutter')
+      shotNote.current = id
       openRef.current(id)
-      // Once the note is in the editor: the caret on the line after the picture (as a shot from the box lands).
-      // Put there, and kept there for half a second while the opened note settles (its editor can be made again as it loads).
-      const caret = (tries = 0, held = 0): void => {
-        const editor = editorRef.current
-        const ready = !!editor && !!domOf(editor)?.querySelector('img')
-        // Saved, a note may lose its empty line: the line to write on is put back above the picture.
-        if (ready && editor.state.doc.firstChild?.type.name !== 'paragraph') editor.chain().insertContentAt(0, { type: 'paragraph' }).run()
-        // Saved, it may lose its empty last line too: the line after the picture is put back.
-        if (ready && editor.state.doc.lastChild?.type.name !== 'paragraph') editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).run()
-        const end = ready ? editor.state.doc.content.size - 1 : 0
-        if (ready && !(editor.isFocused && editor.state.selection.empty && editor.state.selection.from === end)) editor.chain().setTextSelection(end).focus().run()
-        if (ready ? held < 30 : tries < 60) setTimeout(() => caret(tries + 1, ready ? held + 1 : 0), 50)
-      }
-      caret()
-      // The box often gets the keys only after the area pick hands them back: the caret goes to the line after the picture then too.
-      window.addEventListener('focus', () => caret(0, 20), { once: true })
     })
   }), [])
   useEffect(() => {
@@ -2669,6 +2664,7 @@ export default function App(): React.JSX.Element {
                 quietOpen.current = false
                 editorRef.current = editor
                 words.ready(editor)
+                if (editing && editing.id === shotNote.current) roomRound(editor)
                 if (toEnd.current) (toEnd.current = false, requestAnimationFrame(() => editor.commands.focus('end')))
                 box.guard(editor)
                 // A second line typed, or words wrapping past the one: the pill grows into the box before this frame is

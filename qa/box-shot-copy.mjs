@@ -149,6 +149,13 @@ try {
   await boxAway()
   await h.waitForTimeout(1500)
   check('typing in the box and putting it away leaves the kept note as it was', await kept(), (await body(on.id)).slice(0, 300))
+  // ⇧⌘. from another app: an area picked, the box up with it in a new note, and what is typed at once goes under the
+  // picture, however slow the note is to open (it was looked for every 50 ms for a second, then given up: 22 Dec).
+  await electron.evaluate(() => globalThis.areaIntoBox())
+  check('⇧⌘. brings the box up with the area in a new note', await waitFor(async () => (await pictures()) === 1 && page.evaluate(() => !!document.activeElement?.closest('.tiptap'))), `${await pictures()} pictures; notices: ${await notices(page)}`)
+  await page.keyboard.type('Under the picture')
+  const under = await page.evaluate(() => { const at = [...document.querySelectorAll('.tiptap.ProseMirror > *')]; const pic = at.findIndex((one) => one.querySelector('img')); return { pic, words: at.findIndex((one) => one.textContent.includes('Under the picture')), first: at[0]?.textContent ?? '' } })
+  check('typed at once, the words go on the line under the picture, a line of its own left above it', under.pic === 1 && under.words === 2 && !under.first, JSON.stringify(under))
   check('no page errors', !c.errors.length, c.errors.slice(0, 3).join(' | '))
 } catch (error) {
   check('the journey ran to its end', false, error?.stack ?? error)
