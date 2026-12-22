@@ -2964,7 +2964,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         ) : (
           // On the add box's edges, left and right, its words on the box's ink edge: at the column's edge it stood wider
           // than the box over it (the owner, 18 Dec, Upcoming). One painting for the page, its example's too (`scene`).
-          <div className="list-edge [&_[data-empty]]:px-[calc(var(--list-ink)-var(--list-edge))]">
+          // Under “1 late, on Today”, a line's room between them: the painting's edge touched its words (22 Dec).
+          <div className={`list-edge [&_[data-empty]]:px-[calc(var(--list-ink)-var(--list-edge))] ${lateHere.length ? 'mt-5' : ''}`}>
           <Rest seed={scene} off={mode !== 'today'}>
           <Empty seed={scene}
             title={mode === 'today' ? 'Nothing due today' : mode === 'tomorrow' ? 'Nothing for tomorrow yet' : mode === 'routines' ? 'No routines' : mode === 'later' ? 'Nothing put off' : newOnly ? 'Nothing new in two days' : mode === 'alltasks' ? 'No open tasks' : 'Nothing coming up'}>

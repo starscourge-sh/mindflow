@@ -1747,8 +1747,9 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
         <div className="relative grid" style={{ gridTemplateColumns: cols, height: HOUR * 24 }}>
           <div className="relative">
             {zone && <ZoneHours zone={zone} day={keys[0]} />}
-            {hours.slice(1).filter((hour) => !showsToday || Math.abs(hour * 60 - nowMinute) > 12).map((hour) => (
-              <span key={hour} className="absolute right-2 -translate-y-1/2 text-meta text-muted-foreground tabular-nums" style={{ top: hour * HOUR }}>
+            {/* An hour the red pill would touch is left out: read in pixels, so at any zoom (at 14:47 it stood on “15:00”). */}
+            {hours.slice(1).filter((hour) => !showsToday || Math.abs(hour * 60 - nowMinute) * (HOUR / 60) >= 20).map((hour) => (
+              <span key={hour} data-cal-hour={hour} className="absolute right-2 -translate-y-1/2 text-meta text-muted-foreground tabular-nums" style={{ top: hour * HOUR }}>
                 {hm(dayjs().hour(hour).minute(0).toDate())}
               </span>
             ))}

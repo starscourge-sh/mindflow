@@ -1109,8 +1109,15 @@ try {
     await chain.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
     await chain.click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1600)
     const countedOnce = await countedToday() || await onHome()
-    // Gone from Home once done, or struck there: opened again from Tasks' “Done”, by its circle, as a person looks for it.
-    await side('Tasks'); await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
+    // Gone from Home once done, or struck there: opened again from “Done” at the foot of Tasks' All, by its circle, as a
+    // person looks for it. The matrix turned on above goes back to the list first: its four boxes hold only open tasks.
+    await side('Tasks'); await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900)
+    if (await h.locator('[data-matrix-list]').count()) {
+      await h.getByRole('button', { name: 'More', exact: true }).first().click(); await h.waitForTimeout(500)
+      await h.locator('[role="menu"] [role^="menuitem"]', { hasText: 'Eisenhower matrix' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(900)
+      await h.keyboard.press('Escape'); await h.waitForTimeout(300)
+    }
+    for (let n = 0; n < 12 && !await h.locator('[data-done-fold]').count(); n++) { await h.mouse.move(700, 500); await h.mouse.wheel(0, 900); await h.waitForTimeout(200) }
     const doneRow = h.locator('[data-task-row][data-done-today]', { hasText: 'Oil the bike chain' }).first()
     if (!await doneRow.count()) { await h.locator('[data-done-fold][aria-expanded=false]').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(700) }
     await doneRow.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
@@ -1138,7 +1145,7 @@ try {
     const kept = [await maybeAndBack('Ring the dentist today 11:58pm', 'Today'), await maybeAndBack('Learn the banjo', 'Later')]
     check('put in Maybe and undone, a task with a time has its time again and one with no day is out of Maybe again',
       kept.every((one) => one.away === 'in Maybe' && JSON.stringify(one.back) === JSON.stringify(one.was)) && kept[0].was[1] === false, JSON.stringify(kept))
-    // The other way about: one waiting in Maybe given a day with M on its row, then Undo: back in Maybe, not left with no
+    // The other way about: one waiting in Maybe, gone to with the arrows and given a day with M, then Undo: back in Maybe, not left with no
     // day and out of it. And one with a subtask in Maybe says the same count on the matrix as on its row in Tasks.
     const { id: banjo } = await s.v('task:add', 'Restring the banjo', null)
     await s.v('task:hold', banjo, new Date().toISOString()); await h.waitForTimeout(900)
@@ -1146,7 +1153,8 @@ try {
     if (await h.locator('[data-on-hold][aria-expanded=false]').count()) { await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(700) }
     const banjoRow = h.locator(`[data-task-row][data-id="${banjo}"]`).first()
     await banjoRow.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
-    await banjoRow.hover({ timeout: 4000 }).catch(() => null); await h.keyboard.press('m'); await h.waitForTimeout(1200)
+    for (let n = 0; n < 30 && !await banjoRow.evaluate((row) => row.hasAttribute('data-cursor')).catch(() => false); n++) { await h.keyboard.press('ArrowDown'); await h.waitForTimeout(80) }
+    await h.keyboard.press('m'); await h.waitForTimeout(1200)
     const given = !(await waits())
     await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(1200)
     check('a task in Maybe given tomorrow with M, then Undo: it waits in Maybe again', given && await waits(), JSON.stringify({ given, back: await waits() }))
@@ -1154,7 +1162,12 @@ try {
     const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
     await s.v('task:hold', later, new Date().toISOString())
     await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
-    const says = async (box) => ((await h.locator(box).filter({ hasText: 'Pack for Lisbon' }).first().innerText({ timeout: 4000 }).catch(() => '')).match(/\d+\/\d+/) ?? [''])[0]
+    // A long list draws only what is near: scrolled down to it, as a person would.
+    const says = async (box) => {
+      const row = h.locator(box).filter({ hasText: 'Pack for Lisbon' }).first()
+      for (let n = 0; n < 14 && !await row.count(); n++) { await h.mouse.move(700, 500); await h.mouse.wheel(0, 500); await h.waitForTimeout(200) }
+      return ((await row.innerText({ timeout: 4000 }).catch(() => '')).match(/\d+\/\d+/) ?? [''])[0]
+    }
     const counts = { Tasks: await says('[data-task-row]') }
     await homeTasks(); counts.Home = await says('[data-page] [data-index]')
     check('a task with one of its two subtasks in Maybe counts both on Home as in Tasks', counts.Tasks === '0/2' && counts.Home === counts.Tasks, JSON.stringify(counts))

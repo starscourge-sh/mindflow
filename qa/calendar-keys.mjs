@@ -12,7 +12,8 @@ const shots = process.env.QA_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const results = []
 const check = (name, ok, detail = '') => (results.push(!!ok), console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${String(detail).slice(0, 400)})` : ''}`), !!ok)
-const c = await sandbox({ width: 1300, height: 860 })
+// Thirteen minutes to three: the red pill saying the time now stands just above an hour's own label.
+const c = await sandbox({ width: 1300, height: 860, at: '14:47' })
 const { h, go, size, page } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const shot = async (name, target = h) => shots && target.screenshot({ path: `${shots}/${name}.png` }).catch(() => {})
@@ -44,6 +45,14 @@ try {
   now = await hours()
   check('…g g: back to the day’s first hour', !!now && now.top <= 1, JSON.stringify(now))
   await shot('week-gg')
+  // The time now, in its red pill, never stands on an hour's label (at 14:47 it cut through “15:00”, 22 Dec).
+  const pill = await h.evaluate(() => {
+    const at = (el) => { const { top, bottom } = el.getBoundingClientRect(); return { top, bottom } }
+    const now = document.querySelector('[data-cal-now-pill]'), box = now && at(now)
+    const hours = [...document.querySelectorAll('[data-cal-hour]')]
+    return { now: now?.textContent, hours: hours.length, met: hours.filter((one) => box && at(one).top < box.bottom && at(one).bottom > box.top).map((one) => one.textContent) }
+  })
+  check('Week: the time now stands clear of every hour written beside it', !!pill.now && pill.hours > 20 && !pill.met.length, JSON.stringify(pill))
 
   await h.keyboard.press('m')
   await wait(900)
@@ -125,6 +134,8 @@ try {
   // which finds any folder by its name. The menu it had listed the first forty and said nothing of the rest (22 Dec).
   {
     const folder = (await c.v('folders')).find((one) => !one.archived)
+    // The list of calendars is in the panel at the left, folded until its button is pressed.
+    await h.locator('[data-cal-left-toggle][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => {}); await wait(700)
     await h.locator('[data-cal-layers] [data-cal-layer]').first().click({ button: 'right' }); await wait(600)
     await h.locator('[role="menuitem"]', { hasText: /Keep its notes in a folder|Its notes go to/ }).first().click(); await wait(700)
     await h.keyboard.type(folder?.name ?? '', { delay: 25 }); await wait(500)
