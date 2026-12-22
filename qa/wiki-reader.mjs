@@ -174,6 +174,9 @@ try {
   if (gem) {
     await c.send('capture', gem.id); await wait(1200)
     await c.both(`${shots}/w4-gem-citation`)
+    // Named by its own words, so its page says them once, never as a title and again under it (22 Dec).
+    const said = await h.evaluate((id) => { const page = document.querySelector(`[data-open="${id}"]`); return { title: !!page?.querySelector('[data-page-title]'), times: (page?.innerText.match(/a long peace that lasted about two centuries/g) ?? []).length } }, gem.id)
+    check('the kept line is on its page once, with no title saying it again', !said.title && said.times === 1, JSON.stringify(said))
     // A web page has no pages: its gem asks for none (the owner, 6 Dec, of "Add page" on a web quote: "whats that?").
     check('the gem kept from a web page offers no page number', await h.evaluate((id) => !document.querySelector(`[data-open="${id}"] [data-page-number]`), gem.id), '')
     // Its source said once in its words (the citation line) and once in "More from this source": the caption under the

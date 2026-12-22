@@ -98,7 +98,7 @@ export function registerFolderGems(): void {
   const candidates = (folder: string): { all: GemIdea[]; ruled: GemIdea[] } => {
     const seen = new Set((db.prepare('select line from folder_gem_seen where folder_id = ?').all(folder) as { line: string }[]).map((row) => row.line))
     // A line kept already: a gem's name, a passage's words, or a card's question.
-    const gems = db.prepare(`select title, passage from captures where remembered_at is not null and status != 'discarded'
+    const gems = db.prepare(`select label(title, body, named) as title, passage from captures where remembered_at is not null and status != 'discarded'
       union all select prompt, null from nuggets where tier = 'card' and binned_at is null`).all() as { title: string | null; passage: string | null }[]
     for (const gem of gems) for (const said of [gem.title, gem.passage]) if (said) seen.add(keyOf(said))
     const notes = [
@@ -162,7 +162,7 @@ export function registerFolderGems(): void {
       const from = db.prepare('select attribution, medium from captures where id = ?').get(idea.id) as { attribution: string | null; medium: string | null } | undefined
       // Someone's words keep who said them ("- Will Durant"), as the capture box reads a quote's tail.
       gem = rememberedNote({
-        title: cut(idea.line, 160), kind: kindOf(idea.line) === 'quote' ? 'quote' : 'note', body: idea.line,
+        kind: kindOf(idea.line) === 'quote' ? 'quote' : 'note', body: idea.line,
         attribution: saidBy(idea.line).who || from?.attribution?.trim() || null, medium: from?.medium?.trim() || (saidBy(idea.line).who ? null : idea.title),
         passage: { from: idea.id, key: idea.line }
       }).id

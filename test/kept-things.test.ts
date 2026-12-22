@@ -93,8 +93,8 @@ function book(): DatabaseSync {
   gem.run('g-word', 'nugget', 'c-word', 'word', 'Petrichor', doc('Petrichor', 'The smell of rain on dry earth.'), '2026-11-05T00:00:00.000Z', OLD, 'What does “Petrichor” mean?', '{"s":1}', '2026-12-30T00:00:00.000Z', null, 'fg2', null, null, null, null, 0, 'pushed')
   // Kept from a PDF's highlight.
   gem.run('g-pdf', 'nugget', null, 'quote', 'Call me Ishmael', JSON.stringify('Call me Ishmael.'), '2026-11-06T00:00:00.000Z', OLD, null, null, null, null, null, null, null, 'Melville', null, 0, 'encounter')
-  // Made in Gems by itself, and one in the Bin.
-  gem.run('g-alone', 'nugget', null, 'note', '', doc('A thought on its own'), '2026-11-07T00:00:00.000Z', OLD, null, null, null, null, null, null, null, null, null, 0, 'encounter')
+  // Made in Gems by itself and named by the reader, and one in the Bin.
+  gem.run('g-alone', 'nugget', null, 'note', 'Solitude', doc('A thought on its own'), '2026-11-07T00:00:00.000Z', OLD, null, null, null, null, null, null, null, null, null, 0, 'encounter')
   gem.run('g-binned', 'nugget', null, 'note', 'Gone', doc('Gone'), '2026-11-08T00:00:00.000Z', OLD, null, null, null, null, null, null, '2026-11-20T00:00:00.000Z', null, null, 0, 'encounter')
   // A question from an Inbox note, with a clue from a note and one typed in, answered.
   db.prepare(`insert into nuggets (id, tier, capture_id, kind, title, body, created_at, updated_at, closed_at, closed_how, answer) values
@@ -142,6 +142,10 @@ test("a reader's book opens after the update with every gem a marked note, every
     assert.equal(one<{ fields: string }>(db, "select fields from captures where id = 'c-term'").fields, '{"definition":"A small sheltered bay.","language":"en"}')
     assert.equal(plainOf(one<{ body: string }>(db, "select body from captures where id = 'c-word'").body), 'Petrichor')
     assert.equal(JSON.parse(one<{ fields: string }>(db, "select fields from captures where id = 'c-word'").fields).definition, 'The smell of rain on dry earth.')
+
+    // A gem titled by its own first words is named by them, so its page never says them twice; a title of its own stays.
+    assert.deepEqual(all(db, "select id, title, named from captures where id in ('g-alone', 'g-lifted', 'g-pdf') order by id"),
+      [{ id: 'g-alone', title: 'Solitude', named: 1 }, { id: 'g-lifted', title: '', named: 0 }, { id: 'g-pdf', title: '', named: 0 }])
 
     // A link's address, name and card are its properties now, its words only the reader's own, and its site where it is from.
     const link = one<{ body: string; fields: string; medium: string | null }>(db, "select body, fields, medium from captures where id = 'c-link'")
@@ -302,6 +306,7 @@ test('a book moved before lifted quotes and terms stayed so opens with each a qu
     insert into captures (id, number, kind, kind_was, status, body, captured_at, attribution, medium, origin_id, passage, folder_id, remembered_at, mode)
       values ('q', 1, 'passage', 'quote', 'filed', '${doc('Call me Ishmael.')}', '${OLD}', 'Melville', 'Moby-Dick', 'c-book', 'p. 1', 'passages', '${OLD}', 'encounter');
     insert into captures (id, number, kind, kind_was, status, body, captured_at, origin_id, folder_id) values ('p', 2, 'passage', 'note', 'filed', '${doc('A line of mine.')}', '${OLD}', 'c-mine', 'passages');
+    insert into captures (id, number, title, named, kind, status, body, captured_at, remembered_at) values ('n', 4, 'Rain on dry earth', 1, 'note', 'filed', '${doc('Rain on dry earth.', 'It has a name.')}', '${OLD}', '${OLD}');
     insert into captures (id, number, kind, kind_was, status, body, captured_at, origin_id, passage, folder_id, remembered_at, mode)
       values ('t', 3, 'passage', 'word', 'filed', '${doc('Petrichor', 'The smell of rain on dry earth.')}', '${OLD}', 'c-mine', 'Petrichor', 'passages', '${OLD}', 'encounter');
     insert into pdf_highlights (id, src, page, quote, start, end, gem_id, created_at) values ('h', 'book.pdf', 1, 'Call me Ishmael.', 0, 16, 'q', '${OLD}')`)
@@ -317,6 +322,7 @@ test('a book moved before lifted quotes and terms stayed so opens with each a qu
     assert.deepEqual([term.kind, term.kind_was, term.folder_id, term.origin_id, term.remembered_at, plainOf(term.body), JSON.parse(term.fields ?? '{}').definition],
       ['word', null, 'passages', 'c-mine', OLD, 'Petrichor', 'The smell of rain on dry earth.'])
     assert.equal(n(db, "select count(*) as n from nuggets where tier = 'card' and capture_id = 't'"), 1, 'its card is made')
+    assert.deepEqual({ ...one(db, "select title, named from captures where id = 'n'") }, { title: '', named: 0 }, 'titled by its own first words: named by them, never said twice')
     const before = all(db, 'select * from captures order by id')
     const cardsBefore = all(db, 'select * from nuggets order by id')
     keptThingsStart(db, { backupDir: null, versionTriggers })

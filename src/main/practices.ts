@@ -311,7 +311,7 @@ export function registerPractices(): void {
     const row = db.prepare('select p.id from sessions s join practices p on p.id = s.practice_id where s.id = ?').get(session) as { id: string } | undefined
     if (!row) return null
     // A gem: a note marked to remember (kept-things.ts).
-    const { id } = rememberedNote({ title: cut(words.split('\n')[0], 120), body: words })
+    const { id } = rememberedNote({ body: words })
     db.prepare('update sessions set recap = ? where id = ?').run(words, session)
     db.prepare('update practices set last_note = ? where id = ?').run(words, row.id)
     changed()

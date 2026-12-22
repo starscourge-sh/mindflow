@@ -36,7 +36,7 @@ import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
-import { KEPT_COLUMNS, passagesFolder, termCard, termOut } from './kept-things'
+import { KEPT_COLUMNS, ownTitle, passagesFolder, termCard, termOut } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -988,7 +988,8 @@ export function rememberedNote(note: { title?: string; kind?: string; body: unkn
   private?: boolean; source?: string; fields?: string | null; folder?: string | null; remember?: boolean; mode?: 'encounter' | 'pushed';
   passage?: { from?: string | null; key?: string | null; pageUrl?: string | null; pageName?: string | null } | null }): { id: string; number: number } {
   const at = note.at ?? new Date().toISOString()
-  const title = (note.title ?? '').trim()
+  // Named by its first line, as every note is, unless it has a title of its own.
+  const title = ownTitle(note.title, JSON.stringify(note.body ?? null))
   const passage = note.passage ?? null
   const folder = passage ? passagesFolder(db, at) : note.folder ?? null
   // Lifted words are a passage, saying what they were (`kind_was`); a quote or a term stays a quote or a term wherever
@@ -997,7 +998,7 @@ export function rememberedNote(note: { title?: string; kind?: string; body: unkn
   const lifted = !!passage && note.kind !== 'word' && note.kind !== 'quote'
   const made = insert({ title, kind: (lifted ? 'passage' : note.kind ?? 'note') as never, body: note.body as never, source: note.source }, at, { status: 'filed', folder })
   db.prepare(`update captures set named = ?, remembered_at = ?, mode = ?, attribution = ?, medium = ?, private = max(private, ?), fields = ?, kind_was = ?,
-    origin_id = ?, passage = ?, page_url = ?, window_title = ? where id = ?`).run(title && title !== 'Untitled' ? 1 : 0, note.remember === false ? null : at,
+    origin_id = ?, passage = ?, page_url = ?, window_title = ? where id = ?`).run(title ? 1 : 0, note.remember === false ? null : at,
     note.remember === false ? null : (note.mode ?? 'encounter'), note.attribution?.trim() || null, note.medium?.trim() || null, note.private ? 1 : 0,
     note.fields ?? (db.prepare('select fields from captures where id = ?').get(made.id) as { fields: string | null }).fields, lifted ? (note.kind ?? 'note') : null, passage?.from ?? null, passage?.key?.trim() || null, passage?.pageUrl || null,
     passage?.pageName || null, made.id)

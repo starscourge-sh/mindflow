@@ -110,6 +110,26 @@ export const plainOf = (body: string | null | undefined): string => {
 }
 const firstLine = (body: string | null | undefined): string => plainOf(body).split('\n').map((one) => one.replace(/\s+/g, ' ').trim().toLowerCase()).find(Boolean)?.slice(0, 60) ?? ''
 
+/**
+ * A note's title when it has one of its own, or '' when it only says the note's first line again (all of it, or as much
+ * as a title takes): a gem had to have a title, so each was given its first words, and the page of the note it became
+ * said them twice, as its title and under it (22 Dec). With none, a note is named by its first line, as every note is.
+ */
+export function ownTitle(title: string | null | undefined, body: string | null | undefined): string {
+  // Letters and digits only: a title drops the mark its line ends on, and the words' own bold and quote marks.
+  const plain = (words: string): string => words.replace(/[^\p{L}\p{N}+]+/gu, ' ').trim().toLowerCase()
+  const own = (title ?? '').trim()
+  const said = plain(own)
+  const line = plainOf(body).split('\n').map(plain).find(Boolean)
+  return own === 'Untitled' || (line && (line === said || (said.length >= 60 && line.startsWith(said)))) ? '' : own
+}
+/** The notes given their first words as a title before that: each named by its first line now. Run at every start; with none left it changes nothing. */
+function ownTitles(db: DatabaseSync): void {
+  const named = db.prepare("select id, title, body from captures where named = 1 and remembered_at is not null and coalesce(source, '') = ''").all() as { id: string; title: string; body: string | null }[]
+  const drop = db.prepare("update captures set title = '', named = 0 where id = ?")
+  for (const one of named) if (!ownTitle(one.title, one.body)) drop.run(one.id)
+}
+
 const TAGS_ONLY = /^(#[^\s#]+\s*)+$/
 /**
  * A term caught as its word with its meaning on the lines under it ("petrichor", then "The smell of rain on dry
@@ -192,6 +212,7 @@ export const WITH_NOTE = '{"with":"note"}'
 export function keptThingsStart(db: DatabaseSync, options: Parameters<typeof keptThings>[1]): KeptThingsResult {
   const told = keptThings(db, options)
   liftedKinds(db)
+  ownTitles(db)
   keptTriggers(db)
   return told
 }
@@ -478,9 +499,9 @@ export function keptThings(db: DatabaseSync, { backupDir, versionTriggers, now =
         const folder = isQuestion ? null : passage ? passagePlace() : writingFolder(gem)
         // A source note's "promoted" (it left the Inbox for this gem) is "kept in Writing" now.
         if (source && source.status === 'promoted') db.prepare("update captures set status = 'filed', exited_at = ? where id = ?").run(source.exited_at, source.id)
-        const title = String(gem.title ?? '').trim()
+        const title = isQuestion ? String(gem.title ?? '').trim() : ownTitle(String(gem.title ?? ''), gem.body)
         insertNote.run(gem.id, title, kind, status, isQuestion ? questionBody(gem) : gem.body ?? 'null', String(gem.created_at), String(gem.source ?? ''),
-          !isQuestion && title && title !== 'Untitled' ? 1 : 0, gem.source ? String(gem.created_at) : null, str(gem.updated_at), Number(gem.private ?? 0),
+          !isQuestion && title ? 1 : 0, gem.source ? String(gem.created_at) : null, str(gem.updated_at), Number(gem.private ?? 0),
           str(gem.pinned_at), str(gem.remind_at), str(gem.attribution), str(gem.medium), binned ? str(gem.binned_at) : null, Number(gem.surfacing_weight ?? 1),
           gem.capture_id ?? null, lifted ? (str(gem.kind_was) ?? gem.kind) : str(gem.kind_was), str(gem.archived_at), str(gem.archived_was), str(gem.fields),
           str(gem.aliases), binned ? binnedWas(gem, isQuestion ? 'asked' : gem.unsorted ? 'open' : 'filed') : str(gem.binned_was), str(gem.page_name), str(gem.page_url), folder, str(gem.last_visited_at), str(gem.origins),

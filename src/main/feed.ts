@@ -587,7 +587,7 @@ export function registerFeed(): void {
       { type: 'paragraph', content: [linkNode(old.href ?? linkId(old.type, old.id), cut(old.title.replace(/\s+/g, ' ').trim() || 'Untitled', 80), !!old.href)] }
     ] }
     // A gem: a note marked to remember, in your words (kept-things.ts).
-    const { id } = rememberedNote({ title: cut(said.split('\n')[0], 160), body: doc })
+    const { id } = rememberedNote({ body: doc })
     db.prepare('insert into feed_restacks (id, of_key, made_day) values (?, ?, ?)').run(id, key, dayKey())
     changed({ kind: 'capture', id })
     return id

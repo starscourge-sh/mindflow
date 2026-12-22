@@ -1944,13 +1944,13 @@ export function registerHaligtree(): void {
     search: (query: string) => {
       const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`
       return db.prepare(`select id, title from (
-        select id, coalesce(nullif(trim(title), ''), 'Note') as title from captures where private = 0 and status != 'discarded' and archived_at is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
+        select id, coalesce(nullif(trim(${LABEL}), ''), 'Note') as title from captures where private = 0 and status != 'discarded' and archived_at is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
         union all
         select id, coalesce(nullif(trim(title), ''), 'Page') from nuggets where private = 0 and binned_at is null and archived_at is null and superseded_by is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
       ) limit 20`).all(like, like, like, like) as { id: string; title: string }[]
     },
     read: (id: string) => {
-      const cap = db.prepare('select title, body, private from captures where id = ?').get(id) as { title: string; body: string | null; private: number } | undefined
+      const cap = db.prepare(`select ${LABEL} as title, body, private from captures where id = ?`).get(id) as { title: string; body: string | null; private: number } | undefined
       const nug = cap ? undefined : db.prepare('select title, body, private from nuggets where id = ?').get(id) as { title: string; body: string | null; private: number } | undefined
       const row = cap ?? nug
       if (!row) return 'missing' as const
@@ -3139,7 +3139,7 @@ export function registerHaligtree(): void {
     // The page it was lifted from, exactly: the reader's own address, else the last web link in the words (item 51).
     const address = addressInWords(text)
     const from = origin.captureId && db.prepare('select 1 from captures where id = ?').get(origin.captureId) ? origin.captureId : null
-    const passageOf = (): string => rememberedNote({ title: cut(text.split('\n')[0], 160), kind: origin.kind === 'quote' || origin.kind === 'word' ? origin.kind : 'note', body: text, attribution, medium, remember: origin.remember !== false,
+    const passageOf = (): string => rememberedNote({ kind: origin.kind === 'quote' || origin.kind === 'word' ? origin.kind : 'note', body: text, attribution, medium, remember: origin.remember !== false,
       private: !!from && !!(db.prepare('select private from captures where id = ?').get(from) as { private: number }).private,
       passage: { from, key: origin.passage, pageUrl: address || null, pageName: (address && nameInWords(text)) || null } }).id
     // A card made while reading is a card; ⌥ held (or Settings' "Cards made while reading: a passage") keeps its words
@@ -3217,7 +3217,7 @@ export function registerHaligtree(): void {
   // Nothing is deleted: the wrong version beside the right one teaches more than either alone.
   handle('supersede', (id: string, truth: string) => {
     const old = db.prepare('select kind, attribution, medium, private, folder_id as folder from captures where id = ?').get(id) as { kind: string; attribution: string | null; medium: string | null; private: number; folder: string | null }
-    const { id: fixed } = rememberedNote({ title: cut(truth.split('\n')[0], 160), kind: old.kind === 'passage' ? 'note' : old.kind, body: truth, attribution: old.attribution, medium: old.medium, private: !!old.private, folder: old.folder })
+    const { id: fixed } = rememberedNote({ kind: old.kind === 'passage' ? 'note' : old.kind, body: truth, attribution: old.attribution, medium: old.medium, private: !!old.private, folder: old.folder })
     db.prepare('update captures set superseded_by = ? where id = ?').run(fixed, id)
     db.prepare("update nuggets set suspended = 1 where tier = 'card' and capture_id = ?").run(id)
     return write(fixed)
@@ -4329,7 +4329,7 @@ export function registerHaligtree(): void {
     const out: { src: string; title: string; id: string | null }[] = []
     const seen = new Set<string>()
     const add = (src: string | undefined, title: string, id: string | null): void => void (src && !seen.has(src) && out.length < 60 && (seen.add(src), out.push({ src, title, id })))
-    for (const row of db.prepare(`select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, title, medium, passage, body, captured_at from captures where ${LIFTED_NOTE} and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc limit 40`).all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
+    for (const row of db.prepare(`select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, ${LABEL}, medium, passage, body, captured_at from captures where ${LIFTED_NOTE} and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc limit 40`).all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
       add(PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
     for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
       for (const match of withoutStickers(row.body).matchAll(new RegExp(PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
@@ -5558,7 +5558,7 @@ export function registerHaligtree(): void {
   // A meeting's action items still open (not ticked, not yet a task: a task shows as one already), for Today and the
   // week: the newest meetings first, since the day asked.
   handle('meeting:open-items', (since: string) => {
-    const rows = db.prepare(`select id, title, captured_at as at, body from captures where status != 'discarded' and captured_at >= ? and body like '%"type":"meeting"%' order by captured_at desc limit 40`).all(String(since)) as { id: string; title: string; at: string; body: string }[]
+    const rows = db.prepare(`select id, ${LABEL} as title, captured_at as at, body from captures where status != 'discarded' and captured_at >= ? and body like '%"type":"meeting"%' order by captured_at desc limit 40`).all(String(since)) as { id: string; title: string; at: string; body: string }[]
     return rows.flatMap((row) => {
       try {
         const meeting = (JSON.parse(row.body).content ?? []).find((one: { type?: string }) => one?.type === 'meeting')
@@ -6138,7 +6138,7 @@ export function registerHaligtree(): void {
     db.prepare('update sessions set ended_at = ?, recap = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ?').run(settleOver(db, id, Date.parse(at)) ?? at, recap, at, id)
     if (close) finish((db.prepare('select task_id from sessions where id = ?').get(id) as { task_id: string }).task_id, id)
     // Kept: a note of its own, remembered.
-    if (keep && recap.trim()) rememberedNote({ title: cut(recap.split('\n')[0], 120), kind: 'note', body: recap })
+    if (keep && recap.trim()) rememberedNote({ kind: 'note', body: recap })
     return write(true)
   })
   // "How did it go?", answered after the session has already ended (from the

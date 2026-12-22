@@ -280,7 +280,7 @@ function eventOf(key: string): (Occurrence & { linked: { id: string; title: stri
   else if (row && master) one = shape(row, key, row.start_at, row.end_at, noted, master)
   else if (master && at) one = shape(master, key, at, dayjs(at).add(dayjs(master.end_at).diff(master.start_at), 'ms').toISOString(), noted, master)
   if (!one) return null
-  const linked = db.prepare(`select c.id, coalesce(nullif(c.title, ''), 'Untitled') as title from event_notes n join captures c on c.id = n.capture_id
+  const linked = db.prepare(`select c.id, coalesce(nullif(label(c.title, c.body, c.named), ''), 'Untitled') as title from event_notes n join captures c on c.id = n.capture_id
     where n.event_key = ? and c.status != 'discarded' order by n.created_at`).all(key) as { id: string; title: string }[]
   return { ...heardIn(one, recordingsBetween(dayjs(one.start).subtract(1, 'day').toISOString(), one.end)), linked }
 }

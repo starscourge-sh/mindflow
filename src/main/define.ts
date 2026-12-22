@@ -2,7 +2,7 @@ import { ipcMain, net, shell } from 'electron'
 import { unreached } from './outside'
 import { readFile } from 'fs/promises'
 
-import { database } from './captures'
+import { LABEL, database } from './captures'
 import { distance, near } from './near'
 import { macLookUp, readMac, readThesaurus } from './mac-dictionary'
 import { macThesaurus } from './mac-thesaurus'
@@ -161,10 +161,10 @@ export function registerDefine(): void {
     const names = (Array.isArray(raw) ? raw : [raw]).filter((one): one is string => typeof one === 'string' && !!one.trim()).map((one) => one.trim().toLowerCase())
     if (!names.length) return null
     const marks = names.map(() => '?').join(', ')
-    const lookup = db.prepare(`select id, title, captured_at as since from captures where kind = 'word' and status != 'discarded' and lower(trim(title)) in (${marks}) order by captured_at limit 1`).get(...names) as { id: string; title: string; since: string } | undefined
+    const lookup = db.prepare(`select id, ${LABEL} as title, captured_at as since from captures where kind = 'word' and status != 'discarded' and lower(trim(${LABEL})) in (${marks}) order by captured_at limit 1`).get(...names) as { id: string; title: string; since: string } | undefined
     if (lookup) return { type: 'capture', gem: false, ...lookup }
     // A gem is a note marked to remember (kept-things.ts).
-    const gem = db.prepare(`select id, title, remembered_at as since from captures where remembered_at is not null and status != 'discarded' and lower(trim(title)) in (${marks}) order by remembered_at limit 1`).get(...names) as { id: string; title: string; since: string } | undefined
+    const gem = db.prepare(`select id, ${LABEL} as title, remembered_at as since from captures where remembered_at is not null and status != 'discarded' and lower(trim(${LABEL})) in (${marks}) order by remembered_at limit 1`).get(...names) as { id: string; title: string; since: string } | undefined
     return gem ? { type: 'capture', gem: true, ...gem } : null
   })
 
