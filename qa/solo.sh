@@ -80,7 +80,9 @@ echo "[solo] turn after $(( $(date +%s) - start ))s; load:$(uptime | sed 's/.*av
 began=$SECONDS
 # The job runs in its own process group, so stopping it stops everything it started.
 set -m
-case "$*" in *electron-vite*|*"tsc "*|*"npm run build"*) nice -n 19 "$@" & ;; *) "$@" & ;; esac
+# Every job runs behind the person's own apps: the Mac gives it only what they leave over (the owner, 22 Dec: "you are
+# maxing out my cpu"). A build or a typecheck, which nothing times, stands further back still.
+case "$*" in *electron-vite*|*"tsc "*|*"npm run build"*) taskpolicy -c utility nice -n 19 "$@" & ;; *) taskpolicy -c utility nice -n 5 "$@" & ;; esac
 job=$!
 ( sleep "$max"; echo "[solo] stopped after ${max}s: over the limit (SOLO_MAX, at most 600)" >&2
   kill -TERM -"$job" 2>/dev/null; sleep 5; kill -KILL -"$job" 2>/dev/null ) </dev/null >/dev/null &
