@@ -18,6 +18,23 @@ import type { DatabaseSync } from 'node:sqlite'
  */
 export const LETTERS_UNDER = 200_000
 
+/** The most versions a note holds. Its history thins out past it; it never loses its beginning. */
+export const VERSIONS = 100
+/**
+ * Which version goes when one more is kept than a note holds: the one whose going leaves the smallest hole for its age,
+ * so all of the last day's stay, then fewer the older they
+ * are. Never the first draft, nor the one just kept. Only the oldest went before, so a page written on every day for
+ * a month had lost its first draft, and nothing said so (22 Dec).
+ */
+const thinned = (key: string): string => `
+        delete from versions where id = (
+          select id from (
+            select id, julianday(saved_at) as at, lag(julianday(saved_at)) over (order by saved_at, id) as before,
+              lead(julianday(saved_at)) over (order by saved_at, id) as after, count(*) over () as held
+            from versions where item_id = ${key})
+          where held > ${VERSIONS} and before is not null and after is not null
+          order by at > julianday('now') - 1, (after - before) / max(julianday('now') - at, 0.0001) limit 1);`
+
 const stamp = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
 const bytes = (words: string): string => `length(cast(${words} as blob))`
 const lot = (size: (words: string) => string): string =>
@@ -30,7 +47,7 @@ export const versionRule = (key: string): string => `
           or case when ${bytes('old.body')} < ${LETTERS_UNDER} then ${lot((words) => `length(${words})`)} else ${lot(bytes)} end)
       begin
         insert into versions (item_id, body, saved_at) values (${key}, old.body, ${stamp});
-        delete from versions where item_id = ${key} and id not in (select id from versions where item_id = ${key} order by id desc limit 50);
+${thinned(key).slice(1)}
       end;`
 
 /**

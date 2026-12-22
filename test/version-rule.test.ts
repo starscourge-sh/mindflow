@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { LETTERS_UNDER, versionRule } from '../src/main/version-rule.ts'
+import { LETTERS_UNDER, versionRule, VERSIONS } from '../src/main/version-rule.ts'
 
 /** A book with the rule's trigger on it, and one note that kept a version a moment ago (so only "a lot went at once" can keep another). */
 function book(rule: string, body: string): { save: (next: string) => number; bytes: number } {
@@ -79,4 +79,28 @@ test('with no version in the last ten minutes, any change keeps one, on either s
     db.prepare("update captures set body = ? where id = 'n'").run(`${body}!`)
     assert.equal((db.prepare('select body from versions').get() as { body: string }).body, body)
   }
+})
+
+test('a page written on every day for two years keeps its first draft, all of the last day’s versions, and fewer the older they are, never more than the most a note holds (22 Dec: the fiftieth pushed the first draft out)', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('create table captures (id text primary key, body text); create table versions (id integer primary key autoincrement, item_id text not null, body text, saved_at text not null); create index versions_by_item on versions(item_id, saved_at); create table clock (at text)')
+  // The same rule, told the time by the test instead of the Mac.
+  db.exec(`create trigger captures_versions before update of body on captures ${rule.replaceAll("'now'", '(select at from clock)')}`)
+  db.exec("insert into captures (id, body) values ('n', 'the first draft'), ('other', 'left alone'); insert into clock values ('')")
+  const start = Date.parse('2025-01-01T09:00:00Z')
+  const DAY = 86_400_000
+  // Five sittings a day, eleven minutes and more apart.
+  for (let day = 0; day < 730; day++) for (let sitting = 0; sitting < 5; sitting++) {
+    db.prepare('update clock set at = ?').run(new Date(start + day * DAY + sitting * 40 * 60_000).toISOString())
+    db.prepare("update captures set body = ? where id = 'n'").run(`day ${day}, sitting ${sitting}`)
+  }
+  const kept = db.prepare("select body, saved_at as at from versions where item_id = 'n' order by id").all() as { body: string; at: string }[]
+  assert.equal(kept.length, VERSIONS)
+  assert.equal(kept[0].body, 'the first draft')
+  const end = start + 729 * DAY + 160 * 60_000
+  const aged = (from: number, to: number): number => kept.filter((one) => { const age = (end - Date.parse(one.at)) / DAY; return age >= from && age < to }).length
+  assert.equal(aged(0, 1), 5, 'every one of the last day’s')
+  // The same stretch of time holds fewer the further back it lies, and no long stretch of the page's life is left bare.
+  assert.ok(aged(1, 31) > aged(31, 61) && aged(31, 61) >= aged(331, 361), JSON.stringify([aged(1, 31), aged(31, 61), aged(331, 361)]))
+  assert.ok(aged(365, 730) >= 5, `the first year is still there: ${aged(365, 730)}`)
 })
