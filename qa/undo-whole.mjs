@@ -209,6 +209,9 @@ const both = async (note, how, act, keys = { undo: 'Meta+z', redo: 'Meta+Shift+z
 
 try {
   await v('settings:set', { sounds: false, hintRate: 0 })
+  // A link's page answers here, at once: asked of the internet, an address that did not answer turned its card back into
+  // a plain link in the middle of a ⇧⌘Z, and that read as Redo's fault (22 Dec).
+  await c.electron.evaluate(({ ipcMain }) => { ipcMain.removeHandler('fetch-link-metadata'); ipcMain.handle('fetch-link-metadata', (_event, href) => ({ href, title: 'A page of its own', description: 'Words from the page', image: null })) })
   const ONLY = process.env.QA_ONLY ?? 'big,every'
   // A copy, a cut or a paste can reach the clipboard through the app's own handlers: they run only on a build whose
   // clipboard in a test run is a stand-in (src/main/pasteboard.ts), never the Mac's own, which is the person's.

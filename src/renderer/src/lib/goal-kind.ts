@@ -13,3 +13,6 @@ export const kindOf = (goal: { goalAt?: string | null; closedHow?: string | null
 export const KIND_ICON = { dated: Flag, someday: Telescope, iced: Snowflake } as const
 /** On ice: a cool, faded ink, so a paused goal reads paused at a glance. */
 export const ICE = 'color-mix(in oklab, var(--tt-color-text-blue) 55%, var(--muted-foreground))'
+/** A goal's drawing and its ink, wherever it is named among other things: a tab, ⌘K. */
+export const goalLook = (kind: string): { icon: (typeof KIND_ICON)[GoalKind]; tint: string } =>
+  ({ icon: KIND_ICON[(kind in KIND_ICON ? kind : 'dated') as GoalKind], tint: kind === 'iced' ? ICE : 'var(--tt-color-text-orange)' })

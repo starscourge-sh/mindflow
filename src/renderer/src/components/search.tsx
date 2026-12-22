@@ -65,7 +65,7 @@ import { clip } from '../../../main/clip'
 import { APP_NAME } from '../../../main/name'
 import { hoverNote } from './haligtree/note-preview'
 import { forgives, rank } from '@/lib/slash-rank'
-import { ICE, KIND_ICON, type GoalKind } from '@/lib/goal-kind'
+import { goalLook } from '@/lib/goal-kind'
 import { quoted } from '../../../main/clip'
 import { frecency, typedKey, type Frecency, type Pick } from '../../../main/picks'
 import { Star } from 'lucide-react'
@@ -1124,9 +1124,6 @@ const DAY_KIND = { icon: Sun, tint: 'var(--tt-color-text-orange)' }
 const PDF_KIND = { icon: FileText, tint: 'var(--tt-color-text-red)' }
 /** Words highlighted in a PDF, an EPUB or a kept page. */
 const HIGHLIGHT_KIND = { icon: Highlighter, tint: 'var(--tt-color-text-yellow)' }
-/** A goal found, wearing its kind's mark (lib/goal-kind.ts): a flag, the someday telescope, or on ice. Search names its kind in `kind`. */
-const goalLook = (kind: string): { icon: (typeof KIND_ICON)[GoalKind]; tint: string } =>
-  ({ icon: KIND_ICON[(kind in KIND_ICON ? kind : 'dated') as GoalKind], tint: kind === 'iced' ? ICE : 'var(--tt-color-text-orange)' })
 /** A web page kept as an article. */
 const MEDIA_KIND = { icon: ImageIcon, tint: 'var(--tt-color-text-purple)' }
 const WEB_KIND = { icon: BookOpen, tint: 'var(--tt-color-text-blue)' }

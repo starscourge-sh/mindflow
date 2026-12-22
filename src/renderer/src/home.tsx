@@ -39,6 +39,7 @@ import { collectingNow, collectLine } from '@/lib/collect'
 import { foldEverything } from './extensions/heading-fold'
 import { NotePreview } from './components/haligtree/note-preview'
 import { TASK_KIND } from './components/haligtree/everything'
+import { goalLook, kindOf as goalKind } from './lib/goal-kind'
 import { PickDays } from './components/haligtree/late-tasks'
 
 import { CAPTURE_TYPES, signOf } from './components/capture-kinds/capture-kind-picker'
@@ -2387,6 +2388,8 @@ export function Home(): React.JSX.Element {
     }
     if (item) {
       const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
+      // A goal by its own mark (a flag, the telescope, a snowflake), never a page's (22 Dec, seen in a test's frames).
+      if (keptType(item) === 'goal') return { type: 'goal', id: item.id, name: { title: item.title || 'New goal', ...goalLook(goalKind(item)), private: !!item.private, kind: 'Goal' } }
       // An empty page is "New note" in its tab, its list and the sidebar alike (DESIGN.md, The Note Name Rule; R1, 13 Dec).
       return { type: keptType(item), id: item.id, name: { title: item.title || 'New note', icon: signOf(keptType(item), kind?.id, item.id), tint: kind?.tint, private: !!item.private, kind: kind?.label ?? 'Note' } }
     }

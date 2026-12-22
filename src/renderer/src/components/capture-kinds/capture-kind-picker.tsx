@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { Sparkles, SquareKanban, type LucideIcon } from "lucide-react"
+import { Layers, Sparkles, SquareKanban, type LucideIcon } from "lucide-react"
 import { useIsBoard } from "@/lib/boards"
 
 import { Button } from "@/components/ui/button"
@@ -59,11 +59,11 @@ export type CaptureType = (typeof CAPTURE_TYPES)[number]["id"]
 /**
  * A thing's sign in any list, by what it is, not where it came from (item 121): a note by its kind's own sign (a
  * quote's mark, a term's bookmark, a link's link), a Writing page by the page sign plain notes share, a plain gem by
- * the gem and a quote gem by the quote's mark. A list with signs of its own (a question's, a task's) looks those up
+ * the gem and a quote gem by the quote's mark, a study card by the cards' own. A list with signs of its own (a question's, a task's) looks those up
  * first: `OWN[type] ?? signOf(type, kind)`.
  */
 export const signOf = (type: string, kind?: string | null, id?: string): LucideIcon =>
-  type === "capture" ? (id && (kind ?? "note") === "note" ? pageSign(id) : kindOf(kind ?? "note").icon) : id ? pageSign(id) : CAPTURE_TYPES[0].icon
+  type === "card" || type === "deck" ? Layers : type === "capture" ? (id && (kind ?? "note") === "note" ? pageSign(id) : kindOf(kind ?? "note").icon) : id ? pageSign(id) : CAPTURE_TYPES[0].icon
 /**
  * A page's (or a plain note's) sign, given its id: the page sign, or the board sign its menu rows wear while it shows
  * as a board (lib/boards.ts), turning the moment its switch does. One per id, so a row keeps the same drawing.

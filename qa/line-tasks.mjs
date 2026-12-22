@@ -227,6 +227,7 @@ if (goal) {
   await h.locator('[data-log-field] [contenteditable="true"]').fill('- Ran three miles\n- Stretched after')
   await h.locator('[data-log-field] [contenteditable="true"]').press('Enter')
   await wait(1200)
+  check('a goal’s tab wears the goal’s own mark, not a note’s', await h.evaluate(() => { const tab = document.querySelector('[data-tab] [role="tab"][aria-selected="true"]'); return !!tab?.querySelector('.lucide-flag, .lucide-telescope, .lucide-snowflake') && !tab.querySelector('.lucide-file-text') }))
   check('a list in a goal’s log is a log a line', (await v('glosses', goal.id)).length === before + 2)
   // A picture pasted into the goal's log (a screenshot of a recruiter's email, say) waits small in the box, and Enter
   // keeps it with the words as one log, drawn in the log list: a task's session log takes pictures, so a goal's does
