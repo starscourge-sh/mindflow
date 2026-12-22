@@ -42,6 +42,16 @@ try {
     const rows = await h.evaluate(() => document.querySelectorAll('[data-action-label]').length)
     await walk(rows)
   }
+  // Down past the foot and round to the first line again: the list stands at its very top, its first heading whole
+  // (it stopped with "Actions and places" half under the chips, 22 Dec).
+  await h.keyboard.press('ArrowUp'); await wait(150)
+  const foot = await h.evaluate(() => Math.round(document.querySelector('[data-cmdk-rows]').scrollTop))
+  let round = null
+  for (let i = 0; i < 80 && !round; i++) {
+    await h.keyboard.press('ArrowDown'); await wait(40)
+    round = await h.evaluate(() => { const box = document.querySelector('[data-cmdk-rows]'); return document.querySelector('[data-search-at]') === box.querySelector('button:not([data-island-head])') ? { top: Math.round(box.scrollTop) } : null })
+  }
+  check('↓ round to the first line: the list is at its very top, the first heading whole', !!round && round.top === 0, JSON.stringify({ foot, round }))
   // One letter typed, as the first key of any word: a note's preview lights it where words start, never inside every
   // word ("note[s], task[s]", 13 Dec, read in a test's frames).
   await h.locator('[role=dialog][aria-label=Search] input').first().fill(''); await h.keyboard.type('s'); await wait(800)

@@ -99,13 +99,16 @@ export function revealRow(row: Element | null | undefined): void {
   let box = row.parentElement
   while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
   if (!box) return void row.scrollIntoView({ block: 'nearest' })
-  const rows = [...box.querySelectorAll(row.tagName)].filter((one) => one.getClientRects().length)
+  // An island's own buttons, its head and “Show more”, are no rows: counted as one, ⌘K's first head made its first row
+  // the second, and the list stopped with "Actions and places" half under the chips (22 Dec).
+  const rows = [...box.querySelectorAll(row.tagName)].filter((one) => one.getClientRects().length && !one.matches('[data-island-head], [data-island-more]'))
   const at = rows.indexOf(row)
   if (at === 0) return void (box.scrollTop = 0)
   if (at === rows.length - 1) return void (box.scrollTop = box.scrollHeight)
   // A heading just above the row (a group's first row): the heading is what must show at the top.
-  const before = row.previousElementSibling
-  const top = before && before.tagName !== row.tagName ? before : row
+  const island = row.closest('[data-island]')
+  const before = island && rows.find((one) => island.contains(one)) === row ? island.querySelector('[data-island-head]') : row.previousElementSibling
+  const top = before && (before.tagName !== row.tagName || before.matches('[data-island-head]')) ? before : row
   const [area, from, to] = [box.getBoundingClientRect(), top.getBoundingClientRect(), row.getBoundingClientRect()]
   // Clear of the list's edge fades (its scroll-padding, main.css .mf-more): stopped flush with the edge, the row sat
   // in the fade's shadow (the slash menu, 6 Nov).

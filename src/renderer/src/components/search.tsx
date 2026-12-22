@@ -517,10 +517,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // The kinds are many: one Kind chip opens them.
   const [kindsOpen, setKindsOpen] = useState(false)
   useEffect(() => setAt(0), [titleOnly, types, kinds])
-  // The highlighted result stays in view as the arrows move it.
+  // The highlighted result stays in view as the arrows move it; new words start their list at its top, wherever the last was scrolled to.
   useEffect(() => {
     revealRow(document.querySelector('[data-search-at]'))
-  }, [at, rowsShown.length])
+  }, [at, rowsShown.length, query])
   const current = at >= doing.length ? rowsShown[at - doing.length] : undefined
   const action = at < doing.length ? doing[at] : undefined
   const look = at >= doing.length + rowsShown.length ? lookShown[at - doing.length - rowsShown.length] : undefined
