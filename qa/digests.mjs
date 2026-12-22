@@ -549,9 +549,13 @@ const objectPages = async (kind, said) => {
       const said = document.querySelector('[data-wrap-shelf-said]')?.textContent ?? ''
       // One line kept from each is nobody's most.
       const falseMost = spines.length > 0 && /1 line kept/i.test(cover.textContent) && /most from/.test(said)
-      return { spines, falseMost, twice: cover.querySelector('[data-series-cover-by]')?.textContent.trim().toLowerCase() === name }
+      // The turned book's title fits its cover: no word past its edge or broken over two lines, nothing under its foot
+      // ("Frankenstei", 20 Dec).
+      const title = cover.querySelector('.mf-book-spine-title'), words = title.firstChild, range = document.createRange()
+      const broken = [...words.data.matchAll(/\S+/g)].filter((one) => (range.setStart(words, one.index), range.setEnd(words, one.index + one[0].length), range.getClientRects().length > 1)).map((one) => one[0])
+      return { spines, falseMost, broken, whole: !broken.length && title.scrollWidth <= title.clientWidth && cover.scrollHeight <= cover.clientHeight + 1, twice: cover.querySelector('[data-series-cover-by]')?.textContent.trim().toLowerCase() === name }
     })
-    check(`${said}: every book on the shelf is bound in cloth and foil, its title whole, the turned one names itself once, and no work is said to be the most on a tie`, shelf.spines.every((one) => one.bound && one.whole) && !shelf.twice && !shelf.falseMost, JSON.stringify(shelf))
+    check(`${said}: every book on the shelf is bound in cloth and foil, its title whole on its spine and its cover, the turned one names itself once, and no work is said to be the most on a tie`, shelf.spines.every((one) => one.bound && one.whole) && shelf.whole && !shelf.twice && !shelf.falseMost, JSON.stringify(shelf))
   }
   // The journal as a planner (the owner's three planner pictures, 16 Dec): each day's own picture or line is in its
   // square, nothing hangs past it, and under a week the arrow's tip is in the square of the day the line is from.

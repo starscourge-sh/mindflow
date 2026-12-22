@@ -14,6 +14,7 @@ import { useTilt } from './tilt'
 import { useFaceDetail } from '@/lib/face-focus'
 import { useDecoded } from '@/lib/decoded'
 import { sameName } from '@/lib/clean-title'
+import { coverTitle } from '@/lib/cover-title'
 
 /**
  * The digest as a series of printed things (work list 244, Studio/research/digest-244-plan.md, from the owner's board in
@@ -390,10 +391,10 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
         {/* The cover is turned 22° in depth, which prints its far side a few per cent smaller than set: its small print stands a step over the floor so it still reads at the labels' size (round 48: "Mary Shelley" at 6.7 px). */}
         <span aria-hidden className="absolute inset-y-0 left-0 w-[7px]" style={{ background: grooveOn(7, 'right').background }} />
         <span aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(105deg, rgb(255 255 255 / 0.1), transparent 45%, rgb(0 0 0 / 0.22))' }} />
-        <span className="mf-book-spine-title text-pretty" style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, '--mf-foil-way': '100deg', '--mf-foil-at': 0.35, fontSize: whole(top.title).length > 34 ? '0.8em' : '1.05em', lineHeight: 1.12 } as CSSProperties}>{whole(top.title)}</span>
+        <span className="mf-book-spine-title text-pretty" style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontWeight: 700, '--mf-foil-way': '100deg', '--mf-foil-at': 0.35, fontSize: `${coverTitle(whole(top.title), { weight: 700, family: "'Fraunces Variable', Georgia, serif", px: 11 }, { w: 5.85, h: 3.6 }, 1.05, 0.6, 1.12).size.toFixed(2)}em`, lineHeight: 1.12, overflowWrap: 'anywhere' } as CSSProperties}>{whole(top.title)}</span>
         {/* Named after itself (a work whose author was never written down), its name is said once. */}
         {top.by && !sameName(top.by, top.title) && <span data-series-cover-by className="relative mt-[0.5em]" style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.8, letterSpacing: '0.08em' })}>{top.by.length > 32 ? `${top.by.slice(0, 31)}…` : top.by}</span>}
-        <span className="relative my-auto block aspect-[4/3] w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><Art src={paintingFor(top.title, top.by).thumb} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
+        <span className="relative my-auto block aspect-[4/3] min-h-0 w-full overflow-hidden rounded-[1.5px]" style={{ boxShadow: LABEL_EDGE }}><Art src={paintingFor(top.title, top.by).thumb} alt="" draggable={false} decoding="async" className="block size-full object-cover" /></span>
         <span data-series-cover-count className="relative flex items-baseline gap-[0.35em]">
           <span className="tabular-nums" style={{ fontFamily: TYPE.label, fontWeight: 600, fontSize: 'max(0.68em, var(--wp-floor, 0px))' }}>{num(top.n)}</span>
           <span style={caps('max(0.68em, var(--wp-floor, 0px))', { opacity: 0.75, letterSpacing: '0.08em' })}>{top.n === 1 ? 'line kept' : 'lines kept'}</span>

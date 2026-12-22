@@ -10,6 +10,7 @@ import { readLibrary, type Book } from "./book-head"
 import { titleOf } from "./book-menu"
 import { useBookMenu } from "../haligtree/reading/use-reading"
 import { heroOpen } from "@/lib/hero"
+import { coverTitle } from "@/lib/cover-title"
 import { clothOf, inked } from "@/components/haligtree/book-box"
 import { PALE_HUES, plainHue } from "@/components/haligtree/reading/spine"
 
@@ -39,16 +40,11 @@ function drawnCover(title: string): string | null {
   pen.fillStyle = cloth
   pen.fillRect(0, 0, w, h)
   pen.fillStyle = ink
-  pen.font = `600 34px ${font}`
+  // The title whole, in the cover's middle: a longer one smaller, never cut after its fifth line.
+  const { size, lines } = coverTitle(title, { weight: 600, family: font, px: 1 }, { w: w - 72, h: h - 96 }, 34, 16, 1.24)
+  pen.font = `600 ${size}px ${font}`
   pen.textBaseline = "top"
-  // The title, word by word onto lines no wider than the cover's middle, at most five.
-  const lines: string[] = []
-  for (const word of title.split(/\s+/)) {
-    const last = lines.at(-1)
-    if (last && pen.measureText(`${last} ${word}`).width <= w - 72) lines[lines.length - 1] = `${last} ${word}`
-    else lines.push(word)
-  }
-  lines.slice(0, 5).forEach((line, at) => pen.fillText(line, 36, 48 + at * 42, w - 72))
+  lines.forEach((line, at) => pen.fillText(line, 36, 48 + at * size * 1.24, w - 72))
   return canvas.toDataURL("image/png")
 }
 
