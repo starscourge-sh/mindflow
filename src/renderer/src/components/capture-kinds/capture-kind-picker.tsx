@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { chime, step } from "@/lib/sound"
+import { step } from "@/lib/sound"
 import { ChevronDown, Layers, Sparkles, SquareKanban, TextQuote, type LucideIcon } from "lucide-react"
 import { useIsBoard } from "@/lib/boards"
 
@@ -57,8 +57,13 @@ export const CAPTURE_TYPES = [
  * is no row of CAPTURE_TYPES. Its Kind said "Note" while Gems listed it under Passages (22 Dec).
  */
 export const PASSAGE = { id: "passage", label: "Passage", many: "Passages", icon: TextQuote, hue: "brown", tint: tint("brown"), does: "A line kept from something you read" } as const
-/** A kind by its id; an unknown one reads as a Note. */
-export const kindOf = (id: string): (typeof CAPTURE_TYPES)[number] => CAPTURE_TYPES.find((type) => type.id === id) ?? CAPTURE_TYPES[0]
+/**
+ * A kind by its id, a passage among them; an unknown one reads as a Note. The one place a kind's name, sign and colour
+ * are looked up: thirty lists each looked in CAPTURE_TYPES alone, so ⌘K showed “Note” beside a row under “Passages”,
+ * and Recent, the Bin, a tag's page and Stats said the same (22 Dec).
+ */
+export const kindOf = (id?: string | null): (typeof CAPTURE_TYPES)[number] | typeof PASSAGE =>
+  id === PASSAGE.id ? PASSAGE : CAPTURE_TYPES.find((type) => type.id === id) ?? CAPTURE_TYPES[0]
 
 export type CaptureType = (typeof CAPTURE_TYPES)[number]["id"]
 
@@ -106,6 +111,8 @@ export function kindRank(kind: string): number {
 }
 /** Two kinds in that order, for a sort. */
 export const byKind = (a: string, b: string): number => kindRank(a) - kindRank(b)
+/** Every kind a list can hold, in that order: the ones to pick, and a passage. What a list's Kind filter offers. */
+export const KINDS = [...CAPTURE_TYPES, PASSAGE].sort((a, b) => byKind(a.id, b.id))
 
 /**
  * A list of kinds to pick from (this picker, and "Make it a…" over the page): its search a field of its own, as the
@@ -113,10 +120,13 @@ export const byKind = (a: string, b: string): number => kindRank(a) - kindRank(b
  */
 export const KIND_LIST = '[&_[data-slot=command-input-wrapper]]:rounded-lg [&_[data-slot=command-input-wrapper]]:border [&_[data-slot=command-input-wrapper]]:focus-within:border-foreground/25 [&_[data-slot=command-input]]:h-9 [&_[data-slot=command-input]]:py-0 [&_[data-slot=command-input]]:text-body'
 
-/** The pill, and the list it opens. */
 /** Quick capture's one-line pill: its kind mark, where ⌃L's list hangs from while the footer's chip is out of sight. */
 const PILL_MARK = { current: { getBoundingClientRect: (): DOMRect => document.querySelector('[data-pill-kind]')?.getBoundingClientRect() ?? new DOMRect() } }
 
+/**
+ * The pill, and the list it opens. `onChange` answers the choice, sound and all: a sound of the list's own on top was
+ * two for one choice (22 Dec: a note made a task).
+ */
 export function CaptureKindPicker({ value, onChange, suggested = false, asked, pill = false }: {
   value: CaptureType | typeof PASSAGE.id
   /** Shown as quick capture's one-line pill: the footer, and this chip in it, are out of sight. */
@@ -170,7 +180,7 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
     addEventListener('resize', size)
     return () => (watch.disconnect(), removeEventListener('resize', size))
   }, [pill])
-  const current = value === PASSAGE.id ? PASSAGE : kindOf(value)
+  const current = kindOf(value)
   // Always the one order (kindRank), Note first: each kind keeps its own number for ⌘1-9.
   const order: CaptureType[] = CAPTURE_TYPES.map((type) => type.id)
 
@@ -230,7 +240,6 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
             const picked = /^[1-9]$/.test(event.key) ? CAPTURE_TYPES[Number(event.key) - 1] : undefined
             if (!picked) return
             event.preventDefault()
-            chime('settled')
             onChange(picked.id)
             setOpen(false)
           }}
@@ -254,7 +263,6 @@ export function CaptureKindPicker({ value, onChange, suggested = false, asked, p
                   // Found by its kind's name and old names too: "Quote" still finds Someone's words, "todo" A task.
                   keywords={[type.label, ...(type.id === "todo" ? ["todo", "to-do", "to do"] : [])]}
                   onSelect={() => {
-                    chime('settled')
                     onChange(type.id)
                     setOpen(false)
                   }}

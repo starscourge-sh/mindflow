@@ -97,8 +97,10 @@ export function CloseDayOffer(): React.JSX.Element | null {
           ? <><strong className="font-semibold text-foreground">It is Sunday evening.</strong> What went well, what moves on, and next week’s one thing.</>
           : <><strong className="font-semibold text-foreground">It is evening.</strong> See what got done and pick tomorrow’s first thing.</>}
       </p>
-      {day && <Button size="sm" variant={week ? 'ghost' : 'default'} onClick={() => openCloseDay()}>Close the day</Button>}
-      {week && <Button size="sm" onClick={openCloseWeek}>Close the week</Button>}
+      {/* Quiet, as Tasks' own “Close the day” is: Home's one filled button is the “Open” of what comes back today, and in
+          the evening it had two (22 Dec, seen the first time the walk ran after 18:00). */}
+      {day && <Button size="sm" variant={week ? 'ghost' : 'secondary'} onClick={() => openCloseDay()}>Close the day</Button>}
+      {week && <Button size="sm" variant="secondary" onClick={openCloseWeek}>Close the week</Button>}
       <Tip label="Not today">
         <button type="button" aria-label="Not today" onClick={away} className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
           <X className="size-3.5" />

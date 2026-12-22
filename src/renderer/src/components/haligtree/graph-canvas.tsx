@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TIP } from '@/lib/float'
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type ForceLink, type ForceManyBody, type ForceX, type ForceY, type Simulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force'
-import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, PASSAGE } from '@/components/capture-kinds/capture-kind-picker'
 import type { MapNode, NoteMap } from '@/lib/notes'
 import { notes } from '@/lib/notes'
 import { chime } from '@/lib/sound'
@@ -1847,7 +1847,7 @@ export function GraphCanvas({ map, onOpen, centre, you, about, counts, hold = 0,
           <span className="flex items-center gap-1.5 text-muted-foreground">
             <InkDot ink={hover.dot.id === centre || hover.dot.id === you ? 'var(--tt-brand-color-400)' : paint?.(hover.dot) ?? tintOf(hover.dot)} size={2} />
             {about?.[hover.dot.id] ? `${about[hover.dot.id]} · ` : ''}
-            {hover.dot.id === you ? 'This note' : hover.dot.id === centre ? (hover.dot.type === 'pdf' ? 'This book' : 'This note') : hover.dot.kind === 'person' ? 'Person' : hover.dot.kind === 'source' ? 'Source' : hover.dot.kind === 'tag' ? 'Tag' : hover.dot.kind === 'pdf' ? 'PDF' : hover.dot.kind === 'web' ? 'Web article' : kind?.label ?? (hover.dot.type === 'card' ? 'Card' : hover.dot.type === 'article' ? 'Page' : 'Note')}
+            {hover.dot.id === you ? 'This note' : hover.dot.id === centre ? (hover.dot.type === 'pdf' ? 'This book' : 'This note') : hover.dot.kind === 'person' ? 'Person' : hover.dot.kind === 'source' ? 'Source' : hover.dot.kind === 'tag' ? 'Tag' : hover.dot.kind === 'pdf' ? 'PDF' : hover.dot.kind === 'web' ? 'Web article' : hover.dot.kind === PASSAGE.id ? PASSAGE.label : kind?.label ?? (hover.dot.type === 'card' ? 'Card' : hover.dot.type === 'article' ? 'Page' : 'Note')}
             {/* A tag's own dot is named by its tag already: said once. */}
             {hover.dot.tag && hover.dot.kind !== 'tag' ? ` · #${hover.dot.tag}` : ''} · {counts ? counts(hover.dot) : plural(hover.dot.links, "link")}
           </span>

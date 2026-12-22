@@ -2150,6 +2150,8 @@ export default function App(): React.JSX.Element {
       void makeTask({ capture: editing.id }, 'Now a task')
       return fresh()
     }
+    // Every way to pick one here sounds here, once; what it became says its own.
+    chime('settled')
     setKind(next)
     setChosen(true)
     saveField({ kind: next })
@@ -2157,7 +2159,7 @@ export default function App(): React.JSX.Element {
   const latestPick = useRef(pick)
   latestPick.current = pick
   // A list's offer taken up (lib/line-tasks.ts): the box becomes a Todo, and says what Create will make.
-  boxKind.pick = () => (chime('settled'), latestPick.current('todo'))
+  boxKind.pick = () => latestPick.current('todo')
   const latestSubmit = useRef(submit)
   latestSubmit.current = submit
   const latestOver = useRef({ searching, reading })
@@ -2179,7 +2181,6 @@ export default function App(): React.JSX.Element {
       const picked = event.metaKey && !event.shiftKey && !event.altKey && !latestOver.current.reading ? CAPTURE_TYPES[Number(event.key) - 1] : undefined
       if (picked) {
         event.preventDefault()
-        chime('settled')
         latestPick.current(picked.id)
         return
       }
@@ -2886,7 +2887,7 @@ export default function App(): React.JSX.Element {
                   {/* The same words again say so plainly (the owner's work list: identical words "could say 'You kept this already'"). */}
                   <span className="truncate"><Rolling by="word" text={sameWords(boxText, like.title) ? 'You kept this already' : `Similar to ${quoted(shownName(like.title), 48)}`} /></span>
                   {/* Says it goes somewhere: an arrow that leans further on hover. */}
-                  <ArrowUpRight className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)] transition-transform group-hover/like:translate-x-0.5 group-hover/like:-translate-y-0.5" />
+                  <ArrowUpRight className="size-3.5 shrink-0 text-(--mf-accent-words) transition-transform group-hover/like:translate-x-0.5 group-hover/like:-translate-y-0.5" />
                 </button>
                 </Tip>
               )}

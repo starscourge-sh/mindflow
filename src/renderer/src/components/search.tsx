@@ -18,7 +18,7 @@ import { Swatch } from './theme/theme-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { FindAndReplacePluginKey } from '@tiptap/extension-find-and-replace'
 
-import { CAPTURE_TYPES, kindOf, signOf } from './capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, KINDS, kindOf, signOf } from './capture-kinds/capture-kind-picker'
 import { whereFrom } from '@/lib/note-facts'
 import { HaligtreeEditor } from './haligtree'
 import { AskWho, Kbd, Rolling, Tags, Typed, Pressed } from './haligtree/ui'
@@ -206,10 +206,9 @@ const islandOf = (one: Capture): string =>
   one.match === 'near' ? 'Close spellings'
     // A note marked to remember is a gem; a passage and a question are notes of their own kinds (kept things, 19 Dec),
     // each in its own island.
-    : one.type === 'capture' && one.kind === 'question' ? 'Questions'
-    : one.type === 'capture' && one.kind === 'passage' ? 'Passages'
+    : one.type === 'capture' && (one.kind === 'question' || one.kind === 'passage') ? kindOf(one.kind).many
     : one.type === 'capture' && one.remembered ? 'Gems'
-    : one.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]).many
+    : one.type === 'capture' ? kindOf(one.kind).many
     // A question and a goal each under its own name: under "Gems" a question read as
     // gems they are not (13 Dec, read in a test's frames; GLOSSARY: a gem is an idea kept in your own words). A work
     // (a book, a play) under Sources, where its page is: among the notes, a note named with the words left the fifth
@@ -295,7 +294,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const flip = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id])
   // The words that narrow a search (`rating:5`, `kind:quote`): this book's own, so none is offered that finds nothing.
   const inUse = useLive(() => (menus ? notes.propNames() : Promise.resolve([])), NO_NAMES, [menus])
-  const narrows = useMemo(() => searchWords(CAPTURE_TYPES.map((one) => one.label), inUse), [inUse])
+  const narrows = useMemo(() => searchWords(KINDS.map((one) => one.label), inUse), [inUse])
   const words = plainOf(query, narrows)
   const narrowed = words.length < query.trim().split(/\s+/).filter(Boolean).length
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
@@ -746,7 +745,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       {/* In quiet words on one right edge for every row: what it is where an island holds many kinds, how old it is, as the Inbox says it, where its island already says what. */}
                       <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-xs text-muted-foreground">
                         {on && !asking && !preview && capture.type === 'capture' && <span>{capture.attribution ?? 'Tab: who said it'}</span>}
-                        <span data-row-kind>{island === 'Recent' || island === 'Gems' ? (capture.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]).label : capture.type === 'work' ? capture.kind : typeSaid(capture.type)) : capture.type === 'task' || capture.type === 'event' ? null : age(capture.capturedAt)}</span>
+                        <span data-row-kind>{island === 'Recent' || island === 'Gems' ? (capture.type === 'capture' ? kindOf(capture.kind).label : capture.type === 'work' ? capture.kind : typeSaid(capture.type)) : capture.type === 'task' || capture.type === 'event' ? null : age(capture.capturedAt)}</span>
                       </span>
                     </span>
                     {/* Why it came up: the line the words are on, the words marked, under the name and starting where it starts.
@@ -915,7 +914,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />
           <Chips options={[{ id: 'kind', label: kinds.length ? `Kind · ${num(kinds.length)}` : 'Kind…', tip: kindsOpen ? undefined : 'Quotes, terms, links and the other kinds of capture' }]} on={() => kindsOpen || kinds.length > 0} pick={() => setKindsOpen(!kindsOpen)} />
           {kindsOpen && <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />}
-          {kindsOpen && <Chips options={[...CAPTURE_TYPES]} on={(id) => kinds.includes(id)} pick={(id) => setKinds(flip(kinds, id))} />}
+          {kindsOpen && <Chips options={KINDS} on={(id) => kinds.includes(id)} pick={(id) => setKinds(flip(kinds, id))} />}
           {menus && !scoped && <Chips options={[{ id: 'words', label: 'Search by…', tip: `Words that narrow it, typed straight in: ${narrows.slice(0, 3).map((one) => one.example).join(', ')}` }]} on={() => false} pick={() => run(searchBy)} />}
           </>}
         </div>
@@ -983,8 +982,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                 </IslandBox>
               )
             })}
-            {!query.trim() && !doing.length && !acting.length && (
-              <p className="px-2 py-3 text-body text-muted-foreground"><Typed text="Type to search notes, gems, writing and tasks. “Search by…” narrows it to a kind, an author or a rating." /></p>
+            {/* A picker (no actions of its own) with nothing to pick. With something, its list starts here: a hint typed over
+                it promised tasks and “Search by…”, which a picker has neither of, and held 90px empty until it came. */}
+            {!query.trim() && searched === query && !results.length && !doing.length && !acting.length && (
+              <p className="px-2 py-3 text-sm text-muted-foreground"><Typed text="No notes yet." /></p>
             )}
             {slow && query.trim() && (
               // The orb only if it is a real wait: a search back at once never shows it.
@@ -1052,7 +1053,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       <p className="font-heading text-xl font-semibold text-heading">{themeName(theme)}</p>
                       <p className="text-body text-foreground">The quick brown fox jumps over the lazy dog.</p>
                       <p className="text-body text-muted-foreground">Quieter words, for dates and asides.</p>
-                      <p className="text-body"><span className="text-(--mf-accent-ink) underline underline-offset-2">A link</span> <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs">a chip</span></p>
+                      <p className="text-body"><span className="text-(--mf-accent-words) underline underline-offset-2">A link</span> <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs">a chip</span></p>
                     </div>
                   )
                   : current
@@ -1284,7 +1285,7 @@ function ActionIcon({ label }: { label: string }): React.JSX.Element {
 
 function PreviewHead({ capture, named }: { capture: Capture; named: boolean }): React.JSX.Element {
   const look = lookOf(capture)
-  const kind = capture.type === 'capture' ? (CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]).label : typeSaid(capture.type)
+  const kind = capture.type === 'capture' ? kindOf(capture.kind).label : typeSaid(capture.type)
   const where = whereFrom(capture.source, capture.label)
   return (
     <div data-preview-head className="flex flex-col gap-1.5 px-5 pt-5">

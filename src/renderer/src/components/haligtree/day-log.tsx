@@ -1,6 +1,6 @@
 import { FoldTitle, useFolded } from './fold-title'
 import { useState } from 'react'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { chime } from '@/lib/sound'
 import { useLive } from '@/lib/haligtree'
 import { notes, type Day, type DayEntry } from '@/lib/notes'
@@ -82,7 +82,7 @@ export function DayLog({ day, given, only, onOpen, lengths, title = 'The day, ho
       {folded ? null : !rows.length ? <p className="text-body text-muted-foreground">{empty}</p> : (
         <ol className="flex flex-col">
           {rows.map((row) => {
-            const kind = row.type === 'capture' ? CAPTURE_TYPES.find((type) => type.id === row.kind) : undefined
+            const kind = row.type === 'capture' ? kindOf(row.kind) : undefined
             const Icon = row.what === 'captured' && kind ? kind.icon : SAID[row.what].icon
             const name = itemName(row.type, row.title)
             const timed = row.at && !(row.what === 'dated' && row.allDay)

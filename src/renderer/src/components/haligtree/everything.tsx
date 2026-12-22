@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
 import type { CaptureMeta } from '../capture-list'
 import { shownName, unloaded, useLive, haligtree, when, whenInLine, type Settings, type Task } from '@/lib/haligtree'
 import { BUCKETS, bucket, placed, spanSaid, taskName, touches } from '@/lib/tasks'
@@ -181,8 +181,9 @@ export function MadeCue({ kin, said, way, onOpen }: { kin: { id: string; title: 
         // With several, the menu opens on its own keys.
         if (click) (event.preventDefault(), click())
       }}
-      className="-my-1 inline-flex items-center gap-1 rounded-sm py-1 whitespace-nowrap text-muted-foreground decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground hover:underline data-[state=open]:text-foreground">
-      <Linked className="size-3 shrink-0" />{said}
+      // On the line of the words beside it, not on its icon's foot (“No date” hung 2px under “from a capture”, 22 Dec).
+      className="-my-1 inline-flex items-baseline gap-1 rounded-sm py-1 whitespace-nowrap text-muted-foreground decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground hover:underline data-[state=open]:text-foreground">
+      <Linked className="size-3 shrink-0 self-center" />{said}
     </span>
   )
   if (kin.length === 1) return <Tip label={`${lead} ${named(kin[0].title)}. Click to open it`}>{face(() => onOpen(kin[0].id))}</Tip>
@@ -339,7 +340,7 @@ export function taskGroups(rows: Row[]): [string, Row[]][] {
 }
 
 /** What a kind is called, many of it: for the empty page of a filter. */
-const many = (id: string): string => (id === 'task' ? 'tasks' : (CAPTURE_TYPES.find((type) => type.id === id)?.many ?? 'Notes').toLowerCase())
+const many = (id: string): string => (id === 'task' ? 'tasks' : kindOf(id).many.toLowerCase())
 
 /** The empty page for what the filter chose: what it would hold, and how to get some. */
 export function emptyFor(kinds: string[], state: TaskState, filtered: boolean, made = 0): { title: string; body: string } {

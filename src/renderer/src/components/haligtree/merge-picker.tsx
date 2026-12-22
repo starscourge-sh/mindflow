@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { captureKey } from '@/lib/capture-links'
 import { joinNotes } from '@/lib/join-notes'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { useCaptures, type CaptureMeta } from '../capture-list'
 import { Prop } from './ui'
 import { age, num, plural } from '../../../../main/dates'
@@ -54,7 +54,7 @@ export function MergePicker({ capture, onClose }: { capture: Pick<CaptureMeta, '
               <CommandList data-note-side className="max-h-[min(22rem,50vh)]">
                 <CommandEmpty>No note has those words.</CommandEmpty>
                 {others.map((one) => {
-                  const type = CAPTURE_TYPES.find((kind) => kind.id === one.kind) ?? CAPTURE_TYPES[0]
+                  const type = kindOf(one.kind)
                   return (
                     <CommandItem key={one.id} data-merge-pick value={`${one.label} ${captureKey(one.number)} ${one.id}`} onSelect={() => merge(one)}>
                       <type.icon style={{ color: type.tint }} />

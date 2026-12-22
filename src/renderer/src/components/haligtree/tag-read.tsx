@@ -7,7 +7,7 @@ import { TagIcon, tagTint } from './tag-icon'
 import type { JSONContent } from '@tiptap/core'
 import { AlignJustify, ChevronDown } from 'lucide-react'
 
-import { CAPTURE_TYPES, signOf } from '../capture-kinds/capture-kind-picker'
+import { KINDS, kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { useLive, haligtree, type Pin as Pinned, type TagRead, type Task } from '@/lib/haligtree'
 import { openApart } from '@/lib/apart'
 import { statusSaid } from '@/lib/capture-links'
@@ -292,7 +292,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const all = laterShown ? items ?? [] : counted
   const unit = heldSaid(counted.length ? counted : items ?? [])
   const facets: Facet<TagRead>[] = [
-    { key: 'kind', label: 'Kind', options: CAPTURE_TYPES.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })), test: (one, kind) => one.kind === kind },
+    { key: 'kind', label: 'Kind', options: KINDS.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })), test: (one, kind) => one.kind === kind },
     { key: 'type', label: 'Is', options: Object.entries(NAME).filter(([id]) => all.some((one) => one.type === id)).map(([id, label]) => ({ id, label })), test: (one, type) => one.type === type }
   ]
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -310,8 +310,8 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   const several = usePickMixed(shown, { here })
   // One row's kind, and what a run of them is headed: “Notes 9”, as every other page heads them.
   const kindName = (item: TagRead): string => item.type === 'task' || (item.type === 'capture' && item.kind === 'todo') ? 'Task'
-    : item.type === 'capture' ? CAPTURE_TYPES.find((one) => one.id === item.kind)?.label ?? 'Note' : NAME[item.type] ?? 'Gem'
-  const kindsName = (item: TagRead): string => (item.type === 'capture' && item.kind !== 'todo' && CAPTURE_TYPES.find((one) => one.id === item.kind)?.many) || `${kindName(item)}s`
+    : item.type === 'capture' ? kindOf(item.kind).label : NAME[item.type] ?? 'Gem'
+  const kindsName = (item: TagRead): string => (item.type === 'capture' && item.kind !== 'todo' ? kindOf(item.kind).many : `${kindName(item)}s`)
   // The list by kind (Display's "Group"), only where kinds are mixed: one kind alone is one run, in the order picked.
   const oneKind = new Set(shown.map(kindName)).size <= 1
   const grouped: [string, TagRead[]][] = (() => {
@@ -369,7 +369,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
   // A row of the list, as Gems and the Inbox draw theirs: its kind's mark, its words, then when, its kind where kinds
   // are mixed and grouped by none, its state, and the tags the others do not all carry. Its menu is built when opened.
   const entryOf = (item: TagRead): NoteEntry => {
-    const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
+    const kind = item.type === 'capture' ? kindOf(item.kind) : undefined
     const task = item.type === 'task' ? tasks.find((one) => one.id === item.id) : undefined
     const status = item.type === 'capture' && item.status !== 'open' ? statusSaid(item.status, item.keptIn) : item.type === 'task' && item.status === 'done' ? 'Done' : ''
     // Tagged on a block of a longer note: that block, as the line under its name.
@@ -385,7 +385,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
       title: itemName(item.type, item.title || item.label).text,
       tags: item.tags.filter((one) => !shared.includes(one)),
       icon: ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id),
-      tint: item.type === 'capture' ? kind?.tint : undefined,
+      tint: kind?.tint,
       age: dotHere ? undefined : day,
       // A task's time, last in its small line. In a focus session the dot leads that line, then the day, under the start of
       // its name, as on Today's Matrix card and quick capture's rows with no number column: a row here has a picture tile,
@@ -453,7 +453,8 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
         </span>
       </div>
       </TagBand>
-      <PictureTiles pictures={facts.pictures.map((one) => ({ key: one.id, src: one.src, caption: one.title }))} onOpen={(key) => byId(key) && open(byId(key)!)} />
+      {/* Narrowed, only the pictures of what is still listed under them. */}
+      <PictureTiles pictures={(narrowed ? facts.pictures.filter((one) => shown.some((item) => item.id === one.id)) : facts.pictures).map((one) => ({ key: one.id, src: one.src, caption: one.title }))} onOpen={(key) => byId(key) && open(byId(key)!)} />
       {/* What is picked, and what can be done with it all: held at the top while you scroll, opaque. */}
       {several.bar && (
         <div data-pick-bar className="sticky top-(--tag-band) z-10 mt-1 w-full border-y bg-background">
@@ -646,7 +647,7 @@ const FIRST_READ = 8
  * at a reading size. Beside it, only what sets it apart from the rest.
  */
 export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: () => RowItem[]; differs: Differs }): React.JSX.Element {
-  const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
+  const kind = item.type === 'capture' ? kindOf(item.kind) : undefined
   const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id)
   // ⌥⌘-click: in a window of its own, as in every list; ⌘-click and ⇧-click pick it.
   const open = (event: React.MouseEvent | React.KeyboardEvent): void => void (event.metaKey && event.altKey ? openApart(item.type, item.id) : onPick(event) || onOpen(item.type, item.id))
@@ -690,7 +691,7 @@ export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs 
         <aside data-entry-aside className="flex max-w-full min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-1 text-control whitespace-nowrap text-muted-foreground @[44rem]/page:max-w-[30%] @[44rem]/page:shrink-0 @[44rem]/page:flex-col @[44rem]/page:items-end @[44rem]/page:pt-1">
           {(differs.kind || status) && (
             <span className="flex items-center gap-1">
-              {differs.kind && <><Icon className="size-3.5" style={kind && item.type === 'capture' ? { color: kind.tint } : undefined} />{item.type === 'capture' ? kind?.label ?? NAME.capture : NAME[item.type] ?? item.type}</>}
+              {differs.kind && <><Icon className="size-3.5" style={kind && { color: kind.tint }} />{kind ? kind.label : NAME[item.type] ?? item.type}</>}
               {status && <span>{differs.kind ? '· ' : ''}{status}</span>}
             </span>
           )}

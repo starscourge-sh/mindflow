@@ -10,7 +10,7 @@ export type SearchWord = { word: string; /** One to copy, whole. */ example: str
 
 /** The app's own, with one to copy and what it finds. Any other property says so in general. */
 const OWN: Record<string, [example: string, says: string, values?: string[]]> = {
-  kind: ['kind:quote', 'One kind of thing: quotes, terms, links, tasks, questions or plain notes'],
+  kind: ['kind:quote', 'One kind of thing: quotes, passages, terms, links, tasks, questions or plain notes'],
   author: ['author:le guin', 'What that person wrote'],
   rating: ['rating:5', 'What you gave that many stars'],
   status: ['status:reading', 'Books by where you are with them', ['want to read', 'reading', 'finished', 'dropped']],
@@ -42,7 +42,9 @@ export function begun(query: string, words: SearchWord[]): { write: string; exam
   const last = /\S*$/.exec(query.toLowerCase())![0]
   const written = (word: string): string => query.slice(0, query.length - last.length) + word
   const [name, value] = last.split(':')
-  if (value === undefined) return last.length < 3 ? [] : words.filter((one) => one.word.startsWith(last)).slice(0, 2).map((one) => ({ ...one, write: written(`${one.word}:`) }))
+  // A name of your own that begins with "the" or "my" is begun by what comes after it: "the" alone is a word you are
+  // searching for, and “Search by the call” stood over the notes at every one (22 Dec).
+  if (value === undefined) return last.length < 3 ? [] : words.filter((one) => one.word.startsWith(last) && last.length > (/^(the|my|an?)-/.exec(one.word)?.[0].length ?? 0)).slice(0, 2).map((one) => ({ ...one, write: written(`${one.word}:`) }))
   const one = words.find((each) => each.word === name)
   return (one?.values ?? []).filter((each) => each.startsWith(value) && each !== value).map((each) => ({ write: written(`${name}:${each} `), example: `${name}:${each}`, says: one!.says }))
 }

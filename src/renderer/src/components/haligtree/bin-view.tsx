@@ -20,7 +20,7 @@ import { TABLE_CURSOR, TABLE_LEAD, TABLE_NAME, TABLE_ROW, TABLE_WHEN } from './t
 import { Example } from './example'
 import { exampleDiscarded } from '@/lib/examples'
 import { HoldButton } from './hold-button'
-import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, byKind, kindOf } from '../capture-kinds/capture-kind-picker'
 import { Display, FilterChips, arrange, useView, type Facet } from './display'
 import { RowMenu, copy, type MenuItem } from './row-menu'
 import { actsOn, pickLines, type Selecting } from '@/lib/one-or-many'
@@ -274,10 +274,10 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
 
 /** A binned thing's kind, in a word: a capture says its own (Note, Quote, Link). */
 const kindSaid = (one: Pick<Binned, 'type' | 'kind'>): string =>
-  one.type === 'capture' ? CAPTURE_TYPES.find((type) => type.id === one.kind)?.label ?? 'Note' : KIND_SAID[one.type] ?? one.type
+  one.type === 'capture' ? kindOf(one.kind).label : KIND_SAID[one.type] ?? one.type
 /** Its kind's icon and colour, as its chip and an @ link to it draw them: the row shows the same, never a bare grey word. */
 const kindLook = (one: Pick<Binned, 'type' | 'kind'>): { icon?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string } => {
-  const type = CAPTURE_TYPES.find((type) => type.label === kindSaid(one))
+  const type = one.type === 'capture' ? kindOf(one.kind) : CAPTURE_TYPES.find((type) => type.label === kindSaid(one))
   const look = type ? null : linkKinds()[one.type]
   return { icon: type?.icon ?? look?.icon, tint: type?.tint ?? (look ? `var(--tt-color-text-${look.color})` : undefined) }
 }

@@ -6,7 +6,7 @@ import type { Picking } from '@/lib/pick-range'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chime } from '@/lib/sound'
 
-import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, kindOf } from './capture-kinds/capture-kind-picker'
 import { EXITS, exit, exitMany, forget, rememberLine, statusSaid } from '@/lib/capture-links'
 import { CAPTURES, landHeard, landRead, landSaid, splitTags, together, unread, haligtree, useLanded, whenLetGo } from '@/lib/haligtree'
 import { backSaid, makeTasks, oneTask } from '@/lib/tasks'
@@ -252,7 +252,7 @@ export const kindItem = (all: { id: string; kind?: string | null; label?: string
     if (to === 'todo') return void makeTasks(all.map((each) => ({ id: each.id, title: each.label ?? each.title ?? '', private: !!each.private, capture: true as const, open: each.status === 'open' }))).then((made) => made && after())
     void changeKinds('captures', all.map((each) => ({ id: each.id, kind: each.kind ?? 'note' })), to).then(after)
   }
-  const shown = now ? CAPTURE_TYPES.find((type) => type.id === now) : undefined
+  const shown = now ? kindOf(now) : undefined
   return {
     label: 'Kind',
     trail: shown && <span data-kind-now={shown.id} className="flex items-center gap-1.5 text-meta text-muted-foreground">{dot(shown.tint)}{shown.label}</span>,
@@ -322,8 +322,8 @@ export const captureMenu = (picked: CaptureMeta | CaptureMeta[], { after = () =>
   // What is picked, said at the head when it is a mix: "3 terms, 2 links" (the owner, 28 Nov: "i anticipate confusion").
   const mixed = [...new Set(all.map((each) => each.kind))].map((kind) => {
     const count = all.filter((each) => each.kind === kind).length
-    const type = CAPTURE_TYPES.find((each) => each.id === kind)
-    return `${num(count)} ${(count === 1 ? type?.label ?? 'note' : type?.many ?? 'notes').toLowerCase()}`
+    const type = kindOf(kind)
+    return `${num(count)} ${(count === 1 ? type.label : type.many).toLowerCase()}`
   })
   const head: RowItem[] = [...(also?.rows ?? []), !one && mixed.length > 1 && { heading: mixed.join(', ') }]
   // Another book is rare: inside Export, never among everyday lines.
@@ -431,7 +431,7 @@ const plain = (rows: RowItem[]): RowItem[] => rows.map((row): RowItem => {
 
 /** A capture as any list draws it: its kind, its words, when and where from, and its menu. */
 export const captureEntry = (capture: CaptureMeta): Entry => {
-  const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
+  const kind = kindOf(capture.kind)
   const { text, tags } = splitTags(capture.label, capture.tagLine)
   return {
     id: capture.id,

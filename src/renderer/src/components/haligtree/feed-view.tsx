@@ -30,7 +30,7 @@ import { backOf } from '../../../../main/come-back'
 import { ListSearch, matches } from './note-list'
 import { Switch } from '@/components/ui/switch'
 import { Avatar } from './avatar'
-import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, kindOf, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { Gem } from '@/components/ui/icons'
 import { motion } from 'motion/react'
 import { EASE, motionNow } from '@/lib/motion'
@@ -106,9 +106,9 @@ export const SAMPLE_POSTS: FeedPost[] = ([
 }))
 const react = (post: FeedPost, reaction: Reaction | null): Promise<Reaction | null> => call<Reaction | null>('feed:react', `${post.type}:${post.id}`, reaction)
 
-const KIND_WORD: Partial<Record<FeedPost['type'], string>> = { capture: 'Note', day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
+const KIND_WORD: Partial<Record<FeedPost['type'], string>> = { day: 'Journal', highlight: 'Highlight', poll: 'Poll', quiz: 'Review card', pair: 'Thread', insight: 'Insight', checkback: 'Reminder', someday: 'Someday goal' }
 // A capture is called by its kind ("Term", "Link"), as its mark shows it: a term headed "Note" beside a bookmark read as two kinds.
-export const kindWord = (post: { kind: string; type: FeedPost['type']; gem?: boolean }): string => (post.kind === 'quote' ? 'Quote' : post.kind === 'question' ? 'Question' : post.gem ? 'Gem' : post.type === 'capture' && post.kind !== 'note' && CAPTURE_TYPES.some((one) => one.id === post.kind) ? CAPTURE_TYPES.find((one) => one.id === post.kind)!.label : KIND_WORD[post.type] ?? 'Note')
+export const kindWord = (post: { kind: string; type: FeedPost['type']; gem?: boolean }): string => (post.kind === 'quote' ? 'Quote' : post.kind === 'question' ? 'Question' : post.gem ? 'Gem' : post.type === 'capture' ? kindOf(post.kind).label : KIND_WORD[post.type] ?? 'Note')
 
 /**
  * What stands in the avatar's place on a post of your own: what it is, as a mark in the round the Feed's own cards
@@ -133,11 +133,10 @@ export function OwnMark(mark: Face): React.JSX.Element {
 const ASKING = { picture: prayingHands }
 /** A post's own kind, as its mark: the capture's kind, else what the post is. */
 const markOf = (post: FeedPost): Face => {
-  const kind = CAPTURE_TYPES.find((one) => one.id === post.kind)
+  const kind = post.type === 'capture' ? kindOf(post.kind) : CAPTURE_TYPES.find((one) => one.id === post.kind)
   // A question asks; a gem (a note marked to remember, not a quote) shows its gem.
   if (post.kind === 'question') return ASKING
   if (post.gem && post.kind !== 'quote') return { icon: Gem }
-  if (post.type === 'capture' && kind) return { icon: kind.icon, tint: kind.tint }
   if (post.type === 'day') return { icon: CalendarCheck }
   return kind ? { icon: kind.icon, tint: kind.tint } : { icon: signOf(post.type, post.kind) }
 }
@@ -535,12 +534,12 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   })
   return (
     <Page title="Feed" waiting={unloaded(feed) || real === null} lead={tabs} actions={extra} search={holds ? (
-      <span className="flex min-w-0 items-center gap-3">
-        <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => ((byKeys.current = true), setCursor(0))} placeholder="Search today's Feed"
-          onStep={(by) => { byKeys.current = true; const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
+      <span className="flex min-w-0 items-center gap-2">
         {/* A count at a glance, as every list's: "25 posts". The split by kind is the tip's, where a sentence of it is wanted. */}
         {searching ? <FeedSaid data-feed-holds>{`${num(posts.filter((post) => !post.insight).length)} of ${plural(own.length, 'post')}`}</FeedSaid>
           : <Tip label={holds}><FeedSaid data-feed-holds>{plural(own.length, 'post')}</FeedSaid></Tip>}
+        <ListSearch value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => ((byKeys.current = true), setCursor(0))} placeholder="Search today's Feed"
+          onStep={(by) => { byKeys.current = true; const next = Math.max(0, Math.min(posts.length - 1, cursor + by)); setCursor(next); root.current?.querySelector(`[data-feed-at="${next}"]`)?.scrollIntoView({ block: 'nearest' }) }} />
       </span>
     ) : undefined}>
       {/* A narrow column of posts with the side column beside it, as a social feed. */}
@@ -1706,10 +1705,11 @@ export function SideColumn({ onOpen }: { onOpen: (type: string, id: string) => v
 }
 
 /** A section's heading in every Feed tab: Liked's months, one role, size and spacing. */
-/** The Feed's words on its top line ("20 likes on 20 posts"), in the look of a count beside tabs: set apart by a hairline, small. */
+/** The Feed's words on its top line ("20 likes on 20 posts"), a list's count as every list has it, before the search. Its
+ *  tabs stand at the page's foot, so no hairline: it parted the count from nothing (22 Dec). */
 export function FeedSaid({ children, ...rest }: { children: React.ReactNode } & React.HTMLAttributes<HTMLSpanElement>): React.JSX.Element {
-  // On a narrow page it gives its room to the tabs and the page's own controls, never cut off mid-word at the edge.
-  return <span {...rest} className="mr-2 hidden min-w-0 truncate border-l border-foreground/15 pl-3 text-xs whitespace-nowrap tabular-nums text-muted-foreground @[44rem]/page:inline">{children}</span>
+  // On a narrow page it gives its room to the page's own controls, never cut off mid-word at the edge.
+  return <span {...rest} className="hidden min-w-0 truncate text-xs whitespace-nowrap tabular-nums text-muted-foreground @[44rem]/page:inline">{children}</span>
 }
 
 export function FeedHeading({ children, chip, n, ...rest }: { children: React.ReactNode; /** The small letterspaced word over it, numbered. */ chip?: string; n?: number } & Omit<React.HTMLAttributes<HTMLDivElement>, 'title'>): React.JSX.Element {

@@ -212,10 +212,14 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
   // instead. The passes (tidy, decide) lay themselves over the page and are not pages of their own. Any copy on show
   // counts: a page kept behind another tab is a second copy, hidden, and waiting on the first match alone failed
   // anki-apkg nine times with the page on show (15 Dec gate).
+  // Twenty seconds, not five: at a load of 9 Home came after five and files-walk went red on a page that was fine (22 Dec).
+  // What is slower than five says so, with its time, so a page that has really become slow is still seen.
   const go = async (id, heading) => {
+    const asked = Date.now()
     await send('view', id, heading)
     const want = ({ all: 'inbox', tomorrow: 'upcoming', week: 'upcoming', matrix: 'alltasks' })[id] ?? id
-    const came = id === 'tidy' || id === 'decide' || await h.waitForFunction((want) => [...document.querySelectorAll(`[data-page="${want}"]`)].some((one) => one.checkVisibility({ visibilityProperty: true })), want, { timeout: 5000 }).then(() => true, () => false)
+    const came = id === 'tidy' || id === 'decide' || await h.waitForFunction((want) => [...document.querySelectorAll(`[data-page="${want}"]`)].some((one) => one.checkVisibility({ visibilityProperty: true })), want, { timeout: 20000 }).then(() => true, () => false)
+    if (came && Date.now() - asked > 5000) console.log(`(go('${id}'): the ${want} page took ${((Date.now() - asked) / 1000).toFixed(1)} s to come)`)
     if (!came) {
       const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.getBoundingClientRect().height > 0).map((one) => one.getAttribute('data-page')).join(', ') || 'no page').catch(() => 'no window')
       console.log(`FAIL  go('${id}'): the ${want} page never came; on show instead: ${shown}`)

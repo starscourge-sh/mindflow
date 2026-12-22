@@ -50,7 +50,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import { FLOAT } from '@/lib/float'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { useCaptures, type CaptureMeta } from '../capture-list'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { splitTags } from '@/lib/haligtree'
 import { quoted } from '../../../../main/clip'
@@ -1845,7 +1845,7 @@ const CAUGHT = 22
  * Clicked, it opens. A private one says so, never its words.
  */
 function CaptureMark({ one, at, lane, onOpen }: { one: CaptureMeta; at: number; lane: Lane; onOpen?: (type: string, id: string) => void }): React.JSX.Element {
-  const kind = CAPTURE_TYPES.find((type) => type.id === one.kind) ?? CAPTURE_TYPES[0]
+  const kind = kindOf(one.kind)
   const time = hm(dayjs(one.capturedAt).toDate())
   const words = one.private ? 'A private capture' : splitTags(one.label).text || one.label || 'New note'
   const Icon = kind.icon

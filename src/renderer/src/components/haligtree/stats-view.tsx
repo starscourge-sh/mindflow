@@ -1,7 +1,7 @@
 import { YearOfAnswers } from './journal'
 import { Children, useEffect, useState, type ReactNode } from 'react'
 
-import { CAPTURE_TYPES, byKind } from '../capture-kinds/capture-kind-picker'
+import { byKind, kindOf } from '../capture-kinds/capture-kind-picker'
 import { useFocusTools, useLive, haligtree, type Counts, type Stats } from '@/lib/haligtree'
 import { nonZero, strongest } from '@/lib/nonzero'
 import { ActivityHeatmap } from './activity-heatmap'
@@ -369,11 +369,11 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
         )}
 
         {year.kinds[0] && (
-          <Section title="What you capture" big={{ value: year.kinds[0].n, label: `${plural(year.kinds[0].n, (CAPTURE_TYPES.find((one) => one.id === year.kinds[0].name) ?? CAPTURE_TYPES[0]).label.toLowerCase()).replace(/^[\d,]+ /, '')} in ${dayjs().year()}, the most of any kind` }}>
+          <Section title="What you capture" big={{ value: year.kinds[0].n, label: `${plural(year.kinds[0].n, kindOf(year.kinds[0].name).label.toLowerCase()).replace(/^[\d,]+ /, '')} in ${dayjs().year()}, the most of any kind` }}>
             <div data-chart="kinds" className="space-y-2">
               {/* The bars in the one order of kinds, Note first (kindRank); the big number says which is most. */}
               {[...year.kinds].sort((a, b) => byKind(a.name, b.name)).map(({ name: kind, n }) => {
-                const type = CAPTURE_TYPES.find((one) => one.id === kind) ?? CAPTURE_TYPES[0]
+                const type = kindOf(kind)
                 return (
                   <div key={kind} className="flex items-center gap-3 text-sm">
                     <type.icon className="size-4 shrink-0" style={{ color: type.tint }} />

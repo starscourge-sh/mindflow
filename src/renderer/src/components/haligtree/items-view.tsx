@@ -32,7 +32,7 @@ import { Board, useBoard } from './board-view'
 import { firstLineOf } from '@/extensions/tokens'
 import { OneAtATime } from './one-at-a-time'
 import { enqueue } from '@/lib/reading-queue'
-import { CAPTURE_TYPES, PASSAGE, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { KINDS, asksFor, byKind, kindOf, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { age, fieldOf, kindItem } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { exitMany, follow, forget, noteLinkText, recallOffered, rememberLine } from '@/lib/capture-links'
@@ -1864,8 +1864,7 @@ export function useItemDisplay(name: string, every: KeptNote[], withGroups = fal
     return true
   }
   const facets: Facet<KeptNote>[] = [
-    { key: 'kind', label: 'Kind', options: [...CAPTURE_TYPES.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })),
-      ...(all.some((one) => one.kind === PASSAGE.id) ? [PASSAGE] : [])].sort((a, b) => byKind(a.id, b.id)), test: (one, kind) => one.kind === kind },
+    { key: 'kind', label: 'Kind', options: KINDS.filter((type) => all.some((one) => one.kind === type.id)).map(({ id, label, icon, tint }) => ({ id, label, icon, tint })), test: (one, kind) => one.kind === kind },
     { key: 'when', label: 'Saved', options: AGES, test: (one, when) => inAge(one.createdAt, when) },
     { key: 'tested', label: 'Review', options: [{ id: 'tested', label: 'Tested' }, { id: 'not', label: 'Not tested' }, { id: 'leech', label: 'Forgotten often' }], test: (one, how) => (how === 'leech' ? one.lapses >= 4 : !!one.prompt === (how === 'tested')) },
     { key: 'flags', label: 'Marked', options: [{ id: 'pinned', label: 'Favorites' }, { id: 'private', label: 'Private' }, { id: 'pushed', label: 'Note to self' }], test: (one, flag) => (flag === 'pinned' ? !!one.pinnedAt : flag === 'private' ? !!one.private : one.mode === 'pushed') },
@@ -1922,7 +1921,7 @@ export function useItemDisplay(name: string, every: KeptNote[], withGroups = fal
   }
   const sortAs = (list: Kept[]): Kept[] => arrange(list as KeptNote[], { ...view, group: 'none' }, facets, orders)[0][1] as Kept[]
   const arranged = arrange(all, view, facets, orders, {
-    kind: (one) => (one.kind === PASSAGE.id ? PASSAGE.many : CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes'),
+    kind: (one) => kindOf(one.kind).many,
     // A list ordered by when it was last touched is headed by that day, or its headings would not run in order.
     date: (one) => period(dateOf(one)),
     letter: (one) => letterOf(word(one)),
@@ -2251,7 +2250,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     const taken = new Set(list.map((one) => one.name.toLowerCase()))
     const tags = notes.map((one) => splitTags(one.title).tags)
     const tag = tags[0]?.find((one) => tags.every((them) => them.includes(one)))
-    const kind = notes.length && notes.every((one) => one.kind === notes[0].kind) && notes[0].kind !== 'note' ? CAPTURE_TYPES.find((one) => one.id === notes[0].kind)?.label : undefined
+    const kind = notes.length && notes.every((one) => one.kind === notes[0].kind) && notes[0].kind !== 'note' ? kindOf(notes[0].kind).label : undefined
     const said = tag ? tag[0].toUpperCase() + tag.slice(1) : kind ? `${kind}s` : null
     if (said && !taken.has(said.toLowerCase())) return said
     const shared = sharedWords(notes.map(titleOf))
@@ -2425,7 +2424,8 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       if (id && group) offerName({ id, name: group.name }, layout.groups[id] ?? [])
     },
     born,
-    noun: kind ? kind.noun[0] : tier === GEM_LIST ? 'gem' : 'question',
+    // Writing's groups hold notes: named after the two lists that had groups first, they said “2 questions” and “New question in group” (22 Dec).
+    noun: kind ? kind.noun[0] : tier === GEM_LIST ? 'gem' : tier === 'question' ? 'question' : 'note',
   }
   const folds = (entryOf: (item: T) => Entry): Omit<Folds, 'onNewNote'> => ({
     bundles: now.map((one, at): Bundle => {

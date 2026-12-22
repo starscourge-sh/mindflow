@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { copyLinkItem } from './row-menu'
 import { BookOpen, FileText } from 'lucide-react'
 
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { call, unloaded, useLive } from '@/lib/haligtree'
 import { openItems } from '@/lib/open-ways'
 import { itemName } from '@/lib/tasks'
@@ -26,7 +26,7 @@ const dayHead = (iso: string): string => {
 
 /** What it is, said first on the quiet line under its name. */
 const kindSaid = (one: Opened): string =>
-  one.type === 'capture' ? CAPTURE_TYPES.find((kind) => kind.id === one.kind)?.label ?? 'Note'
+  one.type === 'capture' ? kindOf(one.kind).label
     : ({ nugget: 'Gem', question: 'Question', goal: 'Goal', pdf: 'PDF', web: 'Web page' } as Record<string, string>)[one.type] ?? 'Note'
 // A made-up book has no file to draw a cover from: the drawing a real one shows until its cover is ready.
 const iconOf = (one: Opened): Entry['icon'] =>

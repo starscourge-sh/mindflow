@@ -18,7 +18,9 @@ process.env.QA_ARGS ??= '--sandbox'
 const shots = process.env.QA_SHOTS ?? process.argv[2]
 if (shots) mkdirSync(shots, { recursive: true })
 const { check, done } = checks()
-const c = await sandbox({ width: 1200, height: 800 })
+// In the evening, when Home holds the most: “Close the day” stands over what comes back today, and each had a filled
+// button. Run at the clock's own hour, the walk saw it only after 18:00 (22 Dec).
+const c = await sandbox({ width: 1200, height: 800, at: '19:30' })
 const { h, v, go } = c
 const para = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const doc = (...lines) => ({ type: 'doc', content: lines.map(para) })
@@ -118,6 +120,12 @@ try {
       const lit = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] [class*="find-and-replace-result"]')].map((one) => one.textContent))
       check('⌘K\'s preview lights the word looked for, never each small “a” beside it', lit.length > 0 && lit.every((one) => one.length > 2), JSON.stringify(lit))
     }
+    // The preview calls it what its group does: a passage stood under “Passages” and was “Note” beside it (22 Dec).
+    if (what === 'passage') {
+      await row.first().hover(); await h.waitForTimeout(700)
+      const called = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] p')].map((one) => one.textContent.trim()).find((one) => / · now$/.test(one)) ?? '')
+      check("⌘K's preview calls a passage a passage, as its group does", /^Passage\b/.test(called), called)
+    }
     if (preview) {
       await row.first().hover()
       await h.waitForTimeout(700)
@@ -144,12 +152,6 @@ try {
     if (what === 'task') {
       const tips = await h.evaluate(() => [...document.querySelectorAll('[data-hint-line]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-hint-line')))
       check('the task opened: no list tip under its page', !tips.length, JSON.stringify(tips))
-    }
-    // A new question's one line on what to do with it is a line, not a paragraph (13 Dec, f24: 52 words under its name).
-    if (what === 'question') {
-      const how = (await h.locator('[data-question-how]').first().innerText().catch(() => '')).trim()
-      const count = how.split(/\s+/).filter(Boolean).length
-      check('a new question says what to do with it in a line: at most 25 words', !!how && count <= 25, `${count} words: ${how}`)
     }
     if (shots) await h.screenshot({ path: `${shots}/opened-${what.replace(/\W+/g, '-')}.png` })
     await h.keyboard.press('Escape')

@@ -13,7 +13,7 @@ import { binFlight, landing, leaveRoom, lift, liftNow, type Flight, type Home } 
 import { expectBack, leaveRows, type Leaving } from '@/lib/room'
 import { byKeys } from '@/lib/motion'
 import { readTags, setLinkKinds, showHeading, type LinkKind, type NoteSuggestion } from '@/extensions/note-link'
-import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, KINDS, kindOf as kindById } from '@/components/capture-kinds/capture-kind-picker'
 import { openApart, smallHolds } from '@/lib/apart'
 import { canSplit, openAside, openNewTab, takeClick } from '@/lib/split'
 import { headingsIn } from '@/components/toc/headings'
@@ -355,7 +355,7 @@ export async function takeExit(id: string, status: string): Promise<unknown> {
 let kinds: Record<string, LinkKind & { group: string }> | null = null
 // Made when first asked for, not as this file loads: the kind picker it reads may not have loaded yet.
 export const linkKinds = (): Record<string, LinkKind & { group: string }> => (kinds ??= {
-  ...Object.fromEntries(CAPTURE_TYPES.map((type) => [type.id, { label: type.label, group: type.many, icon: type.icon, color: /text-(\w+)/.exec(type.tint)?.[1] ?? 'gray' }])),
+  ...Object.fromEntries(KINDS.map((type) => [type.id, { label: type.label, group: type.many, icon: type.icon, color: /text-(\w+)/.exec(type.tint)?.[1] ?? 'gray' }])),
   idea: { label: 'Gem', group: 'Gems', icon: Gem, color: 'pink' },
   question: { label: 'Question', group: 'Questions', icon: Orbit, color: 'gray' },
   goal: { label: 'Goal', group: 'Goals', icon: Flag, color: 'orange' },
@@ -440,7 +440,7 @@ setLinkKinds({
     try {
       const id = await window.api.captures.create({ kind: tag ? 'note' : kind, title: name, body })
       chime('pop')
-      toast(`Made ${tag ? `a #${tag} page` : `a ${CAPTURE_TYPES.find((one) => one.id === kind)?.label.toLowerCase() ?? 'note'}`} “${name}”, linked here`, undefined, 'info')
+      toast(`Made ${tag ? `a #${tag} page` : `a ${kindById(kind).label.toLowerCase()}`} “${name}”, linked here`, undefined, 'info')
       return { id, kind: tag ? 'note' : kind }
     } catch {
       refuse(`Could not make “${name}”: the book did not take it`)

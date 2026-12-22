@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useReading } from '@/lib/reads-in'
 import { EASE, shift } from '@/lib/motion'
 
-import { CAPTURE_TYPES } from './capture-kinds/capture-kind-picker'
+import { kindOf } from './capture-kinds/capture-kind-picker'
 import { unloaded, useLive, haligtree, type Pin as Pinned } from '@/lib/haligtree'
 import { makeTask } from '@/lib/tasks'
 import { RowMenu, type RowItem } from './haligtree/row-menu'
@@ -31,11 +31,11 @@ export function Pins({ onOpen, compact = false }: { onOpen: (type: string, id: s
   return (
     // Short on room, they fold to one row of chips, each its title cut to fit, so the list under them keeps its rows.
     <div data-pins-compact={compact || undefined} className={compact ? 'relative mb-1.5 flex min-w-0 items-center gap-1' : 'relative mb-3 flex flex-col overflow-hidden rounded-lg bg-foreground/[0.045]'}>
-      {compact && <Pin aria-hidden className="mx-1 size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
+      {compact && <Pin aria-hidden className="mx-1 size-3.5 shrink-0 text-(--mf-accent-words)" />}
       {/* One unpinned fades out of the way and the rest close up on their layout. */}
       <AnimatePresence initial={false} mode="popLayout">
         {pins.map((pin) => {
-          const kind = CAPTURE_TYPES.find((type) => type.id === pin.kind) ?? CAPTURE_TYPES[0]
+          const kind = kindOf(pin.kind)
           const table = pin.type === 'capture' ? 'captures' : 'nuggets'
           // A pin stays only while it matters. After three days it asks, with
           // the three answers right there, or it turns into wallpaper.
@@ -68,7 +68,7 @@ export function Pins({ onOpen, compact = false }: { onOpen: (type: string, id: s
               data-pin
               className={compact ? 'group flex min-w-0 max-w-fit flex-1 basis-0 items-center gap-1.5 rounded-full bg-foreground/[0.045] py-0.5 pr-1 pl-2 text-sm' : 'group flex items-center gap-2 px-2 py-1.5 text-sm'}
             >
-              {!compact && <Pin className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
+              {!compact && <Pin className="size-3.5 shrink-0 text-(--mf-accent-words)" />}
               <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} />
               {lines.filter((one) => one && one !== 'separator').length > 1 ? <RowMenu items={lines}>{button}</RowMenu> : button}
               {stale && !compact && (

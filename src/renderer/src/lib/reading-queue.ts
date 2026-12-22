@@ -6,7 +6,7 @@ import type { MenuItem } from '@/components/haligtree/row-menu'
 import { num } from '../../../main/dates'
 import { clip } from '../../../main/clip'
 import type { QueueRow } from '../../../main/reading-queue'
-import { CAPTURE_TYPES } from '@/components/capture-kinds/capture-kind-picker'
+import { kindOf as kindById } from '@/components/capture-kinds/capture-kind-picker'
 import { Gem, Orbit } from '@/components/ui/icons'
 export type { QueueRow }
 
@@ -152,10 +152,10 @@ const TIER: Record<string, string> = { card: 'Card', deck: 'Deck', goal: 'Goal' 
 const GEM_MARK = { icon: Gem, tint: 'var(--tt-color-text-pink)' }
 const QUESTION_MARK = { icon: Orbit, tint: 'var(--tt-color-text-gray)' }
 export const kindOf = (row: QueueRow): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string } | undefined =>
-  row.type !== 'capture' ? undefined : row.kind === 'question' ? QUESTION_MARK : row.gem ? GEM_MARK : CAPTURE_TYPES.find((one) => one.id === row.kind)
+  row.type !== 'capture' ? undefined : row.kind === 'question' ? QUESTION_MARK : row.gem ? GEM_MARK : kindById(row.kind)
 /** What it is, in a word: its kind for a note ("Gem" when marked to remember), its tier for a card or goal. */
 export const saidOf = (row: QueueRow): string => (row.bare && row.url ? hostOf(row.url) : row.type !== 'capture' ? TIER[row.type] ?? 'Note'
-  : row.kind === 'question' ? 'Question' : row.gem ? 'Gem' : CAPTURE_TYPES.find((one) => one.id === row.kind)?.label ?? 'Note')
+  : row.kind === 'question' ? 'Question' : row.gem ? 'Gem' : kindById(row.kind).label)
 const hostOf = (url: string): string => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')

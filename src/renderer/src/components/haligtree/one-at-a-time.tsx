@@ -22,7 +22,7 @@ import { exit } from '@/lib/capture-links'
 import { GlossComposer, openGloss } from './gloss-line'
 import { ThoughtBar } from './thought-bar'
 import { Signed } from './signature'
-import { dequeue, finish, moveSaid, openLink, readingQueue, type QueueRow } from '@/lib/reading-queue'
+import { dequeue, finish, kindOf, moveSaid, openLink, readingQueue, type QueueRow } from '@/lib/reading-queue'
 import { QueuePanel } from './queue-panel'
 import { TAG, tagsIn } from '../../../../main/tag-words'
 import { tagsBeside } from '../../../../main/property-tags'
@@ -963,7 +963,7 @@ function QueueDone({ ended, onBack, onPutBack }: { ended: { titles: { id: string
 function UpNext({ queue, at, read, onSkip, onDone, onOpen }: { queue: QueueRow[]; at: number; read: Set<string>; onSkip: () => void; onDone: () => void; onOpen: () => void }): React.JSX.Element {
   const now = queue[at]
   const next = queue[at + 1]
-  const kind = next ? CAPTURE_TYPES.find((one) => one.id === next.kind) : undefined
+  const kind = next && kindOf(next)
   const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-control transition-colors hover:bg-accent hover:text-foreground'
   return (
     <div data-up-next className="relative z-10 flex shrink-0 justify-center px-4 pb-1">

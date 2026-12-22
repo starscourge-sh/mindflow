@@ -14,7 +14,7 @@ import { changeKind, notes, refuseIfLocked } from '@/lib/notes'
 import { useLive, haligtree, type PassItem, type Settings } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { AskKey, Island, POP_ISLANDS, Rolling, Tip, Typed, toast, Remembered, quietly, askClearWho, listEnd } from './ui'
-import { CAPTURE_TYPES, asksFor, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { asksFor, kindOf, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { Term } from './term'
 import { textOf } from '../rot-cards'
 import { PinnedQuestions, clueInto } from './pinned-questions'
@@ -600,7 +600,7 @@ function Source({ item }: { item: PassItem }): React.JSX.Element | null {
 
 /** What kind it is, said plainly, and a click to change it: its source fields follow. */
 function KindChip({ kind, onChange }: { kind: string; onChange: () => void }): React.JSX.Element {
-  const type = CAPTURE_TYPES.find((one) => one.id === kind) ?? CAPTURE_TYPES[0]
+  const type = kindOf(kind)
   const Icon = type.icon
   return (
     <Tip label={`A ${type.label.toLowerCase()}: ${type.does.charAt(0).toLowerCase()}${type.does.slice(1)}. Click to change what kind it is`}>

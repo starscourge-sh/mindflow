@@ -42,7 +42,7 @@ import { TASK_KIND } from './components/haligtree/everything'
 import { goalLook, kindOf as goalKind } from './lib/goal-kind'
 import { PickDays } from './components/haligtree/late-tasks'
 
-import { CAPTURE_TYPES, signOf } from './components/capture-kinds/capture-kind-picker'
+import { kindOf, signOf } from './components/capture-kinds/capture-kind-picker'
 import { useCaptures, type CaptureMeta } from './components/capture-list'
 import { Search, type Action } from './components/search'
 import { keepTyped } from './lib/keep-typed'
@@ -390,7 +390,7 @@ const NARROW_ICON = 'mx-auto size-8 shrink-0 justify-center rounded-full p-0'
  * letter on a page in its kind's colour. Every note drew the same page there, so you learned which was which only by
  * pointing at each (the user, 25 Nov: "How I work"). Other kinds keep their own icon, which already says what they are.
  */
-function RailPin({ title, kind }: { title: string; kind: (typeof CAPTURE_TYPES)[number] }): React.JSX.Element {
+function RailPin({ title, kind }: { title: string; kind: ReturnType<typeof kindOf> }): React.JSX.Element {
   const name = taskName(title).text.trim()
   const emoji = name.match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)?.[0]
   if (emoji) return <span aria-hidden data-rail-pin-emoji className="grid size-4 shrink-0 place-items-center text-[0.8824rem] leading-none">{emoji}</span>
@@ -2365,15 +2365,15 @@ export function Home(): React.JSX.Element {
     // named by a gem or a page that has the same id (an older link's step did that: the tab named the gem over an empty Inbox).
     if (['inbox', 'all'].includes(view.id) && !capture && !(task && ['inbox', 'all'].includes(view.id))) return null
     if (capture) {
-      const kind = CAPTURE_TYPES.find((type) => type.id === capture.kind) ?? CAPTURE_TYPES[0]
+      const kind = kindOf(capture.kind)
       return { type: 'capture', id: capture.id, name: { title: taskName(capture.label).text || 'New note', icon: kind.icon, tint: kind.tint, private: !!capture.private, kind: kind.label } }
     }
     if (item) {
-      const kind = CAPTURE_TYPES.find((type) => type.id === item.kind)
+      const kind = kindOf(item.kind)
       // A goal by its own mark (a flag, the telescope, a snowflake), never a page's (22 Dec, seen in a test's frames).
       if (keptType(item) === 'goal') return { type: 'goal', id: item.id, name: { title: item.title || 'New goal', ...goalLook(goalKind(item)), private: !!item.private, kind: 'Goal' } }
       // An empty page is "New note" in its tab, its list and the sidebar alike (DESIGN.md, The Note Name Rule; R1, 13 Dec).
-      return { type: keptType(item), id: item.id, name: { title: item.title || 'New note', icon: signOf(keptType(item), kind?.id, item.id), tint: kind?.tint, private: !!item.private, kind: kind?.label ?? 'Note' } }
+      return { type: keptType(item), id: item.id, name: { title: item.title || 'New note', icon: signOf(keptType(item), kind.id, item.id), tint: kind.tint, private: !!item.private, kind: kind.label } }
     }
     return task ? { type: 'task', id: task.id, name: { title: taskName(task.title).text || 'New note', icon: TASK_KIND.icon, tint: TASK_KIND.tint, kind: 'Task' } } : null
   }
@@ -3275,14 +3275,14 @@ export function Home(): React.JSX.Element {
                     pointer flipped it to its chevron and back. */}
                 {/* Each icon keeps its colour, softened while at rest so the hues do not
                     shout at once; the one you are on, or reaching for, is in full. */}
-                <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
+                <span className={`flex shrink-0 transition-opacity duration-80 ${folds ? 'group-hover/fold:opacity-0 group-has-[[data-folders-fold]:focus-visible]/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : ''}`}><PlaceIcon place={section} full={here || litRow(view.id, shown) === section.id} /></span>
                 {!narrow && <Weighted on={here} className="flex-1 text-left">{section.label}</Weighted>}
                 {/* A wrap ready and not yet seen (wrap-story.tsx WrapArrival): Home wears a dot until it is. */}
                 {section.id === 'home' && wrapReady && <Tip label={`${wrapReady.title}, ready on Home`}><span data-side-dot="wrap" className={`size-2 shrink-0 rounded-full bg-primary ${narrow ? 'absolute top-1 right-1' : 'relative'}`} /></Tip>}
                 {!narrow && countsIn && countOf(section.id) ? (
                   // Each count says what it counts, pointed at: the orange one is what is due today.
                   <Tip label={countSaid(section.id, counts[section.id])}>
-                    <span data-side-count={section.id} className={writing ? 'transition-opacity duration-80 group-hover/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : undefined}>
+                    <span data-side-count={section.id} className={writing ? 'transition-opacity duration-80 group-hover/fold:opacity-0 group-has-[[data-fold-tools]:focus-within]/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100' : undefined}>
                       <Count tip={!countSaid(section.id, counts[section.id])} n={counts[section.id]} className={`text-xs ${section.id === 'today' ? 'text-[var(--tt-color-text-orange)]' : 'text-muted-foreground'}`} />
                     </span>
                   </Tip>
@@ -3290,7 +3290,7 @@ export function Home(): React.JSX.Element {
               </button>
               {/* In the count's place, until pointed at (Notion's way): its menu ("···", the right click's own), and a + for a page. */}
               {writing && !narrow && (
-                <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0">
+                <span data-fold-tools="" className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0">
                   <Tip label="More">
                     <button type="button" data-side-more="writing" aria-label={`${section.label} menu`} onClick={openFromGrip}
                       className="mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
@@ -3546,7 +3546,7 @@ export function Home(): React.JSX.Element {
                   )),
                   // Pins drag into your own order too; carried off the sidebar, one still opens to the side.
                   <div key="pins" data-pin-rooms={pinsListed ? '' : undefined} className="flex flex-col gap-px"><SortableList items={pins} keyOf={(pin) => `${pin.type}:${pin.id}`} onMove={narrow ? undefined : dropOrder('pinOrder', pinsUsual.map((pin) => `${pin.type}:${pin.id}`), (id) => pinsUsual.find((pin) => `${pin.type}:${pin.id}` === id)?.title || 'New note')}>{(items) => items.map((pin, index) => {
-                  const kind = CAPTURE_TYPES.find((type) => type.id === pin.kind) ?? CAPTURE_TYPES[0]
+                  const kind = kindOf(pin.kind)
                   // Made as the menu opens (RowMenu), not with every row each time the window draws.
                   const menu = (): RowItem[] => {
                     const lines = fullMenu(pin.type, pin.id, () => open(pin.type, pin.id)) ?? sideMenu(pin.type, pin.id, pin.title, { onOpen: open, pinned: true, kind: pin.kind, status: captures.find((one) => one.id === pin.id)?.status })

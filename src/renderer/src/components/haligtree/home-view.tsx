@@ -6,7 +6,7 @@ import { useBeforePaint } from '@/lib/before-paint'
 import { TimeGone } from './time-gone'
 import { Children, Fragment, isValidElement, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { CAPTURE_TYPES, signOf } from '@/components/capture-kinds/capture-kind-picker'
+import { kindOf as kindById, signOf } from '@/components/capture-kinds/capture-kind-picker'
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
 import { chime } from '@/lib/sound'
@@ -112,8 +112,8 @@ type Chip = (typeof CHIPS)[number]['id']
 
 /** A note opening turns a page, which is its one sound. */
 const turns = (type: string): boolean => type === 'capture'
-const kindOf = (card: Pick<Card, 'type' | 'kind'>): (typeof CAPTURE_TYPES)[number] =>
-  CAPTURE_TYPES.find((type) => type.id === (card.type === 'task' ? 'todo' : card.kind)) ?? CAPTURE_TYPES[0]
+const kindOf = (card: Pick<Card, 'type' | 'kind'>): ReturnType<typeof kindById> =>
+  kindById(card.type === 'task' ? 'todo' : card.kind)
 /** A kept thing's colour is its tier's, as the sidebar gives Gems and Pages theirs. */
 const tintOf = (card: Pick<Card, 'type' | 'kind' | 'gem'>): string =>
   card.gem ? 'var(--tt-color-text-pink)' : card.kind === 'question' ? 'var(--tt-color-text-gray)' : kindOf(card).tint
@@ -1026,7 +1026,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
       {/* Once a week, the oldest question still held: an old question should not look like a new one. */}
       <div data-now={4.5} className="page-column relative w-full px-3 pt-2 empty:hidden"><StillWondering onOpen={onOpen} /></div>
       {/* After the welcome: the firsts, ticking themselves, until they are done. */}
-      <div className="page-column relative w-full px-5 pt-4 empty:hidden"><GettingStarted onOpen={onOpen} onView={onView} /></div>
+      <div className="page-column relative w-full px-3 pt-4 empty:hidden"><GettingStarted onOpen={onOpen} onView={onView} /></div>
       <div data-now={6} className="page-column relative w-full px-3 pt-3 empty:hidden"><PowersLine onView={onView} /></div>
       {/* A practice at its time: asked here while this window is in front, and waiting here once the corner's card has let it go. */}
       <div data-now={0.5} className="page-column relative w-full px-3 pt-3 empty:hidden"><PracticeNow /></div>

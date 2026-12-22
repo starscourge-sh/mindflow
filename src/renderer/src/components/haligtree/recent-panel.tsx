@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { DONE_WORDS } from './note-list'
 import { EASE, shift } from '@/lib/motion'
 
-import { CAPTURE_TYPES, signOf } from '../capture-kinds/capture-kind-picker'
+import { kindOf, signOf } from '../capture-kinds/capture-kind-picker'
 import { openApart } from '@/lib/apart'
 import { chime } from '@/lib/sound'
 import { useLive, haligtree, type Pin, type Recent, type Settings, type Task } from '@/lib/haligtree'
@@ -137,7 +137,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
         )}
         <AnimatePresence initial={false}>
           {list?.map((one, index) => {
-            const kind = CAPTURE_TYPES.find((type) => type.id === one.kind)
+            const kind = one.type === 'capture' ? kindOf(one.kind) : undefined
             const Mark = TIER[one.type as keyof typeof TIER] ?? signOf(one.type, one.kind, one.id)
             const header = index === 0 || dayKey(list[index - 1].at) !== dayKey(one.at)
             const task = one.type === 'task' ? tasks.find((t) => t.id === one.id) : undefined
@@ -166,7 +166,7 @@ export function RecentPanel({ until, onOpen, onClose, className = '' }: {
                   }}
                   className={`group/recent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-control ${several.picked(one) ? PICKED : ''}`}
                 >
-                  <Mark className="size-4 shrink-0" style={one.type === 'capture' && kind ? { color: kind.tint } : one.type === 'task' ? { color: 'var(--tt-color-text-green)' } : undefined} />
+                  <Mark className="size-4 shrink-0" style={kind ? { color: kind.tint } : one.type === 'task' ? { color: 'var(--tt-color-text-green)' } : undefined} />
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span className={`private-text min-w-0 truncate ${closed(one) ? `text-muted-foreground ${DONE_WORDS}` : 'text-foreground'}`}>{name.text || 'New note'}</span>
                     <Tags tags={name.tags} />

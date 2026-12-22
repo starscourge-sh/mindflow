@@ -13,6 +13,9 @@ test('a search word is offered as it is begun, then what can follow it', () => {
   assert.deepEqual(begun('kind:qu', words).map((one) => one.write), ['kind:quote ', 'kind:question '])
   assert.deepEqual(begun('dune status:', words).map((one) => one.write), ['dune status:reading ', 'dune status:finished '])
   // Not in this book, too short to mean it, or already whole: nothing is offered.
+  // "the" is a word of the search itself: a name that begins with it is offered once what comes after is begun.
+  const call = searchWords([], [{ name: 'The call' }])
+  assert.deepEqual([begun('the', call), begun('the-c', call).map((one) => one.write)], [[], ['the-call:']])
   for (const typed of ['auth', 'ra', 'kind:quote', '']) assert.deepEqual(begun(typed, words), [], typed)
 })
 
