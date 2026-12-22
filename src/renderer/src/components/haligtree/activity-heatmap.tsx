@@ -108,8 +108,8 @@ export function ActivityHeatmap({
   picked?: string | null
   /** Clicking a square, or Return on it, picks it; again, or Esc, lets it go. */
   onPick?: (spot: HeatSpot | null) => void
-  /** Words under the squares they name, first ones first: one that would run into another is left to its tip. */
-  names?: { day: string; word: string; ink: string; /** Its square is ringed in its ink, only where the word fits. */ ring?: boolean }[]
+  /** Words under the squares they name, first ones first: one that would run into another goes on the line under it, and past that is left to its tip. */
+  names?: { day: string; word: string; ink: string; /** Its square is ringed in its ink, only where the word fits on the first line. */ ring?: boolean }[]
 }): React.JSX.Element {
   const reduced = !!useReducedMotion()
   const root = useRef<HTMLDivElement>(null)
@@ -351,9 +351,9 @@ export function ActivityHeatmap({
     return { band, cols, months: heatMonths(firstDays) }
   })
   // The names under each band, where they fit: right-aligned to their square at the band's right edge.
-  const namesUnder = (band: number, cols: number): { left?: number; right?: number; word: string; ink: string; ringed?: string }[] => {
+  const namesUnder = (band: number, cols: number): { line: number; left?: number; right?: number; word: string; ink: string; ringed?: string }[] => {
     const width = cols * STEP - GAP
-    const placed: { from: number; to: number; left?: number; right?: number; word: string; ink: string; ringed?: string }[] = []
+    const placed: { from: number; to: number; line: number; left?: number; right?: number; word: string; ink: string; ringed?: string }[] = []
     for (const one of names) {
       const spot = model.spots.find((s) => s.day <= one.day && one.day <= s.last)
       if (!spot || Math.floor(spot.col / per) !== band) continue
@@ -361,8 +361,9 @@ export function ActivityHeatmap({
       const wide = one.word.length * 6.2 + 4
       const end = x + wide > width
       const from = end ? x + CELL - wide : x
-      if (from < 0 || placed.some((was) => from < was.to + 8 && from + wide > was.from - 8)) continue
-      placed.push({ from, to: from + wide, word: one.word, ink: one.ink, ringed: one.ring ? spot.day : undefined, ...(end ? { right: width - x - CELL } : { left: x }) })
+      const line = from < 0 ? undefined : (one.ring ? [0] : [0, 1]).find((at) => !placed.some((was) => was.line === at && from < was.to + 8 && from + wide > was.from - 8))
+      if (line === undefined) continue
+      placed.push({ from, to: from + wide, line, word: one.word, ink: one.ink, ringed: one.ring ? spot.day : undefined, ...(end ? { right: width - x - CELL } : { left: x }) })
     }
     return placed
   }
@@ -475,9 +476,9 @@ export function ActivityHeatmap({
                 {under.length > 0 && (
                   <>
                     {weekdays && <span />}
-                    <div aria-hidden data-heat-names className="relative h-3 font-medium" style={{ width: cols * STEP - GAP }}>
+                    <div aria-hidden data-heat-names className="relative font-medium" style={{ width: cols * STEP - GAP, height: `${Math.max(...under.map((one) => one.line)) + 0.75}rem` }}>
                       {under.map((one) => (
-                        <span key={one.word} data-heat-name className="absolute top-0 whitespace-nowrap" style={{ color: one.ink, left: one.left, right: one.right }}>
+                        <span key={one.word} data-heat-name className="absolute whitespace-nowrap" style={{ color: one.ink, top: `${one.line}rem`, left: one.left, right: one.right }}>
                           {one.word}
                         </span>
                       ))}

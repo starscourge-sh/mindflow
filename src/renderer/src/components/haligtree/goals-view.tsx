@@ -1681,8 +1681,8 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
   const lit = goalInk(item)
   const nowInk = iced ? ICE : ACCENT
   const marks = roadMarks(road, target, marking, lit, steps)
-  // The days named under the road: the day, now, then the marked days, each where it is; one that would run into a
-  // name already placed is left to its square's tip.
+  // The days named under the road: the day, now, then the marked days, each where it is. On a short road “Today” stands
+  // on the line under “The day”: dropped for want of room, its ring had nothing to say what it was.
   const nowWord = iced ? 'Went on ice' : item.closedAt ? 'Ended' : weeks ? 'This week' : 'Today'
   const names = [
     ...road.dots.filter((one) => one.target).map((one) => ({ day: one.day, word: 'The day', ink: ACCENT })),
@@ -2142,7 +2142,7 @@ function GoalWhen({ item, today, onLog }: { item: Item; today: string; onLog?: (
   // By its last log's day, never by how many: a goal counted logs with no day kept read "last log NaN days ago".
   const logs = item.lastLog
     ? <span data-goal-last-log className="min-w-0 truncate">last log {ago(item.lastLog)}</span>
-    : <span data-goal-last-log>No log yet{onLog && <> · <span role="button" tabIndex={0} data-goal-log-now {...HELD}
+    : <span data-goal-last-log className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">No log yet{onLog && <><span aria-hidden className="text-muted-foreground/60">·</span><span role="button" tabIndex={0} data-goal-log-now {...HELD}
         onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
         onKeyDown={(event) => (event.stopPropagation(), (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), chime('open'), onLog(item.id)))}
         className="-mx-1 inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 text-foreground transition-colors hover:bg-foreground/[0.06]"><Plus className="size-3" />Log progress</span></>}</span>

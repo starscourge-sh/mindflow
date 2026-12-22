@@ -77,6 +77,11 @@ try {
   check('a year-long goal’s days are one strip across the whole card, opening on today', strip.bands === 1 && strip.spans && strip.todayShown, JSON.stringify(strip))
   // “this page is not clear” (the owner, 20 Dec): rings stood on the road with nothing under it to say what they were.
   check('every ringed day on the road is named under it', strip.names.length > 1 && strip.rings === strip.names.length, JSON.stringify(strip))
+  // And on a short one set today, where “Today” and “The day” stand too close for one line.
+  await send('goal', await v('goal:new', 'Walk to the lighthouse', day(31), day(0)))
+  await h.locator('[data-road-card]').first().waitFor(); await wait(1500)
+  const near = await h.evaluate(() => ['[data-ring]', '[data-heat-name]'].map((sel) => [...document.querySelector('[data-road-card]').querySelectorAll(sel)].map((one) => one.textContent)))
+  check('on a goal set today for a month away, “Today” and “The day” are both named under their rings', near[0].length === near[1].length && near[1].includes('Today') && near[1].includes('The day'), JSON.stringify(near))
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {
