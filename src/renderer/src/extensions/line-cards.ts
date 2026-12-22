@@ -16,8 +16,9 @@ import { canSplit, openAside, openNewTab, takeClick } from "@/lib/split"
 import { chime } from "@/lib/sound"
 
 /** A video file kept in the note, which its times play too. */
-const isVideoFile = (node: ProseMirrorNode): boolean => node.type.name === "attachment" && /\.(mp4|mov|m4v|webm)$/i.test(String(node.attrs.name || node.attrs.src || ""))
+const isVideoFile = (node: ProseMirrorNode): boolean => node.type.name === "attachment" && VIDEO_END.test(String(node.attrs.name || node.attrs.src || ""))
 import { num, plural } from "../../../main/dates"
+import { VIDEO_END } from "../../../main/media-words"
 
 /**
  * A small card, drawn: what marks a line that Review asks you, and the way to

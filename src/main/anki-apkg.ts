@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'fs'
 import { imageSize } from 'image-size'
 import { fromAddOn, fromAnki, inShares, type Cover, type Hide, type Occlusion } from './occlusion'
 import { kindFieldsOf, kindTags, tagWord, whoFieldOf } from './deck-fields'
+import { PICTURE_END } from './media-words'
 
 /** What one .apkg brought in, for the import's notice. */
 export type ApkgCounts = {
@@ -51,8 +52,6 @@ type Steps = {
   /** The folder a new card of this deck ("Biology::Cells") is kept in, found or made as its first card is written. */
   folderOf?: (deck: string) => string | null
 }
-
-const PICTURE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i
 
 /** Fields that say where something came from (links, copyright, credits): kept off the question, shown under the answer. */
 
@@ -372,7 +371,7 @@ export async function importApkg(path: string, steps: Steps = {}): Promise<ApkgC
           const temporary = join(assetsDir(), `${stored}.${randomUUID()}.tmp`)
           await stat(join(assetsDir(), stored)).catch(() => writeFile(temporary, bytes).then(() => rename(temporary, join(assetsDir(), stored))).then(() => void wrote.push(stored)))
           media.set(name, `haligtree://assets/${stored}`)
-          if (PICTURE.test(name)) (counts.pictures += 1, looks.push(stored))
+          if (PICTURE_END.test(name)) (counts.pictures += 1, looks.push(stored))
           else counts.sounds += 1
         }))
         steps.progress?.(Math.min(at + 8, entries.length), entries.length, 'pictures')

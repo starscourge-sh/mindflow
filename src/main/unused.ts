@@ -3,6 +3,7 @@ import { readdir, readFile, rm, stat } from 'fs/promises'
 import { join } from 'path'
 import { database } from './captures'
 import { assetsDir } from './pictures'
+import { PICTURE_END } from './media-words'
 
 /**
  * Pictures and files no note points at any more: found first and shown, then
@@ -21,7 +22,6 @@ const STORED = /^([a-f0-9]{64})\.[a-z0-9]+$/
 const HASH = /[a-f0-9]{64}/g
 /** A file this new may be a paste still on its way into a note. */
 const FRESH = 24 * 60 * 60 * 1000
-const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/
 
 export type Unused = { name: string; size: number; image: boolean; at: number }
 
@@ -83,7 +83,7 @@ async function find(extra: string[]): Promise<Unused[] | { error: string } | nul
     if (!hash || keep.has(hash)) continue
     const info = await stat(join(assetsDir(), name)).catch(() => null)
     if (!info?.isFile() || Date.now() - info.mtimeMs < FRESH) continue
-    found.push({ name, size: info.size, image: IMAGE.test(name), at: info.mtimeMs })
+    found.push({ name, size: info.size, image: PICTURE_END.test(name), at: info.mtimeMs })
     if (mine !== scan) return null
   }
   return found.sort((a, b) => b.size - a.size)

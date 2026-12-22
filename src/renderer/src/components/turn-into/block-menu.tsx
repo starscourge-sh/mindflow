@@ -63,6 +63,7 @@ import { isMac } from "@/lib/tiptap-utils"
 import { FLOAT_ROOM } from "@/lib/traffic-lights"
 import { num, plural } from "../../../../main/dates"
 import { quoted } from "../../../../main/clip"
+import { PICTURE_END, VIDEO_END } from "../../../../main/media-words"
 
 /**
  * What belongs to the whole table rather than to a row or a column.
@@ -356,7 +357,7 @@ export function BlockMenu({
     : thing?.type.name === "image" ? "Picture"
     : thing?.type.name === "graph" ? "Graph"
     : thing?.type.name !== "attachment" ? null
-    : /\.(mp4|m4v|mov|webm)$/i.test(fileName) ? "Video"
+    : VIDEO_END.test(fileName) ? "Video"
     : /\.pdf$/i.test(fileName) ? "PDF"
     : "File"
   const fileSrc: string | undefined = thing?.type.name === "attachment" ? thing.attrs.src : undefined
@@ -395,7 +396,7 @@ export function BlockMenu({
   const asImage: string | undefined =
     thing?.type.name === "attachment" &&
     takesPictures(editor) &&
-    /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(thing.attrs.src ?? "")
+    PICTURE_END.test(thing.attrs.src ?? "")
       ? thing.attrs.src
       : undefined
 

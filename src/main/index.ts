@@ -141,7 +141,7 @@ import { stickyKindWord } from './sticky-kind'
 import { cardInView, cardOf, inOutCubic, onFrames, outCubic, outQuart, paceBy, rubber, settle as overshoot, tween, type Inset } from './sticky-place'
 import { registerDefine } from './define'
 import { registerPrivateLock } from './private-lock'
-import { findVaultNotes, isVault, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
+import { findVaultNotes, isVault, keepFile, registerObsidian, vaultChoices, vaultRoots } from './obsidian'
 import { bringAppleNotes, notesReader, type NotesFolder } from './apple-notes'
 import { fileIntoGroups, filedSaid, folderFinder, importFolder, registerNoteImports, type ImportKind } from './note-imports'
 import { assetsDir, known, lookAhead, registerPictures, smallCopy } from './pictures'
@@ -162,7 +162,7 @@ import { registerPdfHighlights } from './pdf-highlights'
 import { registerReadingShelf } from './reading-shelf'
 import { kindByEnd, pdfsToFind } from './find-files'
 import { addMedia, keptSmaller, keptWhole, turnedCopy } from './media'
-import { addSaid } from './media-words'
+import { PICTURE_END, PICTURE_ENDS, addSaid, anyOf } from './media-words'
 import { registerWebArticles } from './web-articles'
 import type { Missed } from './article-clean'
 import { articleNames } from './article-names'
@@ -4785,33 +4785,13 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     return files.get(name.split('/').pop()!.toLowerCase())
   }
 
-  const IMAGE: Record<string, string> = { png: 'png', jpg: 'jpg', jpeg: 'jpg', gif: 'gif', webp: 'webp', svg: 'svg', avif: 'avif', bmp: 'bmp' }
   let pictures = 0
   let attached = 0
-  // Stored by the hash of its bytes, as a pasted picture or a dropped file
-  // is, so one embedded in ten notes is kept once.
-  const keep = async (path: string): Promise<{ url: string; size: number; image: boolean } | null> => {
-    let ending = path.split('.').pop()?.toLowerCase() ?? ''
-    let bytes: Uint8Array | null = await readFile(path).catch(() => null)
-    if (!bytes) return null
-    // An iPhone's HEIC or a scan's TIFF: the Mac turns it into a JPEG or PNG on its way in (mac-convert.ts), so it is shown.
-    const into = MAC_CONVERTS[`image/${ending === 'tif' ? 'tiff' : ending}`]
-    if (into) {
-      bytes = await convertOnMac(bytes, into).catch(() => null)
-      if (!bytes) return null
-      ending = into === 'jpeg' ? 'jpg' : 'png'
-    }
-    const extension = IMAGE[ending] ?? (/^[a-z0-9]{1,12}$/.test(ending) ? ending : 'bin')
-    const name = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`
-    await mkdir(assetsDir(), { recursive: true })
-    // Written beside and renamed in, as a pasted picture is: a file there only
-    // half written (Haligtree quit mid-import) would count as kept and never be
-    // written again.
-    const temporary = join(assetsDir(), `${name}.${randomUUID()}.tmp`)
-    await stat(join(assetsDir(), name)).catch(() => writeFile(temporary, bytes).then(() => rename(temporary, join(assetsDir(), name))))
-    if (IMAGE[ending]) (pictures += 1, lookAhead(name))
-    else attached += 1
-    return { url: `haligtree://assets/${name}`, size: bytes.byteLength, image: !!IMAGE[ending] }
+  // As a pasted embed is kept (obsidian.ts), and counted for the report.
+  const keep = async (path: string): Promise<{ src: string; size: number; image: boolean } | null> => {
+    const stored = await keepFile(path)
+    if (stored) stored.image ? (pictures += 1) : (attached += 1)
+    return stored
   }
   // What a match becomes, worked out one at a time because storing a file waits.
   const swap = async (text: string, pattern: RegExp, to: (match: RegExpMatchArray) => Promise<string | null>): Promise<string> => {
@@ -4830,10 +4810,10 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
    * writes it (`![|300](...)`), or a link the editor turns into a file card.
    * In a table row the bar is escaped, or it would end the cell.
    */
-  const shown = (stored: { url: string; size: number; image: boolean }, name: string, width: string | undefined, inTable: boolean): string =>
+  const shown = (stored: { src: string; size: number; image: boolean }, name: string, width: string | undefined, inTable: boolean): string =>
     stored.image
-      ? `![${width ? `${inTable ? '\\|' : '|'}${width}` : ''}](${stored.url})`
-      : `[${name.replace(/[[\]]/g, '')}](${stored.url} "${stored.size}")`
+      ? `![${width ? `${inTable ? '\\|' : '|'}${width}` : ''}](${stored.src})`
+      : `[${name.replace(/[[\]]/g, '')}](${stored.src} "${stored.size}")`
   const listed = (front: string, key: string): string[] => {
     const inline = new RegExp(`^${key}:[ \\t]*(.+)$`, 'm').exec(front)?.[1]?.trim()
     if (inline) return inline.replace(/^\[|\]$/g, '').split(/[,\s]+/).map((one) => one.replace(/^["'#]|["']$/g, '')).filter(Boolean)
@@ -4927,7 +4907,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
         const found = fileFor(path, local)
         const stored = found && (await keep(found))
         if (!stored) return (match[1] && missingHere.push(local.split('/').pop()!), null)
-        return stored.image ? `![${match[2]}](${stored.url})` : shown(stored, match[2] || local.split('/').pop()!, undefined, inTable)
+        return stored.image ? `![${match[2]}](${stored.src})` : shown(stored, match[2] || local.split('/').pop()!, undefined, inTable)
       })
       // <img src="..." width="40px">, as Notion writes them: a picture with its width.
       next = await swap(next, /<img\s[^>]*?src="([^"]+)"[^>]*?>/gi, async (match) => {
@@ -4942,7 +4922,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
           const found = fileFor(path, src)
           const stored = found && (await keep(found))
           if (!stored) return (missingHere.push(src.split('/').pop()!), '')
-          src = stored.url
+          src = stored.src
         }
         return `![${width ? `${inTable ? '\\|' : '|'}${width}` : ''}](${src})`
       })
@@ -4969,8 +4949,9 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   // README): each picture is a note of its own, named after its file. In a
   // vault whose notes show pictures, the loose ones stay attachments.
   let showsPictures = false
+  const named = new RegExp(`${anyOf(PICTURE_ENDS)}\\b`, 'i')
   for (const path of notes)
-    if (/\.(png|jpe?g|gif|webp|svg|avif|bmp|heic|heif|tiff?)\b/i.test(await readFile(path, 'utf8').catch(() => ''))) {
+    if (named.test(await readFile(path, 'utf8').catch(() => ''))) {
       showsPictures = true
       break
     }
@@ -4980,13 +4961,12 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     for (const path of everyFile) {
       if (signal?.aborted) break
       if (!quiet) importProgress({ done: ++seen, total: everyFile.size, what: 'pictures', stop: !!signal })
-      const ending = path.split('.').pop()?.toLowerCase() ?? ''
-      if (!IMAGE[ending] && !MAC_CONVERTS[`image/${ending === 'tif' ? 'tiff' : ending}`]) continue
+      if (!PICTURE_END.test(path)) continue
       const stored = await keep(path)
       if (!stored) continue
       // Known by the picture's own bytes and name, not its place in this folder:
       // IMG_0001.jpg from two folders is two notes, the same one brought twice is one.
-      const name = `pictures/${stored.url.split('/').pop()!.split('.')[0]}/${basename(path)}`
+      const name = `pictures/${stored.src.split('/').pop()!.split('.')[0]}/${basename(path)}`
       if (alreadyImported(name)) {
         already += 1
         pictures -= 1
@@ -7260,7 +7240,6 @@ app.whenReady().then(() => {
   // `fresh`: made again from the stored file, so a copy changed in another
   // app never stands in for it. A clone where the disk can make one (APFS):
   // no bytes copied, however large the file. null: no such stored file.
-  const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'heic', 'svg'])
   const copyOut = (src: unknown, name: unknown, fresh: boolean): { stored: string; from: string; to: string } | null => {
     const stored = typeof src === 'string' ? src.replace('haligtree://assets/', '') : ''
     if (!/^[a-f0-9]{64}\.[a-z0-9]+$/.test(stored)) return null
@@ -7268,7 +7247,7 @@ app.whenReady().then(() => {
     if (!existsSync(from)) return null
     const extension = stored.split('.').pop()!
     const said = (typeof name === 'string' ? name : '').replace(/[/\\:\0]/g, ' ').trim().slice(0, 120)
-    const file = said ? (said.toLowerCase().endsWith(`.${extension}`) || (extension === 'jpg' && /\.jpe?g$/i.test(said)) ? said : `${said}.${extension}`) : `${IMAGE_EXT.has(extension) ? 'Picture' : 'File'}.${extension}`
+    const file = said ? (said.toLowerCase().endsWith(`.${extension}`) || (extension === 'jpg' && /\.jpe?g$/i.test(said)) ? said : `${said}.${extension}`) : `${PICTURE_ENDS.includes(extension) ? 'Picture' : 'File'}.${extension}`
     const dir = join(app.getPath('temp'), 'haligtree-drag', stored.slice(0, 12))
     const to = join(dir, file)
     try {
@@ -7314,7 +7293,7 @@ app.whenReady().then(() => {
     // it out to one. Its shape is the one kept for it (pictures.ts), or taken as square when none is kept yet.
     const [w, h] = known(stored) ?? [1, 1]
     const box = w >= h ? { width: 192, height: Math.max(1, Math.round((192 * h) / w)) } : { width: Math.max(1, Math.round((192 * w) / h)), height: 192 }
-    const small = IMAGE_EXT.has(extension) ? await smallCopy(stored, 256) : null
+    const small = PICTURE_ENDS.includes(extension) ? await smallCopy(stored, 256) : null
     let face = small ? nativeImage.createFromPath(small).resize(box) : drawn
     if (!face.isEmpty() && face !== drawn) face = face.resize({ width: Math.min(96, face.getSize().width) })
     if (face.isEmpty()) face = nativeImage.createFromPath(icon).resize({ width: 64 })

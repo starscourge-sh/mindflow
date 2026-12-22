@@ -4,6 +4,7 @@ import { LABEL } from './book-words'
 import { fileLink } from './find-files'
 import { mentionsIn } from './links-in'
 import { noteTags } from './book-tags'
+import { STORED_PICTURE } from './media-words'
 
 /**
  * The Map, as a read of the book and nothing else (no Electron in it): every
@@ -14,8 +15,6 @@ import { noteTags } from './book-tags'
  */
 
 type Node = { type: string; id: string; title: string; private: number }
-/** A stored picture's address. */
-const PICTURE = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|avif|bmp|heic|svg)/
 
 export function bookMap(db: DatabaseSync) {
   // What a note's words work out to, kept per note and worked out again when they change.
@@ -118,7 +117,7 @@ export function bookMap(db: DatabaseSync) {
       const own = [...shelf.values()].find((one) => one.id === id)?.color
       folderHue.set(id, own && HUES.includes(own) ? own : left.length ? left[next++ % left.length] : HUES[next++ % HUES.length])
     }
-    const PICTURES = new RegExp(PICTURE.source, 'g')
+    const PICTURES = new RegExp(STORED_PICTURE.source, 'g')
     const dotOf = ({ type, id, title, kind, body, at, attribution, medium }: (typeof rows)[number]) => {
       const tag = mains.get(id), tags = tagsOf.get(id)!
       // Every picture in it, for "Pictures as dots"; the first one for its own dot.

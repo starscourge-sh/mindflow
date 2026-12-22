@@ -5,6 +5,7 @@ import { absorbCaptions } from "@/extensions/caption"
 import { placeFootnotes, pullFootnotes } from "@/extensions/footnotes"
 import { liftBlocks } from "@/lib/lift-blocks"
 import { placeMargins, pullMargins } from "../../../main/blocks"
+import { AUDIO_ENDS, PICTURE_ENDS, anyOf } from "../../../main/media-words"
 
 /**
  * Long Markdown, cut where a new block has to start anyway: at a heading, or
@@ -104,10 +105,10 @@ const sizeAndLength = (title: unknown): { size: number; duration: number | null 
   const [size, duration] = String(title ?? "").trim().split(/\s+/).map(Number)
   return { size: size || 0, duration: duration || null }
 }
-const FILE_LINK = /^haligtree:\/\/assets\/[a-f0-9]{64}\.(?!png|jpe?g|gif|webp|svg|avif|bmp)[a-z0-9]+$/
+const FILE_LINK = new RegExp(`^haligtree://assets/[a-f0-9]{64}(?!${anyOf(PICTURE_ENDS)}$)\\.[a-z0-9]+$`)
 
 /** A stored recording linked in a line of words, and where it is kept. */
-const SOUND_LINK = /^haligtree:\/\/assets\/[a-f0-9]{64}\.(?:mp3|m4a|weba|wav|ogg|aac|flac)$/
+const SOUND_LINK = new RegExp(`^haligtree://assets/[a-f0-9]{64}${anyOf(AUDIO_ENDS)}$`)
 const soundOf = (part: JSONContent): string => String(part.marks?.find((mark) => mark.type === "link")?.attrs?.href ?? "")
 const isSound = (part: JSONContent): boolean => part.type === "text" && SOUND_LINK.test(soundOf(part))
 

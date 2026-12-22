@@ -37,6 +37,7 @@ import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
 import { KEPT_COLUMNS, ownTitle, passagesFolder, termCard, termOf, termOut } from './kept-things'
+import { PICTURE_END } from './media-words'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -1417,7 +1418,7 @@ export function importNote(path: string, text: string, modified: Date, hidden = 
   const aliases = fields.aliases ? JSON.stringify(fields.aliases.split(/,\s*/).filter(Boolean)) : null
   delete fields.tags
   delete fields.aliases
-  const title = withoutNotionId(path.split('/').pop()!.replace(/\.(md|png|jpe?g|gif|webp|svg|avif|bmp)$/i, ''))
+  const title = withoutNotionId(path.split('/').pop()!.replace(/\.md$/i, '').replace(PICTURE_END, ''))
   // The name already heads the page; a first heading saying it again is dropped.
   const body = text.slice(front?.[0].length ?? 0).trim().replace(/^#[ \t]+(.*)(\n|$)/, (line, words: string) =>
     withoutNotionId(words.trim()).toLowerCase() === title.toLowerCase() ? '' : line).trim()

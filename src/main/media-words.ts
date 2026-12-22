@@ -13,6 +13,18 @@ export const AUDIO_ENDS = ['mp3', 'm4a', 'weba', 'wav', 'ogg', 'aac', 'flac']
 export const VIDEO_ENDS = ['mp4', 'mov', 'm4v', 'webm']
 /** The ending a stored file keeps: its own when it is a plain one, else `bin` (the name it came under is kept beside it). */
 export const endOf = (name: string): string => ((end) => (/^[a-z0-9]{1,12}$/.test(end) && name.includes('.') ? end : 'bin'))((name.split('.').pop() ?? '').toLowerCase())
+/**
+ * Any of these endings, for a pattern. Every test of a name, or of a stored file's address, is built from the lists
+ * above: some twenty places kept a list of their own, each short of a few, so a photo from an iPhone (HEIC) or a voice
+ * note (M4A) pasted from Obsidian stayed the words `![[IMG_0412.HEIC]]`.
+ */
+export const anyOf = (ends: string[]): string => `\\.(?:${ends.join('|')})`
+export const PICTURE_END = new RegExp(`${anyOf(PICTURE_ENDS)}$`, 'i')
+export const AUDIO_END = new RegExp(`${anyOf(AUDIO_ENDS)}$`, 'i')
+export const VIDEO_END = new RegExp(`${anyOf(VIDEO_ENDS)}$`, 'i')
+/** A stored picture's address, or a stored video's, anywhere in a note's words. */
+export const STORED_PICTURE = new RegExp(`(?:haligtree|mindflow)://assets/[a-f0-9]{64}${anyOf(PICTURE_ENDS)}\\b`, 'i')
+export const STORED_VIDEO = new RegExp(`(?:haligtree|mindflow)://assets/[a-f0-9]{64}${anyOf(VIDEO_ENDS)}\\b`, 'i')
 /** Pictures the window cannot draw as they come: the Mac turns them into a PNG as they go in. */
 export const TURNED = /\.(heic|heif|tiff?)$/i
 

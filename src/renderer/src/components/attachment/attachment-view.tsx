@@ -32,6 +32,7 @@ import { sizeOf } from "@/components/pdf/book-head"
 import { kindWord, useFileFace } from "@/components/haligtree/files-shelves"
 import { openFileLook } from "@/components/attachment/file-look"
 import type { Media } from "../../../../main/media"
+import { AUDIO_END, VIDEO_END } from "../../../../main/media-words"
 
 /** 57.3 KB, not 58624: as Finder says it (decimal units), the same as the shelf and a book's Information. */
 function readableSize(bytes: number): string {
@@ -459,8 +460,8 @@ function PdfBlock(props: NodeViewProps): React.JSX.Element {
 export function AttachmentView(props: NodeViewProps): React.JSX.Element {
   const { src, name, size } = props.node.attrs
   const selected = isNodeSelected(props)
-  if (/\.(mp4|m4v|mov|webm)$/i.test(name)) return <VideoBlock {...props} />
-  if (/\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(name)) return props.node.attrs.quiet ? <QuietRecording {...props} /> : <AudioBlock {...props} />
+  if (VIDEO_END.test(name)) return <VideoBlock {...props} />
+  if (AUDIO_END.test(name)) return props.node.attrs.quiet ? <QuietRecording {...props} /> : <AudioBlock {...props} />
   if (/\.pdf$/i.test(name)) return <PdfBlock {...props} />
 
   return (

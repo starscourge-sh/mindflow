@@ -32,6 +32,7 @@ import { keptTagsDo } from './kept-tags-do'
 import { KEPT_SQL, foldOwnNames, ownName } from './property-words'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
 import { readKept, type SavedWords } from './kept-words'
+import { PICTURE_END } from './media-words'
 
 /**
  * What a note carries beyond its words, for captures and gems alike: its
@@ -175,7 +176,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     // A video's frame, a document's first page, as Finder's Quick Look draws it, made by the Mac outside the app and
     // kept on disk beside the store, so each file's is made once, ever. A file Quick Look draws nothing for is said
     // once too (an empty ".none"), and its card shows the Mac's icon for its kind (media.ts, media:icon).
-    if (!/\.(png|jpe?g|gif|webp|avif|bmp|heic|svg|pdf)$/.test(name)) {
+    if (!PICTURE_END.test(name) && !name.endsWith('.pdf')) {
       const made = await quickLook(name, tall)
       small.set(key, made)
       return made
@@ -187,7 +188,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       small.set(key, made)
       return made
     }
-    if (!/\.(png|jpe?g|gif|webp|avif|bmp|heic|svg)$/.test(name)) return ''
+    if (!PICTURE_END.test(name)) return ''
     // Its small copy, made once, ever, by the Mac (pictures.ts smallCopy): the original is never opened on this thread.
     const copy = await smallCopy(name, tall, true)
     const image = copy ? nativeImage.createFromPath(copy) : nativeImage.createEmpty()

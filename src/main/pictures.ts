@@ -9,6 +9,7 @@ import { rgbaToThumbHash } from 'thumbhash'
 
 import { database, quietly } from './captures'
 import { bandsOf, fourThree } from './letterbox'
+import { PICTURE_ENDS, anyOf } from './media-words'
 
 /**
  * Each stored picture's size and a few bytes of its colours (a ThumbHash), so
@@ -29,7 +30,7 @@ import { bandsOf, fourThree } from './letterbox'
  */
 type PictureLook = [number, number, string, number, number]
 
-const PICTURE = /^[a-f0-9]{64}\.(png|jpe?g|gif|webp|avif|bmp|heic|svg)$/
+const PICTURE = new RegExp(`^[a-f0-9]{64}${anyOf(PICTURE_ENDS)}$`)
 /** The folder every picture and file a note holds is kept in. */
 export const assetsDir = (): string => join(app.getPath('userData'), 'assets')
 

@@ -9,6 +9,7 @@ import { basename, dirname, extname, isAbsolute, join, relative } from 'path'
 import { changed } from './captures'
 import { isPack, packFolder } from './sandbox'
 import { begin, end } from './jobs'
+import { PICTURE_END } from './media-words'
 import helper from '../../resources/labels?asset&asarUnpack'
 
 /**
@@ -389,7 +390,7 @@ function watchFolders(folders: string[]): void {
     if (watching.has(folder)) continue
     try {
       const one = watch(folder, { recursive: true }, (_kind, name) => {
-        if (name && !/\.(jpe?g|png|webp|gif|heic|avif|tiff?)$/i.test(String(name))) return
+        if (name && !PICTURE_END.test(String(name))) return
         clearTimeout(settle)
         settle = setTimeout(() => {
           scannedAt = 0

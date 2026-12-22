@@ -1,6 +1,7 @@
 import { pieceWords } from './blocks'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { mdWords, uncoded } from './md-words'
+import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, anyOf } from './media-words'
 
 /**
  * A stored note as words: the editor's JSON walked, or Markdown read without
@@ -49,4 +50,4 @@ export const unfinished = (text: string | null | undefined): boolean => {
   const words = (/^\s*[{"]/.test(text ?? '') ? cardWords(text ?? '') : text ?? '').replace(/^[\s*_>"'“]+/, '')
   return words.startsWith('⚠') && /not yet captured|complete this note/i.test(words.slice(0, 400))
 }
-const FILE_LINE =/^(?:\.{0,2}\/)?(?:[^\n/]*\/)*[^\n/]+\.(?:png|jpe?g|gif|webp|heic|svg|pdf|mp4|mov|webm|m4a|mp3)$/i
+const FILE_LINE = new RegExp(`^(?:\\.{0,2}/)?(?:[^\\n/]*/)*[^\\n/]+${anyOf([...PICTURE_ENDS, ...AUDIO_ENDS, ...VIDEO_ENDS, 'pdf'])}$`, 'i')

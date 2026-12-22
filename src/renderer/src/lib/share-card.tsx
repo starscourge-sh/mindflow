@@ -14,6 +14,7 @@ import { pictureName } from './picture-name'
 import { notePage, wholeNote } from './note-picture'
 import { linesIn } from '../../../main/blocks'
 import { dayjs, num, weekNumber } from '../../../main/dates'
+import { STORED_PICTURE } from '../../../main/media-words'
 
 /**
  * A note, quote or gem as a picture to send or post. First a spread: the book lying open on a desk, a picture from
@@ -48,10 +49,9 @@ export type Size = keyof typeof SIZES
 /** A shape of card, or the whole note as it reads on its page. */
 type Shape = Size | 'note'
 
-/** A stored picture anywhere in a note's body: the first one is the spread's. */
-const PICTURE = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|avif|bmp)/
+/** The first stored picture in a note's body, the spread's. */
 // Stickers left out: stuck over the writing, never the note's own picture (main/first-pictures.ts `withoutStickers`).
-export const pictureIn = (body: unknown): string | null => (body ? PICTURE.exec((typeof body === 'string' ? body : JSON.stringify(body)).replace(/"stickers":\[[^\]]*\]/g, ''))?.[0] ?? null : null)
+export const pictureIn = (body: unknown): string | null => (body ? STORED_PICTURE.exec((typeof body === 'string' ? body : JSON.stringify(body)).replace(/"stickers":\[[^\]]*\]/g, ''))?.[0] ?? null : null)
 
 type RGB = [number, number, number]
 /** The spread's colours: the desk, the paper and the mark (its rule, ribbon and opening quote). */

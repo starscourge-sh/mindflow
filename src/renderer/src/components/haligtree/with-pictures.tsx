@@ -4,6 +4,7 @@ import katex from '@/lib/shims/katex'
 import { typedAsGaps } from '@/lib/blanks'
 import 'katex/dist/katex.min.css'
 import { SoundPlayer, soundTitle } from './sound-player'
+import { AUDIO_ENDS, anyOf } from '../../../../main/media-words'
 
 /** A `$...$` formula in a line, by the editor's own rule (extensions/math.ts): "$20 and $500" stays money. */
 const FORMULA = /\$(?![\s$])((?:\\\$|[^$\n])*?[^\s\\$])\$(?!\d)/
@@ -44,7 +45,7 @@ function WithBlanks({ text }: { text: string }): React.JSX.Element {
 }
 
 /** A sound kept in a card's text (an Anki card's `[sound:bell.mp3]`, kept as `[bell.mp3](haligtree://assets/...)`). */
-const SOUND = /\[([^\]\n]*)\]\((haligtree:\/\/assets\/[a-f0-9]{64}\.(?:mp3|m4a|weba|wav|ogg|aac|flac))\)/
+const SOUND = new RegExp(`\\[([^\\]\\n]*)\\]\\((haligtree://assets/[a-f0-9]{64}${anyOf(AUDIO_ENDS)})\\)`)
 
 /** Words with their sounds in the one sound player every recording wears; in a list row, only the sound's name. */
 function WithSounds({ text, small }: { text: string; small: boolean }): React.JSX.Element {

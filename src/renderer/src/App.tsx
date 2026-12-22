@@ -156,6 +156,7 @@ import { breath, markdownToDocumentGently } from './lib/markdown-doc'
 import { sizeOfStored } from './lib/note-size'
 import { APP_NAME } from '../../main/name'
 import { plainWords } from '../../main/near'
+import { AUDIO_END } from '../../main/media-words'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
@@ -314,7 +315,7 @@ const leftoverName = (doc: JSONContent): string => {
   walk(doc)
   const found = file as { name?: string; duration?: number } | null
   if (!found) return 'a note'
-  return /\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(found.name ?? '') ? soundTitle(found.name, found.duration ?? null) : quoted(found.name ?? 'a file', 28)
+  return AUDIO_END.test(found.name ?? '') ? soundTitle(found.name, found.duration ?? null) : quoted(found.name ?? 'a file', 28)
 }
 
 /** youtube.com is YouTube, x.com is Twitter (site-hosts.ts `siteSaid`); anything else, its name with a capital. */

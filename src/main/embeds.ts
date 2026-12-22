@@ -7,10 +7,10 @@
  * which finds the file in a vault.
  */
 
-/** Files Haligtree can show in a note: pictures, and PDFs and videos as cards. */
-export const SHOWN = /\.(png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp4|m4v|mov|webm)$/i
-/** Of those, the ones that are pictures. */
-export const PICTURE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i
+import { AUDIO_ENDS, PICTURE_ENDS, VIDEO_ENDS, anyOf } from './media-words.ts'
+
+/** Files Haligtree can show in a note: pictures, recordings, videos, and PDFs as cards. */
+export const SHOWN = new RegExp(`${anyOf([...PICTURE_ENDS, ...AUDIO_ENDS, ...VIDEO_ENDS, 'pdf'])}$`, 'i')
 
 /** One embed in a line of text: where it sits, what it names, and its width if it gave one. */
 export interface EmbedAt {

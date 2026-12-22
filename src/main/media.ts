@@ -14,7 +14,7 @@ import { wordsOfPicture } from './picture-words'
 import { IN_PICTURE } from './picture-lines'
 import { BOOK_END, MEDIA_ADDED as ADDED, PDF_TITLES, addedRows, bookTitle, kindByEnd } from './find-files'
 import { wordsOf } from './blocks'
-import { TURNED, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
+import { AUDIO_END, TURNED, VIDEO_END, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
 
 /**
  * Media: every picture, GIF, PDF, recording, video and document kept in the book's notes, found
@@ -150,7 +150,6 @@ export function keepInFiles(src: string, on: boolean): void {
 type Doc = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Doc[] }
 
 const STORED = /^(haligtree|mindflow):\/\/assets\/[a-f0-9]{64}\.[a-z0-9]+$/
-const AUDIO = /\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i
 
 /** What a stored file is, by its ending; null for one outside the book's store (a picture linked from the web). */
 export function kindOf(node: 'image' | 'attachment', src: string, name: string): MediaKind | null {
@@ -158,12 +157,11 @@ export function kindOf(node: 'image' | 'attachment', src: string, name: string):
   if (node === 'image') return /\.gif$/i.test(src) ? 'gif' : 'picture'
   // An EPUB is a book the reader opens, as a PDF is.
   if (/\.(pdf|epub)$/i.test(name) || /\.(pdf|epub)$/i.test(src)) return 'pdf'
-  if (AUDIO.test(name) || AUDIO.test(src)) return 'audio'
+  if (AUDIO_END.test(name) || AUDIO_END.test(src)) return 'audio'
   // As the note's own block decides it (attachment-view.tsx): a video plays, anything else is a file's card.
-  if (VIDEO.test(name)) return 'video'
+  if (VIDEO_END.test(name)) return 'video'
   return 'document'
 }
-const VIDEO = /\.(mp4|m4v|mov|webm)$/i
 
 const cut = (text: string, room: number): string => (text.length > room ? text.slice(0, room) : text)
 
@@ -297,7 +295,7 @@ export function registerMedia(): void {
   // `<file>.peaks`: the store names each file by the hash of its bytes, so what is kept never goes stale.
   const peaksFile = (src: unknown): string | null => {
     const found = /^(?:haligtree|mindflow):\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)$/.exec(String(src ?? ''))
-    return found && AUDIO.test(found[1]) ? join(assetsDir(), `${found[1]}.peaks`) : null
+    return found && AUDIO_END.test(found[1]) ? join(assetsDir(), `${found[1]}.peaks`) : null
   }
   ipcMain.handle('haligtree:media:peaks', async (_event, src: unknown) => {
     const file = peaksFile(src)

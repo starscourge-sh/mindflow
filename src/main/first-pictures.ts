@@ -1,9 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-
-/** A stored picture's address: the first one in a body is its thumbnail. */
-const PICTURE = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|avif|bmp|heic|svg)/
-/** A stored video: a note with no picture shows its first frame instead. */
-const VIDEO = /haligtree:\/\/assets\/[a-f0-9]{64}\.(?:mp4|m4v|mov|webm)/
+import { STORED_PICTURE, STORED_VIDEO } from './media-words.ts'
 
 /**
  * A note's text without its stickers (a line's `stickers`, extensions/stickers.tsx): a sticker is stuck over the
@@ -19,7 +15,7 @@ export const withoutStickers = (body: string): string => (body.includes('"sticke
  */
 export function firstPicture(text: string): string | undefined {
   const body = withoutStickers(text)
-  const found = PICTURE.exec(body)
+  const found = STORED_PICTURE.exec(body)
   if (!found) return undefined
   const attrs = body.slice(found.index, body.indexOf('}', found.index))
   return (/"paintedOn":true/.test(attrs) && /"painted":"(haligtree:\/\/assets\/[^"]+)"/.exec(attrs)?.[1]) || found[0]
@@ -37,7 +33,7 @@ export function firstPictures(db: DatabaseSync): () => Record<string, string> {
     const rows = db.prepare(`select id, body from captures where body like '%haligtree://assets/%' union all select id, body from nuggets where body like '%haligtree://assets/%'`).all() as { id: string; body: string }[]
     return Object.fromEntries(rows.map((row) => {
       const was = firsts.get(row.id)
-      const value = was?.body === row.body ? was.value : (firstPicture(row.body) ?? VIDEO.exec(row.body)?.[0] ?? '')
+      const value = was?.body === row.body ? was.value : (firstPicture(row.body) ?? STORED_VIDEO.exec(row.body)?.[0] ?? '')
       if (was?.body !== row.body) firsts.set(row.id, { body: row.body, value })
       return [row.id, value]
     }).filter(([, src]) => src))

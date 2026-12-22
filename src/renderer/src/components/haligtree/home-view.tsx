@@ -66,6 +66,7 @@ import { useHere } from '@/lib/split'
 import { openItems } from '@/lib/open-ways'
 import { queueItems } from '@/lib/reading-queue'
 import { usePickMixed, type Pickable } from './pick-mixed'
+import { VIDEO_END } from '../../../../main/media-words'
 import { heroOpen } from '@/lib/hero'
 import { ArrowRight, Check, Gem, ChevronLeft, ChevronRight, Orbit, Bookmark as Pin, Repeat as Repeat2 } from '@/components/ui/icons'
 
@@ -129,7 +130,7 @@ const flat = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]
 /** A note's first picture, full size; a video's first frame. Private ones show none. */
 function usePicture(card: Pick<Card, 'id' | 'private' | 'type'>): string | undefined {
   const src = useThumb(card.type === 'task' ? '' : card.id)
-  const video = !!src && /\.(mp4|m4v|mov|webm)$/i.test(src)
+  const video = !!src && VIDEO_END.test(src)
   const [frame, setFrame] = useState<string>()
   useEffect(() => void (video && src && smallPicture(src).then((made) => setFrame(made || undefined))), [src, video])
   // Decoded before the card is first drawn, a moment at most (a video's frame waits to be made too): never an empty cover, then the picture.

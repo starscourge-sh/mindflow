@@ -11,6 +11,7 @@ import { SessionBlocked } from './site-block-field'
 import { taskName } from '@/lib/tasks'
 import { Gem, Inbox, Timer } from '@/components/ui/icons'
 import { ShowMore, useShowMore } from './show-more'
+import { PICTURE_END } from '../../../../main/media-words'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { sessionMs, sessionTo, spanWords, spentWords } from '@/lib/session-words'
 
@@ -21,13 +22,10 @@ import { sessionMs, sessionTo, spanWords, spentWords } from '@/lib/session-words
  * day's page. One click on an entry keeps its words as a capture or a gem.
  */
 
-
-const PICTURE = /\.(png|jpe?g|gif|webp|avif|bmp|heic|svg)$/i
-
 /** What an entry carries besides its words: a picture to look at, or a file to open. */
 function Attached({ entry, className }: { entry: LogEntry; className?: string }): React.JSX.Element | null {
   if (!entry.asset) return null
-  if (PICTURE.test(entry.asset))
+  if (PICTURE_END.test(entry.asset))
     return (
       // Opened in the viewer as a picture in a note is, rather than out in another app.
       <button type="button" onClick={(event) => lookAtPicture(event.currentTarget.querySelector('img'))} aria-label="Look at the picture" className={cn('block overflow-hidden rounded-md border bg-accent/40', LOOKABLE, className)}>

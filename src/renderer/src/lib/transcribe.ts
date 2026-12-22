@@ -6,6 +6,7 @@ import { haligtree } from "@/lib/haligtree"
 import { chime } from "@/lib/sound"
 import { tidySpeech } from "@/lib/fillers"
 import { num } from '../../../main/dates'
+import { AUDIO_END } from '../../../main/media-words'
 
 /**
  * A voice note into words (main/transcribe.ts, on this Mac). The words land under the recording as plain paragraphs,
@@ -80,7 +81,7 @@ const halted = new Set<string>()
 export const onTranscribing = (listener: () => void): (() => void) => (listeners.add(listener), () => void listeners.delete(listener))
 
 export const isAudio = (node: ProseMirrorNode | null | undefined): boolean =>
-  node?.type.name === "attachment" && /\.(mp3|m4a|weba|wav|ogg|aac|flac)$/i.test(String(node.attrs.name || node.attrs.src || ""))
+  node?.type.name === "attachment" && AUDIO_END.test(String(node.attrs.name || node.attrs.src || ""))
 
 /** "75" as "1:15", the way a time is written in a line. */
 export const clock = (seconds: number): string => {

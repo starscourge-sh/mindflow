@@ -56,6 +56,7 @@ import { followLink, followPdfLink } from '@/components/pdf/pdf-reader'
 import { OfferNote } from './note-offers'
 import { Example } from './example'
 import { quoted } from '../../../../main/clip'
+import { VIDEO_END } from '../../../../main/media-words'
 
 /**
  * The Feed: the day's twenty or so of your own things, as posts in a
@@ -684,7 +685,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   // A link preview's picture is the site's logo or banner (Claude's, Reddit's), not the note's own: it shows small, as
   // the site's mark beside the link's name (LinkCard), never as the post's big picture.
   const card = post.linkCard
-  const first = thumb && !/\.(mp4|m4v|mov|webm)$/i.test(thumb) ? thumb : undefined
+  const first = thumb && !VIDEO_END.test(thumb) ? thumb : undefined
   const picture = first && first !== card?.image ? first : undefined
   const [broken, setBroken] = useState(false)
   // Its width over its height, once loaded: it fills the post's width unless that would make it taller than 720px.

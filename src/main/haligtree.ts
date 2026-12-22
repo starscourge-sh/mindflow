@@ -87,6 +87,7 @@ import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
 import { grams, overlap } from './near'
+import { STORED_PICTURE } from './media-words'
 import { bookName } from './clean-title'
 import { bookNamer } from './find-files'
 import { broughtBack } from './start-fresh'
@@ -4328,14 +4329,13 @@ export function registerHaligtree(): void {
   })
   // Pictures to make cards from, newest first: snips from a book (kept as a gem or a card), then pictures in notes.
   handle('cards:picture:sources', () => {
-    const PICTURE = /(?:haligtree|mindflow):\/\/assets\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|heic|avif)/i
     const out: { src: string; title: string; id: string | null }[] = []
     const seen = new Set<string>()
     const add = (src: string | undefined, title: string, id: string | null): void => void (src && !seen.has(src) && out.length < 60 && (seen.add(src), out.push({ src, title, id })))
     for (const row of db.prepare(`select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, ${LABEL}, medium, passage, body, captured_at from captures where ${LIFTED_NOTE} and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc limit 40`).all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
-      add(PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
+      add(STORED_PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
     for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
-      for (const match of withoutStickers(row.body).matchAll(new RegExp(PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
+      for (const match of withoutStickers(row.body).matchAll(new RegExp(STORED_PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
     return out
   })
   handle('cards:list:undo', (ids: string[]) => {

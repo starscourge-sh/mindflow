@@ -3,7 +3,9 @@ import { createHash, randomUUID } from 'crypto'
 import { mkdir, readFile, readdir, realpath, rename, stat, writeFile } from 'fs/promises'
 import { homedir } from 'os'
 import { join, sep } from 'path'
-import { PICTURE, SHOWN, cleanRef, nameOf, tailOf } from './embeds'
+import { SHOWN, cleanRef, nameOf, tailOf } from './embeds'
+import { convertOnMac, MAC_CONVERTS } from './mac-convert'
+import { PICTURE_END, endOf } from './media-words'
 import { assetsDir, lookAhead } from './pictures'
 
 /**
@@ -230,13 +232,22 @@ interface BroughtIn {
   image: boolean
 }
 
-/** Copy a file into the store by the hash of its bytes, as a pasted picture is, so the same one is kept once. */
-async function keep(path: string, assets: string): Promise<BroughtIn | null> {
-  const bytes = await readFile(path).catch(() => null)
-  if (!bytes?.byteLength) return null
-  const ending = (path.split('.').pop() ?? '').toLowerCase()
-  const extension = ending === 'jpeg' ? 'jpg' : ending
-  const file = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`
+/**
+ * Copy a file into the store by the hash of its bytes, as a pasted picture is, so the same one is kept once. An
+ * iPhone's HEIC or a scan's TIFF is turned by the Mac into a JPEG or PNG on its way in (mac-convert.ts), so it is
+ * shown. Importing a whole folder (index.ts `bringVault`) keeps its files with this too.
+ */
+export async function keepFile(path: string, assets = assetsDir()): Promise<BroughtIn | null> {
+  let bytes: Uint8Array | null = await readFile(path).catch(() => null)
+  if (!bytes) return null
+  let ending = endOf(path)
+  const into = MAC_CONVERTS[`image/${ending === 'tif' ? 'tiff' : ending}`]
+  if (into) {
+    bytes = await convertOnMac(bytes, into).catch(() => null)
+    if (!bytes) return null
+    ending = into
+  }
+  const file = `${createHash('sha256').update(bytes).digest('hex')}.${ending === 'jpeg' ? 'jpg' : ending}`
   const destination = join(assets, file)
   await mkdir(assets, { recursive: true })
   if (!(await stat(destination).catch(() => null))) {
@@ -245,15 +256,16 @@ async function keep(path: string, assets: string): Promise<BroughtIn | null> {
     await writeFile(temporary, bytes)
     await rename(temporary, destination)
   }
-  if (PICTURE.test(path)) lookAhead(file)
-  return { src: `haligtree://assets/${file}`, name: nameOf(path), size: bytes.byteLength, image: PICTURE.test(path) }
+  const image = PICTURE_END.test(file)
+  if (image) lookAhead(file)
+  return { src: `haligtree://assets/${file}`, name: nameOf(path), size: bytes.byteLength, image }
 }
 
 /** Each reference as the stored file it became, or null where none was found. */
 export async function bringEmbeds(refs: string[], assets = assetsDir()): Promise<(BroughtIn | null)[]> {
   return Promise.all(refs.map(async (ref) => {
     const path = await findEmbed(ref).catch(() => null)
-    return path ? keep(path, assets).catch(() => null) : null
+    return path ? keepFile(path, assets).catch(() => null) : null
   }))
 }
 

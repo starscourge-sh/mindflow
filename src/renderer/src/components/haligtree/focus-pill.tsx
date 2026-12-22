@@ -36,6 +36,7 @@ import { APP_NAME } from '../../../../main/name'
 import { howLong } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 import { InkDot } from './dot'
+import { PICTURE_END } from '../../../../main/media-words'
 
 /** Where a set of rounds stands, work or a break; 'work' for anything that is not one. */
 const roundsPhase = (rounds: string | null | undefined): string => {
@@ -1253,7 +1254,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
             <li key={entry.id} className="group/entry flex h-[22px] items-center gap-2 text-[0.7059rem]">
               <time dateTime={entry.at} className="min-w-9 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{clockTime(entry.at)}</time>
               <span className="min-w-0 flex-1 truncate">{entry.text || entry.assetName || 'Picture'}</span>
-              {entry.asset && /\.(png|jpe?g|gif|webp|avif|bmp|heic|svg)$/i.test(entry.asset)
+              {entry.asset && PICTURE_END.test(entry.asset)
                 ? <img src={entry.asset} alt="" draggable={false} className="size-4 shrink-0 rounded-[4px] border object-cover" />
                 : entry.asset ? <Paperclip className="size-3 shrink-0 text-muted-foreground" /> : null}
               <button type="button" aria-label="Take this out of the log" onClick={() => void haligtree.unlogFromSession(entry.id).then(() => chime('away'))}

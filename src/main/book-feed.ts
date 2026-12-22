@@ -13,6 +13,10 @@ import { bookNamer } from './find-files'
 import { REST_DAYS, pickPassages } from './insight-pick'
 import { urlOf } from './link-facts'
 import type { FeedPost, FeedSide, Reaction } from './feed'
+import { PICTURE_ENDS, anyOf } from './media-words'
+
+/** Words with a picture in them, in a document or written as a link to it. */
+const PICTURED = new RegExp(`\\]\\([^)]*${anyOf(PICTURE_ENDS)}\\)|"type":"image"`, 'i')
 
 /**
  * The Feed as a read of the book and nothing else (no Electron in it): what
@@ -365,7 +369,7 @@ export function bookFeed(db: DatabaseSync) {
   /** How near the Feed is to full: the notes it can show (not private, not a #bit, not a learn card), and of them the quotes and pictures. */
   const goal = (takes: Takes): { notes: number; quotes: number } => {
     const rows = pool(takes)
-    return { notes: rows.length, quotes: rows.filter((row) => row.kind === 'quote' || row.type === 'highlight' || /\]\([^)]*\.(?:webp|png|jpe?g)\)|"type":"image"/i.test(row.body ?? '')).length }
+    return { notes: rows.length, quotes: rows.filter((row) => row.kind === 'quote' || row.type === 'highlight' || PICTURED.test(row.body ?? '')).length }
   }
 
   /** How many notes of each kind the Feed could bring back, whatever the dials say: for "about 3 a week" in Settings. */

@@ -17,6 +17,14 @@ test('![](path) with spaces written as %20 or in <>', () => {
   assert.equal(embedsIn('![a|250](pic.jpg)')[0].width, '250')
 })
 
+// Someone who writes on their phone too: its photos are HEIC and its voice notes M4A, and both stayed words on a paste.
+test('a photo and a voice note from an iPhone, a scan and a film are brought in too', () => {
+  for (const name of ['IMG_0412.HEIC', 'Recording 20261104.m4a', 'scan.tiff', 'IMG_0413.MOV', 'talk.mp3']) {
+    assert.equal(embedsIn(`![[${name}]]`)[0]?.ref, name)
+    assert.equal(barePath(`attachments/${name}`), `attachments/${name}`)
+  }
+})
+
 test('not an embed: addresses, notes, links, headings, other files', () => {
   assert.deepEqual(embedsIn('![](https://example.com/cat.png)'), [])
   assert.deepEqual(embedsIn('![](haligtree://assets/abc.png)'), [])

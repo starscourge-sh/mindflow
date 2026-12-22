@@ -11,6 +11,7 @@ import { lineNotWorth, notWorth } from './worth'
 import { standsAlone } from './gem-worth'
 import { bookNamer } from './find-files'
 import { sinceFresh } from './counts'
+import { STORED_PICTURE } from './media-words'
 
 /** Pairs drawn for one Connect before the turn is given up. */
 const CONNECT_DRAWS = 8
@@ -132,7 +133,7 @@ export function bookInsights(db: DatabaseSync) {
       const title = row.type === 'day' ? row.title : row.title.replace(/(?<=^|\s)#\p{L}[\p{L}\p{N}_/-]*/gu, '').replace(/\s+/g, ' ').trim() || row.title
       // Nor a note with too little to say: "test 2", a one-word quote, a Journal day of "[[". A picture says enough.
       const said = ((row.type === 'day' ? text : text.toLowerCase().includes(title.toLowerCase()) ? text : `${title} ${text}`).match(/[\p{L}\p{N}]+/gu) ?? [])
-      const pictured = /(haligtree|mindflow):\/\/assets\/[^"\s)]+\.(png|jpe?g|gif|webp|heic|avif)/i.test(row.body ?? '')
+      const pictured = STORED_PICTURE.test(row.body ?? '')
       if (!pictured && (said.length < 3 || (said.length <= 5 && /^(test|testing|this is a test)\b/i.test(said.join(' '))))) continue
       // Nor one not worth a reader's attention (worth.ts): a transcript, a to-do, a bug, a link or a list with little
       // else (the owner, 27 Nov: a meeting's song lyrics came back "From the archives").
