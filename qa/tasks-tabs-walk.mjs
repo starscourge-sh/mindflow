@@ -1101,7 +1101,8 @@ try {
       Object.values(places).length === 3 && Object.keys(places).every((where) => pressed[where][0] === 'open, touched' && pressed[where][1] === 'open'), JSON.stringify(pressed))
     // Ticked by mistake on Home and its circle pressed again: open, and nothing counted for the day (its page, Stats and
     // the week's digest read the same ticks). Only Undo took the count back before.
-    await s.v('task:add', 'Oil the bike chain !1', null, true)
+    const { id: chainId } = await s.v('task:add', 'Oil the bike chain !1 today 11:57pm', null, true)
+    await s.v('task:light', chainId, 'Find the old rag')
     await homeTasks()
     const chain = h.locator('[data-page] [data-index]', { hasText: 'Oil the bike chain' }).first().locator('[data-task-tick]')
     const countedToday = async () => { const id = (await named('Oil the bike chain'))?.id; return (await s.v('notes:day', day)).done.some((one) => one.id === id) }
@@ -1111,8 +1112,12 @@ try {
     // Gone from Home once done, or struck there: opened again from Tasks' “Done”, by its circle, as a person looks for it.
     await side('Tasks'); await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
     const doneRow = h.locator('[data-task-row][data-done-today]', { hasText: 'Oil the bike chain' }).first()
+    if (!await doneRow.count()) { await h.locator('[data-done-fold][aria-expanded=false]').first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(700) }
     await doneRow.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
     await doneRow.locator('[data-task-tick]').click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1200)
+    // Its reminder still to come (a save says what the task was told before it), and its subtask to do again with it.
+    const told = (await s.v('task:save', chainId, {}))?.notifiedAt ?? null
+    check('…its reminder still rings at its time, and the subtask that closed with it is to do again', told === null && (await named('Find the old rag'))?.status === 'open', JSON.stringify({ told, rag: (await named('Find the old rag'))?.status }))
     check('a task ticked by mistake, its circle pressed again: open, and no longer counted as done that day', countedOnce === true && (await named('Oil the bike chain'))?.status === 'open' && !(await countedToday()),
       JSON.stringify({ countedOnce, status: (await named('Oil the bike chain'))?.status, counted: await countedToday() }))
     // Put in Maybe from its row's menu, then Undo: a task with a time has it again (22 Dec: it came back all day), and one
@@ -1133,6 +1138,26 @@ try {
     const kept = [await maybeAndBack('Ring the dentist today 11:58pm', 'Today'), await maybeAndBack('Learn the banjo', 'Later')]
     check('put in Maybe and undone, a task with a time has its time again and one with no day is out of Maybe again',
       kept.every((one) => one.away === 'in Maybe' && JSON.stringify(one.back) === JSON.stringify(one.was)) && kept[0].was[1] === false, JSON.stringify(kept))
+    // The other way about: one waiting in Maybe given a day with M on its row, then Undo: back in Maybe, not left with no
+    // day and out of it. And one with a subtask in Maybe says the same count on the matrix as on its row in Tasks.
+    const { id: banjo } = await s.v('task:add', 'Restring the banjo', null)
+    await s.v('task:hold', banjo, new Date().toISOString()); await h.waitForTimeout(900)
+    const waits = async () => !(await s.v('tasks')).some((t) => t.id === banjo)
+    if (await h.locator('[data-on-hold][aria-expanded=false]').count()) { await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(700) }
+    const banjoRow = h.locator(`[data-task-row][data-id="${banjo}"]`).first()
+    await banjoRow.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
+    await banjoRow.hover({ timeout: 4000 }).catch(() => null); await h.keyboard.press('m'); await h.waitForTimeout(1200)
+    const given = !(await waits())
+    await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(1200)
+    check('a task in Maybe given tomorrow with M, then Undo: it waits in Maybe again', given && await waits(), JSON.stringify({ given, back: await waits() }))
+    const { id: trip } = await s.v('task:add', 'Pack for Lisbon !1', null, true)
+    const [, later] = [await s.v('task:light', trip, 'Find the passport'), await s.v('task:light', trip, 'Learn some Portuguese')]
+    await s.v('task:hold', later, new Date().toISOString())
+    await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(1200)
+    const says = async (box) => ((await h.locator(box).filter({ hasText: 'Pack for Lisbon' }).first().innerText({ timeout: 4000 }).catch(() => '')).match(/\d+\/\d+/) ?? [''])[0]
+    const counts = { Tasks: await says('[data-task-row]') }
+    await homeTasks(); counts.Home = await says('[data-page] [data-index]')
+    check('a task with one of its two subtasks in Maybe counts both on Home as in Tasks', counts.Tasks === '0/2' && counts.Home === counts.Tasks, JSON.stringify(counts))
   }
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()

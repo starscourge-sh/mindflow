@@ -15,7 +15,7 @@ import { dragWords } from '@/lib/drag-words'
 import { EASING, still } from '@/lib/motion'
 import { useSideEnds } from '@/lib/side-ends'
 import { useHere } from '@/lib/split'
-import { doneIn, kidCounts, yourOrder } from '@/lib/tasks'
+import { doneIn, useKidCounts, yourOrder } from '@/lib/tasks'
 import { BoardCard, CARD_REST, LaneBox, landTicker } from './board-view'
 import { Overlay, SETTLE } from './sortable'
 import { Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
@@ -85,7 +85,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const mine = placing ? real.map((task) => (placing.has(task.id) ? { ...task, ...placing.get(task.id) } : task)) : real
   const byId = new Map(mine.map((task) => [task.id, task]))
   /** Its subtasks counted on its card, light and full, as its row in the list counts them ("1/3"). */
-  const counts = kidCounts(every)
+  const counts = useKidCounts(every)
   const kidsLine = (task: Task): { more?: boolean; extra?: React.ReactNode } =>
     counts.has(task.id) ? { more: true, extra: <KidsCount id={task.id} kids={counts.get(task.id)} /> } : {}
   const known = new Set(sections.map((one) => one.id))

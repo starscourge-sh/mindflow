@@ -244,6 +244,8 @@ export const POWERS: Power[] = [
     show: { view: 'matrix', at: '[data-quadrant]', text: 'Drag a task to another box, or pick one with J and K and press 1 to 4.' } },
   { id: '135', group: 'Tasks and time', name: '1-3-5', tryIt: 'In Today, press F and pick “1-3-5” under “Grouping”.', line: 'Lay Today out as one big thing, three medium and five small, in the order you give them.',
     show: { view: 'today', at: '[data-display]', text: 'Press F or click here, and pick “1-3-5” under “Grouping”.' } },
+  { id: 'overdays', group: 'Tasks and time', name: 'A task over days', tryIt: 'Type Paint the shed monday to friday, then press its circle.', line: 'Say monday to friday, or for 3 days, and one task runs over them all. Its circle, or E, puts a dot on each day you touched it; on the last day it finishes the task.', keys: ['E'],
+    show: { view: 'today', at: '[data-write-here]', text: 'Click here and write Paint the shed monday to friday. Press its circle on each day you work on it.' }, used: (s) => s.tasks.some((task) => !!task.spanEnd) },
   { id: 'frog', group: 'Tasks and time', name: 'Eat the frog', tryIt: 'Right-click a task and choose “Date”, then “Do this first today”.', line: 'Mark the one task to do first, and it leads Today until the day is out.',
     show: { view: 'today', at: ROW, text: 'Right-click a task and choose “Date”, then “Do this first today”.' } },
   { id: 'lengths', group: 'Tasks and time', name: 'How long a task takes', tryIt: 'Type a task that ends with ~30m.', line: 'Write ~30m on a task (or ~2p, two rounds of 25 minutes), and with planning hints on, Today sets the hours planned beside the hours left.',
@@ -326,7 +328,7 @@ export const POWERS: Power[] = [
 type Signs = {
   steps: Record<string, boolean>
   items: AnyKept[]
-  tasks: { notify: string | null; recurrence: string | null; estimate?: number | null }[]
+  tasks: { notify: string | null; recurrence: string | null; estimate?: number | null; spanEnd?: string | null }[]
   tags: string[]
   actionTag: boolean
   kinds: Set<string>

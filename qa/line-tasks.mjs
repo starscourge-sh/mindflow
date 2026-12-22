@@ -101,10 +101,28 @@ await wait(900)
 check('a pasted list offers nothing (no “Make 3 tasks”)', !(await h.getByRole('button', { name: /Make \d+ tasks/ }).isVisible().catch(() => false)))
 check('and makes no tasks of its own', (await h.locator('li[data-task-id]').count()) === 3)
 
+// A checklist ticked last week, made into tasks today: the ticked one is a task done already, and no task finished today
+// (22 Dec: Stats, the digest and the day's page counted it as today's).
+await h.keyboard.press('Meta+ArrowDown')
+await h.keyboard.press('Enter')
+await paste('- [x] Renew the library card\n- [ ] Buy stamps')
+await wait(700)
+await h.evaluate(() => {
+  const [a, b] = ['Renew the library card', 'Buy stamps'].map((words) => [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"] li p')].find((one) => one.textContent === words)?.firstChild)
+  if (a && b) getSelection().setBaseAndExtent(a, 0, b, b.length)
+})
+await wait(700)
+await make.click({ timeout: 4000 }).catch(() => {})
+await wait(1500)
+const oldOnes = Object.fromEntries((await tasks()).filter((one) => /library card|Buy stamps/.test(one.title)).map((one) => [one.title, one.status]))
+check('a checklist made into tasks: its ticked line is a task done already, and not one finished today',
+  oldOnes['Renew the library card'] === 'done' && oldOnes['Buy stamps'] === 'open' && !(await dayDone()).includes('Renew the library card'), JSON.stringify([oldOnes, await dayDone()]))
+await h.keyboard.press('Meta+ArrowDown')
+
 // A pasted mixed page is offered nothing either; "Sort this out" opens as asked.
 await h.keyboard.press('Meta+ArrowDown')
 await h.keyboard.press('Enter')
-const mixedPage = ['Now:', '- [ ] Write the toast for Sam', '- [x] Book the hall', 'Next:', '- Choose the music', 'Bits:', '"Measure twice, cut once."', 'Words:', 'liminal', 'https://example.com/an-essay', 'Ideas:', 'A walking map of old shop signs'].join('\n')
+const mixedPage = ['Now:', '- [ ] Write the toast for Sam', '- [x] Book the hall', '  - [ ] Ring the caretaker', 'Next:', '- Choose the music', 'Bits:', '"Measure twice, cut once."', 'Words:', 'liminal', 'https://example.com/an-essay', 'Ideas:', 'A walking map of old shop signs'].join('\n')
 await paste(mixedPage)
 await wait(900)
 check('a pasted mixed page offers nothing (no “Sort this out”)', !(await h.getByRole('button', { name: /Sort this out/ }).isVisible().catch(() => false)))
@@ -158,6 +176,7 @@ check('the tag typed in its line is the task’s own', all.some((one) => one.tit
 check('tasks made, the ticked one done', all.some((one) => one.title === 'Write the toast for Sam' && one.status === 'open') && all.some((one) => one.title === 'Book the hall' && one.status === 'done'))
 // It was done on the page before it was pasted: its day's page, Stats and the digest do not count it as finished today.
 check('and the ticked one is no task finished today', !(await dayDone()).includes('Book the hall'), JSON.stringify(await dayDone()))
+check('…and the step under it, left unticked on the page, closed with it', all.find((one) => one.title === 'Ring the caretaker')?.status === 'done', JSON.stringify(all.filter((one) => /caretaker/.test(one.title)).map((one) => one.status)))
 const after = await h.evaluate(() => window.api.captures.list())
 check('four kept as notes of their kinds', after.length - beforeCaptures === 4, `${after.length - beforeCaptures}`)
 const undo = h.getByRole('button', { name: /undo/i }).last()
@@ -450,6 +469,18 @@ check('a row’s dot changes its colour in place, with On screen beside it, the 
 await h.keyboard.press('Escape')
 await wait(400)
 await shot('goals-table')
+// Two goals picked: one run with round outer corners, as in every list, and no hairline where a row is lit (the owner,
+// 22 Dec: "corners should be rounded to follow the standard of other pages").
+{
+  const rows = h.locator('[data-goals-table] [data-goal-row]')
+  for (const n of [1, 2]) await rows.nth(n).click({ modifiers: ['Meta'], position: { x: 200, y: 12 } })
+  await wait(400)
+  const run = await rows.evaluateAll((all) => all.slice(0, 4).map((one) => { const s = getComputedStyle(one); return [one.hasAttribute('data-picked') ? 'picked' : '', parseFloat(s.borderTopLeftRadius) > 2 ? 'round' : 'square', parseFloat(s.borderBottomRightRadius) > 2 ? 'round' : 'square', getComputedStyle(one, '::after').opacity] }))
+  await shot('goals-table-picked')
+  check('goals picked in the table are one run with round outer corners, no hairline touching it',
+    run[1].join() === 'picked,round,square,0' && run[2].join() === 'picked,square,round,0' && run[0][3] === '0' && run[3][3] !== '0' && !run[0][0], JSON.stringify(run))
+  await h.keyboard.press('Escape'); await wait(400)
+}
 const ids = await h.locator('[data-goals-table] [data-goal-row]').evaluateAll((rows) => rows.map((one) => one.getAttribute('data-goal-row')))
 const from = ids.indexOf(await rowNow('[data-goal-row][data-cursor]'))
 await h.keyboard.press('ArrowDown')

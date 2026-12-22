@@ -10,7 +10,7 @@ import { RowSensor } from '@/lib/own-press'
 import { chime } from '@/lib/sound'
 import { useVim } from '@/lib/vim'
 import { slotTicker } from '@/lib/proximity'
-import { dayWas, kidCounts, placed, standsIn, taskName } from '@/lib/tasks'
+import { dayWas, useKidCounts, placed, standsIn, taskName } from '@/lib/tasks'
 import { unloaded, useLastAsked, useLive, haligtree, whenInLine, type Task, type TaskFull } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
@@ -119,7 +119,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
   // already done), and none waiting on someone. Counting the rest the Matrix said "37 tasks" beside All's "26 to go" (UI pass, 3 Dec).
   const stands = standsIn(tasks)
   // Each task's subtasks counted, done and all, for its card's small line.
-  const kidsOf = useMemo(() => kidCounts(tasks), [tasks])
+  const kidsOf = useKidCounts(tasks)
   const live = tasks.filter((task) => task.status === 'open' && !task.waitingOn && stands(task) && (!today || today.ids.includes(task.id)))
     .sort(inBox)
   const boxOf = (task: Task): Quadrant => (landing?.id === task.id ? landing.q : pushing?.task.id === task.id ? pushing.to : quadrantOf(task))

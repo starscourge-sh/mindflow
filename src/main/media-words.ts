@@ -14,8 +14,8 @@ export const VIDEO_ENDS = ['mp4', 'mov', 'm4v', 'webm']
 /** The ending a stored file keeps: its own when it is a plain one, else `bin` (the name it came under is kept beside it). */
 export const endOf = (name: string): string => ((end) => (/^[a-z0-9]{1,12}$/.test(end) && name.includes('.') ? end : 'bin'))((name.split('.').pop() ?? '').toLowerCase())
 /**
- * Any of these endings, for a pattern. Every test of a name, or of a stored file's address, is built from the lists
- * above: some twenty places kept a list of their own, each short of a few, so a photo from an iPhone (HEIC) or a voice
+ * Any of these endings, for a pattern. Every test of what a file is, by its name or a stored file's address, is built
+ * from the lists above; what the Mac can read words in, shrink or see through is a shorter list, kept where that is done: some twenty places kept a list of their own, each short of a few, so a photo from an iPhone (HEIC) or a voice
  * note (M4A) pasted from Obsidian stayed the words `![[IMG_0412.HEIC]]`.
  */
 export const anyOf = (ends: string[]): string => `\\.(?:${ends.join('|')})`

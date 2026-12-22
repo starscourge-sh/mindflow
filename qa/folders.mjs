@@ -1395,6 +1395,15 @@ try {
     for (let i = 1; i <= 6; i++) { await h.mouse.move(grip.x + grip.width / 2 + i * 10, y); await wait(30) }
     await h.mouse.up(); await wait(500)
   }
+  // Another app comes in front mid-drag, so the letting go is never seen: the edge gives the pointer back all the same, or
+  // the next press anywhere was the edge's and began a drag of its own (22 Dec).
+  if (grip) {
+    const at = await edge.boundingBox()
+    await h.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await h.mouse.down()
+    const freed = await edge.evaluate((el) => { const had = el.hasPointerCapture(1); window.dispatchEvent(new Event('blur')); return { had, has: el.hasPointerCapture(1) } })
+    await h.mouse.up()
+    check('the window left mid-drag: the sidebar\'s edge lets the pointer go', freed.had && !freed.has, JSON.stringify(freed))
+  }
   const wideAfter = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
   const keptWide = (await c.v('settings')).sidebarWidth
   check('letting go of the sidebar\'s edge ends the drag: no resize cursor or lit edge left behind', !(await h.evaluate(() => document.documentElement.hasAttribute('data-resizing'))))

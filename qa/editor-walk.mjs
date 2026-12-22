@@ -593,7 +593,7 @@ try {
   const offers = await h.evaluate(() => {
     const box = document.querySelector('[role=dialog]')
     return { first: box?.querySelector('[data-row-kind]')?.closest('button')?.textContent ?? '', kinds: [...new Set([...(box?.querySelectorAll('[data-row-kind]') ?? [])].map((one) => one.textContent))],
-      chips: [...(box?.querySelectorAll('button') ?? [])].map((one) => one.textContent).filter((one) => ['Captures', 'Gems', 'Tasks', 'Events'].includes(one)) }
+      chips: [...(box?.querySelectorAll('[data-chip]') ?? [])].map((one) => one.getAttribute('aria-label')).filter((one) => ['Captures', 'Gems', 'Tasks', 'Events'].includes(one)) }
   })
   check('everyday: "Move to…" offers only what can take the line: not the note it is in, no task and no event', offers.first && !offers.first.startsWith('Alpha line.') && !offers.kinds.some((one) => ['Task', 'Event'].includes(one)) && offers.chips.join() === 'Captures,Gems', JSON.stringify(offers))
   await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800)

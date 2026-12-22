@@ -87,6 +87,8 @@ export function edgeProps(edge: Edge): React.HTMLAttributes<HTMLElement> {
         window.removeEventListener('pointerup', end, true)
         window.removeEventListener('pointercancel', end, true)
         window.removeEventListener('blur', end)
+        // Let go here too: a release never seen (another app came in front) left the next press anywhere to this edge.
+        if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId)
         delete document.documentElement.dataset.resizing
         done?.()
         if (last !== was) edge.onKeep?.(last)

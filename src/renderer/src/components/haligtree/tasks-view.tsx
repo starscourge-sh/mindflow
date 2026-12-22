@@ -40,7 +40,7 @@ import { BesideContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { dayWas, doneIn, giveDay, putDayBack, touchedNow, touches, isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
+import { dayWas, doneIn, useEvery, useHeld, giveDay, putDayBack, touchedNow, touches, isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, TOUCH_SAID, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
@@ -116,7 +116,7 @@ import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, Repea
 import { Sign } from '../capture-kinds/capture-kind-picker'
 import { SpanPill, sessionEnd } from './session-span'
 import { APP_NAME } from '../../../../main/name'
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 
 // Counted on the calendar, so a clock change never moves a day by an hour.
 /** The day a task shows on, as a number to compare: never, for one with no day. */
@@ -630,7 +630,7 @@ export function pressTask(task: Task, finish: (task: Task) => void = (one) => vo
 /** What a press on its circle will do, for its tip: `plain` for a task of one day. */
 export const pressSaid = (task: Task, plain = 'Complete'): string =>
   task.status === 'done' ? 'Not done after all'
-    : touches(task) ? (touchedNow(task) ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day')
+    : touches(task) ? (touchedNow(task) ? 'Touched today: press again to take it back' : TOUCH_SAID)
       : tickSaid(plain, task.priority)
 /** The green dot in the circle of a task touched today, while it runs over days (item 307): one mark in every list. */
 export const TouchedDot = ({ task, going = false }: { task: Task; going?: boolean }): React.JSX.Element => {
@@ -638,9 +638,13 @@ export const TouchedDot = ({ task, going = false }: { task: Task; going?: boolea
   return <span aria-hidden data-touched-dot={on || undefined} className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${on ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
 }
 
-/** Not done after all: a done task opened again, as its tick was taken back, with Undo putting it back as it was ticked. */
-export const notDone = (task: Pick<Task, 'id' | 'dueAt' | 'deadline' | 'completedAt'>): void =>
-  void haligtree.undoneTask(task.id, { dueAt: task.dueAt, doneAt: task.completedAt ?? new Date().toISOString(), notifiedAt: new Date().toISOString(), deadlineAt: task.deadline })
+/**
+ * Not done after all: a done task opened again, the tick it was counted by taken back (main/task-done.ts), with Undo
+ * putting it back as it was ticked. Its reminder is left as it stood: marked as told here, a task ticked by mistake at
+ * ten and opened again never rang at three (22 Dec).
+ */
+export const notDone = (task: Pick<Task, 'id' | 'completedAt'>): void =>
+  void haligtree.saveTask(task.id, { status: 'open' })
     .then(() => (chime('back'), quietly(() => void haligtree.saveTask(task.id, { status: 'done', completedAt: task.completedAt }))))
 
 /**
@@ -976,7 +980,10 @@ export function taskMenu(picked: Task | Task[], { open, complete, move = moveTo,
   // (the owner, 30 Nov: "this is another menu that needs a similar treatment"): When, Do, Open, Move, Share, then the
   // Bin alone at the foot.
   const finish: RowItem[] = one ? [
-    open_ ? { label: 'Mark it done', keys: 'E', run: complete ?? (() => void completeTask(task)) } : task.status === 'done' && !task.recurrence && { label: 'Not done', run: () => notDone(task) },
+    // E does here what it does on the row: one that runs over days is touched for today (`pressTask`), and only its own
+    // line finishes the lot. Given to “Mark it done” there, E with the menu open finished on Monday what runs to Friday.
+    open_ && touches(task) && { label: touchedNow(task) ? 'Not touched today' : 'Touched it today', keys: 'E', hint: 'A dot on its day; it stays open to its last', run: () => touchToday(task) },
+    open_ ? { label: 'Mark it done', ...(!touches(task) && { keys: 'E' }), run: complete ?? (() => void completeTask(task)) } : task.status === 'done' && !task.recurrence && { label: 'Not done', run: () => notDone(task) },
     open_ && !!task.recurrence && { label: 'Skip this time', hint: 'On to the next date, not counted as done', run: () => skipTask(task) }
   ] : [open_ && !!complete && { label: `Mark ${n} done`, run: complete }]
   // Every way of giving it a day in one line, as its date chip has them: the menu stays short, and T, M and W still work with it open.
@@ -1234,9 +1241,9 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   useToday()
   // What a fresh start holds stays in its own tab, folded and dimmed under "On hold" at the foot: never moved out of sight.
   // Kept by name, as the lists are: Back to this page draws it at once from what was read last, and reads afresh.
-  const allHeld = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
+  const allHeld = useHeld()
   /** Every task, those in Maybe too, which the list above leaves out: what a task's subtasks are counted and drawn from. */
-  const everyKid = useMemo(() => (allHeld.length ? [...every, ...allHeld] : every), [every, allHeld])
+  const everyKid = useEvery(every)
   // Only its own on a project's page, as its list is (a fresh start held every project's there).
   // Maybe too: Start fresh holds every open task in its archived "From before", and All's “Maybe 30” still listed them.
   const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))
@@ -2541,8 +2548,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                 made.push(one)
                 if (project && !one.existed) await projects.file([one.id], project)
                 if (one.existed) continue
-                if (line.steps.length) await haligtree.saveTask(one.id, { subtasks: line.steps })
                 if (line.done) await haligtree.saveTask(one.id, { status: 'done' })
+                if (line.steps.length) await haligtree.saveTask(one.id, { subtasks: line.steps })
               }
               chime('promote')
               toast(`Made ${tasksSaid(lines)}`, () => void Promise.all(made.map((one) => haligtree.unmakeTask(one.id, one.existed, [], []))))
@@ -3865,7 +3872,7 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
       const now = await haligtree.task(task.id)
       const left = onToday(task) && !!now && !onToday(now)
       const where = left ? 'It moved off Today, to “Waiting on another task” in Upcoming.' : onToday(task) ? 'It waits under “Waiting on another task” at the foot of Today.' : now && homeOf(now) === 'upcoming' ? 'It waits under “Waiting on another task” in Upcoming.' : 'Its row says Blocked.'
-      toast(`Blocked by “${name.length > 40 ? `${name.slice(0, 39)}…` : name}”. ${where}`,
+      toast(`Blocked by “${clip(name, 40)}”. ${where}`,
         () => void haligtree.saveTask(task.id, was).then(() => chime('undo')))
     })
   }

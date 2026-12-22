@@ -854,6 +854,27 @@ const RoutinesDemo: Demo = ({ live }) => {
   )
 }
 
+/** A task over a working week: its circle pressed once a day, a dot left on each, and done on the last. */
+const OverDaysDemo: Demo = ({ live }) => {
+  const at = useSteps(Array(4).fill(620).concat([900, 2000]), live, 5)
+  return (
+    <Col>
+      <Row className="rounded-lg border bg-background">
+        <span className="relative flex"><Dot on={at === 5} />{at < 5 && <span aria-hidden className={`absolute inset-0 m-auto size-1.5 rounded-full bg-(--tt-color-text-green) transition-opacity duration-200 ${at > 0 ? 'opacity-100' : 'opacity-0'}`} />}</span>
+        <span className={`flex-1 truncate ${at === 5 ? 'text-muted-foreground line-through' : ''}`}>Paint the shed</span><Chip tint="blue">Mon to Fri</Chip>
+      </Row>
+      <div className="relative grid grid-cols-5 px-1 pt-1">
+        <span aria-hidden className="absolute top-[0.6875rem] right-[calc(10%+0.25rem)] left-[calc(10%+0.25rem)] h-px bg-foreground/25" />
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day, n) => (
+          <span key={day} className="flex flex-col items-center gap-1.5 text-meta text-muted-foreground">
+            <span className={`relative size-3.5 rounded-full border-2 border-background transition-colors duration-200 ${at > n ? 'bg-(--tt-color-text-green)' : 'bg-[color-mix(in_oklab,var(--foreground)_22%,var(--background))]'}`} />{day}
+          </span>
+        ))}
+      </div>
+    </Col>
+  )
+}
+
 const FocusDemo: Demo = ({ live }) => {
   const at = useSteps([1000, 4200], live, 1)
   const [gone, setGone] = useState(0)
@@ -2752,7 +2773,7 @@ export const DEMOS: Record<string, Demo> = {
   box: BoxDemo, timer: TimerDemo, letter: LetterDemo, clue: ClueDemo, tagtask: TagTaskDemo, remind: RemindDemo, comingback: ComingBackDemo, onetask: OneTaskDemo, merge: MergeDemo,
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
   review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
-  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
+  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, overdays: OverDaysDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
   vault: VaultDemo, files: FilesDemo, embeds: EmbedsDemo,

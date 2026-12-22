@@ -147,12 +147,15 @@ export async function makeLineTasks(editor: Editor, from: number, to: number, or
     made.push({ id: one.id, existed: one.existed, text: task.line.text })
     linking.push({ id: one.id, text: task.line.text })
     if (one.existed) continue
+    // A line ticked already is a task done already, and no tick of today's (main/task-done.ts): counted now, a checklist
+    // ticked last week was finished today in Stats (22 Dec). Before its steps, so those left unticked close with it.
+    if (task.line.done) await haligtree.saveTask(one.id, { status: 'done' })
     // Each subtask by itself, so its line can be linked to it as the task's is: given all at once they came back
     // without ids, and their lines stayed apart from them (ticking or deleting one did nothing to the other).
     for (const step of task.steps) {
       const kid = await haligtree.lightTask(one.id, step.text)
       if (!kid) continue
-      if (step.done) await haligtree.doneTask(kid)
+      if (step.done) await haligtree.saveTask(kid, { status: 'done' })
       linking.push({ id: kid, text: step.text })
     }
   }
@@ -197,9 +200,6 @@ export async function makeLineTasks(editor: Editor, from: number, to: number, or
     return true
   }).run()
   const after = editor.state.doc
-  // Lines ticked already are tasks done already.
-  for (const [id, item] of linkedItems(after)) if (item.checked && made.some((one) => one.id === id && !one.existed)) await haligtree.doneTask(id)
-  if (takeOut) for (const [at, task] of todo.entries()) if (task.line.done && !made[at].existed) await haligtree.doneTask(made[at].id)
   const joined = made.filter((one) => one.existed).length
   chime(made.length === 1 ? 'noted' : 'promote')
   // Counts only, so a private note's words never show in the notice.

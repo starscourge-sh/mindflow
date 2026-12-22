@@ -247,7 +247,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Lists', keys: 'Esc', does: 'After a focus session, in its bubble: skip “How did it go?” (↵ keeps it as the recap)', where: 'The session bubble' },
   { group: 'Lists', keys: '↵', does: 'Asked whether to keep going: carry on (S stops)', where: 'The session bubble' },
   { group: 'Lists', keys: '⌘;', does: 'Add a thought while a field has the keys: the hint card, or the highlighted search result', where: 'Both windows' },
-  { group: 'Lists', keys: 'E', does: 'Complete the task', where: 'Lists' },
+  { group: 'Lists', keys: 'E', does: 'Complete the task, or touch today on one that runs over days', where: 'Lists' },
   { group: 'Lists', keys: 'S', does: 'Add a subtask under the task (on a subtask, one more beside it), as the + beside its row does', where: 'Tasks' },
   { group: 'Lists', keys: 'T', does: 'Move the task to today', where: 'Lists' },
   { group: 'Lists', keys: 'M', does: 'Move the task to tomorrow', where: 'Lists' },
@@ -297,7 +297,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Matrix', keys: 'J', does: 'Next task (K the one before; ↓ ↑ too, and on into the box below or above)', where: 'Main window' },
   { group: 'Matrix', keys: '1', does: 'Move the task to “Do now”, “Plan”, “Hand off or batch”, “Drop or later” (1 to 4)', where: 'Main window' },
   { group: 'Matrix', keys: '↵', does: 'Open the task', where: 'Main window' },
-  { group: 'Matrix', keys: 'E', does: 'Complete the task', where: 'Main window' },
+  { group: 'Matrix', keys: 'E', does: 'Complete the task, or touch today on one that runs over days', where: 'Main window' },
   { group: 'Matrix', keys: '⌫', does: 'Move the task to the Bin', where: 'Main window' },
   { group: 'Matrix', keys: '↵', does: 'A task moved out of the urgent boxes: push it a week (Esc keeps its date)', where: 'Main window' },
 

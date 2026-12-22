@@ -673,7 +673,7 @@ export function StickyNote({ type, id }: { type: string; id: string }): React.JS
     const task = taskAt(doc, at)
     if (task) {
       if (done) void haligtree.doneTask(task)
-      else void haligtree.task(task).then((one) => one?.status === 'done' && haligtree.undoneTask(task, { dueAt: one.dueAt, doneAt: one.completedAt ?? new Date().toISOString(), notifiedAt: new Date().toISOString(), deadlineAt: one.deadline }))
+      else void haligtree.task(task).then((one) => { if (one?.status === 'done') void haligtree.saveTask(task, { status: 'open' }) })
     }
     const save = (base: unknown, next: unknown): Promise<{ conflict?: boolean; body?: unknown } | undefined> =>
       (type === 'capture'

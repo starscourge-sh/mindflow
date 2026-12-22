@@ -55,7 +55,7 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-120 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 120 pass every code check; 0 are flagged in the last column.
+121 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 121 pass every code check; 0 are flagged in the last column.
 
 ### Writing (21)
 
@@ -156,7 +156,7 @@ What you keep comes back, so it stays with you.
 | A reminder to review `reviewreminder` | At the time you pick, a notification says how many cards are due, and stays quiet when none are. | In Settings, turn on “Review reminder” and pick a time. |  |  | wired |
 | Learn Haligtree by reviewing it `learnhaligtree` | One click adds about twenty cards on what Haligtree does without showing it, a few a day. | Add the deck here, or from Getting started. |  |  | wired |
 
-### Tasks and time (28)
+### Tasks and time (29)
 
 Tasks, timers and goals that check in on you.
 
@@ -175,6 +175,7 @@ Tasks, timers and goals that check in on you.
 | Later, not lost `later` | What has no day yet waits in This month, This year or Maybe. | Type a task that ends with this month, then in Later press F and group “By list”. | G Z |  | wired |
 | Eisenhower matrix `matrix` | Your tasks in four boxes, by how soon and how much they matter. | Drag a task to another box, or pick one with J and K and press 1 to 4. | G Q |  | wired |
 | 1-3-5 `135` | Lay Today out as one big thing, three medium and five small, in the order you give them. | In Today, press F and pick “1-3-5” under “Grouping”. |  |  | wired |
+| A task over days `overdays` | Say monday to friday, or for 3 days, and one task runs over them all. Its circle, or E, puts a dot on each day you touched it; on the last day it finishes the task. | Type Paint the shed monday to friday, then press its circle. | E |  | wired |
 | Eat the frog `frog` | Mark the one task to do first, and it leads Today until the day is out. | Right-click a task and choose “Date”, then “Do this first today”. |  |  | wired |
 | How long a task takes `lengths` | Write ~30m on a task (or ~2p, two rounds of 25 minutes), and with planning hints on, Today sets the hours planned beside the hours left. | Type a task that ends with ~30m. |  |  | wired |
 | Reminders, loud or quiet `remind` | End a task with !alert to be interrupted, !quiet to have it counted in the menu bar, or !pull to see it only when you look. | Open a task to set how it reminds you, or add !alert, !quiet or !pull as you write it. |  |  | wired |

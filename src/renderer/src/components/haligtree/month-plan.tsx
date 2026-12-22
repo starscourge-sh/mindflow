@@ -18,7 +18,7 @@ import { CarriedCard } from './carry'
 import { Overlay, SETTLE } from './sortable'
 import { MarkChip } from './milestones'
 import { chime, quietFor } from '@/lib/sound'
-import { kidCounts, taskName } from '@/lib/tasks'
+import { useKidCounts, taskName } from '@/lib/tasks'
 import { KidsCount } from './kids-fold'
 import { smallPicture } from '@/lib/notes'
 import { edgeScroll } from '@/lib/edge-scroll'
@@ -89,7 +89,7 @@ let lastFit: { row: number; wide: boolean } | null = null
 
 /** One line in a day: a task planned, due, to get ready for, or something coming back. */
 type Line = { kind: 'planned' | 'due' | 'ready'; task: Task; /** Its subtasks, counted on its line. */ kids?: { done: number; all: number } } | { kind: 'back'; one: Back }
-const linesOf = (held: OnDay | undefined, kids?: ReturnType<typeof kidCounts>): Line[] => !held ? [] : [
+const linesOf = (held: OnDay | undefined, kids?: ReturnType<typeof useKidCounts>): Line[] => !held ? [] : [
   ...held.due.map((task): Line => ({ kind: 'due', task, kids: kids?.get(task.id) })),
   ...held.planned.map((task): Line => ({ kind: 'planned', task, kids: kids?.get(task.id) })),
   ...held.ready.map((task): Line => ({ kind: 'ready', task, kids: kids?.get(task.id) })),
@@ -203,7 +203,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const skies = useLive(() => call<DaySky[]>('sky:span', from, to), [] as DaySky[], [from, to], ['capture'])
   const skyOn = useMemo(() => new Map(skies.map((one) => [one.day, one])), [skies])
   const on = useMemo(() => byDay(tasks, back), [tasks, back])
-  const kids = useMemo(() => kidCounts(tasks), [tasks])
+  const kids = useKidCounts(tasks)
   // Everything drawn on the month's days: tasks, the Calendar's events (chips and bars across days) and milestones. Tasks
   // alone said "Nothing planned in December" over a month of holidays and a reading plan (the user, 22 Nov).
   const monthFrom = dayKey(month.startOf('month')), monthTo = dayKey(month.endOf('month'))

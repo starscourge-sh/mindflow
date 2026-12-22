@@ -17,7 +17,7 @@ export type McpBook = {
 type State = { client: string }
 
 const tools = [
-  { name: 'search_notes', description: 'Search this book. Private notes are left out.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+  { name: 'search_notes', description: 'Search the notes and goals in this book by their words. Study cards and private notes are left out.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   { name: 'read_note', description: 'Read one note by its id. A private note is refused.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } }
 ]
 

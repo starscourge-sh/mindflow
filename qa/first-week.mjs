@@ -124,7 +124,8 @@ try {
   await h.keyboard.press('Escape'); await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })
   await c.go('articles'); await wait(1200)
   await h.locator('[data-page="articles"] button[data-row][data-type="capture"]').first().click(); await wait(1200)
-  await h.locator('[data-page-title]').first().click(); await h.keyboard.type('What the sea took', { delay: 15 }); await h.keyboard.press('Enter'); await wait(1200)
+  // Its first line is its name, as a person begins one: a note with no title of its own shows no title field.
+  await h.locator('[data-open] .tiptap.ProseMirror').first().click(); await h.keyboard.type('What the sea took', { delay: 15 }); await h.keyboard.press('Enter'); await wait(1200)
   await h.keyboard.press('Meta+k'); await h.locator('[cmdk-input], [role="dialog"] input').first().waitFor({ timeout: 10000 }).catch(() => {})
   await h.keyboard.type("Your week's digest", { delay: 15 })
   for (let i = 0; i < 50 && !/Your week’s digest/.test(await h.locator('[data-search-at]').first().innerText().catch(() => '')); i++) await wait(200)

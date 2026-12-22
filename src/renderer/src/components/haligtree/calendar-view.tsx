@@ -13,7 +13,7 @@ import { edgeProps } from '@/lib/edge'
 import { slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
 import { mayCarry } from '@/lib/own-press'
-import { PRIORITY_TINT, kidCounts, running, setSpan, spanOf, spanWords, standsIn, taskName, topsOf, touches } from '@/lib/tasks'
+import { PRIORITY_TINT, useKidCounts, running, setSpan, spanOf, spanWords, standsIn, taskName, topsOf, touches } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
 import { useHere } from '@/lib/split'
@@ -1625,7 +1625,7 @@ function Grid({ days, wide, startTop, tasks, taskBars, marks, study, goals, onHe
     }
     return map
   }, [tasks])
-  const kids = useMemo(() => kidCounts(tasks), [tasks])
+  const kids = useKidCounts(tasks)
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
   // Focus time on each task, for its "planned · did"; and what is late, for a late day's right click.
   const did = useFocusOn(keys[0], keys[keys.length - 1])
@@ -1969,7 +1969,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
         }}>
         {/* A task is an outline with its round tick, tinted by priority, that marks it done; an event is a soft filled block (calendar-events.tsx). */}
         <Tip label={finished ? 'Done' : touches(task) ? pressSaid(task) : 'Mark it done (E)'}>
-          <button type="button" data-cal-tick aria-label={finished ? 'Done' : `Mark ${quoted(name, 80)} done`} disabled={finished}
+          <button type="button" data-cal-tick aria-label={finished ? 'Done' : touches(task) ? pressSaid(task) : `Mark ${quoted(name, 80)} done`} disabled={finished}
             onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}
             onClick={(event) => (event.stopPropagation(), pressTask(task))}
             className={`group/tick mf-hit relative ml-1.5 hidden size-3.5 @[4.5rem]:flex shrink-0 items-center justify-center rounded-full border-[1.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${length < 30 ? 'self-center' : 'mt-[0.2353rem]'}`}

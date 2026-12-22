@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import type { Task } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
-import { taskName, treeRows, useKidFolds, type TreeRow } from '@/lib/tasks'
+import { taskName, treeRows, useEvery, useKidFolds, type TreeRow } from '@/lib/tasks'
 import type { Run } from '@/lib/picked-run'
 import { Branches } from './branches'
 import { KidsFold, useKidsTurn } from './kids-fold'
@@ -11,8 +11,9 @@ import { TaskLine, useTickOff } from './tasks-view'
 import type { TaskTime } from './task-time'
 
 /** These tasks as the rows their tree draws now, folded as they are everywhere (lib/tasks.ts treeRows). */
-export function useTaskRows(list: Task[], every: Task[]): TreeRow[] {
+export function useTaskRows(list: Task[], tasks: Task[]): TreeRow[] {
   const [folds] = useKidFolds()
+  const every = useEvery(tasks)
   return useMemo(() => treeRows(list, every, (task) => folds.get(task.id) ?? false), [list, every, folds])
 }
 

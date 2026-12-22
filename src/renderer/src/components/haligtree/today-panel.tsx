@@ -6,10 +6,10 @@ import { AnimatePresence, PresenceContext, motion } from 'motion/react'
 import { EASE, byKeys, shift } from '@/lib/motion'
 
 import { chime } from '@/lib/sound'
-import { call, unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
+import { unloaded, useLive, haligtree, type Task } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
-import { BUCKETS, bucket, isNewTask, kidCounts, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount, useKidFolds } from '@/lib/tasks'
+import { BUCKETS, bucket, isNewTask, kidCounts, makeListTasks, makeTask, nestSubtasks, noDate, onTab, standsIn, taskName, todayInOrder, topCount, useHeld, useKidFolds } from '@/lib/tasks'
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
@@ -102,7 +102,7 @@ const LATER: Scope[] = ['routines', 'month', 'year', 'next', 'someday', 'waiting
 export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; open?: string }): React.JSX.Element {
   const live = useLive(haligtree.tasks, [] as Task[])
   // Maybe's tasks are held, so the task list leaves them out: read apart, as Tasks reads them (tasks-view.tsx `allHeld`).
-  const heldAll = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
+  const heldAll = useHeld()
   // Not those held in an archived project, as Start fresh's "From before" (tasks-view.tsx `away`).
   const projectList = useProjects()
   const held = useMemo(() => { const away = new Set(projectList.filter((one) => one.archived).map((one) => one.id)); return heldAll.filter((task) => !task.projectId || !away.has(task.projectId)) }, [heldAll, projectList])

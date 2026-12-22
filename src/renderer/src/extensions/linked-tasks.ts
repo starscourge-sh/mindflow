@@ -124,7 +124,7 @@ export const LinkedTasks = Extension.create<{ origin: () => string | null; box: 
       const was = before.get(id)
       if (!was || was.checked === item.checked) continue
       if (item.checked) void haligtree.doneTask(id)
-      else void haligtree.task(id).then((task) => task && task.status === "done" && haligtree.undoneTask(id, { dueAt: task.dueAt, doneAt: task.completedAt ?? new Date().toISOString(), notifiedAt: new Date().toISOString(), deadlineAt: task.deadline }))
+      else void haligtree.task(id).then((task) => { if (task?.status === "done") void haligtree.saveTask(id, { status: "open" }) })
     }
   },
 

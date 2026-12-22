@@ -808,7 +808,7 @@ export const whenSafeMode = (tell: (on: boolean) => void): void => void (safeMod
 let nudgeTold: (nudge: Nudge) => boolean = () => false
 export const whenNudge = (tell: (nudge: Nudge) => boolean): void => void (nudgeTold = tell)
 
-/** Told when a goal is made, moved, settled or taken back, or its beacon setting changes: the beacons follow. */
+/** Told when a goal is made, moved, settled or taken back, or set to show or not: the goals on the desktop follow. */
 let goalsTold: () => void = () => undefined
 export const whenGoals = (tell: () => void): void => void (goalsTold = tell)
 /** The goal cards read the goals again now: one went to the Bin, the archive, or back. */
@@ -825,7 +825,6 @@ export function setGoalBeacon(id: string, mode: 'always' | 'sometimes' | 'off' |
 }
 export const tempusDots = (): boolean => settings().tempusDots === true
 
-/** Told when where a session's time shows changes: the bubble comes or goes. */
 /** The kinds of window that show in screen recordings, or not, each on its own. */
 export type Recordings = { main: boolean; box: boolean; stickies: boolean; bubble: boolean }
 let iconTold: () => void = () => undefined
@@ -1676,7 +1675,7 @@ export function registerHaligtree(): void {
   // 'missed' or 'let go'); why it matters is its `why`, its logs are glosses.
   column('nuggets', 'goal_at text')
   column('nuggets', 'goal_from text')
-  // How often its beacon shows; null follows Settings.
+  // How often it shows on the desktop; null is not at all, until the person puts it there.
   column('nuggets', 'goal_beacon text')
   // Its colour, the same names a tag's take: its items wear it where goals are shown together.
   column('nuggets', 'goal_color text')
@@ -3722,7 +3721,7 @@ export function registerHaligtree(): void {
     goalsTold()
     return write(done)
   })
-  // How often this goal's beacon shows; null goes back to the Settings default.
+  // How often this goal shows on the desktop; null is not at all.
   handle('goal:beacon:set', (id: string, mode: 'always' | 'sometimes' | 'off' | null) => write(setGoalBeacon(id, mode)))
   // Taken back: the goal and its logs go, and a capture logged in it is open again.
   handle('goal:drop', (id: string) => {
@@ -5491,11 +5490,12 @@ export function registerHaligtree(): void {
   // Its subtasks still to do are done with it, here, so every list, window and notice that finishes a task does the same
   // and its one Undo opens them all again. A routine that comes back leaves its own open for next time.
   type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number; kids?: { id: string; was: Finished }[]; again?: { id: string; at: string | null }[] }
-  const finish = (id: string, session: string | null = null, skip = false): Finished => {
+  // `moment`: a subtask closed with its task closes at its task's own moment, which is how opening the task again knows it (task-done.ts).
+  const finish = (id: string, session: string | null = null, skip = false, moment?: string): Finished => {
     const task = db.prepare('select status, completed_at, due_at, deadline_at, recurrence, repeat_until, repeat_day, notified_at, skips from tasks where id = ?').get(id) as { status: string; completed_at: string | null; due_at: string | null; deadline_at: string | null; recurrence: string | null; repeat_until: string | null; repeat_day: number | null; notified_at: string | null; skips: number }
     // A task and its subtask ticked together: the subtask was done with its task, and is counted that once.
     const already = task.status === 'done' && !session
-    const doneAt = (already && task.completed_at) || now()
+    const doneAt = (already && task.completed_at) || moment || now()
     const was: Finished = { dueAt: task.due_at, doneAt, notifiedAt: task.notified_at, deadlineAt: task.deadline_at, skips: task.skips }
     if (already) return was
     if (skip && !task.recurrence) return was
@@ -5503,7 +5503,7 @@ export function registerHaligtree(): void {
     db.prepare('update tasks set skips = ? where id = ?').run(skip ? task.skips + 1 : 0, id)
     const close = (): Finished => many(() => {
       db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(doneAt, id)
-      const kids = (db.prepare("select id from tasks where step_of = ? and status = 'open'").all(id) as { id: string }[]).map((kid) => ({ id: kid.id, was: finish(kid.id) }))
+      const kids = (db.prepare("select id from tasks where step_of = ? and status = 'open'").all(id) as { id: string }[]).map((kid) => ({ id: kid.id, was: finish(kid.id, null, false, doneAt) }))
       return kids.length ? { ...was, kids } : was
     })
     if (!task.recurrence) return close()

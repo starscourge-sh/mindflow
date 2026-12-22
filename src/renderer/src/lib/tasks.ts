@@ -1,11 +1,11 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { askFolder } from './folders'
 import { chime, binSound, type Cue } from './sound'
 import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
 import { expectBack } from './room'
-import { askTaskLinks, call, markIn, splitTags, taskSaid, haligtree, type Made, type Task, type TaskPatch, type TaskWas } from './haligtree'
+import { askTaskLinks, call, markIn, splitTags, taskSaid, haligtree, useLive, type Made, type Task, type TaskPatch, type TaskWas } from './haligtree'
 import { flying } from './capture-links'
 import { ask, guarded, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
@@ -133,8 +133,9 @@ export async function makeListTasks(list: ListTask[], { today = false, onUndo, a
     const one = await haligtree.addTask(line.text, undefined, today, kept)
     made.push(one)
     if (one.existed) continue
-    if (line.steps.length) await haligtree.saveTask(one.id, { subtasks: line.steps })
+    // Done before its steps are given, so those left unticked close with it (main's `lightKids`).
     if (line.done) await haligtree.saveTask(one.id, { status: 'done' })
+    if (line.steps.length) await haligtree.saveTask(one.id, { subtasks: line.steps })
   }
   const joined = made.filter((one) => one.existed).length
   const fresh = new Set(made.filter((one) => !one.existed).map((one) => one.id))
@@ -440,7 +441,24 @@ export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, 
   }
 }
 
-/** Each task's subtasks counted once, done and all, light and full: the ones its fold shows (`countedKid`). */
+const NONE_HELD: Task[] = []
+/** The tasks in Maybe, which `haligtree.tasks` leaves out: read once, for every list that asks. */
+export const useHeld = (): Task[] => useLive(() => call<Task[]>('tasks:held'), NONE_HELD, [], undefined, 'tasks-held')
+/**
+ * Some tasks and those in Maybe with them: what a task's subtasks are counted and drawn from, in every list. Asked for
+ * in Tasks alone, a task with one of its three subtasks in Maybe said 1/3 there and 1/2 on Home, the Calendar, the
+ * Matrix, the week, the month, a project's board and the Today note (22 Dec).
+ */
+export function useEvery(tasks: Task[]): Task[] {
+  const held = useHeld()
+  return useMemo(() => (held.length ? [...tasks, ...held] : tasks), [tasks, held])
+}
+/** Each task's subtasks counted, for a page that draws no tree of them: its cards, its month. */
+export function useKidCounts(tasks: Task[]): ReturnType<typeof kidCounts> {
+  const every = useEvery(tasks)
+  return useMemo(() => kidCounts(every), [every])
+}
+/** Each task's subtasks counted once, done and all, light and full: the ones its fold shows (`countedKid`). `every` is `useEvery`'s. */
 export function kidCounts(every: Task[]): Map<string, { done: number; all: number }> {
   const out = new Map<string, { done: number; all: number }>()
   for (const one of every) if (countedKid(one)) {
@@ -555,6 +573,8 @@ export const touchedDays = (task: Spanning): string[] => {
 }
 /** Its circle, or E, touches the day instead of finishing it: a task that runs over days, before its last one. */
 export const touches = (task: Spanning & Pick<Task, 'status'>): boolean => task.status === 'open' && running(task) && dayKey() < (task.spanEnd ?? '')
+/** What that press says it will do. */
+export const TOUCH_SAID = 'Touched it today: a dot on its day. Done is for its last day'
 /** Touched today already, while it runs: its circle wears the green dot. */
 export const touchedNow = (task: Spanning & Pick<Task, 'status'>): boolean => task.status === 'open' && running(task) && touchedDays(task).includes(dayKey())
 /**
@@ -603,11 +623,10 @@ export const putDayBack = async (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'p
  * Saved, said and undoable the one way. A day with no time is all day for a task that had none: main decides that
  * (`saveTaskOne`), and the words here say the same. Undone, the reschedule it counted and its reminder go back too.
  */
-export const giveDay = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, due: string | null, timed = false): Promise<void> => {
-  const was = dayWas(task)
+export const giveDay = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & { heldAt?: string | null }, due: string | null, timed = false): Promise<void> => {
   return haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}) }).then((before) => {
     toast(due ? kidsSaid(`Moved to ${whenInLine(due, !timed && (!task.dueAt || !!task.allDay))}`, before) : 'No date now',
-      guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
+      guarded([{ type: 'task', id: task.id }], () => void putDayBack(task, before === true ? {} : before)))
   })
 }
 /** What a task saves to run to `last` (null: one day again), from `first` or its own day (today when it has none), and what puts it back. */

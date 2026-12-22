@@ -427,7 +427,7 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
     set(item.id, { done: !done })
     if (!task) return
     if (!done) await haligtree.doneTask(task.id)
-    else await haligtree.undoneTask(task.id, { dueAt: task.dueAt, doneAt: task.completedAt ?? '', notifiedAt: null } as never)
+    else await haligtree.saveTask(task.id, { status: 'open' })
   }
   const toTask = async (item: ActionItem): Promise<void> => {
     const who = owner(item)

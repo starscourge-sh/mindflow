@@ -9,9 +9,9 @@ import { setStatus } from '../src/main/task-done.ts'
 const AT = '2026-12-22T08:00:00.000Z'
 const book = (): DatabaseSync => {
   const db = new DatabaseSync(':memory:')
-  db.exec(`create table tasks (id text primary key, status text not null default 'open', completed_at text);
+  db.exec(`create table tasks (id text primary key, status text not null default 'open', completed_at text, step_of text);
     create table task_done (task_id text not null, done_at text not null, session_id text);
-    insert into tasks values ('milk', 'done', '${AT}'), ('stretch', 'done', '${AT}');
+    insert into tasks values ('milk', 'done', '${AT}', null), ('stretch', 'done', '${AT}', null);
     insert into task_done values ('milk', '${AT}', null), ('stretch', '2026-12-20T08:00:00.000Z', null), ('stretch', '${AT}', null)`)
   return db
 }
@@ -40,4 +40,22 @@ test('only the tick taken back goes: the days it was done before, and a list pas
   // To the Bin: closed, not opened, so what it was counted for stands with it.
   setStatus(db, 'milk', 'dropped')
   assert.deepEqual(counted(db, 'milk'), [AT])
+})
+
+test('a task opened again opens the subtasks that closed with it, and no other; done again, they close with it once more', () => {
+  const db = book()
+  // Packing ticked by mistake: the passport was found days before, the charger was still to do and closed with it.
+  db.exec(`insert into tasks values ('pack', 'done', '${AT}', null), ('passport', 'done', '2026-12-19T08:00:00.000Z', 'pack'), ('charger', 'done', '${AT}', 'pack');
+    insert into task_done values ('pack', '${AT}', null), ('charger', '${AT}', null)`)
+  setStatus(db, 'pack', 'open')
+  assert.deepEqual([stands(db, 'charger'), stands(db, 'passport')], [{ status: 'open', at: null }, { status: 'done', at: '2026-12-19T08:00:00.000Z' }])
+  assert.deepEqual([counted(db, 'pack'), counted(db, 'charger')], [[], []])
+  setStatus(db, 'pack', 'done', AT)
+  assert.deepEqual(stands(db, 'charger'), { status: 'done', at: AT })
+  assert.deepEqual(counted(db, 'charger'), [AT])
+  // Said done with no tick of today's (a pasted list): its open subtask closes with it, uncounted too.
+  db.exec("insert into tasks (id) values ('list'); insert into tasks (id, step_of) values ('line', 'list')")
+  setStatus(db, 'list', 'done')
+  assert.equal((stands(db, 'line') as { status: string }).status, 'done')
+  assert.deepEqual([counted(db, 'list'), counted(db, 'line')], [[], []])
 })

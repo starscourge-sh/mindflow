@@ -18,7 +18,7 @@ import { Frost } from './frost'
 import { Tape } from './tape'
 import { Grabber } from './grabber'
 import { CARD, CardControls, DRAG, GRACE, Grip, PAPER, STILL, StickyHead, tiltOf, useStickyMotion } from './sticky-note'
-import { doneOnToday, isLate, kidCounts, onToday, taskName, todayInOrder, todaySaid, topCount, useKidFolds } from '@/lib/tasks'
+import { doneOnToday, isLate, kidCounts, onToday, taskName, todayInOrder, todaySaid, topCount, useEvery, useKidFolds } from '@/lib/tasks'
 import { tickRing, tickSaid } from './task-input'
 import { frogOn } from '@/lib/day-plan'
 import { ThreeMark, useTodayHeard } from './day-list'
@@ -108,7 +108,7 @@ export function TodaySticky(): React.JSX.Element {
   // those of them done today; a tick here keeps its row even once a routine
   // has moved on to its next day.
   const today = dayKey(now)
-  const all = tasks ?? []
+  const all = useEvery(tasks ?? [])
   // Only what is for today: late ones are not mixed in, but counted on one quiet line under the list that opens them.
   // Late by the one rule (lib/tasks.ts isLate): a task over days once its last day is gone, never one in Maybe.
   const doneToday = all.filter((task) => doneOnToday(task))
@@ -135,15 +135,13 @@ export function TodaySticky(): React.JSX.Element {
 
   const forget = (id: string): void => setTicked(({ [id]: _, ...rest }) => rest)
   const tick = (task: Task): void => {
-    const was = ticked[task.id]?.was ?? (task.status === 'done' && task.completedAt
-      ? { dueAt: task.dueAt, doneAt: task.completedAt, notifiedAt: new Date().toISOString(), deadlineAt: task.deadline }
-      : undefined)
+    const was = ticked[task.id]?.was
     // Still saving the tick: nothing to put back yet.
-    if (ticked[task.id] && !was) return
-    if (was) {
+    if (ticked[task.id] && !was && task.status !== 'done') return
+    if (was || task.status === 'done') {
       chime('off')
       forget(task.id)
-      void haligtree.undoneTask(task.id, was)
+      void (was ? haligtree.undoneTask(task.id, was) : haligtree.saveTask(task.id, { status: 'open' }))
       return
     }
     // One task ticked gets the tick's sound and its own stroke, nothing more:
