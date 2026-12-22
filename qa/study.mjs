@@ -184,10 +184,21 @@ try {
   await wait(400)
   await h.keyboard.press('1')
   await wait(900)
-  // 3: set aside.
+  // 3: set aside. The notice of the miss is still up: the new one takes its place, never drawn over it, words on words.
+  await h.evaluate(() => {
+    window.__notices = 0
+    const until = performance.now() + 1500
+    const look = () => {
+      window.__notices = Math.max(window.__notices, [...document.querySelectorAll('[data-toast]')].filter((one) => Number(getComputedStyle(one).opacity) > 0.02).length)
+      if (performance.now() < until) requestAnimationFrame(look)
+    }
+    look()
+  })
   await h.keyboard.press('3')
   for (let i = 0; i < 20 && (await v('item', lagrange)).suspended !== 1; i++) await wait(150)
   check('3 sets it aside', (await v('item', lagrange)).suspended === 1)
+  await h.waitForFunction(() => [...document.querySelectorAll('[data-toast]')].some((one) => /Paused/.test(one.textContent ?? '')), null, { timeout: 4000 }).catch(() => {})
+  check('and its notice takes the last one\'s place, the two never drawn over each other', (await h.evaluate(() => window.__notices)) === 1, String(await h.evaluate(() => window.__notices)))
   // Its notice stands clear of the Decks / All cards / Stats switch under it, with air between, never pressed onto it.
   // Read once it has glided to its place (up to 2 s): it steps round the switch with a glide, never a jump.
   const gapNow = () => h.evaluate(() => {
@@ -545,6 +556,11 @@ try {
   // The svg in sight with its line drawn (a line as flat as two equal grades has no height, so the path itself never reads as visible).
   check('the gem shows its strength line', await h.locator('[data-strength]:visible svg').first().isVisible().catch(() => false) && await h.evaluate(() => [...document.querySelectorAll('[data-strength] svg path')].some((one) => one.getAttribute('d')?.length > 1)))
   await shot('strength-line')
+  // It holds the words of the note it was made from, so it is never offered a link to that note ("Mentions “Lima, on the
+  // Pacific coast”, a note of yours", 22 Dec). Offers come once the words have rested, about a second.
+  await wait(1500)
+  const itsOwn = await h.evaluate(() => [...document.querySelectorAll('[data-note-offer="link"], [data-note-offer="same"]')].filter((one) => /Lima, on the/.test(one.textContent ?? '')).map((one) => one.textContent.trim()))
+  check('a card is not told that the note it was made from is mentioned in it', itsOwn.length === 0, JSON.stringify(itsOwn))
 
   // --- days in a row ----------------------------------------------------------------------------
   check('days in a row counts today', (await v('review:days')).run === 1, JSON.stringify(await v('review:days')))

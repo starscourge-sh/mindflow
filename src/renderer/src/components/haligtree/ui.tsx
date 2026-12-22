@@ -2421,14 +2421,16 @@ export function Toaster({ page }: {
       <Orb state={wait.state} label={wait.label} className="bg-popover shadow-(--mf-panel-shadow) animate-in fade-in-0 slide-in-from-bottom-2 duration-200" />
     </div>}
     {/* Centred along the bottom, where the eye drops after acting. It
-        leaves the way it came, and a new one takes its place at once. */}
+        leaves the way it came. A new one takes its place at once, the old
+        gone first in a blink: faded one into the other, their words lay
+        over each other (22 Dec). */}
     <div ref={lane} style={style} className="pointer-events-none fixed top-[var(--toast-top,auto)] right-[max(var(--toast-right,0px),var(--wrap-offer-room,0px))] bottom-[var(--toast-bottom,20px)] left-[var(--toast-left,0px)] z-[60] flex flex-col items-center gap-2 transition-[bottom] duration-200 ease-[var(--mf-ease)] motion-reduce:transition-none">
     {/* Words not saved yet: one line above the toasts, up until they are in. */}
     <SaveTroubleLine />
     <ImportProgress />
     {/* A job that can be stopped keeps its “Stop” in reach above any toast, never hidden behind one. */}
     {wait?.job && <Orb state={wait.state} label={wait.label} stop={() => stopJob(wait.job!)} className="bg-popover shadow-(--mf-panel-shadow) animate-in fade-in-0 slide-in-from-bottom-2 duration-200" />}
-    <AnimatePresence mode="popLayout" initial={false}>
+    <AnimatePresence mode="wait" initial={false} custom={!!shown}>
     {shown && <motion.div
       key={shown.key}
       data-toast=""
@@ -2436,7 +2438,8 @@ export function Toaster({ page }: {
       aria-live="polite"
       initial={{ opacity: 0, transform: shift('translateY(8px)') }}
       animate={{ opacity: 1, transform: shift('translateY(0px)') }}
-      exit={{ opacity: 0, transform: shift('translateY(8px)'), transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }}
+      exit="gone"
+      variants={{ gone: (next: boolean) => ({ opacity: 0, transform: shift(next ? 'translateY(0px)' : 'translateY(8px)'), transition: { duration: next ? 0.06 : 0.15, ease: [0.42, 0, 0.58, 1] as const } }) }}
       onPointerEnter={() => hold('pointer')}
       onPointerLeave={() => release('pointer')}
       // An edge and a mark, with the buttons' corners: it has to be seen

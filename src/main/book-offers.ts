@@ -201,7 +201,12 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
     const title = (key: string): string => all.find((row) => row.key === key)?.title || 'Untitled'
     const meant = await meaningFor(book, all, text, read.lemmas, key)
     if (gone()) return null
-    const same = named('offers: nearly the same note', () => alreadyWrote(book, text, read.lemmas, key, meant))
+    // The notes it is tied to already: those it links to, and the one it was made or lifted from. A card made from a note
+    // holds that note's own words, and was offered a link to it: “Mentions “Lima, on the Pacific coast”, a note of yours” (22 Dec).
+    const from = db.prepare('select origin_id as id from captures where id = ?1 union select capture_id from nuggets where id = ?1').all(key.split(':').pop()!) as { id: string | null }[]
+    const tied = new Set([...linked, ...from.flatMap((one) => one.id ?? [])])
+    const near = named('offers: nearly the same note', () => alreadyWrote(book, text, read.lemmas, key, meant))
+    const same = near && !tied.has(near.key) ? near : null
     // Its folder: only a loose note in a list that has folders.
     const own = all.find((row) => row.key === key)
     let folder: NoteOffers['folder'] = null
@@ -223,7 +228,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
     const { people: persons, characters } = sortNamed(text, found, { cast, people, titles, about })
     return {
       // A few more than are shown: the page drops any whose words stand only in code or a link (note-offers.tsx).
-      links: named('offers: names found in the note', () => linksIn(book, text, read.lemmas, key, new Set(linked), everyday)).slice(0, 8),
+      links: named('offers: names found in the note', () => linksIn(book, text, read.lemmas, key, tied, everyday)).slice(0, 8),
       same: same ? { key: same.key, title: title(same.key) } : null,
       folder,
       people: persons,
