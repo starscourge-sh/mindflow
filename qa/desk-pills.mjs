@@ -303,7 +303,7 @@ try {
   // Past its day, answered on its own card, and a click elsewhere at once: the card folded inside the four seconds it says
   // “Made it.” with its Undo, and the goal was left open, to ask again (22 Dec).
   await notch.click(ringOf(late)); await wait(800)
-  await notch.locator('[data-goal-card] button', { hasText: /^Made it$/ }).click(); await wait(300)
+  await notch.locator('[data-goal-card] button', { hasText: /^\s*Made it\s*$/ }).click(); await wait(300)
   const answered = await notch.evaluate(() => document.querySelector('[data-beacon-said]')?.innerText ?? '')
   await electron.evaluate(({ BrowserWindow }, id) => void BrowserWindow.fromId(id).emit('blur'), at.id); await wait(1200)
   const over = (await v('items', 'goal')).find((one) => one.id === late)

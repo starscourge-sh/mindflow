@@ -288,6 +288,9 @@ try {
     }
     await go('stats')
     await send('card', card.id)
+    // “Behind the answer” is in the card's Details, beside it.
+    const details = h.locator('[data-pane-front] button[aria-label="Details"]').first()
+    if (await details.getAttribute('aria-pressed') !== 'true') await details.click()
     let how = await write(h.locator('[data-pane-front] textarea[placeholder^="The picture, the bigger story"]').first(), 'keeps-behind')
     const behind = book('select context from nuggets where id = ?', card.id)[0].context
     check('“Behind the answer”, then ⌘[ with the caret in it: the words are kept', how.caret && how.left && behind === 'keeps-behind', JSON.stringify({ how, behind }))

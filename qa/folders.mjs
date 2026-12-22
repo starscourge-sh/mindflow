@@ -1787,17 +1787,21 @@ try {
     const row = h.locator('[data-page] [data-id]').filter({ hasText: /^The Rosetta Stone/ }).first()
     if (await row.count()) {
       await h.evaluate(() => {
-        const seen = (window.__opened = []); const t0 = performance.now()
+        // Read for a second from the first frame it is seen, however long a busy Mac takes to open it.
+        const seen = []; const t0 = performance.now(); let from = 0
+        window.__opened = new Promise((done) => {
         const tick = () => {
           const pm = [...document.querySelectorAll('.ProseMirror')].find((one) => one.textContent.includes('three scripts'))
           let shown = !!pm
           for (let at = pm; at && shown; at = at.parentElement) { const c = getComputedStyle(at); if (c.visibility === 'hidden' || Number(c.opacity) < 0.05) shown = false }
-          if (shown) { const r = pm.getBoundingClientRect(), p = pm.querySelector('p').getBoundingClientRect(); seen.push(`${Math.round(r.width)}@${Math.round(p.left)}`) }
-          if (performance.now() - t0 < 1800) requestAnimationFrame(tick)
+          if (shown) { const r = pm.getBoundingClientRect(), p = pm.querySelector('p').getBoundingClientRect(); from ||= performance.now(); seen.push(`${Math.round(r.width)}@${Math.round(p.left)}`) }
+          if (from ? performance.now() - from < 1000 : performance.now() - t0 < 8000) requestAnimationFrame(tick)
+          else done(seen)
         }
         requestAnimationFrame(tick)
+        })
       })
-      await row.click(); await wait(2000)
+      await row.click()
       const frames = await h.evaluate(() => window.__opened)
       check('a note opened from its folder comes in at its own width, never widening or moving its words once seen', frames.length > 3 && new Set(frames).size === 1, JSON.stringify([...new Set(frames)]))
     } else if (OWNER) notInBook('the Rosetta Stone note in its folder')

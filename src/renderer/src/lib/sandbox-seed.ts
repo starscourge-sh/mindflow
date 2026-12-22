@@ -2101,7 +2101,9 @@ In 1435 Leon Battista Alberti put the method into a book, *De pictura*, On Paint
 
 > Quod quidem mihi pro aperta fenestra est, ex qua historia contueatur.
 >
-> Alberti, De pictura, Book 1 (1435). My own rough translation: the frame I draw is, for me, an open window through which the story is seen.
+> Alberti, De pictura, Book 1 (1435)
+
+My own rough translation: the frame I draw is, for me, an open window through which the story is seen.
 
 ![The Ideal City, Urbino|380](${idealCityPic})
 
@@ -2137,7 +2139,7 @@ ${link(leonardo, "Leonardo's notebooks")} was where I first kept a few of his pa
 
 > And this is to be a collection without order, taken from many papers which I have copied here, hoping to arrange them later each in its place, according to the subjects of which they may treat.
 >
-> Leonardo da Vinci, begun at Florence, 22 March 1508. The Notebooks, §4, tr. Jean Paul Richter (1883)
+> Leonardo da Vinci, The Notebooks, §4, tr. Jean Paul Richter (1883)
 
 <!-- columns -->
 
