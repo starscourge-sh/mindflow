@@ -4,8 +4,8 @@ import { chime } from '@/lib/sound'
 import { haligtree, type Item, type Task, type TaskPatch, type TaskWas } from '@/lib/haligtree'
 import { hoursSaid } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import type { RowItem } from './row-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { MenuIsland, type RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { quietly, toast } from './ui'
 import { askTag } from '@/lib/ask-tag'
@@ -98,7 +98,6 @@ export function LateMenu({ tasks, className = '', pill = false, onTask }: { task
       <DropdownMenuItem data-late-to="tomorrow" onSelect={() => void rescheduleAll(late, 'tomorrow')}>Tomorrow</DropdownMenuItem>
       <DropdownMenuItem data-late-to="week" onSelect={() => void rescheduleAll(late, 'week')}>Next week</DropdownMenuItem>
       <DropdownMenuItem data-late-to="pick" onSelect={pick}>Pick a date…</DropdownMenuItem>
-      <DropdownMenuSeparator />
       <DropdownMenuItem data-late-to="spread" onSelect={() => void rescheduleAll(late, 'spread')}>Spread over the next 3 days</DropdownMenuItem>
     </>
   )
@@ -124,12 +123,13 @@ export function LateMenu({ tasks, className = '', pill = false, onTask }: { task
         <DropdownMenuContent align={pill ? 'start' : 'end'} className="max-w-80 text-control">
           {pill ? (
             <>
+              <MenuIsland title="Reschedule">
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger data-late-reschedule>Reschedule all…</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="text-control">{moves}</DropdownMenuSubContent>
               </DropdownMenuSub>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">Late</DropdownMenuLabel>
+              </MenuIsland>
+              <MenuIsland title="Late">
               {late.slice(0, LISTED).map((task) => (
                 <DropdownMenuItem key={task.id} data-late-task={task.id} onSelect={() => onTask?.(task)}>
                   <Circle aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -138,6 +138,7 @@ export function LateMenu({ tasks, className = '', pill = false, onTask }: { task
                 </DropdownMenuItem>
               ))}
               {late.length > LISTED && <DropdownMenuLabel className="text-meta font-normal text-muted-foreground">and {num(late.length - LISTED)} more, on Today</DropdownMenuLabel>}
+              </MenuIsland>
             </>
           ) : moves}
         </DropdownMenuContent>

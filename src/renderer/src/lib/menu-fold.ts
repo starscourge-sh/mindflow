@@ -99,3 +99,26 @@ export function fold<T>(items: T[]): T[] {
   }
   return out as T[]
 }
+
+/**
+ * The groups of a menu whose lines are parted only by rules: each run of them is a group with no name, so every menu is
+ * drawn in groups as a note's and a task's are, never as bare rows with hairlines between. A heading stays over the run
+ * it starts. With fewer than two groups left once lone lines have joined, there is nothing to part: plain lines.
+ */
+export function grouped<T>(items: T[]): T[] {
+  if (items.some(isIsland)) return fold(items)
+  const out: unknown[] = []
+  let run: unknown[] | null = null
+  for (const one of items) {
+    if (!one) continue
+    if (real(one)) {
+      if (!run) out.push({ island: 'More', rows: (run = []), said: false })
+      run.push(one)
+    } else {
+      run = null
+      if (one !== 'separator') out.push(one)
+    }
+  }
+  const laid = fold(out)
+  return (laid.filter(isIsland).length < 2 ? laid.flatMap((one) => (isIsland(one) ? one.rows : [one])) : laid) as T[]
+}

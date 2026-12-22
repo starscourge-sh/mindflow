@@ -5,7 +5,8 @@ import { useState, type CSSProperties, type ReactElement } from 'react'
 
 import { YOU, avatarOf, hueOf, initials, isMe, pasteAvatar, peopleRead, pickAvatar, setAvatar, setMe, useAvatar, useMe } from '@/lib/people'
 import { useDecoded } from '@/lib/decoded'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { MenuIsland } from './row-menu'
 import { SHAPES, TINTS } from './coolshapes'
 import './box-extras.css'
 
@@ -171,6 +172,7 @@ export function PersonMenu({ name, work, children }: { name: string; work?: stri
       <ContextMenuTrigger asChild data-row-menu disabled={!who}>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-56">
         <ContextMenuLabel className="flex items-center gap-2"><Avatar name={who} size={18} /><span className="truncate">{who}</span></ContextMenuLabel>
+        <MenuIsland title="Person" said={false}>
         <ContextMenuItem onSelect={() => openSource('attribution', who)}>Open {who}’s page</ContextMenuItem>
         <ContextMenuItem data-person-rename onSelect={() => askRename('attribution', who)}>Rename…</ContextMenuItem>
         <ContextMenuItem onSelect={() => void pickAvatar(who)}>{avatar ? 'Change the picture…' : 'Add a picture…'}</ContextMenuItem>
@@ -184,10 +186,12 @@ export function PersonMenu({ name, work, children }: { name: string; work?: stri
           : <ContextMenuItem data-make-character onSelect={() => void turnCharacter(who, 'character')}>Make a character of a work…</ContextMenuItem>}
         {/* You, among the people: they wear your photo. Never a character. Read as it reads, so it is turned off where it was turned on. */}
         {!inWork && <ContextMenuItem data-this-is-me={me && isMe(who) ? 'on' : 'off'} onSelect={() => void markMe(who)}>{me && isMe(who) ? 'This is not me' : 'This is me'}</ContextMenuItem>}
-        <ContextMenuSeparator />
+        </MenuIsland>
+        <MenuIsland title="Keep" said={false}>
         <ContextMenuItem data-person-copy-link onSelect={() => void import('./source-lines').then((lines) => lines.copySourceLink('attribution', who))}>Copy link</ContextMenuItem>
         {avatar && <ContextMenuItem variant="destructive" onSelect={() => void setAvatar(who, null)}>Remove the picture</ContextMenuItem>}
         <ContextMenuItem data-person-bin variant="destructive" onSelect={() => void import('./source-lines').then((lines) => lines.binSource('attribution', who))}>Move to the Bin</ContextMenuItem>
+        </MenuIsland>
       </ContextMenuContent>
     </ContextMenu>
   )

@@ -7,8 +7,9 @@ import { call } from '@/lib/haligtree'
 import { detent } from '@/lib/haptics'
 import { HUES, hueName, hueVar, type Hue } from '@/lib/books'
 import { Swatch } from '@/components/haligtree/dot'
+import { MenuIsland } from '@/components/haligtree/row-menu'
 import { useClearOfFootHole } from '@/components/haligtree/blur-edge'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 /** The paint for a ribbon in a hue (pdf.css [data-ribbon-hue]): its own deep red when it has none. */
 export const ribbonInk = (hue: Hue | null | undefined): Record<string, string> | undefined => (hue ? { '--ribbon-hue': hueVar(hue) } : undefined)
@@ -764,7 +765,7 @@ export const ribbonHues = (): (Hue | null)[] => [null, ...HUES]
 export function RibbonMenuRows({ hue, onPeek, onPick, onOut }: { hue: Hue | null; onPeek: (hue: Hue | null | undefined) => void; onPick: (hue: Hue | null) => void; onOut: () => void }): React.JSX.Element {
   return (
     <>
-      <DropdownMenuLabel>Ribbon colour</DropdownMenuLabel>
+      <MenuIsland title="Ribbon colour">
       <div role="group" aria-label="Ribbon colour" className="flex items-center gap-1 px-1.5 py-1" data-ribbon-colours onPointerLeave={() => onPeek(undefined)}>
         {ribbonHues().map((one) => (
           <DropdownMenuItem key={one ?? 'own'} aria-label={one ? hueName(one) : 'Ribbon red'} aria-checked={hue === one} role="menuitemradio" data-ribbon-hue-pick={one ?? 'own'}
@@ -774,8 +775,8 @@ export function RibbonMenuRows({ hue, onPeek, onPick, onOut }: { hue: Hue | null
           </DropdownMenuItem>
         ))}
       </div>
-      <DropdownMenuSeparator />
       <DropdownMenuItem data-ribbon-out-own onSelect={onOut}>Take the ribbon out</DropdownMenuItem>
+      </MenuIsland>
     </>
   )
 }

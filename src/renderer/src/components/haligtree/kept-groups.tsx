@@ -19,7 +19,7 @@ import openEmpty from '@/assets/folders/open-empty.png'
 import { saveImage } from '@/extensions/image-drop'
 import { pickFiles } from '@/lib/pick-files'
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { IconPicker } from '@/components/emoji/icon-picker'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
@@ -35,7 +35,7 @@ import { cn } from '@/lib/cn'
 import { DROP_LIT, OWN_SCROLL, Overlay, SETTLE, upDown } from './sortable'
 import { CarriedCard, CarriedCount, CarryRow, Carrying, Hand, INDENT, byHand, OUT, OUTDENT, PanelParts, REST, Shaped, pointerAt, pointerNow, rowAt, sideOf, useAim, useCarriedLeft, useRest, useTall, useTargets, headRow, offWindow, Slid, type Aim, type Parts, type Places } from './carry'
 import { Swatch } from './dot'
-import { Hinted, copy } from './row-menu'
+import { Hinted, MenuIsland, copy } from './row-menu'
 import { AppNamed, Count, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, VirtualList, refuse, toast, quietly } from './ui'
 import type { Entry } from './note-list'
 import { ROW_PAD, ROW_SHAPE, ROW_TILE, tileTint } from './row-shape'
@@ -1116,11 +1116,10 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
   useEffect(() => void groups.links(group.id).then(setLinks), [group.id])
   return (
     <ContextMenuContent className="w-56" onCloseAutoFocus={(event) => event.preventDefault()}>
+      <MenuIsland title="Open">
       {onOpenFolder && <ContextMenuItem data-group-open onSelect={later(onOpenFolder)}>{group.folder ? 'Open folder' : 'Open as a page'}</ContextMenuItem>}
-      {onOpenFolder && <ContextMenuSeparator />}
       {left.length > 0 && onSort && <ContextMenuItem onSelect={later(() => onSort(left))}>Sort these ({num(left.length)})</ContextMenuItem>}
       {left.length > 0 && onSorted && <ContextMenuItem onSelect={() => onSorted(left, true)}>Mark all as sorted</ContextMenuItem>}
-      {left.length > 0 && <ContextMenuSeparator />}
       <ContextMenuItem onSelect={() => void groups.note(group.id).then((id) => id && (chime('promote'), onNewNote(id)))}>New {noun} in {word}</ContextMenuItem>
       {/* No "Duplicate": a group gathers notes, and a copy of each note is the duplicate content the book avoids. */}
       {/* Only when its notes hold a web link: a line that would say "no links" is not offered. */}
@@ -1129,7 +1128,8 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
           Copy all links
         </ContextMenuItem>
       )}
-      <ContextMenuSeparator />
+      </MenuIsland>
+      <MenuIsland title="Look">
       <div role="group" aria-label="Colour" className="flex items-center justify-between px-1 py-0.5">
         {GROUP_COLORS.map((color) => (
           <ContextMenuItem
@@ -1149,20 +1149,21 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
           </ContextMenuItem>
         ))}
       </div>
-      <ContextMenuSeparator />
       <ContextMenuItem onSelect={later(onRename)}>Rename…</ContextMenuItem>
       <ContextMenuItem onSelect={later(onIcon)}>Change icon…</ContextMenuItem>
+      </MenuIsland>
+      <MenuIsland title="Keep">
       {/* A group is not a place: what it holds is kept in a folder of Folders, the group staying as it is (folders.ts). */}
       {noun !== 'goal' && <ContextMenuItem data-group-kind onSelect={() => askFolder(members.map((id) => ({ type: 'capture' as const, id })))}>
         <Hinted label={`Keep its ${noun}s in folder…`} hint="The group stays as it is" />
       </ContextMenuItem>}
-      <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => void archive(noun === 'goal' ? 'nuggets' : 'captures', members, true)}>Archive {word}</ContextMenuItem>
       {/* Deleting a folder or group takes what is in it to the Bin, as Finder
           and Notion do; keeping the notes is the other choice. Drawn as the
           sidebar's folder menu draws them: a hint under each, the delete last, in red. */}
       {members.length > 0 && <ContextMenuItem data-folder-delete data-group-separate-item onSelect={onSeparate}>{group.folder ? <Hinted label={`Delete folder, keep its ${noun}s`} hint="They move up a level" /> : <Hinted label="Separate" hint={holdsGroups ? `Its ${noun}s and the groups in it stay in the list` : `Its ${noun}s stay in the list`} />}</ContextMenuItem>}
       <ContextMenuItem data-group-bin variant="destructive" onSelect={() => (members.length ? void binGroup(group.id) : onSeparate())}>{members.length ? <Hinted label={group.folder ? 'Delete folder' : 'Delete group'} hint={`Its ${noun}s go to the Bin too`} /> : group.folder ? 'Delete folder' : 'Delete group'}</ContextMenuItem>
+      </MenuIsland>
     </ContextMenuContent>
   )
 }

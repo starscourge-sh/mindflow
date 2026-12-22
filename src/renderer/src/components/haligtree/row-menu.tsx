@@ -5,7 +5,7 @@ import { Children, useRef, useState, type ReactElement, type ReactNode } from 'r
 import { Swatch } from './dot'
 import { ISLAND, refuse, toast, Tip } from './ui'
 import { cn } from '@/lib/cn'
-import { fold } from '@/lib/menu-fold'
+import { fold, grouped } from '@/lib/menu-fold'
 import { chime } from '@/lib/sound'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor } from '@/lib/keys'
@@ -312,12 +312,15 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
           editable && { label: 'Paste', keys: '⌘V', run: () => void (after.current = () => pasteInto(writing.field)) }
         ]
       : []
-    const mark = (list: RowItem[]): RowItem[] => list.map((item) => (item && item !== 'separator' && 'run' in item ? { ...item, run: () => ((after.current = 'stay'), item.run()) } : item && item !== 'separator' && 'items' in item ? { ...item, items: mark(item.items) } : item))
+    const mark = (list: RowItem[]): RowItem[] => list.map((item) => (item && item !== 'separator' && 'run' in item ? { ...item, run: () => ((after.current = 'stay'), item.run()) } : item && item !== 'separator' && 'items' in item ? { ...item, items: mark(item.items) } : item && item !== 'separator' && 'island' in item ? { ...item, rows: mark(item.rows) } : item))
     const mine = own(writing?.field ?? null)
     // The edit lines after the nesting: their Copy is the words', never folded in with the row's copies. Folded again
     // after it: two copies nested into one “Copy” line can leave their island with that one line.
     for (const one of edits) if (one && one !== 'separator') now.current.add(one.run)
-    const shown = [...fold(nest(writes ? mark(mine) : mine)), ...edits].filter(Boolean) as Shown[]
+    const rows = grouped(nest(writes ? mark(mine) : mine))
+    // Under groups the edit lines are a group too, in line with their rows.
+    const words = edits.filter((one) => one && one !== 'separator')
+    const shown = [...rows, ...(words.length > 1 && rows.some((one) => !!one && one !== 'separator' && 'island' in one) ? [{ island: 'Words', rows: words, said: false }] : edits)].filter(Boolean) as Shown[]
     built.current = { shown, drawn: lines(shown, later) }
   }
   // Nothing to offer: the row's own right click, not an empty menu. Lines handed over as a list are asked without

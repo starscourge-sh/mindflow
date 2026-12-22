@@ -3,7 +3,7 @@ import { Marquee } from "@/components/haligtree/marquee"
 import { ChevronDown, ChevronUp, PanelLeft, PanelRight, Search, Sparkles, Type, X } from "lucide-react"
 import type { Relocated, Spread, View } from "@/vendor/foliate/view.js"
 import { Button } from "@/components/tiptap-ui-primitive/button"
-import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { FitActions, Island, POP_ISLANDS, PanelRow, listEnd } from "@/components/haligtree/ui"
@@ -1123,7 +1123,6 @@ export function EpubReader({ src, name, at, page: pageAsked, onPlace }: { src: s
                   onCopy={() => void copyCited(hit.quote, hit.page)} onRemove={() => void remove(hit)}
                   about={picked ? undefined : () => ({ words: hit.quote, sentence: hit.quote, where: whereOf(hit.page), by: author })} />
               )}
-              {hit && picked && <ContextMenuSeparator />}
               {picked && <PickedMenu actions={actions} about={() => about(picked)} />}
             </ContextMenuContent>
           </ContextMenu>

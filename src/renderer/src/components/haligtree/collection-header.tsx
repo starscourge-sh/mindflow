@@ -6,8 +6,9 @@ import { keyFor } from '@/lib/keys'
 import { smallPicture } from '@/lib/notes'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { dangerLast, fits, type MenuItem } from './row-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { grouped } from '@/lib/menu-fold'
+import { dangerLast, fits, MenuIsland, type MenuItem } from './row-menu'
 import { Tip } from './ui'
 
 /**
@@ -166,10 +167,18 @@ const QUIET = 'flex size-9 shrink-0 items-center justify-center rounded-full tex
 export function MenuButton({ items, label = 'More', small = false, name, icon, className }: { /** Or made as it opens, so a button on every card of a list makes no menu until one is opened. */ items: MenuItem[] | (() => MenuItem[]); label?: string; small?: boolean; /** Its data-menu, for a probe. */ name?: string; /** In place of the three dots (a post's ×). */ icon?: React.ReactNode; className?: string }): React.JSX.Element {
   // Its lines made only while it is open (a right click's menu does the same, row-menu.tsx), kept while it fades out.
   const [open, setOpen] = useState(false)
-  const built = useRef<Exclude<MenuItem, false | null | undefined>[]>([])
+  type Line = Exclude<MenuItem, 'separator' | false | null | undefined>
+  const built = useRef<(Line | 'separator' | { island: string; rows: Line[] })[]>([])
   // The same rule as a right click: a page's own ⋯ is the list's menu, so only lines that cannot run here are left out.
-  if (open) built.current = dangerLast(fits(typeof items === 'function' ? items() : items, true)).filter(Boolean) as Exclude<MenuItem, false | null | undefined>[]
-  const shown = built.current
+  if (open) built.current = grouped(dangerLast(fits(typeof items === 'function' ? items() : items, true))).filter(Boolean) as typeof built.current
+  const line = (item: Line): React.JSX.Element => (
+    <DropdownMenuItem key={item.label} data-menu-item={item.id} variant={item.danger ? 'destructive' : 'default'} onSelect={item.run}>
+      {item.icon}
+      {item.label}
+      {item.trail}
+      {item.keys && keyFor(item.keys) && <DropdownMenuShortcut>{keyFor(item.keys)}</DropdownMenuShortcut>}
+    </DropdownMenuItem>
+  )
   return (
     <DropdownMenu modal={false} onOpenChange={setOpen}>
       <Tip label={label}>
@@ -180,18 +189,8 @@ export function MenuButton({ items, label = 'More', small = false, name, icon, c
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent align={small ? 'end' : 'start'} className="w-56">
-        {shown.map((item, index) =>
-          item === 'separator' ? (
-            index > 0 && index < shown.length - 1 && shown[index - 1] !== 'separator' && <DropdownMenuSeparator key={`separator-${index}`} />
-          ) : (
-            <DropdownMenuItem key={item.label} data-menu-item={item.id} variant={item.danger ? 'destructive' : 'default'} onSelect={item.run}>
-              {item.icon}
-              {item.label}
-              {item.trail}
-              {item.keys && keyFor(item.keys) && <DropdownMenuShortcut>{keyFor(item.keys)}</DropdownMenuShortcut>}
-            </DropdownMenuItem>
-          )
-        )}
+        {/* Groups with no name for its runs of lines, as a right click's (lib/menu-fold.ts grouped). */}
+        {built.current.map((item, index) => (item === 'separator' ? null : 'island' in item ? <MenuIsland key={index} title={item.island} said={false}>{item.rows.map(line)}</MenuIsland> : line(item)))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

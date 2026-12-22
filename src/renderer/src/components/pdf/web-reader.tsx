@@ -20,6 +20,7 @@ import { ReadPlayer, readFromHere, webSource } from './read-player'
 import { stopReadOn, useReadOn } from '@/lib/read-on'
 import { PdfOutline, PdfRail, type OutlineRow } from './pdf-rail'
 import { PageLabel } from './pdf-labels'
+import { MenuIsland } from '@/components/haligtree/row-menu'
 import { freeSiteOf } from '@/lib/free-sites'
 import { grammarsIn, lowlight, useGrammars, wantGrammars } from '@/lib/lowlight'
 import { canSplit } from '@/lib/split'
@@ -39,7 +40,6 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
@@ -1159,39 +1159,34 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
             />
           ) : null}
           {/* Words picked over a highlight: its own rows first, then what can be done with the words picked. */}
-          {hit && picked && <ContextMenuSeparator />}
           {picked && <PickedMenu actions={actions} about={() => pickedAbout(picked.quote)} />}
           {/* A picture: Files' own lines for one (media-view.tsx mediaMenu): look at it, put it in a note, copy it, save a
               copy, keep it in Files, and its words when the Mac reads some. */}
           {pictureHit && !hit && !picked && (
-            <>
+            <MenuIsland title="Picture">
               <ContextMenuItem data-reader-picture="look" onSelect={() => void openLook(pictureHit.src, pictureHit.img, pictureHit.name)}>Look at it</ContextMenuItem>
               <ContextMenuItem data-reader-picture="put" onSelect={() => setPutting({ src: pictureHit.src, name: pictureHit.name })}>Put in a note…</ContextMenuItem>
-              <ContextMenuSeparator />
               <ContextMenuItem data-reader-picture="copy" onSelect={() => void window.api.copyImage(pictureHit.src).then((done) => (done ? (chime('copy'), said('Copied the picture')) : said('Could not copy the picture', false)))}>Copy image</ContextMenuItem>
               {host().saveFileAs && <ContextMenuItem data-reader-picture="save" onSelect={() => void host().saveFileAs?.(pictureHit.src, `${pictureHit.name}.${pictureHit.src.split('.').pop()}`)}>Save a copy</ContextMenuItem>}
               {pictureLines(pictureHit.src).map((one) => <ContextMenuItem key={one.label} onSelect={one.run}>{one.label}</ContextMenuItem>)}
-              <ContextMenuSeparator />
               <ContextMenuItem data-reader-picture="keep" onSelect={() => void keepInFiles(pictureHit.src, true)}>Keep in Files</ContextMenuItem>
-              {linkHit && <ContextMenuSeparator />}
-            </>
+            </MenuIsland>
           )}
           {/* A link: here or to the side, its link and keeping it, as a link in a note offers them (turn-into/clicked.tsx),
               in its order. No “Open in the browser”: a click on it does that (the owner, 14 Dec, 19 Dec). */}
           {linkHit && !hit && !picked && (
-            <>
+            <MenuIsland title="Link">
               {isReadable(linkHit) && <ContextMenuItem onSelect={() => openArticle(linkHit, undefined, undefined, pane)}>Open in the reader</ContextMenuItem>}
               {isReadable(linkHit) && canSplit() && <ContextMenuItem onSelect={() => openArticle(linkHit, undefined, 'aside', pane)}>Open in the reader to the side</ContextMenuItem>}
               <ContextMenuItem onSelect={() => copyLink(linkHit)}>Copy link</ContextMenuItem>
               <ContextMenuItem data-reader-link="keep" onSelect={() => keepLink(linkHit)}>Keep the link</ContextMenuItem>
-            </>
+            </MenuIsland>
           )}
           {/* The page itself: as the bar's buttons, with their keys. */}
           {blankHit && !hit && !picked && !pictureHit && !linkHit && (
             <>
               <ContextMenuItem data-reader-page="copy-link" onSelect={() => copyLink()}>Copy link<ContextMenuShortcut>⇧⌘C</ContextMenuShortcut></ContextMenuItem>
               <ContextMenuItem data-reader-page="browser" onSelect={() => window.open(href, '_blank', 'noopener')}>Open in the browser</ContextMenuItem>
-              <ContextMenuSeparator />
               <ContextMenuItem data-reader-page="again" disabled={!article && !failed} onSelect={readAgain}>Fetch the page again<ContextMenuShortcut>⌘R</ContextMenuShortcut></ContextMenuItem>
             </>
           )}

@@ -1,7 +1,7 @@
 // Run with: node --test test/menu-fold.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fold } from '../src/renderer/src/lib/menu-fold.ts'
+import { fold, grouped } from '../src/renderer/src/lib/menu-fold.ts'
 
 const run = (): void => undefined
 type Island = { island: string; rows: { label?: string; danger?: boolean }[] }
@@ -68,4 +68,21 @@ test('picking\'s lines and the Bin sit in a group of their own, never loose unde
   ])
   assert.deepEqual(groups(all), [['Keep', ['Keep 7 in folder…', 'Archive 7', 'Clear the selection', 'Move 7 to the Bin']]])
   assert.equal(all.length, 1)
+})
+
+// A card on Home right-clicked (22 Dec sweep): its lines stood bare with hairlines between, where a note's own menu is in
+// groups. Every menu parted by rules is in groups now; one of two single lines (“Rename”, the Bin) stays two plain lines.
+test('a menu parted only by rules is drawn in groups, and a short one stays plain', () => {
+  const card = grouped<unknown>([
+    { label: 'Open to the side', run }, { label: 'Add to queue', run }, 'separator',
+    { label: 'Add to Favorites', run }, { label: 'Copy link', run }, 'separator',
+    { label: 'Move to the Bin', run, danger: true }
+  ])
+  assert.deepEqual(groups(card).map(([, rows]) => rows), [['Open to the side', 'Add to queue'], ['Add to Favorites', 'Copy link', 'Move to the Bin']])
+  assert.ok(!card.includes('separator'), 'no rule left beside a group')
+  const short = grouped<unknown>([{ label: 'Rename', run }, 'separator', { label: 'Delete', run, danger: true }]) as { label: string }[]
+  assert.deepEqual(short.map((one) => one.label), ['Rename', 'Delete'])
+  // A day right-clicked: its name stays over its lines, and a last word with no line of its own is kept.
+  const day = grouped<unknown>([{ heading: 'Tue 22 Dec' }, { label: 'Name this day…', run }, 'separator', { label: 'Open the day\'s page', run }, 'separator', { heading: 'Your only book' }]) as { label?: string; heading?: string }[]
+  assert.deepEqual(day.map((one) => one.heading ?? one.label), ['Tue 22 Dec', 'Name this day…', 'Open the day\'s page', 'Your only book'])
 })

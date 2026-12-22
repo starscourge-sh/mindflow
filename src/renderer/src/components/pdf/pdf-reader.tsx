@@ -14,7 +14,7 @@ import { BookOpen, Check, ChevronDown, ChevronUp, Copy, Gem, Minus, PanelLeft, P
 import { Button } from "@/components/tiptap-ui-primitive/button"
 import { Toolbar, ToolbarGroup } from "@/components/tiptap-ui-primitive/toolbar"
 import { saveAttachment } from "@/extensions/image-drop"
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { MenuIsland } from "@/components/haligtree/row-menu"
 import { Swatch } from "@/components/haligtree/dot"
 import { LayoutIsland, PageColourIsland } from "./view-tiles"
@@ -1640,16 +1640,16 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
             />
           ) : null}
           {/* Words picked over a highlight: its own rows first, then what can be done with the words picked. */}
-          {hit && picked && <ContextMenuSeparator />}
           {picked && <PickedMenu actions={actions} about={() => pickedAbout(picked)} />}
           {!hit && !picked && doc && (
             <>
+              <MenuIsland title="Ribbon">
               <ContextMenuItem data-ribbon-lay-menu onSelect={() => ribbonHere(menuPage)}>Lay the ribbon here<ContextMenuShortcut>⌘D</ContextMenuShortcut></ContextMenuItem>
               {ribbon && <ContextMenuItem data-ribbon-go-menu onSelect={goRibbon}>Go to the ribbon, p. {label(ribbon.page)}<ContextMenuShortcut>⇧⌘D</ContextMenuShortcut></ContextMenuItem>}
               {ribbon && <ContextMenuItem data-ribbon-out-menu onSelect={() => layRibbon(null)}>Take the ribbon out</ContextMenuItem>}
+              </MenuIsland>
               {ribbon && (
-                <>
-                  <ContextMenuLabel>Ribbon colour</ContextMenuLabel>
+                <MenuIsland title="Ribbon colour">
                   {/* Pointed at, a colour shows on the ribbon at once; the menu closed without a pick, it goes back. */}
                   <div role="group" aria-label="Ribbon colour" className="flex items-center gap-1 px-1.5 py-1" data-ribbon-colours onPointerLeave={() => setRibbonPeek(undefined)}>
                     {ribbonHues().map((hue) => (
@@ -1660,7 +1660,7 @@ function PdfFileReader({ src, name, page: start, onPage }: { src: string; name: 
                       </ContextMenuItem>
                     ))}
                   </div>
-                </>
+                </MenuIsland>
               )}
             </>
           )}

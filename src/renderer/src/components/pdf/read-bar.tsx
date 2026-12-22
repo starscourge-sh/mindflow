@@ -4,12 +4,13 @@ import { readToMe } from "@/lib/read-aloud"
 import { translatable, translateWords } from "@/lib/translate"
 import { capsNow, meets } from "@/lib/needs"
 import { Toolbar } from "@/components/tiptap-ui-primitive/toolbar"
-import { ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu"
+import { ContextMenuItem, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu"
 import { menuIcon } from '@/components/ui/menu-icon'
 import { helpWords, type Away } from "@/components/haligtree/writing-help"
 import { MenuPeek, type MenuPeekEntry } from "@/components/haligtree/menu-peeks"
 import { MCard } from "@/components/haligtree/peek"
 import { Swatch } from "@/components/haligtree/dot"
+import { MenuIsland } from "@/components/haligtree/row-menu"
 import { BLANK } from "@/lib/blanks"
 import { chime } from "@/lib/sound"
 import { quoted } from '../../../../main/clip'
@@ -216,13 +217,15 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
   return (
     <>
       <MenuPeek entries={peeks} />
+      <MenuIsland title="Highlight">
       <ContextMenuItem data-peek="highlight" onSelect={() => actions.highlight(now)}>
         <Highlighter style={{ color: markCss(now) }} />
         Highlight
         <ContextMenuShortcut>H</ContextMenuShortcut>
       </ContextMenuItem>
       <ColourRow on={undefined} onPick={actions.highlight} />
-      <ContextMenuSeparator />
+      </MenuIsland>
+      <MenuIsland title="Keep">
       <ContextMenuItem data-peek="keep" onSelect={actions.keep}>
         <Gem />
         Keep as a quote
@@ -265,6 +268,8 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
           <ContextMenuShortcut>6</ContextMenuShortcut>
         </ContextMenuItem>
       )}
+      </MenuIsland>
+      <MenuIsland title="Ask">
       {/* No preview: Look up opens its own card in place, and a preview over it fought with it. */}
       <ContextMenuItem onSelect={actions.lookUp}>
         <BookOpenText />
@@ -294,17 +299,19 @@ export function PickedMenu({ actions, about }: { actions: ReadActions; about: ()
           Make a question from it
         </ContextMenuItem>
       )}
+      </MenuIsland>
+      <MenuIsland title="Copy">
       <ContextMenuItem data-peek="cite" onSelect={actions.copy}>
         <Quote />
         Copy with citation
         <ContextMenuShortcut>⇧⌘C</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuSeparator />
       <ContextMenuItem data-peek="copy" onSelect={() => void navigator.clipboard.writeText(getSelection()?.toString() ?? "").then(() => chime("copy"))}>
         <Copy />
         Copy
         <ContextMenuShortcut>⌘C</ContextMenuShortcut>
       </ContextMenuItem>
+      </MenuIsland>
     </>
   )
 }
@@ -318,6 +325,7 @@ export function MarkMenu({ color, gem, about, onColor, onKeep, onOpenGem, onCopy
   return (
     <>
       {peeks && <MenuPeek entries={peeks} />}
+      <MenuIsland title="Highlight">
       {onExtend && (
         <ContextMenuItem onSelect={onExtend}>
           <Highlighter />
@@ -330,9 +338,9 @@ export function MarkMenu({ color, gem, about, onColor, onKeep, onOpenGem, onCopy
           Keep just these words
         </ContextMenuItem>
       )}
-      {(onExtend || onTrim) && <ContextMenuSeparator />}
       <ColourRow on={color ?? null} onPick={onColor} />
-      <ContextMenuSeparator />
+      </MenuIsland>
+      <MenuIsland title="Keep">
       {gem ? (
         <ContextMenuItem onSelect={onOpenGem}>
           <Gem />
@@ -348,11 +356,11 @@ export function MarkMenu({ color, gem, about, onColor, onKeep, onOpenGem, onCopy
         <Quote />
         Copy with citation
       </ContextMenuItem>
-      <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" onSelect={onRemove}>
         <Trash2 />
         {color === "later" ? "Remove the card mark" : "Remove highlight"}
       </ContextMenuItem>
+      </MenuIsland>
     </>
   )
 }

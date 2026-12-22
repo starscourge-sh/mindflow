@@ -50,7 +50,7 @@ import { RestoreAsker } from './restore-ask'
 import { brief, num } from '../../../../main/dates'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { OrbState } from 'thinking-orbs'
 import { Orb } from './orb'
 import { SaveTroubleLine } from './save-trouble'
@@ -69,7 +69,8 @@ import { Avatar, PersonMenu } from './avatar'
 import { pasteAvatar, pickAvatar, setAvatar } from '@/lib/people'
 import { near } from '../../../../main/near'
 import { asideItem, canSplit, openAside, useHere, useListHere, usePane } from '@/lib/split'
-import { RowMenu, RowMenuButton, copyLinkItem, type RowItem } from './row-menu'
+import { grouped } from '@/lib/menu-fold'
+import { MenuIsland, RowMenu, RowMenuButton, copyLinkItem, type RowItem } from './row-menu'
 import { useCloseBeside } from '@/lib/show-in-list'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
@@ -198,8 +199,8 @@ const FoldsInto = createContext<((id: string, fold: Fold | null) => void) | null
  * What a header action is as rows of its line's ⋯ menu (icon, words, keys; a
  * submenu for a choice), for when the line is too narrow for the actions:
  * written beside the action itself, so the two never drift apart. In the menu
- * in the order the actions stand on the line, a separator where the group
- * changes. Outside a page's line, nothing.
+ * in the order the actions stand on the line, each run of one group in a
+ * rounded group of its own. Outside a page's line, nothing.
  */
 export function MenuRows({ children, group = '' }: { children: ReactNode; /** Rows of one group sit together, a line between groups: the list's view, its pane. */ group?: string }): React.JSX.Element | null {
   const into = useContext(FoldsInto)
@@ -315,7 +316,7 @@ export function FitActions({ children, menu, keep, room, set, spare, always = fa
     return () => watch.disconnect()
   }, [level, most, room, seen, always])
   useEffect(() => setOpen(false), [level])
-  // In the order the actions stand on the line, a line between groups.
+  // In the order the actions stand on the line.
   const rows = open && !menu ? [...folds.current.values()].filter((one) => one.at.isConnected).sort((a, b) => (a.at.compareDocumentPosition(b.at) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)) : []
   return (
     // Overflowing to the right, never the left, so the line can measure what does not fit.
@@ -339,11 +340,10 @@ export function FitActions({ children, menu, keep, room, set, spare, always = fa
               </DropdownMenuTrigger>
             </Tip>
             <DropdownMenuContent align="end" className="w-64" data-fit-menu>
-              {menu ?? rows.map((one, at) => (
-                <Fragment key={one.id}>
-                  {at > 0 && one.group !== rows[at - 1].group && <DropdownMenuSeparator />}
-                  {one.rows}
-                </Fragment>
+              {menu ?? grouped<Fold | 'separator' | { island: string; rows: Fold[] }>(rows.flatMap((one, at) => (at > 0 && one.group !== rows[at - 1].group ? ['separator' as const, one] : [one]))).map((one, at) => (
+                one === 'separator' ? null
+                  : 'island' in one ? <MenuIsland key={`group-${at}`} title={one.island} said={false}>{one.rows.map((row) => <Fragment key={row.id}>{row.rows}</Fragment>)}</MenuIsland>
+                  : <Fragment key={one.id}>{one.rows}</Fragment>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>

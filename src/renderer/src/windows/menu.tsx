@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { start } from '../main'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '../components/ui/context-menu'
 import { flat, lines, type RowItem, type Shown } from '../components/haligtree/row-menu'
+import { grouped } from '../lib/menu-fold'
 import { useAppearance } from '../lib/haligtree'
 import { Check } from 'lucide-react'
 
@@ -35,6 +36,7 @@ const items = (list: Wire[], path: number[], pick: (path: number[]) => void, tri
 const ticked = (list: Wire[], [n, ...rest]: number[]): Wire[] =>
   list.map((one, row) => (row !== n ? one
     : 'swatches' in one ? { swatches: one.swatches.map((swatch, at) => ({ ...swatch, on: at === rest[0] })) }
+    : 'island' in one ? { ...one, rows: ticked(one.rows, rest) }
     : 'label' in one && one.submenu ? { ...one, submenu: ticked(one.submenu, rest) } : one))
 
 // Only the menu is drawn: the rest of the window is clear.
@@ -81,7 +83,7 @@ function PopupMenu(): React.JSX.Element | null {
           line.run()
           event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
         }}>
-        {lines(shown)}
+        {lines(grouped(shown))}
       </ContextMenuContent>
     </ContextMenu>
   )
