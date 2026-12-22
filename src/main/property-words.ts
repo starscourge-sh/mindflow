@@ -18,6 +18,20 @@ export const PROP_TYPES: { id: PropType; label: string }[] = [
 ]
 
 /**
+ * The properties Haligtree itself gives a note (a #book's Status, a quote's Year: kind-fields.ts) and reads by these
+ * names: the digest's books finished, the year after who said it.
+ */
+export const OWN_NAMES = ['author', 'status', 'finished', 'rating', 'takeaway', 'location', 'year', 'definition', 'example', 'language', 'url', 'title', 'site']
+/** A property's name as it is kept: one of the app's own in the app's spelling ("Author", as typed or as Obsidian had it, is author), any other as given. */
+export const ownName = (name: string): string => (OWN_NAMES.includes(name.toLowerCase()) ? name.toLowerCase() : name)
+/** Fields kept before under another spelling of one of those names, moved to it; null when there are none. One already filled wins, and the other stays beside it. */
+export function foldOwnNames(fields: Record<string, unknown>): Record<string, unknown> | null {
+  const moves = Object.keys(fields).filter((key) => ownName(key) !== key && (fields[ownName(key)] ?? '') === '')
+    .filter((key, at, all) => all.findIndex((one) => ownName(one) === ownName(key)) === at)
+  return moves.length ? Object.fromEntries(Object.entries(fields).filter(([key]) => !moves.some((from) => ownName(from) === key)).map(([key, value]) => [moves.includes(key) ? ownName(key) : key, value])) : null
+}
+
+/**
  * A line that is a property: `Author:: Ursula Le Guin`. No space before the
  * `::`, so `question :: answer` stays a review card (study.ts). The name starts
  * with a letter, holds letters, digits, spaces and - _ ' . only, and is at
@@ -26,7 +40,7 @@ export const PROP_TYPES: { id: PropType; label: string }[] = [
 export function propertyLine(line: string): { name: string; value: string } | null {
   const match = /^\s*(\p{L}[\p{L}\p{N} _'’.-]{0,39}?)::(?:\s+(.*?))?\s*$/u.exec(line)
   if (!match || /\s$/.test(match[1])) return null
-  return { name: match[1].trim(), value: (match[2] ?? '').trim() }
+  return { name: ownName(match[1].trim()), value: (match[2] ?? '').trim() }
 }
 
 const YES = /^(yes|y|true|on|done)$/i

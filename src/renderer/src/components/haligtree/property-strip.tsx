@@ -15,7 +15,7 @@ import type { Answer } from '../../../../main/define'
 import { wikiMeaning } from '@/lib/wiki'
 import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
-import { PROP_TYPES, readValue, type PropType } from '../../../../main/property-words'
+import { OWN_NAMES, PROP_TYPES, ownName, readValue, type PropType } from '../../../../main/property-words'
 import { dayMonth } from '../../../../main/dates'
 import { TAGS_KEY, cleanTag, isTagsName, tagsBeside, tagsKept } from '../../../../main/property-tags'
 import { tagsIn } from '../../../../main/tag-words'
@@ -249,7 +249,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   useReading(read.of !== `${table}:${id}` || tagsRead?.of !== `${table}:${id}`)
   const typeFor = (name: string): PropType | null => (names.find((one) => one.name.toLowerCase() === name.toLowerCase())?.type as PropType | null) ?? null
   const optionsFor = (name: string): string[] => names.find((one) => one.name.toLowerCase() === name.toLowerCase())?.options ?? []
-  const fromTags: Prop[] = groups.flatMap(([tag, fields]) => fields.filter((field) => field.type !== 'hidden' && !(sourced && field.key === 'location') && !(cited && field.key === 'year')).map((field) => ({ key: field.key, label: field.label, type: typeOf(field), options: field.options ?? [], tag, field, value: values[field.key] })))
+  const fromTags: Prop[] = groups.flatMap(([tag, fields]) => fields.filter((field) => field.type !== 'hidden' && !(sourced && field.key === 'location') && !(cited && field.key === 'year')).map((field) => ({ key: field.key, label: field.label, type: OWN_NAMES.includes(field.key) || typeOf(field) !== 'text' ? typeOf(field) : typeFor(field.key) ?? 'text', options: field.options ?? [], tag, field, value: values[field.key] })))
   const own: Prop[] = Object.keys(values).filter((key) => !KEPT.has(key) && !isTagsName(key) && !(sourced && key === 'location') && !(cited && key === 'year') && !fromTags.some((prop) => prop.key === key)).map((key) => {
     const value = values[key]
     const guessed: PropType = typeof value === 'boolean' ? 'bool' : typeof value === 'number' ? 'number' : typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) ? 'date' : 'text'
@@ -265,7 +265,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   const addedHere = added.of === `${table}:${id}` ? added.keys : []
   // A kind's or a shipped tag's own field shows once it has words, or when it is the point of its kind (`always`, kind-fields.ts);
   // the rest wait under "Add property". A tag you gave fields yourself shows them all, as you asked.
-  const waits = (prop: Prop): boolean => !!prop.tag && !!prop.field && !prop.field.always && !!SUPER_TAGS[prop.tag]?.includes(prop.field)
+  const waits = (prop: Prop): boolean => !!prop.tag && !!prop.field && !prop.field.always && !!SUPER_TAGS[prop.tag]?.some((one) => one.key === prop.key)
     && (prop.value === undefined || prop.value === '') && !addedHere.includes(prop.key) && open !== prop.key
   const waiting = fromTags.filter(waits)
   const shown = all.filter((prop) => !waits(prop))
@@ -335,7 +335,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     if (isTagsName(typed)) return void (setOpen(null), setTagging(true))
     const field = waiting.find((one) => one.key.toLowerCase() === typed.toLowerCase() || one.label.toLowerCase() === typed.toLowerCase())
     if (field) return bring(field.key)
-    const key = names.find((one) => one.name.toLowerCase() === typed.toLowerCase())?.name ?? typed
+    const key = names.find((one) => one.name.toLowerCase() === typed.toLowerCase())?.name ?? ownName(typed)
     if (!all.some((prop) => prop.key === key)) {
       if (!typeFor(key)) await notes.setPropType(key, 'text')
       await notes.setField(table, id, key, '', true)
@@ -380,7 +380,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   const addButton = (
     <Tip side="bottom" label="Add property, or type Name:: value on a line of its own (⌥⌘P)">
       <button type="button" data-add-property aria-label="Add property" onClick={() => (chime('open'), setShut(false), setOpen('+'))}
-        className={`${quiet} ${panel ? 'col-span-2 w-full gap-2' : 'w-fit gap-1.5'}`}>
+        className={`${quiet} ${panel ? 'col-span-2 w-full' : 'w-fit'} gap-2`}>
         <Plus className={size.icon} /><span>Add property</span>
       </button>
     </Tip>
@@ -388,7 +388,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   // A note with nothing yet: tags are one click away beside it, never hidden behind "Add property" (the owner, 5 Dec:
   // "for notes that dont have tags already, adding them is not as straight forward as obsidian").
   const addTagButton = (
-    <button type="button" data-add-first-tag onClick={() => (setShut(false), setTagging(true))} className={`${quiet} w-fit gap-1.5`}>
+    <button type="button" data-add-first-tag onClick={() => (setShut(false), setTagging(true))} className={`${quiet} w-fit gap-2`}>
       <Tags className={size.icon} /><span>Add a tag</span>
     </button>
   )
@@ -401,7 +401,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
         <Popover open={open === `kind:${prop.key}`} onOpenChange={(next) => setOpen(next ? `kind:${prop.key}` : null)}>
           <Tip label="Kind of value">
             <PopoverTrigger asChild>
-              <button type="button" data-property-kind={prop.key} aria-label="Kind of value" className="-mx-1 grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground aria-expanded:bg-accent"><Icon className={size.icon} /></button>
+              <button type="button" data-property-kind={prop.key} aria-label="Kind of value" className={`${panel ? '-mx-1' : '-mx-[0.3125rem]'} grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground aria-expanded:bg-accent`}><Icon className={size.icon} /></button>
             </PopoverTrigger>
           </Tip>
           {/* The list's Sort / View popover's anatomy (display.tsx): a small heading over the choices in an island. */}
@@ -943,7 +943,7 @@ export const keepPropertyLine = (table: NoteTable, id: string) => (name: string,
     if (!known?.type) await notes.setPropType(key, read.type)
     await notes.setField(table, id, key, read.value === '' ? null : read.value)
     chime('noted')
-    toast(`${key}: kept as a property`, () => void notes.setField(table, id, key, was).then(() => chime('undo')))
+    toast(`${propSaid(key)}: kept as a property`, () => void notes.setField(table, id, key, was).then(() => chime('undo')))
   })()
   return true
 }

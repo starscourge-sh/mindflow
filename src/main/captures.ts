@@ -23,7 +23,7 @@ import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, stillBase, wordsOf, type Kept } from './kept-words'
 import { named } from './stalls'
 import { stopTimers } from './timers'
-import { readValue, takeBodyProperties, type PropType } from './property-words'
+import { ownName, readValue, takeBodyProperties, type PropType } from './property-words'
 import { tagged, withTag } from './kinds'
 import { tagsOffName } from './tags-off-name'
 import { chunks, createdOf, guessKind, isBit, kindOf, propertiesOf, titleOfMarkdown, unstamp, withoutNotionId } from './import'
@@ -669,7 +669,7 @@ export function registerCaptures(): void {
         const known = types.get(name.toLowerCase())
         const read = readValue(value, (known?.type as PropType | undefined) ?? null)
         if (!known) db.prepare('insert or ignore into properties (name, type) values (?, ?)').run(name, read.type)
-        if (read.value !== '') fields[known?.name ?? name] = read.value
+        if (read.value !== '') fields[ownName(known?.name ?? name)] = read.value
       }
       // With any it has already (a link's address, link-facts.ts).
       if (Object.keys(fields).length) db.prepare("update captures set fields = json_patch(coalesce(fields, '{}'), ?) where id = ?").run(JSON.stringify(fields), id)

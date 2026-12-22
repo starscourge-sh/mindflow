@@ -29,6 +29,7 @@ import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
 import { TAGS_KEY, foldTagFields, isTagsName } from './property-tags'
 import { keptTagsDo } from './kept-tags-do'
+import { foldOwnNames, ownName } from './property-words'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
 import { readKept, type SavedWords } from './kept-words'
 
@@ -268,8 +269,10 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     // Its words are not read with its fields: asked after every save of an open note, that would read a long note whole.
     const row = db.prepare(`select fields from ${table(name)} where id = ?`).get(id) as { fields: string | null } | undefined
     const fields = (parse(row?.fields ?? null) as Record<string, unknown> | null) ?? {}
-    // A "tags" property made before it was read as tags: its words become the note's tags, once, as it is opened.
-    const folded = row ? foldTagFields(fields) : null
+    // A "tags" property made before it was read as tags: its words become the note's tags, once, as it is opened. One of
+    // the app's own names kept in another spelling ("Author" beside a #book's empty author) is put right with it.
+    const named = row ? foldOwnNames(fields) : null
+    const folded = row ? foldTagFields(named ?? fields) ?? named : null
     if (folded) {
       db.prepare(`update ${table(name)} set fields = ? where id = ?`).run(Object.keys(folded).length ? JSON.stringify(folded) : null, id)
       changed()
@@ -307,8 +310,8 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     const used = db.prepare(`select distinct key from (select j.key from captures, json_each(captures.fields) j where json_valid(captures.fields)
       union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in ('_kept', '_card', '_meaningRead', '_tags', '_scrapbook', '_form', '_margin', '_furniture', '_palette', '_entry', '_width', '_locked', 'phonetic', 'part')`).all() as { key: string }[]
     const found = new Map<string, { name: string; type: string | null; options: string[] }>()
-    for (const { key } of used) found.set(key.toLowerCase(), { name: key, type: typed.get(key.toLowerCase())?.type ?? null, options: [] })
-    for (const row of typed.values()) found.set(row.name.toLowerCase(), { name: row.name, type: row.type, options: (parse(row.options) as string[] | null) ?? [] })
+    for (const { key } of used) found.set(key.toLowerCase(), { name: ownName(key), type: typed.get(key.toLowerCase())?.type ?? null, options: [] })
+    for (const row of typed.values()) found.set(row.name.toLowerCase(), { name: ownName(row.name), type: row.type, options: (parse(row.options) as string[] | null) ?? [] })
     names = { at: Date.now(), list: [...found.values()] }
     return names.list
   })

@@ -5,12 +5,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { daysRule, foldKept, goalsOut, practicesToTasks, toReminders } from '../src/main/properties.ts'
-import { passes, propertyFilters, propertyLine, readValue, takeBodyProperties, takeProperties } from '../src/main/property-words.ts'
+import { SUPER_TAGS } from '../src/renderer/src/components/capture-kinds/kind-fields.ts'
+import { propertiesOf } from '../src/main/import.ts'
+import { OWN_NAMES, foldOwnNames, passes, propertyFilters, propertyLine, readValue, takeBodyProperties, takeProperties } from '../src/main/property-words.ts'
 
 test('a line with name:: value is a property; question :: answer stays a card', () => {
-  assert.deepEqual(propertyLine('Author:: Ursula Le Guin'), { name: 'Author', value: 'Ursula Le Guin' })
+  assert.deepEqual(propertyLine('Author:: Ursula Le Guin'), { name: 'author', value: 'Ursula Le Guin' })
   assert.deepEqual(propertyLine('Pages read::  42 '), { name: 'Pages read', value: '42' })
-  assert.deepEqual(propertyLine('Status::'), { name: 'Status', value: '' })
+  assert.deepEqual(propertyLine('Status::'), { name: 'status', value: '' })
   assert.equal(propertyLine('Capital of Peru :: Lima'), null, 'a space before :: is a review card')
   assert.equal(propertyLine('https://example.com::x'), null, 'a colon in the name is not a name')
   assert.equal(propertyLine(':: nothing'), null)
@@ -39,7 +41,7 @@ test('a value is read as yes/no, a number, a date, a link or words, and a given 
 test('properties come out of plain words, the rest kept', () => {
   assert.deepEqual(takeProperties('Dune\nAuthor:: Frank Herbert\nRating:: 5\nA great book'), {
     text: 'Dune\nA great book',
-    found: [{ name: 'Author', value: 'Frank Herbert' }, { name: 'Rating', value: '5' }]
+    found: [{ name: 'author', value: 'Frank Herbert' }, { name: 'rating', value: '5' }]
   })
 })
 
@@ -148,8 +150,18 @@ test('quick capture: a document\'s property lines come out, never its title', ()
     { type: 'paragraph', content: [{ type: 'text', text: 'Capital of Peru :: Lima' }] }
   ] }
   const { body, found } = takeBodyProperties(doc)
-  assert.deepEqual(found, [{ name: 'Author', value: 'Le Guin' }])
+  assert.deepEqual(found, [{ name: 'author', value: 'Le Guin' }])
   assert.equal((body as { content: unknown[] }).content.length, 2)
-  assert.deepEqual(takeBodyProperties('Dune\nRating:: 5'), { body: 'Dune', found: [{ name: 'Rating', value: '5' }] })
+  assert.deepEqual(takeBodyProperties('Dune\nRating:: 5'), { body: 'Dune', found: [{ name: 'rating', value: '5' }] })
   assert.deepEqual(takeBodyProperties('No properties here'), { body: 'No properties here', found: [] })
+})
+
+test('a book brought in from Obsidian, its properties spelled "Status" and "Author", is the book the app counts', () => {
+  assert.deepEqual(propertiesOf('Status: Finished\nAuthor: Ursula Le Guin\nPages read: 387'), { status: 'Finished', author: 'Ursula Le Guin', 'Pages read': '387' })
+  // One kept so before: moved over an empty one, and never over words already there.
+  assert.deepEqual(foldOwnNames({ Status: 'Finished', author: '', Author: 'Ursula Le Guin', Pages: 387 }), { status: 'Finished', author: 'Ursula Le Guin', Pages: 387 })
+  assert.equal(foldOwnNames({ author: 'Ursula Le Guin', Author: 'U. K. Le Guin' }), null)
+  assert.equal(foldOwnNames({ author: 'Ursula Le Guin', Pages: 387 }), null)
+  // Every field a kind or a tag of the app's own asks for is one of the names.
+  assert.deepEqual(Object.values(SUPER_TAGS).flat().filter((field) => field.type !== 'hidden').map((field) => field.key).filter((key) => !OWN_NAMES.includes(key)), [])
 })

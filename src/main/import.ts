@@ -1,4 +1,5 @@
 import { gitHubEmojis, shortcodeToEmoji } from '@tiptap/extension-emoji'
+import { ownName } from './property-words.ts'
 
 // What a #tag is, as in tag-words.ts (test/tag-words.test.ts keeps the two the same):
 // written out here because node's test runner loads this file on its own.
@@ -88,7 +89,7 @@ export function propertiesOf(front: string): Record<string, string> {
     }
     const pair = /^([^\s:#-][^:]*):(?:\s+(.*))?$/.exec(line)
     if (!pair) continue
-    key = pair[1].trim()
+    key = ownName(pair[1].trim())
     const value = (pair[2] ?? '').trim()
     found[key] = /^\[.*\]$/.test(value) ? value.slice(1, -1).split(',').map(unquote).filter(Boolean).join(', ') : unquote(value)
   }

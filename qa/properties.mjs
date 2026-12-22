@@ -114,6 +114,7 @@ try {
   await h.waitForTimeout(900)
   const after = await h.evaluate((sel) => ({ strip: document.querySelector(sel)?.textContent ?? '', words: document.querySelector('.mf-property-strip').closest('.tiptap.ProseMirror')?.textContent ?? '' }), strip)
   check('2. Author:: Ursula Le Guin is kept as a property', /Author\s*Ursula Le Guin/.test(after.strip), after.strip)
+  check('2. …as the book’s own author, the name the app reads, however it was typed', await h.evaluate(async () => (await window.api.haligtree('notes:fields', 'captures', (await window.api.captures.find('author:le guin'))[0]?.id))?.author === 'Ursula Le Guin'))
   check('2. and its line is gone from the words', !after.words.includes('Author::'), after.words.slice(0, 120))
   await h.keyboard.type('Pages:: 387', { delay: 12 })
   await h.keyboard.press('Enter')
@@ -163,6 +164,7 @@ try {
   await h.waitForTimeout(1500)
   const second = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', strip)
   check('4. another #book note now has Pages too', /Pages/.test(second), second)
+  check('4. …and only that: Author, Rating and the rest still wait until they are filled', !/Author|Rating|Takeaway/.test(second), second)
   await shot('4-super-tag')
 
   // 5. name:value in ⌘K and the Inbox's search.
