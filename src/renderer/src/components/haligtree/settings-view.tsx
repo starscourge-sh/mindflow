@@ -1635,7 +1635,7 @@ function BookRows({ asked, nonce = 0 }: { /** 'book:<id>', 'book-rename:<id>' or
         Delete {quoted(book.name, 60)} and everything in it? A whole copy is kept with your backups first.
         {book.current && <> You are in it now, so {quoted(others[0]?.name ?? 'another book', 60)} opens first.</>}
       </span>
-      <HoldButton variant="destructive" hint={`${book.name} and everything in it`} done="Deleting…" onHold={() => void remove(book.id, book.name)}>Hold to delete</HoldButton>
+      <HoldButton variant="destructive" done="Deleting…" onHold={() => void remove(book.id, book.name)}>Hold to delete</HoldButton>
       <Button size="sm" variant="ghost" onClick={() => (chime('off'), setAsking(null))}>Keep it</Button>
     </span>
   )

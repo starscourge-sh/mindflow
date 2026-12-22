@@ -30,8 +30,8 @@ const keyed = (key: string): boolean => key === ' ' || key === 'Enter'
  */
 export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline', size = 'sm', className, disabled, ref, children }: {
   onHold: () => void
-  /** Said in its tip: what holding it does. */
-  hint: string
+  /** Said in its tip: what holding it does. None where the question beside it says so already: the tip only lay over it. */
+  hint?: string
   /** Its words once held: "Resetting…". */
   done: ReactNode
   /** Heard once held; none when what it starts has a sound of its own. */
@@ -123,6 +123,8 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
           else if (ref) ref.current = el
         }}
         type="button"
+        // Read out by the words on it, never by its tip's (ui.tsx `Tip` names a control whose words sit in a span).
+        aria-label={typeof children === 'string' ? children : undefined}
         disabled={disabled}
         aria-disabled={held || undefined}
         onPointerDown={(event) => event.button === 0 && start()}

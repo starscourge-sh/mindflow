@@ -227,7 +227,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
         {many && (
           <div data-bin-ask className="list-edge mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2">
             <span className="mr-auto text-control font-semibold text-foreground">{single ? 'Delete it for good? It cannot come back.' : `Delete ${num(asking.length)} for good? They cannot come back.`}</span>
-            <HoldButton variant="destructive" hint={single ? 'This one, deleted for good' : `${num(asking.length)} things, deleted for good`} done="Deleting…" onHold={() => forget(asking)}>{single ? 'Hold to delete' : `Hold to delete ${num(asking.length)}`}</HoldButton>
+            <HoldButton variant="destructive" done="Deleting…" onHold={() => forget(asking)}>{single ? 'Hold to delete' : `Hold to delete ${num(asking.length)}`}</HoldButton>
             <Button size="sm" variant="ghost" onClick={() => (chime('off'), setAsking(null))}>{single ? 'Keep it' : 'Keep them'}</Button>
           </div>
         )}
@@ -518,7 +518,7 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
           {asking === key && onForget ? (
             <span data-bin-ask className="flex shrink-0 items-center gap-1">
               <span className="text-control font-medium text-foreground">Delete for good? It cannot come back.</span>
-              <HoldButton variant="destructive" hint="This one, deleted for good" done="Deleting…" onHold={() => onForget(one)}>Hold to delete</HoldButton>
+              <HoldButton variant="destructive" done="Deleting…" onHold={() => onForget(one)}>Hold to delete</HoldButton>
               <Button size="sm" variant="ghost" onClick={() => onKeep?.()}>Keep it</Button>
             </span>
           ) : narrow ? null : (

@@ -934,10 +934,11 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
           {!tight && lateMenu}
           </div>
           {/* The week's number and days; then, quietly, how the planning went. */}
-          <p data-cal-subtitle className="flex min-w-0 items-center gap-1 overflow-hidden text-control whitespace-nowrap text-muted-foreground tabular-nums [&_[data-late-all]]:h-6 [&_[data-late-all]]:px-1.5 [&_[data-late-all]]:text-control [&_[data-plan-total]]:px-0 [&_[data-plan-total]]:text-control [&_[data-plan-total]]:text-muted-foreground">
+          <p data-cal-subtitle className="-ml-1.5 flex min-w-0 items-center gap-1 overflow-hidden pl-1.5 text-control whitespace-nowrap text-muted-foreground tabular-nums [&_[data-late-all]]:-ml-1.5 [&_[data-late-all]]:h-6 [&_[data-late-all]]:px-1.5 [&_[data-late-all]]:text-control [&_[data-plan-total]]:px-0 [&_[data-plan-total]]:text-control [&_[data-plan-total]]:text-muted-foreground">
             {/* Narrow, the late pill waits on this line, so the title is never cut for it. */}
             {tight && lateMenu}
-            <span data-unfaded className="min-w-0 truncate"><span className="@[48rem]/head:hidden">{passing((month) => weeksSaid(month, true), said(true))}</span><span className="hidden @[48rem]/head:inline">{passing((month) => weeksSaid(month, false), subtitle)}</span></span>
+            {/* Month at its narrowest leaves its weeks out: beside the late count they read "Wk 4...", and the grid's own first column numbers them. */}
+            <span data-unfaded className="min-w-0 truncate"><span className={mode === 'month' ? 'hidden @[32rem]/head:inline @[48rem]/head:hidden' : '@[48rem]/head:hidden'}>{passing((month) => weeksSaid(month, true), said(true))}</span><span className="hidden @[48rem]/head:inline">{passing((month) => weeksSaid(month, false), subtitle)}</span></span>
             {!narrow && mode !== 'month' && <span className="hidden min-w-0 items-center gap-1 @[66rem]/head:inline-flex"><PlannedTotal lead tasks={tasks} from={dayKey(first)} to={dayKey(last)} span={mode === 'day' ? (first.isSame(dayjs(), 'day') ? 'today' : 'this day') : current(first) ? 'this week' : 'that week'} /></span>}
             {/* The week's summary, or Hal AI's read of it, last on the line: it takes only what the week's days leave, cut
                 with "…", whole in its tip. Sharing the squeeze, a long one cut the days themselves ("21 – 27 D…", 22 Dec). */}

@@ -1301,6 +1301,10 @@ try {
     await h.keyboard.press('Backspace'); await h.waitForTimeout(400)
     const ask = await h.evaluate(() => document.querySelector('[data-bin-ask]')?.innerText.replace(/\s+/g, ' ') ?? '')
     check('Bin: ⌫ asks “Delete N for good? They cannot come back.” first', /Delete \d[\d,]* for good\? They cannot come back/.test(ask) || /Delete for good\? It cannot come back/.test(ask), ask)
+    // Pointed at, its button opens no tip over the question's own words ("5 things, deleted for good" hid "come back.").
+    await h.locator('[data-bin-ask] button', { hasText: 'Hold to delete' }).first().hover(); await h.waitForTimeout(900)
+    const over = await h.evaluate(() => [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.textContent).join(' / '))
+    check('Bin: nothing opens over the question while its button is pointed at', !over, over)
     table.push(['Bin', `⌘A:${s.picked} picked  ⌫:${ask ? `asks “${ask.slice(0, 50)}”` : 'nothing'}`])
     // Counted by the page's own count, never by the rows drawn: the Bin's list draws only the rows in sight, so on a Bin
     // of 208 the 25 drawn beside the open one became a different number once Esc put it away and the list widened, and

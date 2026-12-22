@@ -104,8 +104,9 @@ export function InboxLines({ held = 0 }: { held?: number }): React.JSX.Element |
       <Island>
         {lines.map((line) => (
           <div key={line.id} data-inbox-line={line.id} className="group/line flex min-h-11 items-center gap-3 py-2 pr-2 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]">
-            <p className="min-w-0 flex-1 text-body text-(--mf-muted-strong)">
-              <span className="mr-2 font-semibold text-foreground">{line.lead}</span>{line.text}
+            {/* Each part a block of its own: where they do not fit on one line the words go under the lead, never "Today’s tidy 2" and the rest below. */}
+            <p className="min-w-0 flex-1 text-body text-pretty text-(--mf-muted-strong)">
+              <span className="mr-2 inline-block font-semibold text-foreground">{line.lead}</span><span className="inline-block">{line.text}</span>
             </p>
             <button type="button" aria-label="Not today" title="Not today" onClick={() => hide(line.id)}
               className="mf-hit relative shrink-0 cursor-pointer rounded-md p-1 text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/line:opacity-100 focus-visible:opacity-100 hover:bg-foreground/[0.05] hover:text-foreground">

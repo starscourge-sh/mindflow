@@ -114,6 +114,9 @@ try {
     check(`…whole inside the window`, !!s.pop && s.pop.x >= 0 && s.pop.y >= 0 && s.pop.r <= s.win[0] && s.pop.b <= s.win[1], JSON.stringify(s))
     await h.keyboard.press('Escape')
     await wait(500)
+    // The line under the title keeps its words whole beside the late count ("Wk 4..." for weeks 49 to 53, 22 Dec).
+    const line = await h.evaluate(() => { const one = document.querySelector('[data-cal-subtitle] [data-unfaded]'); return one ? { says: one.innerText, cut: one.scrollWidth > one.clientWidth + 1 } : null })
+    check(`560 by 400, ${name}: the line under the title is not cut`, !!line && !line.cut, JSON.stringify(line))
   }
   await size(1300, 860)
 
