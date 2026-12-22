@@ -83,3 +83,14 @@ Short paths: `main/` is `src/main/`, `h/` is `src/renderer/src/components/haligt
 4. The digest says “You picked more pockets than last week” and “Even crooks take breaks”. For every buyer, or only in your book? (`main/wrap-lines.ts:134`)
 5. The reader's card gives titles from Elden Ring and Dark Souls (“Tarnished”, “Elden Lord”, “Firekeeper”). The app will be sold: keep, or draw new ones? (`h/reader-card.tsx:34`, `h/reader-card.tsx:35`)
 6. The weekly review falls on Thursday for everyone, with no reason written. Is that the day you want a new person to start with? (`main/haligtree.ts:456`)
+
+## The second hunt (22 Dec, evening), and what neither has looked at
+
+The first was not whole: it read about 15 of 1,295 files from end to end and had no list of the usual kinds. The second went by kind over every file: waits by a typed time, errors nobody is told of, checks switched off; silent limits, typed numbers in the words, English only, one kind of keyboard, clock or screen; the Mac parts, the style files, the outside services. Its finds are in `found-22dec.md` from 345 on.
+
+Most of what its searches turned up was read as one line, not opened: about 470 of 607 waits, 413 of 488 swallowed errors, 956 of 986 limits, 497 of about 520 places with an a to z rule. Not looked at at all:
+
+- a second screen, a small or turned one, a real notch;
+- right-to-left writing, names with the family name first, decimal commas, the first day of the week, week 53, leap day;
+- 407 colours typed in components and 275 `!important` lines;
+- sounds, sky and weather drawings; `scripts/` and `build/`.
