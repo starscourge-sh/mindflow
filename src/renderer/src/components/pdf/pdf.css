@@ -1207,7 +1207,8 @@
   z-index: 2;
 }
 
-.pdf-rail-edge:hover {
+.pdf-rail-edge:is(:hover, :focus-visible, :active) {
+  outline: none;
   background: linear-gradient(to right, transparent 2px, var(--tt-brand-color-500, #c08a2e) 2px, var(--tt-brand-color-500, #c08a2e) 4px, transparent 4px);
 }
 

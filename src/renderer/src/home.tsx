@@ -187,6 +187,7 @@ import { WRAP_ROW, WrapCorner, WrapSheet, openWrap, useWrapReady } from '@/compo
 import { kMeansLink } from './extensions/link-tidy'
 import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
+import { edgeProps } from '@/lib/edge'
 import { quoted } from '../../main/clip'
 
 // A nonce makes asking again a fresh visit: the recap reopens each time.
@@ -718,46 +719,19 @@ const PAGE_TABS = ['media', 'recent', 'tags']
  * gives it back its look's own (the owner, 16 Dec: "why cant i adjust the width of the sidebar even a little?").
  */
 function SideWidth({ onWidth }: { onWidth: (px: number) => void }): React.JSX.Element {
-  // A drag left on by a release the window never saw (before ends were heard on the window) is ended as it comes back.
-  useEffect(() => document.documentElement.removeAttribute('data-resizing'), [])
-  const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
-    const side = event.currentTarget.closest('aside')
-    if (event.button !== 0 || !side) return
-    event.preventDefault()
-    const left = side.getBoundingClientRect().left
-    let last = side.getBoundingClientRect().width
-    // Where on the grip it was taken, kept: the edge moves with the pointer, never snapping to it as the drag starts
-    // (taken 6px inside the grip, the sidebar jumped 6px narrower at the first move).
-    const held = event.clientX - (left + last)
-    const fit = (x: number): number => Math.round(Math.min(Math.max(x - held - left, 224), Math.max(224, Math.min(480, window.innerWidth * 0.4))))
-    const root = document.documentElement
-    root.setAttribute('data-resizing', '')
-    // Heard on the window, so the hand let go anywhere, or a move with no button held (a release the window never
-    // saw), or the window losing the focus, always ends it: held on the handle alone, a release it missed left the
-    // drag on, its line lit and the arrows for a cursor everywhere (the owner, 16 Dec: "it stuck and stayed enabled").
-    let over = false
-    const end = (): void => {
-      if (over) return
-      over = true
-      window.removeEventListener('pointermove', move, true)
-      window.removeEventListener('pointerup', end, true)
-      window.removeEventListener('pointercancel', end, true)
-      window.removeEventListener('blur', end)
-      root.removeAttribute('data-resizing')
-      onWidth(last)
-    }
-    const move = (moved: PointerEvent): void => (moved.buttons === 0 ? end() : void (side.style.width = `${(last = fit(moved.clientX))}px`))
-    window.addEventListener('pointermove', move, true)
-    window.addEventListener('pointerup', end, true)
-    window.addEventListener('pointercancel', end, true)
-    window.addEventListener('blur', end)
-  }
   return (
-      <div data-side-width="" role="separator" aria-orientation="vertical" aria-label="Sidebar width" onPointerDown={drag} onDoubleClick={() => onWidth(0)}
-        className="group/width absolute inset-y-4 right-0 z-30 flex w-2 cursor-col-resize items-center justify-end">
+      <div data-side-width="" {...edgeProps({
+        label: 'Sidebar width',
+        now: (grip) => grip.closest('aside')!.getBoundingClientRect().width,
+        range: () => [224, Math.min(480, window.innerWidth * 0.4)],
+        onHome: () => onWidth(0),
+        onMove: (px, grip) => void (grip.closest('aside')!.style.width = `${Math.round(px)}px`),
+        onKeep: (px) => onWidth(Math.round(px))
+      })}
+        className="group/width absolute inset-y-4 right-0 z-30 flex w-2 cursor-col-resize items-center justify-end outline-none">
         {/* The grip that brings a hidden sidebar back (data-side-handle), on its edge as the pointer comes, in the accent
             while it is dragged; a line the whole height read as a stray border (the owner, 16 Dec). */}
-        <span className="h-10 w-1 rounded-full bg-transparent transition-[background-color,height] duration-150 group-hover/width:h-12 group-hover/width:bg-foreground/50 [:root[data-resizing]_&]:h-12 [:root[data-resizing]_&]:bg-primary" />
+        <span className="h-10 w-1 rounded-full bg-transparent transition-[background-color,height] duration-150 group-hover/width:h-12 group-hover/width:bg-foreground/50 group-focus-visible/width:bg-foreground/50 [:root[data-resizing]_&]:h-12 [:root[data-resizing]_&]:bg-primary" />
       </div>
   )
 }

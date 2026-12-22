@@ -389,6 +389,10 @@ try {
   await h.mouse.move(edge.x, edge.y); await h.mouse.down(); await h.mouse.move(edge.x + 60, edge.y, { steps: 6 }); await h.mouse.up(); await wait(300)
   const wider = await h.evaluate(() => ({ w: Math.round(document.querySelector('.pdf-rail').getBoundingClientRect().width), kept: localStorage.getItem('pdf-rail-width') }))
   check('dragging its edge widens it, and the width is kept', wider.w === edge.w + 60 && Number(wider.kept) === wider.w, JSON.stringify({ was: edge.w, ...wider }))
+  // A double-click on it gives the rail its usual width back, as on every other edge.
+  await h.mouse.dblclick(edge.x + 60, edge.y); await wait(400)
+  const usual = await h.evaluate(() => Math.round(document.querySelector('.pdf-rail').getBoundingClientRect().width))
+  check("a double-click on the rail's edge gives it back its usual width", usual === 200, `${wider.w} → ${usual}`)
   await h.click('.pdf-rail [role="tab"]:has-text("Outline")'); await wait(300)
   const entries = await h.evaluate(() => [...document.querySelectorAll('[data-outline-row]')].map((one) => one.getAttribute('data-outline-title') + one.lastElementChild.textContent))
   check("the outline lists the PDF's own contents", JSON.stringify(entries) === JSON.stringify(['Chapter 11', 'Chapter 22', 'Chapter 33']), JSON.stringify(entries))

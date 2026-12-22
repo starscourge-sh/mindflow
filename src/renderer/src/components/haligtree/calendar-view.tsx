@@ -9,7 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, Inbox } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
-import { detent, slotTicker } from '@/lib/proximity'
+import { edgeProps } from '@/lib/edge'
+import { slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
 import { mayCarry } from '@/lib/own-press'
 import { PRIORITY_TINT, kidCounts, running, setSpan, spanOf, spanWords, standsIn, taskName, topsOf, touches } from '@/lib/tasks'
@@ -1081,43 +1082,20 @@ function usePanelWidth(at: { key: string; home: number; least: number; most: num
     store(at.key, String(Math.round(held * 4) / 4))
   }
   const grip = (
-    <div role="separator" tabIndex={0} aria-orientation="vertical" aria-valuemin={at.least} aria-valuemax={at.most} aria-valuenow={Math.round(rem)}
-      aria-label={`Drag to resize the ${side === 'left' ? 'left' : 'right'} panel`}
+    <div
+      {...edgeProps({
+        label: `Drag to resize the ${side === 'left' ? 'left' : 'right'} panel`,
+        now: () => rem,
+        range: () => [at.least, at.most],
+        home: () => at.home,
+        unit: () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
+        step: 1,
+        fromRight: side === 'right',
+        onMove: keep
+      })}
+      aria-valuemin={at.least} aria-valuemax={at.most} aria-valuenow={Math.round(rem)}
       data-cal-grip={side} data-home={rem === at.home || undefined}
-      className={`group/grip absolute inset-y-0 z-20 w-3 cursor-col-resize outline-none ${side === 'left' ? '-right-1.5' : '-left-1.5'}`}
-      onDoubleClick={() => (chime('tap'), keep(at.home))}
-      onKeyDown={(event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-        event.preventDefault()
-        const wider = (event.key === 'ArrowRight') === (side === 'left')
-        const next = Math.min(at.most, Math.max(at.least, rem + (wider ? 1 : -1)))
-        if (next !== rem) (chime('tap'), keep(next))
-      }}
-      onPointerDown={(event) => {
-        if (event.button !== 0) return
-        event.preventDefault()
-        const px = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-        const [x0, from] = [event.clientX, rem]
-        const tick = slotTicker()
-        tick.start(from === at.home ? 'home' : null)
-        const move = (e: PointerEvent): void => {
-          const next = detent(from + ((e.clientX - x0) / px) * (side === 'left' ? 1 : -1), at.home, 0.6)
-          // The least and the most are heard too, as the edge stops there.
-          tick(next === at.home ? 'home' : next <= at.least ? 'least' : next >= at.most ? 'most' : null)
-          if (next !== at.home && next > at.least && next < at.most) tick.start(null)
-          keep(next)
-        }
-        const up = (): void => {
-          window.removeEventListener('pointermove', move)
-          window.removeEventListener('pointerup', up)
-          window.removeEventListener('pointercancel', up)
-          delete document.documentElement.dataset.resizing
-        }
-        document.documentElement.dataset.resizing = ''
-        window.addEventListener('pointermove', move)
-        window.addEventListener('pointerup', up)
-        window.addEventListener('pointercancel', up)
-      }}>
+      className={`group/grip absolute inset-y-0 z-20 w-3 cursor-col-resize outline-none ${side === 'left' ? '-right-1.5' : '-left-1.5'}`}>
       {/* Quick capture's grabber stood on end: a short rounded bar in muted ink, centred on the edge, never a line
           down a rounded panel's side. Faint at rest, stronger and larger when pointed at or held; the panel's own
           edge lights with it (DaySide). */}

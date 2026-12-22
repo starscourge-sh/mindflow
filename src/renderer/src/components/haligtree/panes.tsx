@@ -4,7 +4,7 @@ import { LayoutGroup, motion } from 'motion/react'
 import '@/assets/split.css'
 import { byKeys, EASE, growFrom, still } from '@/lib/motion'
 import { takeLanding } from './split-drop'
-import { chime } from '@/lib/sound'
+import { edgeProps, type Edge } from '@/lib/edge'
 import { PANE_GAP, PANE_MIN, PaneContext, PaneWidthContext, panesFit, type PaneWidth } from '@/lib/split'
 import { jumpTo } from './ui'
 import { placedHere } from '@/lib/note-place'
@@ -126,45 +126,32 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
   // Held while a divider is dragged, so only this draws, not every page.
   const [dragged, setDragged] = useState<number[] | null>(null)
   const shares = dragged ?? (sizes.length === panes.length ? sizes : panes.map(() => 1 / panes.length))
-  const drag = (index: number) => (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    const handle = event.currentTarget
-    handle.setPointerCapture(event.pointerId)
-    const startX = event.clientX
-    const start = shares
-    const width = (box.current?.clientWidth ?? 1) - GAP * (panes.length - 1)
-    const least = Math.min(MIN / width, 0.45)
-    let now = start
-    // Each page keeps its width while the divider moves and is laid out once,
-    // when it is let go (as Trellis does): before, a long note or a PDF
-    // rewrapped every line on every frame of the drag. The card clips or
-    // shows its own paper meanwhile.
-    const held = [...(box.current?.querySelectorAll<HTMLElement>('[data-pane-card] > *') ?? [])].filter((one) => !/^(absolute|fixed)$/.test(getComputedStyle(one).position))
-    held.forEach((one) => Object.assign(one.style, { width: `${one.offsetWidth}px`, flex: 'none' }))
-    const move = (moved: PointerEvent): void => {
-      const by = (moved.clientX - startX) / width
-      const pair = start[index] + start[index + 1]
-      const left = Math.max(least, Math.min(pair - least, start[index] + by))
-      now = start.map((one, at) => (at === index ? left : at === index + 1 ? pair - left : one))
-      setDragged(now)
+  const widthOf = (): number => (box.current?.clientWidth ?? 1) - GAP * (panes.length - 1)
+  /** The divider after pane `index`: it takes from one what it gives the other, drawn into the middle of the two. */
+  const divider = (index: number): Edge => {
+    const pair = shares[index] + shares[index + 1]
+    const at = (left: number): number[] => shares.map((one, i) => (i === index ? left : i === index + 1 ? pair - left : one))
+    return {
+      label: 'Drag to resize, double-click to share equally',
+      now: () => shares[index],
+      range: () => { const least = Math.min(MIN / widthOf(), 0.45); return [least, pair - least] },
+      home: () => pair / 2,
+      onHome: even,
+      unit: widthOf,
+      onStart: () => {
+        // Each page keeps its width while the divider moves and is laid out once,
+        // when it is let go (as Trellis does): before, a long note or a PDF
+        // rewrapped every line on every frame of the drag. The card clips or
+        // shows its own paper meanwhile.
+        const held = [...(box.current?.querySelectorAll<HTMLElement>('[data-pane-card] > *') ?? [])].filter((one) => !/^(absolute|fixed)$/.test(getComputedStyle(one).position))
+        held.forEach((one) => Object.assign(one.style, { width: `${one.offsetWidth}px`, flex: 'none' }))
+        return () => (setDragged(null), held.forEach((one) => Object.assign(one.style, { width: '', flex: '' })))
+      },
+      onMove: (left) => setDragged(at(left)),
+      onKeep: (left) => (setDragged(null), onSizes(at(left)))
     }
-    const up = (): void => {
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', up)
-      handle.removeEventListener('pointercancel', up)
-      setDragged(null)
-      held.forEach((one) => Object.assign(one.style, { width: '', flex: '' }))
-      if (now !== start) onSizes(now)
-    }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', up)
-    handle.addEventListener('pointercancel', up)
   }
-  const even = (): void => {
-    chime('tap')
-    onSizes(panes.map(() => 1 / panes.length))
-  }
+  const even = (): void => onSizes(panes.map(() => 1 / panes.length))
   // Each pane's place as last laid out, kept by its own size watch (PaneFrame): a pane gone, the ones left glide out to
   // their new room. They are laid out once at their new width and their edge sweeps out to it (a clip), never a width
   // eased frame by frame, which rewrapped every line on the way.
@@ -223,10 +210,9 @@ export function SplitPanes({ panes, front, sizes, onSizes, onFront, onWidth, api
               least={scrolls} groups={turns && pane.key === front ? panes.map(groupOf) : [groupOf(pane)]} actions={actions}
               lead={turns || index === 0 ? lead : undefined} title={title} tail={turns || index === panes.length - 1 ? tail : undefined} corner={(turns ? pane.key === front : index === panes.length - 1) ? corner : undefined}
               share={turns ? 1 : shares[index]} held={!!dragged || turns} onFront={onFront} onWidth={onWidth} divider={!turns && index > 0 ? (
-                <div role="separator" data-pane-divider aria-orientation="vertical" aria-label="Drag to resize, double-click to share equally"
-                  onPointerDown={drag(index - 1)} onDoubleClick={even}
-                  className="group/divider relative -mr-px w-2 shrink-0 cursor-col-resize touch-none" style={{ width: GAP }}>
-                  <span className="absolute inset-y-4 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-foreground/0 transition-colors duration-150 group-hover/divider:bg-foreground/15 group-active/divider:bg-foreground/25" />
+                <div {...edgeProps(divider(index - 1))} data-pane-divider
+                  className="group/divider relative -mr-px w-2 shrink-0 cursor-col-resize touch-none outline-none" style={{ width: GAP }}>
+                  <span className="absolute inset-y-4 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-foreground/0 transition-colors duration-150 group-hover/divider:bg-foreground/15 group-focus-visible/divider:bg-foreground/25 group-active/divider:bg-foreground/25" />
                 </div>
               ) : null} />
           ))}

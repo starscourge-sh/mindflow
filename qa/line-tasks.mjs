@@ -467,6 +467,20 @@ const narrow = await h.evaluate(() => {
 })
 await shot('goals-table-narrow')
 check('beside an open goal, at the narrowest the list gets, no goal\'s name is cut and its days left stand by it', narrow.names > 2 && !narrow.cut.length && narrow.days === narrow.names, JSON.stringify(narrow))
+// The hand on that edge as another app comes forward (⌘⇥ mid-drag): the list lets go there and then, and never follows
+// the pointer once it is back with no button held (the owner, 16 Dec, on the sidebar's: "it stuck and stayed enabled").
+{
+  const wideNow = () => h.evaluate(() => Math.round(document.querySelector('[data-goals-table]').getBoundingClientRect().width))
+  const at = await h.locator('[aria-label="Drag to resize the list"]:visible').first().boundingBox()
+  await h.mouse.move(at.x + at.width / 2, at.y + 300); await h.mouse.down(); await h.mouse.move(at.x + 30, at.y + 300, { steps: 4 }); await wait(200)
+  const held = await wideNow()
+  await h.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await h.mouse.move(at.x + 220, at.y + 300, { steps: 6 }); await wait(300)
+  const after = await wideNow()
+  const lit = await h.evaluate(() => document.documentElement.hasAttribute('data-resizing'))
+  await h.mouse.up(); await wait(200)
+  check("a list's edge held as another app comes forward is let go: it never stays stuck to the pointer", held > narrow.wide && after === held && !lit, JSON.stringify({ was: narrow.wide, held, after, lit }))
+}
 // What makes a goal stands whole at the foot of that list (the owner, 20 Dec: "move 'new goal' to here … at the bottom"),
 // clear of the round ↓ and of the tabs, and no “New note” floats on a page of goals.
 const foot = await h.evaluate(() => {

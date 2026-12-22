@@ -15,7 +15,7 @@ import { BlurLayers, clearOfFoot, useClearOfFootHole } from './blur-edge'
 import { byKeys, EASE, glides, glideWay, hush, shift, speak, speakAfter, still } from '@/lib/motion'
 import { ROWS_MOVING } from '@/lib/row-folds'
 import { FOLDING } from '@/lib/room'
-import { detent, slotTicker } from '@/lib/proximity'
+import { edgeProps } from '@/lib/edge'
 import { Arrow } from './marks'
 import { InHand } from './carry'
 import Lenis from 'lenis'
@@ -151,44 +151,23 @@ function useListWidth(): [string, React.JSX.Element] {
   }
   const grip = (
     <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Drag to resize the list"
+      {...edgeProps({
+        label: 'Drag to resize the list',
+        now: (grip) => Math.round(grip.parentElement!.getBoundingClientRect().width),
+        range: (grip) => {
+          // The page it stands in: the first box around it with a width of its own. A wrapper drawn with none
+          // (display: contents) measured 0, so the most the list could take was 0 and every drag pinned it to its least.
+          let page = grip.parentElement!.parentElement
+          while (page && !page.getBoundingClientRect().width) page = page.parentElement
+          return [LIST_LEAST, (page?.getBoundingClientRect().width ?? 0) * LIST_MOST]
+        },
+        home: () => 400,
+        onMove: keep
+      })}
       data-home={width === 400 || undefined}
-      className="group/grip absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize"
-      onDoubleClick={() => keep(400)}
-      onPointerDown={(event) => {
-        event.preventDefault()
-        const section = event.currentTarget.parentElement
-        // The page it stands in: the first box around it with a width of its own. A wrapper drawn with none
-        // (display: contents) measured 0, so the most the list could take was 0 and every drag pinned it to its least.
-        let page = section?.parentElement ?? null
-        while (page && !page.getBoundingClientRect().width) page = page.parentElement
-        if (!section || !page) return
-        const left = section.getBoundingClientRect().left
-        const most = page.getBoundingClientRect().width * LIST_MOST
-        // The usual width is a detent: drawn in from a few pixels either side, with a tick on arriving.
-        const tick = slotTicker()
-        tick.start(Math.round(section.getBoundingClientRect().width) === 400 ? 'home' : null)
-        const move = (at: PointerEvent): void => {
-          const next = detent(Math.max(LIST_LEAST, Math.min(most, at.clientX - left)), 400, 10)
-          if (next === 400) tick('home')
-          else tick.start(null)
-          keep(next)
-        }
-        const up = (): void => {
-          window.removeEventListener('pointermove', move)
-          window.removeEventListener('pointerup', up)
-          window.removeEventListener('pointercancel', up)
-          delete document.documentElement.dataset.resizing
-        }
-        document.documentElement.dataset.resizing = ''
-        window.addEventListener('pointermove', move)
-        window.addEventListener('pointerup', up)
-        window.addEventListener('pointercancel', up)
-      }}
+      className="group/grip absolute inset-y-0 -right-1.5 z-20 w-3 cursor-col-resize outline-none"
     >
-      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-[background-color,scale] duration-150 ease-(--mf-ease) group-hover/grip:bg-ring/60 group-active/grip:bg-ring group-data-home/grip:group-active/grip:scale-x-[3] motion-reduce:transition-none" />
+      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-[background-color,scale] duration-150 ease-(--mf-ease) group-hover/grip:bg-ring/60 group-focus-visible/grip:bg-ring group-active/grip:bg-ring group-data-home/grip:group-active/grip:scale-x-[3] motion-reduce:transition-none" />
     </div>
   )
   return [`${width}px`, grip]

@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRight } from "lucide-react"
 import { Tree, treeOf, type TreeNode } from "@/components/haligtree/branches"
 import { Highlight, useChosen, useFluidHover, Weighted } from "@/components/haligtree/glide"
+import { edgeProps } from "@/lib/edge"
 import { spring } from "@/lib/motion"
 import { BackToTop } from "@/components/haligtree/ui"
 import { glideIntoView } from "@/lib/glide-into-view"
@@ -21,7 +22,8 @@ export const NARROW = 152
  *  where 152 left "D. Octavi…" and "Tiberius Nero…" (squeezed or dragged, the contents never goes narrower). */
 export const OUTLINE_ROOM = 240
 const WIDE = 360
-export const railWidth = (): number => Math.min(WIDE, Math.max(NARROW, Number(localStorage.getItem("pdf-rail-width")) || 200))
+const USUAL = 200
+export const railWidth = (): number => Math.min(WIDE, Math.max(NARROW, Number(localStorage.getItem("pdf-rail-width")) || USUAL))
 
 /**
  * Beside the pages, never over them: the left rail of Preview, Zotero and
@@ -35,21 +37,6 @@ export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: R
   const width = Math.max(least, narrow ? NARROW : own)
   const [list, setList] = useState<HTMLDivElement | null>(null)
   useEffect(() => (list ? handOn(list) : undefined), [list])
-  const drag = (event: React.PointerEvent<HTMLDivElement>): void => {
-    event.preventDefault()
-    onDrag?.()
-    const from = event.clientX - width
-    const handle = event.currentTarget
-    handle.setPointerCapture(event.pointerId)
-    let now = width
-    const move = (moved: PointerEvent): void => setWidth((now = Math.min(WIDE, Math.max(least, moved.clientX - from))))
-    const up = (): void => {
-      handle.removeEventListener("pointermove", move)
-      localStorage.setItem("pdf-rail-width", String(Math.round(now)))
-    }
-    handle.addEventListener("pointermove", move)
-    handle.addEventListener("pointerup", up, { once: true })
-  }
   return (
     <aside className="pdf-rail" data-narrow={narrow ? "" : undefined} style={{ width }} aria-label="Sidebar">
       {/* One list alone needs no tab: a lone full-width "Pages" tab only said what the list already shows. */}
@@ -65,7 +52,14 @@ export function PdfRail({ tab, tabs, onTab, narrow, onDrag, children }: { tab: R
         {children}
       </div>
       <BackToTop target={list} />
-      <div className="pdf-rail-edge" role="separator" aria-orientation="vertical" aria-label="Sidebar width" onPointerDown={drag} />
+      <div className="pdf-rail-edge" {...edgeProps({
+        label: "Sidebar width",
+        now: () => width,
+        range: () => [least, WIDE],
+        home: () => Math.max(least, USUAL),
+        onMove: (next) => (onDrag?.(), setWidth(next)),
+        onKeep: (next) => localStorage.setItem("pdf-rail-width", String(Math.round(next)))
+      })} />
     </aside>
   )
 }
