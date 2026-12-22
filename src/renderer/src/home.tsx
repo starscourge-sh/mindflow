@@ -2525,7 +2525,7 @@ export function Home(): React.JSX.Element {
    * A tab's one menu: what closes it, where it can move, and for a note what
    * every note's menu has. A place like Calendar has nothing to pin or link.
    */
-  const tidyLine: RowItem = hasAi && split.panes.some((pane) => pane.tabs.length > 1) && { label: 'Tidy tabs', hint: 'Long names made short, those that belong together side by side, old ones closed', run: () => void tidyTabs() }
+  const tidyLine: RowItem = hasAi && split.panes.some((pane) => pane.tabs.length > 1) && { label: 'Tidy tabs', hint: 'Shortens long names, puts like by like, closes old ones', run: () => void tidyTabs() }
   const tabMenu = (key: string, tabKey: string): RowItem[] => {
     const now = splitRef.current
     const pane = now.panes.find((one) => one.key === key)
