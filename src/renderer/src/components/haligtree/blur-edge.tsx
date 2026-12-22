@@ -166,7 +166,12 @@ export function clearOfFoot(el: Element | null, at: boolean, /** Room left round
   // Measured only when it is told where it stands: one going away is let go unread (a read here, as a note closed, made
   // the window lay itself out in the middle of the next one opening: 19 Dec trace, 103 ms).
   const r = at ? el.getBoundingClientRect() : null
-  if (r && r.width && r.height) map.set(el, { left: r.left - room, top: r.top - room, right: r.right + room, bottom: r.bottom + room })
+  if (r && r.width && r.height) {
+    // Where it comes to rest, not where its rise in has it now: read on the way, the ↓'s place was cut 4px too low, and
+    // a slice of the words under it stood sharp in the soft foot until it had come (Gems, 22 Dec frames).
+    const { e, f } = new DOMMatrixReadOnly(getComputedStyle(el).transform)
+    map.set(el, { left: r.left - e - room, top: r.top - f - room, right: r.right - e + room, bottom: r.bottom - f + room })
+  }
   else if (at) map.delete(el)
   else if (!map.delete(el)) return
   cutHole(card)

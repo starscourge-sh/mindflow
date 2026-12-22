@@ -505,6 +505,11 @@
   flex-wrap: wrap;
 }
 
+/* Its name and its line are one line of words: in a narrow pane the line is shorter, never on a row of its own (22 Dec). */
+.pdf-why > [role="toolbar"] {
+  flex-wrap: nowrap;
+}
+
 .pdf-keep-bar button {
   cursor: pointer;
 }
@@ -2021,6 +2026,7 @@
 /* The question or the reason written straight on the bar, on a ruled line in the serif, as on a card: never a grey box. */
 .pdf-why-field {
   width: 17rem;
+  min-width: 0;
   margin-inline: 0.25rem;
   padding: 0.25rem 0.125rem;
   border: 0;

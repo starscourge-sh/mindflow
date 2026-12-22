@@ -1846,7 +1846,20 @@ try {
     for (let turn = 0; turn < 30 && (await footOf()).top; turn++) { await h.mouse.wheel(0, -1200); await h.waitForTimeout(150) }
     await h.waitForTimeout(700)
     const up = await holes()
+    // Home's own ↓ rises in: its place is cut where it comes to rest from the first, never where its rise has it, which
+    // left a slice of the words under it sharp until it had come (Gems, 22 Dec).
+    await h.evaluate(() => {
+      const card = [...document.querySelectorAll('[data-pane-card]')].find((one) => one.checkVisibility()), foot = card.querySelector(':scope > [data-pane-foot]')
+      window.__cuts = []
+      new MutationObserver(() => {
+        const down = card.querySelector('[data-more-below="true"]'), px = (name) => foot.style.getPropertyValue(name).split(' ').map(parseFloat)
+        const [, y] = px('--mf-hole-at'), [, tall] = px('--mf-hole-size')
+        if (down && tall) window.__cuts.push(Math.round(foot.getBoundingClientRect().top + y + tall - down.getBoundingClientRect().bottom))
+      }).observe(foot, { attributes: true, attributeFilter: ['style'] })
+    })
     await c.go('today'); await h.waitForTimeout(1400)
+    const cuts = await h.evaluate(() => window.__cuts)
+    check('a ↓ that rises in has its place cut where it comes to rest, from the first', cuts.length > 0 && cuts.every((one) => Math.abs(one) <= 1), JSON.stringify(cuts))
     const after = await holes()
     check('the pane\'s foot leaves out each floating button and nothing between them, nor where one stood before it went',
       beside.cut.length >= 1 && beside.stray.length === 0 && up.stray.length === 0 && after.stray.length === 0, JSON.stringify({ beside, up, after }))
