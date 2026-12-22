@@ -4,6 +4,9 @@ import { tagHue } from '@/extensions/tokens'
 /** A tag's colour as CSS for its icon and words: the one it was given, or the one its name picks (tagHue). */
 export const tagTint = (tag: string, color?: string | null): string => `var(--tt-color-text-${tagHue(tag, color)})`
 
+/** The wash and words of a chip in one of the nine colours: a tag's, and a note's Kind beside its tags. */
+export const chipLook = (hue: string): React.CSSProperties => ({ background: `var(--mf-chip-bg-${hue})`, color: `var(--mf-chip-ink-${hue})` })
+
 /**
  * A tag as a chip, the one way a tag is drawn as a thing of its own (a task's
  * tags, a note's): its colour's wash behind its colour's words. `children`
@@ -13,7 +16,7 @@ export function TagChip({ tag, color, className = '', children }: { tag: string;
   const hue = tagHue(tag, color)
   return (
     <span data-tag-chip={tag} className={`flex items-center gap-0.5 rounded-full py-0.5 pr-1 pl-2 ${className}`}
-      style={{ background: `var(--mf-chip-bg-${hue})`, color: `var(--mf-chip-ink-${hue})`, '--mf-tag-dot': `var(--tt-color-text-${hue})` } as React.CSSProperties}>
+      style={{ ...chipLook(hue), '--mf-tag-dot': `var(--tt-color-text-${hue})` } as React.CSSProperties}>
       #{tag}
       {children}
     </span>

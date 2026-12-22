@@ -10,10 +10,12 @@ import { useEffect } from "react"
  * now, and a window listener would take those keys out from under whichever
  * one has them - Ctrl-K in the editor's block menu would open this instead.
  *
+ * `null` listens for nothing: whoever draws it opens it.
+ *
  * Except when the open menu is this one. Pass `isOpen` and the chord closes it
  * again, which is what a second press of the key that opened something means.
  */
-export function useShortcut(key: string, setOpen: (open: boolean) => void, isOpen = false): void {
+export function useShortcut(key: string | null, setOpen: (open: boolean) => void, isOpen = false): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key.toLowerCase() !== key || !event.ctrlKey) return

@@ -780,9 +780,6 @@ try {
     }
     await openMore()
     const top = await lines(OPEN)
-    // “Kind” says what the note is now, right beside its arrow at the line's end (it stood in the middle, 22 Dec).
-    const kindEnds = await h.evaluate((q) => { const row = [...document.querySelectorAll(q)].at(-1).querySelector('[data-menu-line="Kind"]'); const at = (one) => one?.getBoundingClientRect(); const [word, arrow] = [at(row.querySelector('[data-menu-trail]')), at(row.querySelector('[data-icon="RightChevron"] svg'))]; return word && arrow ? Math.round(arrow.left - word.right) : null }, OPEN)
-    check('5. "…": “Kind” says the note’s kind right beside its arrow', kindEnds !== null && kindEnds >= 0 && kindEnds <= 16, `${kindEnds}px between them`)
     // The owner, 17 Dec: "One-row groups … and the Bin alone at the foot of every “⋯”" and ""Proofread" sits in both the
     // note's “⋯” and Writing tools": no group of one line, the Bin the last line of the last group in red, and Proofread
     // only inside “Writing tools”, never a line of the “…” itself.

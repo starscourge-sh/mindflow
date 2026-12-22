@@ -9,7 +9,7 @@
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/gestures.mjs
 // SURVEY=1 only says what each gesture does, for a build from before.
 import { readFileSync } from 'node:fs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pickKind, sandbox } from './sandbox-lib.mjs'
 import { carryWalk } from './drag-seen.mjs'
 import { paste } from './pasteboard.mjs'
 import { writeNote } from './write-note.mjs'
@@ -948,14 +948,14 @@ try {
     const more = await h.evaluate(() => ({
       groups: [...document.querySelectorAll('[role=menu] [data-menu-group]')].map((one) => one.dataset.menuGroup),
       lines: [...document.querySelectorAll('[role=menu] [data-menu-line]')].map((one) => one.dataset.menuLine),
-      kindNow: document.querySelector('[role=menu] [data-menu-line="Kind"] [data-kind-now]')?.textContent.trim() ?? '',
+      kindNow: [...document.querySelectorAll('[data-open] [data-kind-property]')].find((one) => one.checkVisibility())?.textContent.trim() ?? '',
       writingKey: document.querySelector('[role=menu] [data-menu-line="Move to Writing"] [data-slot$=shortcut]')?.textContent.trim() ?? ''
     }))
     await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
     const WHERE = ['Move to Writing', 'Move to folder in Writing…', 'Add to a question as a clue…']
-    check('Inbox: a word\'s page “…” has only “What it is” (Kind, naming Term) and “Where it goes” (Move to Writing, Move to folder in Writing…, Add to a question as a clue…), with no Remember, Favorites, lock, Open in, Export or “Make it”',
-      !!word && JSON.stringify(more.groups.filter((one) => /^(What it is|Where it goes|This note|Make it|Mark it|Study and questions|Open and look|Keep a copy)$/.test(one))) === JSON.stringify(['Where it goes']) && more.lines[0] === 'Kind' && more.kindNow === 'Term'
-        && WHERE.every((one) => more.lines.includes(one)) && more.lines.indexOf('Kind') < more.lines.indexOf('Move to Writing')
+    check('Inbox: a word\'s page says it is a Term, first of its properties, and its “…” has only “Where it goes” (Move to Writing, Move to folder in Writing…, Add to a question as a clue…), with no Remember, Favorites, lock, Open in, Export or “Make it”',
+      !!word && JSON.stringify(more.groups.filter((one) => /^(What it is|Where it goes|This note|Make it|Mark it|Study and questions|Open and look|Keep a copy)$/.test(one))) === JSON.stringify(['Where it goes']) && !more.lines.includes('Kind') && more.kindNow === 'Term'
+        && WHERE.every((one) => more.lines.includes(one))
         && !more.lines.some((one) => /^(Remember|Stop remembering|Add to Favorites|Lock this note|Export|Date it|Open in|Make it|A clue to a question|Keep as a permanent note|Make study cards)/.test(one)), JSON.stringify({ word: word?.label, ...more }))
     // P on the word's row in the list: refused, still in the Inbox, not remembered.
     await h.evaluate(() => document.activeElement?.blur?.())
@@ -996,12 +996,10 @@ try {
     const whole = (body) => body.includes('"heading"') && body.includes('"image"') && body.includes('example.org/tides')
     check('Inbox: a page caught in quick capture with a photo is one note holding its heading, picture and link', !!note && whole(kept), kept.slice(0, 200))
     await h.locator(`${I} [data-row][data-id="${note?.id}"]`).first().click({ position: { x: 140, y: 12 } }).catch(() => {}); await h.waitForTimeout(900)
-    await h.locator(`[data-open="${note?.id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {})
-    await h.locator('[role=menu] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
-    await h.locator('[role=menu] [data-menu-line="Question"]').first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(1200)
+    const chip = await pickKind(h, note?.id, 'A question'); await h.waitForTimeout(1200)
     const made = await h.evaluate((id) => window.api.captures.get(id), note?.id)
     // Questions are their own section, as Tasks are (the owner, 20 Dec): it leaves the Inbox for Questions, its words whole.
-    check('Inbox: “Kind” › “Question” takes it to Questions, its words whole', made?.kind === 'question' && made?.status === 'asked' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
+    check('Inbox: the open page\'s Kind chip, “Note”, made “A question”, takes it to Questions, its words whole', chip === 'Note' && made?.kind === 'question' && made?.status === 'asked' && whole(JSON.stringify(made?.body ?? null)), JSON.stringify({ kind: made?.kind, status: made?.status }))
     await h.locator('[role="status"]').getByRole('button', { name: /^Open/ }).first().click({ timeout: 4000 }).catch(() => {})
     await h.locator('[data-question-head]').first().waitFor({ timeout: 8000 }).catch(() => {})
     await h.waitForFunction((id) => [...document.querySelectorAll(`[data-open="${id}"] .ProseMirror img`)].some((one) => one.complete && one.naturalWidth > 0), note?.id, { timeout: 8000 }).catch(() => {})
@@ -1116,6 +1114,8 @@ try {
         grey: box?.querySelectorAll('[data-menu-hint]').length ?? -1,
         hinted: [...(box?.querySelectorAll('[data-menu-hint]') ?? [])].map((one) => name(one.closest('[role^=menuitem]'))),
         kindNow: box?.querySelector('[data-kind-now]')?.textContent.trim() ?? '',
+        // “Kind” says what the note is now right beside its arrow at the line's end (it stood in the middle, 22 Dec).
+        kindGap: (() => { const line = box?.querySelector('[data-menu-line="Kind"]'); const word = line?.querySelector('[data-menu-trail]')?.getBoundingClientRect(); const arrow = line?.querySelector('[data-icon="RightChevron"] svg')?.getBoundingClientRect(); return word && arrow ? Math.round(arrow.left - word.right) : null })(),
         fits: !!r && r.top >= 0 && r.bottom <= window.innerHeight + 1 && box.scrollHeight <= box.clientHeight + 1 && !!hit && rows[0].contains(hit),
         size: r ? `${Math.round(r.height)} of ${window.innerHeight}px` : 'no menu'
       }
@@ -1135,8 +1135,8 @@ try {
     check('Inbox: a plain note\'s right-click holds exactly “What it is” (Kind, naming Note) and “Where it goes” (Move to Writing, Move to folder in Writing…, Add to a question as a clue…), the Bin last, and none of a kept note\'s lines',
       !!plainOne && JSON.stringify(inbox.rows.filter((one) => !BOOK.test(one))) === JSON.stringify(exact) && inbox.rows.filter((one) => BOOK.test(one)).length <= 1 && JSON.stringify(inbox.groups) === JSON.stringify(['Where it goes']) && inbox.rows[0] === 'Kind' && inbox.kindNow === 'Note' && !inbox.rows.some((one) => REMOVED.test(one)),
       JSON.stringify({ note: plainOne?.label?.slice(0, 40), ...inbox }))
-    check('Inbox: each “Where it goes” line has its hint under its name, Kind and the Bin none, and the menu stands in the window with its first line on show, never opened scrolled',
-      JSON.stringify(inbox.hinted) === JSON.stringify(WHERE) && inbox.fits, `${inbox.size}; ${inbox.rows.length} lines; hinted ${JSON.stringify(inbox.hinted)}`)
+    check('Inbox: each “Where it goes” line has its hint under its name, Kind and the Bin none, “Kind” says Note right beside its arrow, and the menu stands in the window with its first line on show, never opened scrolled',
+      JSON.stringify(inbox.hinted) === JSON.stringify(WHERE) && inbox.fits && inbox.kindGap !== null && inbox.kindGap >= 0 && inbox.kindGap <= 16, `${inbox.size}; kind ${inbox.kindGap}px from its arrow; ${inbox.rows.length} lines; hinted ${JSON.stringify(inbox.hinted)}`)
     // The same note in Writing's list: a kept note, so the lock and Favorites are there.
     await main('articles')
     const kept = h.locator(`${page('articles')} [data-row][data-id]`).first()
@@ -1157,7 +1157,7 @@ try {
         && writing.rows.some((one) => /^(Remember|Stop remembering)$/.test(one)) && writing.rows.some((one) => /^(Add to|Remove from) Favorites$/.test(one))
         && !writing.rows.some((one) => RARE.test(one)) && !writing.rows.some((one) => /^(Make it a task|A task|A gem of each|Keep in folder|Keep as a permanent note)/.test(one)),
       JSON.stringify({ groups: writing.groups, rows: writing.rows }))
-    // The same note's own page “…” has every line: its kind, the lock, private and Archive among them.
+    // The same note's own page “…” has every line but its kind, which stands on the page: the lock, private and Archive.
     {
       const keptId = await kept.getAttribute('data-id')
       await kept.click({ position: { x: 140, y: 10 } }).catch(() => {}); await h.waitForTimeout(900)
@@ -1165,8 +1165,8 @@ try {
       await h.waitForSelector('[role=menu] [role=menuitem]', { timeout: 5000 }).catch(() => {}); await h.waitForTimeout(400)
       const more = await h.evaluate(() => [...document.querySelectorAll('[role=menu] [data-menu-line]')].map((one) => one.dataset.menuLine))
       await h.keyboard.press('Escape'); await h.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 }).catch(() => {})
-      check('…and the same note\'s page “…” has “Kind”, “Lock this note”, “Make it private” and “Archive”, and no “Hide until…” or “Take out of”',
-        ['Kind', 'Make it private', 'Archive'].every((one) => more.includes(one)) && more.some((one) => /^(Lock|Unlock) this note$/.test(one)) && !more.some((one) => /^(Hide until|Take out of)/.test(one)), JSON.stringify(more))
+      check('…and the same note\'s page “…” has “Lock this note”, “Make it private” and “Archive”, its Kind on the page and not here, and no “Hide until…” or “Take out of”',
+        ['Make it private', 'Archive'].every((one) => more.includes(one)) && !more.includes('Kind') && (await h.locator(`[data-open="${keptId}"] [data-kind-property]`).filter({ visible: true }).count()) === 1 && more.some((one) => /^(Lock|Unlock) this note$/.test(one)) && !more.some((one) => /^(Hide until|Take out of)/.test(one)), JSON.stringify(more))
       await main('articles')
     }
     // The owner, 19 Dec, of an Inbox menu whose “Make it” began with “Open ↵”: "why would 'open' be under make it? ... the

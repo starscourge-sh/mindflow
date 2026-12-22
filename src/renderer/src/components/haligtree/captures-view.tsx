@@ -16,7 +16,7 @@ import { motion } from 'motion/react'
 
 import { HaligtreeEditor } from '../haligtree'
 import { PlainField } from './presets'
-import { ASKS, CAPTURE_TYPES, CaptureKindPicker, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { ASKS, CAPTURE_TYPES, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
@@ -78,7 +78,7 @@ import TrashIcon from '@/components/ui/trash-icon'
 import { Aliases, KindFields, LocalGraph, NoteHeader, PlaceChip, TopicName, WritingSpent } from './note-extras'
 import { ListSearch, NoteRail, PaneButtons, matches } from './note-list'
 import { bringBackLine } from '@/lib/archive'
-import { archive, changeKind, notes, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, notes, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { TAGS_KEY, tagsKept } from '../../../../main/property-tags'
 import { askBook } from '@/lib/books'
 import { useCaptureFolderOf, useFolders } from '@/lib/folders'
@@ -1365,9 +1365,6 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
         ))}
       </Island>
 
-      <Island compact title="Kind">
-        <CaptureKindPicker flat value={capture.kind as CaptureType} onChange={(kind) => void changeKind('captures', capture.id, capture.kind, kind)} />
-      </Island>
       <KindFields table="captures" id={capture.id} kind={capture.kind} onOpen={onOpen} />
       <Aliases table="captures" id={capture.id} />
 

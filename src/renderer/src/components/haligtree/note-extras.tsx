@@ -3,7 +3,7 @@ import { CameBy } from './came-by'
 import { dateIt } from './dated-this-day'
 import { Gutters, MarginRule, PAGE_LOOK_LABELS, PageLooksMark, pageLookLines, setNoteWidth, useNoteLocked, usePageLooks } from './page-looks'
 import { ChangedLine } from './changed-line'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useReading } from '@/lib/reads-in'
 import { useCloseBeside, useShowLine } from '@/lib/show-in-list'
 import { layerOpen } from '@/lib/menu-keys'
@@ -15,7 +15,7 @@ import ClockIcon from '@/components/ui/clock-icon'
 import PenIcon from '@/components/ui/pen-icon'
 import UnlinkIcon from '@/components/ui/unlink-icon'
 
-import { CAPTURE_TYPES, KIND_LIST, useKindKeyBehindDetails } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, KIND_LIST } from '../capture-kinds/capture-kind-picker'
 import { SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { Search } from '../search'
 import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
@@ -732,8 +732,6 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
   const detailsOut = useDetailsShown()
   const inPane = usePane()
   const pane = usePaneWidth()
-  // A capture's or gem's kind is picked in its details: ⌃L with them put away brings them out, the list open.
-  useKindKeyBehindDetails(details && !detailsOut && (versions.table === 'captures' || versions.table === 'nuggets'), useCallback(() => showDetails(true, inPane), [inPane]))
   const settings = useLive(haligtree.settings, null)
   const width = widthOf(settings)
   // One line of the menu: its name, at the top alone; one step in, with what it means under it.
@@ -885,8 +883,8 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
               <DropdownMenuContent align="end" className="w-64">
                 {grouped([
                 island(ends.some((one) => one.label === 'Open it again') ? 'Where it went' : 'Deal with it', true, ends.map((one) => entry(one))),
-                // In the Inbox: what it is, then where it goes, the Bin last; nothing meant for kept notes.
-                island(NOTE_ISLANDS.what, true, inbox ? ownLines.filter((one) => one.label === 'Kind').map((one) => entry(one)) : []),
+                // In the Inbox only where it goes, the Bin last; nothing meant for kept notes. What it is stands on the page
+                // itself, first of its properties (property-strip.tsx), so its row's menu has Kind and this one does not.
                 island(NOTE_ISLANDS.note, true, inbox ? [] : [
                   ...ownLines.map((one) => entry(one, true)),
                   // Only on a kept note: Favorites and the lock are never offered in the Inbox or on a note put away.

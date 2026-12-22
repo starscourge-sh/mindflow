@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
 import { checks } from './harness.mjs'
 import { paste } from './pasteboard.mjs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pickKind, sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const { check, done } = checks()
@@ -107,18 +107,15 @@ try {
   const undone = await sentNow()
   check('Undo there puts the note back in the Inbox and leaves the task', JSON.stringify(undone.map((one) => one.status)) === '["open"]' && (await openNamed('test 3')) === 1, JSON.stringify(undone))
 
-  // 2. The main window's own way, on that note: its “⋯” › “Kind” › “Task” (Task is a kind, the owner's menus, 19 Dec),
+  // 2. The main window's own way, on that note: its Kind, first of its properties, made “A task” (the owner, 22 Dec),
   // the same words, one sound.
   const id = undone[0]?.id
   await send('capture', id)
   await h.waitForTimeout(1200)
-  await h.locator(`[data-open="${id}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
-  await h.locator('[role=menu] [data-menu-line="Kind"]').first().hover({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(500)
-  // The sounds counted from the choice itself: the menu's own opening sound is the menu's, not the task's.
-  await clear(h)
-  await h.locator('[role=menu] [data-menu-line="Task"]').last().click({ timeout: 4000 }).catch(() => {})
+  // The sounds counted from the choice itself: the list's own opening sound is the list's, not the task's.
+  await pickKind(h, id, 'A task', () => clear(h))
   const main = { said: await shown(JOINED), box: [], home: (await page.waitForTimeout(600), await cues(h)) }
-  console.log(`(the main window's “Kind” › “Task”: ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
+  console.log(`(the main window's Kind, “A task”: ${main.said ? `“${JOINED}”` : 'other words'}, sounds ${main.home.join(', ') || 'none'})`)
   check('the main window’s own way says the same words', main.said)
   check('with one sound of its own', one(main, 'nope'), JSON.stringify(main.home))
   await h.keyboard.press('Escape')

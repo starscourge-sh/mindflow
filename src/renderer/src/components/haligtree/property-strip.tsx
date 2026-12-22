@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useReading } from '@/lib/reads-in'
-import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
+import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, Shapes, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { chime, step } from '@/lib/sound'
-import { notes, refuseIfLocked, type NoteTable } from '@/lib/notes'
+import { changeKind, notes, refuseIfLocked, type NoteTable } from '@/lib/notes'
 import { haligtree, splitTags, useLive } from '@/lib/haligtree'
 import { headword } from '@/lib/headword'
 import type { Answer } from '../../../../main/define'
@@ -26,9 +26,12 @@ import { AskKey, Grows, Island, PANEL_FIELD, PanelRow, POP_ISLANDS, Tip, openTag
 import { cn } from '@/lib/cn'
 import { hoverNote } from './note-preview'
 import { FLOAT } from '@/lib/float'
+import { glideWay } from '@/lib/motion'
 import { useSuperTags } from './note-extras'
 import { useNoteLocked } from './page-looks'
-import { tagTint } from './tag-icon'
+import { chipLook, tagTint } from './tag-icon'
+import { tagHue } from '@/extensions/tokens'
+import { CaptureKindPicker, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { AddTag } from './tag-picker'
 import { quoted } from '../../../../main/clip'
 import { num } from '../../../../main/dates'
@@ -292,15 +295,37 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     }
   }, [panel])
 
-  // ⌥⌘P adds one, in the page the keys are in (or the only one open): never to a locked note.
+  // Its Kind, first of its properties (the owner, 22 Dec: "since the kind is techincally a property in the note, why not
+  // show it as such?"). A question stays one: it is held in Questions, never made something else here.
+  const kinded = table === 'captures' && !!kind && kind !== 'question'
+  const [kindOpen, setKindOpen] = useState<{ from: HTMLElement | null } | null>(null)
+
+  // ⌥⌘P adds one and ⌃L picks its kind, in the page the keys are in (or the only one open): never on a locked note.
+  /** A block you can see, in that page: the one under the title steps aside while the details hold it. */
+  const answers = (): boolean => {
+    if (locked || !strip.current || strip.current.offsetParent === null) return false
+    const here = strip.current.closest('.note-pane, [data-note-page], main')
+    const strips = [...document.querySelectorAll<HTMLElement>('[data-property-strip]')].filter((one) => one.offsetParent !== null)
+    return strips.length < 2 || !!(here && document.activeElement && here.contains(document.activeElement))
+  }
+  useEffect(() => {
+    if (!kinded) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key.toLowerCase() !== 'l' || !event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return
+      // A menu open keeps its keys, but for this one's own: ⌃L again closes it.
+      if (!kindOpen && (document.querySelector('[cmdk-root], [role=menu], [role=listbox], [role=dialog], .tiptap-suggestion-popup') || !answers())) return
+      event.preventDefault()
+      if (kindOpen) return setKindOpen(null)
+      setShut(false)
+      strip.current?.scrollIntoView({ block: 'nearest', behavior: glideWay() })
+      setKindOpen({ from: document.activeElement as HTMLElement | null })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [kinded, locked, kindOpen])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.altKey || event.code !== 'KeyP' || locked) return
-      // Only a block you can see: the one under the title steps aside while the details hold it.
-      if (!strip.current || strip.current.offsetParent === null) return
-      const here = strip.current.closest('.note-pane, [data-note-page], main') ?? null
-      const strips = [...document.querySelectorAll<HTMLElement>('[data-property-strip]')].filter((one) => one.offsetParent !== null)
-      if (strips.length > 1 && !(here && document.activeElement && here.contains(document.activeElement))) return
+      if (!event.metaKey || !event.altKey || event.code !== 'KeyP' || !answers()) return
       event.preventDefault()
       // Before ⌘P's search hears it: caught on the way down.
       event.stopImmediatePropagation()
@@ -346,7 +371,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   const kept = tagsKept(values)
   // The Tags row is there whenever the note already has properties, or this is the details panel: it ends in "+", and a tag added there is kept on the note, not written into its words.
   const showTags = panel || tags.length > 0 || shown.length > 0 || taggingHere
-  const propCount = shown.length + (showTags ? 1 : 0)
+  const propCount = shown.length + (showTags ? 1 : 0) + (kinded ? 1 : 0)
   const takeOff = (tag: string): void => {
     const had = kept.includes(tag)
     const editor = editorOf(strip.current)
@@ -371,6 +396,10 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
       chime('undo')
     })
   }
+  const kindChip = kinded && (
+    <CaptureKindPicker value={kind as CaptureType} onChange={(to) => void changeKind('captures', id, kind, to)}
+      asked={{ open: !!kindOpen, from: kindOpen?.from ?? null, set: (on) => setKindOpen((was) => (on ? was ?? { from: null } : null)) }} />
+  )
   const empty = !panel && !shown.length && !tags.length && open !== '+' && !taggingHere
   const quiet = `inline-flex ${size.h} items-center rounded-md ${size.pad} text-muted-foreground transition-colors hover:bg-accent hover:text-foreground`
   const addButton = (
@@ -426,7 +455,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
     <div data-property-strip data-in-panel={panel ? '' : undefined} data-properties-open={shut ? undefined : ''} ref={strip} inert={locked || undefined} data-locked={locked || undefined}
       className={panel ? 'mb-2 flex flex-col border-b border-border/60 pb-2 text-control' : '@container/props flex flex-col pt-1 pb-5 text-meta'} onMouseDown={(event) => event.stopPropagation()}>
       {/* Locked, the two buttons go unseen but keep their row on the note's page: the words jumped up 36px as it went. */}
-      {empty ? (locked && panel ? null : <div className={`flex flex-wrap items-center gap-1 ${locked ? 'invisible' : ''}`}>{addButton}{addTagButton}</div>) : (
+      {empty ? (locked && panel ? null : <div className={`flex flex-wrap items-center gap-1 ${locked ? 'invisible' : ''}`}>{kindChip && <span className={`flex ${size.h} items-center ${size.pad}`}>{kindChip}</span>}{addButton}{addTagButton}</div>) : (
         <>
           {panel ? (
             // As the details' other groups head themselves: a chevron, the name, folded by a click.
@@ -447,6 +476,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
           )}
           {!shut && (
             <div className={panel ? 'mt-1 grid grid-cols-[fit-content(8rem)_minmax(0,1fr)] gap-x-1 gap-y-px' : 'flex flex-col'}>
+              {kindChip && <div className={row} data-property-row="kind">{nameCell(Shapes, 'kind')}<span className={`flex ${size.minH} items-center`}>{kindChip}</span></div>}
               {showTags && (
                 <div className={row} data-property="tags">
                   {nameCell(Tags, 'tags')}
@@ -673,7 +703,7 @@ function TagChips({ tags, className, onTake, children }: { tags: string[]; class
   return (
     <div ref={box} className={className} style={held}>
       {shown.map((tag) => (
-        <span key={tag} data-tag-chip={tag} className="inline-flex h-6 items-center gap-1 rounded-full bg-foreground/[0.06] pr-0.5 pl-2.5" style={{ color: tagTint(tag), '--mf-tag-dot': tagTint(tag) } as React.CSSProperties}>
+        <span key={tag} data-tag-chip={tag} className="inline-flex h-6 items-center gap-1 rounded-full pr-0.5 pl-2.5" style={{ ...chipLook(tagHue(tag)), '--mf-tag-dot': tagTint(tag) } as React.CSSProperties}>
           {/* The tag is a way to its page, as everywhere (⌥-click beside); the × only takes it off. */}
           <button type="button" data-tag-open={tag} {...hoverNote('tag', tag)} onClick={(event) => openTag(tag, event.altKey)} className="mf-hit relative rounded-sm hover:underline">{tag}</button>
           <Tip label={`Take #${tag} off this note`}>

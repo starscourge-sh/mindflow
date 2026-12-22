@@ -55,15 +55,16 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-119 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 119 pass every code check; 0 are flagged in the last column.
+120 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 120 pass every code check; 0 are flagged in the last column.
 
-### Writing (20)
+### Writing (21)
 
 A note is more than a page of text.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Properties `properties` | Give a note a name and a value, like Author or Rating, and a tag can bring its own to every note it is on. | In any note, type Author:: Ursula Le Guin on a line of its own and press ↵. | ⌥⌘P |  | wired |
+| Kinds `kinds` | Every note is a Note, a Task, a Quote, a Term, a Link or a Question. Change it under the title and the note goes where that kind lives. | Open a note, press the word under its title that says “Note”, and pick “Someone’s words”. | ⌃L |  | wired |
 | Dates lit as you write `dates` | A date or a time in a note lights up as you type it, and resting on it says the day it means. | In any note, write “Essay due Friday 3pm” and rest the pointer on the date. |  |  | wired |
 | Offers from your own notes `offers` | Under a note, one quiet line offers what your other notes share with it: a link, a folder, a tag or a person. | Write a few lines that name another note’s title, then stop typing for a moment. |  |  | wired |
 | Writing help `writinghelp` | Hal AI on your Mac fixes the slips in the words you pick, and ↵ takes the fix while Esc keeps yours. | Pick a few sentences in a note and choose “Writing help” on the bar over them, or press ⌃⌘W. | ⌃⌘W | Apple Intelligence (Apple silicon, macOS 26) | wired |
@@ -111,7 +112,7 @@ Books and the questions you are holding open.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
-| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one with “Kind” › “Question”, and “Write from this question” starts a note with its clues beside it to quote from. | Open a question and add a clue. |  |  | wired |
+| Questions you are holding `questions` | Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one: press its kind, under the title, and pick “A question”. “Write from this question” starts a note with its clues beside it to quote from. | Open a question and add a clue. |  |  | wired |
 | Add a clue to a question `clue` | In quick capture, start with + and a question’s or a goal’s name, and what you write joins it. | In quick capture, type + and the start of a question’s name. | ⌘. |  | wired |
 | A reading queue `queue` | Line up what you mean to read, then read it one after another with “Up next” under the page. | Right-click a note, point at “Reading queue”, and choose “Add to queue” or “Read next”. | G B |  | wired |
 | Your books `books` | Every PDF and EPUB as a cover, with All, Want to Read, Finished and your own collections beside them. | Open Books and right-click a cover. | G ; |  | wired |

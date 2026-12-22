@@ -10,7 +10,7 @@
 //   QA_ARGS=--sandbox QA_DATA=<copy> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/folders.mjs
 import { loadavg } from 'os'
 import { mkdirSync } from 'fs'
-import { sandbox } from './sandbox-lib.mjs'
+import { pickKind, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 import { copiedText } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
@@ -1905,7 +1905,7 @@ try {
   // notes in writing and sometimes both coexistin in writing folders", then "fix all and consequeneces"). An everyday
   // user keeps a note from Writing's top and one from the Inbox in one folder: both are kept notes, and each takes every
   // exit from its own row's menu there: a gem (once), the Bin and back with ⌘Z, and “Move to…” › “Writing, at the top”
-  // leaves it there, never back in the Inbox; a task from its page's “…” (“Kind” › “Task”).
+  // leaves it there, never back in the Inbox; a task from the Kind chip on its page (“A task”).
   {
     await c.size(1180, 800); await wait(400)
     const notes = await h.evaluate(() => window.api.captures.list())
@@ -1983,11 +1983,9 @@ try {
         return { asks: leftOf(page?.querySelector('[data-no-source]')), words: leftOf([...(page?.querySelectorAll('.tiptap.ProseMirror > p') ?? [])].find((one) => one.textContent.trim())) }
       }, written)
       check('“No source yet” on a remembered note stands on its words\' left edge', edges.asks !== null && edges.words !== null && Math.abs(edges.asks - edges.words) <= 1, JSON.stringify(edges))
-      await h.locator(`[data-open="${written}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(400)
-      const kindLine = h.locator('[role="menu"] [data-menu-line="Kind"]').first()
-      const task = h.locator('[role="menu"] [role="menuitem"]').filter({ hasText: /^Task$/ }).last()
-      const missing = (await kindLine.count()) ? (await kindLine.hover(), await wait(500), (await task.count()) ? (await task.click(), await wait(900), null) : 'no Task under Kind') : 'no Kind in the page’s “…”'
-      check('“Kind” › “Task” on a kept note makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
+      const wasKind = await pickKind(h, written, 'A task'); await wait(900)
+      const missing = wasKind ? null : 'no Kind chip on its page'
+      check('A kept note\'s Kind chip, made “A task”, makes the task and leaves the note in its folder', !missing && /task/i.test(await said()) && !/Nothing to make|Only a capture still in the Inbox|None of those/.test(await said()) && (await status(written)) === 'filed' && (await whereIs(written)) === kind, missing ?? (await said()))
       await h.keyboard.press('Escape'); await wait(300)
       // Back to the folder's page, its rows to right-click, as a person goes back to it from the sidebar.
       await kindRow.scrollIntoViewIfNeeded(); await kindRow.click(); await wait(1200)

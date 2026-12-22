@@ -32,7 +32,7 @@ import { Board, useBoard } from './board-view'
 import { firstLineOf } from '@/extensions/tokens'
 import { OneAtATime } from './one-at-a-time'
 import { enqueue } from '@/lib/reading-queue'
-import { CAPTURE_TYPES, CaptureKindPicker, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { CAPTURE_TYPES, kindOf, asksFor, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { age, fieldOf, kindItem } from '../capture-list'
 import { headword, letterOf } from '@/lib/headword'
 import { exitMany, follow, forget, noteLinkText, recallOffered, rememberLine } from '@/lib/capture-links'
@@ -73,7 +73,7 @@ import { NoteSize } from '@/components/count/note-size'
 import { writerMenu } from './writer-tools'
 import { Proofread } from './proofread'
 import { ListSearch, NoteList, NoteRail, PaneButtons, matches, type Entry } from './note-list'
-import { archive, changeKind, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
+import { archive, notes, pinMany, lockMany, privateMany, refuseLocked, writesKey, publishSite, saveAttachments, stageOf, useOpenNote, useOwnOrder } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
 import { lockedIn } from '@/lib/page-look-keys'
 import { REMEMBER_HINT, actsOn, noteIslands, pickLines, type Copies, type Selecting } from '@/lib/one-or-many'
@@ -935,7 +935,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         ) : questionsOnly && !unloaded(all) && (!all.length || all.every((one) => one.archivedAt)) ? (
           // No questions yet, or all in the Archive after "Start fresh": the page as it will look, as every other list shows
           // itself, saying where yours went (the owner, 18 Dec, a plain "in the Archive" card: "regarding ghost examples").
-          <Example tryIt={`press “New question” above, or right-click a note and choose “Kind”, then “Question”. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
+          <Example tryIt={`press “New question” above, or open a note, press its kind under the title and pick “A question”. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
             <NoteList groups={[['', exampleQuestions().map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge mb-2" />
           </Example>
         ) : all.length && query.trim() ? (
@@ -1387,14 +1387,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
       {(!boardShown || propsOut) && <Props fold={!boardShown}>
         {/* The note's properties head its details, as Linear's issues have them. */}
         <PropertyStrip panel table="captures" id={item.id} kind={item.kind} fields={item.fields} text={item.title} created={item.createdAt} updated={item.updatedAt} sourced={!!(item.attribution?.trim() || item.medium?.trim())} cited={!!item.medium?.trim()} />
-        {gem && (
-          <>
-            <Island compact title="Kind">
-              <CaptureKindPicker flat value={item.kind as CaptureType} onChange={(kind) => void changeKind('captures', item.id, item.kind, kind)} />
-            </Island>
-            <KindFields table="captures" id={item.id} kind={item.kind} onOpen={onOpen} />
-          </>
-        )}
+        {gem && <KindFields table="captures" id={item.id} kind={item.kind} onOpen={onOpen} />}
         <Aliases table="captures" id={item.id} />
 
         {/* How it comes back, one choice: with a question it is tested in

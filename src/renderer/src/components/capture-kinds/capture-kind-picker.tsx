@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { chime, step } from "@/lib/sound"
-import { Layers, Sparkles, SquareKanban, type LucideIcon } from "lucide-react"
+import { ChevronDown, Layers, Sparkles, SquareKanban, type LucideIcon } from "lucide-react"
 import { useIsBoard } from "@/lib/boards"
 
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import { useShortcut } from "@/lib/use-shortcut"
 
 import type { BlockColor } from "@/extensions/block-color"
 import { Island, POP_ISLANDS, Tip } from '@/components/haligtree/ui'
+import { chipLook } from '@/components/haligtree/tag-icon'
 import { Bookmark, Check, FileText, Link, ListTodo, Orbit, Quote } from '@/components/ui/icons'
 
 /**
@@ -41,14 +42,14 @@ const tint = (color: BlockColor): string => `var(--tt-color-text-${color})`
  */
 export const CAPTURE_TYPES = [
   // The page sign Writing's pages wear: a plain note and a page are one thing to look at (signOf).
-  { id: "note", label: "Note", job: "Note", many: "Notes", icon: FileText, tint: tint("gray"), does: "Anything else" },
-  { id: "todo", label: "Task", job: "A task", many: "Tasks", icon: ListTodo, tint: tint("orange"), does: "Goes to your tasks" },
-  { id: "quote", label: "Quote", job: "Someone's words", many: "Quotes", icon: Quote, tint: tint("purple"), does: "Kept with who said it" },
-  { id: "word", label: "Term", job: "A word to look up", many: "Terms", icon: Bookmark, tint: tint("green"), does: "Its meaning kept with it" },
-  { id: "link", label: "Link", job: "A link", many: "Links", icon: Link, tint: tint("blue"), does: "Kept as a card" },
+  { id: "note", label: "Note", job: "Note", many: "Notes", icon: FileText, hue: "gray", tint: tint("gray"), does: "Anything else" },
+  { id: "todo", label: "Task", job: "A task", many: "Tasks", icon: ListTodo, hue: "orange", tint: tint("orange"), does: "Goes to your tasks" },
+  { id: "quote", label: "Quote", job: "Someone's words", many: "Quotes", icon: Quote, hue: "purple", tint: tint("purple"), does: "Kept with who said it" },
+  { id: "word", label: "Term", job: "A word to look up", many: "Terms", icon: Bookmark, hue: "green", tint: tint("green"), does: "Its meaning kept with it" },
+  { id: "link", label: "Link", job: "A link", many: "Links", icon: Link, hue: "blue", tint: tint("blue"), does: "Kept as a card" },
   // A note that asks (kept things, 19 Dec): its first line the question, its clues the notes it links to. A kind like
   // any other, so making a note a question only changes its kind.
-  { id: "question", label: "Question", job: "A question", many: "Questions", icon: Orbit, tint: tint("gray"), does: "Gathers clues, and comes back to you" },
+  { id: "question", label: "Question", job: "A question", many: "Questions", icon: Orbit, hue: "gray", tint: tint("gray"), does: "Gathers clues, and comes back to you" },
   // A date, then a question back to you: what a decision and an experiment both were.
 ] as const
 /** A kind by its id; an unknown one reads as a Note. */
@@ -111,17 +112,22 @@ export const KIND_LIST = '[&_[data-slot=command-input-wrapper]]:rounded-lg [&_[d
 /** Quick capture's one-line pill: its kind mark, where ⌃L's list hangs from while the footer's chip is out of sight. */
 const PILL_MARK = { current: { getBoundingClientRect: (): DOMRect => document.querySelector('[data-pill-kind]')?.getBoundingClientRect() ?? new DOMRect() } }
 
-export function CaptureKindPicker({ value, onChange, suggested = false, flat = false, pill = false }: {
+export function CaptureKindPicker({ value, onChange, suggested = false, asked, pill = false }: {
   value: CaptureType
   /** Shown as quick capture's one-line pill: the footer, and this chip in it, are out of sight. */
   pill?: boolean
   onChange: (kind: CaptureType) => void
-  /** A row of a panel's island: flat and filling the row, no box inside the box. */
-  flat?: boolean
+  /**
+   * A note's Kind among its Properties (property-strip.tsx): a chip in the kind's colour, as the tags under it are. The
+   * strip opens it, as ⌃L has to unfold the strip first; `from` is where the keys were when ⌃L was pressed.
+   */
+  asked?: { open: boolean; from: HTMLElement | null; set: (open: boolean) => void }
   /** Guessed from the wording, not chosen: a small sparkle after its name until you pick. */
   suggested?: boolean
 }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+  const [own, setOwn] = useState(false)
+  const open = asked?.open ?? own
+  const setOpen = asked?.set ?? setOwn
   // The row under the cursor, kept here so moving through the list can be heard.
   const [row, setRow] = useState('')
   // As tall as its rows, each whole, where the room allows; the fade at the
@@ -165,25 +171,29 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
 
   // ⌃L, for label; ⌃T is a tag in the editor. Opened by the key, it is simply there.
   const [keyed, setKeyed] = useState(false)
-  const byKey = useCallback((next: boolean) => void (setKeyed(true), setOpen(next)), [])
-  useShortcut('l', byKey, open)
-  // Asked for with ⌃L while the details it lives in were put away: open as they come out.
-  useEffect(() => void (flat && kindAsked && ((kindAsked = false), byKey(true))), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const byKey = useCallback((next: boolean) => void (setKeyed(true), setOwn(next)), [])
+  useShortcut(asked ? null : 'l', byKey, open)
   // Opened by click or ⌃L, the cursor starts on the type it is now.
   useEffect(() => void (open && setRow(current.job)), [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const Icon = current.icon
 
   return (
     <Popover open={open} onOpenChange={(next) => void (setKeyed(false), setOpen(next))}>
-      <Tip label={suggested ? `${current.does}. Suggested from what you typed: ⌃L or ⌘1-${CAPTURE_TYPES.length} to choose` : current.does}>
+      <Tip label={suggested ? `${current.does}. Suggested from what you typed: ⌃L or ⌘1-${CAPTURE_TYPES.length} to choose` : asked ? `${current.does}. ⌃L changes it` : current.does}>
       <PopoverTrigger asChild>
-        {/* One look whether you chose it or it was read from your words: a guess only adds a small sparkle after
-            its name (app-made, set apart), never a dashed border beside the solid ones. */}
-        <Button variant="outline" size="sm" data-kind-chip={flat ? undefined : ''} data-guessed={suggested || undefined} className={`gap-1.5 rounded-full cursor-pointer ${flat ? 'h-auto w-full justify-start gap-2 rounded-none border-0 bg-transparent px-2 py-1.5 font-normal shadow-none hover:bg-accent dark:bg-transparent dark:hover:bg-accent' : ''}`}>
+        {asked ? (
+          <button type="button" data-kind-property={current.id} aria-label={`Kind: ${current.label}`} style={chipLook(current.hue)}
+            className="mf-hit relative inline-flex h-6 cursor-pointer items-center gap-0.5 rounded-full pr-1.5 pl-2.5 outline-none transition-shadow hover:shadow-[inset_0_0_0_9rem_color-mix(in_oklab,currentColor_12%,transparent)] focus-visible:shadow-[inset_0_0_0_9rem_color-mix(in_oklab,currentColor_12%,transparent)] aria-expanded:shadow-[inset_0_0_0_9rem_color-mix(in_oklab,currentColor_12%,transparent)]">
+            {current.label}<ChevronDown aria-hidden className="size-3 opacity-70" />
+          </button>
+        ) : (
+        // One look whether you chose it or it was read from your words: a guess only adds a small sparkle after
+        // its name (app-made, set apart), never a dashed border beside the solid ones.
+        <Button variant="outline" size="sm" data-kind-chip="" data-guessed={suggested || undefined} className="gap-1.5 rounded-full cursor-pointer">
           <Icon className="size-4" style={{ color: current.tint }} />
           {current.label}
           {suggested && <Sparkles aria-label="guessed" data-kind-guessed className="-ml-0.5 size-3 text-muted-foreground" />}
-        </Button>
+        </Button>)}
         </PopoverTrigger>
       </Tip>
 
@@ -195,8 +205,9 @@ export function CaptureKindPicker({ value, onChange, suggested = false, flat = f
           heading in an island (KIND_LIST, shared with "Make it a…" in note-extras.tsx). */}
       {/* Closing, the focus goes back to the chip, unless the focus is already in another floating panel:
           taken back from it, that panel would see the focus leave and shut before it was seen. */}
-      <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-64 gap-0 p-2 ${POP_ISLANDS}`} style={keyed ? { animation: 'none' } : undefined} align="start"
-        onCloseAutoFocus={(event) => { if (document.activeElement?.closest('[data-radix-popper-content-wrapper]')) event.preventDefault() }}>
+      <PopoverContent data-keeps-size={pill ? undefined : ''} side="bottom" sideOffset={6} className={`w-64 gap-0 p-2 ${POP_ISLANDS}`} style={keyed || asked?.from ? { animation: 'none' } : undefined} align="start"
+        // Asked for by ⌃L in the middle of a line, the keys go back to that line.
+        onCloseAutoFocus={(event) => { if (asked?.from?.isConnected) return void (event.preventDefault(), asked.from.focus({ preventScroll: true })); if (document.activeElement?.closest('[data-radix-popper-content-wrapper]')) event.preventDefault() }}>
         <Command
           className={KIND_LIST}
           // Each type its own note as you move through them, as the themes
@@ -283,24 +294,3 @@ export const ASKS: Record<CaptureType, { who?: string; where?: string }> = {
 /** What the box asks, by kind and by the words: tagged #book, any kind asks who wrote it. */
 export const asksFor = (kind: CaptureType, text: string): (typeof ASKS)[CaptureType] =>
   /(?:^|\s)#book(?![\w-])/i.test(text) ? { ...ASKS[kind], who: 'Who wrote it', where: ASKS[kind]?.where ?? 'Where you heard of it' } : ASKS[kind] ?? {}
-
-/** ⌃L pressed on an open capture or gem whose details (where its kind picker lives) are put away. */
-let kindAsked = false
-/**
- * ⌃L on an open capture or gem with its details put away: they come out with the kind list open, as with them out.
- * Before, ⌃L did nothing there, though the shortcuts say it picks a kind on an open capture or gem.
- */
-export function useKindKeyBehindDetails(on: boolean, bringOut: () => void): void {
-  useEffect(() => {
-    if (!on) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key.toLowerCase() !== 'l' || !event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.defaultPrevented) return
-      if (document.querySelector('[cmdk-root], [role=menu], [role=listbox], [role=dialog], .tiptap-suggestion-popup')) return
-      event.preventDefault()
-      kindAsked = true
-      bringOut()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [on, bringOut])
-}

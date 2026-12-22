@@ -388,7 +388,7 @@ Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Thei
 4. "to the mockups add a plain report, i mean just the numbers and their line kind of report, no fancy ui at all, almost a spreadsheet". **Added** to claude.ai/artifact/8RZJaGKmi2uNdj7A7dcVnM.
 5. "bring them in" (the finished branch onto main). **Done** 22 Dec, 11:50 (b8a8097f9, 169 commits). The next part, the 14 bugs, waits for its checks.
 6. "the docs page without high fidenlity exmples similar to the 'how haligtree works page' or the settings, but even more realistic, right now feels like an endless wall of text". **working** (a helper, branch docs-page of the site).
-7. "not much of a difference here, still does not feel premium, or apple, still just feels like a flat mockup" (the timer). **Mock-ups with the owner**: glass, dial and flaps, claude.ai/artifact/9BTa4ux3d5L2UbeYRpVzvF. I recommend glass. Row 168 of found-22dec goes with it.
+7. "not much of a difference here, still does not feel premium, or apple, still just feels like a flat mockup" (the timer). The glass, dial and flaps were turned down (see 22 Dec, 12:28, point 2). Row 168 of found-22dec goes with it.
 8. "i was wrong here, i actually prefer the shapes of the old version" (the Map). **Done**: the old Map is back whole, drawing and layout.
 9. "if anything you find is an issue. just fix it, stop waisting time". Standing rule since.
 10. "once again another example of something allegedly in the app , but ive never seen before or even knew ws in. ... do you document this stuff in the docs page of the site?" (`rating:5`, `author:`). They were nowhere. Named in ⌘K, in powers.ts and FEATURES.md; the docs page is with point 6. **working**
@@ -396,6 +396,16 @@ Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Thei
 12. "once again , everything should be fixed" (the 14 bugs of the two audits). **All 14 fixed**, on worktree-agent-ac222b447063b3afa, being checked before main.
 13. "archive them" (PDF highlights on Start fresh). **Done** (ba98c10e6), with the 14 bugs.
 14. (11:46, picture 6516) "what are the unlines for?" (the blue dotted lines under words). They are “Mark mistakes as I write”; the lines never said so. **Done**: pointed at, a line says why; right-click has the fix (row 212 of found-22dec).
+
+## 22 Dec, 12:28 to 12:50: the owner's next words
+
+Pictures 6517 to 6522 in the same folder.
+
+1. "since the kind is techincally a property in the note, why not show it as such? as maybe a controlled select? and consistent with out tags ui". **Built** on worktree-agent-aebdd757c1eeb7077, to be checked (row 223 of found-22dec).
+2. "dog shit, and doesnt even look like it belongs in the app" (the timer mock-ups). **New mock-ups with the owner**, cut from the goal rings' own strip: a ring in it, a tab from the top edge, a piece you can carry. claude.ai/artifact/9BTa4ux3d5L2UbeYRpVzvF. My pick: the ring.
+3. "why do goals just appear here if i did not explicitly put them on desk top?". **Built** there too (row 222).
+4. "the problem with t he way you work is that once you get going i can never tell what you are on ... what if we create a standard where per session we have an arficat that always shows the current work list and the progress and whats currently happening ?", "as well as what branch things are in", "i want a single place with very minimal yet sleek and dia-like way of showing everythign , and progressively too, dont just dumpe information", "if you got some images too or screenshots , references ou can include them". **Done**: claude.ai/artifact/Ls3PXjqpY1cWy6vXC3HD9C, one entry for each session; the rule is in ~/.claude/CLAUDE.md and playbook/tools/progress/README.md.
+5. "what are the dots and underlines, and why are they suddenly appearing?". **Answered**: “Mark mistakes as I write”, on in their dev app for a long time (row 212).
 
 ## Audit, 14 Dec: the true state of every item not marked done below
 

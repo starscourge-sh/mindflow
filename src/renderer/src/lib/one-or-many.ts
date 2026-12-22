@@ -59,8 +59,9 @@ export const ISLANDS = { make: 'Make it', kind: 'Its kind', where: 'Where it goe
  * - `row`, a kept note's right-click and its card's “⋯” anywhere: only the everyday lines. Remembering it, Favorites and
  *   a copy of it; where it goes (“Move to…”); opening it elsewhere and the reading queue. With several picked, Archive
  *   too: tidying many at once is a real bulk job.
- * - `page`, the open note's own “⋯”: everything. Its kind, the lock and private with the rest of the note itself,
- *   Archive, study cards and clues, its web links and Export.
+ * - `page`, the open note's own “⋯”: everything but its kind, which stands on the page itself, first of its properties
+ *   (property-strip.tsx). The lock and private with the rest of the note itself, Archive, study cards and clues, its web
+ *   links and Export.
  * Nowhere for a kept note: hiding it until a day, or “Take out of” its folder ("why the heck does an obsidian user need
  * this...?"): “Move to…” offers Writing's top.
  */
@@ -97,7 +98,7 @@ type Rows<T> = (T | false | null | undefined)[]
  * passes it; the list's picking lines and the Bin are the caller's, last.
  */
 export function noteIslands<T>(stage: MenuStage, n: number, parts: {
-  /** “Kind ›”: the six kinds, the current one ticked. Inbox and page. */ kind?: T | false
+  /** “Kind ›”: the six kinds, the current one ticked. An Inbox row's only: an open note's is on its page. */ kind?: T | false
   /** “Shorten the name”: one whose name is long. Inbox and page. */ shorten?: T | false | null
   /** “Remember” or “Stop remembering” (P): kept notes only. */ remember?: T | false
   pin?: Toggle
@@ -132,7 +133,7 @@ export function noteIslands<T>(stage: MenuStage, n: number, parts: {
     ways
   ]
   return [
-    { island: note, rows: [parts.kind, parts.shorten, parts.remember, parts.pin && pinLine(n, parts.pin), parts.lock && lockLine(n, parts.lock), parts.private && privateLine(n, parts.private)] },
+    { island: note, rows: [parts.shorten, parts.remember, parts.pin && pinLine(n, parts.pin), parts.lock && lockLine(n, parts.lock), parts.private && privateLine(n, parts.private)] },
     { island: where, rows: [...moves, parts.archive && archiveLine(n, parts.archive)] },
     { island: study, rows: [...(parts.turn ?? []), parts.study, parts.clue && clueLine(n, parts.clue)] },
     ways,

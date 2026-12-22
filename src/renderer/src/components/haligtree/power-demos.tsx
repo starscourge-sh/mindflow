@@ -10,6 +10,8 @@ import { Flip } from './review-view'
 import { ProgressBar } from './progress-bar'
 import { Struck } from './marks'
 import { Tape } from './tape'
+import { chipLook } from './tag-icon'
+import { CAPTURE_TYPES, kindOf } from '../capture-kinds/capture-kind-picker'
 import { Kbd, Rolling as RollingText } from './ui'
 import dayjs from 'dayjs'
 import { LEARN_TAG } from '../../../../main/name'
@@ -740,6 +742,32 @@ const PropertiesDemo: Demo = ({ live }) => {
         </div>
         <div className={`mt-1.5 min-h-5 text-control text-foreground transition-opacity duration-300 ${at === 1 ? 'opacity-0' : 'opacity-100'}`}>{at === 0 ? text : PROP_LINE}{at === 0 && <Caret />}</div>
       </div>
+    </Col>
+  )
+}
+
+/** A note's kind under its title, pressed and changed: its chip in the kind's own colour, as the page has it. */
+const KindsDemo: Demo = ({ live }) => {
+  const at = useSteps([1300, 1700, 2600], live, 2)
+  const kind = kindOf(at === 2 ? 'quote' : 'note')
+  return (
+    <Col>
+      <div className="rounded-lg border bg-background px-3 py-2">
+        <div className="text-control font-medium text-foreground">Fear is the mind-killer</div>
+        <div className="mt-1.5 flex items-center gap-3 text-meta">
+          <span className="text-muted-foreground">kind</span>
+          <span className="rounded-full px-2 py-0.5 transition-colors duration-300" style={chipLook(kind.hue)}>{kind.label}</span>
+        </div>
+      </div>
+      <AnimatePresence>
+        {at === 1 && (
+          <motion.div key="list" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.fast} className="rounded-xl border bg-popover p-1 text-meta shadow-[0_6px_16px_-6px_color-mix(in_oklab,var(--mf-shadow-ink)_25%,transparent)]">
+            {CAPTURE_TYPES.slice(0, 3).map((one) => (
+              <div key={one.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-foreground ${one.id === 'quote' ? 'bg-accent' : ''}`}><one.icon className="size-3.5" style={{ color: one.tint }} />{one.job}</div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </Col>
   )
 }
@@ -2724,7 +2752,7 @@ export const DEMOS: Record<string, Demo> = {
   box: BoxDemo, timer: TimerDemo, letter: LetterDemo, clue: ClueDemo, tagtask: TagTaskDemo, remind: RemindDemo, comingback: ComingBackDemo, onetask: OneTaskDemo, merge: MergeDemo,
   board: BoardDemo, versions: VersionsDemo, find: FindDemo, aliases: AliasesDemo, calc: CalcDemo, fold: FoldDemo, bit: BitDemo, glossary: GlossaryDemo,
   review: ReviewDemo, cloze: ClozeDemo, context: ContextDemo, queue: QueueDemo, wrong: WrongDemo, suspend: SuspendDemo, questions: QuestionsDemo,
-  checkback: CheckBackDemo, properties: PropertiesDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
+  checkback: CheckBackDemo, properties: PropertiesDemo, kinds: KindsDemo, practiseit: PractiseItDemo, goals: GoalsDemo, matrix: MatrixDemo, routines: RoutinesDemo, focus: FocusDemo, later: LaterDemo,
   pages: PagesDemo, year: YearDemo, milestones: MilestonesDemo, book: BookDemo, wrapped: WrappedDemo, map: MapDemo,
   stickies: StickiesDemo, recordings: RecordingsDemo, window: WindowDemo, safe: SafeDemo, lock: LockDemo,
   vault: VaultDemo, files: FilesDemo, embeds: EmbedsDemo,

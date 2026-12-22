@@ -109,10 +109,10 @@ test('an everyday user right-clicks a Writing note: only the everyday lines; no 
   assert.deepEqual(named(noteIslands('row', 4, every)).map(([, rows]) => rows).flat(), ['Remember', 'Add 4 to Favorites', 'Duplicate 4 notes', 'Move 4 to…', 'Archive 4', 'Open in…', 'Reading queue'])
 })
 
-test('the same note’s page “…” has every line: its kind, the lock, private, Archive, study and clue, its web links and Export', () => {
+test('the same note’s page “…” has every line but its kind, which is on the page: the lock, private, Archive, study and clue, its web links and Export', () => {
   const page = noteIslands('page', 1, every)
   assert.deepEqual(named(page), [
-    ['This note', ['Kind', 'Remember', 'Add to Favorites', 'Lock this note', 'Make it private']],
+    ['This note', ['Remember', 'Add to Favorites', 'Lock this note', 'Make it private']],
     ['Where it goes', ['Move to…', 'Archive']],
     ['Study and questions', ['Make study cards from it', 'Add to a question as a clue…']],
     ['Open and look', ['Open in…', 'Reading queue']],

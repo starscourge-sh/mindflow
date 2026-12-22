@@ -8,7 +8,7 @@
 //
 //   npx electron-vite build --outDir out-x
 //   QA_DATA=$(mktemp -d) QA_ARGS=--sandbox QA_ENTRY=out-x/main/index.js HALIGTREE_QA_AWAY=1 SHOTS=<dir> node qa/properties.mjs
-import { sandbox } from './sandbox-lib.mjs'
+import { pickKind, sandbox } from './sandbox-lib.mjs'
 import { checks } from './harness.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -93,6 +93,33 @@ try {
   check('1. a strip sits under the note\'s title, in the page', !!placed?.afterTitle, JSON.stringify(placed))
   // Its Status shows empty (the point of a book); Author, Rating and the rest wait under "Add property" (qa/props-empty.mjs).
   check('1. #book brings its Status, shown empty; the rest wait until filled', /Status\s*Empty/.test(placed?.text ?? '') && !/Rating|Author/.test(placed?.text ?? ''), placed?.text)
+  // 1b. Its kind is the first of its properties, a chip in the kind's colour as the tags are, and the one place an open
+  // note says it (the owner, 22 Dec: "since the kind is techincally a property in the note, why not show it as such?").
+  const kindNow = () => h.evaluate(() => {
+    const chips = [...document.querySelectorAll('[data-open] [data-kind-property]')].filter((one) => one.checkVisibility())
+    const tag = [...document.querySelectorAll('[data-open] [data-tag-chip]')].find((one) => one.checkVisibility())
+    const rows = [...(chips[0]?.closest('[data-property-strip]')?.querySelectorAll('[data-property-row], [data-property]') ?? [])]
+    const look = (one) => one && getComputedStyle(one)
+    return { n: chips.length, says: chips[0]?.textContent.trim(), first: rows[0]?.contains(chips[0]) ?? null, washed: !!tag && look(tag).backgroundColor !== 'rgba(0, 0, 0, 0)', own: look(chips[0])?.backgroundColor, tall: [chips[0], tag].map((one) => Math.round(one?.getBoundingClientRect().height ?? 0)) }
+  })
+  const saved = () => h.evaluate((id) => window.api.captures.get(id).then((one) => one?.kind), made)
+  const asNote = await kindNow()
+  check('1b. its Kind is shown once, first of its properties, as tall and as coloured a chip as its tags', asNote.n === 1 && asNote.says === 'Note' && asNote.first === true && asNote.washed && asNote.tall[0] === asNote.tall[1], JSON.stringify(asNote))
+  await pickKind(h, made, 'Someone'); await h.waitForTimeout(900)
+  const asQuote = await kindNow()
+  check('1b. pressed and “Someone\'s words” picked: the note is a Quote, its chip another colour', (await saved()) === 'quote' && asQuote.says === 'Quote' && asQuote.own !== asNote.own, JSON.stringify({ saved: await saved(), asQuote }))
+  // A power user, in the middle of a line: ⌃L, 1, and on typing where they were.
+  await h.locator('[data-open] .tiptap.ProseMirror > p').filter({ visible: true }).last().click(); await h.keyboard.press('End')
+  await h.keyboard.press('Control+l'); await h.waitForTimeout(400)
+  const list = await h.locator('[cmdk-item]').filter({ visible: true }).count()
+  await h.keyboard.press('1'); await h.waitForTimeout(600)
+  const inLine = await h.evaluate(() => !!document.activeElement?.closest('[data-open] .tiptap'))
+  check('1b. ⌃L in the middle of a line opens the same list, 1 makes it a Note again, and the caret is back in the line', list === 6 && (await saved()) === 'note' && inLine, JSON.stringify({ list, saved: await saved(), inLine }))
+  await h.locator('[data-note-head] [aria-label="Details"]').filter({ visible: true }).first().click(); await h.waitForTimeout(900)
+  const beside = await kindNow()
+  check('1b. with the details out it is in them, and still said once', beside.n === 1 && beside.says === 'Note', JSON.stringify(beside))
+  await shot('1b-details')
+  await h.locator('[data-note-head] [aria-label="Details"]').filter({ visible: true }).first().click(); await h.waitForTimeout(700)
   await shot('1-strip')
 
   // 2. Name:: value on a line of its own becomes a property, and the line goes.

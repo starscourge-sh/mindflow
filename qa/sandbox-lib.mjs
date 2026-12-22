@@ -39,6 +39,20 @@ export async function newWritingNote(h, title, { delay = 8 } = {}) {
 }
 
 /**
+ * An open note's kind picked as a person picks it: its chip under the title (or in its details) pressed, then the kind
+ * by its words in the list (`before` runs with the list open). Says what the chip read before, or null when no chip is
+ * in sight.
+ */
+export async function pickKind(h, id, job, before = async () => {}) {
+  const chip = h.locator(`[data-open="${id}"] [data-kind-property]`).filter({ visible: true }).first()
+  const was = await chip.innerText({ timeout: 4000 }).catch(() => null)
+  await chip.click({ timeout: 4000 }).catch(() => {}); await h.waitForTimeout(400)
+  await before()
+  await h.locator('[cmdk-item]', { hasText: job }).first().click({ timeout: 4000 }).catch(() => {})
+  return was?.trim() ?? null
+}
+
+/**
  * Past the digest's arrival as a person gets past it: one click on the card while it plays (wrap-story.tsx ARRIVAL;
  * any turn or click skips it), then waits for the page to be up. Probes about the pages call it after opening; the
  * arrival itself is watched once, whole, by qa/zz-digest-all.mjs.
