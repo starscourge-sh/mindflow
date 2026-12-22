@@ -67,9 +67,10 @@ export const NoteList = forwardRef<SuggestionListHandle, Pick<SuggestionProps<No
       <div className="tiptap-slash-menu" data-note-picker={ask ? "" : undefined} data-takes-tab={tabPicks || stepIn ? "" : undefined}>
         <div className="tiptap-slash-menu-list mf-more" data-note-side>
           {ask ? (
-            <div className="tiptap-slash-menu-ask flex items-baseline gap-3">
-              {ask}
-              <span className="ml-auto text-xs font-normal text-muted-foreground">{stepIn ? <>Type to search · <Kbd>⇥</Kbd> one part</> : "Type to search"}</span>
+            // Each part whole: with no room for both, how to use it goes under the question, never either one broken in two.
+            <div className="tiptap-slash-menu-ask flex flex-wrap items-baseline justify-between gap-x-3 whitespace-nowrap">
+              <span data-ask-what>{ask}</span>
+              <span data-ask-how className="text-xs font-normal text-muted-foreground">{stepIn ? <>Type to search · <Kbd>⇥</Kbd> one part</> : "Type to search"}</span>
             </div>
           ) : null}
           {items.map((item, index) => (

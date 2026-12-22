@@ -465,7 +465,16 @@ try {
 
   // Researcher.
   await fresh('Sources.')
-  await slash('embed a note'); await type('Why Rome'); await wait(700); await h.keyboard.press('Enter'); await wait(800)
+  await slash('embed a note'); await type('Why Rome'); await wait(700)
+  // The menu's question and how to answer it, each whole on its own line (22 Dec: both broke in two, side by side).
+  const asking = await h.evaluate(() => [...document.querySelectorAll('[data-ask-what], [data-ask-how]')].map((one) => {
+    const words = document.createRange(); words.selectNodeContents(one)
+    const tall = words.getBoundingClientRect().height, line = parseFloat(getComputedStyle(one).lineHeight) || 20
+    const room = one.closest('.tiptap-slash-menu').getBoundingClientRect(), box = one.getBoundingClientRect()
+    return { said: one.textContent, lines: Math.round(tall / line), inside: box.left >= room.left && box.right <= room.right }
+  }))
+  check('researcher: the menu that shows a note here asks its question on one line, and says how to answer on one', asking.length === 2 && asking.every((one) => one.lines === 1 && one.inside), JSON.stringify(asking))
+  await h.keyboard.press('Enter'); await wait(800)
   made = await outline()
   log('researcher', 'embed a note', made)
   // The page of that name, not a second, empty note made under it: pages were left out of the list (12 Dec), so ↵ made
