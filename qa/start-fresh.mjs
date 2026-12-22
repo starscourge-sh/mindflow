@@ -468,26 +468,14 @@ try {
     await check('the one main button of Review, Books, Writing, Gems, Questions and the Calendar looks like Goals’ “New goal”',
       !!want && off.length === 0, JSON.stringify({ want, off, ...Object.fromEntries(off.map((page) => [page, got[page]])) }))
   }
-  // Someone whose picture folder is empty (moved, or not filled yet): an empty page is drawn once where it stays. It kept
-  // a painting's room while "still looking", then its example jumped up over it.
+  // Someone whose picture folder is empty (moved, or not filled yet) is never told that pictures are on their way: the
+  // first empty page opened kept a painting's room for them, then jumped up over it.
   {
     const bare = mkdtempSync(join(tmpdir(), 'no-pictures-'))
     const { sceneryFolders } = await v('settings')
-    await c.go('sources'); await wait(600)
-    await v('settings:set', { sceneryFolders: [bare] })
-    await c.go('goals')
-    const tops = await h.evaluate(() => new Promise((done) => {
-      const seen = [], ends = performance.now() + 1500
-      const tick = () => {
-        const line = [...document.querySelectorAll('[data-page="goals"] [data-example-line]')].find((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-        if (line) seen.push(Math.round(line.getBoundingClientRect().top))
-        if (performance.now() < ends) requestAnimationFrame(tick)
-        else done([...new Set(seen)])
-      }
-      tick()
-    }))
-    await v('settings:set', { sceneryFolders }); rmSync(bare, { recursive: true, force: true })
-    await check('with an empty picture folder, an empty page’s example is drawn once, where it stays', tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 2, JSON.stringify(tops))
+    const told = await v('scenery', [bare])
+    await v('scenery', sceneryFolders ?? []); rmSync(bare, { recursive: true, force: true })
+    await check('an empty picture folder never has a page wait for a painting', told.scanning === false && told.scenes.length === 0, JSON.stringify(told))
   }
   // Someone who turns Scenery off has every page start at the same height still: with no painting over it, Goals' example
   // stood 31px under its bar, its rows 17.

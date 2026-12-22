@@ -97,7 +97,9 @@ Items:
   "last 3"), timings with no reason written, colours outside the theme, platform checks, and special cases for one
   person's data. Each row: file:line, the value, what it stands in for, the real source it should come from, and how
   much it matters at scale (a ~1,000-note book, another Mac, another person). Read-only, its list sorted most harmful
-  first, in docs/product/hardcoded-audit.md; nothing changed without the owner's yes. **queued**
+  first, in docs/product/hardcoded-audit.md; nothing changed without the owner's yes. **Done 22 Dec**: 31 rows, 9 of them
+  bugs, and 6 questions for the owner. Every typed value in all 1,295 files was listed by a script and read; about 145 files
+  were opened. Waiting for the owner's yes on the bugs (H1 to H3, H7 to H12)
 - **No tag lit in a task typed in Tasks' list** (the owner, 20 Dec: "why no tag detection?", screenshot): the task row being
   typed, "Tiny Experiments: How to Live Freely in a Goal-Obsessed World #book", shows #book as plain words, while the
   quick box lights tags as they are typed. Read how the quick box reads a task line (lib/box-tokens.ts) and have the
@@ -152,7 +154,8 @@ Items:
   reading (Tasks' row vs the quick box), and tag pickers. Read all of src/ for every job done in two or more places
   (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
   should stay, sorted by how often a person meets it. Read-only beside the hardcoded audit, in
-  docs/product/second-copies-audit.md; nothing changed without the owner's yes.
+  docs/product/second-copies-audit.md; nothing changed without the owner's yes. **Done 22 Dec**: 40 rows, 8 of them bugs
+  (four are in the other audit too: 13 bugs in all, and one that starts on 4 January). Waiting for the owner's yes.
   The owner's goal for it (20 Dec): "we need to hunt down areas of the app with the same functionality done in custom
   ways, we want uniformity we want sharing". So the hunt covers behaviour and look alike: the same job (picking,
   carrying, confirming, searching, naming, sizing, undo) and the same part drawn by hand (rows, chips, menus, empty
