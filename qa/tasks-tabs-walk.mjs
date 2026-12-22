@@ -126,6 +126,14 @@ try {
   const said = (await count.textContent())?.replace(/\s+/g, '')
   // Subtasks start folded (the owner, 21 Dec): the done one waits under the count; the count opens it, then folds it.
   const folded = !(await h.locator(`[data-task-row][data-id="${first}"]`).count())
+  // Rested on, the count's tip never lies over the task's name (it did, 22 Dec).
+  await count.hover(); await h.waitForTimeout(1200)
+  const hid = await h.evaluate((id) => {
+    const name = document.querySelector(`[data-task-row][data-id="${id}"] [data-title]`)?.getBoundingClientRect()
+    const tip = [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.getBoundingClientRect()).find((one) => one.width > 1)
+    return { tip: !!tip, over: !!name && !!tip && tip.left < name.right && tip.right > name.left && tip.top < name.bottom && tip.bottom > name.top }
+  }, parent.id)
+  check('the tip on a task\'s count of subtasks leaves the task\'s name in sight', hid.tip && !hid.over, JSON.stringify(hid))
   await count.click(); await h.waitForTimeout(700)
   const opened = await h.evaluate(([p, k]) => {
     const kid = document.querySelector(`[data-task-row][data-id="${k}"]`)

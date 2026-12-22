@@ -24,10 +24,13 @@ export function KidsFold({ id, kids, open, onTurn, everyone = false, small = fal
   small?: boolean
 }): React.JSX.Element {
   const Box = (small ? 'button' : 'span') as 'span'
+  const turns = open ? 'Fold its subtasks' : 'Show its subtasks'
   return (
-    <Tip label={`${num(kids.done)} of ${num(kids.all)} subtasks done. ${open ? 'Fold them' : 'Show them'}${everyone ? '  ⌥-click for every task’s' : ''}`}>
+    // The count and its chevron say what it is. Its tip, over the task's own name, said the same again and hid the name:
+    // now only the ⌥-click has words, beside it.
+    <Tip side="right" label={everyone ? `${turns}  ⌥-click for every task’s` : ''}>
       {/* Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded. */}
-      <Box role="button" tabIndex={small ? 0 : -1} data-kids-fold={id} data-carry-mark="" data-own-alt={everyone ? '' : undefined} aria-expanded={open} aria-label={open ? 'Fold its subtasks' : 'Show its subtasks'}
+      <Box role="button" tabIndex={small ? 0 : -1} data-kids-fold={id} data-carry-mark="" data-own-alt={everyone ? '' : undefined} aria-expanded={open} aria-label={`${turns}, ${num(kids.done)} of ${num(kids.all)} done`}
         onClick={(event) => (event.stopPropagation(), event.preventDefault(), onTurn(event))}
         className={`flex shrink-0 cursor-pointer items-center rounded tabular-nums hover:text-foreground ${small ? 'gap-0.5 px-0.5 pt-px text-xs text-muted-foreground' : '-mx-1 gap-1 px-1 hover:bg-accent'}`}>
         {!small && <ListChecks className="size-3" />}<Rolling text={`${num(kids.done)}/${num(kids.all)}`} />
