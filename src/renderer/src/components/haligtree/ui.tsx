@@ -1820,6 +1820,12 @@ const PANELS = '[role="dialog"],[role="alertdialog"],[role="menu"],[data-slot="s
 /** What a person presses, picks or types in. */
 const CONTROLS = 'button,a[href],input:not([type="hidden"]),textarea,select,[role="button"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[contenteditable="true"]'
 
+/** What is on top at a point, never counting what is skipped: the whole pile there is asked for only under the floating thing itself. */
+const topAt = (x: number, y: number, skipped: (one: Element) => boolean): Element | null => {
+  const top = document.elementFromPoint(x, y)
+  return top && skipped(top) ? document.elementsFromPoint(x, y).find((one) => !skipped(one)) ?? null : top
+}
+
 /**
  * The controls a person sees in a box of the window, never counting what is in `skip` (the floating thing itself). A
  * writing area or a card taller than a row is not one control aimed at but the page itself, so it is left out: a note's
@@ -1842,9 +1848,7 @@ export function controlsIn(box: { left: number; right: number; top: number; bott
     // what it covers. A control inside another control is that inner one's.
     const x = (Math.max(at.left, box.left) + Math.min(at.right, box.right)) / 2
     const y = (Math.max(at.top, box.top) + Math.min(at.bottom, box.bottom)) / 2
-    let top = document.elementFromPoint(x, y)
-    if (top && inSkip(top)) top = document.elementsFromPoint(x, y).find((other) => !inSkip(other)) ?? null
-    if (top?.closest(CONTROLS) === one) found.push(at)
+    if (topAt(x, y, inSkip)?.closest(CONTROLS) === one) found.push(at)
   }
   return found
 }
@@ -1869,23 +1873,22 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
   const [placed, setPlaced] = useState<0 | 1 | 2>(0)
   // When the notice came back out from under a menu (-1 while it is under one, 0 once it is fully back).
   const held = useRef(0)
-  // Whether it stands over the thought bar. Once there it stays while it is up and nothing but the foot bar is in its
-  // way: decided again each check, it stood over the bar, then moved up off it a beat later once the lines above changed
+  // Whether it stands over the foot bar (the thought bar, or a floating switch). Once there it stays while it is up and
+  // nothing but the foot bar is in its way: decided again each check, it stood over the bar, then moved up off it a beat later once the lines above changed
   // (13 Dec, the long run). While it stands there the bar fades away under it (main.css, data-notice-on-bar), so the bar's
   // words are never cut to "A though" at the notice's edge, and fades back as the notice goes.
-  const onBar = useRef(false)
+  // Kept for the switch too: asked again at every change of the page, it was half of what a row let go in the Bin held the
+  // window for (22 Dec).
+  const onFoot = useRef(false)
   useEffect(() => {
-    const bar = (here: boolean): void => {
-      onBar.current = here
-      document.documentElement.toggleAttribute('data-notice-on-bar', here)
-    }
+    const bar = (here: boolean): void => void document.documentElement.toggleAttribute('data-notice-on-bar', here)
     // Gone: it leaves from where it stood (put back at once, a leaving one glided down over the hint line as it faded),
     // and the next is placed afresh.
     // A floating switch it stands over (Review's Decks / All cards / Stats) fades away under it as the thought bar does:
     // half covered, the switch peeked out over the notice's top as if pressed onto it (15 Dec, study walk, the Done page
     // with its 1 to 5 score just above the switch, so the notice had nowhere else to go).
     const onSwitch = (here: boolean): void => void document.documentElement.toggleAttribute('data-notice-on-switch', here)
-    if (!on) return void (setPlaced(0), bar(false), onSwitch(false))
+    if (!on) return void (setPlaced(0), (onFoot.current = false), bar(false), onSwitch(false))
     // Held still while the page scrolls under it, and placed once the page comes to rest (`scrollend`): read every 150ms
     // as the rows slid past, each read found a different box in its way and the notice hopped up and down on the spot (the owner,
     // 13 Dec: "the pill remained but started gittering in its position").
@@ -2002,7 +2005,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const wordsAt = (bottom: number): boolean => {
         for (let y = height - bottom - tall + 6; y <= height - bottom - 6; y += 10) for (let n = 0; n <= 8; n++) {
           const x = middle - wide + ((2 * wide) * n) / 8
-          const top = document.elementsFromPoint(x, y).find((one) => !lane.current?.contains(one))
+          const top = topAt(x, y, (one) => !!lane.current?.contains(one))
           if (!top || foot.some((at) => x >= at.left && x <= at.right && y >= at.top && y <= at.bottom)) continue
           if ([...top.childNodes].some((one) => one.nodeType === 3 && one.textContent?.trim()) || top.closest('[data-task-row],[data-row],[data-index]')) return true
         }
@@ -2010,7 +2013,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       }
       // Stepped off its usual place only round the foot bar, onto words: it stands over the foot bar instead.
       const footOnly = foot.length > 0 && usual >= 8 && hit.every((at) => foot.includes(at) || apart(usual, at, AIR))
-      const overFoot = footOnly && stepped !== null && stepped !== usual && (onBar.current || (wordsAt(stepped) && !wordsAt(usual)))
+      const overFoot = onFoot.current = footOnly && stepped !== null && stepped !== usual && (onFoot.current || (wordsAt(stepped) && !wordsAt(usual)))
       const best = overFoot ? usual : stepped
       bar(overFoot && footBar.some((at) => !apart(usual, at, 0)))
       onSwitch(overFoot && foot.some((at) => !footBar.includes(at) && !apart(usual, at, 0)))
