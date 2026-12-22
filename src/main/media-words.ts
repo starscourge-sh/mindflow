@@ -25,8 +25,6 @@ export const VIDEO_END = new RegExp(`${anyOf(VIDEO_ENDS)}$`, 'i')
 /** A stored picture's address, or a stored video's, anywhere in a note's words. */
 export const STORED_PICTURE = new RegExp(`(?:haligtree|mindflow)://assets/[a-f0-9]{64}${anyOf(PICTURE_ENDS)}\\b`, 'i')
 export const STORED_VIDEO = new RegExp(`(?:haligtree|mindflow)://assets/[a-f0-9]{64}${anyOf(VIDEO_ENDS)}\\b`, 'i')
-/** Pictures the window cannot draw as they come: the Mac turns them into a PNG as they go in. */
-export const TURNED = /\.(heic|heif|tiff?)$/i
 
 const has = (head: Uint8Array, at: number, text: string): boolean => [...text].every((letter, i) => head[at + i] === letter.charCodeAt(0))
 const WANTS_PDF = 1024

@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, realpath, rename, stat, writeFile } from 'fs/
 import { homedir } from 'os'
 import { join, sep } from 'path'
 import { SHOWN, cleanRef, nameOf, tailOf } from './embeds'
-import { convertOnMac, MAC_CONVERTS } from './mac-convert'
+import { convertOnMac, turnsInto } from './mac-convert'
 import { PICTURE_END, endOf } from './media-words'
 import { assetsDir, lookAhead } from './pictures'
 
@@ -241,7 +241,7 @@ export async function keepFile(path: string, assets = assetsDir()): Promise<Brou
   let bytes: Uint8Array | null = await readFile(path).catch(() => null)
   if (!bytes) return null
   let ending = endOf(path)
-  const into = MAC_CONVERTS[`image/${ending === 'tif' ? 'tiff' : ending}`]
+  const into = turnsInto(path)
   if (into) {
     bytes = await convertOnMac(bytes, into).catch(() => null)
     if (!bytes) return null

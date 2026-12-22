@@ -19,6 +19,7 @@ var c = await sandbox({ width: 1100, height: 820 })
 const { h, v, send } = c
 const wait = (ms) => h.waitForTimeout(ms)
 const tasks = () => v('tasks')
+const dayDone = async () => { const at = new Date(); return (await v('notes:day', `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`)).done.map((one) => one.title) }
 const looks = [['light', 'paper', 'soft'], ['dark', 'dark', 'soft'], ['brutal', 'paper', 'brutal']]
 const shot = async (name) => {
   for (const [look, theme, style] of looks) {
@@ -155,6 +156,8 @@ await wait(2000)
 all = await tasks()
 check('the tag typed in its line is the task’s own', all.some((one) => one.title === 'Choose the music #party'), JSON.stringify(all.filter((one) => /music/.test(one.title)).map((one) => one.title)))
 check('tasks made, the ticked one done', all.some((one) => one.title === 'Write the toast for Sam' && one.status === 'open') && all.some((one) => one.title === 'Book the hall' && one.status === 'done'))
+// It was done on the page before it was pasted: its day's page, Stats and the digest do not count it as finished today.
+check('and the ticked one is no task finished today', !(await dayDone()).includes('Book the hall'), JSON.stringify(await dayDone()))
 const after = await h.evaluate(() => window.api.captures.list())
 check('four kept as notes of their kinds', after.length - beforeCaptures === 4, `${after.length - beforeCaptures}`)
 const undo = h.getByRole('button', { name: /undo/i }).last()

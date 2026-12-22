@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { barePath, cleanRef, embedsIn, nameOf, onlyEmbeds, tailOf } from '../src/main/embeds.ts'
+import { turnsInto } from '../src/main/mac-convert.ts'
 
 test('![[name.png]] and its width', () => {
   assert.deepEqual(embedsIn('![[cat.png]]'), [{ from: 0, to: 12, ref: 'cat.png', width: undefined }])
@@ -23,6 +24,8 @@ test('a photo and a voice note from an iPhone, a scan and a film are brought in 
     assert.equal(embedsIn(`![[${name}]]`)[0]?.ref, name)
     assert.equal(barePath(`attachments/${name}`), `attachments/${name}`)
   }
+  // The photo is kept as a JPEG by every way in (Files kept it as a PNG many times its size), the scan as a PNG.
+  assert.deepEqual(['IMG_0412.HEIC', 'scan.tif', 'cat.png'].map(turnsInto), ['jpeg', 'png', undefined])
 })
 
 test('not an embed: addresses, notes, links, headings, other files', () => {

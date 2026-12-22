@@ -179,7 +179,8 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
           if (head === 'later' || head === 'someday') await haligtree.saveTask(made.id, { plan: 'someday' })
           if (head === 'tomorrow') await haligtree.saveTask(made.id, { due: shiftTo(1) })
           if (row.steps.length) await haligtree.saveTask(made.id, { subtasks: row.steps })
-          if (row.done) await haligtree.doneTask(made.id)
+          // Ticked on the page already: done, and no tick of today's, as every other pasted list's done lines are.
+          if (row.done) await haligtree.saveTask(made.id, { status: 'done' })
           // Refused once (Reminders not allowed), it is said once and not asked again for the rest.
           if (toReminders && (await inReminders(made.id, line))) reminded++
           else toReminders = false

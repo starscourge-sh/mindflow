@@ -14,7 +14,8 @@ import { wordsOfPicture } from './picture-words'
 import { IN_PICTURE } from './picture-lines'
 import { BOOK_END, MEDIA_ADDED as ADDED, PDF_TITLES, addedRows, bookTitle, kindByEnd } from './find-files'
 import { wordsOf } from './blocks'
-import { AUDIO_END, TURNED, VIDEO_END, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
+import { turnsInto } from './mac-convert'
+import { AUDIO_END, VIDEO_END, sniff, type AddResult, type MediaKind, type Taken } from './media-words'
 
 /**
  * Media: every picture, GIF, PDF, recording, video and document kept in the book's notes, found
@@ -686,21 +687,22 @@ async function headOf(path: string): Promise<Uint8Array> {
 }
 
 /**
- * A picture as a PNG, made by the Mac's own `sips` in a process of its own (the way scenery.ts turns a WebP), never
- * on main's thread: the PNG's path, to be removed once used, or null when the Mac cannot read it. A HEIC or TIFF added
+ * A picture as a PNG or a JPEG, made by the Mac's own `sips` in a process of its own (the way scenery.ts turns a WebP), never
+ * on main's thread: the copy's path, to be removed once used, or null when the Mac cannot read it. A HEIC or TIFF added
  * here (nativeImage, asked before, read neither, so each was kept as an unreadable file with no picture), and a picture
  * copied with "Copy image" (index.ts): qa/main-holds.mjs.
  */
-export async function turnedCopy(path: string, bytes: Uint8Array | null, name: string): Promise<string | null> {
+export async function turnedCopy(path: string, bytes: Uint8Array | null, name: string, into: 'jpeg' | 'png' = 'png'): Promise<string | null> {
   if (process.platform !== 'darwin') return null
   const out = join(app.getPath('temp'), `haligtree-turned-${randomUUID()}`)
   const given = path || `${out}${extname(name)}`
+  const made = `${out}.${into}`
   try {
     if (!path) await writeFile(given, bytes!)
-    await promisify(execFile)('sips', ['-s', 'format', 'png', given, '--out', `${out}.png`], { timeout: 60_000 })
-    return (await stat(`${out}.png`)).size ? `${out}.png` : null
+    await promisify(execFile)('sips', ['-s', 'format', into, given, '--out', made], { timeout: 60_000 })
+    return (await stat(made)).size ? made : null
   } catch {
-    await rm(`${out}.png`, { force: true })
+    await rm(made, { force: true })
     return null
   } finally {
     if (!path) await rm(given, { force: true })
@@ -757,14 +759,16 @@ export async function addMedia(items: MediaItem[]): Promise<AddResult> {
       if (size0?.isDirectory()) { refuse('a folder, so pick the files in it'); continue }
       let bytes = !path && item?.bytes instanceof Uint8Array ? item.bytes : null
       if (!path && !bytes) { refuse('it could not be read. Drag it in from Finder instead'); continue }
-      // HEIC and TIFF come from the Mac's own apps and no window can draw them: the Mac turns them into a PNG once, in
-      // a program of its own (`sips`), as scenery.ts turns a WebP, never on this thread, which answers every window.
+      // HEIC and TIFF come from the Mac's own apps and no window can draw them: the Mac turns them, a photo into a JPEG
+      // and a scan into a PNG (mac-convert.ts), in a program of its own (`sips`), never on this thread, which answers every
+      // window. A photo was kept here as a PNG, several times its size, and as a second file beside its pasted copy.
       // One the Mac cannot read either is kept as it came, as a plain file.
-      turned = TURNED.test(name) ? await turnedCopy(path, bytes, name) : null
+      const into = turnsInto(name)
+      turned = into ? await turnedCopy(path, bytes, name, into) : null
       const from = turned ?? path
       if (turned) [bytes, size0] = [null, await stat(turned)]
       if ((bytes ? bytes.byteLength : size0!.size) === 0) { refuse('empty'); continue }
-      const looked = sniff(bytes ? bytes.subarray(0, 1024) : await headOf(from), turned ? 'turned.png' : name)
+      const looked = sniff(bytes ? bytes.subarray(0, 1024) : await headOf(from), turned ?? name)
       const hash = bytes ? createHash('sha256').update(bytes).digest('hex') : await hashFile(from)
       // A picture a note keeps as its smaller WebP copy is this same file: met as that copy, never stored again beside it.
       const smaller = smallerOf(db, hash)

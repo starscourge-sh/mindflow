@@ -169,6 +169,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Editing', keys: '-\u00a0[\u00a0]', does: 'At the start of a line, then a space: a box to tick (“- ” a bullet, “1. ” a number, “> ” a quote, “# ” a heading)', where: 'In a note' },
   { group: 'Editing', keys: '[!tip]', does: 'At the start of a line, then a space: a callout (“[!warning]”, “[!question]” and the rest)', where: 'In a note' },
   { group: 'Editing', keys: '[^1]', does: 'A footnote', where: 'In a note' },
+  { group: 'Editing', keys: '==\u2026==', does: 'Words highlighted (“**…**” bold, “_…_” italic, “~~…~~” struck through, “`…`” code)', where: 'In a note' },
+  { group: 'Editing', keys: '$$\u2026$$', does: 'A formula in the line, drawn as maths: $$x^2$$', where: 'In a note' },
   { group: 'Editing', keys: '%%\u2026%%', does: 'A comment to yourself: it stays in the line, in faint ink', where: 'In a note' },
   { group: 'Editing', keys: '[TOC]', does: 'Alone on a line: the note’s contents', where: 'In a note' },
   { group: 'Editing', keys: '#', does: 'Tag: offers the tags you already use, most used first', where: 'In a note' },
