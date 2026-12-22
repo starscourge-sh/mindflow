@@ -25,7 +25,6 @@ import { PasteCards } from './paste-cards'
 import { NewCard } from './new-card'
 import { SplitForm } from './study'
 import { AnotherWay } from './another-way'
-import { useFilters } from './page-looks'
 import { FlipThrough, Poster, STAGES, Windowed, groupTint } from './card-shelves'
 import { deckTitle, madeDeck, sayDeck, useMadeDecks } from './decks'
 import { NameInMenu } from './name-in-place'
@@ -372,7 +371,6 @@ const nameCards = (cards: readonly BrowsedCard[]): void => {
  */
 export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDone, open, onOpenCard }: { /** The card open for editing, when Review keeps it as a step of Back and Forward. */ open?: string | null; onOpenCard?: (id: string | null) => void; /** Its form closed: the toolbar's button is no longer pressed. */ onAimDone?: () => void; onOpen: (type: string, id: string) => void; /** Open with "Add many at once" out (⌘K), aimed at a deck, or for one card in it. */ aim?: { deck: string | null; one: boolean } | null
   /** Just these cards (the ones an import or "Add many at once" made), with a way back to all. */ only?: string[] | null; /** Just the newest this many cards (an import's), with the same way back. */ newest?: number | null; onAll?: () => void; /** Show just the cards just made. */ onShow?: (ids: string[]) => void }): React.JSX.Element {
-  useFilters()
   const [pasting, setPasting] = useState(!!aim)
   const [aimed, setAimed] = useState(aim ?? null)
   // Marked for the probes and the Performance panel: how long the cards take to come, and to be drawn (card-shelves.tsx).
@@ -694,10 +692,10 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   const said = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times${card.leech ? ', a leech' : ''}`, card.things > 4 && `${num(card.things)} answers to recall at once: more than 4 is hard to keep`, (card.seconds ?? 0) >= 40 && `takes ${num(card.seconds!)} seconds each time`].filter(Boolean).join('; ')
   // Grouped or filtered by it, the fixes line says it in words instead.
   const short = (card: BrowsedCard): string => [card.lapses >= 2 && `Forgotten ${num(card.lapses)} times`, card.things > 4 && `${num(card.things)} answers to recall at once`, (card.seconds ?? 0) >= 40 && `Slow: ${num(card.seconds!)}s`].filter(Boolean)[0] as string
-  const mark = (card: BrowsedCard, stamped = false): React.JSX.Element | null => !needs(card).length || working ? null : (
+  const mark = (card: BrowsedCard, printed = false): React.JSX.Element | null => !needs(card).length || working ? null : (
     <span data-card-needs={needs(card).join(' ')} data-card-big={needs(card).some((one) => one === 'big' || one === 'slow') || undefined} aria-label={said(card)}
-      className={stamped ? 'mf-poster-stamp' : 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground'}>
-      {!stamped && <TriangleAlert aria-hidden className="size-3 text-muted-foreground" />}{short(card)}
+      className={printed ? 'text-xs leading-4 font-semibold text-[#9c2a1c]' : 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-foreground/[0.06] px-1.5 text-xs leading-4 font-medium text-foreground'}>
+      {!printed && <TriangleAlert aria-hidden className="size-3 text-muted-foreground" />}{short(card)}
     </span>
   )
   const link = 'rounded px-1 font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground/60'
@@ -766,7 +764,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // the list, up to what "Show more" has let in: drawn whole, each press drew every row again, 200 more each time
   // (30,000 cards: 175 ms at 200 rows, 353 ms at 1,200, and on).
   const body = (list: BrowsedCard[]): React.JSX.Element => density === 'grid'
-    ? <div data-card-grid className="isolate flex flex-col gap-1.5 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,calc(50%-0.25rem)),1fr))] items-start gap-1.5" /></div>
+    ? <div data-card-grid className="isolate flex flex-col gap-3 py-2"><Windowed items={list} render={cell} className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,calc(50%-0.375rem)),1fr))] items-start gap-3" /></div>
     : <><div className="flex flex-col"><Windowed items={list.slice(0, limit)} render={cell} className="flex flex-col" /></div>{more(list)}</>
   // Table names its columns, in the rows' own boxes.
   const head = density === 'compact' && (

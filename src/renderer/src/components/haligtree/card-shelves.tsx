@@ -4,21 +4,21 @@ import { Decoded, Tip } from './ui'
 import { deckTitle } from './decks'
 import { FitWords } from './fit-words'
 import { useEffect, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
 import { num } from '../../../../main/dates'
 import { Flip } from './review-view'
-import { cutTo, deckled, seeded } from './digest-prints'
 import { tagTint } from './tag-icon'
 import type { BrowsedCard } from './card-browser'
 
 /**
  * All cards drawn as cards: a grid of single card faces, and "Flip through"
  * (a cover flow of the cards on show). Never a stack: a stack is a deck, on
- * the Decks tab. Every card is a deckled print, laid down a little
- * turned with its edge over the next one's: cream stock, its
- * deck in the deck's ink and when it is next asked at its head, then
- * the question whole, a snip's picture over it when it has one.
+ * the Decks tab. Every card is cut and printed as a museum's ticket is:
+ * the question whole on plain white board, its picture run to the edges
+ * beside it, and a plate of the deck's own ink along the foot with the
+ * deck's name and when the card is next asked.
  */
 
 /** A group's colour: its tag's own, else one picked from its name. */
@@ -72,61 +72,23 @@ export const STAGES: { id: string; label: string; word: string; tint: string }[]
 ]
 
 // One size for every card's words, whatever their length: a size each made a grid of them shout (the owner, 16 Dec).
-/** A card's print beside its words, and the two steps it gives way by when the words need the room. */
-const PRINT_WIDE = ['w-[40%]', 'w-[28%]', 'w-[18%]']
+/** A card's picture beside its words, and the two steps it gives way by when the words need the room. */
+const PICTURE_WIDE = ['w-[40%]', 'w-[28%]', 'w-[18%]']
 const QUESTION = { md: 'text-[0.9375rem]', lg: 'text-[1.375rem]' }
 const ANSWER = { md: 'text-[0.9375rem]', lg: 'text-[1.125rem]' }
-
-/** A number from 0 to 1 that is always this card's: where its sheet was cut from, how its print was stuck on. */
-const chance = (id: string, salt: number): number => {
-  let hash = 2166136261 ^ salt
-  for (const letter of id) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619)
-  return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296
-}
-
-/** The room round a sheet its shadow falls in, in the sheet's own units. */
-const ROOM = 12
-type Stock = { cut: React.CSSProperties; room: React.CSSProperties; shade: string; edge: string }
-const stocks = new Map<string, Stock>()
-/**
- * Paper cut by the digest's own deckle (digest-prints.tsx), as its pile of prints is: one of six cuts, so a grid of
- * hundreds shares six pictures of a shadow and an edge instead of each card blurring its own.
- */
-const stockOf = (id: string, w: number, h: number): Stock => {
-  const name = `${w} by ${h}, ${Math.floor(seeded(id)() * 6)}`
-  const kept = stocks.get(name)
-  if (kept) return kept
-  const d = deckled(w, h, seeded(name))
-  const drawn = (paths: string): string => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='${-ROOM} ${-ROOM} ${w + ROOM * 2} ${h + ROOM * 2}' preserveAspectRatio='none'><filter id='n' x='-10%' y='-10%' width='125%' height='125%'><feGaussianBlur stdDeviation='0.45'/></filter><filter id='f' x='-20%' y='-20%' width='145%' height='150%'><feGaussianBlur stdDeviation='2.2'/></filter>${paths}</svg>`)}")`
-  const stock: Stock = {
-    cut: cutTo(d, w, h),
-    room: { inset: `${(-ROOM / h) * 100}% ${(-ROOM / w) * 100}%` },
-    shade: drawn(`<path d='${d}' transform='translate(1.1 1.9)' fill='rgb(30 18 8)' fill-opacity='0.75' filter='url(#f)'/>`),
-    edge: drawn(`<path d='${d}' transform='translate(0.5 0.65)' fill='rgb(38 24 12)' fill-opacity='0.6' filter='url(#n)'/><path d='${d}' transform='translate(0.24 0.34)' fill='#8f6f4a'/><path d='${d}' transform='translate(-0.14 -0.2)' fill='#fff6e4'/>`)
-  }
-  stocks.set(name, stock)
-  return stock
-}
-/** What lies under a sheet: the shadow it throws, which slips away as the card is lifted, and its cut edge. */
-const Under = ({ stock }: { stock: Stock }): React.JSX.Element => (
-  <>
-    <span aria-hidden className="mf-cut-shade pointer-events-none absolute" style={{ ...stock.room, backgroundImage: stock.shade }} />
-    <span aria-hidden className="mf-cut-edge pointer-events-none absolute" style={{ ...stock.room, backgroundImage: stock.edge }} />
-  </>
-)
 
 /**
  * One card as a poster. A click (or Space with the focus on it) turns it over
  * to its answer; ⌘- and ⇧-click pick it. Only a known card (remembered after
  * 15 days) carries a sheen: its reward, and nothing else shines.
  *
- * A real card (the owner, 16 Dec, of flat tinted tiles: "cards look tacky as hell"; then "lean more into it. more
- * realism"; 17 Dec, of the digest's pile of prints: "why dont review cards also look something like this?"): cream stock
- * with a fine grain, its edge deckled, toned where it is worn, and cut from its own part of the sheet so no two are
- * alike. In the grid it lies a little turned, its blank margin over its neighbour's and never over its words. Nothing is
- * ruled on it ("rather dont have em"). A picture is a smaller deckled print in the digest's sepia, its own colours back
- * while the card is pointed at or turned over; "Forgotten 2 times" is a rubber stamp. Nothing is drawn to fill a card
- * that has no picture, and the question is always whole ("whats even the point if i cant even read the content").
+ * A real card (the owner, 16 Dec, of flat tinted tiles: "cards look tacky as hell"; 20 Dec, of deckled prints laid
+ * askew: "redisign the look of cards on the review screen, with refernce to the ui references and sleekness"): the
+ * board's museum tickets (the Louvre's and the Rijksmuseum's). Smooth white board, cut square with a small corner, lying
+ * straight and even; a picture in its own colours run to the card's edges; the deck said on a plate of its own ink along
+ * the foot, so a grid of hundreds is told apart by colour with no card tinted. Nothing is ruled on it ("rather dont have
+ * em"), nothing is drawn to fill a card that has no picture, and the question is always whole ("whats even the point if
+ * i cant even read the content").
  */
 export function Poster({ card, over, onTurn, picked, onPick, question, answer, note, size = 'md' }: {
   card: BrowsedCard
@@ -143,59 +105,45 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const tint = cardTint(card)
   const lean = useLean()
   const stage = STAGES.find((one) => one.id === (card.known ? 'known' : card.stage)) ?? STAGES[0]
-  // Its head says its deck: a name short enough to say whole. The book and page it came from can run to a full
-  // citation, which a head line would cut ("Lives of the Pai…"), so that is said on the back, under the answer it vouches for.
-  const where = card.made === 'deck' ? card.source : card.tags[0] ? deckTitle(card.tags[0]) : ''
+  // Its plate says its deck: a name short enough to say whole. The book and page it came from can run to a full
+  // citation, which one line would cut ("Lives of the Pai…"), so that is said on the back, under the answer it vouches for.
+  const where = card.made === 'deck' ? card.source : card.tags[0] ? deckTitle(card.tags[0]) : 'No deck'
   const from = (card.made === 'deck' ? [card.at] : [card.source, card.at]).filter(Boolean).join(', ')
   // One phrase beside it: set aside, not studied yet, or when it is next asked. How well it is known is the dot's
   // colour, the colour of its count over the cards, and said in words to a pointer resting on it.
   const when = card.paused ? 'paused' : card.dueAt ? dueShort(card) : 'not studied'
   const known = when === 'not studied' ? stage.label : `${stage.word} · ${when}`
   const [lost, setLost] = useState(false)
-  // How far its print gives way to its words, each side its own: 40% of the card, then 28%, then 18%. A long question
-  // beside a print at 40% ran past its room and scrolled inside the card, its first line cut off at the top and its
+  // How far its picture gives way to its words, each side its own: 40% of the card, then 28%, then 18%. A long question
+  // beside a picture at 40% ran past its room and scrolled inside the card, its first line cut off at the top and its
   // answer faded mid-sentence (the owner, 18 Dec: "why do you keep fucking up the text"). The words keep the one size
-  // every card wears ("concistent font size please"); only the print steps aside, and only as far as the words need.
+  // every card wears ("concistent font size please"); only the picture steps aside, and only as far as the words need.
   const [gives, setGives] = useState<{ front: number; back: number }>({ front: 0, back: 0 })
   const giveWay = (side: 'front' | 'back') => (over: boolean): void => setGives((was) => (over && was[side] < 2 ? { ...was, [side]: was[side] + 1 } : was))
-  // Wide enough that a neighbour's edge, at its most turned, lies on bare paper.
-  const pad = size === 'lg' ? 'p-6' : 'p-5 @max-[40rem]/page:p-4'
-  const stock = stockOf(card.id, 150, 100)
-  const print = stockOf(card.id, 62, 66)
-  // How it was put down: its turn, and how far from its place.
-  const lies = seeded(card.id)
-  // Its picture, a print under the head line: the same on both sides, so the card turned over is the same card.
+  const pad = size === 'lg' ? 'p-6' : 'p-4'
+  // Its picture, run to the card's top, side and plate: the same on both sides, so the card turned over is the same card.
   const picture = (shown: boolean, give = 0): React.ReactNode => {
     const image = card.occlusion
       ? <CoveredPicture occlusion={card.occlusion} shown={shown} all={card.occlusion.hide === 'all'} fit="max-h-full" />
       : card.picture && !lost && <Decoded src={small(card.picture, 640)} onError={() => setLost(true)} className="absolute inset-0 h-full w-full object-cover" />
-    return image && (
-      <div data-poster-picture data-gives={give || undefined} className={`mf-poster-print relative h-full ${PRINT_WIDE[give]} shrink-0 self-start`}>
-        <Under stock={print} />
-        <div className="mf-poster-white absolute inset-0 p-[5px]" style={print.cut}><div className="relative grid size-full place-items-center overflow-hidden">{image}</div></div>
-      </div>
-    )
+    return image && <div data-poster-picture data-gives={give || undefined} className={`mf-poster-picture relative grid ${PICTURE_WIDE[give]} shrink-0 place-items-center overflow-hidden`}>{image}</div>
   }
   const face = (side: 'front' | 'back', children: React.ReactNode): React.JSX.Element => (
     <div className="relative">
-      <Under stock={stock} />
-      {/* Picked, or under the keys: a band of colour along its own cut, under the card. */}
-      <span aria-hidden data-card-mark className={`pointer-events-none absolute -inset-[3px] bg-[var(--tt-brand-color-400)] ${picked ? '' : 'opacity-0 group-focus-visible/card:opacity-100'}`} style={stock.cut} />
-      <div data-card-face={side} className={`mf-poster @container relative flex aspect-[3/2] w-full @max-[40rem]/page:aspect-[4/3] min-w-0 flex-col ${pad}`} style={{ ...stock.cut, '--tint': tint, '--cut': `${Math.round(chance(card.id, 1) * 320)}px ${Math.round(chance(card.id, 2) * 320)}px`, '--stuck': `${(chance(card.id, 3) * 2.2 - 1.1).toFixed(2)}deg` } as React.CSSProperties}>
-        <div data-poster-head className="flex shrink-0 items-start justify-between gap-3 pb-2.5 text-xs leading-4 text-(--mf-muted-strong)">
+      <div data-card-face={side} className="mf-poster @container relative flex aspect-[3/2] w-full @max-[40rem]/page:aspect-[5/4] min-w-0 flex-col overflow-hidden rounded-[6px]" style={{ '--tint': tint } as React.CSSProperties}>
+        <div className="flex min-h-0 flex-1">
+          <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${pad}`}>{children}{note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}</div>
+          {picture(side === 'back', gives[side])}
+        </div>
+        <div data-poster-plate className={`mf-poster-plate flex shrink-0 items-start justify-between gap-3 py-1.5 text-xs leading-4 ${size === 'lg' ? 'px-6' : 'px-4'}`}>
           {side === 'back'
-            ? <span data-poster-side className="font-medium">Answer</span>
-            : <span data-poster-where className="min-w-0 font-medium text-(--mf-deck-ink) text-balance [overflow-wrap:anywhere]">{where}</span>}
+            ? <span data-poster-side className="font-semibold">Answer</span>
+            : <span data-poster-where className="min-w-0 font-semibold text-balance [overflow-wrap:anywhere]">{picked && <Check aria-hidden data-poster-picked className="mr-1.5 inline size-3.5 align-[-0.15em]" strokeWidth={3} />}{where}</span>}
           <Tip label={known}>
             <span data-card-stage={stage.id} className="flex shrink-0 items-center gap-1.5">
               <span aria-hidden className="mf-poster-dot size-1.5 shrink-0 rounded-full" style={{ '--dot': stage.tint } as React.CSSProperties} />{when}
             </span>
           </Tip>
-        </div>
-        {/* The print beside the words, as on a card you would make. */}
-        <div className="flex min-h-0 flex-1 gap-3">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}{note && <div data-poster-note className="flex shrink-0 pt-2">{note}</div>}</div>
-          {picture(side === 'back', gives[side])}
         </div>
         {/* The lamp: a soft light where the pointer is. */}
         <span aria-hidden className="mf-poster-lamp pointer-events-none absolute inset-0" />
@@ -206,8 +154,7 @@ export function Poster({ card, over, onTurn, picked, onPick, question, answer, n
   const asked = card.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
   return (
     <div ref={lean.ref} {...lean.handlers} data-pick={`card:${card.id}`} tabIndex={0} role="button" aria-selected={picked} aria-label={`${card.prompt}. ${known}`} data-turned={over || undefined} data-set-aside={card.paused ? '' : undefined}
-      className={`mf-lean group/card min-w-0 outline-none ${size === 'md' ? 'mf-laid' : ''}`}
-      style={{ '--lie': `${(lies() * 4.4 - 2.2).toFixed(2)}deg`, '--slide': `${(lies() * 14 - 7).toFixed(1)}px ${(lies() * 10 - 5).toFixed(1)}px` } as React.CSSProperties}
+      className="mf-lean group/card min-w-0 outline-none"
       onPointerUpCapture={(event) => (event.metaKey || event.shiftKey) && !event.altKey && (event.stopPropagation(), onPick(event))}>
       <Flip over={over} onTurn={(to) => (chime('tap'), onTurn(to))}
         front={face('front',
@@ -243,7 +190,7 @@ export function FlipThrough({ cards, render, at, onAt }: { cards: BrowsedCard[];
             aria-hidden={away > 2 || undefined} className={`mf-flow absolute w-64 ${away > 2 ? 'invisible' : ''}`} style={{ transform, zIndex: 100 - away, opacity: away > 2 ? 0 : 1 }}>
             {render(card, off === 0)}
             {/* Further out, further into the page's own colour: a solid veil, never see-through text. */}
-            {away > 0 && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[5px] bg-background" style={{ opacity: away * 0.28 }} />}
+            {away > 0 && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[6px] bg-background" style={{ opacity: away * 0.28 }} />}
           </div>
         )
       })}

@@ -103,8 +103,8 @@ function marginFits(id: string): boolean {
 /** Every look's own label, for the ⋯ menu to place them under “Look” (note-extras.tsx). */
 export const PAGE_LOOK_LABELS = /^(Margin|Dictionary entry|Pictures’ palette)$/
 
-/** The two shared filters (the stamp's uneven ink, the two-ink pictures), drawn once in the window; Review's cards stamp with the same ink. */
-export function useFilters(): void {
+/** The shared filter for two-ink pictures, drawn once in the window. */
+function useFilters(): void {
   useEffect(() => {
     if (document.getElementById('mf-page-filters')) return
     const holder = document.createElement('div')
@@ -112,10 +112,6 @@ export function useFilters(): void {
     holder.setAttribute('aria-hidden', 'true')
     holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'
     holder.innerHTML = `<svg width="0" height="0"><defs>
-      <filter id="mf-stamp-ink" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/>
-        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.75" result="holes"/>
-        <feComposite in="SourceGraphic" in2="holes" operator="in" result="inked"/><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="3" result="m"/>
-        <feDisplacementMap in="inked" in2="m" scale="1.4"/></filter>
       <filter id="mf-two-inks" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".33 .33 .33 0 0  .33 .33 .33 0 0  .33 .33 .33 0 0  0 0 0 1 0"/>
         <feComponentTransfer><feFuncR type="table" tableValues=".16 .93"/><feFuncG type="table" tableValues=".13 .89"/><feFuncB type="table" tableValues=".2 .8"/></feComponentTransfer></filter>
     </defs></svg>`

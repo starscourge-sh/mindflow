@@ -236,18 +236,19 @@ screen in the app, use its parts, and add the new part here in the same change.
 
 ### A study card in a grid (`components/haligtree/card-shelves.tsx`, `.mf-poster` in `main.css`)
 
-Real card stock, the same in light and dark: cream with 7% of the deck's colour in it, one fine grain, a paper edge and
-a shadow. Three parts, always in the same place: the deck's name in its own ink and when it is due along the top; the
-question; a picture, if it has one, beside the words (over them where the page is narrow).
+A museum ticket: smooth white board (a shade dimmer in the dark), cut square, lying straight in even rows 12px apart. The
+question first; a picture, if it has one, in its own colours, run to the card's top, side and foot; and along the foot a
+plate in the deck's own ink with the deck's name, how well the card is known (a dot) and when it is due.
 
-- **One size of words** on every card: the question 0.9375rem, its answer the same, whatever their length. A long one
-  scrolls inside the card, faded at its foot. The words never shrink to fit.
-- **No ruled lines.** Words with paragraphs never sit on them.
-- **Laid down by hand**, as the digest's pile of prints is: a deckled edge, up to 2.2 degrees of turn and a few pixels
-  off its place, always the same for the same card, its blank margin over the next one's and never over its words.
-  Pointed at, it comes to the top and leaves its shadow behind. Picked, a band of colour follows its own cut.
-- A picture is a smaller deckled print in the digest's sepia; pointed at or turned over it shows its own colours. “Forgotten 2 times” is a rubber stamp.
-- 3 by 2; 4 by 3 where the page is under 40rem wide. No rounded corner: the deckle is the edge.
+- **One size of words** on every card: the question 0.9375rem, its answer the same, whatever their length. Beside a
+  picture, the picture gives way (40%, 28%, 18% of the card) until the words fit; then a long one scrolls, faded at its
+  foot. The words never shrink to fit.
+- **Told apart by the plate alone.** No card is tinted by its deck, none is turned, and nothing is ruled, stamped or drawn on it.
+  A card in no deck says “No deck”.
+- Pointed at it leans and is lit where the pointer is; under the keys it is raised and its plate is a step brighter;
+  picked, its board takes the accent and its plate a tick. Never a ring round it.
+- “Forgotten 2 times” is plain words in red over the plate.
+- 3 by 2; 4 by 3 where the page is under 40rem wide. Corner 6px.
 
 ### A face in the Feed (`box-extras.css`, `components/haligtree/feed-view.tsx`)
 

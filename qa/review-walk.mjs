@@ -165,22 +165,19 @@ try {
       const clipped = []
       const cards = []
       let scrolling = 0
-      // Each lies a little turned and off its place: set square while it is read, then put back as it lay.
-      const laid = [...document.querySelectorAll('[data-card-grid] [data-pick]')]
-      for (const one of laid) one.style.rotate = one.style.translate = 'none'
       for (const face of document.querySelectorAll('[data-card-browser][data-density="grid"] [data-card-face]')) {
         const edge = face.getBoundingClientRect()
         if (!edge.width || edge.bottom < 0 || edge.top > innerHeight) continue
         const words = face.querySelector('[data-poster-question], [data-poster-answer]')
         const room = words?.closest('[data-fit-room]')
-        const head = face.querySelector('[data-poster-head]').getBoundingClientRect()
+        const plate = face.querySelector('[data-poster-plate]').getBoundingClientRect()
         const said = (words?.textContent ?? '').trim()
         if (words && room) {
           // All its words are there to read: they fit their room, or the room scrolls (and says so by fading its foot).
           const over = words.getBoundingClientRect().height > room.clientHeight + 1
           if (over && !room.hasAttribute('data-fit-over')) cut.push({ words: said.slice(0, 40), tall: Math.round(words.getBoundingClientRect().height), room: room.clientHeight })
           if (over) scrolling++
-          if (room.getBoundingClientRect().top < head.bottom - 1) cut.push({ words: said.slice(0, 40), under: 'its head line' })
+          if (room.getBoundingClientRect().bottom > plate.top + 1) cut.push({ words: said.slice(0, 40), under: 'its plate' })
           // A word over two lines, while its type is still above the smallest step.
           if (words.matches('[data-poster-question]') && parseFloat(getComputedStyle(words).fontSize) > 0.8125 * root + 0.5) {
             const walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT)
@@ -207,7 +204,6 @@ try {
           note: !!face.querySelector('[data-poster-note]')
         })
       }
-      for (const one of laid) one.style.rotate = one.style.translate = ''
       return { density: document.querySelector('[data-card-browser]')?.getAttribute('data-density') ?? null, cards, cut: cut.slice(0, 4), broken: broken.slice(0, 4), clipped: clipped.slice(0, 4), scrolling }
     })
     const faces = await readFaces()
@@ -230,48 +226,37 @@ try {
     const down = tops.slice(1).map((top, at) => top - tops[at] - firstCard.tall)
     const pictures = [...new Set(wideFaces.cards.map((one) => one.picture).filter(Boolean))]
     check(`All cards as cards: every card says its whole question (${wideFaces.cards.length} read, ${wideFaces.scrolling} scroll)`, wideFaces.cards.length >= 8 && !wideFaces.cut.length && !wideFaces.broken.length && !wideFaces.clipped.length && wideFaces.scrolling <= 1, JSON.stringify({ cut: wideFaces.cut, broken: wideFaces.broken, clipped: wideFaces.clipped, scrolling: wideFaces.scrolling }))
-    check('All cards as cards: the deck’s name is said in full on every card’s head line', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
+    check('All cards as cards: the deck’s name is said in full on every card’s plate', wideFaces.cards.every((one) => one.whereCut === false) && wideFaces.cards.filter((one) => one.where).length >= 6,
       JSON.stringify({ cut: wideFaces.cards.filter((one) => one.whereCut).map((one) => one.where), named: wideFaces.cards.filter((one) => one.where).length }))
     check('All cards as cards: no card wears a shape drawn only to fill it, and every picture is one height', wideFaces.cards.every((one) => !one.filler) && pictures.length <= 1, JSON.stringify({ filler: wideFaces.cards.filter((one) => one.filler).length, pictures }))
     check('All cards as cards: the rows stand as far apart as the columns, every row alike', across !== null && down.length >= 1 && down.every((gap) => Math.abs(gap - across) <= 1), JSON.stringify({ across, down, tops, notes: wideFaces.cards.filter((one) => one.note).length }))
-    // Each is cream card stock in a light look and a dark one, every question at one size and nothing ruled under it (the
-    // owner, 16 Dec: "cards look tacky as hell", then "concistent font size please" and "maybe we get rid of the lines").
+    // Each is printed as a museum's ticket is (the owner, 20 Dec: "redisign the look of cards on the review screen, with
+    // refernce to the ui references and sleekness"): smooth white board with a small corner, lying straight and never over
+    // the next; every question one size ("concistent font size please") with nothing ruled under it ("maybe we get rid of
+    // the lines"); its deck on a plate of the deck's own ink, read at 4.5:1; its picture run to the card's edge and foot.
     const paper = await h.evaluate(() => {
       const c = document.createElement('canvas').getContext('2d')
-      const lum = (of) => { c.fillStyle = of; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
-      return [...document.querySelectorAll('[data-card-grid] [data-card-face="front"]')].slice(0, 12).map((face) => {
-        const words = face.querySelector('[data-poster-question]'), room = words.closest('[data-fit-room]')
-        const stock = lum(getComputedStyle(face).backgroundColor), ink = lum(getComputedStyle(words).color), quiet = lum(getComputedStyle(face.querySelector('[data-poster-head]')).color)
-        return { stock: Math.round(stock * 100) / 100, least: Math.round(((stock + 0.05) / (Math.max(ink, quiet) + 0.05)) * 10) / 10, size: getComputedStyle(words).fontSize, ruled: getComputedStyle(room).backgroundImage !== 'none', grain: getComputedStyle(face).backgroundImage.includes('feTurbulence') }
-      })
-    })
-    check('All cards as cards: each is cream paper, its words in ink at 4.5:1 or more and all one size, on a visible grain with no lines', paper.length > 0 && paper.every((one) => one.stock > 0.6 && one.least >= 4.5 && !one.ruled && one.grain && one.size === paper[0].size), JSON.stringify(paper.slice(0, 4)))
-    // They lie as the digest's prints do (the owner, 17 Dec: "why dont review cards also look something like this?"): a
-    // deckled edge, each turned its own way, some over the edge of the next, no card over another's words, and a picture
-    // in the one sepia.
-    const lying = await h.evaluate(() => {
+      const lum = (of) => { c.clearRect(0, 0, 1, 1); c.fillStyle = of; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+      const reads = (one, two) => Math.round(((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)) * 10) / 10
       const cards = [...document.querySelectorAll('[data-card-grid] [data-pick]')].slice(0, 12)
       const boxes = cards.map((one) => one.getBoundingClientRect())
-      const covered = []
-      for (const one of cards) {
-        const words = one.querySelector('[data-poster-question]'), range = document.createRange()
-        range.selectNodeContents(words)
-        // Of a question that scrolls, only the lines on show.
-        const foot = words.closest('[data-fit-room]').getBoundingClientRect().bottom
-        for (const line of range.getClientRects()) if (line.bottom < foot) for (const x of [line.left + 1, line.right - 1]) {
-          const top = document.elementFromPoint(x, line.top + line.height / 2)?.closest('[data-pick]')
-          if (top && top !== one) covered.push(words.textContent.slice(0, 30))
-        }
-      }
       return {
-        deckled: cards.every((one) => getComputedStyle(one.querySelector('[data-card-face="front"]')).maskImage.includes('svg')),
-        turns: new Set(cards.map((one) => getComputedStyle(one).rotate)).size, read: cards.length,
         over: boxes.filter((a, at) => boxes.some((b, n) => n > at && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length,
-        covered, sepia: [...document.querySelectorAll('[data-card-grid] [data-poster-picture] img')].every((one) => getComputedStyle(one).filter.startsWith('sepia(0.92)'))
+        inks: new Set(cards.map((one) => getComputedStyle(one.querySelector('[data-poster-plate]')).backgroundColor)).size,
+        cards: cards.map((one) => {
+          const face = one.querySelector('[data-card-face="front"]'), words = face.querySelector('[data-poster-question]'), plate = face.querySelector('[data-poster-plate]'), picture = face.querySelector('[data-poster-picture]')
+          const [box, foot, print] = [face, plate, picture ?? plate].map((part) => part.getBoundingClientRect())
+          const board = getComputedStyle(face), said = getComputedStyle(plate)
+          return {
+            board: Math.round(lum(board.backgroundColor) * 100) / 100, words: reads(lum(board.backgroundColor), lum(getComputedStyle(words).color)), plate: reads(lum(said.backgroundColor), lum(said.color)),
+            size: getComputedStyle(words).fontSize, corner: parseFloat(board.borderTopLeftRadius), ruled: getComputedStyle(words.closest('[data-fit-room]')).backgroundImage !== 'none',
+            straight: getComputedStyle(one).rotate === 'none', runs: !picture || (Math.abs(print.right - box.right) <= 1 && Math.abs(print.top - box.top) <= 1 && Math.abs(print.bottom - foot.top) <= 1)
+          }
+        })
       }
     })
-    check('All cards as cards: they lie as deckled prints, each turned its own way, some over the next, no words covered, pictures in one sepia', lying.deckled && lying.turns >= lying.read - 2 && lying.over >= 2 && !lying.covered.length && lying.sepia, JSON.stringify(lying))
-    // A card with a picture gives the words the room, never the picture: its print steps aside (40%, 28%, 18% of the card)
+    check('All cards as cards: each is white board with a small corner, straight and never over the next, its words and its deck’s plate at 4.5:1 or more, one size of words, its picture run to the edges', paper.cards.length > 0 && !paper.over && paper.inks >= 3 && paper.cards.every((one) => one.board > 0.75 && one.words >= 4.5 && one.plate >= 4.5 && one.corner >= 4 && one.corner <= 8 && !one.ruled && one.straight && one.runs && one.size === paper.cards[0].size), JSON.stringify({ over: paper.over, inks: paper.inks, cards: paper.cards.slice(0, 4) }))
+    // A card with a picture gives the words the room, never the picture: it steps aside (40%, 28%, 18% of the card)
     // until the words fit, so none scrolls inside the card with its first line cut at the top (the owner, 18 Dec: "why do
     // you keep fucking up the text", the Odysseus card).
     const printed = await h.evaluate(() => [...document.querySelectorAll('[data-card-grid] [data-card-face="front"]')].filter((face) => face.querySelector('[data-poster-picture]')).map((face) => {
