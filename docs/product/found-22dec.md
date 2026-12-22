@@ -10,10 +10,10 @@ Every problem found while working through the queue, why, and where it stands. N
 | 4 | A margin note on the Day page and the week's notes was cut at its left edge, its mark too, and asked the day's own question | The words sat flush with a box that cuts off what passes its sides | Fixed on `train-22dec`, steps in editor-walk |
 | 5 | That note's card lay over the tail of a “y”, and over a heading's words | Hung a fixed 1.25rem down, whatever the line's size | Fixed on `train-22dec`, waiting for its run |
 | 6 | The timer's shut pill cut the task's name at Time's up | Larger words, a wider “+10 min”, and an unseen arrow that kept its room | Fixed on `train-22dec`, waiting for its run |
-| 7 | Month cut a goal's name and “+2 more” in half in a short window | A day always claimed one free line, even with none left | Fixed on `train-22dec`, waiting for its run |
+| 7 | Month cut a goal's name and “+2 more” in half in a short window, and a bar across days | A day always claimed one free line, even with none left, and a week drew every bar however low it was | Fixed on `train-22dec`, waiting for its run |
 | 8 | Moving the sidebar to the other side squashed every tab until the window was resized | The room kept for the corner's buttons was measured on the first frame of the glide, so it came out as wide as the whole row | Fixed on `train-22dec` (05042e77a) |
-| 9 | The Map at 10,000 notes was a white glare | Every line drawn at one strength, however many | Fixed on `map-closer`, waiting for its run |
-| 10 | Ticking a task with subtasks ticked only the parent in some places | Each place ticked in its own way | With the Tasks helper |
+| 9 | The Map at 10,000 notes was a white glare | Every line drawn at one strength, however many | Fixed on `train-22dec`, waiting for its timing |
+| 10 | Ticking a task with subtasks ticked only the parent in some places | Each place ticked in its own way | Fixed on `train-22dec`: done where every tick lands, step in tasks-tabs-walk |
 | 11 | The milestone card's title is dark brown on the dark sidebar | Not found yet | Next helper (small ones) |
 | 12 | With three panes, the drop places' words lie over each other (“Open betwe”) | Not found yet | Next helper |
 | 13 | A narrow pane's contents line runs over the “A thought for later…” box | Not found yet | Next helper |
@@ -22,3 +22,7 @@ Every problem found while working through the queue, why, and where it stands. N
 | 16 | ⇧⌘M does nothing with the caret in an open note | folder-picker.tsx | Open |
 | 17 | Dead list-folder code left in items-view.tsx and kept-groups.tsx | Gems had its own folders once | Open, to delete |
 | 18 | “New note” floats over “See on Map” in a note's Details | The pill floats over every page | Waiting for the owner, with 16 and 19 of 19 Dec |
+| 19 | The Map's panel said “274 on their own” of 274 notes, though dozens hung on a source | Only joins between two notes counted, not a join to a source or a tag drawn on the Map | Fixed on `train-22dec`, unit test in map-look |
+| 20 | After zooming the Map, some names stayed drawn over dots | A name left out never asked for its next drawing | Fixed on `train-22dec`, step in keep-walk |
+| 21 | A subtask on another day than its task stood alone with no word of whose it was (quick capture, the matrix) | A task never carried its parent's name | Fixed on `train-22dec`, step in tasks-tabs-walk, waiting for its run |
+| 22 | A weekly list came back with its subtasks already ticked | Only the task itself was put back | Fixed on `train-22dec`, step in tasks-tabs-walk, waiting for its run |
