@@ -29,7 +29,7 @@ Every problem found tonight, why, and where it stands. Newest last.
 | 23 | Writing's empty tip says "New page", the button says "New note" | Copy left from before the rename | Fixed (955195582): both say “New note” |
 | 24 | Writing's header count is clipped next to the search chip ("‹,n notes, 4 folders") | Not seen on today's build | Checked 22 Dec: whole at 1440 and 1000 wide, left out at 760, never cut |
 | 25 | Sources keeps "49 people and works" while a search narrows it to 1 | Not found yet | Fixed (4aa4ecaec): it counts what the search finds |
-| 26 | A blank page with only "Kept as a question" showing (keep-walk) | Not found yet | Open |
+| 26 | A blank page with only "Kept as a question" showing (keep-walk) | Not found | Not seen again: none in the 27 sheets of keep-walk read on 22 Dec |
 | 27 | The sidebar counts roll to wrong numbers on Home for about 2 seconds (Gems 39, then 51) | Not seen on today's build | Checked 22 Dec: every count stood still for 5 seconds on Home |
 | 28 | The drag polish (9eb33e9e6) passes its checks but the frames show the carried row too wide, a filled block on a lit place, no Bin at the foot, and two drop prompts at once | Its probe steps do not read those | Taken off main (e77f3f52f); helper reworking |
 | 29 | Dropping a row on a folder takes 65-170 ms: removing the 27-element row restyles about 834 elements | Not focus (tested); selection or a style rule, being measured | Helper measuring |
