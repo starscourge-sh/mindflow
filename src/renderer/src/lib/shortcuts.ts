@@ -100,7 +100,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: 'G ;', does: 'Go to Books: what you are reading, what is next, what you finished', where: 'Main window' },
   { group: 'Getting around', keys: 'G J', does: 'Go to Sources: the people and works your notes come from', where: 'Main window' },
   { group: 'Getting around', keys: 'G S', does: 'Go to Stats', where: 'Main window' },
-  { group: 'Getting around', keys: 'G X', does: 'Go to Map: your notes as dots', where: 'Main window' },
+  { group: 'Getting around', keys: 'G X', does: 'Go to Map: your linked notes as dots', where: 'Main window' },
   { group: 'Getting around', keys: 'G D', does: 'Go to the Bin: everything moved there, to restore or delete for good', where: 'Main window' },
   { group: 'Getting around', keys: 'G V', does: 'Go to Archive: what you put away, kept out of sight', where: 'Main window' },
   { group: 'Getting around', keys: 'G F', does: `Go to What ${APP_NAME} can do: every power, with a way to try it`, where: 'Main window' },

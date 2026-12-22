@@ -10,9 +10,9 @@ const map = {
   lonely: [node('c', 'On its own', { links: 0, pictures: ['haligtree://assets/x.png'] })]
 }
 
-test('the Map opens on every note, with or without links', () => {
+test('the Map opens on the notes that are linked, the rest waiting behind “on their own”', () => {
   const shown = shownMap(map, lookOf(null))
-  assert.deepEqual(shown.nodes.map((one) => one.id), ['a', 'b', 'p', 'c'])
+  assert.deepEqual(shown.nodes.map((one) => one.id), ['a', 'b', 'p'])
   assert.equal(shown.edges.length, 2)
 })
 
@@ -31,10 +31,10 @@ test('a setting changed is all that is saved, so everything else follows the def
 })
 
 test('each filter adds or takes away dots', () => {
-  assert.equal(shownMap(map, lookOf({ tags: true })).nodes.length, 6)
-  assert.equal(shownMap(map, lookOf({ files: false })).nodes.length, 3)
-  assert.equal(shownMap(map, lookOf({ hideLonely: true })).nodes.length, 3)
-  assert.equal(shownMap(map, lookOf({ pictures: true })).nodes.length, 5)
+  assert.equal(shownMap(map, lookOf({ tags: true })).nodes.length, 5)
+  assert.equal(shownMap(map, lookOf({ files: false })).nodes.length, 2)
+  assert.equal(shownMap(map, lookOf({ hideLonely: false })).nodes.length, 4)
+  assert.equal(shownMap(map, lookOf({ hideLonely: false, pictures: true })).nodes.length, 5)
   assert.deepEqual(shownMap(map, lookOf({ search: 'waits' })).nodes.map((one) => one.id), ['b'])
   // Inbox only (the Inbox's "See on the Map"): what is still in the Inbox, a note with no links too, and the lines between them.
   const inbox = shownMap(map, lookOf({ inbox: true }), new Set(['b', 'c']))

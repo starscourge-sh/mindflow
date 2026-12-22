@@ -554,7 +554,7 @@ function FindOnMap({ nodes, onPick }: { nodes: NoteMap['nodes']; onPick: (id: st
 }
 
 /**
- * The notes with no links, round the map's rim: a button in the map's corner that says how many, and opens the list of
+ * The notes with no links, which the map leaves off: a button in its corner that says how many, and opens the list of
  * them. One clicked opens, to be linked with an @.
  */
 function Lonely({ count, notes: list, onOpen }: { count: number; notes: NonNullable<NoteMap['lonely']>; onOpen: (type: string, id: string) => void }): React.JSX.Element {
@@ -570,7 +570,7 @@ function Lonely({ count, notes: list, onOpen }: { count: number; notes: NonNulla
       {/* A plain list: the islanded popovers' heading and frame (display.tsx), what to do with them its first row. */}
       <PopoverContent align="start" side="top" className={`w-80 gap-0 p-2 text-control ${POP_ISLANDS}`}>
         <Island compact title={`${num(count)} on ${count === 1 ? 'its' : 'their'} own`}>
-        <p className="px-2 py-1.5 text-foreground"><span className="font-semibold">Find them company.</span> Open one and type <TypedMark>@</TypedMark> to link it to another note.</p>
+        <p className="px-2 py-1.5 text-foreground"><span className="font-semibold">Find them company.</span> Open one and type <TypedMark>@</TypedMark> to link it to another note. Linked, it joins the map.</p>
         <ul className="max-h-72 overflow-y-auto p-1">
           {list.slice(0, 300).map((one) => {
             const kind = kindOf(one.kind) ?? CAPTURE_TYPES[0]

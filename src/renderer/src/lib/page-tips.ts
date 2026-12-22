@@ -25,7 +25,7 @@ export const HINTS: Record<string, string> = {
   routines: '**What you do again and again.** Write ‘every week’ as you type a task, and it comes round.',
   later: '**For what has no day yet.** Say ‘this month’ or ‘someday’ as you type it, and it waits here.',
   upcoming: '**Every task after today, day by day.** T, M or W moves one to today, tomorrow or next week.',
-  map: '**Every note as a dot, and every link as a line.** Type @ in a note to link it.',
+  map: '**Every note you linked, as dots joined by lines.** Type @ in a note to link it.',
   feed: '**Your own notes, coming back as a feed.** A new mix each day from what you kept.',
   calendar: '**Double-click a day to add a task to it.** Or drag one from “Unscheduled”, at the left edge.',
   sources: '**The people and books your notes cite.** Type @ and a name in a note to add one.',

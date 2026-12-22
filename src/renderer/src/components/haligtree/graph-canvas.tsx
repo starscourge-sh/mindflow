@@ -1117,9 +1117,8 @@ export function GraphCanvas({ map, onOpen, centre, you, about, fit: fitRef, fly,
       }
       layout.postMessage({ dots: flat, links: pairs, heat, look: { linkLength: t.linkLength, linkPull: t.linkPull, push: t.push, centre: t.centre }, wait }, [flat.buffer, pairs.buffer])
     }
-    // A whole new map starts wound out from its middle: each group of notes that link among themselves together, the
-    // biggest first, and the notes with no links last, so they start (and mostly stay) round the rim.
-    if (!small && fresh.length === dots.length) windOut(groupsOf(dots, near).sort((a, b) => b.length - a.length).flat(), tuned.current)
+    // A whole new map starts with each group of notes that link among themselves already together.
+    if (!small && fresh.length === dots.length) windOut(groupsOf(dots, near))
     if (offPage && !still()) {
       // Its heat spent already: only a dot dragged warms it again, and the others make way.
       sim.stop().alpha(0)

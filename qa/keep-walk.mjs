@@ -1578,10 +1578,10 @@ try {
     await keys('g', 'x')
     check('G X opens the Map', (await page()) === 'map', await said())
     const drawn = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-page="map"] canvas, [data-page="map"] svg circle')), 8000)
-    // Every note, as Obsidian's graph shows them: one linked to nothing sits at the rim, not left off (the owner, 21 Dec).
+    // The linked notes, in the shapes their links make; those with no links wait behind “on their own” (the owner, 22 Dec).
     const alone = (await v('notes:graph:all')).lonely.map((one) => one.id)
     const onMap = await h.evaluate(() => document.querySelector('[data-page="map"] canvas')?.mapDots?.().map((one) => one.id))
-    check('the Map draws your notes, the ones with no links too', drawn && alone.length > 0 && alone.every((id) => onMap?.includes(id)), JSON.stringify({ alone: alone.length, onMap: onMap?.length }))
+    check('the Map draws your linked notes, the ones with no links left to “on their own”', drawn && onMap?.length > 0 && !alone.some((id) => onMap.includes(id)), JSON.stringify({ alone: alone.length, onMap: onMap?.length }))
     // A note with no tag wears its folder's colour, and the key names the folder (the owner, 16 Dec, a book kept in
     // folders and never tagged: "why is there no color here?").
     await h.locator('[data-map-key-button]').first().click(); await wait(500)

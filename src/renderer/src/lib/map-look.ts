@@ -38,8 +38,9 @@ export type MapLook = {
 }
 
 export const MAP_LOOK: MapLook = {
-  tags: false, files: true, pictures: false, sources: true, hideLonely: false, inbox: false, search: '', groups: null,
-  // As Obsidian's graph opens: every note on it, linked or not, and no names or arrows until asked for (the owner, 21 Dec).
+  tags: false, files: true, pictures: false, sources: true, hideLonely: true, inbox: false, search: '', groups: null,
+  // Notes with no links wait behind “on their own”, so the Map is the shapes the links make, with no ring of loose dots
+  // round it (the owner, 22 Dec); no names or arrows until asked for, as a graph of notes opens (the owner, 21 Dec).
   // Line thickness 31% and pull to the middle 15% of their sliders, the owner's picks (27 Nov).
   names: 1.5, dotSize: 1, lineSize: 1.3, arrows: false,
   centre: 0.09, push: 1, linkPull: 1, linkLength: 30,
