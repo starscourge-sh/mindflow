@@ -227,6 +227,15 @@ try {
   const kept = await h.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', strip)
   check('6. Source:: Feynman lectures is kept on the question page', /Source\s*Feynman lectures/.test(kept), kept)
   await shot('6-question')
+  // Asked in error: its Kind is there as on any note, and makes it a note again, said, with the way to it (22 Dec: a
+  // question's page had no Kind, so what the list made a question it could not make a note again).
+  const asked = await h.evaluate(() => document.querySelector('[data-open]').dataset.open)
+  const was = await pickKind(h, asked, 'Note'); await h.waitForTimeout(900)
+  const notice = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' '))
+  await shot('6-note-again')
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
+  const askedAgain = await h.evaluate((id) => window.api.captures.get(id).then((one) => one?.kind), asked)
+  check('6. its Kind says Question; “Note” picked makes it a note, said so, and ⌘Z asks it again', was === 'Question' && /Now a note/.test(notice) && askedAgain === 'question', JSON.stringify({ was, notice, askedAgain }))
 
   // 7. A word saved without its meaning (the owner, 19 Dec: "why is there no way to retroactively retrieve the
   // definition?"): its "Meaning or answer" offers the dictionary's, faint and labelled, written only by “Use it”; ⌘Z

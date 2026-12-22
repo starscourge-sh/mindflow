@@ -1027,7 +1027,7 @@ export const gemMenu = (picked: KeptNote | KeptNote[], { keep = [], copy: copies
   // `captureMenu`), its mark taken off with “Stop remembering”.
   const marked = all.filter((each) => !!each.rememberedAt)
   const islands = noteIslands<RowItem>(inbox ? 'inbox' : stage, n, {
-    kind: every((each) => each.kind !== 'question') && kindItem(all.map((each) => ({ id: each.id, kind: each.kind ?? 'note', title: each.title, private: each.private, status: each.status })), after),
+    kind: kindItem(all.map((each) => ({ id: each.id, kind: each.kind ?? 'note', title: each.title, private: each.private, status: each.status })), after),
     remember: marked.length === n ? (one ? rememberLine(item.id, true) : { id: 'forget', label: `Stop remembering ${num(n)}`, keys: 'P', run: then(() => Promise.all(ids.map((id) => forget(id)))) })
       : { id: 'promoted', label: one ? 'Remember' : `Remember ${num(n - marked.length)}`, hint: REMEMBER_HINT, keys: 'P', run: () => void exitMany(all.filter((each) => !each.rememberedAt).map((each) => each.id), 'promoted').then((went) => went && !one && after()) },
     pin: { on: every((each) => !!each.pinnedAt), run: then(() => pinMany('captures', ids, !every((each) => !!each.pinnedAt))) },

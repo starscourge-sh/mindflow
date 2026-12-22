@@ -33,7 +33,7 @@ import { chipLook, tagTint } from './tag-icon'
 import { tagHue } from '@/extensions/tokens'
 import { CaptureKindPicker, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { AddTag } from './tag-picker'
-import { quoted } from '../../../../main/clip'
+import { clip, quoted } from '../../../../main/clip'
 import { num } from '../../../../main/dates'
 
 type Value = string | number | boolean
@@ -59,7 +59,7 @@ function said(prop: Prop, short = false): string {
   // A date says itself as one, whatever the property is typed as.
   if (typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value)) return dayMonth(value)
   const text = String(value)
-  return short && text.length > 48 ? `${text.slice(0, 47)}…` : text
+  return short ? clip(text, 48) : text
 }
 
 /**
@@ -296,8 +296,8 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   }, [panel])
 
   // Its Kind, first of its properties (the owner, 22 Dec: "since the kind is techincally a property in the note, why not
-  // show it as such?"). A question stays one: it is held in Questions, never made something else here.
-  const kinded = table === 'captures' && !!kind && kind !== 'question'
+  // show it as such?"). A question's too: made one here, it is made a note again here (its own page had no Kind).
+  const kinded = table === 'captures' && !!kind
   const [kindOpen, setKindOpen] = useState<{ from: HTMLElement | null } | null>(null)
 
   // ⌥⌘P adds one and ⌃L picks its kind, in the page the keys are in (or the only one open): never on a locked note.

@@ -324,7 +324,10 @@ export async function changeKind(table: NoteTable, id: string, from: string, to?
   const was = await call<{ kind: string; fields: string | null; body?: string | null } | null>('notes:kind', table, id, kind)
   if (!was) return refuse('That note no longer exists, so its kind was not changed')
   chime('retag')
-  quietly((): void => void call('notes:kind:undo', table, id, was))
+  const undo = (): void => void call('notes:kind:undo', table, id, was)
+  // A question leaves Questions for where it stood before: said, with the way to it, as one going there is (`askQuestion`).
+  if (from === 'question') toast(`Now a ${kindOf(kind).label.toLowerCase()}`, undo, 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('capture', id) }, { type: 'capture', id })
+  else quietly(undo)
 }
 
 /** A note made a question, said as a note made a task is: “Now a question”, with Open and Undo. */
