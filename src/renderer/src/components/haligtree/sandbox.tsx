@@ -14,7 +14,7 @@ import { ProgressBar, type BarStyle } from '@/components/haligtree/progress-bar'
 import { applyTheme, currentTheme } from '@/lib/theme'
 import { EASE } from '@/lib/motion'
 import { chime } from '@/lib/sound'
-import { haligtree } from '@/lib/haligtree'
+import { haligtree, useHoldWindow } from '@/lib/haligtree'
 import { CARRY_CELEBRATIONS, SANDBOX, enterSandbox, leaveSandbox, resetSandbox, sandboxState, startSandboxOver, type Carry, type Going as GoingTo } from '@/lib/sandbox'
 import { seedSandbox } from '@/lib/sandbox-seed'
 import { builtInScenery } from '@/lib/built-in-scenery'
@@ -219,6 +219,21 @@ function Going(): React.JSX.Element | null {
 
 export function SandboxHost(): React.JSX.Element | null {
   const [seeding, setSeeding] = useState(false)
+  // While the examples are written in, nothing on the covered page is read again: each of the hundreds of writes had the
+  // sidebar and Home read all they show afresh, unseen, and the writes waited their turn behind them (22 Dec).
+  const [writing, setWriting] = useState(false)
+  useHoldWindow(writing)
+  // The menu bar and the Dock wait for the last of it too. Let go however the writing ends.
+  const heldWhile = async (write: () => Promise<unknown>): Promise<void> => {
+    setWriting(true)
+    try {
+      await window.api.haligtree('sandbox:laying', true)
+      await write()
+    } finally {
+      setWriting(false)
+      await window.api.haligtree('sandbox:laying', false)
+    }
+  }
   // Said on the root while the loader covers the window: the writing line, fixed over everything, hides under it (main.css).
   useEffect(() => {
     document.documentElement.toggleAttribute('data-seeding', seeding)
@@ -343,7 +358,8 @@ export function SandboxHost(): React.JSX.Element | null {
       // An editor on the page reads Markdown for the seed; wait for one, five seconds at most.
       for (let waited = 0; !readMarkdown('x') && waited < 5000; waited += 100) await new Promise((wait) => setTimeout(wait, 100))
       try {
-        await seedSandbox(readMarkdown)
+        // All written, what the page owes is read under the cover, before the two answers waited on below.
+        await heldWhile(() => seedSandbox(readMarkdown))
         await window.api.haligtree('settings:set', { ...settings, celebrate: true, quietStart: '00:00', quietEnd: '00:00' })
         await window.api.haligtree('sandbox:seeded')
         chime('scene')

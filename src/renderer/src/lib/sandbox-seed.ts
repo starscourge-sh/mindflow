@@ -560,8 +560,6 @@ He wrote “examination time” in 1885 and I proved him right again last June: 
     [await call<string>('gloss', duneGoal, 'Into the deep desert. Slower going, more glossary than story.'), at(-8, '22:35')],
     [await call<string>('gloss', duneGoal, 'Book Two finished on the bus. Missed my stop.'), at(-1, '18:05')]
   ]
-  // The best-known of them, and the only goal with a card on the desktop: Dune.
-  await call('goal:beacon:set', duneGoal, 'always')
   gems += 4
 
   // --- tasks, typed as a person would ------------------------------------------------
@@ -1217,10 +1215,6 @@ Found in a second-hand shop in Dublin. The next one off that shelf is his letter
   await write(akkadian, "Learn enough Akkadian to read one line of Hammurabi's code?")
   await write(sanskrit, 'Oppenheimer learnt Sanskrit to read the Gita in the original. How long did that take him?')
   await write(milkyWay, "Saw the Milky Way properly for the first time. Couldn't find words, so I counted: about 2,500 stars on a dark night, they say. I got to 40.")
-
-  // --- the stickies ----------------------------------------------------------------------
-  // Today's tasks as one sticky, ticked off through the day, under Dune's card in one column.
-  window.api.stick('today', 'today', true)
 
   // --- the pages ---------------------------------------------------------------------------
   await call('notes:day:save', day(0), { base: null,
@@ -3148,6 +3142,13 @@ Four is not many. But I finished every one I started, which has never happened b
   await call('home:opened', 'capture', creatureReads)
   await call('home:opened', 'card', redPill)
   await call('home:opened', 'capture', matrix)
+
+  // --- the stickies ----------------------------------------------------------------------
+  // Last, so they come out with the book: put up as their goal and tasks were written, Dune's card stood on the desktop
+  // over a window still saying “Setting out the examples…” (the owner, 19 Dec). The best-known of the goals, Dune, has
+  // the one goal's card; today's tasks are one sticky under it, ticked off through the day, in one column.
+  await call('goal:beacon:set', duneGoal, 'always')
+  window.api.stick('today', 'today', true)
 
   return { captures, gems, tasks }
 }

@@ -9,7 +9,10 @@ import { sandbox } from './sandbox-lib.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 if (!process.env.QA_DATA) throw new Error('QA_DATA must name the empty folder the seed is made in')
 
+const began = Date.now()
 const c = await sandbox()
+// How long a first look at the sandbox waits on “Setting out the examples…”: about 10 s on a quiet Mac since 22 Dec (20 before).
+const took = ((Date.now() - began) / 1000).toFixed(1)
 try {
   const state = await c.v('sandbox:state')
   if (!state?.seeded) throw new Error(`The sandbox did not say it was seeded: ${JSON.stringify(state)}`)
@@ -22,5 +25,5 @@ if (!existsSync(join(process.env.QA_DATA, 'sandbox', 'haligtree.db'))) {
   console.log('FAIL  the seed has no sandbox/haligtree.db')
   process.exit(1)
 }
-console.log(`PASS  seed made in ${process.env.QA_DATA}`)
+console.log(`PASS  seed made in ${process.env.QA_DATA}, laid down in ${took} s`)
 process.exit(0)

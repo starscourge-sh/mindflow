@@ -340,6 +340,16 @@ const untold = new WeakMap<BrowserWindow, Change[] | null>()
 /** Told after every change the windows are told of: the menu bar, which is no window, follows it so. */
 const afterChange: (() => void)[] = []
 export const whenChanged = (tell: () => void): void => void afterChange.push(tell)
+/**
+ * While the sandbox's examples are written in, one call after another with the window covered (sandbox.ts `laying`), the
+ * menu bar and the Dock wait and are told once at the end: rebuilt at each write, they were 2 of the 3 seconds main was
+ * busy (22 Dec).
+ */
+let laying = false
+export function holdOutside(on: boolean): void {
+  laying = on
+  if (!on) for (const tell of afterChange) tell()
+}
 /** Told after every change, a note's words included (media.ts writes down the files a note let go of). */
 const afterAny: (() => void)[] = []
 export const whenAnyChanged = (tell: () => void): void => void afterAny.push(tell)
@@ -391,7 +401,7 @@ export const changed = (what?: Change): void => {
     untold.set(win, was === null || !what ? null : [...(was ?? []), what].slice(-50))
   }
   // A note's words change nothing the menu bar shows.
-  if (what?.kind !== 'capture') for (const tell of afterChange) tell()
+  if (what?.kind !== 'capture' && !laying) for (const tell of afterChange) tell()
   for (const tell of afterAny) tell()
 }
 

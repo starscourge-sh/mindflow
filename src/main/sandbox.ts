@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
 
-import { changed, database, shutDatabase } from './captures'
+import { changed, database, holdOutside, shutDatabase } from './captures'
 import { retireKinds } from './kinds'
 import { readTheDays } from './day-moods'
 import { dayKey } from './dates'
@@ -469,6 +469,7 @@ export function registerSandbox(): void {
   // build's hot reload does, or Haligtree quit midway) left half a book, and
   // seeding again over it made two of everything (two of Dune's goal cards on
   // the desktop): the sandbox is cleared and set out again instead.
+  handle('laying', (on: boolean) => holdOutside(SANDBOX && on))
   handle('local-library', () => localLibrary())
   handle('reading', (lay: SandboxLay[]) => layReading(lay))
 
