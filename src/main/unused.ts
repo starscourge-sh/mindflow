@@ -15,7 +15,12 @@ import { PICTURE_END } from './media-words'
  * pages, glosses, tasks, settings. Matching the bare 64-letter name rather
  * than one shape of link keeps a file however it is pointed at. Scenery's
  * copies live in their own folder and are never looked at.
+ *
+ * What Haligtree wrote down about a file itself is no use of it (`RECORDS`): how it looks, the words in it, what it
+ * shows, when it was opened. Counted as one, no picture the Mac had looked at was ever found: 804 of the owner's 1,664
+ * files, 135 MB, were kept by nothing else (23 Dec).
  */
+const RECORDS = /^(picture_\w+|media_(opened|place|smaller))$/
 
 /** What the store names its files: a hash and an ending. Anything else is left alone. */
 const STORED = /^([a-f0-9]{64})\.[a-z0-9]+$/
@@ -44,6 +49,7 @@ async function used(extra: string[], mine: number): Promise<Set<string>> {
   const tables = db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all() as { name: string }[]
   if (!tables.length) throw new Error('no tables')
   for (const { name } of tables) {
+    if (RECORDS.test(name)) continue
     // Read in pages, not one long run: a big database would hold up every window.
     // By rowid, so a row added or removed meanwhile never shifts another out of the scan.
     const page = db.prepare(`select rowid as __at, * from "${name.replace(/"/g, '""')}" where rowid > ? order by rowid limit 400`)

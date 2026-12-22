@@ -21,7 +21,7 @@
 //   from Settings: Writing's row is back, and opens Writing.
 // Everything is set up through the screen (tests-set-up-like-a-person); the one seam is named where it is used.
 //   qa/run-one.sh out-x settings-walk
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checks } from './harness.mjs'
@@ -693,11 +693,22 @@ try {
   // The ↓ stands under the settings' column, not the column and the list of sections beside it (the owner, 16 Dec).
   const downAt = await h.evaluate(() => { const col = document.querySelector('[data-settings-column]'); const down = col?.closest('section')?.querySelector('[data-more-below] > *'); if (!down || !col) return null; const d = down.getBoundingClientRect(); const c = col.getBoundingClientRect(); return Math.round((d.left + d.width / 2) - (c.left + c.width / 2)) })
   check('…its ↓ is centred on the settings, not on the page beside them', downAt === null || Math.abs(downAt) <= 2, String(downAt))
+  // A picture kept two days ago whose note has gone for good since: the Mac has read it by now, and what it wrote down of it is no use of it.
+  const loose = await h.evaluate(async () => {
+    const canvas = new OffscreenCanvas(320, 200)
+    const g = canvas.getContext('2d')
+    for (let n = 0; n < 60; n++) (g.fillStyle = `hsl(${n * 37} 60% 50%)`, g.fillRect((n * 53) % 320, (n * 29) % 200, 40, 24))
+    return window.api.saveImage('image/png', new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()))
+  })
+  const looseFile = join(process.env.QA_DATA, 'sandbox', 'assets', loose.split('/').pop())
+  await h.evaluate((src) => window.api.imageText(src), loose)
+  utimesSync(looseFile, new Date(Date.now() - 2 * 86_400_000), new Date(Date.now() - 2 * 86_400_000))
   await row('Free up space').locator('button', { hasText: 'Find unused files' }).first().click()
   const unused = await until(() => shown('[role="dialog"][aria-label="Unused pictures and files"]'))
   await wait(1500)
   const unusedSaid = await said('[role="dialog"][aria-label="Unused pictures and files"]')
   check('Free up space: "Find unused files…" opens its sheet, which says what it found', unused && unusedSaid.length > 10, unusedSaid.slice(0, 160))
+  check('…a picture no note holds is among them, though the Mac has read it', await until(() => h.evaluate(() => /Picture/.test(document.querySelector('[data-unused-grid]')?.textContent ?? ''))), unusedSaid.slice(0, 300))
   await h.keyboard.press('Escape'); await wait(700)
   check('…Esc puts it away', !(await shown('[role="dialog"][aria-label="Unused pictures and files"]')))
 
