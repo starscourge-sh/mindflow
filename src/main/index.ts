@@ -7299,7 +7299,8 @@ app.whenReady().then(() => {
     if (!/\.(md|markdown|txt|text)$/i.test(String(name ?? '')) || !openFinderFile) return false
     const copy = copyOut(src, name, true)
     if (!copy) return false
-    return openFinderFile(copy.to)
+    // Not brought in (it is empty, or will not open): said already, with why.
+    return (await openFinderFile(copy.to)) || 'said'
   })
   // "Open in its app": a copy, never the stored file, handed to whatever the system opens it with.
   ipcMain.handle('open-file', async (_event, src: unknown, name: unknown) => {
