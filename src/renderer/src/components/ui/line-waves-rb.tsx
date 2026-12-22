@@ -2,7 +2,7 @@
 /**
  * LineWaves, from React Bits (reactbits.dev/backgrounds/line-waves), by David Haz, copied as published in
  * github.com/DavidHDev/react-bits (src/ts-tailwind/Backgrounds/LineWaves/LineWaves.tsx, 2 Dec 2026), unchanged but for this
- * note and the dropped "use client" line. Licence: MIT + Commons Clause License Condition v1.0, Copyright (c) 2026
+ * note, the dropped "use client" line, and its size read as laid out (`applyResize`). Licence: MIT + Commons Clause License Condition v1.0, Copyright (c) 2026
  * David Haz. It may be used, changed and published as part of an application (the owner confirmed on 26 Nov that this
  * covers Haligtree, a paid app); the component itself may not be sold, sublicensed or redistributed on its own. This
  * notice travels with the code. Used behind the digest's card (haligtree/wrap-backdrop.tsx).
@@ -381,9 +381,10 @@ const LineWaves = ({
     let resizePending = false;
     const applyResize = () => {
       const s = settingsRef.current;
-      const rect = container.getBoundingClientRect();
-      const cssWidth = Math.max(1, rect.width);
-      const cssHeight = Math.max(1, rect.height);
+      // Its size as laid out, never as a transform shows it: the digest's card is laid down scaled up to the whole window,
+      // and measured there this drew over three times the points on every frame, through the draw-in and every page after.
+      const cssWidth = Math.max(1, container.clientWidth);
+      const cssHeight = Math.max(1, container.clientHeight);
       const ratio = Math.min(
         window.devicePixelRatio || 1,
         s.maxRatio,

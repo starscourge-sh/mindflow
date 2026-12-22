@@ -862,6 +862,10 @@ try {
         const drawn = await shrink
         // When the pictures and the pages' facts were read, in ms after the card set off (the draw-in runs 8200 to 10200).
         drawn.marks = await h.evaluate(() => { const card = performance.getEntriesByName('wrap:card').at(-1)?.startTime ?? 0; return Object.fromEntries(['wrap:pictures', 'wrap:facts'].map((name) => [name, Math.round((performance.getEntriesByName(name).at(-1)?.startTime ?? NaN) - card)])) })
+        // Its light is drawn at the card's own size at rest, never at the whole window's it starts scaled up to: the week's
+        // was, over three times the points on every frame (18 to 20 Dec, up to 133 ms a frame at 1890 wide).
+        const light = await h.evaluate(() => { const [canvas, card] = ['[data-wrap-backdrop] canvas', '[data-wrap-slider]'].map((one) => document.querySelector(one)); return canvas && { drawn: canvas.width, card: card.clientWidth } })
+        check(`${period}: the light behind the card is drawn at the card's own size, half, once or twice its points`, !!light && [0.5, 1, 2].some((one) => Math.abs(light.drawn / light.card - one) < 0.01), JSON.stringify(light))
         check(`${period}: the card draws in from the whole window to its place on every frame, none held 34 ms or more, at most 3 over 20 ms (${wide ? 1890 : WIDTH} wide)`, drawn.frames >= 20 && drawn.longest < 34 && drawn.over20 <= 3, JSON.stringify(drawn))
       }
       // The counts at rest: their last line (the promise) written out to its end, before they go back into the light.
