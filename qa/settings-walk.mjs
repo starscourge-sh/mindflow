@@ -765,6 +765,9 @@ try {
     const found = await h.evaluate(async () => {
       const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 40))))
       const grids = [...document.querySelectorAll('[data-choices], [data-theme-tiles]')].filter((one) => one.getBoundingClientRect().height > 0)
+      // Held still: a sample stopped mid-way still slides to its end (the Dino to its flag, 0.7 s), then draws its last part.
+      const moving = () => grids.some((grid) => grid.getAnimations({ subtree: true }).some((one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity))
+      for (let quiet = 0, tries = 0; quiet < 3 && tries < 40; tries++) { quiet = moving() ? 0 : quiet + 1; await frame() }
       const off = []
       const alone = []
       // What a picture draws: its painted boxes, pictures and words, inside the tile.
