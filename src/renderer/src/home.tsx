@@ -2815,7 +2815,7 @@ export function Home(): React.JSX.Element {
             ...(quiet ? [{ label: 'Show everything', hint: 'Every page in the sidebar again', first: true, cue: null, run: () => void call('return:show-all').then(() => chime('unshelve')) }] : []),
             { label: 'New capture', hint: 'A blank capture in quick capture: write, then it goes to the Inbox', keys: 'C', first: true, run: () => window.api.showPrompt() },
             { label: 'Define a word', hint: 'WordNet, on this Mac. Type “define ephemeral”.', words: 'define definition dictionary wordnet meaning', cue: null, run: () => { window.dispatchEvent(new CustomEvent('haligtree:define', { detail: 'ephemeral' })) }, heard: (typed) => {
-              const word = /^define\s+([a-z][a-z'-]{2,40})$/i.exec(typed.trim())?.[1]
+              const word = /^define\s+(\p{L}[\p{L}\p{M}'’-]{2,40})$/iu.exec(typed.trim())?.[1]
               if (!word) return null
               return { label: `Define ${word}`, hint: 'WordNet, on this Mac. Nothing is saved until you say so.', cue: null, run: () => { window.dispatchEvent(new CustomEvent('haligtree:define', { detail: word })) } }
             } },

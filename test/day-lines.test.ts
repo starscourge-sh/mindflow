@@ -1,7 +1,7 @@
 // Run with: node --test test/day-lines.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { docList, isList, readLines, sortOut, splitDump, tasksOf, tasksSaid, worthSorting } from '../src/main/day-lines.ts'
+import { docList, isList, readLines, sortOut, splitDump, tasksOf, tasksSaid, thingsToDo, worthSorting } from '../src/main/day-lines.ts'
 
 test('reads list marks, ticks and indents', () => {
   const lines = readLines('- [ ] Call the bank\n  - [x] Find the form\n* Water plants\n\n1. Book the dentist\n[x] Pay rent')
@@ -184,3 +184,10 @@ for (const [file, want] of fresh)
     assert.deepEqual(wrong, [], `wrong: ${wrong.join(' | ')}`)
     assert.ok(missed.length <= 1, `missed ${missed.length}: ${missed.join(' | ')}`)
   })
+
+test('a dump that names Émilie, her name starting a sentence, is read as one with Emma is (22 Dec)', () => {
+  const dump = 'I must call the bank tomorrow. Emma wants the photos from the wedding, so I should send them to her.'
+  const accented = (text: string): string => text.replaceAll('Emma', 'Émilie')
+  assert.ok(thingsToDo(dump).length === 2, thingsToDo(dump).join(' | '))
+  assert.deepEqual(thingsToDo(accented(dump)), thingsToDo(dump).map(accented))
+})

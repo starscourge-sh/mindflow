@@ -3,7 +3,7 @@
 // in a browser is matched to it, subdomains and all, but never a lookalike.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockedSite, hostOf, letThrough, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
+import { BROWSERS, browsersSaid, blockedSite, hostOf, letThrough, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
 
 test('a typed site becomes its host', () => {
   assert.equal(hostOf('https://www.YouTube.com/watch?v=1'), 'youtube.com')
@@ -71,4 +71,11 @@ test('a task lets its own sites through, and only those', () => {
   assert.equal(withThrough('x.com', 'x.com'), 'x.com')
   assert.equal(withThrough(null, 'reddit.com'), 'reddit.com')
   assert.deepEqual(letThrough(list, []), list)
+})
+
+test('Settings names every browser the blocker can read, Orion too, and no test build of one (22 Dec: its list was written by hand)', () => {
+  const said = browsersSaid()
+  for (const one of Object.values(BROWSERS)) assert.match(said, new RegExp(one.name.replace(/^(?:Google|Microsoft) /, '').split(' ')[0]), one.name)
+  assert.match(said, /^Safari, Orion, Chrome, .* and Chromium$/)
+  assert.doesNotMatch(said, /Beta|Canary|Preview|Nightly|GX/)
 })

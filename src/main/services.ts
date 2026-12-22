@@ -36,9 +36,12 @@ export function registerServices(): void {
     module.exports.listen?.((sent) => {
       if (sent.files) {
         void takeFiles(sent.files.split('\n').filter(Boolean)).then(({ words, said }) => {
-          if ((!words && !said) || process.env.HALIGTREE_QA_AWAY) return
+          if (!words && !said) return
+          const body = said || (words === 1 ? 'A file from Finder' : `${plural(words, 'file')} from Finder`)
+          // Under test nothing shows on the screen: a walk reads what it would have said.
+          if (process.env.HALIGTREE_QA_AWAY) return void Object.assign(globalThis, { servicesSaid: body })
           const sounds = setting('sounds', true)
-          new Notification({ title: said ? 'From Finder' : 'In your Inbox', body: said || (words === 1 ? 'A file from Finder' : `${plural(words, 'file')} from Finder`), silent: !sounds }).show()
+          new Notification({ title: said ? 'From Finder' : 'In your Inbox', body, silent: !sounds }).show()
         })
         return
       }

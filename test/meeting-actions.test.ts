@@ -68,3 +68,9 @@ test('a meeting kept the old way folds into its own kind, every word kept', () =
   assert.deepEqual(folded.content[1].attrs!.lines, [{ id: 'l0', who: 's1', at: 1.2, end: 3, text: 'Hello', marked: true }, { id: 'l1', who: 'you', at: 4, end: 5, text: '' }])
   assert.equal(foldMeeting(folded), folded, 'folding twice changes nothing')
 })
+
+test('the person asked by name owns the item whatever letters the name has, and “Okay” is nobody (22 Dec)', () => {
+  const owner = (text: string): string => foundActions([{ id: 'l0', who: 's1', at: 0, end: 2, text }, { id: 'l1', who: 's2', at: 3, end: 4, text: 'Yes.' }])[0]?.owner
+  for (const name of ['Thandi', 'Zoë', 'Émilie', 'José', 'Jean-Luc', 'O’Brien', 'Łukasz']) assert.equal(owner(`${name}, can you send the designs by Friday?`), name)
+  assert.equal(owner('Okay, can you send the designs by Friday?'), 's2')
+})

@@ -315,7 +315,7 @@ function layer(view: EditorView, id: string, up: boolean): void {
 async function shelve(src: string, whole?: string): Promise<void> {
   const now = (await haligtree.settings()).stickerShelf ?? []
   if (now.includes(src)) return void toast("Already on your sticker shelf")
-  await haligtree.setSettings({ stickerShelf: [src, ...now].slice(0, 60) })
+  await haligtree.setSettings({ stickerShelf: [src, ...now] })
   chime("shelve")
   toast(whole ? `Kept on your sticker shelf whole: ${whole}` : "Kept on your sticker shelf: type /sticker in a note to stick it on", () => void haligtree.setSettings({ stickerShelf: now }))
 }
@@ -523,7 +523,7 @@ async function bring(editor: Editor, file: File): Promise<void> {
   if (editor.isDestroyed) return
   stickOn(editor, src, look.ratio)
   const now = (await haligtree.settings()).stickerShelf ?? []
-  if (!now.includes(src)) void haligtree.setSettings({ stickerShelf: [src, ...now].slice(0, 60) })
+  if (!now.includes(src)) void haligtree.setSettings({ stickerShelf: [src, ...now] })
 }
 
 // --- The shelf: “/sticker” ---------------------------------------------------------------------------------------
@@ -596,9 +596,9 @@ function Shelf({ editor, kept, at, onClose }: { editor: Editor; kept: string[]; 
       onDragOver={(event) => (event.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)}
       onDrop={(event) => (event.preventDefault(), take([...event.dataTransfer.files].find((file) => file.type.startsWith("image/"))))}
       onPaste={(event) => take([...event.clipboardData.files].find((file) => file.type.startsWith("image/")))}
-      className={`${FLOAT} hg-shelf fixed z-[60] flex flex-col gap-2 rounded-float p-2 ${over ? "hg-shelf-over" : ""}`} style={{ left, top, width }}>
+      className={`${FLOAT} hg-shelf fixed z-[60] flex flex-col gap-2 rounded-float p-2 ${over ? "hg-shelf-over" : ""}`} style={{ left, top, width, maxHeight: window.innerHeight - top - 12 }}>
       {shelf.length > 0 && (
-        <Island title="Your stickers">
+        <Island title="Your stickers" className="min-h-0 overflow-y-auto">
           <div className="grid grid-cols-4 gap-1 p-1.5">
             {shelf.map((src, n) => (
               <div key={src} className="group/sticker relative">
@@ -616,7 +616,7 @@ function Shelf({ editor, kept, at, onClose }: { editor: Editor; kept: string[]; 
           </div>
         </Island>
       )}
-      <Island title={shelf?.length ? undefined : "Stickers"} className="!mt-0">
+      <Island title={shelf?.length ? undefined : "Stickers"} className="!mt-0 shrink-0">
         <button type="button" data-row data-sticker-add className="hg-shelf-add" onClick={() => void pickFiles({ title: "Choose a sticker", accept: "image/png,image/svg+xml,image/webp,image/jpeg,image/gif,image/heic" }).then(([one]) => take(one))}>
           <span className="hg-shelf-add-mark" aria-hidden><ImagePlus className="size-4" strokeWidth={1.75} /></span>
           <span className="flex min-w-0 flex-col items-start">

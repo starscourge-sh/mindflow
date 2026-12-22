@@ -57,7 +57,7 @@ import { PictureTiles } from './picture-tiles'
 import { DatePicker } from './date-picker'
 import { InkDot, Swatch } from './dot'
 import { placeFor } from './picker-at'
-import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural } from '../../../../main/dates'
+import { ago, dayjs, dayKey, dayMonth, dayName, noon, num, plural, startOfDay } from '../../../../main/dates'
 import { taskName } from '@/lib/tasks'
 import { LINE_INK, ProgressBar } from './progress-bar'
 import { inkOf, useMilestones, type Milestone } from '@/lib/milestones'
@@ -1214,7 +1214,7 @@ export function Answers({ item, small = false, onPick }: { item: { id: string; g
   const pick = (how: 'made it' | 'missed' | 'let go'): void => (onPick ? onPick(how) : settle(item, how))
   // Its day passed and not there yet: a week more, the goal's “+10 min”, with Undo.
   const more = (): void => {
-    const target = dayKey(Date.now() + 7 * 86_400_000)
+    const target = dayKey(startOfDay(7))
     void haligtree.goalDates(item.id, { target }).then((ok) => {
       if (!ok) return chime('nope')
       chime('more')

@@ -35,7 +35,7 @@ import { docList, tasksSaid } from './day-lines'
 import { advance, dateIn, leadingTag, lengthApart, readTask } from './task-words'
 import { linkTaskPeople } from './sources'
 import { linkName, linkOut, wordsLeft } from './task-links'
-import { clock, dayKey, dayjs, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
+import { clock, dayKey, dayjs, daysApart, daysFromToday, monthName, noon, num, startOfDay, plural } from './dates'
 import { backUpWatched, backupBase, backupDir, backupStatus, checkMarkdown, chooseFolder, why, writeMarkdown } from './backup'
 import { copyBook, here as hereBook, nameOf as nameOfBook } from './books'
 import { bookFolder, bookIn, clearOldCopy, keepFolder, kept as keptFolder, oldCopyFiles, writeBack } from './book-folder'
@@ -64,7 +64,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, LIFTED_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -1104,8 +1104,7 @@ const dueLoad = (): DayLoad => {
   // Counted by your own calendar day in SQLite: a big deck has 20,000 cards ahead, and placing each one's day here took
   // 6 ms of every grade.
   for (const { day: on, n } of database().prepare("select date(due_at, 'localtime') as day, count(*) as n from nuggets where due_at >= ? and suspended = 0 and archived_at is null group by 1").all(new Date(from).toISOString()) as { day: string; n: number }[]) {
-    const [y, m, d] = on.split('-').map(Number)
-    const day = Math.round((new Date(y, m - 1, d).getTime() - from) / 86400000)
+    const day = daysFromToday(on)
     counts.set(day, (counts.get(day) ?? 0) + n)
   }
   const made = new Map<number, ReturnType<typeof fsrs>>()
@@ -1121,9 +1120,9 @@ const dueLoad = (): DayLoad => {
 
 /** Heavy days spread out: a card coming back in 3 days or more lands on the lightest day near its own, and off a lighter weekday if one is set. */
 const landed = (due: Date, load: DayLoad): Date => {
-  const days = Math.round((startOfDay(0, due) - startOfDay()) / 86400000)
+  const days = daysFromToday(due)
   const moved = balancedDay(days, load, (day) => load.lighter.includes(new Date(startOfDay(day)).getDay()))
-  return moved === days ? due : new Date(due.getTime() + (moved - days) * 86400000)
+  return moved === days ? due : dayjs(due).add(moved - days, 'day').toDate()
 }
 
 /**
@@ -1786,7 +1785,7 @@ export function registerHaligtree(): void {
   toReminders(db)
   goalsOut(db, (capture) => {
     const named = dateIn(capture.title ?? '')
-    const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))
+    const target = dayKey(named && named.getTime() > Date.now() ? named : startOfDay(30))
     db.prepare("insert into nuggets (id, capture_id, tier, kind, title, body, goal_at, goal_from, goal_color, private, created_at, updated_at) values (?, ?, 'goal', 'note', ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(randomUUID(), capture.id, cut(String(capture.title ?? '').trim(), 300) || 'Untitled', capture.body ?? 'null', target, dayKey(), freeGoalColor(), capture.private, now(), now())
   })
@@ -1945,7 +1944,7 @@ export function registerHaligtree(): void {
   const mcpBook = {
     // The search ⌘K has (book-find.ts), without anything private. Read out of the notes as they are stored, "text" or
     // "paragraph" gave twenty notes with no such word in them: every note's own JSON says both.
-    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], true]))
+    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], { forOthers: true }]))
       .filter((one) => one.match !== 'near').slice(0, 20).map(({ id, label }) => ({ id, title: label.trim() || 'Note' })),
     read: (id: string) => {
       const cap = db.prepare(`select ${LABEL} as title, body, private from captures where id = ?`).get(id) as { title: string; body: string | null; private: number } | undefined
@@ -2245,7 +2244,7 @@ export function registerHaligtree(): void {
     // A goal kept is a goal: on the Goals page, aiming for the day its words name, or a month on.
     if (capture.kind === 'goal') {
       const named = dateIn(capture.title ?? '')
-      const target = dayKey(named && named.getTime() > Date.now() ? named : new Date(Date.now() + 30 * 86400000))
+      const target = dayKey(named && named.getTime() > Date.now() ? named : startOfDay(30))
       const goal = randomUUID()
       db.prepare("insert into nuggets (id, capture_id, tier, kind, title, body, why, goal_at, goal_from, goal_color, private, created_at, updated_at) values (?, ?, 'goal', 'note', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .run(goal, id, cut(String(capture.title ?? '').trim(), 300) || 'Untitled', capture.body ?? 'null', line?.trim() || null, target, dayKey(), freeGoalColor(), capture.private, now(), now())
@@ -3759,7 +3758,7 @@ export function registerHaligtree(): void {
     // How many were reviewed today, and when the last was: Review counts the day, not the sitting.
     const day = db.prepare('select count(*) n, max(reviewed_at) last from review_log where reviewed_at >= ?').get(since) as { n: number; last: string | null }
     // Days reviewed in the last seven, today included: one day off cannot break it, unlike a run.
-    const week = (db.prepare("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ?").get(new Date(startOfDay() - 6 * 86400000).toISOString()) as { n: number }).n
+    const week = (db.prepare("select count(distinct date(reviewed_at, 'localtime')) n from review_log where reviewed_at >= ?").get(new Date(startOfDay(-6)).toISOString()) as { n: number }).n
     return { seconds: pace ? Math.round(pace / 1000) : null, kept: prompt ? { prompt, days: Math.floor(best!.gap!) } : null, done: day.n, last: day.last, week }
   })
   // How long a card takes you, from your last 200 reviews, each counted as 60 seconds at most (a card left open is not a slow card).
@@ -4075,8 +4074,8 @@ export function registerHaligtree(): void {
     // The day the pressed button showed, kept: its days were read when the card was put up, and the cards graded
     // since may have filled that day, which would move this one a day off what it promised. Only a day or two, only
     // ahead of today, so a card left on screen for a week is still set by today's schedule.
-    const off = shown ? Math.round((startOfDay(0, new Date(shown)) - startOfDay(0, due)) / 86400000) : 0
-    if (off && Math.abs(off) <= 2 && startOfDay(0, new Date(shown!)) > startOfDay()) due = new Date(due.getTime() + off * 86400000)
+    const off = shown ? daysApart(due, shown) : 0
+    if (off && Math.abs(off) <= 2 && daysFromToday(shown!) > 0) due = dayjs(due).add(off, 'day').toDate()
     card.due = due
     db.prepare('update nuggets set state = ?, due_at = ?, edited_since_review = 0 where id = ?').run(JSON.stringify(card), due.toISOString(), id)
     // The example deck's cards are scheduled but never logged: no streak, heatmap or stats of yours counts them.
@@ -5110,10 +5109,10 @@ export function registerHaligtree(): void {
     const read = db.prepare('select src from pdf_reading where read_at >= ? and read_at < ? order by page desc limit 1').get(since, until) as { src: string } | undefined
     // Called as the shelf calls it (bookNamer): the name it came under, never a junk title written inside the file.
     const book = read && { src: read.src, title: bookNamer(db)(read.src) }
-    // One line you wrote that month, the longest plain sentence of a note of your own (no quote, no web clip, nothing
+    // One line you wrote that month, the longest plain sentence of a note of your own (no quote or passage, no web clip, nothing
     // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
     // painting's caption as the person's own words).
-    const lines = (db.prepare("select body from captures where kind not in ('quote', 'link') and coalesce(body, '') not like '%\"type\":\"image\"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
+    const lines = (db.prepare(`select body from captures where ${OWN_NOTE} and kind != 'link' and coalesce(body, '') not like '%"type":"image"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?`).all(since, until) as { body: string | null }[])
       .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,

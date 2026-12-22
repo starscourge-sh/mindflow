@@ -95,7 +95,7 @@ function FileLook({ one, from, start, onClose }: { one: Shown; from: DOMRect | n
   }, [])
   const openOwn = (): void => void window.api.openFile(one.src, one.name).then((done) => (done ? (chime("open"), close()) : refuse("No app on this Mac opens it")))
   // Brought in as a note, as the same file opened from Finder is, and opened there.
-  const asNote = (): void => void call<boolean>("media:as-note", one.src, one.name).then((done) => (done ? (chime("promote"), close()) : refuse("This file could not be brought in as a note")))
+  const asNote = (): void => void call<boolean | "said">("media:as-note", one.src, one.name).then((done) => (done === "said" ? undefined : done ? (chime("promote"), close()) : refuse("This file could not be brought in as a note")))
   return (
     <div ref={box} tabIndex={-1} className="mf-look outline-none" role="dialog" aria-label={`Preview of ${one.name || kindWord(one)}`} aria-modal="true" data-file-look={one.kind}>
       <div ref={backdrop} className="mf-look-backdrop" onClick={close} />

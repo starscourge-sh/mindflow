@@ -45,6 +45,13 @@ export const GEM_NOTE = "remembered_at is not null and status != 'discarded'"
 export const LIFTED_NOTE = "(kind = 'passage' or (kind in ('quote', 'word') and coalesce(passage, origin_id, page_url) is not null))"
 export const isLifted = (row: { kind?: unknown; passage?: unknown; origin_id?: unknown; page_url?: unknown }): boolean =>
   row.kind === 'passage' || ((row.kind === 'quote' || row.kind === 'word') && (row.passage ?? row.origin_id ?? row.page_url) != null)
+/**
+ * Whether a note of this kind is the person's own words, a page of theirs: never a quote or a passage, which are lines
+ * somebody else wrote. The one answer for every count of what was written and every “line you wrote” (the digest took a
+ * passage for the person's own words, and Stats a quote for a page they wrote). `OWN_NOTE` asks it of a row.
+ */
+export const ownWords = (kind: string): boolean => kind !== 'quote' && kind !== 'passage'
+export const OWN_NOTE = "kind not in ('quote', 'passage')"
 /** A question as the Questions view lists it. */
 export const QUESTION_NOTE = "kind = 'question' and status != 'discarded'"
 

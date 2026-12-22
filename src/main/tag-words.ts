@@ -9,6 +9,8 @@
 export const TAG_PART = String.raw`[\p{L}\p{M}\p{N}\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f\u20e3_-]`
 /** The tag itself, after its "#": usable inside a bigger pattern (needs the `u` flag). */
 export const TAG = String.raw`[\p{L}\p{Extended_Pictographic}]${TAG_PART}*`
+/** Whether the words after a place go on with the tag before it: the caret stands inside a tag already written. */
+export const goesOn = (after: string): boolean => new RegExp(`^${TAG_PART}`, 'u').test(after)
 
 /**
  * One tag as written, "#tag" and not "#tagged", after `before` (group 1),

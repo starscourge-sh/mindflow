@@ -33,6 +33,7 @@ import { LABEL, LIST, bookFunctions } from './book-words'
 import { makeFindTables } from './find-files'
 import { addPick, makePicks, readPicks } from './picks'
 import { ask, endReader, forgetWords, startReader } from './reader'
+import type { Narrow } from './book-find'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
@@ -598,7 +599,7 @@ export function registerCaptures(): void {
   // New words read in a picture: every note's words and search's list are read again.
   registerPictureWords(() => (forgetRead(), forgetWords()))
   ipcMain.handle('captures:search', (_event, query: unknown) => ask('search', [query]))
-  ipcMain.handle('captures:find', (event, query: unknown, only: unknown, asker: unknown) => ask('find', [bookStamp(), query, only], typeof asker === 'string' ? `find:${event.sender.id}:${asker}` : undefined))
+  ipcMain.handle('captures:find', (event, query: unknown, only: unknown, asker: unknown, narrow: Narrow | null) => ask('find', [bookStamp(), query, only, narrow], typeof asker === 'string' ? `find:${event.sender.id}:${asker}` : undefined))
   ipcMain.handle('captures:named', (_event, query: unknown, exact: unknown) => ask('named', [bookStamp(), query, exact]))
 
   // What search previews: 30 blocks of one note, which fill the pane (a 2 MB note whole took longer to draw than to

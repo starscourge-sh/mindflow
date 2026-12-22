@@ -76,9 +76,9 @@ export function placeRows({ projects, folders }: Places, query: string): NoteSug
   return rows
 }
 
-/** A new project or folder made from ">", said with Undo as anything made is. Gives back its name, or null. */
+/** A new project or folder made from ">", said with Undo as anything made is. Gives back its name, or null; one that fails is said with why (ui.tsx `onFail`). */
 export async function makePlace(name: string, project: boolean): Promise<string | null> {
-  const id = await (project ? projects : folders).make(name).catch(() => null)
+  const id = await (project ? projects : folders).make(name)
   if (!id) return null
   chime('promote')
   toast(`Made the ${project ? 'project' : 'folder'} “${name}”`, () => void (project ? projects : folders).remove(id).then(() => chime('undo')))

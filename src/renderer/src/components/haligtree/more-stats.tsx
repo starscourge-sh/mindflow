@@ -3,7 +3,8 @@ import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { taskName } from '@/lib/tasks'
 import { Fact, N, Section } from './stats-view'
-import { num, plural } from '../../../../main/dates'
+import { daysFromToday, num, plural } from '../../../../main/dates'
+import { ShowMore, useShowMore } from './show-more'
 
 type TaskStats = { done: number; dated: number; onTime: number; late: number; waitedDays: number | null; moved: { id: string; title: string; reschedules: number; rollovers: number }[] }
 
@@ -136,17 +137,18 @@ export function GoalStepsSection(): React.JSX.Element | null {
   useReading(!goals)
   // Only goals with a step in the last four weeks: a goal of four zeros is left out (work list 311).
   const stepped = (goals ?? []).filter((one) => one.weeks.some((n) => n > 0))
+  const open = useShowMore(stepped, 8)
   if (!stepped.length) return null
   const weeksLeft = (day: string | null): string => {
     if (!day) return 'no day set'
-    const n = Math.ceil((Date.parse(`${day}T12:00`) - Date.now()) / (7 * 86_400_000))
+    const n = Math.floor(daysFromToday(day) / 7)
     return n < 0 ? 'its day has passed' : n === 0 ? 'its day is this week' : `${plural(n, 'week')} to its day`
   }
   return (
     <Section title="Steps toward your goals">
       <p data-goal-rule className="text-meta text-(--mf-muted-strong)">A step is a log on the goal, or something done on a task or habit that is part of it. A goal does not say how many steps it needs, so each is set beside the weeks left to its day, not against a number made up for it.</p>
       <ul data-goal-steps className="flex flex-col gap-1">
-        {stepped.slice(0, 8).map((one) => (
+        {open.shown.map((one) => (
           <li key={one.id}>
             <button type="button" onClick={() => (chime('open'), window.api.openInHome('goal', one.id))} className="flex w-full cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60">
               <span className="max-w-full truncate text-foreground">{one.title}</span>
@@ -161,6 +163,7 @@ export function GoalStepsSection(): React.JSX.Element | null {
           </li>
         ))}
       </ul>
+      <ShowMore total={stepped.length} shown={open.shown.length} few={8} onMore={open.onMore} onFewer={open.onFewer} />
     </Section>
   )
 }

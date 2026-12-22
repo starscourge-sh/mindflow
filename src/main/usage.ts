@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 
 import { database, quietly } from './captures'
-import { dayKey } from './dates'
+import { dayKey, startOfDay } from './dates'
 
 /**
  * How you use the main window, counted on this Mac only and never sent
@@ -22,7 +22,7 @@ export type Usage = { days: number; since: string | null; pages: { what: string;
 export function registerUsage(): void {
   const db = database()
   db.exec('create table if not exists usage_counts (day text not null, kind text not null, what text not null, n integer not null default 0, primary key (day, kind, what))')
-  db.prepare('delete from usage_counts where day < ?').run(dayKey(new Date(Date.now() - 550 * 86_400_000)))
+  db.prepare('delete from usage_counts where day < ?').run(dayKey(startOfDay(-550)))
   const add = db.prepare('insert into usage_counts (day, kind, what, n) values (?, ?, ?, 1) on conflict (day, kind, what) do update set n = n + 1')
 
   // One page opened (`page` null when only the way is counted: the same page, another note on it), and how.
@@ -40,7 +40,7 @@ export function registerUsage(): void {
   // The last `days` days, summed: each page and each way with its count, most first.
   ipcMain.handle('haligtree:usage', (_event, days: unknown = 30): Usage => {
     const span = Math.max(1, Math.min(400, Number(days) || 30))
-    const from = dayKey(new Date(Date.now() - (span - 1) * 86_400_000))
+    const from = dayKey(startOfDay(1 - span))
     const sum = (kind: string): { what: string; n: number }[] =>
       db.prepare('select what, sum(n) as n from usage_counts where kind = ? and day >= ? group by what order by n desc, what').all(kind, from) as { what: string; n: number }[]
     const first = db.prepare('select min(day) as day from usage_counts').get() as { day: string | null }

@@ -2,7 +2,7 @@
  * A recording left behind by a crash, as words and lines: what its offer says, and the lines as they were written to
  * its folder while it recorded. No Electron here, so a test reads it (test/meeting-left.test.ts).
  */
-import { clock } from './dates.ts'
+import { clock, daysApart } from './dates.ts'
 
 export type Line = { id: string; track: 'you' | 'others'; text: string; start: number; end: number; final: boolean; speaker: string }
 
@@ -20,8 +20,7 @@ export function keptFor(seconds: number): string {
 /** "A recording from today at 14:10 stopped early: 42 min kept". */
 export function offerWords(startedAt: string, seconds: number, now = new Date()): string {
   const at = new Date(startedAt)
-  const day = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const ago = Math.round((day(now) - day(at)) / 86400000)
+  const ago = daysApart(at, now)
   const when = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
   return `A recording from ${when} at ${clock(at)} stopped early: ${keptFor(seconds)} kept`
 }

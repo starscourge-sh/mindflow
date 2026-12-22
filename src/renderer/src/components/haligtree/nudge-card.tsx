@@ -73,7 +73,7 @@ export function NudgeCards(): React.JSX.Element {
       const nudge = one as Nudge
       // The same task or review again replaces its card rather than stacking a second.
       // Three at most are shown; the rest wait under them as “+2 more” and come up as those are answered.
-      setCards((all) => [nudge, ...all.filter((card) => keyOf(card) !== keyOf(nudge))].slice(0, 12))
+      setCards((all) => [nudge, ...all.filter((card) => keyOf(card) !== keyOf(nudge))])
       // A sticky just hidden made its own sound as it went: the card says so quietly.
       // A site sent away is a soft “not now”, never a bell.
       if (nudge.kind === 'blocked') chime('nope')

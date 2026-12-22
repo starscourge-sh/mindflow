@@ -10,6 +10,7 @@ import { saveImage, saveLinkedImage } from "@/extensions/image-drop"
 import { pickFiles } from "@/lib/pick-files"
 import { Orb } from "@/components/haligtree/orb"
 import { TabChips } from "@/components/haligtree/tab-chips"
+import { goneSaid } from "../../../../main/embeds"
 
 type Tab = "add" | "link"
 const IMAGE_TABS = [{ value: "add", label: "Add" }, { value: "link", label: "Link" }] as const
@@ -61,7 +62,7 @@ export function ImagePlaceholderView({ editor, node, getPos }: NodeViewProps) {
   }
 
   // A picture from Obsidian still being looked for: the orb, and nothing to click yet.
-  const { embed, missing } = node.attrs as { embed: string | null; missing: string | null }
+  const { embed, missing, tooBig } = node.attrs as { embed: string | null; missing: string | null; tooBig: number | null }
   if (embed && !missing)
     return (
       <NodeViewWrapper className="tiptap-image-placeholder" data-embed-waiting="">
@@ -77,7 +78,7 @@ export function ImagePlaceholderView({ editor, node, getPos }: NodeViewProps) {
         <PopoverTrigger asChild>
           <button type="button" className="tiptap-image-placeholder-row" title={missing ? "Choose the picture" : undefined}>
             <ImagePlusIcon />
-            <span>{missing ? `Picture not found in your Obsidian vaults: ${missing}` : "Add an image"}</span>
+            <span>{missing ? goneSaid(missing, tooBig) : "Add an image"}</span>
           </button>
         </PopoverTrigger>
 

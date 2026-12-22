@@ -3,9 +3,10 @@ import { createHash, randomUUID } from 'crypto'
 import { mkdir, readFile, readdir, realpath, rename, stat, writeFile } from 'fs/promises'
 import { homedir } from 'os'
 import { join, sep } from 'path'
-import { SHOWN, cleanRef, nameOf, tailOf } from './embeds'
+import { EMBED_MOST, SHOWN, cleanRef, nameOf, tailOf } from './embeds'
 import { convertOnMac, turnsInto } from './mac-convert'
 import { PICTURE_END, endOf } from './media-words'
+import { APP_NAME } from './name'
 import { assetsDir, lookAhead } from './pictures'
 
 /**
@@ -19,8 +20,6 @@ import { assetsDir, lookAhead } from './pictures'
 const configPath = (): string | null =>
   process.env.HALIGTREE_OBSIDIAN_CONFIG || (process.env.HALIGTREE_QA_AWAY !== undefined ? null : join(homedir(), 'Library', 'Application Support', 'obsidian', 'obsidian.json'))
 
-/** Bigger than this is left where it is: a note is no place for a film. */
-const MAX_BYTES = 100 * 1024 * 1024
 /** A vault's own notes. */
 const NOTE = /\.md$/i
 /** How many files one vault's index walks at most, and for how long. */
@@ -84,6 +83,12 @@ export const isVault = async (path: string): Promise<boolean> => (await vaults()
 /** Each vault's files Haligtree can show, and its notes, by lowercased name. */
 const indexes = new Map<string, { at: number; byName: Map<string, string[]>; capped: boolean }>()
 
+/** Why a folder or file on the Mac could not be read, in words. */
+export const whyShut = (error: unknown): string => {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  return code === 'EPERM' || code === 'EACCES' ? `your Mac does not let ${APP_NAME} open it` : code === 'ENOENT' ? 'it is not there any more: moved or renamed?' : error instanceof Error ? error.message : String(error)
+}
+
 /**
  * Walk a vault for files Haligtree shows and for its notes, folders nearest
  * the top first. Its settings, trash and hidden folders and any node_modules
@@ -130,13 +135,13 @@ const indexOf = async (root: string, fresh: boolean): Promise<{ byName: Map<stri
   return walk
 }
 
-/** A file, only if it really sits inside the vault (no link out of it) and is a size worth bringing. */
+/** A file, only if it really sits inside the vault (no link out of it) and holds something. */
 async function inside(root: string, path: string): Promise<{ path: string; size: number; mtime: number } | null> {
   try {
     const [real, top] = await Promise.all([realpath(path), realpath(root)])
     if (!real.startsWith(top + sep) || !SHOWN.test(real)) return null
     const info = await stat(real)
-    if (!info.isFile() || !info.size || info.size > MAX_BYTES) return null
+    if (!info.isFile() || !info.size) return null
     return { path: real, size: info.size, mtime: info.mtimeMs }
   } catch {
     return null
@@ -149,7 +154,7 @@ async function inside(root: string, path: string): Promise<{ path: string; size:
  * name, as Obsidian itself finds `![[name.png]]`. Several by that name: the
  * one whose path ends the same way, then the open vault's, then the newest.
  */
-async function findEmbed(raw: string): Promise<string | null> {
+async function findEmbed(raw: string): Promise<{ path: string; size: number } | null> {
   const ref = cleanRef(raw)
   if (!ref) return null
   const known = await vaults()
@@ -157,26 +162,26 @@ async function findEmbed(raw: string): Promise<string | null> {
   if (ref.startsWith('/')) {
     for (const vault of known) {
       const hit = await inside(vault.path, ref)
-      if (hit) return hit.path
+      if (hit) return hit
     }
   }
   if (tail.includes('/'))
     for (const vault of known) {
       const hit = await inside(vault.path, join(vault.path, tail))
-      if (hit) return hit.path
+      if (hit) return hit
     }
   const name = nameOf(ref).toLowerCase()
   const ending = `/${tail.toLowerCase()}`
   for (const fresh of [false, true]) {
-    const found: { path: string; mtime: number; rank: number }[] = []
+    const found: { path: string; size: number; mtime: number; rank: number }[] = []
     for (const [at, vault] of known.entries()) {
       const index = await indexOf(vault.path, fresh)
       for (const path of index.byName.get(name) ?? []) {
         const hit = await inside(vault.path, path)
-        if (hit) found.push({ path: hit.path, mtime: hit.mtime, rank: (path.toLowerCase().endsWith(ending) ? 0 : 10) + (vault.open ? 0 : 1) + at / 1000 })
+        if (hit) found.push({ ...hit, rank: (path.toLowerCase().endsWith(ending) ? 0 : 10) + (vault.open ? 0 : 1) + at / 1000 })
       }
     }
-    if (found.length) return found.sort((a, b) => Math.floor(a.rank) - Math.floor(b.rank) || b.mtime - a.mtime)[0].path
+    if (found.length) return found.sort((a, b) => Math.floor(a.rank) - Math.floor(b.rank) || b.mtime - a.mtime)[0]
   }
   return null
 }
@@ -197,16 +202,20 @@ export const vaultRoots = async (kept: string[]): Promise<string[]> => [...new S
  * the end of its path. A vault that is gone or cannot be read is said apart,
  * so a link can say why it found nothing.
  */
-export async function findVaultNotes(name: string, roots: string[]): Promise<{ found: VaultNote[]; unread: string[] }> {
+export async function findVaultNotes(name: string, roots: string[]): Promise<{ found: VaultNote[]; unread: { path: string; why: string; gone: boolean }[] }> {
   const wanted = name.trim().replace(/\.md$/i, '').replace(/^\/+/, '')
   const file = `${wanted.split('/').pop()!.toLowerCase()}.md`
   const ending = wanted.includes('/') ? `/${wanted.toLowerCase()}.md` : null
   const found = new Map<string, VaultNote>()
-  const unread: string[] = []
+  const unread: { path: string; why: string; gone: boolean }[] = []
   for (const root of roots) {
-    const top = await realpath(root).catch(() => null)
-    if (!top || !(await stat(top).then((info) => info.isDirectory(), () => false))) {
-      unread.push(root)
+    // Opened, not only looked at: a vault the Mac will not let the app read is there to `stat`, and read as holding nothing.
+    let top: string
+    try {
+      top = await realpath(root)
+      await readdir(top)
+    } catch (error) {
+      unread.push({ path: root, why: whyShut(error), gone: ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '') })
       continue
     }
     // As the picture finder does: the walk kept a while, walked again when it finds nothing.
@@ -224,6 +233,8 @@ export async function findVaultNotes(name: string, roots: string[]): Promise<{ f
   return { found: [...found.values()], unread }
 }
 
+/** A file found, and left where it is: a note is no place for a film. */
+type TooBig = { name: string; size: number; tooBig: true }
 /** What a found file became in Haligtree's store. */
 interface BroughtIn {
   src: string
@@ -261,11 +272,12 @@ export async function keepFile(path: string, assets = assetsDir()): Promise<Brou
   return { src: `haligtree://assets/${file}`, name: nameOf(path), size: bytes.byteLength, image }
 }
 
-/** Each reference as the stored file it became, or null where none was found. */
-export async function bringEmbeds(refs: string[], assets = assetsDir()): Promise<(BroughtIn | null)[]> {
+/** Each reference as the stored file it became, one too big for a note named with its size, or null where none was found. */
+export async function bringEmbeds(refs: string[], assets = assetsDir()): Promise<(BroughtIn | TooBig | null)[]> {
   return Promise.all(refs.map(async (ref) => {
-    const path = await findEmbed(ref).catch(() => null)
-    return path ? keepFile(path, assets).catch(() => null) : null
+    const hit = await findEmbed(ref).catch(() => null)
+    if (hit && hit.size > EMBED_MOST) return { name: nameOf(hit.path), size: hit.size, tooBig: true as const }
+    return hit ? keepFile(hit.path, assets).catch(() => null) : null
   }))
 }
 

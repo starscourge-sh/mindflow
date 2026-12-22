@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { bookFinder } from './book-find'
+import { bookFinder, type Narrow } from './book-find'
 import { bookOffers, type OffersNeeds } from './book-offers'
 import type { Pictures } from './picture-lines'
 import { bookFeed, type FeedAsk, type Takes } from './book-feed'
@@ -61,7 +61,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
   return {
     jobs: {
       /** ⌘K: every word typed, in a note's name or its words (book-find.ts). */
-      find: (_gone: Gone, stamp: number, query: unknown, only?: unknown, forOthers?: unknown) => finder.find(stamp, query, only, forOthers),
+      find: (_gone: Gone, stamp: number, query: unknown, only?: unknown, narrow?: Narrow | null) => finder.find(stamp, query, only, narrow),
       /** `@`: notes by name or handle. */
       search: (_gone: Gone, query: unknown) => finder.search(query),
       /** `@`: gems, pages and questions by name. */

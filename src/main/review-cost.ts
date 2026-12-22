@@ -1,4 +1,5 @@
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card } from 'ts-fsrs'
+import { startOfDay } from './dates.ts'
 
 /**
  * What a review setting costs, worked out on your own cards: the next 30 days
@@ -10,8 +11,6 @@ import { createEmptyCard, fsrs, generatorParameters, Rating, type Card } from 't
  * Nothing here touches the database: the caller hands in the cards.
  */
 export type CostCards = { cards: Card[]; unseen: number; weights: number[]; now: number }
-
-const DAY = 86_400_000
 
 /** A small, fixed random sequence (mulberry32): the same run every time. */
 const seeded = (seed: number): (() => number) => () => {
@@ -25,13 +24,12 @@ const seeded = (seed: number): (() => number) => () => {
 export function reviewsADay({ cards, unseen, weights, now }: CostCards, retention: number, newPerDay: number, days = 30): number {
   const scheduler = fsrs(generatorParameters({ request_retention: retention, learning_steps: ['10m', '1d'], enable_fuzz: false, w: weights }))
   const random = seeded(42)
-  const start = new Date(now).setHours(0, 0, 0, 0)
   let deck = cards.map((card) => ({ ...card }))
   let left = unseen
   let total = 0
   for (let day = 0; day < days; day++) {
-    const end = start + (day + 1) * DAY
-    const from = Math.max(now, start + day * DAY)
+    const end = startOfDay(day + 1, new Date(now))
+    const from = Math.max(now, startOfDay(day, new Date(now)))
     // Today's new cards join the deck as Review would bring them in.
     const fresh = Math.min(left, Math.max(0, Math.round(newPerDay)))
     left -= fresh

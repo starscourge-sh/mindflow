@@ -19,6 +19,11 @@ export const RETIRED: Record<string, { kind: string; tag?: string }> = {
 /** The kinds called something else on the screen than in the book: a person types the word they see (`kind:task`). */
 export const KIND_SHOWN: Record<string, string> = { task: 'todo', term: 'word' }
 
+/** How many rows a search brings at first; “Show 100 more” under them brings the next lot. */
+export const FOUND_FEW = 60
+/** Which of ⌘K's chips a thing found answers to: a gem (a note marked to remember) or a goal to “Gems”, a note to “Captures”. */
+export const chipOf = (one: { type: string; remembered?: number | boolean }): string => (one.type === 'capture' ? (one.remembered ? 'gem' : 'capture') : one.type === 'goal' ? 'gem' : one.type)
+
 /** Another note's name inside a link to it: a link in a document, or one written out in plain words. */
 const LINK_NAME = /"label":"(?:[^"\\]|\\.)*"|\[\[[^\]\n]*\]\]/g
 /** Stored words without the names of the notes they link to: a link's name is the other note's words, never this one's. */

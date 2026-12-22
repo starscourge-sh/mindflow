@@ -478,8 +478,15 @@ try {
       if (there) await row.click(); else await h.keyboard.press('Escape')
       return { there, icon }
     }
+    // A collector's shelf, seventy on it already: one more takes nobody's place (22 Dec: the sixty-first pushed the oldest out).
+    const collected = Array.from({ length: 70 }, (_, n) => `haligtree://assets/collected-${n + 1}.png`)
+    const had = (await v('settings')).stickerShelf ?? []
+    await v('settings:set', { stickerShelf: [...had, ...collected] })
     const first = await shelve()
     const kept = await said(/sticker shelf/)
+    const held = (await v('settings')).stickerShelf ?? []
+    check('…the seventy already on the shelf all stay, the oldest too', held.length === had.length + 71 && held.at(-1) === collected.at(-1), JSON.stringify([held.length, held.at(-1)]))
+    await v('settings:set', { stickerShelf: held.filter((one) => !collected.includes(one)) })
     check('a picture’s menu has “Add to sticker shelf”, with its own icon', first.there && first.icon, JSON.stringify(first))
     check('…chosen, a notice says it is kept on the sticker shelf, with Undo', /Kept on your sticker shelf/.test(kept) && /Undo/.test(kept), kept)
     // The shelf, as a person reaches it: “/sticker” on a line of the note.

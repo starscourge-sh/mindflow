@@ -31,7 +31,7 @@ export interface HaligtreeHost {
    * Find the pictures and files a note copied out of Obsidian points at
    * (`![[name.png]]`, a path) and store them: each as what it became, or null.
    */
-  bringEmbeds?: (refs: string[]) => Promise<({ src: string; name: string; size: number; image: boolean } | null)[]>
+  bringEmbeds?: (refs: string[]) => Promise<({ src: string; name: string; size: number; image: boolean } | { name: string; size: number; tooBig: true } | null)[]>
   /** Title, description and picture for a link, for the bookmark card. */
   fetchLinkMetadata?: (url: string) => Promise<LinkMetadata>
   /** Write text to a file the user picks. */

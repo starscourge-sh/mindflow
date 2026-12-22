@@ -481,7 +481,7 @@ export function Rest({ seed, children, compact = false, strip = false, off = fal
 const readable = (raw?: string): string | null => {
   const words = raw?.replace(/_+/g, ' ').replace(/\S+\.(com|net|org|io|co)\b|\(\d+\)|\bwallpapers?\b/gi, ' ').trim().replace(/^[\d\s._-]+(?=\D)/, '').replace(/(?<=\w)-(?=\w)/g, ' ').replace(/\s+/g, ' ').trim()
   if (!words || /^(img|dsc|dscn|pxl|photo|image|screenshot|screen shot)\b/i.test(words)) return null
-  return words.split(' ').some((word) => /^[A-Z]?[a-z]{2,}[,.]?$/.test(word)) ? words : null
+  return words.split(' ').some((word) => /^(?:\p{Lu}?\p{Ll}{2,}|\p{Lo}+)[,.]?$/u.test(word)) ? words : null
 }
 /** The landscapes Haligtree ships, named as a museum label does: the painting, the painter, the year (left off where it is not sure). */
 const PAINTINGS: Record<string, string> = {

@@ -10,7 +10,7 @@ import type { Nudge } from './nudge'
 import { blockPrefs, pickedOn } from './haligtree'
 import { dueAt } from './running'
 import { clock } from './dates'
-import { blockedSite, hostOf, hoursEnd, letThrough, siteSaid, throughOf, type Hours } from './site-hosts'
+import { BROWSERS, blockedSite, hostOf, hoursEnd, letThrough, siteSaid, throughOf, type Hours } from './site-hosts'
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
 import { saidOnPage } from './page-said'
@@ -43,38 +43,6 @@ import meow from '../../resources/blocked-cat-meow.mp3?asset'
  * for one that reads globalThis.siteBlockFake and keeps what it was asked to do.
  */
 
-type Kind = 'safari' | 'chromium'
-/**
- * The browsers whose address can be read, by their bundle id, with how to ask
- * each. Every test build of a browser speaks its browser's AppleScript. A
- * Chrome web app (com.google.Chrome.app.*) has no AppleScript of its own, so
- * it cannot be read and is left out.
- */
-const BROWSERS: Record<string, { name: string; kind: Kind }> = {
-  'com.apple.Safari': { name: 'Safari', kind: 'safari' },
-  'com.apple.SafariTechnologyPreview': { name: 'Safari Technology Preview', kind: 'safari' },
-  // Orion (Kagi) answers as Safari does.
-  'com.kagi.kagimacOS': { name: 'Orion', kind: 'safari' },
-  'com.google.Chrome': { name: 'Google Chrome', kind: 'chromium' },
-  'com.google.Chrome.beta': { name: 'Google Chrome Beta', kind: 'chromium' },
-  'com.google.Chrome.dev': { name: 'Google Chrome Dev', kind: 'chromium' },
-  'com.google.Chrome.canary': { name: 'Google Chrome Canary', kind: 'chromium' },
-  'company.thebrowser.Browser': { name: 'Arc', kind: 'chromium' },
-  // Dia, Arc's makers' newer browser: asked the same way; if it does not answer, it is simply not blocked.
-  'company.thebrowser.dia': { name: 'Dia', kind: 'chromium' },
-  'com.brave.Browser': { name: 'Brave', kind: 'chromium' },
-  'com.brave.Browser.beta': { name: 'Brave Beta', kind: 'chromium' },
-  'com.brave.Browser.nightly': { name: 'Brave Nightly', kind: 'chromium' },
-  'com.microsoft.edgemac': { name: 'Microsoft Edge', kind: 'chromium' },
-  'com.microsoft.edgemac.Beta': { name: 'Microsoft Edge Beta', kind: 'chromium' },
-  'com.microsoft.edgemac.Dev': { name: 'Microsoft Edge Dev', kind: 'chromium' },
-  'com.microsoft.edgemac.Canary': { name: 'Microsoft Edge Canary', kind: 'chromium' },
-  'com.vivaldi.Vivaldi': { name: 'Vivaldi', kind: 'chromium' },
-  'com.vivaldi.Vivaldi.snapshot': { name: 'Vivaldi Snapshot', kind: 'chromium' },
-  'com.operasoftware.Opera': { name: 'Opera', kind: 'chromium' },
-  'com.operasoftware.OperaGX': { name: 'Opera GX', kind: 'chromium' },
-  'org.chromium.Chromium': { name: 'Chromium', kind: 'chromium' }
-}
 /** The browsers named, each with how to ask it, for the script. */
 const kindsOf = (ids: Iterable<string>): string => JSON.stringify(Object.fromEntries([...ids].filter((id) => BROWSERS[id]).map((id) => [id, BROWSERS[id].kind])))
 

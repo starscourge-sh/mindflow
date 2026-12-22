@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { caps, shaped, understand } from './understand'
-import { num } from './dates'
+import { num, startOfDay } from './dates'
 import { isProse, MODEL_KINDS, modelKind } from './import'
 import { inTheirCase } from './long-rule'
 import { sinceFresh } from './counts'
@@ -92,7 +92,7 @@ export function registerWrite(): void {
   // A week's notes (made that week, not private), a few hundred words each at most, as the model's prompt.
   ipcMain.handle('haligtree:ai:week', async (_event, monday: unknown) => {
     const start = new Date(`${String(monday)}T00:00`)
-    const to = new Date(start.getTime() + 7 * 86_400_000).toISOString()
+    const to = new Date(startOfDay(7, start)).toISOString()
     // Never from before “Start fresh…”, nor anything archived: a week read the notes written minutes before the fresh
     // moment ("math app for ios and mac", 02:26) beside those after it (the owner, 18 Dec: "after starting over, can you
     // explain why im still seeing this"). A week wholly before it has nothing to read.

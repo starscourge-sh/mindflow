@@ -139,8 +139,11 @@ export function itemWords(text: string): string {
   return words ? words[0].toLowerCase() + words.slice(1) : line
 }
 
-/** A name said at the start of an ask ("Thandi, can you…"), the person asked. */
-const ADDRESSED = /^([A-Z][a-z]+),\s*(?:can|could|would|will|please)\b/
+/** A name said at the start of an ask ("Thandi, can you…", "Zoë, could you…"), the person asked. */
+const ADDRESSED = /^(\p{Lu}[\p{L}\p{M}'’-]+),\s*(?:can|could|would|will|please)\b/u
+/** What opens an ask and is nobody's name: "Okay, can you share the deck?" */
+const NO_NAME = /^(?:actually|again|all ?right|also|and|anyway|but|cool|fine|good|great|hello|hey|hi|look|maybe|no|now|oh|ok|okay|perfect|please|right|so|sorry|sure|thanks|then|well|yeah|yes)$/i
+const addressed = (line: string): string | undefined => { const name = ADDRESSED.exec(line)?.[1]; return name && !NO_NAME.test(name) ? name : undefined }
 
 /**
  * Every Mac's action items: each line that commits ("I'll send…") or asks ("can you share…"), with who owns it (the
@@ -152,7 +155,7 @@ export function foundActions(lines: MeetingLine[], dates: Record<string, string>
     const found = actionIn(line.text)
     if (!found) return
     let owner = line.who
-    if (found.kind === 'ask') owner = ADDRESSED.exec(line.text.trim())?.[1] ?? lines.slice(n + 1).find((one) => one.who !== line.who)?.who ?? (line.who === 'you' ? 's1' : 'you')
+    if (found.kind === 'ask') owner = addressed(line.text.trim()) ?? lines.slice(n + 1).find((one) => one.who !== line.who)?.who ?? (line.who === 'you' ? 's1' : 'you')
     const next = items.length
     items.push({ id: `a${next}`, text: itemWords(line.text), owner, date: dates[line.id] ?? null, at: line.at, done: false, task: null, by: 'found' })
   })

@@ -1,7 +1,7 @@
 // Run with: node --test test/deck-fields.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { kindFieldsOf, kindTags, whoFieldOf } from '../src/main/deck-fields.ts'
+import { kindFieldsOf, kindTags, tagWord, whoFieldOf } from '../src/main/deck-fields.ts'
 
 test('the maker field is found in English and the names shared decks use', () => {
   assert.equal(whoFieldOf(['Artwork', 'Artist', 'Title']), 'Artist')
@@ -42,4 +42,15 @@ test('kind fields are found in any of the common languages', () => {
 test('kind values become tags; dates and lists stay words', () => {
   assert.deepEqual(kindTags(['Baroque', 'Abstract Expressionism', 'c. 1620', 'Cubism, Futurism', '']), ['baroque', 'abstract-expressionism'])
   assert.deepEqual(kindTags(['Époque classique']), ['époque-classique'])
+})
+
+test('a deck made in Russian, Greek, Japanese, Chinese, Korean or Arabic is read as one in French is (22 Dec: its field names came out empty)', () => {
+  for (const name of ['Художник', 'Учёный', 'Συγγραφέας', '作者', '画家', '작가', 'المؤلف']) assert.equal(whoFieldOf(['Картина', name, 'Год']), name)
+  assert.deepEqual(kindFieldsOf(['Эпоха', 'Год', 'Жанр']), ['Эпоха', 'Жанр'])
+  assert.deepEqual(kindFieldsOf(['Περίοδος', '流派', 'ジャンル', '시대']), ['Περίοδος', '流派', 'ジャンル', '시대'])
+})
+
+test('two own themes named in Cyrillic, both ending in 2, keep two ids (22 Dec: both were “2”, so the second took the first\'s place)', () => {
+  // An own theme's id is its name read this way (lib/theme.ts `importTheme`).
+  assert.deepEqual(['Ночь 2', 'Утро 2', 'ночь  2', 'Soft Dusk!'].map(tagWord), ['ночь-2', 'утро-2', 'ночь-2', 'soft-dusk'])
 })

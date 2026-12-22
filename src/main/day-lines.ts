@@ -100,7 +100,7 @@ const URL = /^(?:<)?(https?:\/\/\S+?)(?:>)?$/i
 const URL_IN = /https?:\/\/\S+/i
 /** A short saying: quoted, or a short line with a dash and a name after it. */
 const QUOTED = /^["“'‘].+["”'’](?:\s*[-–—]\s*.+)?$/
-const BY = /^.{8,200}\s[-–—]\s?[A-Z][\w.' ]{1,40}$/
+const BY = /^.{8,200}\s[-–—]\s?\p{Lu}[\p{L}\p{M}\p{N}_.' ]{1,40}$/u
 
 /**
  * A pasted page, line by line, as what each line is best kept as. A line
@@ -285,7 +285,7 @@ const ENDS = new Set(("is are was were be been has have had do does did will wou
 /** The things a sentence names, in order: "the lease", "a proof of address", "Zoe's swimming lessons". */
 function things(text: string): { np: string; at: number }[] {
   const out: { np: string; at: number }[] = []
-  for (const m of text.matchAll(/\b(?:[Tt]he|[Aa]n?|[Mm]y|[Oo]ur|[Yy]our|[Hh]is|[Hh]er|[Tt]heir|[Ss]ome|[A-Z][\w-]*'s)\s+/g)) {
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}_])(?:[Tt]he|[Aa]n?|[Mm]y|[Oo]ur|[Yy]our|[Hh]is|[Hh]er|[Tt]heir|[Ss]ome|\p{Lu}[\p{L}\p{M}\p{N}_-]*'s)\s+/gu)) {
     const words: string[] = []
     for (const raw of text.slice(m.index! + m[0].length).split(/\s+/).slice(0, 5)) {
       const word = raw.replace(/[.,;!?"]+$/, '')
@@ -304,12 +304,12 @@ function pointedAt(one: string, sentence: string): string | null {
   const mine = (np: string): boolean => one.toLowerCase().includes(np.toLowerCase().replace(/^the /, ''))
   const before = (np: { at: number }): boolean => np.at < Math.max(0, sentence.toLowerCase().indexOf(one.split(/\s+/).slice(0, 2).join(' ').toLowerCase()))
   // The person the sentence names, not in the job already: "Thabo", "DENOSA", "my sister".
-  const person = (): string | undefined => [...sentence.matchAll(/\b([A-Z][\w-]*)\b/g)].map((n) => n[1]).find((n) => !NOT_NAMES.test(n) && !one.includes(n))
+  const person = (): string | undefined => [...sentence.matchAll(/(?<![\p{L}\p{N}_])(\p{Lu}[\p{L}\p{M}\p{N}_-]*)/gu)].map((n) => n[1]).find((n) => !NOT_NAMES.test(n) && !one.includes(n))
     ?? /\b((?:my|our)\s+[a-z]+)'s\b/i.exec(sentence)?.[1].toLowerCase()
   // "Order her cake" is my sister's cake; "send her flowers" sends them to Grandma.
   if (!m) {
     const her = /\b(?:her|his)\s+(?=[a-z])/i.exec(one)
-    const who = her && !/\s[A-Z]/.test(one) ? person() : undefined
+    const who = her && !/\s\p{Lu}/u.test(one) ? person() : undefined
     return who ? one.replace(her![0], /^(?:send|give|buy|get|bring|show|lend|make|pay)\b/i.test(one) ? `${who} ` : `${who}'s `) : one
   }
   // "Sign it and send it back", "write up the notes ... and let her do it": after "and" or "or", "it" is the job's own.
@@ -319,7 +319,7 @@ function pointedAt(one: string, sentence: string): string | null {
   if (word === 'him' || word === 'her' || (word === 'them' && TO_PEOPLE.test(one))) {
     const name = person()
     if (!name) return null
-    const theirs = new RegExp(`\\b${name}'s\\s+([a-z][\\w-]*)`).exec(sentence)
+    const theirs = new RegExp(`(?<!\\p{L})${name}'s\\s+(\\p{Ll}[\\p{L}\\p{M}\\p{N}_-]*)`, 'u').exec(sentence)
     const about = theirs ? `the ${theirs[1]}` : things(sentence.slice(sentence.indexOf(name))).map((t) => t.np).find((np) => !mine(np))
     to = about ? `${name} about ${about}` : name
   } else {
@@ -447,7 +447,7 @@ export const isProse = (text: string): boolean => {
 export function thingsToDo(text: string): string[] {
   const kept: string[] = []
   const words = (one: string): Set<string> => new Set(one.toLowerCase().match(/[\p{L}\p{N}']{3,}/gu) ?? [])
-  for (const sentence of text.replace(/\r\n?/g, '\n').split(/(?<=[.!?…])\s+(?=["“'‘(]?[A-Z])|\n+/)) {
+  for (const sentence of text.replace(/\r\n?/g, '\n').split(/(?<=[.!?…])\s+(?=["“'‘(]?\p{Lu})|\n+/u)) {
     const earlier = kept.length
     for (const one of thingsSaid(sentence.trim())) {
       const these = words(one)
