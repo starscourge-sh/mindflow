@@ -5,6 +5,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { EASING } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { projectSaid, addSection, linkFolder, newProjectHere, projectPath, projects, renameSection, ungroupTasks, useProjects, type Project, type TaskSection } from '@/lib/projects'
+import { doneIn } from '@/lib/tasks'
 import { openNote, sectionMenu, useFolderNotes, useProjectLook, useSectionNaming } from '@/lib/sections'
 import { haligtree, unloaded, useLive, type Task } from '@/lib/haligtree'
 import { IconChoice } from './kept-groups'
@@ -192,7 +193,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   monday.setHours(0, 0, 0, 0)
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   const week = monday.toISOString()
-  const done = tasks.filter((task) => task.projectId === id && task.status === 'done' && !!task.completedAt && task.completedAt >= week).length
+  const done = tasks.filter(doneIn(tasks)).filter((task) => task.projectId === id && task.completedAt! >= week).length
   // How many are still to go is the page's own count, on the line above (List's and Board's alike): said here as well, the
   // page read "2 to go" over "2 open" (13 Dec frames). Here only what the line does not say.
   // With nothing open and nothing done this week, what it does hold, in the words its row in the list uses: "No tasks

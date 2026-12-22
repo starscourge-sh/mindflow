@@ -15,7 +15,7 @@ import { dragWords } from '@/lib/drag-words'
 import { EASING, still } from '@/lib/motion'
 import { useSideEnds } from '@/lib/side-ends'
 import { useHere } from '@/lib/split'
-import { kidCounts, yourOrder } from '@/lib/tasks'
+import { doneIn, kidCounts, yourOrder } from '@/lib/tasks'
 import { BoardCard, CARD_REST, LaneBox, landTicker } from './board-view'
 import { Overlay, SETTLE } from './sortable'
 import { Hand, RoomIn, byHand, offWindow, titleOf } from './carry'
@@ -91,7 +91,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const known = new Set(sections.map((one) => one.id))
   // A subtask rides on its task's card (its count in the small line), never a card of its own beside it.
   const open = mine.filter((task) => task.status === 'open' && !(task.stepOf && byId.get(task.stepOf)?.status === 'open')).sort(yourOrder)
-  const doneAll = mine.filter((task) => task.status === 'done').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  const doneAll = mine.filter(doneIn(every)).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   const [allDone, setAllDone] = useState(false)
   const done = allDone ? doneAll : doneAll.slice(0, DONE_CAP)
   const lanes: Lane[] = [{ key: NONE, title: 'No section' }, ...sections.map((one) => ({ key: one.id, title: one.name, section: one })), { key: DONE, title: 'Done' }]

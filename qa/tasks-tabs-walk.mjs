@@ -736,6 +736,10 @@ try {
   const parts = () => h.evaluate(() => [...document.querySelectorAll('[data-done-part] button')].map((one) => ({ part: one.closest('[data-done-part]').dataset.donePart, open: one.getAttribute('aria-expanded') === 'true' })))
   const doneRows = () => h.locator('[data-task-row][data-done-today]').count()
   const before = { parts: await parts(), rows: await doneRows(), fold: await h.locator('[data-fold-all]').getAttribute('data-fold-all'), label: await h.locator('[data-fold-all]').getAttribute('aria-label') }
+  // Each week counts the rows under it: "This week 2" stood over one, the other a subtask struck under its open task above
+  // (22 Dec), and the project's head and board count the same way.
+  const weeks = await h.evaluate(() => ({ says: [...document.querySelectorAll('[data-done-part] button [data-roll]')].map((one) => Number(one.getAttribute('aria-label'))), rows: document.querySelectorAll('[data-task-row][data-done-today]:not([data-subtask-of])').length, head: Number(document.querySelector('[data-project-head]')?.innerText.match(/(\d+) done this week/)?.[1]) }))
+  check('a project’s Done counts the rows it shows, and its head says this week’s the same', weeks.says.length === 2 && weeks.says[0] + weeks.says[1] === weeks.rows && weeks.head === weeks.says[0], JSON.stringify(weeks))
   await h.locator('[data-fold-all]').click(); await h.waitForTimeout(900)
   const shut = { parts: await parts(), rows: await doneRows(), kids: await h.locator('[data-task-row][data-subtask-of]').count(), fold: await h.locator('[data-fold-all]').getAttribute('data-fold-all') }
   await h.locator('[data-fold-all]').click(); await h.waitForTimeout(900)
@@ -890,6 +894,9 @@ try {
       }
     }, other.id)
     await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+    // Every name in that narrow list is whole, over as many lines as it needs: "Cut the seed potatoes into…" (22 Dec).
+    const cutNames = await h.locator('[data-task-row] [data-title]').evaluateAll((all) => all.filter((one) => one.scrollHeight > one.clientHeight + 1).map((one) => one.textContent))
+    check('beside a task’s page, no name in the list is cut', cutNames.length === 0, JSON.stringify(cutNames))
     check('a double-click on a two-line name beside a task’s page: no other page opens, the name is a field on the same lines, all of it seen and picked, the row the same height',
       after.open === crop.id && after.whole && after.picked && after.lines === before.lines && before.lines >= 2 && !before.cut && Math.abs(after.row - before.row) <= 2, JSON.stringify({ before, ...after, crop: crop.id }))
     // Renamed with a #tag, a day and a priority in the words: each lit as it is typed, as the add line and quick capture

@@ -40,7 +40,7 @@ import { BesideContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { dayWas, giveDay, putDayBack, touchedNow, touches, isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
+import { dayWas, doneIn, giveDay, putDayBack, touchedNow, touches, isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
@@ -1424,7 +1424,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // under "Nothing matches" (the owner, 9 Dec: hunt down every list that shows something a search should have hidden).
   const heldHere = held.filter(found)
   const heldGroup: [string, Task[], string?][] = !example && heldHere.length ? [[ON_HOLD, heldShown ? heldHere : [], 'held']] : []
-  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter((task) => task.status === 'done' && !!task.completedAt && found(task) && !(stay && doneNow(task))).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
+  const doneList = !example && (mode === 'alltasks' || project) ? tasks.filter(doneIn(every)).filter((task) => found(task) && !(stay && doneNow(task))).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)) : []
   // Done, by when (the owner, 30 Nov: "so where does this end? ... what is the time window too?"): This week, Last
   // week, then each month, every one folded with its count and only the latest open. The last two weeks show at
   // first; the rest is one press away ("Earlier · 41"), never cut off unsaid.
@@ -4331,19 +4331,20 @@ function donePartsOf(list: Task[]): DonePart[] {
   return [...parts.values()]
 }
 
-/** A part of Done's heading: its name, its count and its fold; under a week, the facts of it ("12 done · 3 carried more than twice · 2 h of focus"). */
+/** A part of Done's heading: its name, its count and its fold; under a week, the facts of it ("3 carried more than twice · 2 h of focus"). */
 function DonePartHeading({ part, open, time, onFold }: { part?: DonePart; open: boolean; time: TaskTime; onFold: (open: boolean) => void }): React.JSX.Element | null {
   if (!part) return null
   const carried = part.tasks.filter((task) => (task.rollovers ?? 0) > 2).length
   const minutes = part.tasks.reduce((sum, task) => sum + (time.of(task.id)?.minutes ?? 0), 0)
-  const facts = [`${num(part.tasks.length)} done`, carried > 0 && `${num(carried)} carried more than twice`, minutes > 0 && `${hoursSaid(minutes)} of focus`].filter(Boolean).join(' · ')
+  // How many is beside the week's name already.
+  const facts = [carried > 0 && `${num(carried)} carried more than twice`, minutes > 0 && `${hoursSaid(minutes)} of focus`].filter(Boolean).join(' · ')
   return (
     <div data-done-part={part.key} className="list-ink mt-3 mb-1">
       <button type="button" aria-expanded={open} onClick={() => onFold(!open)} className="flex w-full cursor-pointer items-center gap-1 text-left text-meta font-medium text-muted-foreground hover:text-foreground">
         {part.label} <span className="font-normal"><Rolling text={num(part.tasks.length)} /></span>
         <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
       </button>
-      {part.week && <p data-done-facts className="mt-0.5 text-control text-foreground">{facts}</p>}
+      {part.week && facts && <p data-done-facts className="mt-0.5 text-control text-foreground">{facts}</p>}
     </div>
   )
 }

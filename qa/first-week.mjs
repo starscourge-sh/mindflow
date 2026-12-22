@@ -114,13 +114,26 @@ try {
   check('…no "None yet", no 0 as a hero, no empty cover', !/None yet|\b0 minutes\b/.test(said) && (await h.locator('[data-wrap-report], [data-wrap-cover]').count()) === 0, said)
   check('…nothing offered to share', (await h.locator('[data-wrap-copy], [data-wrap-save]').count()) === 0)
   check('…and no bars for cards to turn through', (await h.locator('[data-wrap-story] button[aria-label^="Card "]').count()) === 0)
-  // Held with P, as someone reading it would: left alone, the pages turn by themselves to the week's figures.
+  // Held with P, as someone reading it would: left alone, the pages turn by themselves to the week's figures. A page
+  // begun and never written in is nothing to sum up: Hal AI read it out as a note called “” (22 Dec).
   await h.keyboard.press('p')
   const held = await h.waitForSelector('[data-wrap-held]', { timeout: 3000 }).then(() => true, () => false)
-  const draft = await h.waitForSelector('[data-wrap-card="quiet"] [data-wrap-draft]', { timeout: 25000 }).then(() => true, () => false)
-  check('P holds the page, and Hal AI\'s summary comes in at its foot once it is written', held && draft, `held ${held}, on ${await h.getAttribute('[data-wrap-card]', 'data-wrap-card').catch(() => 'none')}`)
-  // A page begun and never written in was read out to it as a note called “”.
-  check('and it names a thing they wrote, never an empty page', /“[^”]+”/.test(await h.locator('[data-wrap-draft]').innerText().catch(() => '')), await h.locator('[data-wrap-draft]').innerText().catch(() => 'none'))
+  await wait(21000)
+  check('P holds the page, and a week of one empty page has no summary by Hal AI', held && (await h.getAttribute('[data-wrap-card]', 'data-wrap-card')) === 'quiet' && (await h.locator('[data-wrap-draft]').count()) === 0, `held ${held}, ${await h.locator('[data-wrap-draft]').innerText().catch(() => 'none')}`)
+  // The page named, as they come back to it, and the digest opened again: at once, its summary in after it.
+  await h.keyboard.press('Escape'); await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })
+  await c.go('articles'); await wait(1200)
+  await h.locator('[data-page="articles"] button[data-row][data-type="capture"]').first().click(); await wait(1200)
+  await h.locator('[data-page-title]').first().click(); await h.keyboard.type('What the sea took', { delay: 15 }); await h.keyboard.press('Enter'); await wait(1200)
+  await h.keyboard.press('Meta+k'); await h.locator('[cmdk-input], [role="dialog"] input').first().waitFor({ timeout: 10000 }).catch(() => {})
+  await h.keyboard.type("Your week's digest", { delay: 15 })
+  for (let i = 0; i < 50 && !/Your week’s digest/.test(await h.locator('[data-search-at]').first().innerText().catch(() => '')); i++) await wait(200)
+  await h.keyboard.press('Enter')
+  await h.waitForSelector('[data-wrap-card="quiet"]', { timeout: 12000 }); await wait(700)
+  const early = await h.locator('[data-wrap-draft]').count()
+  await h.keyboard.press('p')
+  const draft = await h.waitForSelector('[data-wrap-card="quiet"] [data-wrap-draft]', { timeout: 25000 }).then(() => h.locator('[data-wrap-draft]').innerText(), () => null)
+  check('its page named, the digest opens before Hal AI has written, and the summary comes in at its foot, naming it', early === 0 && /“What the sea took”/.test(draft ?? ''), JSON.stringify({ early, draft }))
   await wait(700)
   await shot('wrap-quiet')
   // The arrows beside the card turn its two pages, there and back.

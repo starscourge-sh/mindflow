@@ -5584,6 +5584,9 @@ html:is([data-dragging], [data-split-drag]) [data-task-row] button[data-add-subt
 /* No margin (beside an open task, a narrow page), and only 8px before the circle, where a + stood on the three's paper
    edge: beside "Add a thought" at the row's end, in that button's own look, its room kept on every row so none moves. */
 @container task-list (max-width: 58.5rem) {
+  /* Beside an open task a name runs over as many lines as it needs: with these buttons' room kept it was cut at its
+     second ("Cut the seed potatoes into…", 22 Dec). */
+  [data-name-room] > [data-title] { -webkit-line-clamp: none; }
   [data-task-row] button[data-add-subtask], [data-task-row] button[data-add-subtask][data-under] { position: static; flex-shrink: 0; width: 1.5rem; height: 1.5rem; margin: -0.125rem -0.5rem 0 0; background-color: transparent; box-shadow: none; color: var(--muted-foreground); transition: opacity 150ms var(--mf-ease), visibility 0s linear 150ms, background-color 120ms var(--mf-ease), color 120ms var(--mf-ease); }
   [data-task-row] button[data-add-subtask] svg { width: 0.875rem; height: 0.875rem; opacity: 1; }
   [data-task-row] button[data-add-subtask]:hover { background-color: var(--accent); color: var(--foreground); }

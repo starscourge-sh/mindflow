@@ -356,6 +356,17 @@ export function standsIn(every: Task[], { held = false }: { /** Maybe's held one
 }
 
 /**
+ * Whether a finished task stands as a row of its own in Done, and counts there: not a light subtask, and not one under a
+ * task still open or in Maybe, which shows it struck under itself. "This week 2" stood over one row (22 Dec). `every`:
+ * all the tasks read; one in Maybe is read apart and known by its name alone, and one deleted for good has none.
+ */
+export function doneIn(every: Task[]): (task: Task) => boolean {
+  const status = new Map(every.map((one) => [one.id, one.status]))
+  const under = (task: Task): boolean => !!task.stepOf && (status.get(task.stepOf) ?? (task.stepOfTitle ? 'open' : 'gone')) === 'open'
+  return (task) => task.status === 'done' && !!task.completedAt && !task.light && !under(task)
+}
+
+/**
  * What Today has still to go, the one count the sidebar's Tasks, Tasks › Today's "to go", quick capture's Tasks tab and
  * its Today chip, Home's brief and the Journal all say: on Today (late or set for today, not waiting on someone) and
  * standing in a list (standsIn). A full subtask counts, folded under its task or not; a light one never does. The
