@@ -19,17 +19,19 @@ const dropFolder = (): string | null =>
   process.env.HALIGTREE_SHARE_DIR ?? (process.env.HALIGTREE_USER_DATA ? null : join(app.getPath('appData'), 'Haligtree Share'))
 
 type Shared = { url?: unknown; title?: unknown; text?: unknown }
-const asText = (value: unknown, most: number): string => (typeof value === 'string' ? value.slice(0, most) : '')
+const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /** One dropped file, kept and said, then removed. A file that is not whole JSON is removed too: nothing else would ever read it. */
 async function take(folder: string, name: string): Promise<void> {
   const path = join(folder, name)
   let shared: Shared = {}
   try { shared = JSON.parse(await readFile(path, 'utf8')) as Shared } catch { /* not a sharing: removed below */ }
+  const [url, title, text] = [asText(shared.url), asText(shared.title), asText(shared.text)]
+  // Kept first, whole, then removed: one that could not be kept waits here for the next start, never lost.
+  const made = captureShared({ url, title, text })
   await rm(path, { force: true })
-  const made = captureShared({ url: asText(shared.url, 4000), title: asText(shared.title, 500), text: asText(shared.text, 60_000) })
   if (!made || process.env.HALIGTREE_QA_AWAY) return
-  const words = asText(shared.text, 60_000).replace(/\s+/g, ' ').trim() || asText(shared.title, 500) || asText(shared.url, 4000)
+  const words = text.replace(/\s+/g, ' ').trim() || title || url
   new Notification({ title: 'In your Inbox', body: clip(words, 90), silent: !setting('sounds', true) }).show()
 }
 

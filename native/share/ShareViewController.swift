@@ -52,8 +52,13 @@ class ShareViewController: NSViewController {
         extensionContext?.cancelRequest(withError: NSError(domain: "Haligtree", code: 1, userInfo: [NSLocalizedDescriptionKey: "There was nothing to keep: no address and no words"]))
         return
       }
-      hand(url: url, title: title, text: text)
-      extensionContext?.completeRequest(returningItems: nil)
+      // Done only once it is written: a full disk or a folder that takes nothing goes back to the app that shared as why.
+      do {
+        try hand(url: url, title: title, text: text)
+        extensionContext?.completeRequest(returningItems: nil)
+      } catch {
+        extensionContext?.cancelRequest(withError: NSError(domain: "Haligtree", code: 2, userInfo: [NSLocalizedDescriptionKey: "Not kept in Haligtree: \(error.localizedDescription)", NSUnderlyingErrorKey: error]))
+      }
     }
   }
 
@@ -63,20 +68,20 @@ class ShareViewController: NSViewController {
     return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/Haligtree Share", isDirectory: true)
   }
 
-  private func hand(url: String, title: String, text: String) {
+  private func hand(url: String, title: String, text: String) throws {
     let folder = dropFolder()
-    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let name = UUID().uuidString
     // Written under a name Haligtree does not read, then renamed whole: it never sees half a file.
     let partial = folder.appendingPathComponent("\(name).part")
     let whole = folder.appendingPathComponent("\(name).json")
-    let said: [String: Any] = ["url": url, "title": title, "text": String(text.prefix(60_000)), "at": ISO8601DateFormatter().string(from: Date())]
-    guard let data = try? JSONSerialization.data(withJSONObject: said) else { return }
+    let said: [String: Any] = ["url": url, "title": title, "text": text, "at": ISO8601DateFormatter().string(from: Date())]
     do {
-      try data.write(to: partial)
+      try JSONSerialization.data(withJSONObject: said).write(to: partial)
       try FileManager.default.moveItem(at: partial, to: whole)
     } catch {
-      return
+      try? FileManager.default.removeItem(at: partial)
+      throw error
     }
     // Haligtree is three folders up from this extension's own binary (Haligtree.app/Contents/PlugIns/….appex). Opened
     // without coming to the front; if it was not running it starts and finds the file waiting.
