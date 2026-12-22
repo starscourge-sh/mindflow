@@ -550,9 +550,9 @@ const ReviewDemo: Demo = ({ live }) => {
   return (
     <Col>
       <div className="rounded-xl border bg-background px-3 py-2.5">
-        <div className="text-control text-foreground">What is a Schwarzschild radius?</div>
+        <div className="text-control text-foreground">What is contrapposto?</div>
         <motion.div initial={false} animate={{ height: at >= 1 ? 'auto' : 0, opacity: at >= 1 ? 1 : 0 }} transition={{ duration: 0.35, ease: EASE }} className="overflow-hidden">
-          <div className="pt-1.5 text-meta text-muted-foreground">How small a mass must be squeezed to become a black hole.</div>
+          <div className="pt-1.5 text-meta text-muted-foreground">Standing with the weight on one leg.</div>
         </motion.div>
       </div>
       <div className="grid grid-cols-2 gap-1">
@@ -1731,7 +1731,7 @@ const MonthDemo: Demo = ({ live }) => {
                 outline: `1.5px solid ${at >= 2 && marked ? 'var(--tt-brand-color-400)' : 'transparent'}`, outlineOffset: '-1.5px', color: d === today ? 'var(--primary)' : 'var(--muted-foreground)' }}>
               <span className={d === today ? 'font-semibold' : ''}>{d}</span>
               {page && <span className="mt-px size-[0.2353rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />}
-              {exam && <FlagTriangleRight className={`size-2.5 text-[var(--tt-brand-color-400)] transition-opacity duration-300 ${at >= 3 ? 'opacity-100' : 'opacity-0'}`} fill="currentColor" />}
+              {exam && <FlagTriangleRight className={`size-2.5 text-(--mf-accent-words) transition-opacity duration-300 ${at >= 3 ? 'opacity-100' : 'opacity-0'}`} fill="currentColor" />}
               {due > 0 && <span className={`absolute right-[3px] bottom-px font-medium text-foreground transition-opacity duration-300 ${at >= 4 ? 'opacity-100' : 'opacity-0'}`}>{due}</span>}
             </div>
           )
@@ -2732,7 +2732,7 @@ const typedIn = (key: string | null, lines: [typed: string, made: string][]): De
     <Col className="h-[7.5rem] justify-center">
       <p className="flex min-h-9 items-center gap-1.5 rounded-xl border bg-popover px-3 py-2 text-control leading-snug text-foreground">{key && <Kbd>{key}</Kbd>}<span>{shown}<Caret key={shown.length} on={writing} /></span></p>
       <div className="h-7">
-        <AnimatePresence mode="wait">{!writing && <motion.div key={typed} {...rise}><Row><Check className="size-3.5 shrink-0 text-(--mf-accent-ink)" strokeWidth={3} /><span className="min-w-0 truncate">{made}</span></Row></motion.div>}</AnimatePresence>
+        <AnimatePresence mode="wait">{!writing && <motion.div key={typed} {...rise}><Row><Check className="size-3.5 shrink-0 text-(--mf-accent-words)" strokeWidth={3} /><span className="min-w-0 truncate">{made}</span></Row></motion.div>}</AnimatePresence>
       </div>
     </Col>
   )
@@ -2747,7 +2747,7 @@ const ProofreadDemo: Demo = ({ live }) => {
       <div className="h-12">
         <AnimatePresence mode="wait">
           {at === 1 && <motion.div key="why" {...rise} className="w-fit rounded-tip border bg-popover px-2.5 py-1.5 text-meta text-foreground">Word choice<span className="block text-muted-foreground">Right-click › Change to “screenshot”</span></motion.div>}
-          {at === 2 && <motion.div key="put" {...rise}><Row><Check className="size-3.5 shrink-0 text-(--mf-accent-ink)" strokeWidth={3} />Put right</Row></motion.div>}
+          {at === 2 && <motion.div key="put" {...rise}><Row><Check className="size-3.5 shrink-0 text-(--mf-accent-words)" strokeWidth={3} />Put right</Row></motion.div>}
         </AnimatePresence>
       </div>
     </Col>

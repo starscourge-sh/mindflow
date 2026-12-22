@@ -17,6 +17,7 @@ import { slotTicker } from '@/lib/proximity'
 import { CarriedCard } from './carry'
 import { Overlay, SETTLE } from './sortable'
 import { MarkChip } from './milestones'
+import { useClearOfFootHole } from './blur-edge'
 import { chime, quietFor } from '@/lib/sound'
 import { useKidCounts, taskName } from '@/lib/tasks'
 import { KidsCount } from './kids-fold'
@@ -210,6 +211,9 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
   const inMonth = Array.from({ length: month.daysInMonth() }, (_, at) => dayKey(month.add(at, 'day')))
     .reduce((sum, key) => sum + linesOf(on.get(key)).length + (dayExtra?.(key).length ?? 0) + marksOn(marks, key).length, 0)
     + bars.filter((bar) => bar.from <= monthTo && bar.to >= monthFrom).length
+  // The empty month's one line stands at the page's foot, where nothing scrolls it clear: the pane's soft foot leaves it out.
+  const empty = useRef<HTMLParagraphElement>(null)
+  useClearOfFootHole(empty, bare && !inMonth)
   const still = useStill()
 
   /** To another month, from this side. */
@@ -481,7 +485,7 @@ export function MonthPlan({ passing, tasks, onDay, onSide, onTask, onAddDay, onO
       {own && drawnOpen && drawnTask && <OpenPopover key={`${leftOpen.turn}|${drawnOpen.id}|${drawnOpen.words ?? ''}`} opened={{ kind: 'task', ...drawnOpen }} task={drawnTask} level={frame} onClose={() => setOpenedOwn(null)} onGone={leftOpen.gone} leaving={!openOwn} onAgain={(words) => (setPickedTask(drawnOpen.id), setOpenedOwn({ ...drawnOpen, words }))}
         onPage={() => (chime('open'), setOpenedOwn(null), setMine({ task: drawnOpen.id }))} onKey={() => undefined} />}
       {/* On the Calendar its line is always kept, so the weeks do not change height from month to month. */}
-      {(!inMonth || bare) && <p data-month-empty={!inMonth || undefined} aria-hidden={inMonth > 0 || undefined} className={`px-1 text-body text-foreground/85 ${inMonth ? 'invisible' : ''}`}>Nothing planned in {month.format('MMMM')}. Give a task a day, like “call the dentist friday”, or double-click a day to add one.</p>}
+      {(!inMonth || bare) && <p ref={empty} data-month-empty={!inMonth || undefined} aria-hidden={inMonth > 0 || undefined} className={`px-1 text-body text-foreground/85 ${inMonth ? 'invisible' : ''}`}>Nothing planned in {month.format('MMMM')}. Give a task a day, like “call the dentist friday”, or double-click a day to add one.</p>}
     </section>
   )
   // Its own popover's root, so the draft drawn in a day is what the popover is tied to; on the Calendar the page's root is that.

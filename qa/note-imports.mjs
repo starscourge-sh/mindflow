@@ -117,7 +117,7 @@ try {
   const kept = await folderList()
   const top = kept.find((one) => one.name === 'Apple Notes' && !one.parent)
   // Every note is one kind (18 Dec): a folder counts what it holds as notes, pages being notes.
-  const named = kept.filter((one) => top && one.parent === top.id).map((one) => `${one.name}:${one.pages + one.notes}`)
+  const named = kept.filter((one) => top && one.parent === top.id).map((one) => `${one.name}:${one.notes}`)
   check('a folder per Notes folder under “Apple Notes”, each with its notes', !!top && ['Recipes:20', 'Trips:18', 'Work:11'].every((one) => named.includes(one)), named.join(', '))
   // One kind of note (the owner, 18 Dec: "fix ... future imports"): an import writes notes, never Writing's old pages,
   // and each is kept in its folder (out of the Inbox), as a note filed by hand is.
@@ -279,7 +279,7 @@ try {
   const keptNow = await folderList()
   const obsidianTop = keptNow.find((one) => one.name === 'Obsidian' && !one.parent)
   // The sandbox's own “Obsidian” folder already holds “Old reading notes”; the import adds to it.
-  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.pages + one.notes}`)
+  const og = keptNow.filter((one) => obsidianTop && one.parent === obsidianTop.id && one.name !== 'Old reading notes').map((one) => `${one.name}:${one.notes}`)
   check('a folder per chosen folder under “Obsidian”; Archive left out', og.sort().join() === ['Daily:3', 'Projects:4'].join(), og.join(', '))
   const vaultNotes = (await articles()).filter((one) => /^(Daily|Projects|Archive) \d|^Top note/.test(one.title))
   // The vault's notes too are notes, kept in their folders: still no page of the old kind after a second import.

@@ -24,7 +24,14 @@ export function cut(text: string, n: number): string {
   return text.slice(0, end)
 }
 
-/** `text` in at most `n` characters, ending "…" when it was cut: for words shown in a sentence or a menu. Read only as far as it takes to know it is too long. */
+/** What is kept of `text` up to `end`: to the last whole word, unless that leaves under two fifths of it (a long word, or a script written without spaces). */
+const toWord = (text: string, end: number): string => {
+  const head = text.slice(0, end)
+  const space = /\s/.test(text[end] ?? '') ? end : head.search(/\s\S*$/)
+  return (space > end * 0.4 ? head.slice(0, space) : head).trimEnd()
+}
+
+/** `text` in at most `n` characters, ending "…" when it was cut, at a word ("I ough…" stood in the Feed, 22 Dec): for words shown in a sentence or a menu. Read only as far as it takes to know it is too long. */
 export function clip(text: string, n: number): string {
   if (text.length <= n) return text
   const keep = Math.max(1, n - 1)
@@ -32,9 +39,9 @@ export function clip(text: string, n: number): string {
   for (const one of letters.segment(text)) {
     if (count < keep) end = one.index + one.segment.length
     count++
-    if (count > n && count >= keep) return `${text.slice(0, end).trimEnd()}…`
+    if (count > n && count >= keep) return `${toWord(text, end)}…`
   }
-  return count > n ? `${text.slice(0, end).trimEnd()}…` : text
+  return count > n ? `${toWord(text, end)}…` : text
 }
 
 /** The most a title holds; past it, the words go on in the notes. */
@@ -48,9 +55,7 @@ export function fittedTitle(text: string, most = TITLE_MOST): string | null {
   const first = text.trim().split('\n')[0].trim()
   if (first === text.trim() && graphemes(first).length <= most) return null
   if (graphemes(first).length <= most) return first
-  const head = cut(first, most - 1)
-  const space = head.lastIndexOf(' ')
-  return `${(space > most * 0.6 ? head.slice(0, space) : head).trimEnd()}…`
+  return clip(first, most)
 }
 
 /** Words without the quote marks around them: a quote's title keeps its own, and is not quoted twice. */
@@ -60,18 +65,23 @@ export const unquoted = (text: string): string => text.trim().replace(/^["“”
  * Words in curly quotes, cut to `n` characters: a quote's own marks are taken
  * off first, so a note that starts with “ never reads ““like this”.
  */
-export function quoted(text: string | null | undefined, n = 60, by: (text: string, n: number) => string = clip): string {
+export function quoted(text: string | null | undefined, n = 60, by = clip): string {
   return `“${by(unquoted(text ?? ''), n)}”`
 }
 
 /**
  * `text` in at most `n` characters, cut in the middle: for names that differ
- * at the end ("Email the department … fragment 7").
+ * at the end ("Email the … fragment 7"). Its end is the last whole words that
+ * fit half the room, or a third of it from a word longer than that.
  */
 export function clipMiddle(text: string, n: number): string {
   if (text.length <= n) return text
   const all = graphemes(text)
   if (all.length <= n) return text
-  const tail = Math.max(1, Math.floor((n - 1) / 3))
-  return `${all.slice(0, n - 1 - tail).join('').trimEnd()} … ${all.slice(all.length - tail).join('').trimStart()}`
+  // What is left for words once “ … ” has its three.
+  const room = Math.max(2, n - 3)
+  const word = all.findIndex((_, i) => i > 0 && all.length - i <= room / 2 && /\s/.test(all[i - 1]))
+  const from = word < 0 ? all.length - Math.max(1, Math.floor(room / 3)) : word
+  const head = all.slice(0, room - (all.length - from)).join('')
+  return `${toWord(text, head.length)} … ${all.slice(from).join('').trimStart()}`
 }

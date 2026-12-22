@@ -256,8 +256,10 @@ function longAgo(itemId: unknown): Moment | null {
 
 /** A question answered: the first, then every tenth. */
 function answered(id: unknown): Moment | null {
-  const n = answeredStep(answeredCount())
-  if (!n || fired(`answered:${n}`)) return null
+  const had = answeredCount()
+  const n = answeredStep(had)
+  // “Your first” only for the first: a book that came with answered questions (the example one) said it of its fourth.
+  if (!n || fired(`answered:${n}`) || (n === 1 && had > 1)) return null
   const row = typeof id === 'string' ? (database().prepare(`select ${LABEL} as title, private from captures where id = ?`).get(id) as { title: string; private: number } | undefined) : undefined
   return {
     id: `answered:${n}`, kind: 'answered', rank: n === 1 ? 45 : 50,

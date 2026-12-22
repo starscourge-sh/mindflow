@@ -273,6 +273,10 @@ try {
       // stood before, the press fell in the note's words and carried nothing).
       let pressed = null
       if (round === 1) { pressed = await letGoWatched(() => h.mouse.click(row.x, row.y)); row = (await rowNow(row.id)) ?? row }
+      // Every frame of the carry in which the list's own row in the hand is an emptied slot, a blank card (22 Dec: the row's
+      // picture landing late emptied it after the hand was back over the list), or it has left the list and its card is not
+      // drawn yet: the hand empty for a frame at each hand-over.
+      await h.evaluate(() => { const out = window.__blankHand = { on: true, blank: 0 }; const look = () => { if ('splitDrag' in document.documentElement.dataset ? !document.querySelector('[data-split-card]') : document.querySelector('[data-carried-self] [data-carried-from]')) out.blank++; if (out.on) requestAnimationFrame(look) }; look(); setTimeout(() => { out.on = false }, 15000) })
       await h.mouse.move(row.x, row.y); await h.mouse.down()
       await go(row.x, row.y + 30, 4, [row.x, row.y]); await wait(150)
       const lifted = await inHand(row.x, row.y + 30)
@@ -286,6 +290,8 @@ try {
       const back = await inHand(...from)
       await go(folder.x, folder.y, 14, from); await wait(250)
       const over = await inHand(folder.x, folder.y)
+      const blank = await h.evaluate(() => { window.__blankHand.on = false; return window.__blankHand.blank })
+      check(`carry ${round}: in no frame is the row in the hand a blank card, or missing`, blank === 0, `${blank} frames`)
       check(`carry ${round}: the row is in the hand the whole way, whole and under the pointer (lifted, ${round > 1 ? 'back over its list, ' : ''}over the folder)`, [lifted, back, over].every((one) => one.seen >= 0.95 && one.under && one.words > 0 && !one.empty), JSON.stringify({ lifted, back, over }))
       // Over the folder it is as wide as the folder's row, within 8px (the owner, 19 Dec: "the width of the item needs to
       // correspond to where its about to be dropped").
@@ -933,6 +939,9 @@ try {
     const liked = await h.locator('[data-liked-row]').count()
     const holds = await h.locator('[data-liked-holds]').innerText().catch(() => '')
     check('the post just liked is in Liked', liked >= 1, `${liked} rows, "${holds}"`)
+    // The likes line over it says a week once: all in one week, “the most in the week of 21 Dec (1)” said it twice.
+    const point = await h.locator('[data-liked-point]').innerText().catch(() => '')
+    check('…and its line says the likes once', /in the last year/.test(point) && !(/^1 like/.test(point) && /the most/.test(point)), point)
     const n = Number((holds.match(/on (\d+)/) ?? [])[1] ?? NaN)
     check('Liked\'s line counts the posts it lists', !liked || n === liked || (await h.locator('[data-liked-foot="more"]').count()) > 0, `"${holds}" vs ${liked} rows`)
     // Notes and Liked are pages of their own with one switch each: the one left stays until the next is read, so neither
@@ -1051,9 +1060,13 @@ try {
         asked: at([...(pane?.querySelector('.tiptap.ProseMirror')?.children ?? [])].find((one) => !one.matches('.ProseMirror-widget') && one.textContent.trim())),
         line: at(pane?.querySelector('[data-question-meta]')), buttons: box('[data-question-actions]')?.left ?? null, help: at(pane?.querySelector('[data-question-how]')),
         gap: (box('[data-question-how]')?.top ?? 0) - (box('[data-question-actions]')?.bottom ?? 0),
+        how: pane?.querySelector('[data-question-how]')?.innerText.trim() ?? '',
       }
     }, on)
     check('under a question, its line, buttons and help start on its own edge, the help clear of the buttons', edges.asked !== null && [edges.line, edges.buttons, edges.help].every((one) => one !== null && Math.abs(one - edges.asked) <= 1.5) && edges.gap >= 10, JSON.stringify(edges))
+    // Its help is a line, not a paragraph (13 Dec, search-kinds f24: 52 words under its name).
+    const many = edges.how.split(/\s+/).filter(Boolean).length
+    check('a new question says what to do with it in a line: at most 25 words', many > 0 && many <= 25, `${many} words: ${edges.how}`)
     // A clue, as a person adds one: the page's “Add a clue”, then the words and Enter in the field at its foot.
     await h.locator(`${on} [data-question-add]`).first().click(); await wait(600)
     await h.keyboard.type('Only ever when someone is watching.', { delay: 15 })
@@ -1188,6 +1201,12 @@ try {
     check('“Insert” puts a clue in the note as a quote that links back to it', /"type":"blockquote"/.test(quotedIn) && quotedIn.includes(both.of[0]), quotedIn.slice(0, 300))
     had.add(all?.id)
     await openQuestion()
+    // “From your notes” under it: never one it holds already or one written from it, and “Keep as a clue” keeps the note itself.
+    await h.locator('[data-offer-clue]').first().waitFor({ timeout: 8000 }).catch(() => {})
+    const offered = await h.locator('[data-offer-clue]').evaluateAll((all) => all.map((one) => one.dataset.offerClue))
+    check('under a question, notes offered as clues are never its own: not its clues, not the note written from it', offered.length > 0 && ![note, page.id, all?.id].some((id) => offered.includes(id)), JSON.stringify({ offered, own: [note, page.id, all?.id] }))
+    await h.locator(`[data-offer-clue="${offered[0]}"] [data-offer-keep]`).click({ timeout: 4000 }).catch(() => {}); await wait(900)
+    check('…and “Keep as a clue” keeps the note itself, a link to it in the question', (await sources()).includes(offered[0]), JSON.stringify(await sources()))
     await h.locator(`[data-page="questions"] [data-open="${question}"] [data-clue-link="${note}"]`).first().click({ button: 'right', timeout: 4000 }).catch(() => {}); await wait(500)
     await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Write from this clue/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(1800)
     const single = await written(had)
@@ -1509,6 +1528,9 @@ try {
       const searched = await search('archived')
       if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.type(thing.words, { delay: 15 }); await wait(1000) }
       const there = (await h.locator(`[data-page="archived"] [data-archive-row][data-id="${thing.id}"]`).count()) === 1
+      // Its line counts what is found, as every list's does: “3 things” stood over the one it had found (22 Dec).
+      const line = await h.evaluate(() => ({ said: Number(document.querySelector('[data-page="archived"] [data-list-count]')?.dataset.listCount), shown: document.querySelectorAll('[data-page="archived"] [data-archive-row][data-id]').length }))
+      if (searched) check(`archive walk: searched for ${thing.name}, the Archive counts what it found`, line.said === line.shown, JSON.stringify(line))
       if (searched) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
       check(`archive walk: ${thing.name} is in the Archive`, there, `“${thing.words}”, searched: ${searched}`)
     }
@@ -1594,6 +1616,13 @@ try {
     check('a tag\'s page heads its notes “Notes”, and quotes their lines whole', tagRows.heads.some((one) => /^Notes ?\d/.test(one)) && !tagRows.heads.some((one) => /^Note ?\d/.test(one)) && tagRows.quotes.length > 0 && !tagRows.quotes.some((one) => /\s[,.;:]|:\s*[,.]/.test(one)), JSON.stringify(tagRows))
     await h.locator('[data-tag-toolbar] input').first().click(); await h.keyboard.type('linear perspective', { delay: 15 }); await wait(700)
     const told = await h.evaluate((id) => [...document.querySelectorAll('[data-tag-list] [data-id], [data-tag-stream] [data-id]')].filter((one) => one.getClientRects().length && one.dataset.id === id).map((one) => one.innerText.replace(/\s+/g, ' ')), String(asking?.id))
+    // Its row of pictures is of what is found too: the whole tag's eight stood over the one question found (22 Dec).
+    const tiles = await h.evaluate(() => {
+      const page = [...document.querySelectorAll('[data-page="tags"]')].find((one) => one.getClientRects().length)
+      const listed = new Set([...page.querySelectorAll('[data-tag-list] [data-id], [data-tag-stream] [data-id]')].map((one) => one.dataset.id))
+      return [...page.querySelectorAll('[data-picture-tile]')].map((one) => one.dataset.pictureTile).filter((id) => !listed.has(id))
+    })
+    check('…and shows only the pictures of what it found', tiles.length === 0, `${tiles.length} pictures of notes not found`)
     check('a tag\'s page lists a question without the word “asked”', told.length > 0 && !told.some((words) => /\basked\b/i.test(words)), JSON.stringify(told).slice(0, 300) || await said())
     await h.keyboard.press('Meta+['); await wait(1000)
     reached.add('tags')
@@ -1620,6 +1649,12 @@ try {
     // never typed in a made-up syntax into an empty field (the owner, 16 Dec: "this is not intuitive or user friendly").
     await h.locator('[data-map-settings]').first().click(); await wait(600)
     const listed = await h.evaluate(() => [...document.querySelectorAll('[data-map-group]')].map((one) => one.textContent.trim()))
+    // A folder's group taken off, “New group” offers it again, and nothing that is listed already: the same one twice
+    // colours nothing (22 Dec, “Films and books” stood in the list twice).
+    const gone = h.locator('[data-map-group^="folder:"]').last()
+    const goneName = await gone.getAttribute('data-map-group')
+    await gone.locator('[data-map-group-remove]').click(); await wait(400)
+    const left = await h.evaluate(() => [...document.querySelectorAll('[data-map-group]')].map((one) => one.dataset.mapGroup))
     await h.locator('[data-map-group-new]').first().click(); await wait(500)
     const offered = await h.evaluate(() => [...document.querySelectorAll('[data-map-group-choice]')].map((one) => one.dataset.mapGroupChoice))
     const folder = offered.find((one) => one.startsWith('folder:'))
@@ -1627,7 +1662,7 @@ try {
     await wait(500)
     const after = await h.evaluate(() => [...document.querySelectorAll('[data-map-group]')].map((one) => one.dataset.mapGroup))
     const typedField = await h.evaluate(() => !!document.querySelector('[data-map-groups] input'))
-    check('the Map\'s colour groups list its folder colours, and "New group" offers its folders, tags and kinds to pick', listed.some((one) => !one.startsWith('#')) && !!folder && offered.some((one) => one.startsWith('kind:')) && after.at(-1) === folder && !typedField, JSON.stringify({ listed: listed.slice(0, 4), offered: offered.slice(0, 6), after: after.slice(-2) }))
+    check('the Map\'s colour groups list its folder colours, and "New group" offers its folders, tags and kinds to pick, but none listed already', listed.some((one) => !one.startsWith('#')) && !!folder && offered.some((one) => one.startsWith('kind:')) && folder === goneName && !offered.some((one) => left.includes(one)) && after.at(-1) === folder && !typedField, JSON.stringify({ goneName, twice: offered.filter((one) => left.includes(one)), listed: listed.slice(0, 4), offered: offered.slice(0, 6), after: after.slice(-2) }))
     await h.locator('[data-map-panel-close]').first().click(); await wait(400)
     const find = h.locator('input[data-map-find]').first()
     check('the Map has "Find a note"', (await find.count()) === 1, await said())

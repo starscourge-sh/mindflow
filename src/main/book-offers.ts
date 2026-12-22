@@ -7,7 +7,8 @@ import { tagsIn, withoutTags } from './tag-words'
 import { everyday } from './name-match'
 import { clip } from './clip'
 import { LABEL } from './book-words'
-import { RootIndex, alreadyWrote, cluesFor, linksIn, peopleIn, tagsNear, whichFolder, type Lemmas, type RootNote } from './roots'
+import { mentionsIn } from './links-in'
+import { RootIndex, alreadyWrote, cluesFor, lineOf, linksIn, peopleIn, tagsNear, whichFolder, type Lemmas, type RootNote } from './roots'
 
 /**
  * What a note is quietly offered, from your own book, on this Mac (roots.ts):
@@ -48,6 +49,7 @@ export type NoteOffers = {
   /** Tags the notes most like it carry and it does not: `notes` of the `of` nearest carry each. */
   tags: { tag: string; notes: number; of: number }[]
 }
+/** `words`: the note's own line that shares the most with what was asked, '' when only its title does. */
 export type About = { key: string; title: string; words: string }
 
 /** The tags that say a note is about a work: a book, a film, a play or a show. */
@@ -243,9 +245,15 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
   async function about(need: number, text: string, leave?: string): Promise<About[]> {
     const { index: book, rows: all } = await index(need)
     const [read] = await readAll([text])
-    return cluesFor(book, text, read.lemmas, leave, await meaningFor(book, all, text, read.lemmas, leave)).map((one) => {
+    // Its own already: the notes its words name, and the ones written from it ("On “Why does rain smell so good?”" was
+    // offered to that very question, 22 Dec).
+    const own = leave?.split(':').pop() ?? ''
+    const body = own ? (db.prepare('select body from captures where id = ?').get(own) as { body: string | null } | undefined)?.body : null
+    const from = own ? (db.prepare("select id from captures where written_from = ?1 or written_from like ?1 || '/%'").all(own) as { id: string }[]) : []
+    const tied = new Set([...[...mentionsIn(body).keys()].map((link) => link.split(':').pop()!), ...from.map((one) => one.id)])
+    return cluesFor(book, text, read.lemmas, leave, await meaningFor(book, all, text, read.lemmas, leave), undefined, tied).map((one) => {
       const row = all.find((each) => each.key === one.key)
-      return { key: one.key, title: row?.title || 'Untitled', words: clip((row?.text ?? '').replace(/\s+/g, ' ').trim(), 280) }
+      return { key: one.key, title: row?.title || 'Untitled', words: clip(lineOf(text, row?.title ?? '', row?.text ?? ''), 280) }
     })
   }
 

@@ -481,6 +481,12 @@ try {
   // "Why Rome", and "Move to…" further down sent its line there instead of to "Why Rome fell".
   const shown = await h.evaluate((sel) => document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'noteEmbed')?.attrs ?? null, sel)
   check('researcher: a page embedded by its name is that page, not a new note of the same name', made.some((one) => /embed/i.test(one)) && String(shown?.id).endsWith(target), JSON.stringify({ made, shown, target }))
+  // Its box ends under its own last line: it kept the page's room for the thought bar too, 98px of nothing (22 Dec frames).
+  const shownFoot = await h.evaluate((sel) => {
+    const box = document.querySelector(`${sel} .note-embed-body`), last = box?.querySelector('.tiptap > :last-child')
+    return last ? Math.round(box.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) : null
+  }, sel)
+  check('researcher: a note shown inside another ends right under its last line', shownFoot !== null && shownFoot <= 40, JSON.stringify({ shownFoot }))
   await h.evaluate((sel) => document.querySelector(sel).editor.commands.focus('end'), sel)
   await slash('table'); await type('Source'); await h.keyboard.press('Tab'); await type('Year'); await h.keyboard.press('Tab'); await type('Trust')
   await slash2Safe()
@@ -593,9 +599,12 @@ try {
   const offers = await h.evaluate(() => {
     const box = document.querySelector('[role=dialog]')
     return { first: box?.querySelector('[data-row-kind]')?.closest('button')?.textContent ?? '', kinds: [...new Set([...(box?.querySelectorAll('[data-row-kind]') ?? [])].map((one) => one.textContent))],
+      // From the foot of the chips to the list's first row or heading: a hint that promised tasks held 90px empty there.
+      gap: Math.round((box?.querySelector('[data-island], [data-row]')?.getBoundingClientRect().top ?? 1e4) - (box?.querySelector('[data-cmdk-rows]')?.getBoundingClientRect().top ?? 0)),
       chips: [...(box?.querySelectorAll('[data-chip]') ?? [])].map((one) => one.getAttribute('aria-label')).filter((one) => ['Captures', 'Gems', 'Tasks', 'Events'].includes(one)) }
   })
   check('everyday: "Move to…" offers only what can take the line: not the note it is in, no task and no event', offers.first && !offers.first.startsWith('Alpha line.') && !offers.kinds.some((one) => ['Task', 'Event'].includes(one)) && offers.chips.join() === 'Captures,Gems', JSON.stringify(offers))
+  check('everyday: "Move to…" starts its list right under its chips, no empty room over it', offers.gap <= 30, JSON.stringify({ gap: offers.gap }))
   await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800)
   const first = await h.evaluate(() => document.querySelector('[role=dialog] [aria-selected="true"], [role=dialog] [data-active], [role=dialog] [data-selected="true"]')?.textContent?.slice(0, 60) ?? '')
   // A page of Writing is found under "Notes", as every note is since pages became notes (0f2c9ee62, GLOSSARY "Writing"),
@@ -712,9 +721,12 @@ try {
         const ed = document.querySelector(sel), at = document.activeElement
         let kept = null
         ed.editor.state.doc.descendants((node) => void (node.type.name === 'image' && (kept = node.attrs.caption ?? null)))
-        return { inPage: at === ed, at: `${at?.tagName ?? ''}.${String(at?.className ?? '').slice(0, 40)}`, kept, on: ed.editor.state.selection.node?.type.name ?? null }
+        // Its words against its picture's left edge: the picture has no size of its own, and stands centred.
+        const field = ed.querySelector('.mf-caption-text'), left = (one) => Math.round(one?.getBoundingClientRect().left ?? -1)
+        return { inPage: at === ed, at: `${at?.tagName ?? ''}.${String(at?.className ?? '').slice(0, 40)}`, kept, on: ed.editor.state.selection.node?.type.name ?? null, words: left(field), picture: left(field?.closest('.mf-caption').previousElementSibling), column: left(ed.querySelector('p')) }
       }, sel)
       check('a caption left with Tab keeps its words and leaves the keyboard in the page, on its picture', there && after.inPage && after.kept === 'The Forum today now' && after.on === 'image', JSON.stringify({ there, ...after }))
+      check('that caption starts at its picture\'s left edge, though the picture stands centred with no size of its own', after.picture > after.column + 20 && Math.abs(after.words - after.picture) <= 2, JSON.stringify(after))
     }
   }
   check('a spreadsheet range pastes as a table', (await outline()).some((one) => one.startsWith('table:SourceYearPages')), JSON.stringify(await outline()))
@@ -740,6 +752,14 @@ try {
   const cols = await h.evaluate((sel) => [...document.querySelectorAll(`${sel} .mf-column`)].map((col) => { const img = col.querySelector('img')?.getBoundingClientRect(); const box = col.getBoundingClientRect(); return { img: img && Math.round(img.width), col: Math.round(box.width), inside: img ? img.right <= box.right + 1 : null } }), sel)
   check('columns with pictures: each picture fits its column', cols.length === 2 && cols.every((one) => one.img > 0 && one.inside), JSON.stringify(cols))
   await shot('columns-pictures')
+  // The row's number stands at the pictures' top, as a picture's on its own line does: it stood under their feet, beside
+  // the empty line each column has after its picture (22 Dec frames).
+  const rowMark = await h.evaluate((sel) => {
+    const row = document.querySelector(`${sel} > .mf-columns`)?.getBoundingClientRect(), img = document.querySelector(`${sel} .mf-column img`)?.getBoundingClientRect()
+    const marks = [...document.querySelectorAll('[data-open] .mf-lines > .mf-line')].map((one) => one.getBoundingClientRect()).filter((one) => one.height && row && one.top >= row.top - 8 && one.top <= row.bottom)
+    return { marks: marks.map((one) => Math.round(one.top)), picture: img && Math.round(img.top) }
+  }, sel)
+  check('columns with pictures: the row has one number, at the pictures\' top', rowMark.marks.length === 1 && Math.abs(rowMark.marks[0] - rowMark.picture) <= 8, JSON.stringify(rowMark))
   // A column's own handle stands over the column's top. An everyday user reaches for it from a line of the column, in a
   // straight line: it stays the whole way and is under the pointer at the end. It used to go as the pointer crossed
   // the few px between the column and it (the owner, 16 Dec: "weird that moving from that line to the handle. the
@@ -1205,6 +1225,8 @@ try {
   check('margin: a note opened by a click beside the line and left empty with Esc goes, no words left over the title, no look turned on, the page where it was', clicked.note && !left.note && !meets(left.cue, title) && !left.look && back.left === before.left, JSON.stringify({ clicked: clicked.note, left, back: back.left, before: before.left }))
   // ⌥⌘M on the line: every frame of the line's left edge is read; it never moves (or glides, never a step over 40px).
   await h.evaluate((sel) => document.querySelector(sel).editor.chain().focus().setTextSelection(14).run(), sel)
+  // The editor takes the keys on its next frame, not at once: on a busy Mac the key came first and went nowhere.
+  await h.waitForFunction((sel) => document.querySelector(sel).contains(document.activeElement), sel, { timeout: 10_000 })
   await h.evaluate(([sel, words]) => {
     const one = [...document.querySelector(sel).children].find((el) => el.textContent === words)
     const xs = (window.__marginXs = [])

@@ -533,7 +533,7 @@ try {
         const words = field?.firstChild?.nodeType === 3 ? field.firstChild : null
         const range = words ? document.createRange() : null
         if (range) { range.setStart(words, 0); range.setEnd(words, 1) }
-        const card = field?.closest('.mf-caption')
+        const card = field
         const pad = card ? parseFloat(getComputedStyle(card).paddingLeft) + parseFloat(getComputedStyle(card).borderLeftWidth) : 0
         return {
           text: field?.textContent ?? null,

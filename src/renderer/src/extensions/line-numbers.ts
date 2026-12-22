@@ -196,6 +196,19 @@ export function rowsOfElement(element: HTMLElement, out: HTMLElement[]): void {
   } else out.push(element)
 }
 
+/**
+ * What a row's number stands beside: the block itself, or the first thing inside one counted whole, be it words (a
+ * callout, a table, a toggle's own name: numbered by its body, an open toggle had its number a line low and a shut one
+ * none in sight, 22 Dec) or not. A picture that opens a column has its number at its top, as one on a line of its own
+ * has: by the first words alone, two pictures side by side were numbered under their feet (22 Dec).
+ */
+const WORDS = "summary, .tiptap-callout-title, p, h1, h2, h3, h4, h5, h6, pre"
+function firstLineIn(block: HTMLElement): HTMLElement {
+  if (block.matches(`${WORDS}, li`)) return block
+  const first = block.querySelector<HTMLElement>(`${WORDS}, :is(.mf-column, [data-node-view-content-react], td, th) > *`)
+  return first ? firstLineIn(first) : block
+}
+
 /** Where a row's first line is set, and in what size: from the block that holds it. */
 type Line = { size: string; height: string; font: string }
 
@@ -224,9 +237,7 @@ export function setMarks(marks: HTMLElement[], rows: HTMLElement[], page: HTMLEl
   // Read where the page lays each line, never where a slide shows it (lib/laid-at.ts).
   const top = laidAt(page).top
   for (const row of rows) {
-    // Its first line: the block itself, or the first words inside one counted whole (a callout, a table, a toggle's own
-    // name: numbered by its body, an open toggle had its number a line low and a shut one none in sight, 22 Dec).
-    const first = row.matches("p, h1, h2, h3, h4, h5, h6, li") ? row : (row.querySelector<HTMLElement>("summary, p, h1, h2, h3, h4, h5, h6, pre") ?? row)
+    const first = firstLineIn(row)
     // By what holds it and what it is: a quote's or a callout's words may be set apart from the page's.
     // The note's first line is its title, set larger (haligtree-editor.scss, `p:first-child`): a kind of its own, or
     // every paragraph under it took the title's line height and its number stood half a line low.

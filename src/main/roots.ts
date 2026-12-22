@@ -193,9 +193,9 @@ export function alreadyWrote(index: RootIndex, text: string, lemmas: Lemmas | un
 
 /**
  * Notes on what a question or an event is about. Asked in a few words, one shared word is chance ("Call with
- * the bank" and "Call Paul"), so a note must share two of its roots, or its only one.
+ * the bank" and "Call Paul"), so a note must share two of its roots, or its only one. `tied`: those it holds already.
  */
-export function cluesFor(index: RootIndex, text: string, lemmas: Lemmas | undefined, leave?: string, meaning: ((key: string) => number) | null = null, n = 3): { key: string; score: number }[] {
+export function cluesFor(index: RootIndex, text: string, lemmas: Lemmas | undefined, leave?: string, meaning: ((key: string) => number) | null = null, n = 3, tied: ReadonlySet<string> = new Set()): { key: string; score: number }[] {
   const asked = new Set(index.folded(text, lemmas))
   if (!asked.size) return []
   const enough = Math.min(2, asked.size)
@@ -204,7 +204,23 @@ export function cluesFor(index: RootIndex, text: string, lemmas: Lemmas | undefi
     const theirs = new Set(index.folded(`${note.title} ${note.text}`, note.lemmas))
     return [...asked].filter((root) => theirs.has(root)).length >= enough
   }
-  return tieBreak(index.rank(index.vector(text, lemmas), leave).slice(0, n + 4).filter((one) => one.score >= CLUE && shares(one.key)), meaning && ((one) => meaning(one.key))).slice(0, n)
+  return tieBreak(index.rank(index.vector(text, lemmas), leave).filter((one) => !tied.has(one.key)).slice(0, n + 4).filter((one) => one.score >= CLUE && shares(one.key)), meaning && ((one) => meaning(one.key))).slice(0, n)
+}
+
+/**
+ * The line of a note that shares the most words with what was asked: why it is offered, shown, never guessed (the Mac's
+ * model was asked for a reason once, and argued against its own offer). Each line and each table cell on its own: run
+ * together, a table read "Book By Parts Read Longest". '' when only its title does.
+ */
+export function lineOf(asked: string, title: string, text: string): string {
+  const roots = (words: string): Set<string> => new Set((words.toLowerCase().match(/\p{L}{4,}/gu) ?? []).map((word) => word.slice(0, 5)))
+  const wanted = roots(asked)
+  let [best, most] = ['', 0]
+  for (const line of text.split(/\n+|(?<=[.!?…])\s+/).map((one) => one.replace(/\s+/g, ' ').trim())) {
+    const shared = line === title.trim() ? 0 : [...roots(line)].filter((root) => wanted.has(root)).length
+    if (shared > most) [best, most] = [line, shared]
+  }
+  return best
 }
 
 /**

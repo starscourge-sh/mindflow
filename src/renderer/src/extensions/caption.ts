@@ -90,9 +90,6 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
   const wrap = document.createElement("div")
   wrap.className = "mf-caption mf-caption-look"
   wrap.dataset.of = media?.type.name ?? ""
-  const align = media?.attrs.align
-  if (align) wrap.dataset.align = align
-  if (media?.attrs.width) wrap.style.width = media.attrs.width
   const field = document.createElement("div")
   field.className = "mf-caption-text"
   field.textContent = caption
@@ -101,7 +98,7 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
   field.setAttribute("role", "textbox")
   field.setAttribute("aria-placeholder", "Write a caption")
   if (view.editable) field.contentEditable = "plaintext-only"
-  wrap.append(field)
+  wrap.append(field, followMedia(wrap, field))
   let done = false
   const finish = (then?: "below" | "media"): void => {
     if (done) return
@@ -136,6 +133,31 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
   return wrap
 }
 
+/**
+ * Keeps a caption's words at the left edge of what it names, and as wide: measured from the picture as it is drawn, since
+ * where one stands comes from more than its own size and side ("Pictures in notes", a column, a small pane, a log's row).
+ * From those two alone, a centred picture with no size of its own had its caption at the column's edge (22 Dec). The line
+ * returned is empty and as wide as the room there is: it changes only when the room does, never with the words.
+ */
+function followMedia(wrap: HTMLElement, field: HTMLElement): HTMLElement {
+  const room = document.createElement("div")
+  let watched: Element | null = null
+  const sizes = new ResizeObserver(() => {
+    const before = wrap.isConnected ? wrap.previousElementSibling : null
+    const media = before?.classList.contains("react-renderer") ? before.firstElementChild : before
+    if (media !== watched) {
+      if (watched) sizes.unobserve(watched)
+      if (media) sizes.observe(media)
+      watched = media
+    }
+    if (!(media instanceof HTMLElement) || !media.offsetWidth) return
+    field.style.setProperty("--mf-caption-from", `${media.offsetLeft - wrap.offsetLeft}px`)
+    field.style.setProperty("--mf-caption-wide", `${media.offsetWidth}px`)
+  })
+  sizes.observe(room)
+  return room
+}
+
 /** Every caption, and the empty one being written, as a line under its media. */
 function decorate(state: EditorState, editing: number | null): DecorationSet {
   const found: Decoration[] = []
@@ -151,8 +173,9 @@ function decorate(state: EditorState, editing: number | null): DecorationSet {
         Decoration.widget(end, (view, getPos) => captionView(view, getPos, caption, pos === editing), {
           side: -1,
           // Known by its words, not its place, and the one being written by that alone: never made again under the
-          // writer, whatever is typed in it or changes in the lines above it.
-          key: `caption:${pos === editing ? "writing" : caption}:${node.attrs.align ?? ""}:${node.attrs.width ?? ""}`,
+          // writer, whatever is typed in it or changes in the lines above it. Its side is in it, so one moved over is
+          // measured again (followMedia); a new size is seen as it is drawn.
+          key: `caption:${pos === editing ? "writing" : caption}:${node.attrs.align ?? ""}`,
           stopEvent: () => true,
           ignoreSelection: true,
         }),

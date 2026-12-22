@@ -4,7 +4,7 @@ import { haligtree, unloaded, useLive, type Item } from '@/lib/haligtree'
 import { WelcomeStamp } from './welcome-marks'
 import { Condense, DRAG_MS, REACH_MS, WelcomePointer, type Move } from './welcome-pointer'
 import { TAGLINE } from '../../../../main/tagline'
-import { fittedTitle, quoted } from '../../../../main/clip'
+import { quoted } from '../../../../main/clip'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, MotionConfig, motion, useIsPresent } from 'motion/react'
 import { ArrowLeft, ArrowUp, Compass, CornerDownLeft, Shuffle, Undo2, Volume2, VolumeX } from 'lucide-react'
@@ -1481,7 +1481,7 @@ function CatchChapter({ play, report, state, onState, setup, turn, mine }: { pla
   const box = <InlineKeys keys={keys} />
   const send = <InlineKeys keys={keyFor('⌘↵') || '⌘↵'} />
   // Its own quote marks dropped (a quote keeps them), cut at a word with “…” when long.
-  const first = mine?.label.split('\n')[0].trim() ? quoted(mine.label.split('\n')[0], 44, (text, n) => fittedTitle(text, n) ?? text) : ''
+  const first = mine?.label.split('\n')[0].trim() ? quoted(mine.label.split('\n')[0], 44) : ''
   // A different key, offered where the keys are asked for: Your turn.
   // It comes with the line it follows (Action's own 0.2s), never before it, alone at the row's end.
   const other = (

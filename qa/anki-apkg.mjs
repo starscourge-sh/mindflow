@@ -112,9 +112,9 @@ try {
     for (let wave = anki ? [anki.id] : []; wave.length; wave = all.filter((one) => wave.includes(one.parent)).map((one) => one.id)) under.push(...wave)
     const inside = all.filter((one) => under.includes(one.id))
     const decks = (await Promise.all(inside.map((one) => window.api.haligtree('folders:decks', one.id)))).flat()
-    return { anki: !!anki, gems: inside.reduce((n, one) => n + one.gems, 0), cards: decks.reduce((n, one) => n + one.cards, 0), folders: inside.map((one) => one.name) }
+    return { anki: !!anki, notes: inside.reduce((n, one) => n + one.notes, 0), cards: decks.reduce((n, one) => n + one.cards, 0), folders: inside.map((one) => one.name) }
   })
-  check('the deck is filed in Folders under "Anki", its cards listed as a deck and never as gems', filed.anki && filed.cards >= 8 && filed.gems === 0, JSON.stringify(filed))
+  check('the deck is filed in Folders under "Anki", its cards listed as a deck and never as notes', filed.anki && filed.cards >= 8 && filed.notes === 0, JSON.stringify(filed))
   await h.screenshot({ path: join(process.env.QA_SHOTS ?? dir, 'anki-apkg-notice.png') })
   // One click from the notice shows just the cards this import made.
   check('the notice offers "Show the new cards"', await h.evaluate(() => !!document.querySelector('[data-show-new]')))
@@ -129,7 +129,8 @@ try {
   await waitFor(() => h.evaluate(() => !!document.querySelector('[data-media-decks]')))
   const mediaGrid = await h.evaluate(() => document.querySelectorAll('[data-media-grid] img').length)
   await h.evaluate(() => document.querySelector('[data-media-decks] button, [data-media-decks] [role]')?.click())
-  await h.waitForTimeout(400)
+  // The grid is filled afresh for the chip: read once its pictures are in, not after a set time (0 on a busy Mac, 22 Dec).
+  await waitFor(() => h.evaluate((was) => { const now = document.querySelectorAll('[data-media-grid] img').length; return now >= 1 && now !== was }, mediaGrid))
   const deckPictures = await h.evaluate(() => document.querySelectorAll('[data-media-grid] img').length)
   check('Media keeps the deck\'s pictures under a "Deck pictures" chip, out of its grid', deckPictures >= 1 && deckPictures !== mediaGrid, `grid ${mediaGrid}, deck pictures ${deckPictures}`)
   await c.go('review')

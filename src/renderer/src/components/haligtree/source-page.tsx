@@ -756,8 +756,9 @@ function Connections({ field, page, near }: { field: SourceField; page: SourcePa
           <span className={chips}>
             {page.links.map((one) => (
               <button key={one.name} type="button" data-connect-page={one.name} onClick={() => (chime('page'), openSource(one.field, one.name))}
-                className="flex max-w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-body text-foreground hover:bg-accent">
-                {one.field === 'attribution' ? <Avatar name={one.name} size={16} /> : <Library className="size-3.5 shrink-0 text-muted-foreground" />}<span className="truncate">{one.name}</span>
+                className="flex max-w-full items-baseline gap-1.5 rounded-md px-1 py-0.5 text-body text-foreground hover:bg-accent">
+                {/* The name stands on its label's line, the face beside it in the middle: a face first in the row set the line by its own foot. */}
+                {one.field === 'attribution' ? <Avatar name={one.name} size={16} className="self-center" /> : <Library className="size-3.5 shrink-0 self-center text-muted-foreground" />}<span className="truncate">{one.name}</span>
               </button>
             ))}
           </span>
@@ -769,8 +770,8 @@ function Connections({ field, page, near }: { field: SourceField; page: SourcePa
           <span className={chips}>
             {near.map((one) => (
               <button key={one.name} type="button" data-also-person={one.name} {...hoverNote('person', one.name)} onClick={() => (chime('page'), openSource('attribution', one.name))}
-                className="flex max-w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-body text-foreground hover:bg-accent">
-                <Avatar name={one.name} size={16} /><span className="truncate">{one.name}</span>
+                className="flex max-w-full items-baseline gap-1.5 rounded-md px-1 py-0.5 text-body text-foreground hover:bg-accent">
+                <Avatar name={one.name} size={16} className="self-center" /><span className="truncate">{one.name}</span>
               </button>
             ))}
           </span>

@@ -215,6 +215,16 @@ try {
     await press('m'); await wait(400)
     const pill = await h.locator('[data-late-pill]').count()
     await check('the Calendar counts nothing late: the old book’s late tasks are in Maybe', late.length > 0 && pill === 0, `${late.length} late tasks held; "${await h.locator('[data-late-pill]').first().textContent().catch(() => 'no pill')}"`)
+    // An empty month says so in one line at the page's foot, which the pane's soft foot leaves out: it stood blurred for
+    // good, with nothing to scroll it clear (22 Dec frames).
+    const said = await h.evaluate(() => {
+      const line = document.querySelector('[data-month-empty]')?.getBoundingClientRect(), foot = document.querySelector('[data-pane-card] > [data-pane-foot]')
+      if (!line || !foot) return null
+      const f = foot.getBoundingClientRect(), px = (name) => (foot.style.getPropertyValue(name) || '0px 0px').split(' ').map(parseFloat)
+      const [x, y] = px('--mf-hole-at'), [w, k] = px('--mf-hole-size')
+      return { sharp: f.left + x <= line.left + 1 && f.left + x + w >= line.right - 1 && f.top + y <= line.top + 1 && f.top + y + k >= line.bottom - 1, line: Math.round(line.bottom), foot: Math.round(f.top) }
+    })
+    await check('“Nothing planned in …” stands sharp at the foot of an empty month', !!said && (said.sharp || said.line <= said.foot), JSON.stringify(said))
     // A goal reached before Start fresh stays in Goals' “Ended”, off the Calendar (the owner, 18 Dec, a reached goal on
     // 31 December: "why do i still see this after start over"). The example book's Kessel Run, reached, due 3 days ago.
     {

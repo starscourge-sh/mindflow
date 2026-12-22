@@ -61,6 +61,16 @@ try {
   await c.go('home'); await wait(1200)
   const onHome = await h.locator('[aria-label="Getting started"]:visible').count()
   check('Getting started is on Home and not again on the Journal\'s day', onHome >= 1 && onDay === 0, `Home ${onHome}, day ${onDay}`)
+  // One page edge: its card stands on the same two edges as the day's card over it (8px in on each side until 22 Dec), and
+  // the two links at its foot on one line.
+  const stands = await h.evaluate(() => {
+    const at = (one) => { const r = one?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.right)] : null }
+    const card = [...document.querySelectorAll('[aria-label="Getting started"]')].find((one) => one.getBoundingClientRect().width)
+    const words = (one) => { const range = document.createRange(); range.selectNodeContents(one); return Math.round(range.getBoundingClientRect().bottom * 10) / 10 }
+    const links = [...(card?.lastElementChild?.querySelectorAll('button') ?? [])].map(words)
+    return { today: at(document.querySelector('[data-brief-call]')), started: at(card), links }
+  })
+  check('…on the same left and right edge as the Today card, its two links on one line', !!stands.today && !!stands.started && stands.today.every((x, i) => Math.abs(x - stands.started[i]) <= 1) && new Set(stands.links).size === 1, JSON.stringify(stands))
   // The sticker hangs over its card's foot, its shadow with it: cut off flat 12px under the card (22 Dec).
   const seal = await h.evaluate(() => {
     const art = document.querySelector('[data-brief-go] svg')

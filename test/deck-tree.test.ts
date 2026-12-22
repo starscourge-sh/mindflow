@@ -35,7 +35,7 @@ test('a deck kept only in its leaves comes back as a tree: every level a row, it
   assert.equal(others.length, 0)
   assert.deepEqual({ name: shelf.name, cards: shelf.cards, due: shelf.due, fresh: shelf.fresh, held: shelf.held }, { name: 'AnKing', cards: 6, due: 2, fresh: 1, held: 1 })
   // The shelf's line from a card says it was cut short, never stopping mid-word as if it ended there.
-  assert.equal(shelf.sample, 'Which drug slows the heart by blocking calcium channels, and in whom must it ne…')
+  assert.equal(shelf.sample, 'Which drug slows the heart by blocking calcium channels, and in whom must it…')
   const row = (deck: string): unknown => {
     const one = shelf.topics.find((topic) => topic.deck === deck)
     return one && { label: one.label, cards: one.cards, due: one.due, fresh: one.fresh, held: one.held }

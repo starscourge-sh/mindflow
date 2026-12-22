@@ -57,7 +57,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
     return () => clearTimeout(timer)
   }, [on, round, still, over])
   return (
-    <div ref={grid} data-tiles onPointerMove={() => setOver(true)} onPointerLeave={() => setOver(false)} className="mf-more -m-1 grid max-h-[calc(100%+0.5rem)] w-[calc(100%+0.5rem)] grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-3 overflow-y-auto overscroll-contain p-1">
+    <div ref={grid} data-tiles onPointerMove={() => setOver(true)} onPointerLeave={() => setOver(false)} className="mf-more -m-1 grid max-h-[calc(100%+0.5rem)] w-[calc(100%+0.5rem)] auto-rows-max grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-3 overflow-y-auto overscroll-contain p-1">
       {TILES.map((tile, i) => {
         const Demo = DEMOS[tile.id]
         const live = i === on
@@ -67,9 +67,11 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
             // A click leaves the keys where they were: ↵ after it still means Continue, not this tile again.
             onMouseDown={(event) => event.preventDefault()} onClick={() => (chime('tap'), setOn(i), setRound((n) => n + 1))}
             className={`group relative flex flex-col overflow-hidden rounded-lg border bg-popover text-left text-popover-foreground shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_10%,transparent)] transition-[border-color,box-shadow] duration-300 ease-(--mf-ease) hover:shadow-(--mf-panel-shadow) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${live ? 'border-[color-mix(in_oklab,var(--primary)_55%,transparent)]' : 'border-foreground/10 hover:border-foreground/20'}`}>
-            {/* The demo's stage: the size every demo is drawn for, so none moves the tile as it plays. */}
+            {/* The demo's stage: one height for all six, so none moves the tile as it plays, lower in a lower window (all six stay in
+                sight at 800px) but never too low for a demo to stand whole: left to give way to the rows, it cut “Forgot” and
+                “Got it” in half (22 Dec). */}
             {/* Played again from its start: the run under way fades out as the new one fades in, in the same place, never a cut. */}
-            <span aria-hidden className="pointer-events-none grid h-[9.5rem] place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--foreground)_3%,var(--popover))] px-3">
+            <span aria-hidden className="pointer-events-none grid h-[clamp(7.5rem,15dvh,9.5rem)] shrink-0 place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--foreground)_3%,var(--popover))] px-3">
               <AnimatePresence initial={false}>
                 <motion.span key={started.current[i] ?? -1} className="flex w-full justify-center [grid-area:1/1]"
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: EASE }}>

@@ -91,6 +91,16 @@ try {
   const after = await h.evaluate(() => document.querySelector('[data-tile][data-playing]')?.textContent ?? '')
   check('its demo moves while it plays (its words change)', before !== after, `${before.slice(0, 40)} | ${after.slice(0, 40)}`)
   await shot('tour')
+  // A tile waiting its turn holds its last picture: Review's is the whole card with both its answers (22 Dec: the tiles
+  // shared out a low window's height and “Forgot” and “Got it” were cut in half at the picture's foot).
+  const reviewTile = await h.evaluate(() => {
+    const stage = document.querySelector('[data-tile="review"] > span')?.getBoundingClientRect()
+    const drawn = document.querySelector('[data-tile="review"] > span > span > *')?.getBoundingClientRect()
+    return stage && drawn ? { over: Math.round(stage.top - drawn.top), under: Math.round(drawn.bottom - stage.bottom), words: document.querySelector('[data-tile="review"]').innerText.replace(/\s+/g, ' ').slice(0, 120) } : null
+  })
+  check('the Review tile shows its card and both its answers whole', !!reviewTile && reviewTile.over <= 0 && reviewTile.under <= 0 && /Forgot.*Got it/.test(reviewTile.words), JSON.stringify(reviewTile))
+  const rowsWhole = await h.evaluate(() => { const grid = document.querySelector('[data-tiles]'); return grid ? grid.scrollHeight - grid.clientHeight : null })
+  check('all six tiles stand in sight at once', rowsWhole !== null && rowsWhole <= 1, `${rowsWhole}px out of sight`)
   await h.click('[data-tile="review"]'); await h.waitForTimeout(400)
   check('a click on another tile plays it', await h.evaluate(() => document.querySelector('[data-tile="review"]')?.hasAttribute('data-playing')))
   check('six tiles, each a demo the Powers page draws', (await h.locator('[data-tile]').count()) === 6)
