@@ -301,7 +301,8 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // The words that narrow a search (`rating:5`, `kind:quote`): this book's own, so none is offered that finds nothing.
   const inUse = useLive(() => (menus ? notes.propNames() : Promise.resolve([])), NO_NAMES, [menus])
   const narrows = useMemo(() => searchWords(KINDS.map((one) => one.label), inUse), [inUse])
-  const narrowed = plainOf(query, narrows).length < query.trim().split(/\s+/).filter(Boolean).length
+  const words = plainOf(query, narrows)
+  const narrowed = words.length < query.trim().split(/\s+/).filter(Boolean).length
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
   const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') && !leaveOut?.(one.type, one.id))
   // Before anything is typed, what you pick most and most lately comes first, under Suggested (Raycast's), then the
