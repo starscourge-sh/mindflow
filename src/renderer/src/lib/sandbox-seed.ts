@@ -195,6 +195,8 @@ export async function seedSandbox(read: Read): Promise<SeedCounts> {
     return id
   }
   const write = (id: string, markdown: string): Promise<unknown> => window.api.captures.save(id, { body: doc(markdown), fetched: true })
+  /** More words under a question's own: the question is its first line and its clues follow it, so it is added to, never written over. */
+  const under = (question: string, words: JSONContent): Promise<unknown> => call('clue', question, '', undefined, words)
   /** A note written with one sticker stuck over the first paragraph that starts with `words`, as a page that has been played with. */
   const writeStuck = (id: string, markdown: string, words: string, sticker: { src: string; x: number; y: number; w: number; r: number }): Promise<unknown> => window.api.captures.save(id, { body: stuck(doc(markdown), words, sticker), fetched: true })
   // A sticker stuck over the first paragraph that starts with `words` (extensions/stickers.tsx): a cut-out from the
@@ -1490,7 +1492,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
   const linesOf = (book: string): string => kept.filter((line) => line.book === book).map(lineLink).join(' · ')
   const bookLink = (title: string): string => link(bookId[title], title)
   // The question holds the lines that were its clues.
-  await call('item:save', monster, { body: doc(`The lines it came from: ${linesOf('Frankenstein')}. From ${bookLink('Frankenstein')}.`) })
+  await under(monster, doc(`The lines it came from: ${linesOf('Frankenstein')}. From ${bookLink('Frankenstein')}.`))
   await call('question:close', monster, 'answered', false, null, 'Victor, for running from what he made; the creature only learned it from him.')
   yearAges.push({ closedAt: at(-141, '21:50'), gemId: monster })
   // And one still circling.
@@ -1502,7 +1504,7 @@ Jimmy's rule in Goodfellas: never rat on your friends, and always keep your mout
 
   const monsterLink = link(monster, 'Who is the monster in Frankenstein?')
   const madLink = link(mad, 'Is Hamlet mad, or acting?')
-  await call('item:save', mad, { body: doc(`The lines that keep it open: ${linesOf('Hamlet')}. From ${bookLink('Hamlet')}.`) })
+  await under(mad, doc(`The lines that keep it open: ${linesOf('Hamlet')}. From ${bookLink('Hamlet')}.`))
   // Each book finished this year as a page of its own: the lines marked in it copied out (the same lines kept as gems,
   // each checked against its edition), the book in the margin, what it left me with in my hand, and something of its
   // world stuck on: a coin with his face, a first edition's title page, a rosary bead with a skull on its back.
@@ -2237,7 +2239,7 @@ High praise from a friend, and Vasari was one. Still, eighty years after ${link(
     hand: ['One figure from the ceiling', 'High praise from a friend']
   })
   // The question, closed over its clues, points on to where it was written up.
-  await call('item:save', perspectiveQ, { body: doc(`It began with ${link(pierced, 'a line of Vasari')}, and grew into ${link(florence, 'How Florence learned perspective')}. #renaissance`) })
+  await under(perspectiveQ, doc(`It began with ${link(pierced, 'a line of Vasari')}, and grew into ${link(florence, 'How Florence learned perspective')}. #renaissance`))
   // A study task from the article, as ⌘K's "Study" makes one.
   await call('study', florence, 'Reread How Florence learned perspective before the seminar')
   tasks++
@@ -2798,7 +2800,7 @@ From ${link(keplerDrawn, "Kepler's orbits")}: a planet sweeps equal areas in equ
     ['In some tellings Prometheus also shaped the first people out of clay. Victor makes a man from what he finds.', 10],
     ['Both are punished for ever after: the rock and the eagle, the creature following Victor across the ice.', 7]
   ] as const) laterAges.push({ glossAt: at(-n, '22:15'), id: await call<string>('clue', prometheusQ, text) })
-  await call('item:save', prometheusQ, { body: doc(`From ${link(bookId['Frankenstein'], 'Frankenstein')}, and the ${link(cardId[myth[0][0]], 'Prometheus card', 'nugget')} in my Greek myth deck.`) })
+  await under(prometheusQ, doc(`From ${link(bookId['Frankenstein'], 'Frankenstein')}, and the ${link(cardId[myth[0][0]], 'Prometheus card', 'nugget')} in my Greek myth deck.`))
   await call('question:close', prometheusQ, 'answered', false, null, 'Victor is the new Prometheus: he steals the spark of life and is punished for it for ever after.')
   laterAges.push({ createdAt: at(-14, '21:30'), gemId: prometheusQ }, { closedAt: at(-6, '22:00'), gemId: prometheusQ })
   gems++

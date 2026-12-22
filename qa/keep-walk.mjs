@@ -938,6 +938,10 @@ try {
     const asked = await h.evaluate(() => window.api.haligtree('questions'))
     const want = [...(asked.some((one) => !one.closedAt && !one.archivedAt) ? ['Open'] : []), ...(asked.some((one) => one.closedAt && !one.archivedAt) ? ['Answered'] : [])]
     check('Questions lists open ones, then answered ones, each under its head', ids.length > 0 && (want.length < 2 ? heads.length <= 1 : JSON.stringify(heads) === JSON.stringify(want)), JSON.stringify({ heads, want, rows: ids.length }))
+    // Each row says the question itself. Four of the example book's said their last words instead ("It began with The wall
+    // appears…"): the book wrote over the question and its clues (22 Dec). Only the note asked as a question is a statement.
+    const lost = asked.map((one) => String(one.title ?? '')).filter((one) => !/\?$/.test(one.trim()) && one !== 'Frankenstein book club: my three questions')
+    check('Questions names each by what it asks', asked.length > 5 && !lost.length, JSON.stringify(lost))
     check('Questions has no Open and Answered tabs any more', (await h.locator('[data-chips="questions"]').count()) === 0, await said())
     reached.add('questions:grouped')
     // Esc leaves you on the page.
@@ -1529,7 +1533,9 @@ try {
     // A question among what a tag holds is said to be one by its kind, never by the book's own word for where it is.
     const asking = (await v('questions')).find((one) => /linear perspective/.test(String(one.title ?? '')))
     await h.locator('[data-tag-row="renaissance"]').first().click({ timeout: 4000 }).catch(() => {}); await wait(1500)
-    const told = await h.evaluate((id) => [...document.querySelectorAll('[data-page] [data-pick], [data-page] [data-id]')].filter((one) => one.getClientRects().length && [one.dataset.pick, one.dataset.id].some((at) => at?.endsWith(id))).map((one) => (one.closest('[data-entry]') ?? one).innerText.replace(/\s+/g, ' ')), String(asking?.id))
+    // Found as a person finds one row among many, by typing in the tag's own field (the list draws only what is in view).
+    await h.locator('[data-tag-toolbar] input').first().click(); await h.keyboard.type('linear perspective', { delay: 15 }); await wait(700)
+    const told = await h.evaluate((id) => [...document.querySelectorAll('[data-tag-list] [data-id], [data-tag-stream] [data-id]')].filter((one) => one.getClientRects().length && one.dataset.id === id).map((one) => one.innerText.replace(/\s+/g, ' ')), String(asking?.id))
     check('a tag\'s page lists a question without the word “asked”', told.length > 0 && !told.some((words) => /\basked\b/i.test(words)), JSON.stringify(told).slice(0, 300) || await said())
     await h.keyboard.press('Meta+['); await wait(1000)
     reached.add('tags')
