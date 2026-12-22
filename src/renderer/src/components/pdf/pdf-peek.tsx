@@ -192,11 +192,7 @@ export function PdfPeek(): React.JSX.Element | null {
       // A PDF's card in a note: above or below the whole card, never over its title; elsewhere the link itself.
       // A ⌘K row: above it only inside the list of rows, never up over the search's own field and kind chips (where
       // it sat, "3 / 3" on the chips); else under the row, still beside it, so the pointer crosses onto it.
-      let rows: Element | undefined
-      for (let up = target.parentElement; up && !rows; up = up.parentElement) {
-        if (up.querySelector(":scope > [data-cmdk-panel]")) rows = [...up.children].find((one) => one.contains(target))
-      }
-      const ceiling = rows?.getBoundingClientRect().top
+      const ceiling = target.closest("[data-cmdk-rows]")?.getBoundingClientRect().top
       const anchor = target.closest<HTMLElement>(".tiptap-pdf-card") ?? target
       const r = anchor.getBoundingClientRect()
       const t = target.getBoundingClientRect()

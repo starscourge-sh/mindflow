@@ -858,7 +858,20 @@ try {
   const foundLines = await h.evaluate(() => [...document.querySelectorAll('[data-found-line]')].map((one) => one.textContent.trim()))
   check('no ⌘K row shows the app\'s own address for a file', foundLines.length > 0 && !foundLines.some((one) => one.includes('haligtree://')), JSON.stringify(foundLines))
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-search.png` })
-  // Its row previews the pages on hover, as everywhere a PDF is named: the cover, then across the card to the last page.
+  // Its preview beside the list is the book's own cover, and sliding across it turns to the last page. The row brings up
+  // no second one over the list while that half is there.
+  await h.locator('[data-drag-open^="pdf:"]').first().hover(); await wait(1000)
+  const front = h.locator('[data-cmdk-panel] [data-pdf-peek-scrub]')
+  const half = { drawn: await front.locator('img').count(), over: await h.locator('[data-pdf-peek-card]').count(), box: await front.boundingBox().catch(() => null) }
+  if (half.box) {
+    await h.mouse.move(half.box.x + half.box.width * 0.3, half.box.y + half.box.height / 2, { steps: 6 }); await wait(1200)
+    await h.mouse.move(half.box.x + half.box.width * 0.9, half.box.y + half.box.height / 2, { steps: 8 }); await wait(800)
+  }
+  half.end = await h.evaluate(() => document.querySelector('[data-cmdk-panel] [data-pdf-scrub-page]')?.textContent?.trim())
+  await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-search-half.png` })
+  check('⌘K shows a PDF\'s cover beside the list, its pages turn under the pointer, and nothing floats over the rows', half.drawn === 1 && half.over === 0 && /^3\b/.test(half.end ?? ''), JSON.stringify(half))
+  // With that half put away, its row previews the pages on hover, as everywhere a PDF is named: the cover, then across the card to the last page.
+  await h.click('[aria-label="Hide the preview"]'); await wait(500)
   const rowName = h.locator('[data-drag-open^="pdf:"] [data-pdf-peek]').first()
   check('the ⌘K row carries the PDF preview', (await rowName.count()) === 1, '')
   if (await rowName.count()) {
@@ -866,7 +879,7 @@ try {
     const rowPeek = await h.evaluate(() => document.querySelector('[data-pdf-peek-card] [data-pdf-peek-page]')?.textContent?.trim())
     const face = await h.evaluate(() => { const r = document.querySelector('[data-pdf-peek-card] [role="button"]')?.getBoundingClientRect(); return r && { left: r.left, top: r.top, width: r.width, height: r.height } })
     // Its preview stays over the rows, never up on the search's own field and kind chips ("3 / 3" sat on the chips).
-    const field = await h.evaluate(() => document.querySelector('[data-cmdk-panel]')?.previousElementSibling?.getBoundingClientRect().top ?? null)
+    const field = await h.evaluate(() => document.querySelector('[data-cmdk-rows]')?.getBoundingClientRect().top ?? null)
     check('the ⌘K row\'s preview stands clear of the search field and its chips', !!face && field !== null && face.top >= field - 1, JSON.stringify({ faceTop: face?.top, rowsTop: field }))
     if (face) {
       const below = face.top > (await rowName.boundingBox()).y

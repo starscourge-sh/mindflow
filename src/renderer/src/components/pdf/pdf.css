@@ -206,6 +206,11 @@
   white-space: nowrap;
 }
 
+/* Its pages and size stay on one line; the file's name gives way first. */
+.tiptap-pdf-file .tiptap-attachment-size {
+  flex: none;
+}
+
 .tiptap-pdf-file .tiptap-attachment-name::after {
   content: " ·";
 }

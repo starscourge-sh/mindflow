@@ -32,6 +32,7 @@ import { isReadable, isWebPdf, openArticle } from './pdf/pdf-reader'
 import { FREE_SITES, prefixed, type FreeHit, type FreeSite } from '@/lib/free-sites'
 import { canSplit } from '@/lib/split'
 import { said as tell } from '@/lib/host'
+import { usePdfCover } from './pdf/pdf-cover'
 import { BookOpenText, ChevronRight, SearchX, SpellCheck, WifiOff } from 'lucide-react'
 import MagnifierIcon from '@/components/ui/magnifier-icon'
 import LayoutSidebarRightIcon from '@/components/ui/layout-sidebar-right-icon'
@@ -715,7 +716,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       <kind.icon className="size-4 shrink-0" style={{ color: kind.tint }} />
                       {/* A task named by a link: its site's icon before its name, as in every task list (task-site.tsx). */}
                       {capture.type === 'task' && <TaskSite task={tasks.find((one) => one.id === capture.id) ?? {}} />}
-                      <span {...(shown || capture.type === 'pdf' || capture.type === 'highlight' || capture.type === 'web' || capture.type === 'media' || capture.type === 'work' ? {} : hoverNote(capture.type, capture.id, { kind: capture.kind }))} {...(capture.type === 'pdf' ? { 'data-pdf-peek': capture.id.split('|')[0], 'data-pdf-peek-name': capture.id.split('|').slice(1).join('|') } : {})} data-row-title className="min-w-0 truncate leading-5">{/* A task's or an Inbox note's #tags as tags, never in its name: so it reads as it does on its own list. */}{(capture.type === 'day' ? dayName(capture.id) : taskName(capture.label ?? '').text) || 'New note'}</span>
+                      <span {...(shown || capture.type === 'pdf' || capture.type === 'highlight' || capture.type === 'web' || capture.type === 'media' || capture.type === 'work' ? {} : hoverNote(capture.type, capture.id, { kind: capture.kind }))} {...(capture.type === 'pdf' && !shown ? { 'data-pdf-peek': capture.id.split('|')[0], 'data-pdf-peek-name': capture.id.split('|').slice(1).join('|') } : {})} data-row-title className="min-w-0 truncate leading-5">{/* A task's or an Inbox note's #tags as tags, never in its name: so it reads as it does on its own list. */}{(capture.type === 'day' ? dayName(capture.id) : taskName(capture.label ?? '').text) || 'New note'}</span>
                       {/* After the words, so a task's title starts where a note's does. */}
                       {/* In a focus session: the dot, first of the marks after its words. Its time is in its preview beside the list. */}
                       {capture.type === 'task' && <SessionDot id={capture.id} time={taskTime} className={DOT_IN_LINE} />}
@@ -904,7 +905,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           {/* mf-more: faded at an edge while there is more past it; the scroll
               padding keeps a row the arrows reach clear of that fade. */}
           {/* An island's fold or "Show more" clicked hands the keys straight back to the box, as a chip does. */}
-          <div ref={rows} data-answers={searched ?? undefined} onClick={(event) => (event.target as HTMLElement).closest('[data-island-head], [data-island-more]') && box.current?.focus()} className={`mf-more relative isolate min-h-0 min-w-0 flex-1 scroll-pt-8 scroll-pb-12 overflow-y-auto p-2 ${shown ? 'w-1/2 flex-none' : ''}`}>
+          <div ref={rows} data-cmdk-rows data-answers={searched ?? undefined} onClick={(event) => (event.target as HTMLElement).closest('[data-island-head], [data-island-more]') && box.current?.focus()} className={`mf-more relative isolate min-h-0 min-w-0 flex-1 scroll-pt-8 scroll-pb-12 overflow-y-auto p-2 ${shown ? 'w-1/2 flex-none' : ''}`}>
             {/* Over the islands' surfaces and under the rows (each row `relative`, drawn after it): at -z-10 an island's surface hid it. */}
             <Highlight chosen={lit} className="z-0 rounded-sm bg-foreground/[0.09] dark:bg-foreground/[0.11]" />
             {choosing ? <>
@@ -1213,10 +1214,19 @@ function MediaPeekFace({ src, kind }: { src: string; kind: string }): React.JSX.
   }, [src, picture])
   return face ? <img src={face} alt="" className="max-h-64 w-full rounded-lg object-contain" /> : null
 }
+/** Search's preview of a PDF: its cover, whose pages turn as the pointer slides across it (pdf-peek.tsx), its name and its file. */
 function PdfPeek({ label, id }: { label: string; id: string }): React.JSX.Element {
+  const src = id.split('|')[0]
   const name = id.slice(id.indexOf('|') + 1)
+  const cover = usePdfCover(src, name)
   return (
     <div className="flex flex-col gap-2 p-4">
+      {/* Its room is held while the cover is on its way, so the words under it never move. */}
+      {cover !== null && (
+        <span data-pdf-peek={src} data-pdf-peek-name={name} data-pdf-peek-scrub className="pdf-face-cover relative mx-auto h-48 shadow-md" style={{ aspectRatio: cover?.aspect ?? 3 / 4 }}>
+          {cover?.image && <img src={cover.image} alt="" draggable={false} className="size-full object-contain" />}
+        </span>
+      )}
       <p className="text-base font-medium text-pretty text-foreground">{label}</p>
       <p className="text-body text-muted-foreground">PDF{name ? `, ${name}` : ''}</p>
     </div>

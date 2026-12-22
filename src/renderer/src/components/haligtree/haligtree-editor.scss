@@ -4218,19 +4218,10 @@ $media-brand: var(--tt-brand-color-500, currentColor);
   color: var(--mf-accent-ink, var(--mf-muted));
 }
 
-// Selected, either on its own or caught inside a range. The outline sits on the
-// card rather than the wrapper so it follows the rounded corners.
-.tiptap.ProseMirror.haligtree-editor .tiptap-attachment.is-selected {
-  .tiptap-attachment-card {
-    border-color: transparent;
-    outline: 0.125rem solid var(--tt-brand-color-500);
-  }
-}
-
-// A link card, selected: calm, not a thick ring. A 1px ring in the border's
+// A link card or a file's, selected: calm, not a thick ring. A 1px ring in the border's
 // own colour, a touch stronger, and the surface it gets on hover. No inner
 // frame: the picture and the generic selected-node tint are left alone.
-.tiptap.ProseMirror.haligtree-editor .tiptap-bookmark.is-selected {
+.tiptap.ProseMirror.haligtree-editor :is(.tiptap-bookmark.is-selected, .tiptap-attachment.is-selected > .tiptap-attachment-card) {
   border-color: color-mix(in srgb, var(--foreground, currentColor) 28%, transparent);
   outline: none;
   box-shadow: none;
