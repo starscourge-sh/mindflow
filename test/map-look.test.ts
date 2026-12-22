@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { autoGroups, groupHue, keptOf, lookOf, shownMap } from '../src/renderer/src/lib/map-look.ts'
+import { autoGroups, groupHue, lookOf, shownMap } from '../src/renderer/src/lib/map-look.ts'
 
 const node = (id: string, title: string, more: object = {}) => ({ type: 'capture', id, title, kind: 'note', links: 1, ...more })
 const map = {
@@ -10,7 +10,7 @@ const map = {
   lonely: [node('c', 'On its own', { links: 0, pictures: ['haligtree://assets/x.png'] })]
 }
 
-test('the Map opens on the notes that are linked, the rest waiting behind “on their own”', () => {
+test('the defaults show the map as it was', () => {
   const shown = shownMap(map, lookOf(null))
   assert.deepEqual(shown.nodes.map((one) => one.id), ['a', 'b', 'p'])
   assert.equal(shown.edges.length, 2)
@@ -23,11 +23,6 @@ test('a note joined only to where it is from is on the map with it, and is not c
   // With sources not drawn, it is on its own; and only the Inbox's are counted while only the Inbox is shown.
   assert.equal(shownMap(kept, lookOf({ sources: false })).alone, 2)
   assert.equal(shownMap(kept, lookOf({ inbox: true }), new Set(['b', 'c'])).alone, 2)
-})
-
-test('a setting changed is all that is saved, so everything else follows the defaults', () => {
-  assert.deepEqual(keptOf(lookOf(null)), {})
-  assert.deepEqual(keptOf({ ...lookOf({ dotSize: 2 }), arrows: true }), { dotSize: 2, arrows: true })
 })
 
 test('each filter adds or takes away dots', () => {

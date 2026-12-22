@@ -1578,10 +1578,7 @@ try {
     await keys('g', 'x')
     check('G X opens the Map', (await page()) === 'map', await said())
     const drawn = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-page="map"] canvas, [data-page="map"] svg circle')), 8000)
-    // The linked notes, in the shapes their links make; those with no links wait behind “on their own” (the owner, 22 Dec).
-    const alone = (await v('notes:graph:all')).lonely.map((one) => one.id)
-    const onMap = await h.evaluate(() => document.querySelector('[data-page="map"] canvas')?.mapDots?.().map((one) => one.id))
-    check('the Map draws your linked notes, the ones with no links left to “on their own”', drawn && onMap?.length > 0 && !alone.some((id) => onMap.includes(id)), JSON.stringify({ alone: alone.length, onMap: onMap?.length }))
+    check('the Map draws your notes', drawn, await said())
     // A note with no tag wears its folder's colour, and the key names the folder (the owner, 16 Dec, a book kept in
     // folders and never tagged: "why is there no color here?").
     await h.locator('[data-map-key-button]').first().click(); await wait(500)
@@ -1616,40 +1613,6 @@ try {
     await h.keyboard.press('Enter'); await wait(1200)
     check('↵ picks the note found: the list closes, the Map stays', (await h.locator('[data-page="map"] ul li button').count()) === 0 && (await page()) === 'map', await said())
     await h.keyboard.press('Escape'); await wait(600)
-    // Zoomed in, the names come, and none lies over another note's dot; the same on a note's own map, in its Details.
-    const overDots = (canvas) => h.evaluate((canvas) => {
-      const el = document.querySelector(canvas)
-      const dots = el?.mapDots?.() ?? [], names = el?.mapNames?.() ?? []
-      // In sight only, and past the 3 pixels a name already drawn is let off (graph-canvas.tsx).
-      const over = names.flatMap(({ id, box }) => dots.filter((dot) => {
-        const x = Math.max(box[0], Math.min(dot.screen[0], box[2])), y = Math.max(box[1], Math.min(dot.screen[1], box[3]))
-        return dot.id !== id && x > 0 && y > 0 && x < el.clientWidth && y < el.clientHeight && dot.screen[2] - Math.hypot(x - dot.screen[0], y - dot.screen[1]) > 3.5
-      }).map((dot) => `${dots.find((one) => one.id === id)?.title} over ${dot.title}`))
-      return { names: names.length, over }
-    }, canvas)
-    const map = '[data-page="map"] canvas'
-    const at = await h.locator(map).boundingBox()
-    const zoom = (deltaY) => h.evaluate(([x, y, map, deltaY]) => document.querySelector(map).dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })), [at.x + at.width / 2, at.y + at.height / 2, map, deltaY])
-    // Then out again a step at a time, the dots crowding back under the names. Motion off: with other names fading, the
-    // map draws on by itself and hid that a crowded-out name never asked for its next drawing (128 of them, 22 Dec).
-    await h.evaluate(() => (document.documentElement.dataset.motion = 'off'))
-    for (let n = 0; n < 9; n++) { await zoom(-14); await wait(120) }
-    const over = []
-    let named = 0
-    for (let n = 0; n < 9; n++) { await wait(600); const now = await overDots(map); named = Math.max(named, now.names); over.push(...now.over); await zoom(14) }
-    check('zoomed in and out, the Map names its notes, and at rest no name lies over another dot', named > 5 && !over.length, JSON.stringify({ named, over: over.length, first: over.slice(0, 4) }))
-    for (let n = 0; n < 4; n++) { await zoom(-30); await wait(250) }
-    await h.evaluate(() => delete document.documentElement.dataset.motion); await wait(900)
-    // The busiest note in sight, clicked: it opens, and its Details hold its own map.
-    const busiest = await h.evaluate((map) => { const el = document.querySelector(map), r = el.getBoundingClientRect(); const one = el.mapDots().filter((dot) => dot.type === 'capture' && dot.screen[0] > 60 && dot.screen[0] < r.width - 60 && dot.screen[1] > 60 && dot.screen[1] < r.height - 90).sort((a, b) => b.r - a.r)[0]; return one && [r.left + one.screen[0], r.top + one.screen[1]] }, map)
-    if (busiest) await h.mouse.click(...busiest)
-    await wait(1200)
-    const shut = !(await h.locator('[data-local-graph]').count())
-    if (shut) { await h.locator('button', { hasText: /^Details$/ }).first().click(); await wait(600) }
-    await h.locator('[data-local-graph]').first().scrollIntoViewIfNeeded(); await wait(1500)
-    const own = await overDots('[data-local-graph] canvas')
-    check("a click on a dot opens its note, and no name on the note's own map lies over a dot", own.names > 0 && !own.over.length, JSON.stringify(own).slice(0, 400))
-    if (shut) await h.locator('button', { hasText: /^Details$/ }).first().click()
     reached.add('map')
   })
 

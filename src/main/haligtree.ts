@@ -769,7 +769,7 @@ export type Settings = typeof DEFAULTS & {
    *  bottom). Unset, the page wears the day's painting, picked for it (scenery.tsx). */
   pageCovers?: Record<string, { painting?: string; url?: string; y?: number; /** Its label, when the picture is a known painting (the sandbox's day cover); else it is “Your picture”. */ name?: string }>
   /** The Map's own settings (its gear): what it shows, its colours, its look and its layout. See map-look.ts. */
-  mapKept?: Record<string, unknown>
+  mapLook?: Record<string, unknown>
   /** “I have N minutes”: the length last asked for. */
   fitMinutes?: number
   /** The last season closed (or skipped) in Close the week, as "2026-Q4". */

@@ -4,7 +4,7 @@ import { personKey } from '../../../main/names.ts'
 /**
  * The Map's own settings, behind the gear in its corner (as Obsidian's graph
  * view has): what it shows, its colour groups, how it looks and how it lays
- * out. Kept per library in its settings, as `mapKept`: only what was changed from the defaults (`keptOf`).
+ * out. Kept per library in its settings, as `mapLook`.
  */
 export type MapGroup = { query: string; colour: string }
 export type MapLook = {
@@ -24,7 +24,7 @@ export type MapLook = {
   search: string
   /** Null until edited: then the automatic tag colours are used. */
   groups: MapGroup[] | null
-  /** How far zoomed in the map must be before a plain note's name shows (a busier one's a little sooner). */
+  /** How big a dot must be on the screen, in pixels, before its name shows. */
   names: number
   dotSize: number
   lineSize: number
@@ -39,25 +39,21 @@ export type MapLook = {
 
 export const MAP_LOOK: MapLook = {
   tags: false, files: true, pictures: false, sources: true, hideLonely: true, inbox: false, search: '', groups: null,
-  // Notes with no links wait behind “on their own”, so the Map is the shapes the links make, with no ring of loose dots
-  // round it (the owner, 22 Dec); no names or arrows until asked for, as a graph of notes opens (the owner, 21 Dec).
   // Line thickness 31% and pull to the middle 15% of their sliders, the owner's picks (27 Nov).
-  names: 1.5, dotSize: 1, lineSize: 1.3, arrows: false,
-  centre: 0.09, push: 1, linkPull: 1, linkLength: 30,
+  names: 12.3, dotSize: 0.5, lineSize: 1.3, arrows: true,
+  centre: 0.09, push: 1, linkPull: 0.3, linkLength: 35,
   open: { filters: true, groups: true, look: true, layout: false }
 }
 
 /** The settings as saved, filled out with the defaults for anything not set. */
 export const lookOf = (saved: Partial<MapLook> | null | undefined): MapLook => ({ ...MAP_LOOK, ...(saved ?? {}), open: { ...MAP_LOOK.open, ...(saved?.open ?? {}) } })
 
-/** What to save of a look: only what differs from the defaults, so a default made better later reaches every map. */
-export const keptOf = (look: MapLook): Partial<MapLook> =>
-  Object.fromEntries(Object.entries(look).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(MAP_LOOK[key as keyof MapLook])))
-
 /** The theme's colours a group can take, as named on the page's tokens. */
 export const MAP_HUES = ['purple', 'green', 'blue', 'orange', 'pink', 'red', 'yellow', 'brown', 'gray'] as const
-/** A hue, by its name on the page's tokens, as a dot wears it: a clear pastel on a dark page, a shade deeper on a light one. */
-export const hueTint = (hue: string): string => `color-mix(in oklab, var(--tt-color-text-${hue}) 78%, var(--foreground))`
+/** A colour as a dot wears it: pulled toward the page's quiet ink so a map of hundreds stays calm. */
+export const quietTint = (colour: string): string => `color-mix(in oklab, ${colour} 62%, var(--muted-foreground))`
+/** A hue, by its name on the page's tokens, as a dot wears it. */
+export const hueTint = (hue: string): string => quietTint(`var(--tt-color-text-${hue})`)
 
 /** The groups the automatic colours make: one a tag, then one a folder (a note with no tag wears its folder's), the
  *  commonest first. What the panel starts from, so it lists the colours the map already wears. */

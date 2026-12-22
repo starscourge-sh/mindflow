@@ -29,6 +29,7 @@ import { cameFrom, isTitled, whereFrom } from '@/lib/note-facts'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
+import { lookOf, type MapLook } from '@/lib/map-look'
 import { DatePicker } from './date-picker'
 import { Lineage } from './lineage'
 import { EventSource } from './calendar-events'
@@ -818,7 +819,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {/* The Inbox as a map is the Map, turned to “Inbox only” (cut list #113): one map, never a second. */}
             {title === 'Inbox' && kept.length > 0 && !!onOpen && (
               <Act label="See on the Map" tip="The Map, showing only what is still in your Inbox" icon={Waypoints} group="graph"
-                onSelect={() => void haligtree.settings().then((now) => haligtree.setSettings({ mapKept: { ...now.mapKept, inbox: true } })).then(() => (chime('open'), onOpen('view', 'map')))} />
+                onSelect={() => void haligtree.settings().then((now) => haligtree.setSettings({ mapLook: { ...lookOf(now.mapLook as Partial<MapLook> | undefined), inbox: true } })).then(() => (chime('open'), onOpen('view', 'map')))} />
             )}
           </>
         )}
