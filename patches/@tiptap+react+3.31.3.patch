@@ -1,0 +1,35 @@
+diff --git a/node_modules/@tiptap/react/dist/index.js b/node_modules/@tiptap/react/dist/index.js
+--- a/node_modules/@tiptap/react/dist/index.js
++++ b/node_modules/@tiptap/react/dist/index.js
+@@ -249,7 +249,7 @@
+ 		this.options = options;
+ 		this.subscriptions = /* @__PURE__ */ new Set();
+ 		this.setEditor(this.getInitialEditor());
+-		this.scheduleDestroy();
++		this.scheduleDestroy(true);
+ 		this.getEditor = this.getEditor.bind(this);
+ 		this.getServerSnapshot = this.getServerSnapshot.bind(this);
+ 		this.subscribe = this.subscribe.bind(this);
+@@ -429,9 +429,21 @@
+ 	* This will only destroy the editor if it was not mounted on the next tick.
+ 	* This is to avoid destroying the editor instance when it's actually still mounted.
+ 	*/
+-	scheduleDestroy() {
++	scheduleDestroy(unfinished) {
+ 		const currentInstanceId = this.instanceId;
+ 		const currentEditor = this.editor;
++		// Haligtree: an editor made in a render React draws in slices (a transition) is not on the page 1 ms later, and is
++		// still wanted. Destroyed then, the note was built twice, and a part of it drawn in a later slice read an editor with
++		// nothing in it and threw. React has finished with it, or given it up, once the thread is idle: only then is one
++		// that never reached the page taken down.
++		if (unfinished && typeof requestIdleCallback === "function") {
++			requestIdleCallback(() => {
++				if (this.isComponentMounted || !currentEditor || currentEditor.isDestroyed) return;
++				currentEditor.destroy();
++				if (this.instanceId === currentInstanceId) this.setEditor(null);
++			});
++			return;
++		}
+ 		this.scheduledDestructionTimeout = setTimeout(() => {
+ 			if (this.isComponentMounted && this.instanceId === currentInstanceId) {
+ 				if (currentEditor) currentEditor.setOptions(this.options.current);
