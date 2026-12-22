@@ -2,14 +2,14 @@
 // as an article (words, byline, site, its picture kept here) and opens it in a
 // pane in the note's reading type; picked words become a gem whose link comes
 // back with them lit; ⌘K finds the article; offline it still reads; a page
-// Readability cannot read says why, never a blank pane. The site is faked in
-// the main process's fetch at an address on the internet, so fetchOutside's
-// guard still runs, as in qa/card-pictures.mjs.
+// Readability cannot read says why, never a blank pane. The site stands at an
+// address on the internet, reached through a proxy (site-proxy.mjs).
 //   QA_DATA=$(mktemp -d) QA_ENTRY=$PWD/out-web/main/index.js HALIGTREE_QA_AWAY=1 QA_ARGS=--sandbox node qa/web-reader.mjs
 import { deflateSync, crc32 } from 'node:zlib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { copiedText } from './pasteboard.mjs'
+import { siteBehindProxy } from './site-proxy.mjs'
 import { writeNote } from './write-note.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
@@ -27,7 +27,7 @@ const png = (r, g, b, w = 64, h = 36) => {
   const rows = Buffer.concat(Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => [r, g, b]).flat())])))
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]).toString('base64')
 }
-const SITE = 'https://93.184.216.34'
+const SITE = 'http://93.184.216.34'
 const para = (n) => `<p>Paragraph ${n} of the probe article walks slowly through the garden, noting each tree and the light that falls between the leaves, so a reader has enough words here to call this an article and not a scrap.</p>`
 const pages = {
   '/article': `<html><head><title>The Garden Essay | Probe Times</title><meta property="og:site_name" content="Probe Times"><meta property="article:published_time" content="2026-09-14T08:00:00Z"></head><body>
@@ -49,7 +49,9 @@ const wait = (ms) => h.waitForTimeout(ms)
 const shots = process.env.QA_SHOTS ?? '/tmp'
 const errors = []
 h.on('pageerror', (e) => errors.push(String(e)))
-const net = (patch) => electron.evaluate((_, p) => Object.assign(globalThis.__webNet, p), patch)
+/** The site's state: `blocked`, it answers nothing; `pictures`, its pictures may come. */
+const net = { blocked: false, pictures: false }
+let site
 /** How many words each open reader has drawn as highlights (its own names, from its own style), in pane order. */
 const drawnIn = (kind = 'mark') => h.evaluate((kind) => [...document.querySelectorAll('.web-reader')].map((reader) => {
   const name = /::highlight\((web\w+)-mark\)/.exec(reader.querySelector('style')?.textContent ?? '')?.[1]
@@ -57,26 +59,17 @@ const drawnIn = (kind = 'mark') => h.evaluate((kind) => [...document.querySelect
 }), kind)
 const open = (href) => h.evaluate((href) => window.dispatchEvent(new CustomEvent('haligtree:web', { detail: { href } })), href)
 try {
-  await electron.evaluate((_, [site, pages, pic, icon]) => {
-    globalThis.__realFetch ??= globalThis.fetch
-    globalThis.__webNet = { blocked: false, hits: 0 }
-    globalThis.fetch = async (input, init) => {
-      const url = String(input instanceof URL ? input.href : (input?.url ?? input))
-      if (!url.startsWith(site + '/')) return globalThis.__realFetch(input, init)
-      globalThis.__webNet.hits += 1
-      if (globalThis.__webNet.blocked) throw new TypeError('fetch failed: offline')
-      const path = new URL(url).pathname
-      if (pages[path]) return new Response(pages[path], { headers: { 'content-type': 'text/html; charset=utf-8' } })
-      // A site's guard against robots, as Cloudflare answers a fetch it will not let through.
-      if (path === '/guarded') return new Response('<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>', { status: 403, headers: { 'content-type': 'text/html; charset=UTF-8' } })
-      // The pictures come a while after the words, as over a slow line, until the walk lets them (`pictures`).
-      while (/\.png$/.test(path) && !globalThis.__webNet.pictures) await new Promise((done) => setTimeout(done, 50))
-      if (path === '/icon.png') return new Response(Buffer.from(icon, 'base64'), { headers: { 'content-type': 'image/png' } })
-      if (path === '/pic.png') return new Response(Buffer.from(pic, 'base64'), { headers: { 'content-type': 'image/png' } })
-      return new Response('', { status: 404 })
-    }
   // The garden at a photograph's size: one an icon's size alone between paragraphs is dropped (article-clean.ts).
-  }, [SITE, pages, png(60, 140, 60, 640, 360), png(60, 140, 60, 12, 12)])
+  const pictures = { '/pic.png': png(60, 140, 60, 640, 360), '/icon.png': png(60, 140, 60, 12, 12) }
+  site = await siteBehindProxy(electron, SITE, async ({ pathname: path }) => {
+    if (net.blocked) return null
+    if (pages[path]) return { type: 'text/html; charset=utf-8', body: pages[path] }
+    // A site's guard against robots, as Cloudflare answers a fetch it will not let through.
+    if (path === '/guarded') return { status: 403, type: 'text/html; charset=UTF-8', body: '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>' }
+    // The pictures come a while after the words, as over a slow line, until the walk lets them (`pictures`).
+    while (/\.png$/.test(path) && !net.pictures) await new Promise((done) => setTimeout(done, 50))
+    return pictures[path] ? { type: 'image/png', body: Buffer.from(pictures[path], 'base64') } : { status: 404 }
+  })
   await v('settings:set', { sounds: false, hintRate: 0, motion: false })
 
   // A note holding a link card to the article, and words of its own to compare the reading type with.
@@ -107,7 +100,7 @@ try {
   })
   await h.waitForSelector('.web-reader-body img[data-wait]', { state: 'attached', timeout: 15000 }).catch(() => {})
   const early = await gaps()
-  await net({ pictures: true })
+  net.pictures = true
   // Its pictures settle after them (qa/reader-fandom.mjs).
   await h.waitForFunction(() => !document.querySelector('.web-reader-body img[data-wait], [data-web-coming]'), null, { timeout: 15000 }).catch(() => {})
   await wait(400)
@@ -266,7 +259,8 @@ try {
   check('search finds the article by its title, once', found.filter((one) => one.type === 'web').length === 1 && found.find((one) => one.type === 'web')?.label === 'The Garden Essay', JSON.stringify(found.map((one) => [one.type, one.label])))
 
   // Offline, the gem's link opens the kept article with the highlight lit.
-  await net({ blocked: true, hits: 0 })
+  net.blocked = true
+  const hitsOnline = site.hits()
   await c.send('capture', note); await wait(1200)
   await h.evaluate((href) => document.querySelector('[data-open] .tiptap:not(.is-line):not(.is-plain)').editor.chain().focus('end').insertContent(`<p><a href="${href}">back to the essay</a></p>`).run(), `haligtree://article?href=${encodeURIComponent(`${SITE}/article`)}&mark=${marks[0]?.id}`)
   await wait(400)
@@ -276,9 +270,9 @@ try {
   await wait(500)
   const back = { open: await h.evaluate(() => !!document.querySelector('.web-reader-body')), marks: (await drawnIn())[0], lit: (await drawnIn('flash'))[0] }
   check("the gem's link opens the article with the highlight lit", back.open && back.marks === 1 && back.lit === 1, JSON.stringify(back))
-  check('read from the book, not the site, when offline', (await electron.evaluate(() => globalThis.__webNet.hits)) === 0, '')
+  check('read from the book, not the site, when offline', site.hits() === hitsOnline, '')
   await h.screenshot({ path: `${shots}/web-link-back.png` })
-  await net({ blocked: false })
+  net.blocked = false
 
   // Cards straight from an article: C asks the question where the words were; ⇧C blanks them in their sentence.
   const pickWords = (words) => h.evaluate((words) => {
@@ -431,10 +425,10 @@ try {
     return { card: pane?.querySelector('[data-link-head] .tiptap-bookmark')?.getBoundingClientRect().left ?? null, words: line ? line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft) : null }
   }, goneId)
   check('a link\'s card stands on its words\' edge', cardEdge.card !== null && Math.abs(cardEdge.card - cardEdge.words) <= 1.5, JSON.stringify(cardEdge))
-  const hitsFirst = await electron.evaluate(() => globalThis.__webNet.hits)
+  const hitsFirst = site.hits()
   await c.go('articles'); await c.go('inbox')
   const goneAgain = await goneCard()
-  const hitsAgain = await electron.evaluate(() => globalThis.__webNet.hits)
+  const hitsAgain = site.hits()
   check('a link to a page that is not there says why on its card, and opening it again does not ask the site again',
     goneFirst.failed === 'missing' && /no page at this address/.test(goneFirst.says) && goneFirst.kept?.none === 'missing' && goneAgain.failed === 'missing' && goneAgain.kept?.at === goneFirst.kept?.at && hitsAgain === hitsFirst,
     JSON.stringify({ goneId, goneFirst, goneAgain, hitsFirst, hitsAgain }))
@@ -451,7 +445,7 @@ try {
     check(`a page at ${path} says why it cannot be read`, words.test(said) && /link stays/.test(said), said)
     await c.both(`${shots}/web-failed${path.replace('/', '-')}`)
   }
-  await net({ blocked: true })
+  net.blocked = true
   await open(`${SITE}/never-kept`)
   await h.waitForSelector('.web-reader-failed', { timeout: 10000 }).catch(() => {})
   check('offline, a page never kept says it could not be reached', /could not be reached/.test(await h.evaluate(() => document.querySelector('.web-reader-failed')?.textContent ?? '')), '')
@@ -459,6 +453,7 @@ try {
 } catch (error) {
   check('ran without throwing', false, String(error?.stack ?? error))
 } finally {
+  site?.close()
   await c.close?.()
   done()
 }

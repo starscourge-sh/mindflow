@@ -1,5 +1,5 @@
-import { ipcMain, net, shell } from 'electron'
-import { unreached } from './outside'
+import { ipcMain, shell } from 'electron'
+import { fetchOutside, unreached } from './outside'
 import { readFile } from 'fs/promises'
 
 import { LABEL, database } from './captures'
@@ -22,6 +22,8 @@ import { macThesaurus } from './mac-thesaurus'
 const BASE = (process.env.HALIGTREE_USER_DATA && process.env.HALIGTREE_QA_DICT) || 'https://api.dictionaryapi.dev/api/v2/entries/en/'
 const AUDIO = /^https:\/\/(api\.dictionaryapi\.dev|ssl\.gstatic\.com)\//
 const QA_DICT = BASE.startsWith('http://127.0.0.1') ? new URL(BASE).origin : null
+// A test's own dictionary is on this Mac, where fetchOutside never goes.
+const get = QA_DICT ? fetch : fetchOutside
 const sound = (url: string): boolean => AUDIO.test(url) || (!!QA_DICT && url.startsWith(QA_DICT))
 const WORD = /^\p{L}[\p{L}'-]{1,40}$/u
 // A run with its own dictionary server asks only that, so what it sees is the same on every Mac.
@@ -114,7 +116,7 @@ export function registerDefine(): void {
       }
     }
     try {
-      const response = await net.fetch(`${BASE}${encodeURIComponent(word)}`, { signal: AbortSignal.timeout(4000) })
+      const response = await get(`${BASE}${encodeURIComponent(word)}`, { signal: AbortSignal.timeout(4000) })
       // Not on the web, and the Mac's Dictionary never answered: not known yet, rather than not a word.
       if (response.status === 404) return unanswered ? unreached() : { miss: true, fix: null }
       if (!response.ok) return unreached()
@@ -142,15 +144,15 @@ export function registerDefine(): void {
     // keeps a slip of the key waiting.
     for (const fix of await nearest(word)) {
       const tried = MAC ? (readMac(await macLookUp(fix)) ? { found: true } : null) : await ask(fix)
-      if (tried && 'offline' in tried) return tried
+      if (tried && ('offline' in tried || 'failed' in tried)) return tried
       if (tried && 'found' in tried) {
         const said: Answer = { miss: true, fix }
         keep(word, said)
         return said
       }
     }
-    // The web not reached, and nothing near: nothing said, and asked again later.
-    if (!answer || 'offline' in answer) return answer
+    // The web not reached or not answering, and nothing near: said as that, and asked again later, never kept as no word.
+    if (!answer || 'offline' in answer || 'failed' in answer) return answer
     const none: Answer = { miss: true, fix: null }
     keep(word, none)
     return none
@@ -178,7 +180,7 @@ export function registerDefine(): void {
   ipcMain.handle('haligtree:define:audio', async (_event, url: unknown) => {
     if (typeof url !== 'string' || !sound(url)) return null
     try {
-      const response = await net.fetch(url, { signal: AbortSignal.timeout(6000) })
+      const response = await get(url, { signal: AbortSignal.timeout(6000) })
       return response.ok ? new Uint8Array(await response.arrayBuffer()) : null
     } catch {
       return null

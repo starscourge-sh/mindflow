@@ -14,6 +14,7 @@ import { blockedSite, hostOf, hoursEnd, letThrough, siteSaid, throughOf, type Ho
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
 import { saidOnPage } from './page-said'
+import { fetchOutside } from './outside'
 import cat from '../../resources/blocked-cat.gif?asset'
 import meow from '../../resources/blocked-cat-meow.mp3?asset'
 
@@ -636,6 +637,7 @@ export function registerSiteBlock({ notify }: { notify: (notice: BlockNotice) =>
   handle('box:said-from', (url: string) => saidOnPage(String(url ?? ''), async (href, page) => {
     // Under test the stand-in is keyed by the page's own address (a video's is its oEmbed answer, as JSON).
     if (TEST) return (globalThis as { pageSaidFake?: Record<string, string> }).pageSaidFake?.[page] ?? null
+    // The page the person has open, on their own network too, so asked as their browser asked it: not through fetchOutside.
     const got = await net.fetch(href, { signal: AbortSignal.timeout(4000) })
     if (!got.ok || !/(html|json)/i.test(got.headers.get('content-type') ?? '')) return null
     return (await got.text()).slice(0, 1_500_000)
@@ -691,7 +693,7 @@ async function iconOf(site: string): Promise<string | null> {
 async function fetchIcon(host: string): Promise<{ bytes: Buffer; type: string } | 'none' | null> {
   // Answered but not a picture: null. Not reached at all: it throws.
   const image = async (url: string): Promise<{ bytes: Buffer; type: string } | null> => {
-    const answer = await net.fetch(url, { signal: AbortSignal.timeout(5000) })
+    const answer = await fetchOutside(url, { signal: AbortSignal.timeout(5000) })
     const type = (answer.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
     if (!answer.ok || !/^image\//.test(type)) return null
     const bytes = Buffer.from(await answer.arrayBuffer())
@@ -700,7 +702,7 @@ async function fetchIcon(host: string): Promise<{ bytes: Buffer; type: string } 
   try {
     const direct = await image(`https://${host}/favicon.ico`)
     if (direct) return direct
-    const page = await net.fetch(`https://${host}/`, { signal: AbortSignal.timeout(5000) })
+    const page = await fetchOutside(`https://${host}/`, { signal: AbortSignal.timeout(5000) })
     const html = (await page.text()).slice(0, 200_000)
     const link = [...html.matchAll(/<link\b[^>]*>/gi)].map((one) => one[0]).find((tag) => /rel=["'][^"']*\bicon\b/i.test(tag))
     const href = link?.match(/href=["']([^"']+)["']/i)?.[1]

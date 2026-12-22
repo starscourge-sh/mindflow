@@ -6,6 +6,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
 import { copiedText, paste } from './pasteboard.mjs'
+import { siteBehindProxy } from './site-proxy.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 /** An 8 by 8 orange PNG, built by hand: the picture dark pages must leave as it is. */
@@ -962,17 +963,7 @@ try {
 
   // A link card for a PDF on the web: "Open in the reader" fetches it once into the book and opens it.
   const SITE = 'http://93.184.216.34'
-  await c.electron.evaluate((_, [site, pdf]) => {
-    globalThis.__realFetch ??= globalThis.fetch
-    globalThis.__pdfHits = 0
-    globalThis.fetch = async (input, init) => {
-      const url = String(input instanceof URL ? input.href : (input?.url ?? input))
-      if (!url.startsWith(site + '/')) return globalThis.__realFetch(input, init)
-      globalThis.__pdfHits += 1
-      if (new URL(url).pathname === '/papers/web-book.pdf') return new Response(Buffer.from(pdf), { headers: { 'content-type': 'application/pdf' } })
-      return new Response('', { status: 404 })
-    }
-  }, [SITE, bytes])
+  const site = await siteBehindProxy(c.electron, SITE, (url) => (url.pathname === '/papers/web-book.pdf' ? { type: 'application/pdf', body: Buffer.from(bytes) } : { status: 404 }))
   await h.evaluate(([sel, href]) => document.querySelector(sel).editor.chain().focus('end').insertContent({ type: 'bookmark', attrs: { href, title: 'A web book', site: '93.184.216.34' } }).run(), [PASTED, `${SITE}/papers/web-book.pdf`])
   await wait(600)
   const card = h.locator(`${PASTED} .tiptap-bookmark`).last()
@@ -989,7 +980,8 @@ try {
   await h.locator(`${PASTED} .tiptap-bookmark`).last().hover()
   await h.locator(`${PASTED} .tiptap-bookmark button[aria-label="Open in the reader"]`).last().click()
   await h.waitForSelector('.pdf-reader .pdf-page[data-page="1"] canvas', { timeout: 10000 }).catch(() => {})
-  const hits = await c.electron.evaluate(() => globalThis.__pdfHits)
+  const hits = site.hits()
+  site.close()
   check('opened again, it is not fetched again', hits === 1 && await h.evaluate(() => !!document.querySelector('.pdf-reader')), `fetched ${hits} times`)
   await h.keyboard.press('Meta+BracketLeft'); await wait(1000)
 

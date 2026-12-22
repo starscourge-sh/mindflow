@@ -7484,7 +7484,7 @@ app.whenReady().then(() => {
     const fromOembed = async (): Promise<{ title: string; description: string; image: string } | null> => {
       if (!/(^|\.)(youtube\.com|youtu\.be)$/i.test(target.hostname)) return null
       try {
-        const response = await fetch(
+        const response = await fetchOutside(
           `https://www.youtube.com/oembed?url=${encodeURIComponent(target.href)}&format=json`,
           { signal: AbortSignal.timeout(8000) }
         )
