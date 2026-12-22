@@ -468,9 +468,9 @@ export function Rest({ seed, children, compact = false, strip = false, off = fal
   // painting stood in from Review's “Make a card” over it (the owner, 18 Dec: "notice the misalignment").
   const outer = `relative isolate ${compact || strip ? 'mx-1 mt-1' : ROOM_OVER}${className ? ` flex min-w-0 flex-col ${className}` : ''}`
   const inner = `relative ${room}${className ? ' flex min-h-0 min-w-0 flex-1 flex-col' : ''}`
-  if (!scenes.length) return <div className={outer}><div className={inner}>{children}</div></div>
+  if (!scenes.length) return <div data-rest="" className={outer}><div className={inner}>{children}</div></div>
   return (
-    <div className={outer}>
+    <div data-rest="" className={outer}>
       <Scenery place="rest" seed={`rest:${seed}:${dayOf()}`} text="below" fade rounded="rounded-xl" className={`absolute inset-x-0 top-0 ${height}`} />
       <div className={inner}>{children}</div>
     </div>

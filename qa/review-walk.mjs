@@ -341,6 +341,28 @@ try {
     check('Review has no "Stats" tab', (await h.locator('[data-chips="review"] button', { hasText: 'Stats' }).count()) === 0)
     await go('stats'); await wait(1500)
     await shot('review-stats')
+    // Every chart card's head at a wide and a narrow window: each chip whole and clear of the switch, and pointing at a bar
+    // moves nothing (the owner, 20 Dec: "29 of 30 days" cut to "29 of 30 da" under "7 days / 30 days").
+    const heads = () => h.evaluate(() => [...document.querySelectorAll('[data-mono-head]')].filter((one) => one.checkVisibility()).flatMap((head) => {
+      const box = head.getBoundingClientRect(), side = head.querySelector('[data-mono-switch]')?.getBoundingClientRect()
+      return [...head.querySelectorAll('[data-mono-chip]')].filter((chip) => {
+        const at = chip.getBoundingClientRect()
+        const over = side && at.right > side.left + 0.5 && at.left < side.right && at.bottom > side.top + 0.5 && at.top < side.bottom - 0.5
+        return over || at.right > box.right + 0.5 || chip.scrollWidth > chip.clientWidth + 1 || (at.top + at.height / 2 > 0 && document.elementFromPoint(at.right - 3, at.top + at.height / 2)?.closest('[data-mono-switch]'))
+      }).map((chip) => chip.textContent)
+    }))
+    const cutAt = {}
+    for (const wide of [1190, 820, 620]) {
+      await c.size(wide, 760); await wait(700)
+      await h.locator('[data-mono-card="minutes"]').scrollIntoViewIfNeeded().catch(() => {}); await wait(300)
+      cutAt[wide] = await heads()
+      await shot(`review-stats-${wide}`)
+    }
+    const card = h.locator('[data-mono-card="minutes"]')
+    const tall = () => card.evaluate((one) => Math.round(one.getBoundingClientRect().height))
+    const rest = await tall(); await card.locator('[data-mono-stage]').hover(); await wait(500); const pointed = await tall()
+    await h.mouse.move(5, 5); await c.size(1300, 860); await wait(700)
+    check('Stats: every chart card says its chips whole beside its switch, in a narrow window too, and pointing at a bar moves nothing', Object.values(cutAt).every((one) => !one.length) && rest === pointed, JSON.stringify({ cutAt, rest, pointed }))
     // One count of what is due: Stats' "N cards are due today" is the number the sidebar's "Review" shows (gate 13 Dec:
     // Stats said 15 while the sidebar said 23, the day's new cards left out of one of them).
     // Said once, on its card (“Cards coming due”, its “N today”): the sentence over the cards no longer says it again.

@@ -62,7 +62,7 @@ Items:
   out): Writing's top holds "app ideas" (10 notes, 1 folder) and "agentic-work" (12 notes) but no loose notes, and the
   page draws the big empty card under them with the Inbox's words, "Press ⌘ . in any app to catch a thought. It shows here
   once it is sent." Writing is not empty when it has folders, and a capture never lands in Writing. The empty card shows
-  only when Writing has no folders and no notes, with Writing's own words. Sweep every page with folders over its list. **queued**
+  only when Writing has no folders and no notes, with Writing's own words. Sweep every page with folders over its list. **Done 22 Dec** (83940395a)
 - **Files (Pictures)** (the owner's two screenshots, 20 Dec, no words):
   1. A picture's tile was named after the note it sits in ("cards look tacky as hell"), and acting on it gave "Closed “cards
      look tacky as hell”, and its split": what was done to a picture closed a note's split instead.
@@ -277,7 +277,7 @@ Items:
 - **A chart card's chip is cut under its switch** (the owner, 20 Dec, screenshot of Study's "Minutes reviewing each day":
   the chip "29 of 30 days" cut to "29 of 30 da" under the "7 days / 30 days" switch). A card's header never overlaps:
   the chip wraps under the number, or the switch moves to its own line, when the card is narrow. Check every MonoCard
-  (mono-card.tsx) at its narrowest with its longest chip. **queued**
+  (mono-card.tsx) at its narrowest with its longest chip. **Built 22 Dec**, step in review-walk, waiting for its run
 - **Goals' tab row cut at its right edge** (the owner, 20 Dec, screenshot: a goal open in a narrow window, "Goals 2,
   Someday 4, On ice 5, Ended 2", then a grey pill sliced by the edge before "…"). A row of tabs that doesn't fit never
   slices one: the ones that don't fit move into the "…" menu, or the row scrolls with a fade. Check every page's tab
@@ -332,7 +332,7 @@ Items:
   button on its own line). The two: word-define.tsx `data-define-stop` (rounded pill, hover fill, no underline) and
   note-offers.tsx `data-offer-stop-names` (muted words with a faint underline that darkens on hover, set at the end
   of the offer's line). One shared "stop offering this" link in ui.tsx, the underlined one, used by both and by every
-  other offer's stop (sweep for "Stop …" buttons), set on the same line as the offer's keys. **queued**
+  other offer's stop (sweep for "Stop …" buttons), set on the same line as the offer's keys. **Done 22 Dec** (36b4380aa)
 - **A picture in a goal's notes ignores "Left" and its menu sits on the line above** (the owner, 20 Dec, two
   screenshots of "70k/pm salary": a pasted email screenshot sits to the right, then centred, while the align menu shows
   "Left" chosen; the picture menu floats up over the dashed rule under "Why it matters…"). The goal notes editor
@@ -344,7 +344,7 @@ Items:
   claude.ai/artifact/5HCMSwDbHSHhRS76cFsHby. A Cards/Table switch like Review's; rows of goal, day, days left, time
   gone, last log; the colour dot opens "Its colour" and "On screen" in place. **Built 20 Dec** (09e51de76; its
   marks, sorting and names are the 21 Dec items 1, 3 and 6 below)
-- **The "…" menu on Home's "Your newest in Writing" card runs off the window** (the owner, 20 Dec, screenshot 6449): 21 bare rows in one flat list (queue, the six kinds, Remember, Favorites, lock, private, move, folder, four days, Archive), no islands, and its last row ("Archive") cut off at the window's foot. One note menu for every place a note's "…" opens: grouped in labelled islands as the list's Sort/View menu is (kind as one row of dots, the four days as one row of chips), and it fits the window, opening upward or scrolling inside, never cut off. Sweep every other "…" that opens this menu. **queued**
+- **The "…" menu on Home's "Your newest in Writing" card runs off the window** (the owner, 20 Dec, screenshot 6449): 21 bare rows in one flat list (queue, the six kinds, Remember, Favorites, lock, private, move, folder, four days, Archive), no islands, and its last row ("Archive") cut off at the window's foot. One note menu for every place a note's "…" opens: grouped in labelled islands as the list's Sort/View menu is (kind as one row of dots, the four days as one row of chips), and it fits the window, opening upward or scrolling inside, never cut off. Sweep every other "…" that opens this menu. **Done 20 Dec** (af66441b1, ba37f2b75), and 22 Dec every other menu drawn as bare rows stands in groups too
 - **Redesign the cards on Review's "All cards"** (the owner, 20 Dec, screenshot 6454: the paper cards tilted over a painting, under "Try it: make a card…"): "i want you to redisign the look of cards on the review screen, with refernce to the ui references and sleekness". Start from ~/Documents/haligtree/Studio/ui references/ looked through whole, named in the plan; squarish cards (4 to 8px radius). Helpers read ~/Documents/haligtree/Studio/research/digest-newspaper-refs-20dec/OWNER-WORDS.md whole (the owner's message verbatim, every picture named) and every picture in that folder before planning: "when the helper begin , they should have access to all of it. not summaries". **queued**
 - **One digest format per length, built on the core** (the owner, 22 Dec: "not everybody will use every feature ... you can
   always include things tied to the core thesis of the app, taking notes, saving lines, having lines resurface ... things like

@@ -53,12 +53,15 @@ export function Example({ on = true, tryIt, acts, children, className, compact =
     return () => void (--shown || document.documentElement.removeAttribute('data-example-on'))
   }, [on])
   // Your first one in, the example fades out over it as the row eases in, never simply gone (the owner, 18 Dec: from
-  // Upcoming's example, a task typed in swapped the page at once). Its drawing is kept from its last frame and laid over
-  // the same place while it fades.
+  // Upcoming's example, a task typed in swapped the page at once). Its drawing is kept from its last frame, with the
+  // painting it stands on where there is one (`drawn`, called by Framed), and laid over the same place while it fades.
   const ghost = useRef<{ el: HTMLElement; at: DOMRect } | null>(null)
+  const drawn = (): void => {
+    const el = (flush ? null : frame.current?.closest<HTMLElement>('[data-rest]')) ?? frame.current
+    if (el) ghost.current = { el, at: el.getBoundingClientRect() }
+  }
   useLayoutEffect(() => {
-    const el = on && frame.current ? (flush ? frame.current : frame.current.parentElement?.parentElement ?? frame.current) : null
-    if (el) return void (ghost.current = { el, at: el.getBoundingClientRect() })
+    if (on) return
     const was = ghost.current
     ghost.current = null
     if (!was || was.el.isConnected || still()) return
@@ -70,11 +73,11 @@ export function Example({ on = true, tryIt, acts, children, className, compact =
   if (!on) return <>{children}</>
   // Behind every page's example the scenery picture, as behind every other empty page, when Scenery is on.
   // Not in a column with its own words above (`flush`): there it would sit in the middle of the page.
-  if (!flush) return <Rest seed={seed ?? (wordsOf(tryIt) || 'example')} compact={compact} className={className}><Framed tryIt={tryIt} acts={acts} compact={compact} className={className} frame={frame} emptied={emptied}>{children}</Framed></Rest>
-  return <Framed tryIt={tryIt} acts={acts} compact={compact} flush className={className} frame={frame} emptied={emptied}>{children}</Framed>
+  if (!flush) return <Rest seed={seed ?? (wordsOf(tryIt) || 'example')} compact={compact} className={className}><Framed tryIt={tryIt} acts={acts} compact={compact} className={className} frame={frame} drawn={drawn} emptied={emptied}>{children}</Framed></Rest>
+  return <Framed tryIt={tryIt} acts={acts} compact={compact} flush className={className} frame={frame} drawn={drawn} emptied={emptied}>{children}</Framed>
 }
 
-function Framed({ tryIt, acts, children, className, compact = false, flush = false, frame, emptied }: {
+function Framed({ tryIt, acts, children, className, compact = false, flush = false, frame, drawn, emptied }: {
   tryIt: ReactNode
   acts?: Act[]
   children: ReactNode
@@ -82,8 +85,11 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
   compact?: boolean
   flush?: boolean
   frame: React.RefObject<HTMLDivElement | null>
+  /** Called each time it is drawn, a painting come in under it too. */
+  drawn: () => void
   emptied: string[] | null
 }): React.JSX.Element {
+  useLayoutEffect(drawn)
   if (emptied) return <div ref={frame} data-emptied className={cn('flex min-w-0 flex-col', className)}><InboxBinned compact={compact} left={emptied} /></div>
   return (
     <div ref={frame} data-example-frame className={cn('flex min-w-0 flex-col', !compact && !flush && ROOM_OVER, className)}>

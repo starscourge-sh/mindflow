@@ -81,6 +81,8 @@ let scanned = ''
 let scannedAt = 0
 let scanning: Promise<void> | null = null
 let toldLooking = false
+/** The picture files the look going on now has found. */
+let finding: Promise<Found> = Promise.resolve([])
 /** Blurs worked out this look for copies made before they had one: the windows hear of them at its end. */
 let filled = false
 
@@ -289,11 +291,11 @@ async function prepare(path: string, folder: string): Promise<Entry | null> {
  * `whole` says these are all the folders every use wants; until then, what
  * other folders hold is kept as it is.
  */
-async function scan(folders: string[], whole: boolean): Promise<void> {
+async function scan(folders: string[], found: Promise<Found>, whole: boolean): Promise<void> {
   // “Stop” beside “more on the way” (main/jobs.ts): the copies made so far are whole and kept, the rest made next time.
   const signal = begin('scenery')
   try {
-    await copyAll(folders, whole, signal)
+    await copyAll(folders, await found, whole, signal)
   } finally {
     end('scenery', signal)
     // A window told "still looking" with nothing found yet hears the look is over, pictures found or not: a look that
@@ -302,9 +304,10 @@ async function scan(folders: string[], whole: boolean): Promise<void> {
   }
 }
 
-async function copyAll(folders: string[], whole: boolean, signal: AbortSignal): Promise<void> {
-  await loading()
-  const paths: [string, string][] = []
+/** Every picture file in the folders, each with the folder it is from: only their names read, so known in a moment. */
+type Found = [path: string, folder: string][]
+async function picturesIn(folders: string[]): Promise<Found> {
+  const paths: Found = []
   for (const folder of folders) {
     try {
       for (const one of await readdir(folder, { withFileTypes: true })) {
@@ -318,6 +321,11 @@ async function copyAll(folders: string[], whole: boolean, signal: AbortSignal): 
       // A folder that has gone, or was never there: the others still count.
     }
   }
+  return paths
+}
+
+async function copyAll(folders: string[], paths: Found, whole: boolean, signal: AbortSignal): Promise<void> {
+  await loading()
   const next = new Map<string, Entry>()
   let fresh = 0
   for (const [path, folder] of paths) {
@@ -407,7 +415,8 @@ async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene
   if ((wanted !== scanned || Date.now() - scannedAt > 10 * 60000) && !scanning) {
     scanned = wanted
     scannedAt = Date.now()
-    scanning = scan(JSON.parse(wanted) as string[], uses.has('scenery') && uses.has('covers')).catch(() => undefined).finally(() => {
+    finding = picturesIn(JSON.parse(wanted) as string[])
+    scanning = scan(JSON.parse(wanted) as string[], finding, uses.has('scenery') && uses.has('covers')).catch(() => undefined).finally(() => {
       scanning = null
       // The folders changed while that ran: go round once more.
       if (everyFolder() !== wanted) void list(uses.get(use) ?? folders, use)
@@ -418,8 +427,13 @@ async function list(folders: string[], use = 'scenery'): Promise<{ scenes: Scene
   // `root`: which of the chosen folders it came from, so Settings can show each folder's own pictures.
   const rootOf = (one: Entry): string | undefined => folders.find((folder) => madeFrom(one, folder))
   const scenes: Scene[] = [...known.values()].filter((one) => rootOf(one)).map((one) => ({ id: one.id, url: one.url, mood: one.mood, width: one.width, height: one.height, pixel: one.pixel, color: one.color, light: one.light, name: basename(one.path, extname(one.path)), folder: basename(dirname(one.path)), root: rootOf(one), small: one.small, blur: one.blur, frame: one.frame }))
-  if (scanning && !scenes.length) toldLooking = true
-  return { scenes, scanning: !!scanning }
+  if (!scanning) return { scenes, scanning: false }
+  if (scenes.length) return { scenes, scanning: true }
+  // Nothing to show yet: "still looking" only where there is a picture to come. Said of an empty folder too, the first
+  // empty page opened kept a painting's room and then jumped up over it.
+  toldLooking = true
+  const coming = (await finding).some(([, folder]) => folders.includes(folder))
+  return { scenes, scanning: coming && !!scanning }
 }
 
 /** Your own pictures' framings, asked once a session. */

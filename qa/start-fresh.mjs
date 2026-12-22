@@ -3,7 +3,8 @@
 // (every folder archived where it was, no "From Obsidian"), the Feed, Home and Review show nothing archived, the PDFs and
 // stats are gone, and a whole copy was made first. Bringing things back from the Archive page is qa/archive-one.mjs.
 //   cp -cR <sandbox-seed.noindex/c-tip> <yours>; QA_ARGS=--sandbox QA_DATA=<yours> QA_ENTRY=$PWD/out-x/main/index.js HALIGTREE_QA_AWAY=1 node qa/start-fresh.mjs
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { checks } from './harness.mjs'
@@ -363,12 +364,14 @@ try {
         const ex = [...page.querySelectorAll('[data-example-frame]')].find(on)
         const exScene = ex?.parentElement?.parentElement?.querySelector(':scope > [data-scene="rest"]')
         const exLine = ex?.querySelector('[data-example-line]')
+        // The made-up rows stand where the real ones will: on that same box edge.
+        const exRows = ex?.querySelector('[data-example] .list-edge')
         const box = empties[0]
         const art = box?.querySelector(':scope > [data-empty-art]')
         const rest = box?.parentElement?.parentElement?.querySelector(':scope > [data-scene="rest"]')
         const under = box ?? ex
         const head = [...page.querySelectorAll('header, [data-list-tabs], h1')].find((one) => on(one) && (!under || one.getBoundingClientRect().bottom <= under.getBoundingClientRect().top + 1))
-        return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null }
+        return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null, exRows: exRows ? Math.round(exRows.getBoundingClientRect().left) : null }
       }, id)
       if (seen.gone) { wrong.push(`${id}: page never came`); continue }
       // It starts as far under its bar as a full page does (21 Dec: Goals' example stood 51px down, its rows 17).
@@ -378,7 +381,8 @@ try {
         const at = seen.edge + 12
         const off = [
           seen.exPainting !== null && Math.abs(seen.exPainting - at) > 2 && `example's painting at ${seen.exPainting}px`,
-          seen.exLine !== null && Math.abs(seen.exLine - at) > 2 && `"Example" line at ${seen.exLine}px`
+          seen.exLine !== null && Math.abs(seen.exLine - at) > 2 && `"Example" line at ${seen.exLine}px`,
+          seen.exRows !== null && Math.abs(seen.exRows - at) > 2 && `its rows at ${seen.exRows}px`
         ].filter(Boolean)
         if (off.length) wrong.push(`${id}: ${off.join(', ')}, the page's box edge at ${at}px`)
         else examples.push(id)
@@ -462,6 +466,27 @@ try {
     await check('the one main button of Review, Books, Writing, Gems, Questions and the Calendar looks like Goals’ “New goal”',
       !!want && off.length === 0, JSON.stringify({ want, off, ...Object.fromEntries(off.map((page) => [page, got[page]])) }))
   }
+  // Someone whose picture folder is empty (moved, or not filled yet): an empty page is drawn once where it stays. It kept
+  // a painting's room while "still looking", then its example jumped up over it.
+  {
+    const bare = mkdtempSync(join(tmpdir(), 'no-pictures-'))
+    const { sceneryFolders } = await v('settings')
+    await c.go('sources'); await wait(600)
+    await v('settings:set', { sceneryFolders: [bare] })
+    await c.go('goals')
+    const tops = await h.evaluate(() => new Promise((done) => {
+      const seen = [], ends = performance.now() + 1500
+      const tick = () => {
+        const line = [...document.querySelectorAll('[data-page="goals"] [data-example-line]')].find((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        if (line) seen.push(Math.round(line.getBoundingClientRect().top))
+        if (performance.now() < ends) requestAnimationFrame(tick)
+        else done([...new Set(seen)])
+      }
+      tick()
+    }))
+    await v('settings:set', { sceneryFolders }); rmSync(bare, { recursive: true, force: true })
+    await check('with an empty picture folder, an empty page’s example is drawn once, where it stays', tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 2, JSON.stringify(tops))
+  }
   // Someone who turns Scenery off has every page start at the same height still: with no painting over it, Goals' example
   // stood 31px under its bar, its rows 17.
   {
@@ -472,6 +497,18 @@ try {
     const turned = await toggle.getAttribute('aria-checked')
     for (const id of ['goals', 'queue', 'sources', 'discarded']) { await c.go(id); await wait(900); tops[id] = (await topGap(h))?.gap }
     await shot('no-scenery')
+    // The first task typed in: the example goes out over it as it does over a painting, not simply gone from the page.
+    await h.evaluate(() => {
+      window.__ghosts = []
+      new MutationObserver((all) => all.forEach((one) => one.addedNodes.forEach((node) => {
+        if (node.nodeType === 1 && node.hasAttribute('inert') && (node.matches('[data-example-frame]') || node.querySelector('[data-example-frame]'))) window.__ghosts.push(node)
+      }))).observe(document.body, { childList: true })
+    })
+    await c.go('alltasks'); await wait(900)
+    const shown = await h.locator('[data-page="alltasks"] [data-example-frame]').filter({ visible: true }).count()
+    await h.getByPlaceholder(/^Add a task/).filter({ visible: true }).first().click(); await h.keyboard.type('Water the ferns'); await h.keyboard.press('Enter'); await wait(1200)
+    const faded = await h.evaluate(() => ({ drawn: window.__ghosts.length, left: window.__ghosts.filter((one) => one.isConnected).length }))
+    await check('with Scenery off, the first task fades the example out over the page, and nothing of it is left', shown === 1 && faded.drawn === 1 && faded.left === 0, JSON.stringify({ shown, ...faded }))
     await check('with Scenery off, an empty page starts as far under its bar as any other', turned === 'false' && Object.values(tops).every((gap) => gap >= 16 && gap <= 25), JSON.stringify({ turned, tops }))
   }
 } catch (error) {

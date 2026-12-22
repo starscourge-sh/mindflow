@@ -103,17 +103,27 @@ export function MonoCard({ name, title, value, unit, chips, side, point, trend, 
   const stage = useRef<HTMLDivElement>(null)
   // As Amicro's cards do, the big number turns to the mark pointed at ("6" and "reviews, Sat 31 Oct"), and back on leaving.
   const swap = hovered ? (/^([\d,.]+%?)\s+(.*)$/.exec(hovered) ?? (/^No /.test(hovered) ? [hovered, '0', hovered.replace(/^No /, '')] : [hovered, typeof value === 'number' ? value.toLocaleString() : value, hovered])) : null
+  const atRest = typeof value === 'number' ? value.toLocaleString() : value
   const Arrow = trend === 'up' ? TrendingUp : TrendingDown
   return (
     <motion.section data-mono-card={name} aria-label={title} className="mf-chart flex min-w-0 flex-col gap-2"
       initial={still ? false : { opacity: 0, scale: 0.98, y: 6 }} animate={arrived ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.98, y: 6 }} transition={{ duration: 0.25, ease: EASE }}>
       <p className="mf-chart-title">{title}</p>
-      {/* One line, at rest and while a mark is pointed at: the readout takes the number's place here and nowhere else, so nothing grows. */}
-      <div data-mono-head className="flex flex-nowrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-nowrap items-baseline gap-2 overflow-hidden">
-          <span data-mono-value={value} data-mono-shown={swap ? swap[1] : value} className="mf-big-number text-2xl leading-none text-foreground"><Rolling text={swap ? swap[1] : typeof value === 'number' ? value.toLocaleString() : value} /></span>
-          {(swap ? swap[2] : unit) && <span className="min-w-0 truncate text-sm text-muted-foreground">{swap ? swap[2] : unit}</span>}
-          {chips && <span className={`flex shrink-0 gap-1 ${swap ? 'invisible' : ''}`}>{chips}</span>}
+      {/* The number, what it counts, its chips, and the switch at the right. Where the card is too narrow for one line, the
+          chips go under the number and then the switch under both, never cut ("29 of 30 da" under the switch: the owner,
+          20 Dec). While a mark is pointed at, its readout lies over the number's place, whose room is kept by the words at
+          rest (unseen), so nothing moves or grows. */}
+      <div data-mono-head className="flex flex-wrap items-start justify-between gap-2">
+        <div className="relative mt-0.5 flex min-w-0 grow basis-52 flex-wrap items-baseline gap-x-2 gap-y-1.5">
+          <span aria-hidden className="invisible flex max-w-full min-w-0 items-baseline gap-2">
+            <span className="mf-big-number text-2xl leading-none">{atRest}</span>
+            {unit && <span className="min-w-0 truncate text-sm">{unit}</span>}
+          </span>
+          <span className="absolute inset-x-0 top-0 flex items-baseline gap-2">
+            <span data-mono-value={value} data-mono-shown={swap ? swap[1] : value} className="mf-big-number text-2xl leading-none text-foreground"><Rolling text={swap ? swap[1] : atRest} /></span>
+            {(swap ? swap[2] : unit) && <span className="min-w-0 truncate text-sm text-muted-foreground">{swap ? swap[2] : unit}</span>}
+          </span>
+          {chips && <span className={`flex flex-wrap gap-1 ${swap ? 'invisible' : ''}`}>{chips}</span>}
         </div>
         {side}
       </div>

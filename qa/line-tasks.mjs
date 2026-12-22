@@ -390,6 +390,9 @@ check('Goals switched to Table is one flat list, nearest day first, and its “G
   came.names.length > 2 && !came.parts && came.heads === 1 && came.days.every((one, at) => !at || one >= came.days[at - 1]) &&
   JSON.stringify(named.names) === JSON.stringify(az) && JSON.stringify(turned.names) === JSON.stringify([...az].reverse()), JSON.stringify({ came, named: named.names, turned: turned.names }))
 await h.locator('[data-goals-table] [data-sort-column="Days left"]').click(); await wait(300)
+// A goal hardly begun is seen to have begun: its line of the time gone shows a start, never an empty line beside "2%".
+const starts = await h.evaluate(() => [...document.querySelectorAll('[data-goals-table] [data-goal-gone] [role=progressbar]')].map((bar) => ({ at: Number(bar.getAttribute('aria-valuenow')), px: Math.round((bar.querySelector('[data-bar-fill]').getBoundingClientRect().right - bar.getBoundingClientRect().left) * 10) / 10 })))
+check('every goal under way shows some of its line filled, however little', starts.some((one) => one.at > 0 && one.at < 5) && starts.every((one) => !one.at || one.px >= 3), JSON.stringify(starts))
 await display()
 await h.locator('[data-panel-row]', { hasText: 'Grouping' }).locator('button').first().click(); await wait(400)
 await h.locator('[data-slot="dropdown-menu-content"] [role^="menuitem"]', { hasText: /^Needs you now/ }).first().click(); await wait(400)

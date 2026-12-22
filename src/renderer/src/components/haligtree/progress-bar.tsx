@@ -356,11 +356,13 @@ export function ProgressBar({
   const line = kind === 'line'
   const height = line ? 1 : thick
   const paint = line ? ink : fill
+  // Begun is seen to have begun: a goal 2% of its way through drew one dot of a hairline, as if the line were empty.
+  const along = shown > 0 && shown < 1 ? `max(${(shown - 1) * 100}%, 4px - 100%)` : `${(shown - 1) * 100}%`
   return (
     <span {...bar} ref={self} data-charged={at >= CHARGE_FROM ? '' : undefined} className={`pb-plain relative block ${square ? '' : 'rounded-full'} ${className}`} style={{ height, background: line ? LINE_TRACK : track, '--pb-glow': paint } as CSSProperties}>
       {/* Cut here rather than on the bar, so the full glow (::after) can spill past its edge. */}
       <span className={`absolute inset-0 block overflow-hidden ${square ? '' : 'rounded-full'}`}>
-        <span data-bar-fill className={`absolute inset-0 ${square ? '' : 'rounded-full'}`} style={{ ...move, background: paint, transform: `translateX(${(shown - 1) * 100}%)` }}>
+        <span data-bar-fill className={`absolute inset-0 ${square ? '' : 'rounded-full'}`} style={{ ...move, background: paint, transform: `translateX(${along})` }}>
           {/* Nearly there, the leading end brightens: nothing below 90%, its brightest at full. */}
           {!line && <span aria-hidden className={`pb-cap absolute inset-y-0 right-0 w-1.5 bg-foreground transition-opacity duration-500 ${square ? '' : 'rounded-full'}`} style={{ opacity: 0.55 * charge(at) }} />}
         </span>
