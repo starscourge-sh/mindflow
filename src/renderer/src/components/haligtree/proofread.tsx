@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
-import { checkingLive, findings, type Finding } from '@/lib/grammar'
+import { checkingLive, findings, slipTip, type Finding } from '@/lib/grammar'
 import { chime } from '@/lib/sound'
 import { Kbd } from './ui'
 import { num } from '../../../../main/dates'
@@ -13,11 +13,12 @@ import { num } from '../../../../main/dates'
  * Proofread, for a page of Writing, a Journal day, a capture or a gem (when asked): Harper's findings one at a time,
  * misspellings among them, the words marked on the page and the reason and fix right under them. Tab takes the fix,
  * ↓ skips, Esc stops; its button says how many ("Proofread · 7"), and a page with none says "Nothing to fix" until
- * dismissed. With "Check as I write" on, what it finds is underlined in its own hue, after a pause in the typing.
+ * dismissed. With “Mark mistakes as I write” on, what it finds is underlined in its own hue, after a pause in the
+ * typing: pointed at, an underline says why it is there, and a right-click on it has the fix (`slipAt`).
  */
 const key = new PluginKey<{ live: DecorationSet; current: DecorationSet }>('grammar')
 const marks = (doc: Parameters<typeof DecorationSet.create>[0], list: Finding[], className: string): DecorationSet =>
-  DecorationSet.create(doc, list.filter((one) => one.to > one.from && one.to <= doc.content.size).map((one) => Decoration.inline(one.from, one.to, { class: className, 'data-grammar': one.reason })))
+  DecorationSet.create(doc, list.filter((one) => one.to > one.from && one.to <= doc.content.size).map((one) => Decoration.inline(one.from, one.to, { class: className, 'data-grammar': one.reason, 'data-title-tip': slipTip(one) }, { one })))
 const plugin = (): Plugin => new Plugin({
   key,
   state: {
@@ -35,6 +36,12 @@ const plugin = (): Plugin => new Plugin({
   },
   props: { decorations: (state) => { const one = key.getState(state); return one ? DecorationSet.create(state.doc, [...one.live.find(), ...one.current.find()]) : null } }
 })
+
+/** The underlined slip at a place in the note, if there is one: what a right-click there can put right. */
+export function slipAt(editor: Editor, pos: number): (Finding & { from: number; to: number }) | null {
+  const mark = key.getState(editor.state)?.live.find(pos, pos)[0]
+  return mark ? { ...(mark.spec as { one: Finding }).one, from: mark.from, to: mark.to } : null
+}
 
 export function Proofread({ editor, ask = false }: { editor: Editor | null; /** Only when asked (the Journal): never checking as you write, never marking the page meanwhile. */ ask?: boolean }): React.JSX.Element | null {
   const [state, setState] = useState<{ list: Finding[]; at: number } | 'loading' | 'clean' | null>(null)
@@ -118,7 +125,7 @@ export function Proofread({ editor, ask = false }: { editor: Editor | null; /** 
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [editor, state]) // eslint-disable-line react-hooks/exhaustive-deps
-  // "Check as I write": a pause of a second and a half, then the page is read through.
+  // “Mark mistakes as I write”: a pause of a second and a half, then the page is read through.
   useEffect(() => {
     const changed = (): void => (live.current = !ask && checkingLive(), redraw((n) => n + 1))
     window.addEventListener('haligtree:grammar-live', changed)

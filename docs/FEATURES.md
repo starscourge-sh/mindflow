@@ -55,9 +55,9 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-118 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 118 pass every code check; 0 are flagged in the last column.
+119 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 119 pass every code check; 0 are flagged in the last column.
 
-### Writing (19)
+### Writing (20)
 
 A note is more than a page of text.
 
@@ -75,6 +75,7 @@ A note is more than a page of text.
 | Find and replace `find` | Find a word in a long note and change every one of them at once. | In any note, press ⌥⌘F. | ⌥⌘F |  | wired |
 | Other names for a note `aliases` | Give a note its nicknames, and search, ⌘K and @ links find it by any of them. | Open a gem, click “Details” at its top right, open “Also called”, and add a name. |  |  | wired |
 | Words that narrow a search `searchwords` | In ⌘K, kind:quote finds only quotes, rating:5 what you gave five stars, author:le guin what Le Guin wrote: any property works, in a list’s search too. | Press ⌘K, type rat, and pick “Search by rating”. “Search by…” under the box lists every one your notes have. | ⌘K |  | wired |
+| Mistakes underlined `proofread` | A blue dotted line under words is a likely slip: point at it to see why, right-click it for the fix. “Proofread” goes through a whole note, one slip at a time. Both read your words on this computer only. | In a note of Writing, open its “⋯”, then “Writing tools”, and turn on “Mark mistakes as I write”. |  |  | wired |
 | Blocks from a few characters `typedmarks` | Start a line with - [ ] for a box to tick, # for a heading, > for a quote or [!tip] for a callout. In a line, ==words== are highlighted, $$x^2$$ is maths and [^1] a footnote; [TOC] is the note’s contents. | On an empty line, type [!tip] and a space. |  |  | wired |
 | Sums as you type `calc` | Write a sum and an equals sign, and the answer appears; Tab keeps it. Name a number to use it again, and turn 5 km in mi or $40 in EUR. | Type lunch = 25, then lunch * 2 = on the line under it. |  |  | wired |
 | Fold a heading `fold` | Tuck everything under a heading out of the way while you work on the rest. | Put the cursor in a heading and press ⌥⌘[. | ⌥⌘[ |  | wired |

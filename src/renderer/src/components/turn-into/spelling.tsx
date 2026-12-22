@@ -7,7 +7,8 @@ import {
 } from "@/components/tiptap-ui-primitive/dropdown-menu"
 import { useEffect, useState } from "react"
 import { host } from "@/lib/host"
-import { spellFixes } from "@/lib/grammar"
+import { fixWords, spellFixes } from "@/lib/grammar"
+import { slipAt } from "@/components/haligtree/proofread"
 import { domOf } from '@/lib/editor-dom'
 import { toast } from "@/components/haligtree/ui"
 import { MenuGlyph } from "@/components/ui/menu-icon"
@@ -19,6 +20,8 @@ export interface Misspelling {
   from: number
   to: number
   suggestions: string[]
+  /** Not a spelling slip but one of grammar or style, underlined as you write (proofread.tsx): what its fix does, in words. */
+  fix?: string
 }
 
 /**
@@ -115,8 +118,15 @@ export function misspeltAt(editor: Editor, x: number, y: number): Misspelling | 
   return fixes ? misspelling(here, fixes) : said.has(keyOf(here)) ? null : undefined
 }
 
-/** The same, asked: answered as soon as the spellchecker has said (a few milliseconds; at once when already known). */
+/**
+ * The same, asked: answered as soon as the spellchecker has said (a few milliseconds; at once when already known).
+ * An underlined slip of grammar under the point is the answer first, whether or not spelling is on.
+ */
 export async function misspeltSoon(editor: Editor, x: number, y: number): Promise<Misspelling | null> {
+  const at = editor.isEditable ? editor.view.posAtCoords({ left: x, top: y }) : null
+  const slip = at && slipAt(editor, at.pos)
+  const fix = slip && fixWords(slip)
+  if (slip && fix) return { word: slip.text, from: slip.from, to: slip.to, suggestions: [slip.replacement!], fix }
   if (!host().spelling) return null
   const here = wordAt(editor, x, y)
   if (!here) return null
@@ -149,6 +159,10 @@ export function rightClickOnWords(editor: Editor, event: MouseEvent, decide: (fo
   })
 }
 
+/** Put a fix in place of what was wrong: a transaction rather than inserting content, so the words keep their marks. */
+export const takeFix = (editor: Editor, { from, to }: Misspelling, word: string): boolean =>
+  editor.chain().focus().command(({ tr }) => (tr.insertText(word, from, to), true)).run()
+
 /**
  * The spelling rows: up to five words it might be, from the Mac's own spellchecker (the page's, on other systems),
  * then “Learn spelling” for a word that is right as written (a name, a term). Inside any of the editor's menus,
@@ -164,9 +178,7 @@ export function SpellingRows({ editor, spelling, titled = true }: { editor: Edit
     return () => void (gone = true)
   }, [spelling.word, spelling.suggestions.length])
   const offered = spelling.suggestions.length ? spelling.suggestions : more
-  // A transaction rather than inserting content, so the word keeps its marks.
-  const replace = (word: string) =>
-    editor.chain().focus().command(({ tr }) => (tr.insertText(word, spelling.from, spelling.to), true)).run()
+  const replace = (word: string) => takeFix(editor, spelling, word)
   const learn = host().learnSpelling
   return (
     <>

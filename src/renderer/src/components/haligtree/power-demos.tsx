@@ -2688,6 +2688,22 @@ const typedIn = (key: string | null, lines: [typed: string, made: string][]): De
     </Col>
   )
 }
+
+/** A line with a slip underlined, what the underline says when pointed at, then the line put right. */
+const ProofreadDemo: Demo = ({ live }) => {
+  const at = useSteps([1300, 2200, 300], live)
+  return (
+    <Col className="h-[7.5rem] justify-center">
+      <p className="flex min-h-9 items-center gap-1 rounded-xl border bg-popover px-3 py-2 text-control leading-snug text-foreground">I took a <span className={at < 2 ? 'mf-grammar' : undefined}>{at < 2 ? 'screen shot' : 'screenshot'}</span> of it.</p>
+      <div className="h-12">
+        <AnimatePresence mode="wait">
+          {at === 1 && <motion.div key="why" {...rise} className="w-fit rounded-tip border bg-popover px-2.5 py-1.5 text-meta text-foreground">Word choice<span className="block text-muted-foreground">Right-click › Change to “screenshot”</span></motion.div>}
+          {at === 2 && <motion.div key="put" {...rise}><Row><Check className="size-3.5 shrink-0 text-(--mf-accent-ink)" strokeWidth={3} />Put right</Row></motion.div>}
+        </AnimatePresence>
+      </div>
+    </Col>
+  )
+}
 const SearchWordsDemo = typedIn('⌘K', [['rating:5', 'Dune, five stars'], ['author:le guin', 'The Dispossessed'], ['kind:quote', 'Only your quotes']])
 const TypedMarksDemo = typedIn(null, [['- [ ] Water the fern', 'A box to tick'], ['[!tip] Soak it first', 'A callout'], ['Ferns like shade[^1]', 'A footnote']])
 const AskKDemo = typedIn('⌘K', [['christmas', 'Go to 25 December'], ['20 min', 'The tasks that fit'], ['focus 20m', 'A session starts']])
@@ -2696,7 +2712,7 @@ const EventWordsDemo = typedIn(null, [['Lunch with Sam fri 1-2pm @Cafe', 'Friday
 const CreditDemo = typedIn(null, [['“So it goes.” - Kurt Vonnegut, Slaughterhouse-Five', 'Said by Kurt Vonnegut']])
 
 export const DEMOS: Record<string, Demo> = {
-  searchwords: SearchWordsDemo, typedmarks: TypedMarksDemo, askk: AskKDemo, tellit: TellItDemo, eventwords: EventWordsDemo, credit: CreditDemo,
+  proofread: ProofreadDemo, searchwords: SearchWordsDemo, typedmarks: TypedMarksDemo, askk: AskKDemo, tellit: TellItDemo, eventwords: EventWordsDemo, credit: CreditDemo,
   ribbon: RibbonDemo,
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
   calls: CallsDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,

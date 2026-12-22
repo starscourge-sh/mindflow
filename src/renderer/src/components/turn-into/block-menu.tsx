@@ -36,7 +36,7 @@ import { host, said } from "@/lib/host"
 import { listDirection } from "@/lib/menu-keys"
 import { fitToWidth } from "@/lib/table"
 import { MenuPoint } from "./menu-point"
-import { SpellingRows, type Misspelling } from "./spelling"
+import { SpellingRows, takeFix, type Misspelling } from "./spelling"
 import { BLOCK_TYPES, LIST_ITEMS, nameBlock } from "@/extensions/block-ids"
 import { haligtree, isNote } from "@/lib/haligtree"
 import { scrollerOf } from "@/lib/note-place"
@@ -797,7 +797,15 @@ export function BlockMenu({
 
         <Rows leaving={!open || gone}>
         {/* A misspelt word: its fixes one step away under "Spelling ›", so the block's own lines stay where they always are. */}
-        {spelling && !term ? (
+        {spelling?.fix && !term ? (
+          // An underlined slip has the one fix: its own line, first, as it is what the right-click landed on.
+          <DropdownMenuItem asChild>
+            <button type="button" data-fix-slip onClick={() => takeFix(editor, spelling, spelling.suggestions[0])}>
+              <MenuGlyph label="Spelling" />
+              <span className="tiptap-slash-menu-title">{spelling.fix}</span>
+            </button>
+          </DropdownMenuItem>
+        ) : spelling && !term ? (
           <>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger data-spelling-sub>

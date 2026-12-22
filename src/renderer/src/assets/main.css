@@ -4389,7 +4389,7 @@ html:not([data-light]) {
 
 /* Grammar and style (proofread.tsx): a straight dotted line in a cool hue of its own, never the spellchecker's wavy
    one, and the words Proofread is on, lit softly. */
-.tiptap.ProseMirror .mf-grammar {
+.mf-grammar {
   text-decoration: underline dotted color-mix(in oklab, var(--tt-color-text-blue) 70%, transparent);
   text-decoration-thickness: 1.5px; text-underline-offset: 4px;
 }

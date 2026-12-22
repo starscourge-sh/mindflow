@@ -37,6 +37,18 @@ const REASONS: Record<string, string> = {
 }
 const reasonOf = (kind: string, message: string): string => (/passive/i.test(message) ? 'passive voice' : (REASONS[kind] ?? 'worth a look'))
 
+/** What a fix does, as a menu line says it: "Change to “Often”", "Take out the space". Null where there is only a reason. */
+export function fixWords({ text, replacement }: Pick<Finding, 'text' | 'replacement'>): string | null {
+  if (replacement === null) return null
+  if (replacement.trim()) return `Change to “${replacement}”`
+  return text.trim() ? `Take out “${text.trim()}”` : replacement ? 'Leave one space' : 'Take out the space'
+}
+/** What an underlined slip says when pointed at: why, then how to put it right. */
+export function slipTip(one: Pick<Finding, 'text' | 'replacement' | 'reason'>): string {
+  const fix = fixWords(one)
+  return `${one.reason[0].toUpperCase()}${one.reason.slice(1)}${fix ? `\nRight-click › ${fix}` : ''}`
+}
+
 /** The document as plain text, each block on its own line, and the way back from a place in the text to the document. */
 function textOf(doc: PMNode): { text: string; at: (offset: number) => number } {
   let text = ''

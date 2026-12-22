@@ -614,6 +614,35 @@ try {
   const stillOpen = await h.evaluate((sel) => !!document.querySelector(sel)?.checkVisibility(), sel)
   check('first-timer: ⌫ after a click just past the note\'s words leaves the note where it is, never in the Bin', beside.onPage && !!leftAlone && leftAlone.status !== 'discarded' && stillOpen, JSON.stringify({ beside, status: leftAlone?.status ?? null, stillOpen }))
 
+  // Someone who writes fast turns on “Mark mistakes as I write” and meets blue dotted lines under their words. Pointed
+  // at, a line says why it is there; a right-click on it has the fix as the menu's first line (the owner, 22 Dec: "what
+  // are the underlines for?").
+  await h.evaluate(([sel, content]) => document.querySelector(sel).editor.commands.setContent({ type: 'doc', content }), [sel, [p('Often I have to take a screen shot of it , and ask.')]])
+  await h.locator('[data-open] button[aria-label="More"]').first().click(); await wait(400)
+  await h.locator('[role="menuitem"]', { hasText: /^Writing tools/ }).first().hover(); await wait(600)
+  await h.locator('[role="menuitem"]', { hasText: /^Mark mistakes as I write/ }).first().click()
+  const slip = h.locator(`${sel} .mf-grammar`, { hasText: 'screen shot' }).first()
+  const drawn = await slip.waitFor({ timeout: 15000 }).then(() => true, () => false)
+  if (drawn) await slip.hover()
+  await wait(900)
+  const why = await h.evaluate(() => document.querySelector('[data-title-tips]')?.textContent ?? '')
+  if (shots) await shot('slip-tip')
+  if (drawn) await slip.click({ button: 'right' })
+  await wait(500)
+  const firstLine = await h.evaluate(() => document.querySelector('.tiptap-block-menu[data-state="open"] .tiptap-slash-menu-title')?.textContent ?? '')
+  if (shots) await shot('slip-menu')
+  if (drawn) await choose('Change to “screenshot”')
+  await wait(400)
+  const lineNow = () => h.evaluate((sel) => document.querySelector(sel).editor.state.doc.firstChild.textContent, sel)
+  const putRight = await lineNow()
+  // The space before the comma, a slip with no letters in it: its fix takes it out.
+  const space = h.locator(`${sel} .mf-grammar`, { hasText: /^\s+$/ }).first()
+  if (await space.waitFor({ timeout: 8000 }).then(() => true, () => false)) { await space.click({ button: 'right' }); await wait(500); await choose('Take out the space').catch(() => {}); await wait(400) }
+  const whole = await lineNow()
+  check('a word underlined as a slip says why when pointed at, and its right-click menu starts with the fix, which puts it right',
+    /Word choice/.test(why) && /screenshot/.test(why) && firstLine === 'Change to “screenshot”' && /a screenshot of it , and/.test(putRight) && /a screenshot of it, and ask\./.test(whole), JSON.stringify({ drawn, why, firstLine, putRight, whole }))
+  await h.evaluate(() => { localStorage.setItem('grammar-live', '0'); window.dispatchEvent(new CustomEvent('haligtree:grammar-live')) })
+
   // Worst case: 500 blocks.
   const big = Array.from({ length: 500 }, (_, i) => (i % 25 === 0 ? { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Part ${i / 25 + 1}` }] } : p(`Line ${i}: a sentence of ordinary length about the reading for this week, to fill the page.`)))
   let t = Date.now()
