@@ -615,10 +615,12 @@ export async function togetherActions(c, { check, shots = process.env.QA_SHOTS ?
       await home()
       await openMore()
       await h.locator('[role="menu"][data-state="open"] [data-menu-line="Move to the Bin"]').last().click(); await wait(700)
-      const gone = (await v('item', noteId))?.binnedAt
+      // As the book keeps it: a note of Writing in the Bin is 'discarded' (v('item') reads only gems and questions).
+      const status = () => h.evaluate((id) => window.api.captures.get(id).then((one) => one?.status ?? null), noteId)
+      const gone = await status()
       await h.getByRole('button', { name: 'Undo' }).first().click(); await wait(900)
-      const back = await v('item', noteId)
-      check('“Move to the Bin” takes the note out, and its Undo brings it back', !!gone && !back?.binnedAt, JSON.stringify({ gone, back: back?.binnedAt }))
+      const back = await status()
+      check('“Move to the Bin” takes the note out, and its Undo brings it back to Writing', gone === 'discarded' && back === 'filed', JSON.stringify({ gone, back }))
       await openIt(noteId, 'The last line')
       check('the note brought back from the Bin is word for word as it was', !diff(words, await snap()), diff(words, await snap()))
     }

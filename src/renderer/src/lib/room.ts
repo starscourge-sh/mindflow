@@ -69,6 +69,14 @@ const offBy = (kind: Kind, el: HTMLElement): number => {
   return one.from + (one.to - one.from) * (one.anim.effect?.getComputedTiming().progress ?? 1)
 }
 
+/** A thing's run, begun with nothing held on it. It reads the page, so it is asked for all of them before any is moved. */
+const rideOf = (kind: Kind, el: HTMLElement): Ride => {
+  const map = rides[kind]
+  let one = map.get(el)
+  if (!one) map.set(el, (one = { add: kind === 'pad' || getComputedStyle(el).translate !== 'none', hold: 0, from: 0, to: 0, anim: null }))
+  return one
+}
+
 /**
  * Set a thing `jump` further off at once, and hold `more` on it from now on:
  * `(by, by)` holds it there, `(0, -by)` lets that much go on the clock,
@@ -78,8 +86,7 @@ const offBy = (kind: Kind, el: HTMLElement): number => {
  */
 function ride(kind: Kind, el: HTMLElement, jump: number, more: number, wait = 0): Promise<unknown> {
   const map = rides[kind]
-  let one = map.get(el)
-  if (!one) map.set(el, (one = { add: kind === 'pad' || getComputedStyle(el).translate !== 'none', hold: 0, from: 0, to: 0, anim: null }))
+  const one = rideOf(kind, el)
   const from = offBy(kind, el) + jump
   one.hold += more
   const to = one.hold
@@ -291,6 +298,8 @@ function hold(batch: Batch): void {
     const by = stood.top - topOf(el, stood.scroller)
     if (Math.abs(by) > 0.5) off.push([el, by])
   }
+  // Each read between two moves made the window work out its styles again: once a row, 20 times as a note was let go.
+  for (const [el] of off) rideOf('translate', el)
   for (const [el, by] of off) {
     ride('translate', el, by, by)
     batch.moved.set(el, (batch.moved.get(el) ?? 0) + by)

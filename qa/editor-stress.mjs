@@ -98,6 +98,7 @@ const holdings = () => h.evaluate((ED) => {
     if (node.isTextblock) out.push(`${node.textContent}`)
     else if (node.isAtom || ['table', 'horizontalRule', 'image'].includes(node.type.name)) out.push(`<${node.type.name}>`)
     if (node.attrs?.margin) out.push(`margin:${node.attrs.margin}`)
+    for (const mark of node.marks ?? []) if (mark.type.name === 'marginNote') out.push(`margin:${mark.attrs.margin}`)
   })
   return JSON.stringify(out.filter(Boolean).sort())
 }, ED)
@@ -122,7 +123,9 @@ const find = (spec) => h.evaluate(([ED, spec]) => {
   let hit = null
   view.state.doc.descendants((node, pos) => {
     if (hit) return false
-    if (spec.words && node.isText && node.text.includes(spec.words)) hit = { pos: pos + node.text.indexOf(spec.words), text: true }
+    // In the whole line, not one run of it: a margin note is tied to a word (18 Dec), which parts the line in runs.
+    const at = spec.words && node.isTextblock ? node.textBetween(0, node.content.size, undefined, '\ufffc').indexOf(spec.words) : -1
+    if (at >= 0) hit = { pos: pos + 1 + at, text: true }
     else if (!spec.words && node.type.name === spec.kind) hit = { pos, text: false }
     return !hit
   })
@@ -260,7 +263,7 @@ async function build() {
     let margin = null, nested = false, link = false, mention = false, columns = 0
     doc.descendants((node, pos) => {
       seen.add(node.type.name)
-      if (node.attrs?.margin) margin = { on: node.textContent.slice(0, 20), note: String(node.attrs.margin) }
+      if (node.isTextblock) node.forEach((run) => { for (const mark of run.marks) if (mark.type.name === 'marginNote') margin = { on: node.textContent.slice(0, 20), word: run.text, note: String(mark.attrs.margin) } })
       if (node.type.name === 'listItem' && node.childCount > 1 && node.textContent.includes('Nested words')) nested = true
       if (node.type.name === 'column' && node.textContent.trim()) columns++
       if (node.isText && node.marks.some((m) => m.type.name === 'link')) link = true
@@ -273,7 +276,7 @@ async function build() {
   check('1. the note typed with "/" holds every kind of block', missing.length === 0, `missing: ${missing.join(', ') || 'none'}; made ${JSON.stringify(made)}`)
   check('1. the bullet holds its nested item, both columns hold words', facts.nested && facts.columns === 2, JSON.stringify({ nested: facts.nested, columns: facts.columns }))
   check('1. the link typed became a link, the @mention a link to the other page', facts.link && facts.mention, JSON.stringify({ link: facts.link, mention: facts.mention }))
-  check('1. ⌥⌘M put a margin note on the line, its words kept', facts.margin?.note?.includes('Margin words') && facts.margin.on.startsWith('Paragraph words'), JSON.stringify(facts.margin))
+  check('1. ⌥⌘M put a margin note on the line, its words kept', facts.margin?.note?.includes('Margin words') && facts.margin.on.startsWith('Paragraph words') && facts.margin.word === 'Paragraph', JSON.stringify(facts.margin))
   await shot('built')
 }
 
@@ -508,7 +511,7 @@ async function move(label, spec, to, landed, { margin = false, then = spec } = {
       const seen = await h.evaluate((ED) => {
         const ed = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility())
         let kept = 0, inColumn = false
-        ed.editor.state.doc.descendants((node, pos) => { if (node.attrs?.margin) { kept++; const $p = ed.editor.state.doc.resolve(pos); for (let d = $p.depth; d >= 0; d--) if ($p.node(d).type.name === 'column') inColumn = true } })
+        ed.editor.state.doc.descendants((node, pos) => { if (node.attrs?.margin || node.marks?.some((one) => one.type.name === 'marginNote')) { kept++; const $p = ed.editor.state.doc.resolve(pos); for (let d = $p.depth; d >= 0; d--) if ($p.node(d).type.name === 'column') inColumn = true } })
         const drawn = [...ed.querySelectorAll('.mf-margin-note')].filter((one) => one.checkVisibility()).length
         return { kept, inColumn, drawn }
       }, ED)
