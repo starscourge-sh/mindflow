@@ -719,6 +719,8 @@ try {
     await side('Tasks'); await tab('Today')
     await h.keyboard.press('a'); await h.keyboard.type('Pack the van today'); await h.keyboard.press('Enter'); await wait(900)
     await h.keyboard.press('Escape'); await wait(200)
+    // Esc lets go of the add-a-task field, so A for the next one is A, never the first letter of its name (22 Dec).
+    check('Tasks: Esc leaves the add-a-task field, and the page\'s keys answer again', await h.evaluate(() => document.activeElement === document.body || !document.activeElement?.matches('input, textarea')))
     await h.keyboard.press('a'); await h.keyboard.type('Ring the ferry office today'); await h.keyboard.press('Enter'); await wait(900)
     await h.keyboard.press('Escape'); await wait(200)
     const van = (await tasks()).find((one) => one.title === 'Pack the van')
@@ -819,6 +821,9 @@ try {
     check("Week's page: a click after the week's last word puts the caret in its writing, the page still the week's", there.page === 'weekpage' && there.caret, JSON.stringify(there))
     if (!there.caret) throw new Error('the caret is not in the week’s writing; typing on would press the page’s keys')
     await h.keyboard.type('@Never-give-in-never-never-never-in-nothing-great-or-small-large-or-petty'); await wait(1500)
+    // Its long name stays inside its row, with the row's own room at the end: it ran out past the menu's edge.
+    const longRows = await h.evaluate(() => [...document.querySelectorAll('.tiptap-slash-menu-list button')].map((row) => Math.round(row.getBoundingClientRect().right - row.querySelector('.tiptap-slash-menu-title').getBoundingClientRect().right)))
+    check('“@”: a long name typed for a new page stays inside its row', longRows.length > 0 && longRows.every((room) => room >= 7), JSON.stringify(longRows))
     await h.locator('.tiptap-slash-menu button', { hasText: 'New quote' }).first().click(); await wait(1500)
     await cmdk('Sources', 'Sources'); await wait(800)
     const row = h.locator('[data-missing-row]', { hasText: 'Never-give-in' }).first()

@@ -102,6 +102,10 @@ export function AddTag({ on, words = false, start = false, onPick, onClose }: { 
   )
 }
 
+/** A row of tags on a page, under its name: with none yet, “Add a tag” stands its "+" on the page's own edge, the pill
+ * it lights as you point hung out past it, as a note's “Add property” does. In a panel or a form it keeps its place. */
+export const TAGS_ON_PAGE = 'mb-3 [&>[data-tag-add]:first-child]:-ml-[5px]'
+
 /** The tags on a thing as chips, each with its ×, then the "+". */
 export function TagRow({ tags, onAdd, onRemove, start, onClose, className = '' }: { tags: string[]; onAdd: (tags: string[]) => void; onRemove: (tag: string) => void; className?: string } & Pick<React.ComponentProps<typeof AddTag>, 'start' | 'onClose'>): React.JSX.Element {
   const all = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)

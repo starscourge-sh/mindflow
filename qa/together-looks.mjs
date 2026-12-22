@@ -363,8 +363,27 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     } else console.log('  (Recent is not drawn in the sidebar here: its two checks not taken)')
     await c.size(720, 900); await look('narrow window, everything on')
     await c.size(2000, 1000); await look('wide window, everything on')
+    // Text at its larger size, the margin is no wider: its cue still ends short of the margin's rule (22 Dec frames).
+    const larger = await h.evaluate((ED) => {
+      const one = document.querySelector('[data-open] .mf-margin-cue'), ed = document.querySelector(ED), style = getComputedStyle(ed), rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      return { shown: !!one && !one.hidden, right: Math.round(one?.getBoundingClientRect().right), rule: Math.round(ed.getBoundingClientRect().left + (parseFloat(style.getPropertyValue('--mf-margin-start')) + parseFloat(style.getPropertyValue('--mf-margin-col'))) * rem) }
+    }, ED)
+    check('text larger: the margin’s cue ends short of its rule', larger.shown && larger.right <= larger.rule, JSON.stringify(larger))
     await c.size(...size)
     const inertBefore = await h.evaluate(() => document.querySelectorAll('[inert]').length)
+    // How far the bar for a later thought stands above the pane's foot, and what is between the two.
+    const thoughtBar = () => h.evaluate(() => {
+      const box = [...document.querySelectorAll('[data-open] [data-composer]')].findLast((one) => one.checkVisibility()), pane = box?.closest('[data-pane]')
+      if (!pane) return null
+      const foot = box.getBoundingClientRect().bottom, under = []
+      for (let up = box; up !== pane; up = up.parentElement) {
+        const style = getComputedStyle(up), name = (one) => ([...one.attributes].map((at) => at.name).filter((at) => at.startsWith('data-')).slice(0, 3).join(' ') || String(one.className).slice(0, 40))
+        under.push(`${name(up)}: ends ${Math.round(up.getBoundingClientRect().bottom - foot)} below, padding ${style.paddingBottom}, bottom ${style.bottom}, ${style.position}${up.scrollTop ? `, scrolled ${up.scrollTop}` : ''}`)
+        for (let next = up.nextElementSibling; next; next = next.nextElementSibling) if (next.getBoundingClientRect().height) under.push(`  after it ${name(next)} ${Math.round(next.getBoundingClientRect().height)}px`)
+      }
+      return { gap: Math.round(pane.getBoundingClientRect().bottom - foot), under: under.slice(0, 14) }
+    })
+    const barBefore = await thoughtBar()
     await h.keyboard.press('Shift+Meta+Enter'); await wait(1200); await look('quiet room')
     // In the room only its words and its foot are there: the sidebar, the tabs and the page's bar under it are no
     // control a key or the pointer can reach (they stayed live under it, 43 of them, 13 Dec gate). Tab from the foot
@@ -389,6 +408,9 @@ export async function togetherLooks(c, { check, shots = process.env.QA_SHOTS ?? 
     await h.keyboard.press('Shift+Meta+Enter'); await wait(1200); await look('quiet room left')
     const back = await h.evaluate(() => ({ inert: document.querySelectorAll('[inert]').length, shut: document.querySelectorAll('[data-room-shut]').length, tabs: !!document.querySelector('[data-tabs]')?.checkVisibility({ visibilityProperty: true }) }))
     check('quiet room left: the page under it is whole and live again', back.shut === 0 && back.inert <= inertBefore && back.tabs, JSON.stringify({ ...back, inertBefore }))
+    // The thought bar is back at the foot of the page: it stood 125px up, the page blank under it (22 Dec pictures).
+    const bar = await thoughtBar()
+    check('quiet room left: the bar for a later thought stands at the foot of the page', !!bar && bar.gap >= 0 && bar.gap <= 40, JSON.stringify({ before: barBefore?.gap, ...bar }))
 
     // A word, with every look still on: its dictionary entry.
     const word = await h.evaluate(async () => (await window.api.captures.list()).find((one) => one.kind === 'word')?.id ?? null)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TagRow } from './tag-picker'
+import { TagRow, TAGS_ON_PAGE } from './tag-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, TURN, byKeys } from '@/lib/motion'
@@ -456,7 +456,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                 )}
               </div>
               {/* Everything shown can be put right here, in either pass: the tags, who and where. */}
-              <TagRow key={item.id} className="mb-3" tags={tags} start={tagging} onClose={() => (setTagging(false), tidy && editor.current?.commands.focus())}
+              <TagRow key={item.id} className={TAGS_ON_PAGE} tags={tags} start={tagging} onClose={() => (setTagging(false), tidy && editor.current?.commands.focus())}
                 onAdd={(names) => void names.reduce((last, name) => last.then(() => tag(item.id, name, true)), Promise.resolve())} onRemove={(name) => void tag(item.id, name, false)} />
               <Source key={`s${item.id}-${kind}`} item={{ ...item, kind }} />
               {tidy && (

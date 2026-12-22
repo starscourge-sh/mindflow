@@ -401,7 +401,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
               {dayjs(today).format('D MMM YYYY').toUpperCase()}
             </p>
             <h2 className="absolute inset-0 grid place-items-center px-20 text-center text-[clamp(2.25rem,5.5vw,4rem)] leading-[1] font-medium text-[oklch(0.93_0.12_95)] [text-shadow:0_2px_24px_oklch(0_0_0/0.45)]" style={SERIF}>
-              {dayjs(today).format('dddd')} evening
+              {/* Closed early, from ⌘K in the morning or at noon, it is the day alone: “Tuesday evening” stood beside 08:50 (22 Dec). */}
+              {dayjs(today).format('dddd')}{dayjs().hour() >= 4 && dayjs().hour() < 17 ? '' : ' evening'}
             </h2>
             <p aria-hidden data-close-hour className="absolute top-0 bottom-0 right-5 m-0 grid place-items-center whitespace-nowrap text-[2rem] leading-none italic text-[oklch(0.97_0.01_95)] [text-shadow:0_2px_18px_oklch(0_0_0/0.55)] [writing-mode:vertical-rl]" style={SERIF}>
               {dayjs().format('HH:mm')}

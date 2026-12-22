@@ -1317,6 +1317,10 @@ function intoOpen(pane: string | null): boolean {
  * visual mode, selected words, a menu or the find bar each take an Escape
  * first, one per press. The editor marks every Escape as handled, so whether
  * it is free is read on the way down, before the editor sees it.
+ *
+ * A field of one line the same: an Escape nothing else took lets go of it, its
+ * words left as they are, so the page's own keys answer again. The add-a-task
+ * field kept them: A for the next task was typed into the name (22 Dec).
  */
 export function useEscapeLeavesEditor(): void {
   useEffect(() => {
@@ -1329,10 +1333,11 @@ export function useEscapeLeavesEditor(): void {
         !layerOpen('.tiptap-find-bar:not([inert])') && !caretTakesEscape()
     }
     const after = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !free) return
-      free = false
+      if (event.key !== 'Escape') return
       const held = document.activeElement
-      if (held instanceof HTMLElement && held.closest('.ProseMirror')) held.blur()
+      const field = !event.defaultPrevented && held === event.target && !!held?.matches('input, textarea') && !held.closest('.ProseMirror')
+      if (held instanceof HTMLElement && (field || (free && held.closest('.ProseMirror')))) held.blur()
+      free = false
     }
     window.addEventListener('keydown', before, true)
     window.addEventListener('keydown', after)

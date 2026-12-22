@@ -49,7 +49,7 @@ import { short, useMinute } from '@/lib/clock'
 import { LitWords, PriorityRing, PriorityWord, TaskInput, keptIn, ownWords, planFor, setPriority, tickRing, tickSaid, useKept } from './task-input'
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
-import { TagRow } from './tag-picker'
+import { TagRow, TAGS_ON_PAGE } from './tag-picker'
 import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, OpenHead, OpenWords, Stepper, quietly, guarded, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
@@ -3359,13 +3359,13 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         <OpenWords>
         {/* Where you said you would pick up, as the last session ended: on its own line, plain to see. */}
         {task.pickup && task.status === 'open' && (
-          <div data-pickup-note className="page-narrow mx-auto mb-3 flex w-full items-start gap-3 px-12">
+          <div data-pickup-note className="page-narrow mx-auto mb-3 flex w-full items-start gap-3 px-[3.25rem]">
             <p className="min-w-0 flex-1 text-[0.9375rem] leading-snug text-foreground"><strong className="font-semibold">Pick up here.</strong> {task.pickup}</p>
             <Button variant="ghost" size="sm" onClick={() => void haligtree.clearPickUp(task.id).then(() => chime('away'))}>Done with it</Button>
           </div>
         )}
         {/* Carried over too often, or a routine skipped again and again: the question, without a verdict. */}
-        <div className="page-narrow mx-auto mb-3 w-full px-12 empty:hidden">
+        <div className="page-narrow mx-auto mb-3 w-full px-[3.25rem] empty:hidden">
           <TaskAsk task={task} ask={Math.max(2, settings?.carryAsk ?? 5)} onPick={() => undefined} onClose={onClose} />
         </div>
         {/* Wraps as the page's heading does, so a long task is never cut off at the edge; Enter ends it. */}
@@ -3374,7 +3374,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           handle={title}
           label="The task"
           data-task-name
-          className="page-narrow mx-auto mb-2 block w-full shrink-0 px-12 font-heading text-title font-semibold tracking-[-0.018em] text-balance"
+          className="page-narrow mx-auto mb-2 block w-full shrink-0 px-[3.25rem] font-heading text-title font-semibold tracking-[-0.018em] text-balance"
           key={task.title}
           value={named.text}
           placeholder=""
@@ -3386,11 +3386,11 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           onSave={(name) => void rename(name).finally(() => typeName(task.id, null))}
         />
         {/* The people and sources it names, as the add bar shows them (lib/task-people.tsx): linked ones, and "+ Mrs Hudson". */}
-        <div className="page-narrow mx-auto mb-2 w-full px-12 empty:hidden"><TaskPeople taskId={task.id} typed={typing?.title === task.title ? typing.text : named.text} /></div>
+        <div className="page-narrow mx-auto mb-2 w-full px-[3.25rem] empty:hidden"><TaskPeople taskId={task.id} typed={typing?.title === task.title ? typing.text : named.text} /></div>
         {/* Its linked page under the name, as the chip the add bar showed (task-site.tsx); taken off, its line folds away. */}
         <AnimatePresence initial={false}>
           {(task.link || addressesIn(task.title).length > 0) && (
-            <motion.p key="link" data-task-link-row className="page-narrow mx-auto flex w-full min-w-0 items-center overflow-hidden px-12"
+            <motion.p key="link" data-task-link-row className="page-narrow mx-auto flex w-full min-w-0 items-center overflow-hidden px-[3.25rem]"
               initial={{ height: 0, opacity: 0, marginBottom: 0 }} animate={{ height: 'auto', opacity: 1, marginBottom: 8 }} exit={{ height: 0, opacity: 0, marginBottom: 0 }}
               transition={{ duration: 0.18, ease: EASE }}>
               <TaskLink task={task} />
@@ -3398,17 +3398,20 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           )}
         </AnimatePresence>
         {/* A #tag typed with the task is kept here, as a tag, never left in its name. */}
-        <div data-task-tags className="page-narrow mx-auto w-full px-12">
-          <TagRow className="mb-3" tags={named.tags} onAdd={(tags) => void saveName(title.current?.value ?? named.text, [...named.tags, ...tags])}
+        <div data-task-tags className="page-narrow mx-auto w-full px-[3.25rem]">
+          <TagRow className={TAGS_ON_PAGE} tags={named.tags} onAdd={(tags) => void saveName(title.current?.value ?? named.text, [...named.tags, ...tags])}
             onRemove={(tag) => void saveName(title.current?.value ?? named.text, named.tags.filter((one) => one !== tag))} />
         </div>
         {/* Held by a fresh start: opening it leaves it there, and this says so, with the one press that brings it back. */}
         {task.heldAt && task.status === 'open' && (
-          <p data-task-held className="page-narrow mx-auto mt-1 flex w-full items-center gap-2 px-12 text-body text-foreground">
+          <p data-task-held className="page-narrow mx-auto mt-1 flex w-full items-center gap-2 px-[3.25rem] text-body text-foreground">
             <span><strong className="font-semibold">In Maybe:</strong> not counted in your list.</span>
             <Button size="sm" variant="outline" data-bring-back className="h-7 cursor-pointer px-2.5" onClick={() => bringBack(task)}>Bring it back</Button>
           </p>
         )}
+        {/* In the one column its name, its tags and its Subtasks stand in: with a note's own measure and gutters it began
+            4px right of the name beside its details, and a line's width off it on a wide page (22 Dec). */}
+        <div className="page-narrow mx-auto w-full shrink-0 [--mf-padding:1rem_3.25rem] [&_.tiptap.ProseMirror.haligtree-editor]:!max-w-none">
         <HaligtreeEditor
           // A task's details, not a note: no line numbers.
           kind="description"
@@ -3420,6 +3423,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           onChange={(notes, editor) => words.save(notes, editor)}
           foot={(editor) => <SessionFooter editor={editor} note={`task-${task.id}`} />}
         />
+        </div>
         {/* Kept while the task is: a change made elsewhere (the other window, an undo) is taken in by the list itself, so
             writing the next subtask is never thrown out of its field by its own save. */}
         <Checklist key={task.id} task={task} onOpen={onOpen} />
@@ -4065,7 +4069,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   return (
     // No room of its own above: the description's last line and the line it keeps under it (haligtree-editor.scss) are
     // the one section gap, the 24px "For this" leaves above "Subtasks".
-    <section className="page-narrow mx-auto w-full px-12 pb-10">
+    <section className="page-narrow mx-auto w-full px-[3.25rem] pb-10">
       {/* A task made from a subtask arrives here as the list closes over its place: grown in, never pushed in. */}
       <AnimatePresence initial={false}>
       {task.linked.length > 0 && (

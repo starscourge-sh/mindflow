@@ -396,6 +396,19 @@ try {
   // To the line's end as a Mac person goes there, ⌘→ (End is not line end on a Mac: it left the caret where the click
   // put it, and " twice" landed mid-name, "Write the releas twicee notes", while the check only asked for "twice").
   await h.locator('[data-task-name] [contenteditable="true"]').first().click(); await h.keyboard.press('Meta+ArrowRight'); await h.keyboard.type(' twice'); await h.waitForTimeout(300)
+  // Its name, “Add a tag”, its description and “Subtasks” stand on one left edge, beside the list and in a wide window
+  // (22 Dec frames: the description began 4px in, a line's width in on a wide page).
+  const taskEdges = () => h.evaluate(() => {
+    const page = [...document.querySelectorAll('[data-open]')].find((one) => one.checkVisibility() && one.querySelector('[data-task-name]'))
+    const words = (el) => { if (!el) return null; const range = document.createRange(); range.selectNodeContents(el); const box = [...range.getClientRects()].find((one) => one.width > 0); return Math.round((box ?? el.getBoundingClientRect()).left) }
+    const inside = (el) => el && Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft))
+    return { name: words(page?.querySelector('[data-task-name] [contenteditable] p')), tag: inside(page?.querySelector('[data-task-tags] [data-tag-add]')) ?? null, description: inside(page?.querySelector('[data-editor-kind="description"] .tiptap')), subtasks: words([...page?.querySelectorAll('section *') ?? []].find((one) => !one.children.length && one.textContent.trim() === 'Subtasks')) }
+  })
+  const edgeSets = [await taskEdges()]
+  await s.size(1900, 900); await h.waitForTimeout(600); edgeSets.push(await taskEdges())
+  await s.size(1300, 900); await h.waitForTimeout(600)
+  check('an open task’s name, “Add a tag”, description and “Subtasks” start on one left edge, beside its list and in a wide window',
+    edgeSets.every((one) => [one.name, one.description, one.subtasks].every((x) => typeof x === 'number') && Math.max(...Object.values(one).filter((x) => x !== null)) - Math.min(...Object.values(one).filter((x) => x !== null)) <= 1), JSON.stringify(edgeSets))
   const follows = (await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().textContent())?.trim()
   const typedNow = (await h.locator('[data-task-name] [contenteditable="true"]').first().textContent())?.trim()
   const savedNow = (await s.v('tasks')).find((t) => t.id === second)?.title
@@ -522,6 +535,9 @@ try {
     const part = document.querySelector('[data-close-done]')
     return { opening: document.querySelector('[data-close-day] header')?.innerText.match(/(\w+(?:-\w+)?) done/)?.[1]?.toLowerCase() ?? null, names: !!part?.innerText.includes(name), more: part?.innerText.match(/and (\d+) more/)?.[1] ?? null }
   }, daily?.title.split(/\s#/)[0])
+  // Its name says evening only in the evening: closed early, it is the day alone.
+  const named = await h.evaluate(() => ({ title: document.querySelector('[data-close-day] h2')?.textContent.trim(), hour: Number(document.querySelector('[data-close-hour]')?.textContent.slice(0, 2)) }))
+  check('Close the day calls it the evening only from five until four in the morning', / evening$/.test(named.title ?? '') === (named.hour >= 17 || named.hour < 4), JSON.stringify(named))
   await h.keyboard.press('Escape'); await h.waitForTimeout(700)
   check('a routine ticked is one more done today, and Close the day says the same number', Number(withDaily) === Number(doneOnAll) + 1 && evening.opening === spelled(Number(withDaily)).toLowerCase() && (evening.names || !!evening.more), JSON.stringify({ doneOnAll, withDaily, evening, daily: daily?.title }))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
@@ -750,6 +766,8 @@ try {
   const openAway = await openIn()
   await h.locator('[data-projects-archived]').click(); await h.waitForTimeout(700)
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click({ button: 'right' }); await h.waitForTimeout(500)
+  check('an archived project’s menu offers to bring it back, and never to take it off the sidebar it already left',
+    await h.getByRole('menuitem', { name: /^Bring back from the archive/ }).count() === 1 && await h.getByRole('menuitem', { name: /the sidebar/ }).count() === 0)
   await h.getByRole('menuitem', { name: /^Bring back from the archive/ }).first().click(); await h.waitForTimeout(900)
   const openBack = await openIn()
   check('an archived project’s open tasks leave the Calendar, Home and every reminder with it, and come back with it, those in Maybe still there',

@@ -1159,7 +1159,10 @@ try {
         const clock = () => h.locator('[data-wrap-clock]').first().getAttribute('data-wrap-clock').catch(() => null)
         await h.keyboard.press('ArrowLeft'); await wait(900)
         await h.keyboard.press('ArrowRight'); await wait(900)
-        await h.mouse.move(3, 3)
+        // The pointer rests at the foot's own edge, on nothing: in a narrow window the page fills the window's corner too,
+        // and a pointer moved onto the page holds it, as it should.
+        const foot = await h.locator('[data-wrap-foot]').boundingBox()
+        await h.mouse.move(2, foot.y + foot.height / 2)
         await h.keyboard.type('Dear'); await wait(1600)
         const typing = await clock()
         await h.keyboard.press('Tab'); await wait(300)
