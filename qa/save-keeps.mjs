@@ -289,19 +289,19 @@ try {
     await go('stats')
     await send('card', card.id)
     // “Behind the answer” is in the card's Details, beside it.
-    const details = h.locator('[data-pane-front] button[aria-label="Details"]').first()
+    const details = h.locator('[data-pane]:visible button[aria-label="Details"]').first()
     if (await details.getAttribute('aria-pressed') !== 'true') await details.click()
-    let how = await write(h.locator('[data-pane-front] textarea[placeholder^="The picture, the bigger story"]').first(), 'keeps-behind')
+    let how = await write(h.locator('[data-pane]:visible textarea[placeholder^="The picture, the bigger story"]').first(), 'keeps-behind')
     const behind = book('select context from nuggets where id = ?', card.id)[0].context
     check('“Behind the answer”, then ⌘[ with the caret in it: the words are kept', how.caret && how.left && behind === 'keeps-behind', JSON.stringify({ how, behind }))
     await go('stats')
     await send('task', step.parent)
-    how = await write(h.locator('[data-pane-front] [data-subtask-row]').filter({ has: h.locator(`[data-task-tick][aria-label=${JSON.stringify(step.title)}]`) }).locator('input[data-task-input]').first(), ' keeps-step')
+    how = await write(h.locator('[data-pane]:visible [data-subtask-row]').filter({ has: h.locator(`[data-task-tick][aria-label=${JSON.stringify(step.title)}]`) }).locator('input[data-task-input]').first(), ' keeps-step')
     const named = book('select title from tasks where id = ?', step.id)[0].title
     check('a step’s name, then ⌘[ with the caret in it: the name is kept', how.caret && how.left && named === `${step.title} keeps-step`, JSON.stringify({ how, was: step.title, named }))
     await go('stats')
     await send('capture', quote)
-    how = await write(h.locator('[data-pane-front] input[aria-label="Page or place in its source"]').first(), '49')
+    how = await write(h.locator('[data-pane]:visible input[aria-label="Page or place in its source"]').first(), '49')
     const paged = book('select fields from captures where id = ?', quote)[0].fields
     check('a quote’s page number, then ⌘[ with the caret in it: the number is kept', how.caret && how.left && JSON.parse(paged ?? '{}').location === '49', JSON.stringify({ how, paged }))
 
@@ -323,7 +323,7 @@ try {
     await h.reload(); await wait(2500)
     check('“One at a time”: the window gone straight after the last word, every word is kept', kept(read).includes('Keeps probe reading line keeps-reading'), kept(read).slice(-160))
     await go('today')
-    const row = h.locator('[data-pane-front] [data-task-row][data-id]').filter({ has: h.locator('[data-task-tick][aria-checked="false"]') }).first()
+    const row = h.locator('[data-pane]:visible [data-task-row][data-id]').filter({ has: h.locator('[data-task-tick][aria-checked="false"]') }).first()
     const ticked = await row.getAttribute('data-id')
     const before = book('select status, due_at from tasks where id = ?', ticked)[0]
     await row.locator('[data-task-tick]').first().click()
@@ -374,7 +374,7 @@ try {
   await h.keyboard.type(' marker-three', { delay: 30 })
   await wait(1100)
   check('typed once more: saved, its copy still to come', kept(long).includes('marker-three') && !copyOf(long).includes('marker-three'))
-  await h.locator('[data-pane-front] input[aria-label="Page or place in its source"]').first().click()
+  await h.locator('[data-pane]:visible input[aria-label="Page or place in its source"]').first().click()
   await h.keyboard.type('77', { delay: 25 })
   const gone = new Promise((ended) => electron.process().once('exit', ended))
   await electron.evaluate(({ app }) => setTimeout(() => app.quit(), 50))

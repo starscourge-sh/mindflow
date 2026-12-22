@@ -310,6 +310,8 @@ try {
   check('a late goal answered “Made it” on its card, the card folded at once: the goal is ended', /Made it/.test(answered) && !(await isOpen()) && over?.closedHow === 'made it', JSON.stringify({ answered, how: over?.closedHow ?? 'still open' }))
 
   // 9. The “+”: it says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
+  // The goal just ended takes its ring with it and the “+” moves up a place: pointed at once it stands still.
+  await notch.waitForFunction((sel) => !document.querySelector(sel), ringOf(late), { timeout: 8000 }); await wait(700)
   await notch.mouse.move(...await centre('plus')); await wait(500)
   const plusSays = (await read()).names
   check('the “+” says “New note”, and no other name is out', plusSays.length === 1 && plusSays[0].lines.join() === 'New note', JSON.stringify(plusSays))
@@ -319,7 +321,7 @@ try {
   check('the “+” makes a new note on the desktop', stickies().length === count + 1)
   await fresh.keyboard.type('milk'); await wait(500)
   check('that can be typed in at once', await fresh.evaluate(() => document.body.textContent?.includes('milk')))
-  const first = pressing.rings.find((one) => one.key.startsWith('goal:')).key
+  const first = (await read()).rings.find((one) => one.key.startsWith('goal:')).key
   await notch.click(`[data-notch-ring="${first}"]`); await wait(800)
   await notch.click(`[data-notch-ring="${first}"]`, { button: 'right' }); await wait(1000)
   const menu = electron.windows().find((w) => w.url().includes('view=menu'))
