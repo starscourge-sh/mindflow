@@ -105,6 +105,7 @@ import { useDeskAway } from '@/lib/desk-away'
 import { BookOpen as BookHeart, Brain, HardDrive, CircleHelp as LifeBuoy, ListTodo as ListChecks, Camera as Mountain, Brush as Palette, Quill, Sparkles, Volume2, X } from '@/components/ui/icons'
 import { APP_NAME, OLDER_CAPTURES } from '../../../../main/name'
 import { forgives } from '@/lib/slash-rank'
+import { whenTaken } from '@/lib/field-left'
 import { quoted } from '../../../../main/clip'
 
 /**
@@ -2846,6 +2847,7 @@ function YourProfile({ bio, setBio }: { bio: string; setBio: (bio: string) => vo
   const photo = useAvatar('You')
   const me = useMe()
   const [text, setText] = useState(bio)
+  const keepBio = (): void => void (text !== bio && setBio(text.trim()))
   useEffect(() => setText(bio), [bio])
   return (
     <div data-your-profile className="flex flex-col gap-3">
@@ -2868,7 +2870,7 @@ function YourProfile({ bio, setBio }: { bio: string; setBio: (bio: string) => vo
           <span data-bio-count className={`text-body tabular-nums ${text.length >= 160 ? 'text-destructive' : 'text-foreground'}`}>{text.length} of 160</span>
         </span>
         <textarea data-your-bio value={text} maxLength={160} rows={2} placeholder="A line about you, if you like: what you read, what you keep"
-          onChange={(event) => setText(event.target.value)} onBlur={() => text !== bio && setBio(text.trim())}
+          onChange={(event) => setText(event.target.value)} onBlur={keepBio} ref={whenTaken(keepBio)}
           className="block w-full resize-none rounded-md bg-accent/50 px-3 py-2 text-body outline-none [field-sizing:content] placeholder:text-muted-foreground focus:bg-accent" />
       </label>
     </div>

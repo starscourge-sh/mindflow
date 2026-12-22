@@ -534,11 +534,8 @@ export const haligtree = {
   item: (id: string) => call<KeptWhole | null>('item', id),
   saveItem: (id: string, patch: Partial<{ body: unknown; base: unknown; /** An editor's save: the words as they are kept, and the words they were made from (lib/same-words.ts). */ words: Uint8Array; wordsBase: Uint8Array; title: string; prompt: string | null; kind: string; suspended: boolean; attribution: string | null; medium: string | null; context: string | null; mode: string; why: string | null; answer: string | null }>) =>
     call('item:save', id, patch),
-  /** "Behind the answer" saved: the merged words into `context` first, and only once they are kept is the old `why` cleared, so nothing is lost. */
-  saveBehind: async (id: string, text: string | null): Promise<void> => {
-    await call('item:save', id, { context: text?.trim() || null })
-    await call('item:save', id, { why: null })
-  },
+  /** "Behind the answer" saved: the merged words into `context` and the old `why` cleared, in the one save, so a window closing between two never leaves both. */
+  saveBehind: (id: string, text: string | null) => call('item:save', id, { context: text?.trim() || null, why: null }),
   /** A note in Writing started from these gems: their words, in order. Its id (a note's, opened as `capture`). */
   article: (ids: string[]) => call<string>('article', ids),
   /** A dated thought on any item or capture; gives back its id, for `dropGloss`. */

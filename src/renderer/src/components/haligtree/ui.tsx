@@ -86,6 +86,7 @@ import { NoteQuestions, useQuestionsHere } from './note-questions'
 import '@/lib/carry-cursor'
 import { Rest } from './scenery'
 import { FLOAT_ROOM } from '@/lib/traffic-lights'
+import { whenTaken } from '@/lib/field-left'
 
 /**
  * True from a press in the words that picks some of them until the pick is let
@@ -900,6 +901,7 @@ export function PropInput({ icon: Icon, value, placeholder, onSave, suffix, type
         aria-label={ghost ? placeholder : undefined}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
         onBlur={(event) => onSave(event.target.value.trim())}
+        ref={whenTaken((typed) => onSave(typed.value.trim()))}
         className={cn('peer min-w-0 flex-1 bg-transparent text-control text-foreground tabular-nums outline-none placeholder:text-muted-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none', ghost && GHOST)}
       />
       {/* Faint and slanted with the example while the field is empty: "Estimate: 45 minutes" read as a set estimate. */}
@@ -3118,7 +3120,7 @@ export function Remembered({ field, value, onChange, placeholder, className: giv
   className?: string
   /** Off, nothing is offered from the names used before: the welcome's lesson keeps your history out of it. */
   complete?: boolean
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>): React.JSX.Element {
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & React.RefAttributes<HTMLInputElement>): React.JSX.Element {
   // The people (or works) already in the book, as the box's "- who" offers them (lib/source-rows.tsx): the one
   // suggestion list under the field while a name is typed, best first, ↑↓ to move, Tab or ↵ to take the whole
   // name; the rest of the first written in faint after what you typed, which → takes too. A name that is one you

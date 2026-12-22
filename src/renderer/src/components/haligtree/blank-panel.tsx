@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { BLANK, addsUp, answersOf, blanksIn, clozeNumbers, onlyBlank, onlyCloze } from '@/lib/blanks'
+import { whenTaken } from '@/lib/field-left'
 import { Chips } from './display'
 import { GHOST, GhostText } from './ghost'
 import { refuse, toast } from './ui'
@@ -61,13 +62,14 @@ export function BlankPanel({ id, prompt, text, body, notes, onPrompt }: { id: st
         const answer = answers?.[n]
         // What this blank did (a unit kept as the cue, an item of a list), said under it once:
         // only for blanks the card still has, so one filled back in takes its note with it.
+        const keep = (field: HTMLInputElement): void => void (field.value.trim() !== (blank.hint ?? '') && onPrompt(withHint(prompt, n, field.value)))
         const said = answer ? notes.filter((note) => note.startsWith(`${quoted(answer, 80)}`)) : []
         return (
           <div key={n} className="flex flex-col gap-1 rounded-md px-1 py-1.5">
             <label className="flex items-baseline gap-2 text-sm">
               <span className="shrink-0 font-semibold text-foreground tabular-nums">{answer ?? <GhostText>not found in the note</GhostText>}</span>
               <input data-blank-hint defaultValue={blank.hint ?? ''} placeholder="add a hint inside the blank"
-                onBlur={(event) => event.target.value.trim() !== (blank.hint ?? '') && onPrompt(withHint(prompt, n, event.target.value))}
+                onBlur={(event) => keep(event.target)} ref={whenTaken(keep)}
                 onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
                 className={`min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-0.5 text-sm text-foreground outline-none transition-colors hover:bg-foreground/[0.045] focus:bg-[var(--mf-surface)] ${GHOST}`}
                 aria-label={`Hint for blank ${n + 1}`} />

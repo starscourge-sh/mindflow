@@ -27,6 +27,7 @@ import { Tip } from './ui'
 import { useReading } from '@/lib/reads-in'
 import { PileEdges } from './deck-pile'
 import { heroAround, heroOpen } from '@/lib/hero'
+import { whenTaken } from '@/lib/field-left'
 
 type Topic = { deck: string; label: string; cards: number; held: number; due: number; fresh: number }
 export type Shelf = { name: string; cover: string | null; sample: string; pictures: number; cards: number; fresh: number; due: number; held: number; topics: Topic[] }
@@ -604,7 +605,7 @@ export function DeckSettings({ tag, name, at, study, onClose }: { tag: string; n
             {([['Front', front, setFront, 'Question'], ['Back', back, setBack, 'Answer']] as const).map(([label, value, change, hint]) => (
               <PanelRow key={hint} label={label}>
                 <input aria-label={`${hint} side`} value={value} placeholder={hint} onChange={(event) => change(event.target.value)}
-                  onBlur={saveSides} onKeyDown={(event) => event.key === 'Enter' && (event.currentTarget.blur())}
+                  onBlur={saveSides} ref={whenTaken(saveSides)} onKeyDown={(event) => event.key === 'Enter' && (event.currentTarget.blur())}
                   className={cn(PANEL_FIELD, 'bg-transparent text-foreground outline-none placeholder:text-muted-foreground hover:bg-accent/50 focus-visible:border-ring')} />
               </PanelRow>
             ))}

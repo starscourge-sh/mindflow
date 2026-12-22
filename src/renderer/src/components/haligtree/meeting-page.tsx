@@ -15,6 +15,7 @@ import { Island, POP_ISLANDS, toast } from './ui'
 import { readTake, type Take } from '@/lib/meeting-take'
 import { useEditable } from '@/lib/editable'
 import { aimNow, aimTaken } from '@/lib/meeting'
+import { whenTaken } from '@/lib/field-left'
 import { sameVoice, settledVoices, transcriptLines, voiceName, type ActionItem, type MeetingLine } from '../../../../main/meeting-doc'
 
 type Found = { dates: Said[]; actions: Said[]; questions: Said[]; names: { name: string; times: number }[] }
@@ -392,7 +393,7 @@ function FixLine({ words, onDone, onCancel }: { words: string; onDone: (words: s
   })
   useEffect(() => void (field.current?.focus(), field.current?.select()), [])
   return (
-    <textarea ref={field} data-meeting-fix defaultValue={words} rows={1} aria-label="Fix this line"
+    <textarea ref={whenTaken((el) => gone.current || onDone(el.value), field)} data-meeting-fix defaultValue={words} rows={1} aria-label="Fix this line"
       onInput={(event) => ((event.currentTarget.style.height = '0px'), (event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`))}
       onKeyDown={(event) => {
         event.stopPropagation()
@@ -418,6 +419,7 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
   const taskOf = (id: string | null) => (id ? tasks.find((one) => one?.id === id) ?? null : null)
   if (!items.length) return null
   const set = (id: string, change: Partial<ActionItem>): void => onChange(items.map((one) => (one.id === id ? { ...one, ...change } : one)))
+  const reworded = (item: ActionItem, { value }: HTMLInputElement): void => void (value.trim() && value.trim() !== item.text && set(item.id, { text: value.trim() }))
   const owner = (item: ActionItem): string => (/^(you|s\d+)$/.test(item.owner) ? nameOf(item.owner) : item.owner)
 
   const tick = async (item: ActionItem): Promise<void> => {
@@ -463,7 +465,7 @@ function ActionItems({ items, nameOf, onSeek, editable, by, noteId, onChange }: 
                 {editing === item.id ? (
                   <input autoFocus data-meeting-item-edit defaultValue={item.text} aria-label="The action's words"
                     onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Enter') (event.preventDefault(), event.currentTarget.blur()); if (event.key === 'Escape') (event.preventDefault(), (event.currentTarget.value = item.text), event.currentTarget.blur()) }}
-                    onBlur={(event) => { const text = event.currentTarget.value.trim(); setEditing(null); if (text && text !== item.text) set(item.id, { text }) }}
+                    onBlur={(event) => (setEditing(null), reworded(item, event.currentTarget))} ref={whenTaken((field) => reworded(item, field))}
                     className="w-full bg-transparent text-body outline-none" />
                 ) : (
                   <div data-meeting-item-text onDoubleClick={() => editable && setEditing(item.id)} className={cn('text-body text-pretty', editable && 'mf-ways-under group-hover:[mask-position:100%_0] group-focus-within:[mask-position:100%_0]', done && 'text-muted-foreground line-through decoration-muted-foreground/50')}>{item.text}</div>

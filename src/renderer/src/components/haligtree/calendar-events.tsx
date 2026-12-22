@@ -28,6 +28,7 @@ import { TimeField } from './time-field'
 import { RowMenu, copyLink, copyLinkItem, type RowItem } from './row-menu'
 import { Island, Kbd, PANEL_FIELD, PANEL_LABEL, PANEL_ROW, PanelRow, Prop, PropInput, Props, Tip, refuse, toast } from './ui'
 import { cn } from '@/lib/cn'
+import { whenTaken } from '@/lib/field-left'
 import { NAME_FIELD, oneLine, submitOnEnter } from './task-input'
 import { quoted } from '../../../../main/clip'
 import { IslandBox, useFold } from './islands'
@@ -665,13 +666,16 @@ function CalendarEdit({ one, onDone }: { one: { id: string; name: string; color:
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => field.current?.select(), [])
   const save = (patch: { name?: string; color?: string }): void => void events.setCalendar({ id: one.id, ...patch }).then(() => chime('tap'))
+  // Answered by a key (↵, Esc): the field going then is not a second answer.
+  const answered = useRef(false)
+  const keep = (): void => void (!answered.current && name.trim() && name !== one.name && save({ name }))
   return (
     <li data-cal-layer-edit={one.id} className="flex flex-col gap-1.5 rounded-lg border bg-background p-2">
-      <input ref={field} value={name} aria-label="The calendar's name" onChange={(event) => setName(event.target.value)}
-        onBlur={() => name.trim() && name !== one.name && save({ name })}
+      <input ref={whenTaken(keep, field)} value={name} aria-label="The calendar's name" onChange={(event) => setName(event.target.value)}
+        onBlur={keep}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') (event.preventDefault(), name.trim() && save({ name }), onDone())
-          if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), onDone())
+          if (event.key === 'Enter') (event.preventDefault(), keep(), (answered.current = true), onDone())
+          if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), (answered.current = true), onDone())
         }}
         className="h-7 rounded-md border bg-transparent px-2 text-body text-foreground outline-none focus-visible:border-foreground/25" />
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Its colour">
@@ -953,6 +957,10 @@ export function EventRows({ one, onKey }: { one: Shown; onKey: (key: string) => 
     const key = await changeOne(one, patch, said, offerOne)
     if (key && key !== one.key) onKey(key)
   }
+  const keepPlace = ({ value }: HTMLInputElement): void => {
+    const place = value.trim()
+    if (place !== (one.place ?? '')) void save({ place: place || null }, place ? `At ${place}` : 'No place now')
+  }
   const on = calendars.find((cal) => cal.id === one.calendarId)
   return (
     // Display's anatomy (display.tsx): a small heading over each group, the group's rows in an island of their own.
@@ -966,7 +974,7 @@ export function EventRows({ one, onKey }: { one: Shown; onKey: (key: string) => 
         <PanelRow label="Place">
           <input key={`place-${one.place ?? ''}`} defaultValue={one.place ?? ''} placeholder="Place" aria-label="Place"
             onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), event.currentTarget.blur())}
-            onBlur={(event) => { const place = event.target.value.trim(); if (place !== (one.place ?? '')) void save({ place: place || null }, place ? `At ${place}` : 'No place now') }}
+            onBlur={(event) => keepPlace(event.target)} ref={whenTaken(keepPlace)}
             className={`${PANEL_FIELD} bg-transparent text-control text-foreground outline-none placeholder:text-muted-foreground hover:bg-accent/50 focus-visible:border-ring`} />
         </PanelRow>
         <PanelRow label="People"><PeopleField inRow people={one.people} known={known} onSave={(people) => void save({ people }, people.length ? `With ${people.join(', ')}` : 'Nobody named now')} /></PanelRow>
@@ -1020,6 +1028,10 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
     field.value = set.name
     return save(set.patch, set.said)
   }
+  const keepTitle = (field: HTMLTextAreaElement): void => {
+    const title = field.value.replace(/\s*\n\s*/g, ' ').trim()
+    if (title && title !== one.title) void rename(title, field)
+  }
   const hhmm = (at: dayjs.Dayjs): string => at.format('HH:mm')
   const atTime = (day: dayjs.Dayjs, time: string): dayjs.Dayjs => { const [h, m] = time.split(':').map(Number); return day.startOf('day').hour(h).minute(m) }
   const color = inkOf(calendars.find((cal) => cal.id === one.calendarId)?.color)
@@ -1043,7 +1055,7 @@ export function EventDetail({ eventKey, onKey, onClose, onOpen }: { eventKey: st
         <textarea key={one.title} dir="auto" rows={1} data-event-title aria-label="The event's name" defaultValue={one.title}
           className="page-narrow mx-auto mb-1 block w-full shrink-0 resize-none overflow-hidden bg-transparent px-4 @[40rem]/page:px-12 font-heading text-title font-semibold tracking-[-0.018em] text-balance outline-none [field-sizing:content]"
           onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), event.currentTarget.blur())}
-          onBlur={(event) => { const title = event.target.value.replace(/\s*\n\s*/g, ' ').trim(); if (title && title !== one.title) void rename(title, event.target) }} />
+          onBlur={(event) => keepTitle(event.target)} ref={whenTaken(keepTitle)} />
         {/* When, on its own line and plain to read. */}
         <div data-event-when className="page-narrow mx-auto mb-3 flex w-full flex-col gap-1 px-4 @[40rem]/page:px-12 text-[0.9375rem] text-foreground">
           {one.allDay ? <p>{whenSaid(one.start, one.end, one.allDay, clock)}</p> : (
@@ -1272,12 +1284,16 @@ function CustomRepeat({ start, rule, onSave }: { start: string; rule: Repeat; on
   const at = dayjs(start)
   const every = rule.every ?? 1
   const set = (patch: Partial<Repeat>): void => onSave({ ...rule, ...patch })
+  const keepEvery = ({ value }: HTMLInputElement): void => {
+    const n = Math.max(1, Math.min(99, Math.round(Number(value) || 1)))
+    if (n !== every) set({ every: n })
+  }
   return (
     <div data-repeat-custom className="flex flex-col gap-2 px-2 py-2 text-control text-foreground">
       <div className="flex flex-wrap items-center gap-1.5">
         <span>Every</span>
         <input type="number" min={1} max={99} defaultValue={every} key={every} aria-label="Every how many" data-repeat-every
-          onBlur={(event) => { const n = Math.max(1, Math.min(99, Math.round(Number(event.target.value) || 1))); if (n !== every) set({ every: n }) }}
+          onBlur={(event) => keepEvery(event.target)} ref={whenTaken(keepEvery)}
           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
           className="h-7 w-12 rounded-md border bg-transparent px-1.5 text-center tabular-nums outline-none focus-visible:border-foreground/25 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
         {UNITS.map(([freq, one, many]) => (
@@ -1311,6 +1327,10 @@ function CustomRepeat({ start, rule, onSave }: { start: string; rule: Repeat; on
 function RepeatEnd({ rule, onSave }: { rule: Repeat; onSave: (repeat: Repeat) => void }): React.JSX.Element {
   const end = rule.count ? 'count' : rule.until ? 'until' : 'never'
   const pill = 'h-7 rounded-full px-2.5 hover:bg-accent aria-pressed:bg-accent aria-pressed:font-medium'
+  const keepCount = ({ value }: HTMLInputElement): void => {
+    const n = Math.max(1, Math.min(999, Math.round(Number(value) || 1)))
+    if (n !== rule.count) onSave({ ...rule, count: n })
+  }
   return (
     <div data-repeat-end className="flex flex-col gap-1.5 px-2 py-2 text-control text-foreground">
       <div className="flex flex-wrap items-center gap-1">
@@ -1323,7 +1343,7 @@ function RepeatEnd({ rule, onSave }: { rule: Repeat; onSave: (repeat: Repeat) =>
       {end === 'count' && (
         <label className="flex items-center gap-1.5">
           <input type="number" min={1} max={999} key={rule.count} defaultValue={rule.count ?? 10} aria-label="How many times" data-repeat-count
-            onBlur={(event) => { const n = Math.max(1, Math.min(999, Math.round(Number(event.target.value) || 1))); if (n !== rule.count) onSave({ ...rule, count: n }) }}
+            onBlur={(event) => keepCount(event.target)} ref={whenTaken(keepCount)}
             onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
             className="h-7 w-14 rounded-md border bg-transparent px-1.5 text-center tabular-nums outline-none focus-visible:border-foreground/25 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
           times

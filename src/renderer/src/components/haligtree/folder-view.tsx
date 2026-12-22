@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { JSONContent } from '@tiptap/react'
+import type { Editor, JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { pickFiles } from '@/lib/pick-files'
@@ -26,6 +26,7 @@ import { RowMenu, openFromGrip, type RowItem } from './row-menu'
 import { cn } from '@/lib/cn'
 import { useFullMenu } from './side-menu'
 import { chime } from '@/lib/sound'
+import { showIn } from '@/lib/same-words'
 import { haligtree, unloaded, useLive, type KeptNote } from '@/lib/haligtree'
 import { folders, gatherItem, writeFrom, pathOf, passagesItem, useCaptureFolderOf, useFolders, usePassages, type Folder, type FolderItem, type FolderKind, type Side } from '@/lib/folders'
 import { FolderRows, TOP_DROP, folderDrop, newFolderHere, pageOf } from './side-folder-section'
@@ -415,22 +416,25 @@ function CoverPick({ folder, children, ...rest }: { folder: Folder; children: Re
   return <button type="button" {...rest} onClick={(event) => (rest.onClick?.(event), void pickCover(folder))}>{children}</button>
 }
 
+/** A folder's words as they are stored, or none. */
+const wordsIn = (front: string | null | undefined): JSONContent | null => { try { return front ? (JSON.parse(front) as JSONContent) : null } catch { return null } }
+
 /**
  * A folder's front, as the top of a Notion page: a cover picture and a few words with link cards, both optional,
  * nothing at all until asked for from the head's actions (FolderPath). The words are a page's own editor (link cards,
  * pictures, every way a page is written), kept with the folder as it is left.
  */
 function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover goes over the folder's name, its words under it (Notion's page). */ part: 'cover' | 'words'; /** Left empty: the words go away again, as they came (the user, 22 Nov: "how do I get out of this"). */ onLeave?: () => void }): React.JSX.Element {
-  const doc = useMemo(() => { try { return folder.front ? (JSON.parse(folder.front) as JSONContent) : null } catch { return null } }, [folder.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const doc = useMemo(() => wordsIn(folder.front), [folder.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useRef<JSONContent | null>(doc)
   // Read off the editor itself as it is left: a change it has not yet told (a dev build's slower editor) is kept too.
-  const editor = useRef<{ state: { doc: { toJSON: () => JSONContent } } } | null>(null)
+  const editor = useRef<Editor | null>(null)
   const save = (left = false): void => {
     // The words' own part only: the cover's part never holds them (it would put back what it read at first).
     if (part !== 'words') return
     const next = editor.current ? editor.current.state.doc.toJSON() : latest.current
     // Nothing written: no words kept, and the field goes, back to the head's "Add words".
-    const empty = !editor.current || !(editor.current as unknown as { state: { doc: { textContent: string; childCount: number; firstChild: { type: { name: string } } | null } } }).state.doc.textContent.trim()
+    const empty = !editor.current || !editor.current.state.doc.textContent.trim()
     const words = next && !empty ? JSON.stringify(next) : null
     // Only a person leaving it (Esc, a click away) closes it: an unmount's save (StrictMode's first editor in the
     // dev build) closed it the moment "Add words" opened it (the user, 22 Nov: "not doing anything").
@@ -452,6 +456,15 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
   const saveRef = useRef(save)
   saveRef.current = save
   useEffect(() => () => saveRef.current(), [])
+  // The words changed from outside their field (⌘Z after leaving it, the other window): shown. Left as they were, the
+  // page went on showing what had been undone, and wrote it back as it was left.
+  useEffect(() => {
+    const one = editor.current
+    if (!one || one.isDestroyed || one.isFocused) return
+    const now = wordsIn(folder.front)
+    showIn(one, now)
+    latest.current = now
+  }, [folder.front])
   // Where its cover shows, as "Reposition" left it: kept by the folder, as a day's banner keeps its own.
   const coverPage = `folder:${folder.id}`
   const y = useCoverY(coverPage)

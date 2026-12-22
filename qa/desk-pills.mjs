@@ -300,6 +300,14 @@ try {
   for (const [id, want] of [[due, 'Today'], [late, '3past']]) check(`a ring reads ${want}`, pressing.rings.find((one) => one.key === `goal:${id}`) ? (await notch.evaluate((sel) => { const n = document.querySelector(`${sel} [data-ring-number]`); return `${n.querySelector('[data-roll]')?.getAttribute('aria-label') ?? n.firstChild.textContent}${n.querySelector('[data-ring-unit]')?.textContent ?? ''}` }, ringOf(id))) === want : false, JSON.stringify(pressing.rings))
   check('nothing in the notch loops', await notch.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations === Infinity).length) === 0)
   check('a goal with no day has no ring', !pressing.rings.some((one) => one.key === `goal:${someday}`))
+  // Past its day, answered on its own card, and a click elsewhere at once: the card folded inside the four seconds it says
+  // “Made it.” with its Undo, and the goal was left open, to ask again (22 Dec).
+  await notch.click(ringOf(late)); await wait(800)
+  await notch.locator('[data-goal-card] button', { hasText: /^Made it$/ }).click(); await wait(300)
+  const answered = await notch.evaluate(() => document.querySelector('[data-beacon-said]')?.innerText ?? '')
+  await electron.evaluate(({ BrowserWindow }, id) => void BrowserWindow.fromId(id).emit('blur'), at.id); await wait(1200)
+  const over = (await v('items', 'goal')).find((one) => one.id === late)
+  check('a late goal answered “Made it” on its card, the card folded at once: the goal is ended', /Made it/.test(answered) && !(await isOpen()) && over?.closedHow === 'made it', JSON.stringify({ answered, how: over?.closedHow ?? 'still open' }))
 
   // 9. The “+”: it says “New note”; pressed, a note out on the desktop to type in. Folded with a goal open, both fold at once.
   await notch.mouse.move(...await centre('plus')); await wait(500)

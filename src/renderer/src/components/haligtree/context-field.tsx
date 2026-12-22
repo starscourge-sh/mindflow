@@ -4,6 +4,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { haligtree } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { pictureIn, picturesIn, withPictures, wordsOf } from '@/lib/answer-picture'
+import { whenTaken } from '@/lib/field-left'
 import { refuse, toast } from './ui'
 
 /**
@@ -49,6 +50,7 @@ export function ContextField({ id, value, className }: { id: string; value: stri
         value={words}
         onChange={(event) => setWords(event.target.value)}
         onBlur={() => save(words, pictures)}
+        ref={whenTaken(() => save(words, pictures))}
         onPaste={(event) => take(event.clipboardData, event)}
         onDrop={(event) => take(event.dataTransfer, event)}
         rows={2}

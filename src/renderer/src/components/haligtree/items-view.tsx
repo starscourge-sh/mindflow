@@ -101,6 +101,7 @@ import { queueMenu } from '@/lib/reading-queue'
 import { Apart } from '@/lib/apart'
 import { loud } from '@/lib/loud'
 import { cardItem } from '@/lib/share-card'
+import { whenTaken } from '@/lib/field-left'
 import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, Gem, History, Pencil, Bookmark as Pin, Quote, Repeat as RefreshCw, TriangleAlert, X } from '@/components/ui/icons'
 
 
@@ -1414,6 +1415,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             onBlur={savePrompt}
+            ref={whenTaken(savePrompt)}
             readOnly={locked}
             onKeyDown={locked ? lockedKeys : undefined}
             onPaste={locked ? (event) => (event.preventDefault(), refused()) : undefined}
@@ -1499,6 +1501,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
               onChange={setSource}
               readOnly={locked}
               onKeyDown={locked ? lockedKeys : leaveOnKeys(() => setSource(item.attribution ?? ''))}
+              ref={whenTaken(() => source.trim() && source.trim() !== item.attribution && void haligtree.saveItem(item.id, { attribution: source.trim() }))}
               onBlur={() => {
                 setEditingWho(false)
                 if (escaped.current) return void (escaped.current = false)
@@ -1518,6 +1521,7 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
               onChange={setWhere}
               readOnly={locked}
               onKeyDown={locked ? lockedKeys : leaveOnKeys(() => setWhere(item.medium ?? ''))}
+              ref={whenTaken(() => where.trim() && where.trim() !== item.medium && void haligtree.saveItem(item.id, { medium: where.trim() }))}
               onBlur={() => { setEditingWhere(false); if (escaped.current) return void (escaped.current = false); const next = where.trim() || null; if (next !== (item.medium ?? null)) void haligtree.saveItem(item.id, { medium: next }).then(() => chime('noted')) }} />
           </SourceRow>
         </Island>

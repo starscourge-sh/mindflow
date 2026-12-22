@@ -27,6 +27,7 @@ import { cn } from '@/lib/cn'
 import { hoverNote } from './note-preview'
 import { FLOAT } from '@/lib/float'
 import { glideWay } from '@/lib/motion'
+import { whenTaken } from '@/lib/field-left'
 import { useSuperTags } from './note-extras'
 import { useNoteLocked } from './page-looks'
 import { chipLook, tagTint } from './tag-icon'
@@ -798,9 +799,12 @@ function NewProp({ className, size, names, waiting, onField, onName, onCancel }:
   const fields = waiting.filter((one) => one.label.toLowerCase().includes(typed))
   const offered = names.filter((one) => one.name.toLowerCase().includes(typed)).sort((a, b) => starts(a) - starts(b)).slice(0, 8)
   const Icon = ICONS[(names.find((one) => one.name.toLowerCase() === typed)?.type ?? 'text') as Prop['type']] ?? Text
-  const pick = (one: string): void => (one.trim() ? onName(one.trim()) : onCancel())
+  // Answered by a key or a press, the row goes with the caret in it: that is not a second answer.
+  const answered = useRef(false)
+  const once = (run: () => void): void => void (answered.current || ((answered.current = true), run()))
+  const pick = (one: string): void => once(() => (one.trim() ? onName(one.trim()) : onCancel()))
   // The arrows run down the kind's fields, then the names in use.
-  const choose = (index: number): void => (index < fields.length ? onField(fields[index].key) : pick(offered[index - fields.length]?.name ?? name))
+  const choose = (index: number): void => (index < fields.length ? once(() => onField(fields[index].key)) : pick(offered[index - fields.length]?.name ?? name))
   const count = fields.length + offered.length
   const list = useRef<HTMLDivElement>(null)
   const room = useListRoom(list, count)
@@ -809,8 +813,8 @@ function NewProp({ className, size, names, waiting, onField, onName, onCancel }:
       <span className={`relative flex ${size.h} min-w-0 items-center gap-2 ${size.pad} text-muted-foreground`}>
         <Icon className={`${size.icon} shrink-0`} />
         <input autoFocus value={name} placeholder="Name" aria-label="Property name" role="combobox" aria-expanded={count > 0}
-          onChange={(event) => (setName(event.target.value.replace(/:/g, '')), setAt(-1))}
-          onBlur={() => pick(name)}
+          onChange={(event) => ((answered.current = false), setName(event.target.value.replace(/:/g, '')), setAt(-1))}
+          onBlur={() => pick(name)} ref={whenTaken(() => name.trim() && pick(name))}
           onKeyDown={(event) => {
             // The page's own keys never hear it.
             event.stopPropagation()
@@ -823,7 +827,7 @@ function NewProp({ className, size, names, waiting, onField, onName, onCancel }:
               else pick(name)
             } else if (event.key === 'Escape') {
               event.preventDefault()
-              onCancel()
+              once(onCancel)
             }
           }}
           className="h-7 min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground" />
@@ -876,6 +880,7 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
   onSuper: (tag: string) => void
 }): React.JSX.Element {
   const [name, setName] = useState(prop.label)
+  const keepName = (): void => void (name.trim() && name.trim() !== prop.key && onRename(name.trim()))
   const text = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
   const commit = (): void => {
     const raw = text.current?.value ?? ''
@@ -920,7 +925,7 @@ function PropEditor({ prop, tags, onSave, onRename, onType, onSuper }: {
       <Island compact title={prop.tag ? <>{prop.label} <span className="font-normal text-(--mf-muted-strong)">from #{prop.tag}</span></> : 'Property'}>
         {!prop.tag && (
           <PanelRow label="Name">
-            <input value={name} onChange={(event) => setName(event.target.value.replace(/:/g, ''))} aria-label="Name" onBlur={() => name.trim() && name.trim() !== prop.key && onRename(name.trim())}
+            <input value={name} onChange={(event) => setName(event.target.value.replace(/:/g, ''))} aria-label="Name" onBlur={keepName} ref={whenTaken(keepName)}
               onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), (event.target as HTMLInputElement).blur())}
               className={field} />
           </PanelRow>

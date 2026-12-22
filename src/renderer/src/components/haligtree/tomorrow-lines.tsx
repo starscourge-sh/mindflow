@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { eveningAt } from '@/lib/sun'
 import { chime } from '@/lib/sound'
 import { useByKeys } from '@/lib/motion'
@@ -149,6 +149,12 @@ export function TomorrowLines({ night, alsoAbove = false, label = 'A line for to
   }
   // Words typed and not yet made a line are kept however the box goes: a page left, a sheet closed.
   useEffect(() => () => void (kept.current.trim() && add(kept.current)), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // So is a line already there, being reworded: its new words as the box goes.
+  const reword = useRef(() => undefined as void)
+  reword.current = () => {
+    for (const { task, id } of lines) if (fields.current.get(`t:${id}`)?.focused()) rename(task, fields.current.get(`t:${id}`)!.read().text)
+  }
+  useLayoutEffect(() => () => reword.current(), [])
 
   /** Several lines pasted: a line each, one Undo for all. */
   const paste = async (text: string): Promise<void> => {

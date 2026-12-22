@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { still } from '@/lib/motion'
 import { useFocusWhenShown } from '@/lib/reads-in'
+import { whenTaken } from '@/lib/field-left'
 
 /**
  * Every word picked, the caret at the start: picked forwards, a long name in a one-line field showed its end, its start
@@ -62,7 +63,7 @@ export function NameInPlace({ initial = '', suggested, placeholder, label, onDon
   const Field = (wrap ? 'textarea' : 'input') as 'input'
   return (
     <Field
-      ref={field}
+      ref={whenTaken((el) => done(oneLine(el.value)), field)}
       {...(wrap ? { rows: 1 } : {})}
       autoFocus
       data-name-in-place

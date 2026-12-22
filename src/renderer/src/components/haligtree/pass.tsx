@@ -160,25 +160,12 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
   // note open in its own page or the other window is never written over, and what is written there shows here.
   const saver = useSameWords('captures', page && page.id === item?.id ? page.id : undefined, page?.body ?? null,
     (id, typed, wordsBase, markdown) => window.api.captures.save(id, { words: typed, wordsBase, markdown }))
-  // Saved a moment after each mark, and at once when the page turns.
-  const saving = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null)
-  const flush = async (): Promise<void> => {
-    if (!saving.current) return
-    clearTimeout(saving.current.timer)
-    const { run } = saving.current
-    saving.current = null
-    run()
-  }
-  const save = (doc: JSONContent, from: Editor): void => {
-    if (saving.current) clearTimeout(saving.current.timer)
-    const run = (): void => saver.save(doc, from)
-    saving.current = { run, timer: setTimeout(() => void ((saving.current = null), run()), 400) }
-  }
-  useEffect(() => () => void flush(), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Words still with the editor (it hands them over once the typing rests) go now: before a tag, or as the page turns.
+  const flush = (): void => void window.dispatchEvent(new Event('haligtree:flush'))
 
   const go = (to: number): void => {
     if (!items || to < 0 || to > items.length) return
-    void flush()
+    flush()
     // Moving on is what tidied means: it is findable now, nothing more.
     if (item && to > at) void (tidy ? haligtree.tidied(item.id) : !became[item.id] && haligtree.passSeen(item.id))
     chime(to === items.length ? (tidy ? 'tidied' : 'sifted') : tidy && to > at ? 'tidy' : 'page')
@@ -190,7 +177,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
   const tag = async (id: string, name: string, on: boolean, quiet = false): Promise<void> => {
     // A locked note says so and keeps its tags.
     if (await refuseIfLocked('captures', id)) return
-    await flush()
+    flush()
     // The words and tags as they were, so a tag taken off goes back where it was
     // written (mid-sentence, a later line), not onto the end of the first line.
     const was = on ? undefined : await window.api.captures.get(id)
@@ -484,7 +471,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                     defaultContent={page.body ?? ''}
                     onReady={(one) => (saver.ready(one), void (editor.current = one))} onGone={(gone) => void (editor.current === gone && (editor.current = null))}
                     // Only once you have marked it: the editor tidying its own copy of old words is not an edit.
-                    onChange={(doc, one) => tidy && touched.current && save(doc, one)}
+                    onChange={(doc, one) => tidy && touched.current && saver.save(doc, one)}
                     kind="box"
                     toolbar={false}
                     slash={false}

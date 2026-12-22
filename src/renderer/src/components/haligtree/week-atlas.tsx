@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 
 import { haligtree } from '@/lib/haligtree'
 import { host } from '@/lib/host'
 import { pickFiles } from '@/lib/pick-files'
 import { chime } from '@/lib/sound'
+import { whenTaken } from '@/lib/field-left'
 import { refuse, toast } from './ui'
 import './week-atlas.css'
 
@@ -18,21 +18,6 @@ import './week-atlas.css'
 type Day = { name?: string; picture?: string; words?: string }
 export type Atlas = { subject?: string; mono?: boolean; days: Day[] }
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
-
-/**
- * Keeps a field's words when it is taken away with the caret still in it (Back with ⌘[, a key that changes the page): it
- * gets no blur then, so its words are read off the element itself as it goes, as PlainField keeps its own (presets.tsx).
- */
-function useKeptOnRemoval<T extends HTMLInputElement | HTMLTextAreaElement>(keep: (text: string) => void): React.RefObject<T | null> {
-  const field = useRef<T | null>(null)
-  const kept = useRef(keep)
-  kept.current = keep
-  useEffect(() => {
-    const element = field.current
-    return () => void (element && kept.current(element.value))
-  }, [])
-  return field
-}
 
 /** The week's board as its page keeps it (the `atlas` field), or null when it was never started. */
 export const readAtlas = (raw: string | undefined): Atlas | null => {
@@ -62,7 +47,7 @@ export function WeekAtlas({ monday, atlas, save }: { monday: string; atlas: Atla
   }
 
   const keepSubject = (text: string): void => void (text.trim() !== (atlas.subject ?? '') && save({ ...atlas, subject: text.trim() || undefined }))
-  const subject = useKeptOnRemoval<HTMLInputElement>(keepSubject)
+  const subject = whenTaken<HTMLInputElement>((field) => keepSubject(field.value))
   const first = new Date(`${monday}T12:00`)
   return (
     <section data-week-atlas data-mono={atlas.mono ? '' : undefined} aria-label="The week's subject" className="list-out mt-8">
@@ -92,8 +77,8 @@ function AtlasDay({ number, weekday, day, onChange }: { number: number; weekday:
   }
   const keepName = (text: string): void => void (text.trim() !== (day.name ?? '') && onChange({ name: text.trim() || undefined }))
   const keepWords = (text: string): void => void (text !== (day.words ?? '') && onChange({ words: text || undefined }))
-  const name = useKeptOnRemoval<HTMLInputElement>(keepName)
-  const words = useKeptOnRemoval<HTMLTextAreaElement>(keepWords)
+  const name = whenTaken<HTMLInputElement>((field) => keepName(field.value))
+  const words = whenTaken<HTMLTextAreaElement>((field) => keepWords(field.value))
   return (
     <div data-atlas-day onDragOver={(event) => event.preventDefault()} onDrop={(event) => (event.preventDefault(), void take(event.dataTransfer.files[0]))}>
       <span data-atlas-date><b>{number}</b> {weekday}</span>

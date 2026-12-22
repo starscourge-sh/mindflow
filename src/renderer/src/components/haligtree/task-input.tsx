@@ -363,9 +363,14 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   }
   const field: React.InputHTMLAttributes<HTMLInputElement> & React.RefAttributes<HTMLInputElement> & { 'data-task-input': string } = {
     ref: (node) => {
-      own.current = node
-      if (typeof inputRef === 'function') inputRef(node)
-      else if (inputRef) (inputRef as React.RefObject<HTMLInputElement | null>).current = node
+      const give = (to: HTMLInputElement | null): void | (() => void) => {
+        own.current = to
+        if (typeof inputRef === 'function') return inputRef(to)
+        if (inputRef) inputRef.current = to
+      }
+      // A ref that tidies up after itself (lib/field-left.ts `whenTaken`) is told as the field goes, as React would.
+      const gone = give(node)
+      return () => (gone ? (gone(), void (own.current = null)) : void give(null))
     },
     ...attrs,
     'data-task-input': '',

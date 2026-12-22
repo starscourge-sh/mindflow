@@ -11,6 +11,7 @@ import { wornStyle } from '@/lib/theme'
 import { useStickyDo } from '@/lib/sticky-do'
 import { rowOnly, useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
 import { useMilestones, type Milestone } from '@/lib/milestones'
+import { soon } from '@/lib/soon'
 import { Journey, NeedBody, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
 import { dayKey, num } from '../../../../main/dates'
 import { YEAR, daysBetween, daysLeft, farOff, leftSaid, percent, wayThrough } from '../../../../main/goal-days'
@@ -133,11 +134,14 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
   })
   // Past its day, the answer is given here: said back for a moment, with a way back, then the goal is settled.
   const [said, setSaid] = useState<'made it' | 'missed' | 'let go' | null>(null)
+  const undone = useRef(false)
   useEffect(() => {
     if (!said) return
-    // Settled, and still one Undo away: the toast opens it again, back on screen.
-    const settled = setTimeout(() => sayNow(haligtree.closeGoal(id, said), said === 'made it' ? 'Made it: kept under “Ended” in Goals' : said === 'missed' ? 'Missed: kept under “Ended” in Goals' : 'Gave it up: kept under “Ended” in Goals', () => void haligtree.reopenGoal(id)), 2600)
-    return () => clearTimeout(settled)
+    undone.current = false
+    // Settled, and still one Undo away: the toast opens it again, back on screen. The card gone sooner (a click anywhere
+    // else folds it), it is settled then: only its own “Undo” calls it off.
+    const settling = soon(() => sayNow(haligtree.closeGoal(id, said), said === 'made it' ? 'Made it: kept under “Ended” in Goals' : said === 'missed' ? 'Missed: kept under “Ended” in Goals' : 'Gave it up: kept under “Ended” in Goals', () => void haligtree.reopenGoal(id)), 2600)
+    return () => (undone.current ? settling.off() : settling.now())
   }, [said, id])
   if (!goal?.goalAt) return null
   const from = goal.goalFrom ?? dayKey(goal.createdAt)
@@ -153,7 +157,7 @@ export function GoalCard({ id, today, preview }: { id: string; today: string; /*
           <p className="font-heading text-2xl font-bold tracking-tight">{said === 'made it' ? 'Made it.' : said === 'missed' ? 'Missed.' : 'Gave it up.'}</p>
           <span className="flex items-center gap-2 text-control text-muted-foreground">
             {said === 'made it' ? 'Well done.' : 'Kept under “Ended”.'}
-            <button type="button" style={STILL} onClick={() => (chime('undo'), setSaid(null))} className="cursor-pointer rounded-full px-2 py-0.5 font-semibold text-foreground hover:bg-accent">Undo</button>
+            <button type="button" style={STILL} onClick={() => (chime('undo'), (undone.current = true), setSaid(null))} className="cursor-pointer rounded-sm px-2 py-0.5 font-semibold text-foreground hover:bg-accent">Undo</button>
           </span>
         </div>
       ) : (

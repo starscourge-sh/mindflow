@@ -55,6 +55,7 @@ import { occlusionOf, type Occlusion } from '../../../../main/occlusion'
 import { Orb } from './orb'
 import { VERDICT_SAID, cutWords, hint as askHint, hintedTimes, meaningGrade, useMeaning, useStudyAi, wordsOf } from '@/lib/study-ai'
 import { useHas } from '@/lib/needs'
+import { whenTaken } from '@/lib/field-left'
 
 /**
  * A way somewhere inside a line of words, its key beside it, as Files' "In" links are drawn: the words underlined
@@ -718,6 +719,44 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
       </Page>
     )
 
+  /** The question reworded in place: kept as its field is left. */
+  const keepQuestion = (field: HTMLElement): void => {
+    const prompt = field.textContent?.trim()
+    const dropped = dropEdit.current
+    dropEdit.current = false
+    // Drawn afresh, so what you typed never sits under React's own text.
+    setEditing(false)
+    setRewrites((n) => n + 1)
+    if (dropped || !prompt || prompt === card.prompt) return
+    // Anki's blanks typed with two or more numbers: a card for each, this one keeping c1.
+    if (clozeNumbers(prompt).length > 1) {
+      const was = card.prompt
+      void cardPerNumber(card.id, prompt, textOf(card.body), card.body).then((split) => {
+        if (!split) return
+        card.prompt = split.prompt
+        setRewrites((n) => n + 1)
+        sayNow(haligtree.saveItem(card.id, { prompt: split.prompt }), `${clozeNumbers(prompt).length} cards, one for each number`, () => {
+          for (const one of split.made) void haligtree.unlift('card', one)
+          card.prompt = was
+          setRewrites((n) => n + 1)
+          void haligtree.saveItem(card.id, { prompt: was })
+        })
+      })
+      return
+    }
+    // The card in the queue too, so an Again brings back the new words.
+    const before = card.prompt
+    card.prompt = prompt
+    void haligtree.saveItem(card.id, { prompt }).then(() => (chime('noted'), quietly(() => {
+      card.prompt = before
+      setRewrites((n) => n + 1)
+      void haligtree.saveItem(card.id, { prompt: before })
+    })))
+  }
+  const holdQuestion = (field: HTMLHeadingElement | null): (() => void) => {
+    const [letGo, taken] = [holdHeading(field), whenTaken(keepQuestion)(field)]
+    return () => (letGo(), taken?.())
+  }
   return (
     <LiveHeld.Provider value={held}>
     <Page title="Review" lead={lead} actions={actions}>
@@ -811,7 +850,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
               {sides && <p data-side-front className="mb-1 text-sm text-muted-foreground">{sides[0]}</p>}
               <h2
                 key={`${card.id}-${rewrites}`}
-                ref={holdHeading}
+                ref={holdQuestion}
                 contentEditable
                 suppressContentEditableWarning
                 // One line: Enter keeps it rather than starting a second. Esc leaves it as it was, as Esc does in
@@ -828,39 +867,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
                   event.currentTarget.blur()
                 }}
                 onFocus={() => setEditing(true)}
-                onBlur={(event) => {
-                  const prompt = event.currentTarget.textContent?.trim()
-                  const dropped = dropEdit.current
-                  dropEdit.current = false
-                  // Drawn afresh, so what you typed never sits under React's own text.
-                  setEditing(false)
-                  setRewrites((n) => n + 1)
-                  if (dropped || !prompt || prompt === card.prompt) return
-                  // Anki's blanks typed with two or more numbers: a card for each, this one keeping c1.
-                  if (clozeNumbers(prompt).length > 1) {
-                    const was = card.prompt
-                    void cardPerNumber(card.id, prompt, textOf(card.body), card.body).then((split) => {
-                      if (!split) return
-                      card.prompt = split.prompt
-                      setRewrites((n) => n + 1)
-                      sayNow(haligtree.saveItem(card.id, { prompt: split.prompt }), `${clozeNumbers(prompt).length} cards, one for each number`, () => {
-                        for (const one of split.made) void haligtree.unlift('card', one)
-                        card.prompt = was
-                        setRewrites((n) => n + 1)
-                        void haligtree.saveItem(card.id, { prompt: was })
-                      })
-                    })
-                    return
-                  }
-                  // The card in the queue too, so an Again brings back the new words.
-                  const before = card.prompt
-                  card.prompt = prompt
-                  void haligtree.saveItem(card.id, { prompt }).then(() => (chime('noted'), quietly(() => {
-                    card.prompt = before
-                    setRewrites((n) => n + 1)
-                    void haligtree.saveItem(card.id, { prompt: before })
-                  })))
-                }}
+                onBlur={(event) => keepQuestion(event.currentTarget)}
                 className={`rounded-md font-heading ${compact ? 'text-xl' : 'text-title'} font-semibold tracking-[-0.018em] text-balance outline-none`}
               >
                 {editing ? card.prompt : <WithPictures text={asked} />}

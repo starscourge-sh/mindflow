@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { TIME_GRID, clock } from '@/lib/clock'
@@ -14,6 +14,7 @@ import { ShowMore, useShowMore } from './show-more'
 import { PICTURE_END } from '../../../../main/media-words'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { sessionMs, sessionTo, spanWords, spentWords } from '@/lib/session-words'
+import { whenTaken } from '@/lib/field-left'
 
 /**
  * A session's log as a timeline: what you noted, the context you gave it and
@@ -87,16 +88,20 @@ export function SessionTimeline({ entries: every, className }: { entries: LogEnt
 /** A bare session's name, typed in its line: Enter keeps it, Escape leaves it as it was. */
 function BareName({ session, onDone }: { session: DaySession; onDone: () => void }): React.JSX.Element {
   const [name, setName] = useState(session.title === 'Focus' ? '' : session.title)
+  // Answered by a key (↵, Esc): the field going then is not a second answer.
+  const gone = useRef(false)
   const keep = (): void => {
+    if (gone.current) return
+    gone.current = true
     onDone()
     if (name.trim() === (session.title === 'Focus' ? '' : session.title)) return
     void haligtree.nameSession(session.id, name).then((ok) => chime(ok ? 'noted' : 'nope'))
   }
   return (
-    <input autoFocus data-day-session-name aria-label="Name this session" placeholder="Name this session" value={name} onChange={(event) => setName(event.target.value)} onBlur={keep}
+    <input autoFocus data-day-session-name aria-label="Name this session" placeholder="Name this session" value={name} onChange={(event) => setName(event.target.value)} onBlur={keep} ref={whenTaken(keep)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) (event.preventDefault(), keep())
-        if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), chime('fold'), onDone())
+        if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), (gone.current = true), chime('fold'), onDone())
       }}
       className="h-7 w-full rounded-md border bg-background px-2 text-sm font-medium text-foreground outline-none focus:border-foreground/25" />
   )

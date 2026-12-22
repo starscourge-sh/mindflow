@@ -50,6 +50,7 @@ import { binSource, copySourceLink } from './source-lines'
 import type { Character, SourceCard, SourceFacts, SourcePage } from '@/lib/sources'
 import { notes, type NoteTable } from '@/lib/notes'
 import { bookOf, pdfIn } from '@/lib/pdf-in'
+import { whenTaken } from '@/lib/field-left'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { useReading as useShelf, openBook, type Shelved } from './reading/use-reading'
 import { KeptFrom, wroteIt } from './reading/author-view'
@@ -258,7 +259,7 @@ function PageNumber({ table, id, fields, inline = false, from }: { table: NoteTa
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), event.currentTarget.value = page, event.currentTarget.blur())
-        }} onBlur={(event) => save(event.target.value)}
+        }} onBlur={(event) => save(event.target.value)} ref={whenTaken((typed) => save(typed.value))}
         className={cn('min-w-[2ch] cursor-text rounded-md bg-transparent px-1 py-0.5 tabular-nums outline-none [field-sizing:content] placeholder:text-muted-foreground hover:bg-accent focus:bg-accent', inline ? 'text-control text-(--mf-muted-strong) placeholder:text-muted-foreground' : 'text-body text-foreground')} />
     </p>
   )
@@ -316,6 +317,11 @@ async function renameSource(field: SourceField, from: string, to: string): Promi
 function SourceName({ field, name }: { field: SourceField; name: string }): React.JSX.Element {
   const box = useRef<HTMLHeadingElement>(null)
   const putBack = useRef(false)
+  const keep = (el: HTMLElement): void => {
+    const typed = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+    if (putBack.current || !typed) return void (putBack.current = false, el.textContent = name)
+    if (typed !== name) void renameSource(field, name, typed).then((done) => done || (el.textContent = name))
+  }
   useEffect(() => {
     const onAsk = (event: Event): void => {
       const asked = (event as CustomEvent<string>).detail
@@ -331,17 +337,12 @@ function SourceName({ field, name }: { field: SourceField; name: string }): Reac
     return () => window.removeEventListener('haligtree:rename-source', onAsk)
   }, [field, name])
   return (
-    <h2 data-source-name key={name} ref={box} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} aria-label={field === 'attribution' ? 'Their name' : 'Its name'}
+    <h2 data-source-name key={name} ref={whenTaken(keep, box)} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} aria-label={field === 'attribution' ? 'Their name' : 'Its name'}
       onKeyDown={(event) => {
         if (event.key === 'Enter') (event.preventDefault(), event.currentTarget.blur())
         if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), putBack.current = true, event.currentTarget.blur())
       }}
-      onBlur={(event) => {
-        const el = event.currentTarget
-        const typed = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
-        if (putBack.current || !typed) return void (putBack.current = false, el.textContent = name)
-        if (typed !== name) void renameSource(field, name, typed).then((done) => done || (el.textContent = name))
-      }}
+      onBlur={(event) => keep(event.currentTarget)}
       // Whole, on as many lines as it takes, as a note's title is: cut at one line, "Lives of the Painters, Life of …" hid the
       // name of whose life it is.
       className="-mx-1 w-fit max-w-full rounded-md px-1 text-title font-semibold text-balance outline-none [overflow-wrap:anywhere] hover:bg-accent focus:bg-accent">{name}</h2>
@@ -350,6 +351,7 @@ function SourceName({ field, name }: { field: SourceField; name: string }): Reac
 
 /** A word in the line under a person's name, typed into where it is shown; sized to what it holds. */
 function Fact({ value, placeholder, label, onSave }: { value: string; placeholder: string; label: string; onSave: (value: string) => void }): React.JSX.Element {
+  const keep = (field: HTMLInputElement): void => void (field.value.trim() !== value && onSave(field.value.trim()))
   return (
     <input data-fact={label} aria-label={label} defaultValue={value} key={value} placeholder={placeholder} maxLength={80}
       onKeyDown={(event) => {
@@ -357,7 +359,7 @@ function Fact({ value, placeholder, label, onSave }: { value: string; placeholde
         // Esc puts back what was there, as the page number does.
         if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), event.currentTarget.value = value, event.currentTarget.blur())
       }}
-      onBlur={(event) => event.target.value.trim() !== value && onSave(event.target.value.trim())}
+      onBlur={(event) => keep(event.target)} ref={whenTaken(keep)}
       className={`min-w-[2ch] rounded-md bg-transparent px-1 py-0.5 text-body text-foreground outline-none [field-sizing:content] hover:bg-accent focus:bg-accent ${GHOST}`} />
   )
 }

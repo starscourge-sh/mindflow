@@ -423,15 +423,9 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   useEffect(() => (setWriting(!!sorting), setOpenAt(null)), [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** Where the caret goes in on unlocking: the spot last clicked, or the end. */
   const [openAt, setOpenAt] = useState<number | null>(null)
-  // The save waiting to happen, kept with the note it belongs to, and made at
-  // once when the page turns rather than dropped by the next page's typing.
-  const saving = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null)
-  const flush = (): void => {
-    if (!saving.current) return
-    clearTimeout(saving.current.timer)
-    saving.current.run()
-    saving.current = null
-  }
+  // Words still with the editor (it hands them over once the typing rests) go now: before a tag is put on, the page
+  // turns or this closes. A second wait of its own on top of the editor's lost the last words to a window closing.
+  const flush = (): void => void window.dispatchEvent(new Event('haligtree:flush'))
   // Saved as every editor of writing is (lib/same-words.ts): each save says the words it was made from, so the same
   // note open in its own page or the other window is never written over, and what is written there shows here. A
   // capture's Markdown copy goes with its words, as from its own page. Which table a note is in is kept by its id, for
@@ -446,19 +440,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       if (found) setPage((was) => (was?.id === id ? { ...was, body: found.body as JSONContent } : was))
       setAgain((n) => n + 1)
     }))
-  const save = (doc: JSONContent, editor: Editor): void => {
-    if (saving.current) clearTimeout(saving.current.timer)
-    const run = (): void => words.save(doc, editor)
-    saving.current = { run, timer: setTimeout(() => ((saving.current = null), run()), 400) }
-  }
-  useEffect(() => flush, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Asked for the words now (a note about to move to another window, two notes about to be joined): this one's save
-  // waiting its 400 ms goes now too, after the editor's own (lib/join-notes.ts).
-  useEffect(() => {
-    const now = (): void => flush()
-    window.addEventListener('haligtree:flush', now)
-    return () => window.removeEventListener('haligtree:flush', now)
-  })
 
   useEffect(() => {
     if (!item) return
@@ -850,7 +831,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
                     defaultContent={shown.body ?? ''}
                     onChange={(doc, editor) => {
                       setPage((now) => (now && now.id === item.id ? { ...now, body: doc } : now))
-                      save(doc, editor)
+                      words.save(doc, editor)
                     }}
                     slash={writing}
                     // Writing here, Vim as everywhere else (if you have it on): a quiet place to work text over. Reading, the keys are Read's.

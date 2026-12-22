@@ -111,6 +111,8 @@ import { abandonNow, sessionLines } from '@/lib/abandon'
 import { useTaskPick } from './task-pick'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
+import { whenTaken } from '@/lib/field-left'
+import { soon } from '@/lib/soon'
 import { openFits } from './fits'
 import { Bell, Timer as CalendarClock, Check, History, Timer as Hourglass, Repeat, Bookmark as Telescope, Timer, X } from '@/components/ui/icons'
 import { Sign } from '../capture-kinds/capture-kind-picker'
@@ -555,7 +557,11 @@ export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status
     // Saved once the row's leaving motion (main.css .mf-tick-leave) has played out: read back sooner, the row was cut
     // off mid-motion, still ticked, then gone (the owner, 30 Nov). With Motion off it goes at once.
     // The read may have come back before the save's answer: settled at once then.
-    setTimeout(() => void completeTask(task, true).then(() => (going.forEach((one) => saved.current.set(one.id, one.dueAt)), settle()), () => drop(...going.map((one) => one.id))), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
+    soon(() => void completeTask(task, true).then(() => (going.forEach((one) => saved.current.set(one.id, one.dueAt)), settle()), (error) => {
+      // Not saved: the line comes off again, and the app says why, as it does of anything that fails.
+      drop(...going.map((one) => one.id))
+      throw error
+    }), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
   }
   return { ticking: (id) => ids.has(id), tickOff, press: (task) => pressTask(task, tickOff) }
 }
@@ -2349,6 +2355,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // Out of writing once a press that started on a row ends, with the line as it is then.
   const stopLater = useRef<(read: { text: string; link?: AtLink }) => void>(() => undefined)
   stopLater.current = (read) => stopWriting(true, read)
+  // The page left with the line half written (⌘[, a key that goes elsewhere): kept, as a click away keeps it.
+  useLayoutEffect(() => () => void (lineRef.current && stopLater.current(lineRef.current.line.read())), [])
   /** Out of writing: words left in the line are kept first, so nothing typed is lost. */
   const stopWriting = (keep = true, read?: { text: string; link?: AtLink }): void => {
     if (!writing) return
@@ -3860,6 +3868,8 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
       .map((one) => ({ one, score: score(taskName(one.title).text) }))
       .filter((hit) => hit.score > 0).sort((a, b) => b.score - a.score).slice(0, 8).map((hit) => hit.one)
     : []
+  // Words that are none of your tasks: kept as a plain note, as before.
+  const keepWords = (): void => void (!picked.current && words !== (task.blocker ?? '') && haligtree.saveTask(task.id, { blocker: words || null, blockedBy: null }))
   const shown = listed && found.length > 0
   const selected = found.some((one) => one.id === chosen) ? chosen : found[0]?.id ?? ''
   const link = (one: Task): void => {
@@ -3898,12 +3908,8 @@ function BlockedBy({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                 // With the list up, Enter is the list's: it links the one chosen.
                 if (event.key === 'Enter' && !shown) event.currentTarget.blur()
               }}
-              onBlur={() => {
-                setListed(false)
-                if (picked.current) return
-                // Words that are none of your tasks: kept as a plain note, as before.
-                if (words !== (task.blocker ?? '')) void haligtree.saveTask(task.id, { blocker: words || null, blockedBy: null })
-              }}
+              onBlur={() => (setListed(false), keepWords())}
+              ref={whenTaken(keepWords)}
               className={cn('min-w-0 flex-1 bg-transparent text-control text-foreground outline-none placeholder:text-muted-foreground', !typed && GHOST)}
             />
           </label>
@@ -4294,7 +4300,7 @@ function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMo
             event.preventDefault()
             onMove(index + (event.key === 'ArrowUp' ? -1 : 1), true)
           }}
-          onBlur={save} />
+          onBlur={save} inputRef={whenTaken(save)} />
         {/* On its first line, whatever its height. */}
         <span className="flex h-9 shrink-0 items-center empty:hidden">{length}</span>
         </span>

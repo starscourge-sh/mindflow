@@ -602,6 +602,19 @@ try {
   // Left: the words go with the folder.
   await c.go('articles')
   check('the words are kept with the folder', await until(async () => /Chapters for the thesis/.test((await c.v('folders')).find((one) => one.id === thesis.id)?.front ?? '')))
+  // Written in again, left, and taken back with ⌘Z: the page shows the words as they were, and leaving it does not write
+  // the ones taken back in again (the second hunt, 22 Dec: it went on showing them, and saved them as it was left).
+  const frontOf = async () => (await c.v('folders')).find((one) => one.id === thesis.id)?.front ?? ''
+  await h.keyboard.press('Meta+['); await wait(900)
+  await h.locator('[data-folder-words] .ProseMirror').first().click(); await h.keyboard.press('Meta+ArrowDown')
+  await h.keyboard.type(' Taken back.')
+  await h.keyboard.press('Escape'); await h.keyboard.press('Escape')
+  const added = await until(async () => /Taken back/.test(await frontOf()))
+  await h.keyboard.press('Meta+z')
+  const undone = await until(async () => !/Taken back/.test(await frontOf()))
+  const says = await until(async () => !/Taken back/.test((await h.locator('[data-folder-words]').first().textContent()) ?? ''))
+  await c.go('articles'); await wait(600)
+  check('a folder’s words changed, then ⌘Z: the page shows them as they were, and leaving it keeps them so', added && undone && says && /Chapters for the thesis/.test(await frontOf()) && !/Taken back/.test(await frontOf()), JSON.stringify({ added, undone, says, front: (await frontOf()).slice(-160) }))
 
   // The sidebar's tree, Notion's way: pointed at, a folder's icon gives way to its fold, "…" and "+" at its right.
   await c.v('folders:file', [{ type: 'capture', id: page }], thesis.id)

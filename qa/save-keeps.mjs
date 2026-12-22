@@ -7,6 +7,8 @@
 //   #bit typed in makes the note private, once: taken off by hand, it stays off;
 //   a day's page and a week's page: the same writing open in two places (two windows, two panes), typed in here while
 //     the other writes first: both sets of words are kept, never the older over the newer (src/main/saved-words.ts);
+//   a small field written in and left without a click: a key that changes the page (⌘[), the window going, the app quit.
+//     Its words are kept, and so are the last words in “One at a time” and a task just ticked;
 //   the Markdown copy beside the backups: an ordinary note's is there with its save; a long note's follows once
 //     the note has rested, at once when the note is left, and a quit writes it too.
 //
@@ -266,6 +268,67 @@ try {
     await c.mainUp().catch(() => {})
   }
 
+  // --- a small field left without a click. React turns its events off while it changes the page, so a field taken away
+  // with the caret in it was never told it was left: words typed in “Behind the answer”, a step's name or a page number
+  // were gone after ⌘[ (the second hunt, 22 Dec). Written in as a person does, then the page changed by the key.
+  {
+    const card = book("select id, prompt from nuggets where tier = 'card' and archived_at is null and coalesce(private, 0) = 0 and coalesce(context, '') = '' and coalesce(why, '') = '' order by created_at limit 1")[0]
+    const step = book("select k.id, k.title, k.step_of as parent from tasks k join tasks p on p.id = k.step_of where k.status = 'open' and p.status = 'open' and k.title not like '%#%' order by k.created_at limit 1")[0]
+    const quote = await h.evaluate((body) => window.api.captures.create({ kind: 'quote', body, attribution: 'Keeps probe author', medium: 'Keeps probe book' }), doc('Keeps probe quoted words'))
+    const back = async () => { await h.keyboard.press('Meta+BracketLeft'); await wait(900) }
+    /** The field clicked at its end and written in. */
+    const write = async (field, words) => {
+      await field.waitFor({ timeout: 15000 })
+      await field.click()
+      await h.keyboard.press('Meta+ArrowRight')
+      await h.keyboard.type(words, { delay: 25 })
+      const caret = await field.evaluate((el) => el === document.activeElement)
+      await back()
+      return { caret, left: !(await field.isVisible().catch(() => false)) }
+    }
+    await go('stats')
+    await send('card', card.id)
+    let how = await write(h.locator('[data-pane-front] textarea[placeholder^="The picture, the bigger story"]').first(), 'keeps-behind')
+    const behind = book('select context from nuggets where id = ?', card.id)[0].context
+    check('“Behind the answer”, then ⌘[ with the caret in it: the words are kept', how.caret && how.left && behind === 'keeps-behind', JSON.stringify({ how, behind }))
+    await go('stats')
+    await send('task', step.parent)
+    how = await write(h.locator('[data-pane-front] [data-subtask-row]').filter({ has: h.locator(`[data-task-tick][aria-label=${JSON.stringify(step.title)}]`) }).locator('input[data-task-input]').first(), ' keeps-step')
+    const named = book('select title from tasks where id = ?', step.id)[0].title
+    check('a step’s name, then ⌘[ with the caret in it: the name is kept', how.caret && how.left && named === `${step.title} keeps-step`, JSON.stringify({ how, was: step.title, named }))
+    await go('stats')
+    await send('capture', quote)
+    how = await write(h.locator('[data-pane-front] input[aria-label="Page or place in its source"]').first(), '49')
+    const paged = book('select fields from captures where id = ?', quote)[0].fields
+    check('a quote’s page number, then ⌘[ with the caret in it: the number is kept', how.caret && how.left && JSON.parse(paged ?? '{}').location === '49', JSON.stringify({ how, paged }))
+
+    // The window gone within the half second a thing takes to be seen (a reload is a window going, as its page is told):
+    // the last words in “One at a time”, and a task just ticked.
+    const read = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }), doc('Keeps probe reading line'))
+    await v('queue:add', [read], true)
+    await go('queue')
+    await h.locator('[data-page="queue"] button', { hasText: 'Start reading' }).first().click()
+    await h.locator('[data-read-lock="locked"]').first().click(); await wait(600)
+    const line = await h.evaluate(() => {
+      const p = [...document.querySelectorAll('.mf-read .ProseMirror p, [role="dialog"] .ProseMirror p')].find((one) => one.textContent.includes('Keeps probe reading line'))
+      const box = p?.getBoundingClientRect()
+      return box ? { x: box.left + 60, y: box.top + 10 } : null
+    })
+    await h.mouse.click(line.x, line.y); await h.keyboard.press('Meta+ArrowRight')
+    if (await h.evaluate(() => document.querySelector('[data-vim-mode="normal"]') !== null)) await h.keyboard.press('a')
+    await h.keyboard.type(' keeps-reading')
+    await h.reload(); await wait(2500)
+    check('“One at a time”: the window gone straight after the last word, every word is kept', kept(read).includes('Keeps probe reading line keeps-reading'), kept(read).slice(-160))
+    await go('today')
+    const row = h.locator('[data-pane-front] [data-task-row][data-id]').filter({ has: h.locator('[data-task-tick][aria-checked="false"]') }).first()
+    const ticked = await row.getAttribute('data-id')
+    const before = book('select status, due_at from tasks where id = ?', ticked)[0]
+    await row.locator('[data-task-tick]').first().click()
+    await h.reload(); await wait(2500)
+    const after = book('select status, due_at from tasks where id = ?', ticked)[0]
+    check('a task ticked and the window gone while its line was leaving: it is done', after.status === 'done' || after.due_at !== before.due_at, JSON.stringify({ before, after }))
+  }
+
   // --- the Markdown copy: after a rest, and at a quit
   // Where this book's copies go, as the app says (Settings shows the same): the sandbox keeps them in its own folder, a
   // real book in backups/books/<its id> under the run's data folder.
@@ -286,7 +349,8 @@ try {
   check("an ordinary note's Markdown copy is there with its save, its properties in its frontmatter", kept(other).includes('marker-small') && copyOf(other).includes('Copy probe last line marker-small')
     && /^---\n[\s\S]*\nlocation: "p\. 7"\n[\s\S]*---\n/.test(copyOf(other)), JSON.stringify(copyOf(other).slice(0, 200)))
   // A long note (past 200,000 letters as kept): its copy is made apart from its saves.
-  const long = await h.evaluate((body) => window.api.captures.create({ kind: 'note', body }),
+  // Said by someone, in a book: its page has the number of the page it is on, the small field the quit is made from.
+  const long = await h.evaluate((body) => window.api.captures.create({ kind: 'quote', attribution: 'Keeps probe author', medium: 'Keeps probe book', body }),
     doc('Long copy probe first line', ...Array.from({ length: 2600 }, (_, n) => `Filler line ${n} of the long copy probe, with enough words on it to count as a line of a note.`)))
   console.log(`  (the long note: ${kept(long).length.toLocaleString()} letters as kept)`)
   await openAtEnd(long, 'Long copy probe first line', true)
@@ -307,11 +371,15 @@ try {
   await h.keyboard.type(' marker-three', { delay: 30 })
   await wait(1100)
   check('typed once more: saved, its copy still to come', kept(long).includes('marker-three') && !copyOf(long).includes('marker-three'))
+  await h.locator('[data-pane-front] input[aria-label="Page or place in its source"]').first().click()
+  await h.keyboard.type('77', { delay: 25 })
   const gone = new Promise((ended) => electron.process().once('exit', ended))
   await electron.evaluate(({ app }) => setTimeout(() => app.quit(), 50))
   const how = await Promise.race([gone.then(() => 'exited'), new Promise((ended) => setTimeout(() => ended('still running'), 10_000))])
   check('quit: the app ends', how === 'exited', how)
   check('quit: the Markdown copy holds the last words saved', copyOf(long).includes('marker-three'), JSON.stringify(copyOf(long).slice(0, 200)))
+  const number = book('select fields from captures where id = ?', long)[0].fields
+  check('quit with the caret in a small field: what was typed in it is kept', JSON.parse(number ?? '{}').location === '77', String(number))
   // Wherever on the line the caret was put back to as the note reopened: every word typed is there.
   check('quit: the last words are in the book, with all typed before them', ['marker-one', 'marker-two', 'marker-three'].every((one) => kept(long).includes(one)), JSON.stringify(kept(long).slice(160, 330)))
 } catch (error) {

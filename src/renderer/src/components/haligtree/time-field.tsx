@@ -3,6 +3,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
+import { whenTaken } from '@/lib/field-left'
 import { Island, POP_ISLANDS } from './ui'
 
 /** "9", "930", "9:30", "21.30", "9pm", "9:30 am" as "09:30" or "21:30"; null when it is not a time. */
@@ -62,7 +63,7 @@ export function TimeField({ value, onChange, label, className }: { value: string
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor virtualRef={field} />
         <Input
-          ref={input}
+          ref={whenTaken(() => keep(typed), input)}
           data-time-field={label}
           role="combobox"
           aria-expanded={open}

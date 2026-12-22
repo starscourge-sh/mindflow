@@ -59,6 +59,7 @@ import type { Editor } from '@tiptap/core'
 import { showTimes, timesShown } from '@/lib/transcribe'
 import { EXPORTS, exportDocument } from '@/lib/export'
 import { host } from '@/lib/host'
+import { whenTaken } from '@/lib/field-left'
 
 // --- a note's first picture, small
 
@@ -216,7 +217,7 @@ export function KindFields({ table, id, kind, onOpen }: { table: NoteTable; id: 
       <span className="flex min-w-0 flex-1 flex-col">
         {/* Once filled, the placeholder that said what it was is gone: the name stays above. */}
         {value || field.ghost ? <span className="text-meta">{field.label}</span> : null}
-        <Textarea rows={2} defaultValue={String(value ?? '')} placeholder={field.ghost ?? field.placeholder ?? field.label} aria-label={field.label} onBlur={(event) => save(field.key, event.target.value.trim())}
+        <Textarea rows={2} defaultValue={String(value ?? '')} placeholder={field.ghost ?? field.placeholder ?? field.label} aria-label={field.label} onBlur={(event) => save(field.key, event.target.value.trim())} ref={whenTaken((box) => save(field.key, box.value.trim()))}
           className={cn('min-h-0 resize-none border-0 bg-transparent p-0 text-control text-foreground shadow-none focus-visible:ring-0 dark:bg-transparent', field.ghost && GHOST)} />
       </span>
     </label>
