@@ -6,7 +6,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { chime } from '@/lib/sound'
 import { domOf } from '@/lib/editor-dom'
 import { useDetailsShown } from '@/lib/reading'
-import { folders, type FolderQuote } from '@/lib/folders'
+import { writtenFrom, type FolderQuote } from '@/lib/folders'
 import { openSource, sources, type Margin } from '@/lib/sources'
 import { saidBy } from '@/lib/welcome-box'
 import { personKey } from '../../../../main/names'
@@ -230,19 +230,20 @@ function MarginPerson({ person, onInsert }: { person: Margin['people'][number]; 
 }
 
 /**
- * A page written from a folder ("Write from this folder", main/folder-gems.ts): the folder's gems, then the words
- * highlighted in its notes, in the page's margin to quote from, dragged in or with "Insert", each signed with who
- * said it or the note it came from, as a person's words in the margin are.
+ * A page written from a folder or a question ("Write from this folder", "Write from this question", main/folder-gems.ts):
+ * the folder's gems, then the words highlighted in its notes, or the question's clues, in the page's margin to quote
+ * from, dragged in or with "Insert", each signed with who said it or the note it came from, as a person's words in the
+ * margin are.
  */
-export function FolderMargin({ id, editor, beside = false }: { id: string; editor: () => Editor | null
+export function WrittenFrom({ id, editor, beside = false }: { id: string; editor: () => Editor | null
   /** Its own column beside the page while the details are put away (a page is opened to write, its details folded);
    * with them out, it is one of their islands instead. */
   beside?: boolean }): React.JSX.Element | null {
   const details = useDetailsShown()
-  const [from, setFrom] = useState<Awaited<ReturnType<typeof folders.quotes>>>(null)
+  const [from, setFrom] = useState<Awaited<ReturnType<typeof writtenFrom>>>(null)
   useEffect(() => {
     let live = true
-    void folders.quotes(id).then((next) => live && setFrom(next))
+    void writtenFrom(id).then((next) => live && setFrom(next))
     return () => void (live = false)
   }, [id])
   // A quote dropped on the page lands where it was let go, as the people's margin takes one (above).
@@ -270,7 +271,7 @@ export function FolderMargin({ id, editor, beside = false }: { id: string; edito
     insertAt(ed, carried, ed.isFocused || $from.pos > 1 ? $from.pos : ed.state.doc.content.size)
   }
   const row = (quote: FolderQuote): React.JSX.Element => {
-    const carried: Carried = { quote: { type: quote.type, id: quote.id, kind: quote.kind, label: quote.label, medium: quote.who ? quote.medium : null }, name: quote.who || quote.medium || from.folder.name }
+    const carried: Carried = { quote: { type: quote.type, id: quote.id, kind: quote.kind, label: quote.label, medium: quote.who ? quote.medium : null }, name: quote.who || quote.medium || from.name }
     return (
       <li key={`${quote.id}:${quote.kind}`} data-folder-quote={quote.id} draggable
         onDragStart={(event) => {
@@ -290,12 +291,16 @@ export function FolderMargin({ id, editor, beside = false }: { id: string; edito
     )
   }
   const margin = (
-    <div data-folder-margin={from.folder.id}>
-      <Island compact title={`From ${from.folder.name}`}>
-        <div className="px-2 py-2">
-          {!from.gems.length && !from.highlights.length && <p className="text-control text-foreground">No gems or highlights in {from.folder.name} yet. Keep a line as a gem there, or highlight one, and it is here to quote.</p>}
-          {from.gems.length > 0 && (<><p className="pb-1 text-meta font-medium text-muted-foreground">Gems · {num(from.gems.length)}</p><ul className="space-y-1">{from.gems.map(row)}</ul></>)}
-          {from.highlights.length > 0 && (<><p className="pt-2 pb-1 text-meta font-medium text-muted-foreground">Highlights · {num(from.highlights.length)}</p><ul className="space-y-1">{from.highlights.map(row)}</ul></>)}
+    <div data-folder-margin={from.id}>
+      <Island compact title={`From ${from.name}`}>
+        <div className="space-y-2 px-2 py-2">
+          {from.sets.every((one) => !one.quotes.length) && <p className="text-control text-foreground">{from.none}</p>}
+          {from.sets.filter((one) => one.quotes.length).map((one) => (
+            <div key={one.name}>
+              <p className="pb-1 text-meta font-medium text-muted-foreground">{one.name} · {num(one.quotes.length)}</p>
+              <ul className="space-y-1">{one.quotes.map(row)}</ul>
+            </div>
+          ))}
         </div>
       </Island>
     </div>

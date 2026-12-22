@@ -20,6 +20,7 @@ import { archive, saveAttachments, stageOf, useOpenNote } from '@/lib/notes'
 import { bringBackLine } from '@/lib/archive'
 import { ISLANDS, duplicateLine, pickLines, taskLines, whereLines, type Copies, type Selecting } from '@/lib/one-or-many'
 import { makeTasks } from '@/lib/tasks'
+import { writeFromQuestion } from '@/lib/folders'
 import { openItems } from '@/lib/open-ways'
 import { queueMenu } from '@/lib/reading-queue'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -34,6 +35,7 @@ import { NoteFoot } from './note-foot'
 import { Aliases, LocalGraph, NoteHeader, WritingSpent } from './note-extras'
 import { NoteSize } from '@/components/count/note-size'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
+import { useFullMenu } from './side-menu'
 import { copyLines } from './inside-folders'
 import { moveToBookItem } from '@/lib/books'
 import { PICKED } from './row-shape'
@@ -419,7 +421,7 @@ export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, {
     one && { island: item.closedAt ? 'Where it went' : 'Deal with it', rows: questionEnds(item) },
     // Each island named for what is in it, as a capture's are (capture-list.tsx `captureMenu`; the owner, 19 Dec). Its
     // one task line keeps its whole name: a group of one joins its neighbour (lib/menu-fold.ts), where "A task" says nothing.
-    { island: ISLANDS.make, rows: taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after())) },
+    { island: ISLANDS.make, rows: [one && writeLine(item.id), ...taskLines(n, () => void makeTasks(all.map((each) => ({ id: each.id, title: each.title, private: !!each.private }))).then((made) => made && after()))] },
     { island: ISLANDS.where, rows: [
       // No folder: a question is held in Questions, its own section, never in Writing's tree (the owner, 20 Dec).
       ...(n > 1 ? whereLines(n, { archive: { on: every((each) => !!each.archivedAt), run: then(() => archive('captures', ids, !every((each) => !!each.archivedAt))) } }) : []),
@@ -445,8 +447,13 @@ export const questionRowMenu = (picked: KeptNote | KeptNote[], shown: boolean, {
   ]
 }
 
+/** A new note in Writing with its clues beside it, as a folder offers (the owner, 19 Dec: "make a note in writing against a specific clue or against all clues"). */
+const writeLine = (question: string, clue?: string): MenuItem => ({ label: clue ? 'Write from this clue' : 'Write from this question', run: () => void writeFromQuestion(question, clue) })
+
 /** What a question offers besides opening it and how it ends, for its note's dots, which group the lines by name. */
 export const questionMenu = (item: KeptNote, shown: boolean): (MenuItem | { label: string; items: MenuItem[] })[] => [
+  writeLine(item.id),
+  'separator',
   ...openItems('question', item.id, true),
   queueMenu(item.id),
   'separator',
@@ -692,7 +699,7 @@ function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onO
       <h3 className="mb-2 flex items-baseline gap-1.5 text-meta text-muted-foreground">
         <Term>Clues</Term> <Rolling text={linked.length + clues.length} className="tabular-nums" />
       </h3>
-      <LinkedClues ids={linked} onOpen={onOpen} />
+      <LinkedClues of={item.id} ids={linked} onOpen={onOpen} />
       {clues.length ? (
         <ol ref={list} className="flex flex-col">
           <AnimatePresence initial={false}>
@@ -708,6 +715,7 @@ function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onO
                 // A clue that is a whole note is that note, pictures and all: no one line of words can stand in for it.
                 !clue.doc && { label: 'Change the words…', run: () => void reword(clue.id, clue.body, 'clue') },
                 { label: 'Copy the clue', run: () => copy(clue.body) },
+                writeLine(item.id, clue.id),
                 'separator',
                 { label: 'Remove the clue', keys: '⌫', danger: true, run: () => lines.remove([clue.id]) },
                 'separator',
@@ -754,9 +762,10 @@ function Clues({ item, linked, onOpen }: { item: KeptFull; linked: string[]; onO
  * way to open it. Changed there, it reads changed here. One gone to the Bin or deleted says so, so its link is not
  * taken for a clue still kept.
  */
-function LinkedClues({ ids, onOpen }: { ids: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
+function LinkedClues({ of, ids, onOpen }: { of: string; ids: string[]; onOpen?: (type: string, id: string) => void }): React.JSX.Element | null {
   const notes = useLive(() => Promise.all(ids.map((id) => window.api.captures.get(id).catch(() => null))).then((found) => ({ of: ids.join(), found })),
     { of: '', found: [] as (Awaited<ReturnType<typeof window.api.captures.get>>)[] }, [ids.join()], ['capture'])
+  const fullMenu = useFullMenu()
   if (!ids.length) return null
   const found = notes.of === ids.join() ? notes.found : []
   return (
@@ -765,7 +774,8 @@ function LinkedClues({ ids, onOpen }: { ids: string[]; onOpen?: (type: string, i
         const note = found[at]
         const gone = notes.of === ids.join() && (!note || note.status === 'discarded')
         return (
-          <li key={id} data-clue-link={id} className="rounded-lg border border-foreground/10 px-3 py-2">
+          <RowMenu key={id} items={() => gone ? [] : [writeLine(of, id), 'separator', ...fullMenu('capture', id, () => onOpen?.('capture', id)) ?? openItems('capture', id)]}>
+          <li data-clue-link={id} className="rounded-lg border border-foreground/10 px-3 py-2">
             <button type="button" disabled={gone} onClick={() => (chime('open'), onOpen?.('capture', id))}
               className="mb-1 flex w-full min-w-0 cursor-pointer items-baseline gap-1.5 text-left text-meta text-muted-foreground hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground">
               <span className="private-text min-w-0 truncate font-medium text-foreground">{note ? shownName(note.label || 'Untitled') : gone ? 'A note no longer kept' : ' '}</span>
@@ -777,6 +787,7 @@ function LinkedClues({ ids, onOpen }: { ids: string[]; onOpen?: (type: string, i
               </div>
             )}
           </li>
+          </RowMenu>
         )
       })}
     </ol>

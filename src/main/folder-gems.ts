@@ -9,6 +9,9 @@ import { LIST } from './folders'
 import { gemPieces, ownLines, whyNot } from './gem-worth'
 import { noteTags } from './book-tags'
 import { LEARN_TAG } from './name'
+import { mentionsIn } from './links-in'
+import { plain } from './card-words'
+import { withoutTags } from './tag-words'
 
 /**
  * What a folder offers out of its own notes, as the plan's 19 Nov sections ask (plan-folders-kinds-groups.md):
@@ -18,12 +21,15 @@ import { LEARN_TAG } from './name'
  *   and what the person highlighted; said which. Each line, once kept or let go, is never offered again, and the
  *   folder's quiet line is shown once (note_groups.gems_offered). Nothing is sent off the Mac.
  * - "Write from this folder": a new page in Writing, made beside the folder (it stays a folder), whose margin holds
- *   the folder's gems and highlights to quote from (nuggets.written_from; marginalia.tsx `FolderMargin`).
+ *   the folder's gems and highlights to quote from (captures.written_from; marginalia.tsx `WrittenFrom`). "Write from
+ *   this question", and from one clue, is the same page with the question's clues, or the one, in its margin.
  */
 
 type Node = { type?: string; text?: string; marks?: { type: string }[]; attrs?: { label?: string }; content?: Node[] }
 export type GemIdea = { line: string; type: 'capture'; id: string; title: string }
 export type FolderQuote = { type: string; id: string; kind: string; label: string; medium: string | null; who: string | null }
+/** What stands beside a page written from something: its name, and its lines to quote from, in named sets. `none`: said when it holds none yet. */
+export type WrittenFrom = { id: string; name: string; sets: { name: string; quotes: FolderQuote[] }[]; none: string }
 
 const now = (): string => new Date().toISOString()
 
@@ -184,9 +190,56 @@ export function registerFolderGems(): void {
     changed()
     return id
   })
-  // A page's margin from its folder: the folder's gems (its notes marked to remember, and the passages kept from its
-  // notes), then the words highlighted in its notes, each with its note.
-  handle('folders:quotes', (page: string) => {
+  // "Write from this question", or from one of its clues: a new page in Writing named after the question, made from it
+  // (`origins`: each shows the other under Family), its margin holding its clues, or the one. Kept as "question" or
+  // "question/clue".
+  handle('questions:write-from', (question: string, clue?: string) => {
+    const asked = questionOf(question)
+    if (!asked || (clue && !cluesOf(asked, clue).length)) return null
+    const { id } = keptNote({ title: `On “${cut(asked.name, 120)}”`, body: '', writtenFrom: clue ? `${question}/${clue}` : question, origins: clue && db.prepare('select 1 from captures where id = ?').get(clue) ? [question, clue] : [question] })
+    changed()
+    return id
+  })
+  type Asked = { id: string; name: string; body: string | null; named: number }
+  const questionOf = (id: string): Asked | undefined => {
+    const row = db.prepare("select id, label(title, body, named) as name, body, named from captures where id = ? and kind = 'question' and status != 'discarded'").get(id) as Asked | undefined
+    return row && { ...row, name: withoutTags(row.name).replace(/\s+/g, ' ').trim() || 'Untitled' }
+  }
+  /** A question's clues as lines to quote: the notes its words link to, each in its own words, and any clue kept before its clues were its words. `only`: the one. */
+  const cluesOf = (question: Asked, only?: string): FolderQuote[] => {
+    const links = [...new Set([...mentionsIn(question.body).keys()].map((link) => link.split(':').at(-1)!))].filter((id) => !only || id === only)
+    const read = db.prepare("select id, kind, label(title, body, named) as label, body, named, medium, attribution as who from captures where id = ? and status != 'discarded'")
+    const notes = links.flatMap((id) => {
+      const note = read.get(id) as (Omit<FolderQuote, 'type'> & { body: string | null; named: number }) | undefined
+      if (!note) return []
+      const { body, named, ...row } = note
+      // Its own words, signed with the name you gave it (a term's meaning, signed with the term); a quote or a passage is its words already.
+      const words = row.kind !== 'quote' && row.kind !== 'passage' ? cut(plain(readBody(body)).replace(/\n{2,}/g, '\n').trim(), 400) : ''
+      return [{ type: 'capture', ...row, label: words || row.label, medium: words && named ? row.label : row.medium }]
+    })
+    const kept = (db.prepare('select id, body from glosses where item_id = ? order by created_at').all(question.id) as { id: string; body: string }[]).filter((one) => !only || one.id === only)
+      .map((one) => ({ type: 'question', id: question.id, kind: `clue-${one.id}`, label: one.body, medium: question.name, who: null }))
+    return [...notes, ...kept]
+  }
+  const readBody = (body: string | null): unknown => { try { return JSON.parse(body ?? 'null') } catch { return body } }
+  // What stands beside a page: from a question, its clues and the lines written under it; from a folder, its gems (its
+  // notes marked to remember, and the passages kept from its notes), then the words highlighted in its notes, each with
+  // its note.
+  handle('written-from', (page: string): WrittenFrom | null => {
+    const from = (db.prepare('select written_from as at from captures where id = ?').get(page) as { at: string | null } | undefined)?.at
+    if (!from) return null
+    const [at, clue] = from.split('/')
+    const question = questionOf(at)
+    if (question) {
+      const clues = cluesOf(question, clue)
+      const { lines, linked } = linesOf(question.body)
+      // Its first line asks it, unless it has a name of its own; a line that links a note is that note's clue above.
+      const own = clue ? [] : lines.slice(question.named ? 0 : 1).filter((line) => !linked.includes(line)).slice(0, 40)
+      return {
+        id: question.id, name: `“${question.name}”`, none: 'No clues on this question yet. Write one under it, or link a note there, and it is here to quote.',
+        sets: [{ name: clue ? 'The clue' : 'Clues', quotes: clues }, { name: 'Written under it', quotes: own.map((label, n) => ({ type: 'question', id: question.id, kind: `line-${n}`, label, medium: question.name, who: null })) }]
+      }
+    }
     const folder = db.prepare(`select g.id, g.name from captures n join note_groups g on g.id = n.written_from and g.list = '${LIST}' where n.id = ?`).get(page) as { id: string; name: string } | undefined
     if (!folder) return null
     const gems = (db.prepare(`select 'capture' as type, id, kind, label(title, body, named) as label, medium, attribution as who from captures
@@ -196,6 +249,6 @@ export function registerFolderGems(): void {
       ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[])
     ]
     const highlights: FolderQuote[] = notes.flatMap((note) => linesOf(note.body).marked.map((label, at) => ({ type: note.type, id: note.id, kind: `mark-${at}`, label, medium: note.title, who: null }))).slice(0, 40)
-    return { folder, gems, highlights }
+    return { id: folder.id, name: folder.name, sets: [{ name: 'Gems', quotes: gems }, { name: 'Highlights', quotes: highlights }], none: `No gems or highlights in ${folder.name} yet. Keep a line as a gem there, or highlight one, and it is here to quote.` }
   })
 }

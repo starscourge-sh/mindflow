@@ -520,7 +520,7 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 
 ## 19 Dec, afternoon: write from a question (queued by the owner: "go on all")
 
-- [ ] "Write from this question", and from one clue: a new note in Writing linked to the question, with its clues (or the one clue) shown beside it as a folder's "Write from this folder" shows its notes. The owner, 19 Dec: "eventually perhaps you can make a note in writing against a specific clue or against all clues".
+- [x] (22 Dec, a question's “⋯” and its row's menu, a clue's right-click; the page's margin is the folder's own, `WrittenFrom` in marginalia.tsx) "Write from this question", and from one clue: a new note in Writing linked to the question, with its clues (or the one clue) shown beside it as a folder's "Write from this folder" shows its notes. The owner, 19 Dec: "eventually perhaps you can make a note in writing against a specific clue or against all clues".
 
 ## 19 Dec, afternoon: keys you can change (queued by the owner: "you can queue that work")
 

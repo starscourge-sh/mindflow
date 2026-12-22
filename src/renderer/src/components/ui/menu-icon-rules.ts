@@ -315,8 +315,8 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^writing tools/i, PenLine],
   // The sidebar's "Writing as" Tree or List: Writing's pen, beside "Sidebar look" and "Sidebar style" (the owner, 18 Dec).
   [/^writing as$/i, PenLine],
-  // A folder's "Write from this folder" (main/folder-gems.ts): a new page, the pen.
-  [/^write from this folder$/i, PenLine],
+  // "Write from this folder", from a question or a clue (main/folder-gems.ts): a new page, the pen.
+  [/^write from this (folder|question|clue)$/i, PenLine],
   [/^how it reads/i, BookOpen],
   [/^try it for/i, Footprints],
   [/^how long (it|each) takes/i, Hourglass],

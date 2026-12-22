@@ -23,7 +23,7 @@ import { Proofread } from './proofread'
 import { writerMenu } from './writer-tools'
 import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
-import { FolderMargin, Marginalia, namesIn } from './marginalia'
+import { WrittenFrom, Marginalia, namesIn } from './marginalia'
 import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
@@ -1093,10 +1093,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             {/* From the first frame: its height is the same whatever it holds, and coming a frame late it pushed the page up. */}
             <ThoughtDock id={open.id} hidden={boardShown} />
           </div>
-          {/* Written from a folder: what it keeps beside the note to quote from, while its details are put away. */}
-          {writingNote && !boardShown && <FolderMargin beside id={open.id} editor={() => editor} />}
+          {/* Written from a folder or a question: what it keeps beside the note to quote from, while its details are put away. */}
+          {writingNote && !boardShown && <WrittenFrom beside id={open.id} editor={() => editor} />}
           {(!boardShown || propsOut) && <CaptureProps capture={meta} onOpen={onOpen} fold={!boardShown} onBack={comeBack}
-            margin={writingNote ? <><Marginalia id={open.id} names={named} editor={() => editor} /><FolderMargin id={open.id} editor={() => editor} /></> : undefined} />}
+            margin={writingNote ? <><Marginalia id={open.id} names={named} editor={() => editor} /><WrittenFrom id={open.id} editor={() => editor} /></> : undefined} />}
         </motion.div>
         </Apart></BesideContext.Provider>
       ) : null}

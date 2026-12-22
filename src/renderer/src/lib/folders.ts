@@ -70,16 +70,15 @@ export const folders = {
   gemsOffered: (id: string) => call<boolean>('folders:gems-offered', id),
   gemIdea: (id: string, idea: GemIdea, keep: boolean) => call<string | null>('folders:gem-idea', id, idea, keep),
   gemIdeaUndo: (id: string, line: string) => call<boolean>('folders:gem-idea-undo', id, line),
-  writeFrom: (id: string) => call<string | null>('folders:write-from', id),
-  quotes: (page: string) => call<{ folder: { id: string; name: string }; gems: FolderQuote[]; highlights: FolderQuote[] } | null>('folders:quotes', page)
+  writeFrom: (id: string) => call<string | null>('folders:write-from', id)
 }
 export type { GemIdea, FolderQuote } from '../../../main/folder-gems'
-import type { GemIdea, FolderQuote } from '../../../main/folder-gems'
+import type { GemIdea, WrittenFrom } from '../../../main/folder-gems'
 import type { FolderGone } from '../../../main/folder-gone'
 
 /**
  * "Write from this folder" (its menu, its page): a new page in Writing with the folder's gems and highlights in its
- * margin to quote from (marginalia.tsx `FolderMargin`); the folder stays a folder, the page in none.
+ * margin to quote from (marginalia.tsx `WrittenFrom`); the folder stays a folder, the page in none.
  */
 export async function writeFrom(folder: { id: string; name: string }): Promise<void> {
   const id = await folders.writeFrom(folder.id)
@@ -88,6 +87,18 @@ export async function writeFrom(folder: { id: string; name: string }): Promise<v
   toast(`A note in Writing, with what ${folder.name} keeps beside it to quote from`)
   window.api.openInHome('capture', id)
 }
+
+/** "Write from this question" (its row's menu and its page's “⋯”), or from the one clue: the same page, with its clues in its margin. */
+export async function writeFromQuestion(question: string, clue?: string): Promise<void> {
+  const id = await call<string | null>('questions:write-from', question, clue)
+  if (!id) return refuse(clue ? 'That clue is gone, so there is nothing to write from' : 'That question is gone, so there is nothing to write from')
+  chime('promote')
+  toast(`A note in Writing, with ${clue ? 'the clue' : 'the question’s clues'} beside it to quote from`)
+  window.api.openInHome('capture', id)
+}
+
+/** What stands beside a page written from a folder, a question or a clue; null for any other page. */
+export const writtenFrom = (page: string): Promise<WrittenFrom | null> => call<WrittenFrom | null>('written-from', page)
 
 /**
  * The folders that fit what was typed, best first: a name that starts so, then one with a word that does, then one

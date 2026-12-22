@@ -132,7 +132,7 @@ export const POWERS: Power[] = [
     show: { view: 'reading', at: '[data-reading-cover]', text: 'Open a scanned PDF: the line under its bar offers to read it.' } },
 
   // Reading and questions
-  { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one with “Kind” › “Question”.',
+  { id: 'questions', group: 'Reading and questions', name: 'Questions you are holding', tryIt: 'Open a question and add a clue.', line: 'Keep a question open for weeks while clues gather under it, until you can answer it. Any note becomes one with “Kind” › “Question”, and “Write from this question” starts a note with its clues beside it to quote from.',
     show: { view: 'questions', at: ROW, text: 'Every open question, with its clues.' }, used: (s) => s.items.some(isQuestion) },
   { id: 'clue', group: 'Reading and questions', name: 'Add a clue to a question', tryIt: 'In quick capture, type + and the start of a question’s name.', line: 'In quick capture, start with + and a question’s or a goal’s name, and what you write joins it.', keys: ['⌘.'],
     show: { view: 'questions', at: ROW, text: 'Each question here gathers clues. In quick capture, type + and the start of its name.' }, used: (s) => s.items.some((item) => isQuestion(item) && item.clues > 0) },

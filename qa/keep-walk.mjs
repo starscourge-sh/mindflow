@@ -1104,6 +1104,36 @@ try {
       if (await find.click({ timeout: 4000 }).then(() => true, () => false)) { await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Escape'); await wait(400) }
     }
     reached.add('question:clues-afterwards')
+    // Then written up (the owner, 19 Dec: "you can make a note in writing against a specific clue or against all
+    // clues"): from the question's “⋯”, a new note in Writing with both clues beside it, one put in with “Insert”; then
+    // from one clue's right-click, a note with that clue alone.
+    const written = async (before) => (await c.writing()).find((one) => !before.has(one.id) && /^On “Why does rain smell so good\?”$/.test(String(one.title ?? ''))) ?? null
+    const beside = async (id) => {
+      const margin = h.locator(`[data-open="${id}"] [data-folder-margin="${question}"]:visible, [data-folder-margin="${question}"]:visible`).first()
+      await margin.waitFor({ timeout: 6000 }).catch(() => {})
+      return { margin, of: await margin.locator('[data-folder-quote]').evaluateAll((all) => all.map((one) => one.dataset.folderQuote)).catch(() => []), words: (await margin.innerText().catch(() => '')).replace(/\s+/g, ' ') }
+    }
+    const openQuestion = async () => { await side('Questions'); await h.locator(`[data-page="questions"] [data-id="${question}"]`).first().click({ timeout: 5000 }).catch(() => {}); await wait(1200) }
+    const had = new Set((await c.writing()).map((one) => one.id))
+    await openQuestion()
+    await h.locator(`[data-page="questions"] [data-open="${question}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(500)
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Write from this question/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(1800)
+    const all = await written(had)
+    check('“Write from this question” makes a note in Writing, named after the question', !!all, await said())
+    const both = await beside(all?.id)
+    check('…with both its clues beside it, under “Clues”', both.of.length === 2 && [note, page.id].every((id) => both.of.includes(id)) && /Clues · 2/.test(both.words), JSON.stringify(both.of) + both.words.slice(0, 300))
+    await both.margin.locator('[data-folder-quote]').first().hover().catch(() => {})
+    await both.margin.locator('[data-folder-quote-insert]').first().click({ timeout: 4000 }).catch(() => {}); await wait(900)
+    const quotedIn = JSON.stringify((await h.evaluate((id) => window.api.captures.get(id), all?.id ?? ''))?.body ?? null)
+    check('“Insert” puts a clue in the note as a quote that links back to it', /"type":"blockquote"/.test(quotedIn) && quotedIn.includes(both.of[0]), quotedIn.slice(0, 300))
+    had.add(all?.id)
+    await openQuestion()
+    await h.locator(`[data-page="questions"] [data-open="${question}"] [data-clue-link="${note}"]`).first().click({ button: 'right', timeout: 4000 }).catch(() => {}); await wait(500)
+    await h.locator('[role="menu"] [role="menuitem"]', { hasText: /^Write from this clue/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(1800)
+    const single = await written(had)
+    const alone = await beside(single?.id)
+    check('a clue\'s right-click, “Write from this clue”, makes a note with that clue alone beside it', !!single && JSON.stringify(alone.of) === JSON.stringify([note]) && /The clue · 1/.test(alone.words), JSON.stringify(alone.of) + alone.words.slice(0, 300) + await said())
+    reached.add('question:write-from')
   })
 
   // ---------- 11. Gems as a grid, Sources as a grid ----------
