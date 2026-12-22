@@ -1,6 +1,7 @@
 import { FloatingSwitch } from './tab-chips'
 import { useMinute } from '@/lib/clock'
 import { PlainField, type PlainHandle } from './presets'
+import { tellTyped } from '@/lib/same-words'
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react'
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
@@ -1594,8 +1595,10 @@ export function Restack({ post, onDone, onOpen }: { post: Restackable; onDone: (
   const keep = async (): Promise<void> => {
     const said = words.trim()
     if (!said) return
+    const typed = field.current?.typed() ?? ''
     const id = await call<string | null>('feed:restack', `${post.type}:${post.id}`, said)
     if (!id) return toast('That could not be kept: the note it quotes may be in the Bin', undefined, 'error')
+    tellTyped('captures', id, typed)
     chime('send')
     onDone()
     toast("Kept in your words: it comes first in tomorrow's Feed", () => void call('feed:unrestack', id).then(() => chime('undo')), 'success', { label: 'Open', key: 'O', run: () => onOpen(id) })

@@ -553,7 +553,7 @@ export function QuestionDetail({ item, onOpen, top, back }: { item: KeptFull; on
             exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}>
             <div data-write-box data-question-answer-box className={`mt-3 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
               <span className={WRITE_LABEL}>Answer</span>
-              <PlainField key={item.id} line value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
+              <PlainField key={item.id} line writes={{ table: 'captures', id: item.id }} value={item.answer ?? ''} label="Answer" placeholder="What you concluded, in a line" className="text-reading text-foreground"
                 onSave={(typed) => {
                   const line = typed.replace(/\s+/g, ' ').trim()
                   if (line !== (item.answer ?? '')) void haligtree.saveItem(item.id, { answer: line || null }).then(() => chime('noted'))

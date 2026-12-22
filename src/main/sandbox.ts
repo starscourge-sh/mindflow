@@ -8,7 +8,9 @@ import { join } from 'path'
 import { changed, database, holdOutside, shutDatabase } from './captures'
 import { retireKinds } from './kinds'
 import { readTheDays } from './day-moods'
-import { dayKey, startOfDay } from './dates'
+import { dayKey, dayjs, startOfDay } from './dates'
+import { plain } from './haligtree'
+import { addWords, wordsOf } from './word-count'
 import { refuseRun } from './real-folder'
 import { moveOldIn } from './old-data'
 import type { SandboxLay } from './reading-store'
@@ -493,23 +495,24 @@ export function registerSandbox(): void {
     put.run('readyShown', JSON.stringify(['feed']))
     // The book's owner kept a few favourite tags, so the sidebar shows what one looks like; a new book has none.
     put.run('sideTags', JSON.stringify(['learn-haligtree', 'reading', 'renaissance', 'history', 'greek-myth']))
-    // Setting the sandbox out wrote no words of yours: Stats' writing starts from here.
     // The book's owner wrote before you came, though: a few weeks of their
     // writing days, all before today, so Stats' Writing reads lived in and
     // today's count is only what you write here. Only in the sandbox's own file.
     try {
       const db = database()
-      db.exec('delete from word_days')
-      const notes = (db.prepare("select id from captures where status != 'discarded' and length(coalesce(body, '')) > 200 order by captured_at desc limit 6").all() as { id: string }[]).map((one) => one.id)
+      const notes = (db.prepare("select id, body from captures where kind = 'note' and status != 'discarded' and length(coalesce(body, '')) > 200 order by captured_at desc limit 6").all() as { id: string; body: string }[])
+        .map((one) => ({ id: one.id, words: wordsOf(plain(JSON.parse(one.body))).map(({ word }) => word) }))
       if (notes.length) {
-        const put = db.prepare("insert into word_days (day, id, kind, words) values (date('now', 'localtime', ?), ?, 'capture', ?) on conflict (day, id) do update set words = words + excluded.words")
+        // So many of a note's own words, from the start again when it runs out.
+        const put = (ago: number, note: (typeof notes)[number], words: number): void =>
+          addWords(db, { day: dayjs().subtract(ago, 'day').format('YYYY-MM-DD'), id: note.id, kind: 'capture', typed: Array.from({ length: words }, (_, at) => note.words[(ago * 31 + at) % note.words.length]).join(' ') })
         for (let ago = 1; ago <= 28; ago++) {
           // Most days, not every day: a rest now and then, and a run of a few without.
           if (ago % 5 === 3 || (ago >= 16 && ago <= 18)) continue
           const words = 90 + ((ago * 137) % 520)
           const first = notes[ago % notes.length]
-          put.run(`-${ago} days`, first, Math.round(words * 0.7))
-          put.run(`-${ago} days`, notes[(ago + 2) % notes.length], words - Math.round(words * 0.7))
+          put(ago, first, Math.round(words * 0.7))
+          put(ago, notes[(ago + 2) % notes.length], words - Math.round(words * 0.7))
         }
       }
     } catch {

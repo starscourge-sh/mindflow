@@ -5,10 +5,15 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { toast, whyFailed } from '@/components/haligtree/ui'
 import { notes, type WordsTable } from '@/lib/notes'
 import { forget } from '@/lib/early-read'
+import { call } from '@/lib/haligtree'
+import { takeTyped } from '@/extensions/typed-words'
 import { toMarkdown } from '@/lib/export'
 import { writeOwedCopies } from '@/lib/owed-copies'
 import { liftBlocks } from '@/lib/lift-blocks'
 import { retryIn, saveFailed, saveLanded } from '@/lib/save-trouble'
+
+/** Words you wrote in a note or a page, kept for the count of them (main/word-log.ts): each told once (extensions/typed-words.ts `takeTyped`). */
+export const tellTyped = (table: WordsTable, id: string, typed: string): void => void (typed && call('words:wrote', table, id, typed))
 
 /** What a save answers when the words changed elsewhere first; `copy` when a capture's Markdown copy is owed for it. */
 type Answer = { conflict?: boolean; body?: unknown; copy?: number; stored?: unknown } | unknown
@@ -222,12 +227,17 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
   const leaving = (editor: Editor): void => {
     const note = seen.current.find((one) => one.editor === editor)
     if (!note) return
+    tellTyped(table, note.id, takeTyped(editor, true))
     if (copies.current.has(note)) copyNow(note, copied(editor))
     else if (note.long && (running.current || queue.current.some((one) => one.note === note))) note.farewell = copied(editor)
   }
   // The window is closing, or this editor's owner is: the same for every copy still owed.
   useEffect(() => {
-    const all = (): void => { for (const note of [...copies.current.keys()]) copyNow(note) }
+    const all = (): void => {
+      for (const note of [...copies.current.keys()]) copyNow(note)
+      const now = open.current
+      if (now && !now.editor.isDestroyed) tellTyped(table, now.id, takeTyped(now.editor, true))
+    }
     window.addEventListener('pagehide', all)
     return () => {
       window.removeEventListener('pagehide', all)
@@ -406,6 +416,8 @@ export function useSameWords(table: WordsTable, id: string | undefined, loaded: 
       if (!running.current && !queue.current.some((one) => one.note === note) && sameWords(words, note.sent)) return
       // Only the newest words of a note need sending: older ones waiting are dropped.
       queue.current = [...queue.current.filter((one) => one.note !== note), { note, body, words }]
+      // The words typed since, told before the save that carries them, so what that save has read again counts them.
+      tellTyped(table, note.id, takeTyped(note.editor))
       // What this window read of it before is old now: Back reads it again.
       forget(note.id)
       void pump()

@@ -12,6 +12,8 @@ import { ownLines } from './gem-worth'
 import { LINK_ADDRESS } from './link-facts'
 import { clip } from './clip'
 import { ownWords } from './kept-things'
+import { feltIn } from './feeling-words'
+import { wordsBetween, wordsOf, writtenBetween } from './word-count'
 
 /** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
 const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
@@ -29,7 +31,7 @@ const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a vi
 const STOP = new Set(`the and for are but not you all any can had her was one our out has his how its may new now old see two way who did get let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into also each then there their about would these other which could after first never where those being while again under might every because before should thing things think really still going today tomorrow yesterday something nothing anything everything though through without within around another always often once even back away down made said says does done doing came come went goes gone onto upon just maybe perhaps quite rather same seem seems whose whom whether itself myself yourself himself herself ourselves themselves cannot could would should shall must ought last next little less least most much lots enough every both either neither none several few week weeks month months year years days day morning evening night tonight one two three four five six seven eight nine ten first second third left right line lines kept keep part parts page pages note notes`.split(/\s+/))
 
 export type WrapBook = {
-  /** Words in everything you wrote in the span (notes caught, gems, pages, journal days, your thoughts on gems); quotes of other people's words left out. */
+  /** Words you typed or spoke in the span, in any note, quick capture or page of the Journal (word-log.ts); a paste, a quote and an import left out. */
   words: number
   /** The longest thing you wrote in it, by words; null with nothing written. */
   longest: { title: string; words: number } | null
@@ -168,12 +170,6 @@ const counted = (words: string[]): { word: string; n: number }[] => {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stem, n]) => ({ word: said(stem), n }))
 }
 
-/**
- * The words people use for how they feel, as plain words to look for (no model, nothing inferred): the ones that lift
- * and the ones that weigh, so the page can say which way the month leaned, with the line each came from.
- */
-const LIFTS = ['glad', 'grateful', 'thankful', 'happy', 'calm', 'proud', 'excited', 'hopeful', 'rested', 'content', 'joy', 'relieved', 'loved', 'peaceful', 'good']
-const WEIGHS = ['tired', 'anxious', 'worried', 'stressed', 'sad', 'angry', 'lonely', 'frustrated', 'overwhelmed', 'afraid', 'bored', 'exhausted', 'restless', 'low']
 export type JournalInsight = {
   /** The weekday written on most, and on how many of the days written. */
   weekday: { name: string; n: number } | null
@@ -195,23 +191,20 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
   const [best] = [...tally].sort((a, b) => b[1] - a[1])
   const sizes = entries.map((one) => ({ day: one.day, words: wordsIn(one.text).length }))
   const fullest = [...sizes].sort((a, b) => b.words - a.words)[0] ?? null
-  const feelings = new Map<string, { n: number; line: string; day: string }>()
-  for (const one of entries) {
-    for (const sentence of one.text.split(/(?<=[.!?])\s+|\n+/)) {
-      for (const word of new Set(sentence.toLowerCase().match(/\p{L}+/gu) ?? [])) {
-        if (!LIFTS.includes(word) && !WEIGHS.includes(word)) continue
-        const was = feelings.get(word)
-        feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? clip(sentence.trim(), 160), day: was?.day ?? one.day })
-      }
+  const feelings = new Map<string, { n: number; line: string; day: string; lifts: boolean }>()
+  const days = entries.map((one) => ({ day: one.day, felt: feltIn(one.text) }))
+  for (const one of days)
+    for (const { word, sentence, lifts } of one.felt) {
+      const was = feelings.get(word)
+      feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? clip(sentence, 160), day: was?.day ?? one.day, lifts })
     }
-  }
-  const felt = [...feelings].map(([word, one]) => ({ word, ...one, lifts: LIFTS.includes(word) })).sort((a, b) => b.n - a.n).filter((one) => (one.word !== 'good' && one.word !== 'low') || one.n >= 3)
+  const felt = [...feelings].map(([word, one]) => ({ word, ...one })).sort((a, b) => b.n - a.n).filter((one) => (one.word !== 'good' && one.word !== 'low') || one.n >= 3)
   const lean = { lifts: felt.filter((one) => one.lifts).reduce((n, one) => n + one.n, 0), weighs: felt.filter((one) => !one.lifts).reduce((n, one) => n + one.n, 0) }
   // The same span a year before, read the same way.
   const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
   const before = (db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""')`).all(then0, then1) as { day: string; body: string }[])
     .map((one) => mine(plain(parse(one.body)))).filter((text) => /\p{L}/u.test(text))
-  const thenWords = before.flatMap((text) => text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => LIFTS.includes(word) || WEIGHS.includes(word))
+  const thenWords = before.flatMap((text) => feltIn(text).map((one) => one.word))
   const thenTally = new Map<string, number>()
   for (const word of thenWords) thenTally.set(word, (thenTally.get(word) ?? 0) + 1)
   const thenWord = [...thenTally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
@@ -223,10 +216,10 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
     feelings: felt.slice(0, 4),
     lean,
     yearAgo: before.length ? { days: before.length, word: thenWord } : null,
-    moods: entries.map((one) => {
+    moods: days.map((one) => {
       // "good" and "low" mean too many other things to count a day by.
-      const words = (one.text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word !== 'good' && word !== 'low')
-      return { day: one.day, lifts: words.filter((word) => LIFTS.includes(word)).length, weighs: words.filter((word) => WEIGHS.includes(word)).length }
+      const words = one.felt.filter(({ word }) => word !== 'good' && word !== 'low')
+      return { day: one.day, lifts: words.filter((word) => word.lifts).length, weighs: words.filter((word) => !word.lifts).length }
     })
   }
 }
@@ -420,8 +413,12 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: mine(plain(parse(one.body))), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
   ].filter((one) => one.text.trim() || one.title)
   const own = written.filter((one) => one.own)
-  const words = own.reduce((sum, one) => sum + wordsIn(one.text).length, 0)
-  const long = own.filter((one) => one.open).map((one) => ({ title: one.title || clip(firstLine(one.text), 80), words: wordsIn(one.text).length })).sort((a, b) => b.words - a.words)[0]
+  // The words you wrote, and where: only those you typed or spoke (word-count.ts), the one count Stats and Today's line read
+  // too. A note's own text can hold pasted words, so it is never counted for them.
+  const mostWritten = writtenBetween(db, from, to).filter((one) => !one.private)
+    .map((one) => ({ ...one, text: mine(plain(parse(one.body)), one.title) }))
+    .map((one) => ({ ...one, title: one.kind === 'day' ? dayjs(one.id).format('D MMMM') : (one.title ?? '').trim() || clip(firstLine(one.text), 80) }))
+  const long = mostWritten.find((one) => one.title)
   const wroteOn = [...new Set(written.map((one) => dayKey(one.at)))].filter((day) => day >= from && day <= to).sort()
   // `own` runs notes, gems, thoughts, then the journal, so read from its end the journal's line is the day's, where it has one.
   const dayLines: Record<string, string> = {}
@@ -498,9 +495,12 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   for (const one of answers) if (/\p{L}/u.test(one.answer)) byDay.set(one.day, `${byDay.get(one.day) ?? ''}\n${one.answer.trim()}`.trim())
   const journalDays = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, text]) => ({ day, text })).filter((one) => /\p{L}/u.test(one.text))
   const journalWord = counted(journalDays.flatMap((one) => wordsIn(one.text))).find((one) => one.n >= 2) ?? null
-  const used = counted(own.filter((one) => one.open).flatMap((one) => wordsIn(one.text))).filter((one) => one.n >= 2).slice(0, 12)
-  // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open.
-  const usedLine = used[0] ? own.filter((one) => one.open).flatMap((one) => one.text.split(/(?<=[.!?])\s+|\n+/).map((text) => ({ text: withoutTags(text).trim(), title: one.title })))
+  const used = counted(mostWritten.flatMap((one) => one.typed.split(' '))).filter((one) => one.n >= 2).slice(0, 12)
+  // The sentence the top word sits in, nearest a quotable length (about ninety letters), from something open: every word of it one you wrote.
+  const usedLine = used[0] ? mostWritten.flatMap((one) => {
+    const typed = new Set(one.typed.split(' '))
+    return one.text.split(/(?<=[.!?])\s+|\n+/).map((text) => ({ text: withoutTags(text).trim(), title: one.title })).filter((line) => wordsOf(line.text).every(({ word }) => typed.has(word)))
+  })
     .filter((one) => one.text.length >= 30 && one.text.length <= 180 && new RegExp(`\\b${used[0].word}\\b`, 'i').test(one.text))
     .sort((a, b) => Math.abs(a.text.length - 90) - Math.abs(b.text.length - 90))[0] ?? null : null
   const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
@@ -560,8 +560,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     margins: glosses.length,
     quotes: said.length,
     hands: new Set(said.map((one) => one.who?.toLowerCase()).filter(Boolean)).size,
-    words,
-    longest: long && long.words ? long : null,
+    words: wordsBetween(db, from, to),
+    longest: long ? { title: long.title, words: long.words } : null,
     used,
     usedLine,
     streak: runOf(wroteOn),

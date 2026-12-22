@@ -5,7 +5,8 @@ import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
 import { CloseBeside, Kbd, Tags, listEnd, toast, WRITE_BOX, writeHere } from './ui'
-import { PlainField } from './presets'
+import { PlainField, type PlainHandle } from './presets'
+import { tellTyped } from '@/lib/same-words'
 import { onTodayIn, taskName, todayInOrder } from '@/lib/tasks'
 import { shiftTo } from './tasks-view'
 import { ClosingRows, useClosing } from './closing-rows'
@@ -87,6 +88,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const { open, chosen } = pass
   const [well, setWell] = useState<string | null>(null)
   const [one, setOne] = useState<string | null>(null)
+  const wellField = useRef<PlainHandle>(null)
+  const oneField = useRef<PlainHandle>(null)
   const [closing, setClosing] = useState(false)
   const ringClosed = useRef<(() => void) | null>(null)
   const choose = (task: Task, choice: Choice): Promise<unknown> => pass.choose(task, choice).then((lot) => lot.length && (choice === 'bin' ? binSound() : chime(choice === 'someday' ? 'later' : 'move')))
@@ -97,6 +100,8 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     // The sheet goes once the ring has closed (its own animation's end, WeekRing onClosed) and the week is saved, both.
     const ring = new Promise<void>((done) => void (ringClosed.current = done))
     setClosing(true)
+    tellTyped('period', `week:${monday}`, wellField.current?.typed() ?? '')
+    tellTyped('period', `week:${nextMonday}`, oneField.current?.typed() ?? '')
     void Promise.all([save(`week:${monday}`, 'summary', well), save(`week:${nextMonday}`, 'theme', one)]).then(() => {
       try {
         localStorage.setItem(DONE_KEY, monday)
@@ -191,7 +196,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             {/* The Journal's one place to write (WRITE_BOX), as the Week's own "Summary" it is kept as: a ruled line here was
                 a third kind of input for the same words. Its name is the part's heading above it. */}
             <div data-write-box data-close-field="well" className={`mt-2.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-              <PlainField line journal vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
+              <PlainField handle={wellField} line journal vimStart="insert" value={well ?? page?.fields.summary ?? ''} onChange={setWell} placeholder="What went well, in a line" label="What went well" className="text-foreground" />
             </div>
             <p className="mt-1 text-control text-muted-foreground">Kept as the week's summary, on its page.</p>
           </section>
@@ -235,7 +240,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
             <h3 className={heading}>The one thing for next week</h3>
             {/* ↵ closes the week, never the ↵ that picks a word in a Japanese or Chinese input (the editor waits for it). */}
             <div data-write-box data-close-field="one" className={`mt-1.5 flex flex-col ${WRITE_BOX}`} onMouseDown={writeHere}>
-              <PlainField line journal vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
+              <PlainField handle={oneField} line journal vimStart="insert" value={one ?? ahead?.fields.theme ?? ''} onChange={setOne} placeholder="If only one thing gets done, it is…" label="The one thing for next week"
                 onKey={(event) => void (event.key === 'Enter' && !event.shiftKey && (event.preventDefault(), finish()))} className="text-foreground" />
             </div>
             <p className="mt-1 text-control text-muted-foreground">It heads next week's page.</p>

@@ -37,7 +37,7 @@ export function JournalQuestions({ day, heading, className = '' }: { day: string
               leaving keeps it, and so does the sheet going with the caret still in it; ↵ waits for a word being picked in
               a Japanese or Chinese input. */}
           <div data-write-box data-close-field={question} className={`mt-1.5 flex min-w-0 items-center gap-2 ${WRITE_BOX}`} onMouseDown={writeHere}>
-            <PlainField line vimStart="insert" value={answers[question] ?? ''} onChange={(text) => setAnswers((was) => ({ ...was, [question]: text }))} onSave={(text) => keep(question, text)}
+            <PlainField line vimStart="insert" value={answers[question] ?? ''} onChange={(text) => setAnswers((was) => ({ ...was, [question]: text }))} onSave={(text) => keep(question, text)} writes={{ table: 'day', id: day }}
               placeholder={question === 'well' ? 'One thing, however small' : 'Something you know now'} label={QUESTIONS[question]} className="min-w-0 flex-1 text-foreground" />
             {kept[question] && kept[question] === (answers[question] ?? '').trim() && <span className="shrink-0 text-control font-medium text-foreground">Kept</span>}
           </div>

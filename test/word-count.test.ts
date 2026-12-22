@@ -1,59 +1,92 @@
 // Run with: node --test test/word-count.test.ts
+// “Words you wrote” are the ones a person typed or spoke: an everyday writer types a line, pastes a page into the middle
+// of it, takes both back with ⌘Z and brings them again, and only the line they typed is counted, once.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { wordCounter, wordsIn } from '../src/main/word-count.ts'
+import { Editor } from '@tiptap/core'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
+import { Slice } from '@tiptap/pm/model'
+import { TypedWords, markSpoken, takeTyped } from '../src/renderer/src/extensions/typed-words.ts'
+import { addWords, makeWordDays, wordsBetween, writtenBetween } from '../src/main/word-count.ts'
+import { feltIn } from '../src/main/feeling-words.ts'
 
-// A save hands the word log its words as the bytes they are kept as (word-log.ts: `cast(... as blob)`), so a long
-// note is never made into text on main's thread inside the write. Counted as bytes, they count as the text does.
-const doc = (...lines: string[]): string => JSON.stringify({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
-const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
-const was = doc('Écoute la pluie 📚 tomber', 'ὁ βίος βραχύς, ἡ δὲ τέχνη μακρή')
-const now = doc('Écoute la pluie 📚 tomber doucement ce soir', 'ὁ βίος βραχύς, ἡ δὲ τέχνη μακρή', 'three more words')
+const box = (): Editor => {
+  const editor = new Editor({ element: null, content: { type: 'doc', content: [{ type: 'paragraph' }] }, extensions: [Document, Paragraph, Text, UndoRedo.configure({ newGroupDelay: 0 }), TypedWords] })
+  // With no window to draw in, the plugins are put in by hand, as drawing it would.
+  editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }))
+  return editor
+}
+/** Letters typed one at a time at the caret, as ProseMirror hands them on: every plugin told of the key, then the letter put in. */
+const type = (editor: Editor, words: string): void => {
+  for (const letter of words) {
+    const { state } = editor
+    const { from, to } = state.selection
+    for (const plugin of state.plugins) (plugin.props.handleTextInput as ((...args: unknown[]) => unknown) | undefined)?.call(plugin, { state }, from, to, letter, () => state.tr)
+    editor.view.dispatch(state.tr.insertText(letter))
+  }
+}
+/** Words that land some other way: a paste, a drop, a menu's insert. The key pressed before them is over by then. */
+const put = async (editor: Editor, words: string): Promise<void> => {
+  await Promise.resolve()
+  editor.view.dispatch(editor.state.tr.replaceSelection(Slice.fromJSON(editor.schema, { content: [{ type: 'text', text: words }] })))
+}
 
-test('a body counts the same as text and as the bytes it is kept as, in any script', () => {
-  assert.equal(wordsIn(was), 11)
-  assert.equal(wordsIn(bytes(was)), wordsIn(was))
-  assert.equal(wordsIn(bytes(now)), wordsIn(now))
-  assert.equal(wordsIn(bytes('plain words, not a document')), 5)
-  assert.equal(wordsIn(new Uint8Array()), 0)
-  assert.equal(wordsIn(null), 0)
+test('typed words count and pasted ones do not, once each, through an undo and a redo', async () => {
+  const editor = box()
+  type(editor, 'I think ')
+  await put(editor, 'forty pasted words copied out of another app ')
+  type(editor, 'so ')
+  assert.equal(takeTyped(editor), 'I think so')
+  await Promise.resolve()
+  for (let n = 0; n < 12; n++) editor.commands.undo()
+  for (let n = 0; n < 12; n++) editor.commands.redo()
+  assert.match(editor.getText(), /pasted/)
+  assert.equal(takeTyped(editor, true), '')
 })
 
-test('the words a save gained are the same handed over as bytes or as text, and never less than none', () => {
-  assert.equal(wordCounter()(was, now), 6)
-  assert.equal(wordCounter()(bytes(was), bytes(now)), 6)
-  assert.equal(wordCounter()(bytes(now), bytes(was)), 0)
-  assert.equal(wordCounter()(null, bytes(was)), 11)
+test('a word half typed at a pause waits, one typed and taken out was never written, and spoken words are yours', async () => {
+  const editor = box()
+  type(editor, 'The sea is qui')
+  assert.equal(takeTyped(editor), 'The sea is')
+  type(editor, 'et ')
+  await Promise.resolve()
+  editor.view.dispatch(editor.state.tr.delete(5, 9))
+  assert.equal(takeTyped(editor), 'quiet')
+  // “/table” picked from the menu: the app takes the word back out.
+  type(editor, '/table')
+  assert.equal(takeTyped(editor), '')
+  await Promise.resolve()
+  editor.view.dispatch(editor.state.tr.delete(editor.state.selection.from - 6, editor.state.selection.from))
+  const from = editor.state.selection.from
+  await put(editor, 'said out loud')
+  markSpoken(editor, from, editor.state.selection.from)
+  assert.equal(takeTyped(editor, true), 'said out loud')
 })
 
-test('a long wording counted once is not counted again, whichever way it is handed over next', () => {
-  const long = doc(...Array.from({ length: 600 }, (_, n) => `line ${n} of a long note, with words enough to be long`))
-  const longer = long.replace('line 0 of', 'line 0 and one more of')
-  const gained = wordCounter()
-  assert.equal(gained(bytes(long), bytes(longer)), 3)
-  // The words as they are now are the next save's words as they were: the same count, by their text.
-  assert.equal(gained(longer, bytes(longer.replace('line 1 of', 'line 1 again of'))), 1)
-})
-
-test('the rule on a table hands the word log bytes, and nothing for words that did not change', () => {
+test('Stats, the digest and Today add up one record, which knows which words and where', () => {
   const db = new DatabaseSync(':memory:')
-  db.exec('create table captures (id text primary key, body text)')
-  const handed: unknown[][] = []
-  db.function('word_log', (kind: unknown, key: unknown, from: unknown, to: unknown) => { handed.push([kind, key, from, to]); return 0 })
-  // As word-log.ts writes it.
-  db.exec(`create temp trigger word_log_captures after update of body on main.captures
-    when coalesce(new.body, '') != coalesce(old.body, '')
-    begin
-      select word_log('capture', new.id, cast(old.body as blob), cast(new.body as blob));
-    end`)
-  db.prepare('insert into captures (id, body) values (?, ?)').run('n', null)
-  db.prepare("update captures set body = ? where id = 'n'").run(was)
-  db.prepare("update captures set body = cast(? as text) where id = 'n'").run(bytes(now))
-  db.prepare("update captures set body = ? where id = 'n'").run(now)
-  assert.equal(handed.length, 2)
-  assert.equal(handed[0][2], null)
-  assert.ok(handed[0][3] instanceof Uint8Array && handed[1][2] instanceof Uint8Array && handed[1][3] instanceof Uint8Array)
-  assert.equal(wordCounter()(handed[1][2], handed[1][3]), 6)
-  assert.equal(new TextDecoder().decode(handed[1][3] as Uint8Array), now)
+  db.exec(`create table captures (id text primary key, title text, body text, private integer not null default 0, status text not null default 'open', archived_at text);
+    create table day_pages (day text primary key, body text);
+    insert into captures (id, title, status) values ('sea', 'The sea', 'open'), ('gone', 'Gone', 'discarded')`)
+  // A book from before the words themselves were kept.
+  db.exec('create table word_days (day text not null, id text not null, kind text not null, words integer not null default 0, primary key (day, id))')
+  makeWordDays(db)
+  makeWordDays(db)
+  addWords(db, { day: '2026-12-22', id: 'sea', kind: 'capture', typed: 'The sea is quiet', seconds: 20 })
+  addWords(db, { day: '2026-12-22', id: 'sea', kind: 'capture', typed: 'and quiet again' })
+  addWords(db, { day: '2026-12-22', id: 'gone', kind: 'capture', typed: 'let go' })
+  addWords(db, { day: '2026-12-22', id: '2026-12-22', kind: 'day', typed: 'Ὁ βίος βραχύς' })
+  addWords(db, { day: '2026-12-21', id: 'sea', kind: 'capture', typed: 'yesterday' })
+  assert.equal(wordsBetween(db, '2026-12-22', '2026-12-22'), 12)
+  assert.equal(wordsBetween(db, '2026-12-21', '2026-12-22'), 13)
+  assert.deepEqual(writtenBetween(db, '2026-12-22', '2026-12-22').map((one) => [one.id, one.words, one.typed]),
+    [['sea', 7, 'The sea is quiet and quiet again'], ['2026-12-22', 3, 'Ὁ βίος βραχύς']])
+})
+
+test('a feeling word taken back by the words before it is not one you felt', () => {
+  assert.deepEqual(feltIn('I was not happy. She wasn’t very calm, but proud! Never been so tired\nglad, glad').map((one) => one.word), ['proud', 'glad'])
 })

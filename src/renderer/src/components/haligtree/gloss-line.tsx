@@ -1,4 +1,5 @@
 import { PlainField, type PlainHandle } from './presets'
+import { tellTyped } from '@/lib/same-words'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, byKeys, shift } from '@/lib/motion'
@@ -185,6 +186,7 @@ export function GlossLine({ id, className, placeholder = 'A thought on it, in yo
   const keep = (): void => {
     const text = words.trim()
     if (!text) return close()
+    tellTyped('captures', id, field.current?.typed() ?? '')
     close()
     void keepGloss(id, text, (back) => (setWriting(true), putBack(field, setWords, back)))
   }
@@ -374,6 +376,7 @@ export function GlossComposer({ id, keys = ';', className, field: withField = tr
   const keep = (): void => {
     const text = words.trim()
     if (!text) return
+    tellTyped('captures', id, field.current?.typed() ?? '')
     setWords('')
     void keepGloss(id, text, (back) => putBack(field, setWords, back))
   }

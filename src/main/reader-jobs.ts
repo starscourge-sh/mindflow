@@ -9,7 +9,6 @@ import { bookRepeats } from './book-repeats'
 import { bookMentions } from './book-mentions'
 import { bookTags, noteTags } from './book-tags'
 import { bookMap } from './book-map'
-import { wordCounter } from './word-count'
 import { linesOf } from './kept-words'
 import { firstPictures } from './first-pictures'
 import { pdfIn } from './pdf-in'
@@ -43,7 +42,6 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
   const mentions = bookMentions(db, needs.named)
   const tags = bookTags(db)
   const map = bookMap(db)
-  const gained = wordCounter()
   const firstOfEach = firstPictures(db)
   // Every PDF the book keeps, read again only once the book's stamp has moved (it reads every note that holds a file).
   let pdfs: { stamp: number; found: ReturnType<typeof pdfsToFind> } | null = null
@@ -153,9 +151,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
       'related:tags': (_gone: Gone, table: string, id: string) => {
         const row = db.prepare(`select title, body, fields from ${table === 'nuggets' ? 'nuggets' : 'captures'} where id = ?`).get(id) as { title: string | null; body: string | null; fields: string | null } | undefined
         return row ? noteTags(row.title, row.body, row.fields) : null
-      },
-      /** The words a save gained (word-count.ts): the words as they were, and as they are, each as the bytes it is kept as. */
-      'words:gained': (_gone: Gone, was: Uint8Array | string, now: Uint8Array | string) => gained(was, now)
+      }
     },
     /** New words were read in a picture: search's list is read again. */
     forget: finder.forget,

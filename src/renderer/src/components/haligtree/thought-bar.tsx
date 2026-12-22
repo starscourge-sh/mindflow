@@ -8,6 +8,7 @@ import { Kbd, Pressed, Rolling, Tip, guarded, quietly, toast } from './ui'
 import { ShowMore, useShowMore } from './show-more'
 import { keepGloss, putBack, useGlossKey } from './gloss-line'
 import { PlainField, type PlainHandle } from './presets'
+import { tellTyped } from '@/lib/same-words'
 import { ArrowUp, X as Cancel, History } from '@/components/ui/icons'
 import { BlurEdge, useDockRoom } from './blur-edge'
 import { num } from '../../../../main/dates'
@@ -89,6 +90,7 @@ export function ThoughtBar({ id, clue = false, className }: {
   const keep = (): void => {
     const text = words.trim()
     if (!text) return
+    tellTyped('captures', id, field.current?.typed() ?? '')
     setWords('')
     if (editing) {
       const was = editing

@@ -81,6 +81,7 @@ import { CurrentItem } from "@/extensions/current-item"
 import { FullLineHighlight } from "@/extensions/full-line-highlight"
 import { LineCards, cardSource } from "@/extensions/line-cards"
 import { PropertyLines } from "@/extensions/property-lines"
+import { TypedWords } from "@/extensions/typed-words"
 import { BlockRoom } from "@/extensions/block-room"
 import { QuoteCredit } from "@/extensions/quote-credit"
 import { LinkedTasks } from "@/extensions/linked-tasks"
@@ -1690,6 +1691,8 @@ function Surface({
       BlockRoom,
       // The line of a quote that says who said it, marked so it is drawn as a credit (extensions/quote-credit.ts).
       QuoteCredit,
+      // The words typed here, known apart from the pasted and the app's own, for the count of words you wrote.
+      TypedWords,
       // A to-do that is a task too, kept ticked as one; a pasted list offered as tasks.
       LinkedTasks.configure({ origin: () => (/^(?:capture|item)-(.+)$/.exec(String(documentId ?? ""))?.[1] ?? null), box: () => new URLSearchParams(location.search).get("view") === null && !documentId }),
       TaskMarks,

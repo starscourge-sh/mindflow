@@ -24,7 +24,8 @@ import { settleVim } from './lib/vim'
 import { EXITS, exit, exitMany, findCaptures, findHeadings, follow } from './lib/capture-links'
 import { placePluginKey, saidByPluginKey } from './extensions/note-link'
 import { toMarkdown } from './lib/export'
-import { useSameWords } from './lib/same-words'
+import { tellTyped, useSameWords } from './lib/same-words'
+import { takeTyped } from './extensions/typed-words'
 import { CaptureList, captureMenu, inInboxWindow, useCaptures, type CaptureMeta } from './components/capture-list'
 import { actsOn } from './lib/one-or-many'
 import { Example } from './components/haligtree/example'
@@ -208,12 +209,13 @@ const readDraft = (): JSONContent | undefined => {
  * The draft put by for later. A note too big for the window's small store (a
  * few large pictures) is not kept as a draft, rather than breaking the box.
  */
-const putDraft = (doc: unknown): void => {
+const putDraft = (doc: unknown, /** The box it was read from, so the words typed in it are still known as typed when it comes back (extensions/typed-words.ts). */ from?: Editor | null): void => {
   if (SMALL) return
   try {
     const text = JSON.stringify(doc)
     if (localStorage.getItem('capture-draft') === text) return
     localStorage.setItem('capture-draft', text)
+    localStorage.setItem('capture-draft-typed', JSON.stringify(from?.storage.typedWords.stretches ?? []))
     // When it was last written in: an hour untouched, it is a leftover (see LEFTOVER_AFTER).
     localStorage.setItem('capture-draft-at', String(Date.now()))
   } catch {
@@ -989,7 +991,7 @@ export default function App(): React.JSX.Element {
   // Kept as you type, so a half-written note survives quitting.
   // Not while it is being sent: kept, it must not come back as a draft too.
   useEffect(() => {
-    if (!editing && !sending) putDraft(body)
+    if (!editing && !sending) putDraft(body, editorRef.current)
   }, [body, editing, sending])
 
   // The same idea arriving again is a vote, not a duplicate: say so quietly,
@@ -1128,6 +1130,7 @@ export default function App(): React.JSX.Element {
     const text = textOf(doc).trim()
     if (!text) return refuse('Write something first: it goes into the question as a clue')
     beam('success')
+    tellTyped('captures', question.id, takeTyped(editorRef.current, true))
     void clueInto(question, { text, doc }, () => (putDraft(doc), fresh(true)))
     fresh()
   }
@@ -1146,11 +1149,13 @@ export default function App(): React.JSX.Element {
       return
     }
     const doc = editorRef.current?.getJSON() ?? body
+    const typed = takeTyped(editorRef.current, true)
     const rest = textOf(doc).split('\n').filter((one) => one.trim() !== line).join('\n').trim()
     // The note without the line that names the question, as it was written: headings, pictures and links kept.
     const kept = { type: 'doc', content: (doc?.content ?? []).filter((block) => textOf(block).trim() !== line && (block.type !== 'paragraph' || !!block.content?.length)) }
     beam('success')
     void haligtree.newQuestion(line).then(async (question) => {
+      tellTyped('captures', question, typed)
       if (rest || kept.content.length) await haligtree.addClue(question, rest, undefined, kept)
       chime('hold')
       toast('Kept as a question: add clues as they come', () => void haligtree.dropQuestion(question).then(() => (chime('undo'), putDraft(doc), fresh(true))), 'success', { label: 'Open', key: 'O', run: () => window.api.openInHome('question', question) }, { type: 'question', id: question, title: line })
@@ -1171,7 +1176,7 @@ export default function App(): React.JSX.Element {
     // Source, a person, a tag. Read here they were an empty note.
     if (!smallHolds(type)) return void (chime('open'), window.api.openInHome(type, id))
     if (!travelling) cameBy.current = 0
-    if (!latestEditing.current && editorRef.current) putDraft(editorRef.current.getJSON())
+    if (!latestEditing.current && editorRef.current) putDraft(editorRef.current.getJSON(), editorRef.current)
     // A gem, article or task is a step in the box's history too: ⌘[ comes back.
     const step = `${type}:${id}`
     if (!travelling) setTrail((now) => (now.stack[now.at] === step ? now : { stack: [...now.stack.slice(0, now.at + 1), step], at: now.at + 1 }))
@@ -1523,7 +1528,7 @@ export default function App(): React.JSX.Element {
     setReading(null)
     // The note being written is kept as it is now, not as it was at the last
     // pause in typing, or opening another straight after typing loses words.
-    if (!latestEditing.current && editorRef.current) putDraft(editorRef.current.getJSON())
+    if (!latestEditing.current && editorRef.current) putDraft(editorRef.current.getJSON(), editorRef.current)
     void window.api.captures.get(id).then((found) => {
       if (!found) return
       setEditing({ id, body: found.body as JSONContent })
@@ -1807,7 +1812,7 @@ export default function App(): React.JSX.Element {
     setSending(true)
     try {
       const id = await window.api.captures.create({ kind: chosen && kind !== 'todo' ? kind : 'note', elapsedMs: Date.now() - openedAt.current, body: doc,
-        markdown: editor ? toMarkdown(editor) : undefined, attribution: attribution.trim(), medium: medium || undefined, private: secret, from: await sourceNow() })
+        markdown: editor ? toMarkdown(editor) : undefined, typed: takeTyped(editor, true), attribution: attribution.trim(), medium: medium || undefined, private: secret, from: await sourceNow() })
       await haligtree.linkSession(id)
       localStorage.removeItem('capture-draft')
       // A new capture kept: the draft from earlier is not offered again.
@@ -1941,6 +1946,7 @@ export default function App(): React.JSX.Element {
       if (!clue) return refuse(goal ? 'Write the log after a colon, or on the lines under the goal’s name' : 'Write the clue after a colon, or on the lines under the question’s name')
       chime(goal ? 'mark' : 'clue')
       beam('success')
+      if (!goal) tellTyped('captures', question.id, takeTyped(editorRef.current, true))
       void haligtree.addClue(question.id, clue, undefined, kept).then((id) => toast(`${goal ? 'Logged to' : 'A clue in'} ${quoted(question.title, 36)}`, () => {
         if (id) void haligtree.dropClue(id)
         bringBack(sent)
@@ -2045,6 +2051,7 @@ export default function App(): React.JSX.Element {
     // With the panel open, the note is seen going into the Inbox tab.
     const land = panel ? liftFrom(document.querySelector<HTMLElement>('.haligtree-editor-content'), 'capture') : undefined
     // Taken now: a fresh box clears the list before the save comes back.
+    const typed = takeTyped(editorRef.current, true)
     const pieces = [...lifted]
     keepLifted([])
     // A new capture kept: the draft from earlier is not offered again.
@@ -2071,7 +2078,7 @@ export default function App(): React.JSX.Element {
       clearOnHide.current = true
     }
     void sourceNow().then((from) => window.api.captures
-      .create({ title: plan?.card && !plan.card.loading ? plan.card.title : '', kind: page ? 'note' : sorted, elapsedMs: Date.now() - openedAt.current, body: hasContent(doc) ? doc : null, markdown,
+      .create({ title: plan?.card && !plan.card.loading ? plan.card.title : '', kind: page ? 'note' : sorted, elapsedMs: Date.now() - openedAt.current, body: hasContent(doc) ? doc : null, markdown, typed: action ? undefined : typed,
         attribution: attribution.trim(), medium: where || undefined, private: secret, plainTags: plan?.plainTags.length ? plan.plainTags : undefined, from }))
       .then(async (id) => {
         land?.()
@@ -2664,6 +2671,7 @@ export default function App(): React.JSX.Element {
                 quietOpen.current = false
                 editorRef.current = editor
                 words.ready(editor)
+                if (!editing && readDraft()) editor.storage.typedWords.stretches = JSON.parse(localStorage.getItem('capture-draft-typed') ?? '[]')
                 if (editing && editing.id === shotNote.current) roomRound(editor)
                 if (toEnd.current) (toEnd.current = false, requestAnimationFrame(() => editor.commands.focus('end')))
                 box.guard(editor)

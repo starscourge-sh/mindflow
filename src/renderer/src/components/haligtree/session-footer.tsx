@@ -22,8 +22,8 @@ const pulsed = new Set<string>()
 /**
  * The focus session at the foot of the note being written in, when Settings
  * puts the timer there: the time left on the left, a row of dots across that
- * light up as the session goes, and on the right the words written in this
- * note since the session began. With no session running, or the timer kept to
+ * light up as the session goes, and on the right the words this note has
+ * gained since the session began. With no session running, or the timer kept to
  * the bubble, it is the plain word count as before.
  */
 export function SessionFooter({ editor, note, whole }: { editor: Editor | null; note: string; /** The whole note's count under it (WordCount): not where the note's bar says its size. */ whole?: boolean }): React.JSX.Element {
@@ -115,7 +115,7 @@ function Foot({ editor, focus, note }: { editor: Editor | null; focus: Focus; no
           style={{ width: dots * STEP, clipPath: `inset(0 ${dots ? 100 - ((over ? dots : lit) / dots) * 100 : 100}% 0 0)`, background: paint(paused ? 50 : 85) }}
         />
       </span>
-      <Tip label="Words written in this note this session"><span className="pointer-events-auto shrink-0">{plural(written, "word")}</span></Tip>
+      <Tip label="Words this note has gained this session, pasted ones too"><span className="pointer-events-auto shrink-0">{plural(written, "word")}</span></Tip>
     </div>
   )
 }

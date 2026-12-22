@@ -11,6 +11,7 @@ import { refuse, refuseMic } from '@/components/haligtree/ui'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { spoken, spokenGap } from '@/lib/spoken'
+import { markSpoken } from '@/extensions/typed-words'
 import { dictation, stopRecording } from '@/lib/recording'
 
 /**
@@ -186,6 +187,7 @@ function firm(field: Field, text: string): void {
   if (gap) tr.insertText(gap, at)
   if (text) tr.setSelection(TextSelection.create(tr.doc, at)).scrollIntoView()
   editor.view.dispatch(tr)
+  markSpoken(editor, Math.min(place, at), at)
   editor.view.focus()
 }
 
