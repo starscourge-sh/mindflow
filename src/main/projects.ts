@@ -87,9 +87,11 @@ export function listProjects(): Project[] {
   // Open, in Maybe and done, so a project with nothing to do says which it is: all done, only maybes, or nothing yet.
   // Maybe counted as its list counts it (tasks-view.tsx heldTop): a subtask under an open task of the project stands
   // under it, never a Maybe row of its own. The head said "12 in Maybe" over a list's "Maybe 8" (the owner, 18 Dec).
-  const counts = new Map((db.prepare(`select t.project_id as id, sum(t.status = 'open' and t.held_at is null) as open,
-      sum(t.status = 'open' and t.held_at is not null and not exists (select 1 from tasks p where p.id = t.step_of and p.id != t.id and p.status = 'open' and p.project_id = t.project_id)) as maybe,
-      sum(t.status = 'done') as done, sum(t.status = 'dropped') as dropped from tasks t where t.project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number; dropped: number }[]).map((one) => [one.id, one]))
+  // Open as the project's own page counts it: a light subtask is no task (light-subtask.ts). With them the sidebar said 3
+  // where the page said "1 to go" (22 Dec).
+  const counts = new Map((db.prepare(`select tasks.project_id as id, sum(tasks.status = 'open' and tasks.held_at is null and not ${LIGHT}) as open,
+      sum(tasks.status = 'open' and tasks.held_at is not null and not exists (select 1 from tasks p where p.id = tasks.step_of and p.id != tasks.id and p.status = 'open' and p.project_id = tasks.project_id)) as maybe,
+      sum(tasks.status = 'done') as done, sum(tasks.status = 'dropped') as dropped from tasks where tasks.project_id is not null group by 1`).all() as { id: string; open: number; maybe: number; done: number; dropped: number }[]).map((one) => [one.id, one]))
   return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, open: counts.get(row.id)?.open ?? 0, maybe: counts.get(row.id)?.maybe ?? 0, done: counts.get(row.id)?.done ?? 0, dropped: counts.get(row.id)?.dropped ?? 0 }))
 }
 

@@ -645,6 +645,9 @@ try {
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click(); await h.waitForTimeout(1200)
   const counted = async () => h.evaluate(() => ({ line: document.querySelector('[data-list-count]')?.textContent?.trim() ?? '', head: document.querySelector('[data-project-said]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '' }))
   const listSaid = await counted()
+  // Its row in the sidebar and in Projects count what its page counts: they counted light subtasks too, 3 over "1 to go".
+  const besides = await h.evaluate(() => [...document.querySelectorAll('[data-project-row]')].find((one) => one.textContent?.includes('Mars base'))?.textContent?.match(/\d+(?=\D*$)/)?.[0] ?? '')
+  check("a project's number in the sidebar is its page's own", !!besides && listSaid.line.startsWith(`${besides} to go`), JSON.stringify({ besides, listSaid }))
   await h.getByRole('tab', { name: 'Board', exact: true }).first().click().catch(() => {}); await h.waitForTimeout(1000)
   const boardSaid = await counted()
   check('a project says its tasks to go once, in the same words on its List and its Board', /\d+ to go/.test(listSaid.line) && listSaid.line === boardSaid.line && ![listSaid.head, boardSaid.head].some((one) => /\d+ (open|to go)/.test(one)), JSON.stringify({ listSaid, boardSaid }))
