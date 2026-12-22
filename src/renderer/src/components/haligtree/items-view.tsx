@@ -2372,6 +2372,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       // The groups in this list (or folder) to put them in, as the old "Move to group" did.
       groupsHere.length > 0 && {
         label: 'Move to group',
+        alone: 'Move to',
         items: groupsHere.map((one) => ({
           label: one.name,
           icon: <GroupIcon icon={one.icon} color={one.color} className="size-3.5" />,

@@ -920,6 +920,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
         at < last && { label: 'Move to bottom', run: () => (chime('shift'), edge(), glide(root.current, () => move([lane, at], [lane, last]))) },
         shape.lanes.length > 1 && {
           label: 'Move to list',
+          alone: 'Move to',
           items: shape.lanes.map((other, to): RowItem => to !== lane && { label: other.title || 'New list', run: () => (chime('move'), edge(), glide(root.current, () => move([lane, at], [to, other.cards.length]))) })
         }
       ] },

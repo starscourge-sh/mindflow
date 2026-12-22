@@ -237,15 +237,13 @@ try {
     const bare = [...new Set(notes.filter((one) => one.away && pics(one.body).some((src) => !inSight.has(src))).map((one) => dayOf(one.at)))].filter((day) => !notJudged.has(day))
     const pictured = await h.evaluate((days) => days.filter((day) => document.querySelector(`[data-day="${day}"] [data-day-picture]`)), bare)
     await check('no day wears a picture only archived notes held', pictured.length === 0, `${bare.length} such days; pictured: ${pictured.join(', ')}`)
-    // Week, the Inbox's notes shown at their minute (⋯ › “What waits in the Inbox, when it was caught”), at the week of the
+    // Week, the Inbox's notes shown at their minute (the switch on the bar, “What waits in the Inbox, when it was caught”), at the week of the
     // latest note put away: none of the archived ones is there.
     const away = rows("select c.id, c.captured_at as at from captures c join fresh_away f on f.kind = 'capture' and f.id = c.id where f.back_at is null and c.archived_at is not null and c.status != 'discarded' order by c.captured_at desc")
     const monday = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d }
     await press('t'); await press('w'); await wait(400)
-    await h.click('[data-day-show]'); await wait(400)
     const marks = h.locator('[data-day-captures-switch]')
-    if ((await marks.getAttribute('data-state')) !== 'checked') (await marks.click(), await wait(300))
-    await h.keyboard.press('Escape'); await wait(400)
+    if ((await marks.getAttribute('aria-pressed')) !== 'true') (await marks.click(), await wait(400))
     const week = away[0] ? dayOf(away[0].at) : today
     await press('ArrowLeft', Math.round((monday(today) - monday(week)) / (7 * 864e5)))
     const thatWeek = away.filter((one) => monday(dayOf(one.at)).getTime() === monday(week).getTime()).map((one) => one.id)

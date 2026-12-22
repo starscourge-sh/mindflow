@@ -2,7 +2,9 @@
  * Never a group or a submenu of one line (the owner, 21 Nov; again 17 Dec: "dig deeper", and a list of them: a done
  * task's “Move to…” and “Do”, a question's “Make it”, the tab bar's “Split”, the Bin alone at the foot of every
  * “⋯”). Whatever a menu left out where it opened, what stays is folded so:
- * - a submenu holding one line shows that line in its place (a done task's “Move to…” with only “Move to project…”);
+ * - a submenu holding one line shows that line in its place (a done task's “Move to…” with only “Move to project…”).
+ *   Where its lines are the person's own names (groups, folders, sections), `alone` is what choosing one does, said
+ *   before the name: “Move to “Space””, never a line that says only “Space”;
  * - an island holding one line joins the group above it, as its last line (the tab's “Move to a new split” under “Tab”),
  *   or with none above, the group below it, as its first; with no group beside it, it stands as a plain line. A lone row
  *   of picks (a task's priorities) keeps its group and name: the name says what they are;
@@ -26,7 +28,11 @@ export function fold<T>(items: T[]): T[] {
       const inside = fold((item as { items: unknown[] }).items)
       const rows = inside.filter(real)
       // A row of picks or a small tool keeps the line that opens it: alone at the top they would lose what they are for.
-      return rows.length === 1 && typeof rows[0] === 'object' && !picks(rows[0]) ? rows[0] : { ...item, items: inside }
+      if (rows.length !== 1 || typeof rows[0] !== 'object' || picks(rows[0])) return { ...item, items: inside }
+      const { alone } = item as { alone?: string }
+      const only = rows[0] as { label: string }
+      // Named by what it does, it is drawn as its menu's other lines are, not with the icon of the thing it names.
+      return alone ? { ...only, label: `${alone} “${only.label}”`, icon: undefined } : only
     }
     return isIsland(item) ? { ...item, rows: fold(item.rows) } : item
   })

@@ -39,6 +39,13 @@ test('a done task\'s menu has no group or submenu of one line, and the Bin ends 
   assert.equal(alone.filter((one) => one !== 'separator').length, 1)
 })
 
+// A gem's menu where the page holds one group (22 Dec): a line that said only “Space”, beside “Remove from group”.
+test('a list of names that comes down to one says what choosing it does', () => {
+  const groupsIn = (...names: string[]): unknown[] => fold<unknown>([{ label: 'Move to group', alone: 'Move to', items: names.map((label) => ({ label, icon: 'its own', run })) }])
+  assert.deepEqual(groupsIn('Space'), [{ label: 'Move to “Space”', icon: undefined, run }])
+  assert.equal((groupsIn('Space', 'Rome')[0] as { label: string }).label, 'Move to group')
+})
+
 // Seven notes in a folder picked and right-clicked (the owner, 18 Dec): picking's lines and the Bin stood under the "Keep"
 // island, loose, their icons and words left of the island's rows. Every line is in a group now: picking's own lines are
 // a group with no name, the Bin its last line, and no rule beside a group.

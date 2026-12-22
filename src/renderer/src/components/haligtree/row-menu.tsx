@@ -30,7 +30,7 @@ export const Hinted = ({ label, hint, icon, nameClass }: { label: string; hint: 
     <span className="flex min-w-0 flex-col"><span className={cn(MENU_LINE, nameClass)}>{label}</span><span data-menu-hint className={MENU_HINT}>{hint}</span></span>
   </>
 )
-export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode; /** Said at its end, before the arrow: what it holds now (Kind's “Note”). */ trail?: ReactNode } | { heading: string }
+export type RowItem = MenuItem | { label: string; items: RowItem[]; /** What choosing one does, for a list of names that comes down to one (“Move to “Space””, lib/menu-fold.ts). */ alone?: string; icon?: ReactNode; /** Said at its end, before the arrow: what it holds now (Kind's “Note”). */ trail?: ReactNode } | { heading: string }
   /** Lines that belong together in a labelled rounded island, as a page's “…” menu and the list's Sort and View menu group theirs (a task's menu: When, Do, Open, Move, Share). */
   | { island: string; rows: RowItem[]; /** False: drawn without its name (a group left with one line, lib/menu-fold.ts). */ said?: boolean }
   /** A line that opens a small tool beside it (a calendar to pick a card's day): it closes the menu itself once used. */

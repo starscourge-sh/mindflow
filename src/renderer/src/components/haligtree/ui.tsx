@@ -194,7 +194,7 @@ function useListWidth(): [string, React.JSX.Element] {
 }
 
 /** A header action's own rows, given to its line's ⋯ menu (FitActions): where it stands among the rest, and its group. */
-type Fold = { id: string; at: HTMLElement; rows: ReactNode; group: string }
+type Fold = { id: string; at: HTMLElement; rows: ReactNode; group: string; only?: () => void }
 const FoldsInto = createContext<((id: string, fold: Fold | null) => void) | null>(null)
 
 /**
@@ -204,11 +204,17 @@ const FoldsInto = createContext<((id: string, fold: Fold | null) => void) | null
  * in the order the actions stand on the line, each run of one group in a
  * rounded group of its own. Outside a page's line, nothing.
  */
-export function MenuRows({ children, group = '' }: { children: ReactNode; /** Rows of one group sit together, a line between groups: the list's view, its pane. */ group?: string }): React.JSX.Element | null {
+export function MenuRows({ children, group = '', only }: {
+  children: ReactNode
+  /** Rows of one group sit together, a line between groups: the list's view, its pane. */
+  group?: string
+  /** A single row that opens something: with no other row behind the ⋯, pressing the ⋯ opens that at once, never a menu of one row (Gems' “Display…”). */
+  only?: () => void
+}): React.JSX.Element | null {
   const into = useContext(FoldsInto)
   const at = useRef<HTMLSpanElement>(null)
   const id = useId()
-  useLayoutEffect(() => void (into && at.current && into(id, { id, at: at.current, rows: children, group })))
+  useLayoutEffect(() => void (into && at.current && into(id, { id, at: at.current, rows: children, group, only })))
   useLayoutEffect(() => () => into?.(id, null), [into, id])
   return into ? <span ref={at} hidden data-fold-row /> : null
 }
@@ -284,6 +290,11 @@ export function FitActions({ children, menu, keep, room, set, spare, always = fa
   const folds = useRef(new Map<string, Fold>())
   const openNow = useRef(open)
   openNow.current = open
+  const press = (to: boolean): void => {
+    const [first, ...rest] = [...folds.current.values()].filter((one) => one.at.isConnected)
+    if (to && !menu && first?.only && !rest.length) return first.only()
+    setOpen(to)
+  }
   const [, redraw] = useReducer((n: number) => n + 1, 0)
   const [into] = useState(() => (id: string, fold: Fold | null): void => {
     if (fold) folds.current.set(id, fold)
@@ -333,7 +344,7 @@ export function FitActions({ children, menu, keep, room, set, spare, always = fa
         // stay mounted unseen, never moved into it, so opening it builds only its rows: moving them in made every
         // button, tip and menu of the bar anew on each opening, and their keys (F, ⌘F) still answer while it is shut.
         <>
-          <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+          <DropdownMenu modal={false} open={open} onOpenChange={press}>
             <Tip label="More">
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label="More" data-fit-more className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground data-[state=open]:bg-accent/60 data-[state=open]:text-foreground">

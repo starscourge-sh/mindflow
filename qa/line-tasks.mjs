@@ -354,14 +354,15 @@ await c.go('home')
 await wait(1000)
 await h.locator('aside').locator('button, [role="button"], a, [data-row]', { hasText: /^Goals/ }).first().click()
 await wait(1500)
-// With a goal open beside the list (as the owner keeps it) the line is narrow and Display sits behind ⋯ as "Display…".
+// With a goal open beside the list (as the owner keeps it) the line is narrow and Display sits behind ⋯: opened by it at
+// once where it is all the ⋯ holds, else its line "Display…".
 const display = async () => {
   for (let i = 0; i < 40 && !(await h.locator('[data-display]:visible, [data-fit-more]:visible').count()); i++) await wait(250)
   if (await h.locator('[data-display]:visible').count()) await h.locator('[data-display]:visible').first().click()
   else {
     await h.locator('[data-fit-more]:visible').first().click()
     await wait(300)
-    await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
+    if (await h.locator('[data-fit-menu]').count()) await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
   }
   await wait(400)
 }

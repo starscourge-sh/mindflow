@@ -324,6 +324,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
     sections.length > 0 && task.status === 'open' && 'separator',
     sections.length > 0 && task.status === 'open' && {
       label: 'Move to section',
+      alone: 'Move to',
       items: lanes.filter((one, n) => n !== lane && one.key !== DONE).map((one): RowItem => ({ label: one.title, run: () => moveTo(task, one.key) }))
     }
   ]

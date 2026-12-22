@@ -76,7 +76,7 @@ const display = async (name) => {
   await h.keyboard.press('f'); await wait(700)
   const panel = h.locator('[data-slot="popover-content"], [data-slot="sheet-content"]').filter({ hasText: 'View as' }).last()
   const open = (await panel.count()) > 0
-  const pick = panel.locator('button, [role="radio"], [role="menuitemradio"]').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) }).first()
+  const pick = panel.getByRole('button', { name, exact: true }).first()
   const there = open && (await pick.count()) > 0
   if (there) { await pick.click(); await wait(900) }
   await h.keyboard.press('Escape'); await wait(400)
@@ -320,10 +320,12 @@ try {
       const tag = tags.at(-1), face = document.querySelector('[data-split-card] [data-card-face]')
       const ink = document.createElement('span'); ink.className = 'text-foreground'; document.body.append(ink); const full = getComputedStyle(ink).color; ink.remove()
       const t = tag?.getBoundingClientRect(), f = face?.getBoundingClientRect()
-      const css = group ? getComputedStyle(group) : null
+      // The line goes round the folder's own row, never round the folder and all it holds (the owner, 20 Dec: a tall box).
+      const own = group && [...group.querySelectorAll('.mf-drop-place[data-keep-drop]')].find((one) => one.closest('[data-folder-group]') === group && one !== group)
+      const css = own ? getComputedStyle(own) : null
       return { hot: !!group, tag: tags.map((one) => one.textContent).join(' '),
         // Lit by a line round it, never a fill (the owner, 19 Dec: "rather just represent it using a border").
-        fill: css?.backgroundColor ?? null, line: css?.boxShadow ?? null,
+        fill: css?.backgroundColor ?? null, line: css?.boxShadow ?? null, whole: group ? getComputedStyle(group).boxShadow : null, tall: own?.getBoundingClientRect().height ?? 0,
         // What letting go does: over the sidebar, inside it right under the row (its left edge on the row's, its box within
         // the sidebar's edges), in the sidebar's full ink at the controls' size, solid on the sidebar's ground. Beside the
         // row it stood on the page next to the sidebar, over the Inbox's heading (the owner, 19 Dec: "finish").
@@ -334,7 +336,7 @@ try {
         words: t ? [Math.round(t.left), Math.round(t.right)] : null, side: (() => { const b = document.querySelector('aside').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)] })() }
     }, kid.id)
     check('over a note under an open folder, the folder lights with its rows and the tag says “Move into” it', lit.hot && lit.tag.includes('Move into') && lit.tag.includes(kid.name ?? ''), JSON.stringify({ ...lit, folder: kid.name }))
-    check('the lit folder is drawn with a line round it and no fill: nothing turns into a block', /rgba\(.*,\s*0\)|transparent/.test(lit.fill ?? '') && /inset/.test(lit.line ?? ''), JSON.stringify({ fill: lit.fill, line: lit.line }))
+    check('the lit folder is drawn with a line round its own row and no fill: nothing turns into a block', /rgba\(.*,\s*0\)|transparent/.test(lit.fill ?? '') && /inset/.test(lit.line ?? '') && lit.whole === 'none' && lit.tall > 20 && lit.tall < 40, JSON.stringify({ fill: lit.fill, line: lit.line, whole: lit.whole, tall: lit.tall }))
     check('over the sidebar, what letting go does is said inside the sidebar right under the row, within its edges, solid, in its full ink at the controls\' size', lit.size >= 13 && lit.ink && lit.solid && lit.under && !!lit.words && lit.words[0] >= lit.side[0] - 1 && lit.words[1] <= lit.side[1] + 1, JSON.stringify({ size: lit.size, ink: lit.ink, solid: lit.solid, under: lit.under, words: lit.words, side: lit.side }))
     await h.mouse.up()
     const filed = await waitFor(() => h.evaluate((id) => !document.querySelector(`[data-page] [data-row][data-id="${CSS.escape(id)}"]`) && [...document.querySelectorAll('[data-toast]')].some((one) => /Moved/.test(one.textContent)), row.id), 4000)
@@ -613,8 +615,11 @@ try {
       window.__open.push({ fold, box: fold > 0 && stage.dataset.box ? stage.dataset.box.split(',').map(Number) : null, face: f ? [f.left, f.top, f.right, f.bottom].map(Math.round) : null })
       if (performance.now() - t0 < 1200) requestAnimationFrame(look)
     }; requestAnimationFrame(look) })
-    await go(o.x, o.y - o.r - 60, 10, from)
-    await wait(300)
+    // Out over the ring's edge in one move, then held still while it opens: moved on through the opening, the paper's last
+    // frame and the row's first stood a step of the hand apart, and the walk judged the hand (22 Dec, 7 px).
+    await go(o.x, o.y - o.r + 12, 9, from)
+    await h.mouse.move(o.x, o.y - o.r - 60)
+    await wait(600)
     const opened = await h.evaluate(() => {
       const frames = window.__open ?? []
       const last = frames.findLastIndex((one) => one.box)

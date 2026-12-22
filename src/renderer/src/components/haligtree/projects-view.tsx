@@ -183,7 +183,7 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   const folder = allFolders.find((one) => one.id === project.folder)
   // Its working folder, picked from Writing's folders (one per project), or let go; the folder itself is never touched.
   const folderItems = (): RowItem[] => [
-    { label: folder ? 'Link another folder…' : 'Link a folder…', items: allFolders.filter((one) => !one.archived && one.id !== folder?.id).map((one): RowItem => ({ label: pathSaid(allFolders, one.id), run: () => linkFolder(project, one) })) },
+    { label: folder ? 'Link another folder…' : 'Link a folder…', alone: 'Link', items: allFolders.filter((one) => !one.archived && one.id !== folder?.id).map((one): RowItem => ({ label: pathSaid(allFolders, one.id), run: () => linkFolder(project, one) })) },
     !!folder && { label: `Unlink ${folder.name}`, hint: 'Its notes stay in the folder', run: () => linkFolder(project, null) }
   ]
   const menu = (): RowItem[] => [...projectMenu([project], all, { onRename: () => setNaming(true), onIcon: () => setPicking(true) }), 'separator', ...folderItems()]

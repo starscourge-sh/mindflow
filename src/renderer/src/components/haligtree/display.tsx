@@ -831,8 +831,8 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
     event.preventDefault()
     if (views[at].id !== density) (chime('tap'), onDensity(views[at].id))
   }
-  // A choice in one of its menus is inside Display, not a click away.
-  const inside = (event: Event): void => void ((event.target as Element | null)?.closest?.('[data-slot="dropdown-menu-content"]') && event.preventDefault())
+  // A choice in one of its menus is inside Display, not a click away; so is the ⋯ it hangs from, whose press shuts it.
+  const inside = (event: Event): void => void (((event.target as Element | null)?.closest?.('[data-slot="dropdown-menu-content"]') || more.current?.contains(event.target as Node)) && event.preventDefault())
   // One column of names for the whole panel, across its islands (main.css .mf-panel-names): every picker starts at one edge.
   const panel = (
     <div className="mf-panel-names">
@@ -903,7 +903,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
         one choice had three homes, and neither the panel nor the submenu's twin beside it was plainly the real one. */}
     {!hidden && middle}
     {!hidden && (
-      <MenuRows group="view">
+      <MenuRows group="view" only={() => show(!openNow.current)}>
         <FoldItem icon={SlidersHorizontal} label={filtered ? `Display… (${plural(filtered, 'filter')} on)` : 'Display…'} keys="F" onSelect={() => show(true)} />
       </MenuRows>
     )}

@@ -1769,14 +1769,17 @@ try {
     // Back up as a person goes back up a long list: its "Back to top", then the page's own bar is on show again.
     const toTop = h.locator('[data-page="nuggets"] button[aria-label="Back to top"]').first()
     if (await toTop.isVisible().catch(() => false)) await toTop.click()
-    // Display, as a person reaches it: a list page's one ⋯ always holds Display (cf69a51b1, “one
-    // toolbar that keeps its shape”), and its “Display…” row opens the panel beside it.
+    // Display, as a person reaches it: Gems' ⋯ holds nothing else, so one press opens it, never a menu of one line
+    // (22 Dec), and a second press shuts it.
     const fitMore = h.locator('[data-page="nuggets"] [data-fit-more]').first()
     await until(() => fitMore.isVisible())
-    const openDisplay = async () => {
-      await fitMore.click(); await wait(400)
-      await h.locator('[data-fit-menu] [role^="menuitem"]', { hasText: /^Display…/ }).first().click()
-    }
+    const panels = () => h.evaluate(() => ({ menu: document.querySelectorAll('[data-fit-menu]').length, display: [...document.querySelectorAll('[data-slot="popover-content"] [data-panel-row]')].length }))
+    const openDisplay = async () => { await fitMore.click(); await wait(500) }
+    await openDisplay()
+    const once = await panels()
+    await openDisplay()
+    const twice = await panels()
+    check('Gems’ ⋯ opens Display at one press, with no menu of one line between, and a second press shuts it', once.menu === 0 && once.display > 0 && twice.menu === 0 && twice.display === 0, JSON.stringify({ once, twice }))
     check('and draws no folder of its own', (await h.locator('[data-page="nuggets"] [data-folder-open]').count()) === 0)
     const lines = (await c.v('groups', 'nugget')).find((one) => one.name === 'Lines from books')
     if (OWNER && !lines) notInBook('the example book\'s “Lines from books” group of gems')

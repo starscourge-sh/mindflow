@@ -2824,7 +2824,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         // On every tab, a subtask written in place under it; in a project with sections, into another: each in its island.
                         ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task, true), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
                           step: example ? undefined : () => addSubtaskHere(task.id),
-                          moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
+                          moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', alone: 'Move to', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
                       ]}>
                       <div
