@@ -3,7 +3,7 @@ import { copyRange } from "@/lib/copy-blocks"
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { bleedAt, cutoutAt, labelAt } from "@/components/image/picture-looks"
 import { shelvePicture } from "@/extensions/stickers"
-import { Children, useEffect, useRef, useState } from "react"
+import { Children, memo, useEffect, useRef, useState } from "react"
 import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import { liftTarget } from "@tiptap/pm/transform"
 import type { Node as PMNode } from "@tiptap/pm/model"
@@ -132,6 +132,17 @@ function MenuFoot({ children }: { children: React.ReactNode }): React.JSX.Elemen
   )
 }
 
+/**
+ * The menu's rows, left as they were last drawn once it is on its way out. A line turned into something else is no longer
+ * the block the menu was opened on, so the rows that belong to it went while the menu was still fading: it shrank to
+ * four lines first, at every “Turn into” (read in a walk's frames, 22 Dec).
+ */
+const Rows = memo(
+  ({ children }: { leaving: boolean; children: React.ReactNode }) => <div className="tiptap-block-menu-list mf-more">{children}</div>,
+  (_was, now) => now.leaving
+)
+Rows.displayName = "Rows"
+
 /** What the menu is titled for the block it is on, in Notion's words: never "Block". */
 const KIND_NAMES: Record<string, string> = {
   paragraph: "Paragraph", heading: "Heading", listItem: "List item", taskItem: "Task", bulletList: "List", orderedList: "Numbered list", taskList: "Tasks",
@@ -250,18 +261,18 @@ export function BlockMenu({
     // Opened again while it was still fading out, the field is the same one, so `autoFocus` (below) is not run again.
     input.current?.focus()
     // A change to the note while the menu is open (a save, a word typed elsewhere) moves the block with it: the menu
-    // still acts on the block it was opened for, and on nothing once that block is gone.
+    // still acts on the block it was opened for, and goes once that block does.
+    let at = target
     const follow = ({ transaction }: { transaction: Transaction }): void => {
-      if (!transaction.docChanged) return
-      setBlock((was) => {
-        if (!was) return was
-        const { pos, deleted } = transaction.mapping.mapResult(was.pos, 1)
-        return deleted ? null : { ...was, pos }
-      })
+      if (!transaction.docChanged || !at) return
+      const { pos, deleted } = transaction.mapping.mapResult(at.pos, 1)
+      at = deleted ? null : { ...at, pos }
+      if (at) setBlock(at)
+      else if (!holds || picked < 2) onOpenChange(false)
     }
     editor.on("transaction", follow)
     return () => void editor.off("transaction", follow)
-  }, [open, targetRef, editor])
+  }, [open, targetRef, editor, onOpenChange])
 
   /**
    * Mark the row Enter would take, so it looks picked the way a cmdk row does.
@@ -291,6 +302,9 @@ export function BlockMenu({
     // a mismatch means the position no longer names the block that was clicked.
     return node && node.type.name === block.name ? { node, pos: block.pos } : null
   }
+
+  /** The block it was opened for is another kind now, or not there: every row of this menu closes it, so it is leaving. */
+  const gone = !!block && !many && !resolve()
 
   /** Commands read the selection, so move it into the handle's block first. */
   const at = (run: () => void) => {
@@ -781,7 +795,7 @@ export function BlockMenu({
           }}
         />
 
-        <div className="tiptap-block-menu-list mf-more">
+        <Rows leaving={!open || gone}>
         {/* A misspelt word: its fixes one step away under "Spelling ›", so the block's own lines stay where they always are. */}
         {spelling && !term ? (
           <>
@@ -1217,7 +1231,7 @@ export function BlockMenu({
           ) : null}
         </MenuFoot>
         </>)}
-        </div>
+        </Rows>
 
       </DropdownMenuContent>
     </DropdownMenu>

@@ -691,7 +691,16 @@ try {
     const turn = async (spec, into) => {
       await rightClick(spec)
       await rowIn(MENU, 'Turn into').hover(); await h.locator(SUB).first().waitFor({ timeout: 2000 })
+      // Every row it opened with stays on it until it is gone: turned, the line was no longer the block the menu was for, and
+      // the menu shrank to four rows before it faded (22 Dec).
+      await h.evaluate((MENU) => {
+        const list = document.querySelector(MENU).querySelector('.tiptap-block-menu-list'), rows = () => list.querySelectorAll('[role^="menuitem"]').length
+        window.menuKept = { was: rows(), least: rows() }
+        new MutationObserver(() => list.isConnected && (window.menuKept.least = Math.min(window.menuKept.least, rows()))).observe(list, { childList: true, subtree: true })
+      }, MENU)
       await rowIn(SUB, into).click({ timeout: 2000 }); await wait(250)
+      const kept = await h.evaluate(() => window.menuKept)
+      if (kept.least < kept.was) throw new Error(`the menu dropped from ${kept.was} rows to ${kept.least} as it closed`)
       await putAway()
     }
     for (const kind of kinds) {
