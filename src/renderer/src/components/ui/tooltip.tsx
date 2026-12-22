@@ -150,6 +150,7 @@ function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
+        data-tip-card=""
         sideOffset={sideOffset}
         collisionPadding={TIP_ROOM}
         // Inside the window always: slid along its side, or turned to the other side, never cut at an edge.

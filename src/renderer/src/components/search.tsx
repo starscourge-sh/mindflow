@@ -806,7 +806,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     // Arc's command bar, by click: the scrim fades in over 120ms and the panel
     // rises 6px into place. By ⌘K it is simply there (sheetMotion).
     // In a pane it is the page itself: the same box, list and keys, with a calm line over them saying what the pane is for.
-    <motion.div role={present && !inPane ? 'dialog' : undefined} aria-modal={(present && !inPane) || undefined} aria-label="Search"
+    <motion.div role={present && !inPane ? 'dialog' : undefined} aria-modal={(present && !inPane) || undefined} aria-label="Search" data-search-over={(present && !inPane) || undefined}
       {...(inPane ? {} : sheet.scrim)} data-pane-picker={inPane ? '' : undefined} data-keeps-size={inCard || undefined}
       className={inPane ? 'flex min-h-0 min-w-0 flex-1 flex-col' : inCard ? `@container absolute inset-0 z-50 flex justify-center rounded-[inherit] bg-background ${present ? '' : 'pointer-events-none'}` : `fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[10vh] ${present ? '' : 'pointer-events-none'}`} onMouseDown={inPane ? undefined : onClose}>
       {inPane && (

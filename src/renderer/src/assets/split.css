@@ -136,7 +136,7 @@
 html[data-split-drag] :is(.mf-drag-picture [data-carried-card], [data-carried-self]) {
   opacity: 0 !important;
 }
-html[data-split-drag] [role='dialog'][aria-label='Search'] {
+html[data-split-drag] [data-search-over] {
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms var(--mf-ease);

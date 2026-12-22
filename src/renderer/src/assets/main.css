@@ -5160,7 +5160,7 @@ html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-do
 /* One floating thing at a time: a name's card (note-preview.tsx) is up, so no tooltip beside it ("Change who said it"
    stood over Marcus Aurelius's card, 23 Nov). */
 /* Named on the root by note-preview.tsx while its card is up, never :root:has() (see [data-cover-up] above). */
-:root[data-preview-up] [data-slot='tooltip-content'] { visibility: hidden; }
+:root[data-preview-up] [data-tip-card] { visibility: hidden; }
 
 /* Marquee (components/haligtree/marquee.tsx): rest, glide to the end, rest, glide back. Its keyframes rest a fixed share
    of the cycle at each end (2s of it); the travel is linear so the words read at an even pace. */
@@ -5345,8 +5345,10 @@ aside:has(> .mf-orbit) { isolation: isolate; }
 @keyframes mf-mote-lively { 0%, 100% { opacity: 0.25; transform: translate(0, 0) scale(0.9); } 50% { opacity: 0.95; transform: translate(2px, -7px) scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .mf-orbit-grain-on, .mf-mote-calm, .mf-mote-lively { animation: none; } .mf-orbit-circle, .mf-orbit-ring { transition: none; } }
 /* While something is carried, no tooltip shows (the Bin's "Bin  G D" sat over the place it was carried to); and while the
-   hand is in the Bin's ring, the split's cards step back. */
-:root:is([data-split-drag], [data-bin-open]) [data-slot='tooltip-content'] { display: none; }
+   hand is in the Bin's ring, the split's cards step back. By a mark only a tooltip has, never its `data-slot` (nor Search
+   by its `role`, split.css): the browser looks at every element that wears the attribute, about 170 of them, each time the
+   drag's mark comes or goes, and the moment of a drop paid for it (22 Dec). */
+:root:is([data-split-drag], [data-bin-open]) [data-tip-card] { display: none; }
 :root[data-bin-owns] [data-split-zone] { opacity: 0.25 !important; scale: 0.97; transition: opacity 160ms var(--mf-ease), scale 160ms var(--mf-ease); }
 /* Over a place in the sidebar (a folder, Writing, the Queue), or anywhere over the sidebar: the place has it, and the
    split's cards fade away, so filing a row never shows "Open on the left" (item 176). */
