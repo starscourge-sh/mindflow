@@ -312,15 +312,12 @@ export async function noteNamed(label: string, findNotes: NoteLinkOptions["findN
   const name = label.trim()
   const make = typeof window !== "undefined" ? window.api?.captures?.create : undefined
   if (!name || !make) return null
-  const found = (await Promise.resolve(findNotes(name)).catch(() => [] as NoteSuggestion[])).find((one) => one.label.trim().toLowerCase() === name.toLowerCase() && !/^(person|work|tag|task):/.test(one.id))
+  // A look that fails is said as itself (ui.tsx `onFail`): taken for “no such note”, it made a second one, empty.
+  const found = (await findNotes(name)).find((one) => one.label.trim().toLowerCase() === name.toLowerCase() && !/^(person|work|tag|task):/.test(one.id))
   if (found || !making) return found ?? null
-  try {
-    // Its name as its first line, so words written under it never rename it.
-    const body = { type: "doc", content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: name }] }, { type: "paragraph" }] }
-    return { id: await make({ kind: "note", title: name, body }), label: name, kind: "note", made: true }
-  } catch {
-    return null
-  }
+  // Its name as its first line, so words written under it never rename it.
+  const body = { type: "doc", content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: name }] }, { type: "paragraph" }] }
+  return { id: await make({ kind: "note", title: name, body }), label: name, kind: "note", made: true }
 }
 
 /** A page made by a link that may yet go: no other link is pointed at it meanwhile. */
@@ -340,7 +337,7 @@ export type Brought = { found: "brought" | "here"; link: string; title: string; 
  */
 export async function bringFromVault(label: string, path?: string): Promise<Brought | null> {
   const ask = typeof window !== "undefined" ? window.api?.haligtree : undefined
-  const brought = ((await ask?.("vault:bring", label, path).catch(() => null)) ?? null) as Brought | null
+  const brought = ((await ask?.("vault:bring", label, path)) ?? null) as Brought | null
   if (brought?.found !== "brought") return brought
   // A note, its link its bare id (every note one kind, 18 Dec).
   const id = brought.link

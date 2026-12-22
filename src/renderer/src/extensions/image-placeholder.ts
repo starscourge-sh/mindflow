@@ -44,6 +44,12 @@ export const ImagePlaceholder = Node.create({
         parseHTML: (element) => element.getAttribute("data-missing"),
         renderHTML: ({ missing }) => (missing ? { "data-missing": missing } : {}),
       },
+      // Found, but too big to keep in a note: its size, so the row says that and not “not found”.
+      tooBig: {
+        default: null,
+        parseHTML: (element) => Number(element.getAttribute("data-too-big")) || null,
+        renderHTML: ({ tooBig }) => (tooBig ? { "data-too-big": tooBig } : {}),
+      },
       width: {
         default: null,
         parseHTML: (element) => element.getAttribute("data-width"),

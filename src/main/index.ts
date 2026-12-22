@@ -4600,7 +4600,7 @@ app.on('second-instance', (_event, argv) => {
  */
 const isFinderFile = (path: string): boolean => /\.(md|markdown|pdf)$/i.test(path)
 const finderFiles: string[] = []
-let openFinderFile: ((path: string) => Promise<void>) | null = null
+let openFinderFile: ((path: string) => Promise<boolean>) | null = null
 function fromFinder(path: string): void {
   if (!isFinderFile(path)) return
   if (openFinderFile) void openFinderFile(path)
@@ -4666,22 +4666,35 @@ function importProgress(at: { done: number; total: number; what: 'notes' | 'open
   if (home && !home.isDestroyed()) home.webContents.send('import:progress', at)
 }
 
+/** Why a folder or file on the Mac could not be read, in words. */
+const whyShut = (error: unknown): string => {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  return code === 'EPERM' || code === 'EACCES' ? `your Mac does not let ${APP_NAME} open it` : code === 'ENOENT' ? 'it is no longer there' : error instanceof Error ? error.message : String(error)
+}
+
 /**
  * A vault's folders at its top, each with how many notes it holds (however
  * deep), for choosing which to bring in. Notes at the top of the vault are
- * the folder with no name, said as the vault's own.
+ * the folder with no name, said as the vault's own. One the Mac will not let
+ * the app read is a row of its own, with why, never fewer notes and no word.
  */
 async function vaultFolders(root: string): Promise<NotesFolder[]> {
   const counts = new Map<string, number>()
+  const shut: NotesFolder[] = []
   const walk = async (folder: string, top: string): Promise<void> => {
-    for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+    const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
+      const path = relative(root, folder)
+      shut.push({ id: path, name: path.split('/').join(' / ') || basename(root), count: 0, unread: whyShut(error) })
+      return []
+    })
+    for (const entry of entries) {
       if (entry.name.startsWith('.')) continue
       if (entry.isDirectory()) await walk(join(folder, entry.name), top || entry.name)
       else if (entry.name.endsWith('.md')) counts.set(top, (counts.get(top) ?? 0) + 1)
     }
   }
   await walk(root, '')
-  return [...counts].map(([id, count]) => ({ id, name: id || basename(root), count })).sort((a, b) => (a.id ? 1 : 0) - (b.id ? 1 : 0) || a.name.localeCompare(b.name))
+  return [...[...counts].map(([id, count]): NotesFolder => ({ id, name: id || basename(root), count })), ...shut].sort((a, b) => (a.id ? 1 : 0) - (b.id ? 1 : 0) || a.name.localeCompare(b.name))
 }
 
 /** The import under way, stopped from its chip: Apple Notes, a vault (chosen folders or the whole folder), or files and Anki decks. */
@@ -4713,7 +4726,9 @@ async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFol
         notes: [
           filedSaid(groups, got.made.length),
           got.stopped ? 'Stopped before the end: bring the same folders in again to carry on. Notes already here are skipped.' : '',
+          got.failed ? 'Notes stopped answering before the end: bring the same folders in again to carry on. Notes already here are skipped.' : '',
           got.already ? `${plural(got.already, 'was', 'were')} already here, from an earlier import, and ${got.already === 1 ? 'was' : 'were'} left as ${got.already === 1 ? 'it was' : 'they were'}.` : '',
+          got.unread.length ? `${plural(got.unread.length, 'note')} could not be read out of Notes and ${got.unread.length === 1 ? 'is' : 'are'} not here: ${got.unread.map((one) => quoted(one, 60)).join(', ')}. Bring the same folders in again to try ${got.unread.length === 1 ? 'it' : 'them'} again.` : '',
           got.locked ? `${num(got.locked)} locked ${got.locked === 1 ? 'note was' : 'notes were'} left in Notes: unlock ${got.locked === 1 ? 'it' : 'them'} there to bring ${got.locked === 1 ? 'it' : 'them'} in.` : '',
           got.missing ? `${plural(got.missing, 'picture or file', 'pictures and files')} could not be read out of Notes and ${got.missing === 1 ? 'was' : 'were'} left out.` : '',
           got.empty ? `${num(got.empty)} empty ${got.empty === 1 ? 'note was' : 'notes were'} skipped.` : ''
@@ -4763,8 +4778,16 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
   const files = new Map<string, string>()
   const everyFile = new Set<string>()
   const kept: string[] = []
+  // Folders the Mac would not open: each named at the end, with why.
+  const shut: string[] = []
   const walk = async (folder: string): Promise<void> => {
-    for (const entry of await readdir(folder, { withFileTypes: true })) {
+    const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
+      // The whole folder unread is no import at all: said as it fails. One inside it is left behind, and the rest comes in.
+      if (folder === root) throw error
+      shut.push(`${relative(root, folder)} (${whyShut(error)})`)
+      return []
+    })
+    for (const entry of entries) {
       if (entry.name.startsWith('.')) continue
       const path = join(folder, entry.name)
       // Key files themselves stay behind; a note or folder only named like
@@ -4794,10 +4817,13 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
 
   let pictures = 0
   let attached = 0
+  // There in the folder, but it could not be read or kept: named at the end, never counted as not found.
+  const unkept = new Set<string>()
   // As a pasted embed is kept (obsidian.ts), and counted for the report.
   const keep = async (path: string): Promise<{ src: string; size: number; image: boolean } | null> => {
     const stored = await keepFile(path)
     if (stored) stored.image ? (pictures += 1) : (attached += 1)
+    else unkept.add(relative(root, path))
     return stored
   }
   // What a match becomes, worked out one at a time because storing a file waits.
@@ -4885,7 +4911,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
         const stored = found && (await keep(found))
         const name = target.trim().split('/').pop()!
         // Not in the vault: its name in words, rather than the syntax that pointed at it.
-        if (!stored) return (missingHere.push(name), name)
+        if (!stored) return (found || missingHere.push(name), name)
         return shown(stored, name, /^\d+(x\d+)?$/.test(width?.trim() ?? '') ? width.trim().split('x')[0] : undefined, inTable)
       })
       // [[report.pdf]] or [[photo.png|alias]], no "!": Obsidian's link to a file in the vault. The file comes
@@ -4913,7 +4939,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
         if (/\.md$/i.test(local) || !/\.[a-z0-9]{1,12}$/i.test(local)) return null
         const found = fileFor(path, local)
         const stored = found && (await keep(found))
-        if (!stored) return (match[1] && missingHere.push(local.split('/').pop()!), null)
+        if (!stored) return (match[1] && !found && missingHere.push(local.split('/').pop()!), null)
         return stored.image ? `![${match[2]}](${stored.src})` : shown(stored, match[2] || local.split('/').pop()!, undefined, inTable)
       })
       // <img src="..." width="40px">, as Notion writes them: a picture with its width.
@@ -4928,7 +4954,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
           }
           const found = fileFor(path, src)
           const stored = found && (await keep(found))
-          if (!stored) return (missingHere.push(src.split('/').pop()!), '')
+          if (!stored) return (found || missingHere.push(src.split('/').pop()!), '')
           src = stored.src
         }
         return `![${width ? `${inTable ? '\\|' : '|'}${width}` : ''}](${src})`
@@ -5017,6 +5043,8 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     marked ? `${plural(marked, 'note came', 'notes came')} in marked private: ${marked === 1 ? 'its name sounds' : 'their names sound'} like passwords or logins.` : '',
     kept.length ? `Left out because ${kept.length === 1 ? 'it looks' : 'they look'} like passwords or keys: ${kept.join(', ')}.` : '',
     unread.length ? `Left out because ${unread.length === 1 ? 'it could not be read as text' : 'they could not be read as text'}: ${unread.join(', ')}.` : '',
+    shut.length ? `${plural(shut.length, 'folder')} could not be read, so nothing in ${shut.length === 1 ? 'it' : 'them'} came in: ${shut.join(', ')}.` : '',
+    unkept.size ? `${plural(unkept.size, 'picture or file', 'pictures and files')} could not be read and stayed behind: ${[...unkept].join(', ')}.` : '',
     signal?.aborted ? `Stopped before the end: bring the same ${pick ? 'folders' : 'folder'} in again to carry on. Notes already here are skipped.` : ''
   ].filter(Boolean)
   // Filed into Pages: said in place of the Inbox's line.
@@ -5075,9 +5103,6 @@ async function bringLinked(name: string, path?: string): Promise<{ found: 'broug
     const made = await busy(() => bringVault(one.root, true, { folders: [], signal: new AbortController().signal }, undefined, [one.path], groups))
     // Nothing came in: the file was empty (as the import skips one).
     return made[0] ? { found: 'brought', link: made[0].link, title: made[0].title, path: one.path, groups } : { found: 'none', vault: true, unread: [] }
-  } catch {
-    // A folder in it that cannot be read (permissions, a cloud copy not on this Mac): said as the vault unread.
-    return { found: 'none', vault: true, unread: [one.root] }
   } finally {
     setImporting(false)
     changed()
@@ -7052,6 +7077,7 @@ app.whenReady().then(() => {
   }
 
   // Files opened with Haligtree from Finder (fromFinder, above), now that the store and the book are up.
+  // Whether it came in, for “Send files to Haligtree” to count by: a note made or here already, a book kept.
   openFinderFile = async (path) => {
     const name = basename(path)
     try {
@@ -7059,21 +7085,23 @@ app.whenReady().then(() => {
         // Into Media with no note, as every file sent from Finder goes, then open. Stored by its bytes, so the same book opened again, under any name, is the one already kept.
         const told = await addMedia([{ path }])
         const book = [...told.added, ...told.revived, ...told.met][0]
-        if (!book) return inHome('haligtree:toast', { text: addSaid(told), tone: 'warning' })
-        return sendHome('pdf', pdfsToFind(database()).find((one) => one.id.startsWith(`${book.src}|`))?.id ?? `${book.src}|${name}`)
+        if (!book) return (inHome('haligtree:toast', { text: addSaid(told), tone: 'warning' }), false)
+        return (sendHome('pdf', pdfsToFind(database()).find((one) => one.id.startsWith(`${book.src}|`))?.id ?? `${book.src}|${name}`), true)
       }
       const before = alreadyImported(path)
       const made = before ?? importNote(path, await readFile(path, 'utf8'), (await stat(path)).mtime, false, true)
-      if (made === 'empty') return inHome('haligtree:toast', { text: `${name} is empty, so there was nothing to bring in.`, tone: 'info' })
-      if (made === 'already here' || made === 'updated') return
+      if (made === 'empty') return (inHome('haligtree:toast', { text: `${name} is empty, so there was nothing to bring in.`, tone: 'info' }), false)
+      if (made === 'already here' || made === 'updated') return true
       if (!before) {
         changed()
         for (const win of BrowserWindow.getAllWindows()) win.webContents.send('imports:ready')
       }
       // A gem brought in is a note too: its link is its id.
       sendHome('capture', made.link)
+      return true
     } catch (error) {
       inHome('haligtree:toast', { text: `${name} could not be opened: ${error instanceof Error ? error.message : String(error)}`, tone: 'error' })
+      return false
     }
   }
   for (const path of finderFiles.splice(0)) void openFinderFile(path)
@@ -7081,14 +7109,15 @@ app.whenReady().then(() => {
   // as Media's own "Add" takes them, no note made, saying the same words; Markdown or text comes in as one opened with Haligtree does.
   whenFilesSent(async (paths) => {
     const words = paths.filter((path) => /\.(md|markdown|txt)$/i.test(path))
-    for (const path of words) await openFinderFile!(path).catch(() => undefined)
+    let came = 0
+    for (const path of words) if (await openFinderFile!(path)) came += 1
     const files = paths.filter((path) => !words.includes(path))
     const told = files.length ? await addMedia(files.map((path) => ({ path }))) : null
     if (told) {
       // Said in the main window, with Undo, as any add is.
       inHomeQuietly('haligtree:media-told', told)
     }
-    return { words: words.length, said: told ? addSaid(told) : '' }
+    return { words: came, said: told ? addSaid(told) : '' }
   })
   // ⌘K on a file with no note, from any window: Media, on that tile.
   ipcMain.handle('haligtree:media:show', (_event, src: unknown) => {
@@ -7274,8 +7303,7 @@ app.whenReady().then(() => {
     if (!/\.(md|markdown|txt|text)$/i.test(String(name ?? '')) || !openFinderFile) return false
     const copy = copyOut(src, name, true)
     if (!copy) return false
-    await openFinderFile(copy.to)
-    return true
+    return openFinderFile(copy.to)
   })
   // "Open in its app": a copy, never the stored file, handed to whatever the system opens it with.
   ipcMain.handle('open-file', async (_event, src: unknown, name: unknown) => {

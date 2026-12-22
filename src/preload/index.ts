@@ -248,7 +248,7 @@ const api = {
     ipcRenderer.invoke('fetch-image', href),
 
   /** Find pictures a note from Obsidian points at in the vaults Obsidian knows, and store them. */
-  bringEmbeds: (refs: string[]): Promise<({ src: string; name: string; size: number; image: boolean } | null)[]> =>
+  bringEmbeds: (refs: string[]): Promise<({ src: string; name: string; size: number; image: boolean } | { name: string; size: number; tooBig: true } | null)[]> =>
     ipcRenderer.invoke('obsidian:bring', refs),
 
   /** Swap the window between the capture size and the roomier one. */

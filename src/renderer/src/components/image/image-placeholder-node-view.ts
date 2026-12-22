@@ -8,6 +8,7 @@ import { ImagePlaceholderView } from "@/components/image/image-placeholder-view"
 import { copyOf } from "@/lib/icon-markup"
 import { WAKE, lazyRoot } from "@/lib/lazy-root"
 import { stopLikeTiptap } from "@/lib/plain-node-view"
+import { goneSaid } from "../../../../main/embeds"
 
 /** The row's picture, the one ImagePlusIcon draws. */
 const ICON =
@@ -18,7 +19,7 @@ const live = (node: PMNode): boolean => !!node.attrs.open
 /** A picture from Obsidian still being looked for: the orb, and nothing to click yet (image-placeholder-view.tsx). */
 const waiting = (node: PMNode): boolean => !!node.attrs.embed && !node.attrs.missing
 const BRINGING = "Bringing the picture in…"
-const words = (node: PMNode): string => (node.attrs.missing ? `Picture not found in your Obsidian vaults: ${node.attrs.missing}` : "Add an image")
+const words = (node: PMNode): string => (node.attrs.missing ? goneSaid(node.attrs.missing, node.attrs.tooBig) : "Add an image")
 
 /**
  * Waiting pictures that come on the screen, woken: React draws the orb for those only. A whole note pasted from
