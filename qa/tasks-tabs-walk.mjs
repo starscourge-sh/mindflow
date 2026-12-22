@@ -1098,10 +1098,6 @@ try {
     const onHome = () => h.locator('[data-page] [data-index] [data-task-title]').allInnerTexts()
     // “Tasks” there shows tasks: it opened with a shelf of books above them (22 Dec).
     const shelves = () => h.evaluate(() => ['Continue reading', 'Next up', 'Sources lately'].filter((one) => document.querySelector('[data-page="home"]')?.textContent?.includes(one)))
-    await side('Home')
-    const underAll = await shelves()
-    await homeTasks()
-    check('Home: “All” has the books and the sources, “Tasks” only the tasks', underAll.length === 3 && (await shelves()).join() === 'Next up', JSON.stringify({ underAll, underTasks: await shelves() }))
     const places = {
       matrix: [() => null, h.locator('[data-matrix-list] [data-card]', { hasText: 'Revise for the astrophysics exam' }).first().locator('[data-task-tick]')],
       Home: [homeTasks, h.locator('[data-page] [data-index]', { hasText: 'Revise for the astrophysics exam' }).first().locator('[data-task-tick]')],
@@ -1119,6 +1115,10 @@ try {
     }
     check('a task running over days: its circle on the matrix, Home and the Calendar touches today and never finishes it; pressed again, that is taken back',
       Object.values(places).length === 3 && Object.keys(places).every((where) => pressed[where][0] === 'open, touched' && pressed[where][1] === 'open'), JSON.stringify(pressed))
+    await side('Home')
+    const underAll = await shelves()
+    await homeTasks()
+    check('Home: “All” has the books and the sources, “Tasks” only the tasks', underAll.length === 3 && (await shelves()).join() === 'Next up', JSON.stringify({ underAll, underTasks: await shelves() }))
     // Ticked by mistake on Home and its circle pressed again: open, and nothing counted for the day (its page, Stats and
     // the week's digest read the same ticks). Only Undo took the count back before.
     const { id: chainId } = await s.v('task:add', 'Oil the bike chain !1 today 11:57pm', null, true)
@@ -1189,6 +1189,8 @@ try {
       return ((await row.innerText({ timeout: 4000 }).catch(() => '')).match(/\d+\/\d+/) ?? [''])[0]
     }
     const counts = { Tasks: await says('[data-task-row]') }
+    // Home's “Next up” holds twelve, and this walk has made more than that by now: one of its own finished makes room.
+    await s.v('task:done', (await named('Ring the dentist'))?.id)
     await homeTasks(); counts.Home = await says('[data-page] [data-index]')
     check('a task with one of its two subtasks in Maybe counts both on Home as in Tasks', counts.Tasks === '0/2' && counts.Home === counts.Tasks, JSON.stringify(counts))
   }

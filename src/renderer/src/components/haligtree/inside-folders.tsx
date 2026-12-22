@@ -128,6 +128,23 @@ export type RoundRows = {
 }
 export const RoundRowsContext = createContext<RoundRows | null>(null)
 
+/** What the list these folders stand over is searched for, '' when it is not: only what matches stands (FolderRows). */
+export const SearchedContext = createContext('')
+/** Kept in its folder and in sight there, and a match for the words searched. */
+const standsIn = (one: Kept, query: string): boolean => !one.archivedAt && one.capture?.status !== 'discarded' && (!query || matches(one.title, query, one.fields))
+/** What a search finds in the folders under this one, at any depth: notes, and folders by their own name. For the list
+ *  they stand over: its count, and whether “Nothing matches” is true. Not searched, nothing is read. */
+export function useFoundUnder(parent: string | null, query: string): { notes: number; folders: number } {
+  const { byId, homes, folders } = useKept(!!query)
+  if (!query) return { notes: 0, folders: 0 }
+  const under = (id: string | null): Folder[] => folders.filter((one) => !one.archived && (one.parent ?? null) === id).flatMap((one) => [one, ...under(one.id)])
+  const inside = under(parent)
+  const ids = new Set(inside.map((one) => one.id))
+  return { notes: [...byId.values()].filter((one) => ids.has(homes[one.id]) && standsIn(one, query)).length, folders: inside.filter((one) => named(one, query)).length }
+}
+/** A folder found by its own name. */
+export const named = (one: Folder, query: string): boolean => one.name.toLowerCase().includes(query.toLowerCase())
+
 /** In no folder's list that holds pages or gems (a folder's Notes): the folders' rows pick among themselves, as Home's do. */
 export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => Kept[], writing = false,
   /** Where its keys (Esc, ⌘A, ⌘G) answer: on a row hung in a folder, or anywhere in the list that holds these rows too. */
@@ -138,7 +155,7 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   top: Kept[] | null = null): RoundRows {
   const { byId, homes, inView } = useKept(on)
   const drawn = useRef<string[]>([])
-  const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && !one.archivedAt && one.capture?.status !== 'discarded' && (!query || matches(one.title, query, one.fields)))
+  const things = (folder: string): Kept[] => [...byId.values()].filter((one) => homes[one.id] === folder && standsIn(one, query))
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
   const shown = on ? walk(things) : []
   const several = usePickMixed(shown.map((one) => ({ type: 'capture', id: one.id, title: one.title, private: one.private, status: one.capture?.status ?? one.status })),

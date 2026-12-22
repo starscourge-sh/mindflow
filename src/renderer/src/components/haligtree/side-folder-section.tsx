@@ -1,7 +1,7 @@
 import { archiveFolders } from '@/lib/archive'
 import { runAt } from '@/lib/picked-run'
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { RoundRowsContext, idsIn, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
+import { RoundRowsContext, SearchedContext, idsIn, named, onShowIn, useOwnRows, type Grouped, type Kept, type RoundRows } from './inside-folders'
 import { useFullMenu } from './side-menu'
 import { folderProjectItem, projects } from '@/lib/projects'
 import { CalendarDays, Check, ChevronRight, CircleCheck, MoreHorizontal, Plus } from 'lucide-react'
@@ -490,7 +490,9 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
   // the name ends short of them then, never under them ("Words worth know…" under its chevron, "…" and "+", 25 Nov).
   const tools = (onFold && !page ? 1 : 0) + 1 + (adds ? 1 : 0)
   const toolsRoom = `${tools * 20 + (tools - 1) * 2 + (page ? 8 : 6) + 4}px`
-  const roomy = 'group-hover/fold:pr-(--tools) group-focus-within/fold:pr-(--tools) [:root:is([data-dragging],[data-split-drag])_&]:!pr-2'
+  // Only while they show: pointed at, or reached by keys. The row itself pressed kept their room with nothing in it, its
+  // count left standing in the middle of the row (22 Dec).
+  const roomy = 'group-hover/fold:pr-(--tools) group-has-[[data-fold-tools]:focus-within]/fold:pr-(--tools) [:root:is([data-dragging],[data-split-drag])_&]:!pr-2'
   // A button at the row's right wears the app's hover fill when reached by keys too, never a ring drawn round it.
   const tool = 'mf-hit relative flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:!outline-none focus-visible:bg-accent focus-visible:text-foreground'
   // Writing's own row in the sidebar, copied (home.tsx): the icon gives way to its fold on pointing, and its "…" and
@@ -531,7 +533,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
               {/* Its name is what its carried card says (carry.tsx `titleOf`), never its emoji. */}
               <span data-title="" className="flex min-w-0 flex-1"><Weighted on={here} className="flex-1 text-left truncate">{folder.name}</Weighted></span>
               {/* An empty folder shows no count: a "0" reads as something to see to. */}
-              {!!n && <span className="transition-opacity duration-80 group-hover/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100"><Count n={n} className="text-xs text-muted-foreground" /></span>}
+              {!!n && <span className="transition-opacity duration-80 group-hover/fold:opacity-0 group-has-[[data-fold-tools]:focus-within]/fold:opacity-0 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-100"><Count n={n} className="text-xs text-muted-foreground" /></span>}
             </>
           )}
         </button>
@@ -547,7 +549,7 @@ export function FolderRow({ folder, all, here, n, holds, naming, open, looksOpen
           className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors duration-80 hover:text-foreground focus-visible:!outline-none focus-visible:text-foreground">
           <ChevronRight className={cn('size-3.5 transition-transform duration-150 ease-in-out motion-reduce:transition-none', open && 'rotate-90')} />
         </button>}
-        <span className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0`}>
+        <span data-fold-tools="" className={`absolute ${page ? 'top-1/2 right-2 -translate-y-1/2' : 'top-[0.1875rem] right-1.5'} flex items-center gap-0.5 opacity-0 transition-opacity duration-80 group-hover/fold:opacity-100 focus-within:opacity-100 [:root:is([data-dragging],[data-split-drag])_&]:!opacity-0`}>
           {onFold && !page && <button type="button" data-folder-fold={folder.id} aria-label={open ? `Fold ${folder.name} away` : `Show what ${folder.name} holds`} aria-expanded={open} onClick={onFold}
             className={tool}>
             <ChevronRight className={`size-3.5 transition-transform duration-80 ${open ? 'rotate-90' : ''}`} />
@@ -612,12 +614,15 @@ export function FolderRows({ parent, onPlace, onOpenItem, listOf, lit, noteIn }:
   const moves = useFolderMoves()
   // Searched, only folders with something that matches (or whose own name does) stand, open on it.
   const about = useContext(RoundRowsContext)
-  const hits = (one: Folder, round: RoundRows): boolean => round.things(one.id).length > 0 || one.name.toLowerCase().includes(round.query.toLowerCase()) || live.some((sub) => sub.parent === one.id && hits(sub, round))
+  const hits = (one: Folder, round: RoundRows): boolean => round.things(one.id).length > 0 || named(one, round.query) || live.some((sub) => sub.parent === one.id && hits(sub, round))
   const isOpen = (one: Folder, round: Pick<RoundRows, 'query'>): boolean => !!round.query || unfolded.has(one.id)
   const under = (id: string | null, round: Pick<RoundRows, 'query' | 'things'>): Folder[] => live.filter((one) => (one.parent ?? null) === id && (!round.query || hits(one, round as RoundRows)))
   // The rows hanging open now, top to bottom, as they are drawn: folders first, then what each holds.
   const walk = (round: Pick<RoundRows, 'query' | 'things'>, id = parent): Kept[] => under(id, round).flatMap((one) => (isOpen(one, round) ? [...walk(round, one.id), ...round.things(one.id)] : []))
-  const own = useOwnRows(!about, (things) => walk({ query: '', things }), true)
+  // Over Writing's own list (or a folder's), its search is theirs too: they stood whole over the matches, and a note kept
+  // in a folder was “No title here”, while the sidebar's list and Gems found it.
+  const asked = useContext(SearchedContext)
+  const own = useOwnRows(!about, (things) => walk({ query: asked, things }), true, undefined, asked)
   const round = about ?? own
   // In the list's own groups (⌘G), each where the first of its pages stands; searched, plain rows as the list's are.
   const inGroups = (ids: string[]): Grouped[] => (round.query ? ids : round.grouped?.(ids) ?? ids)

@@ -71,8 +71,8 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
     const el = button.current
     if (!el) return
     const box = el.getBoundingClientRect()
-    // Kept inside the window: about 200px wide, centred under the button unless an edge is near; above it near the foot.
-    setNote({ x: Math.min(Math.max(box.left + box.width / 2, 108), window.innerWidth - 108), y: box.bottom + 44 > window.innerHeight ? box.top - 38 : box.bottom + 8, at: performance.now() })
+    // Kept inside the window: centred under the button unless an edge is near; above it near the foot.
+    setNote({ x: box.left + box.width / 2, y: box.bottom + 44 > window.innerHeight ? box.top - 38 : box.bottom + 8, at: performance.now() })
     if (!still()) el.animate([0, -4, 4, -3, 3, -1, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 300, easing: 'ease-in-out' })
   }
   // As far across as the wash is now, mid-sweep or not.
@@ -155,7 +155,7 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
         {note && (
           <motion.span key={note.at} role="status"
             className={`pointer-events-none fixed z-[100] -translate-x-1/2 rounded-tip px-2.5 py-1.5 text-xs font-medium whitespace-nowrap ${FLOAT}`}
-            style={{ left: note.x, top: note.y }}
+            style={{ left: `clamp(6.75rem, ${note.x}px, calc(100vw - 6.75rem))`, top: note.y }}
             initial={still() ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.15, ease: [0.42, 0, 0.58, 1] as const } }}

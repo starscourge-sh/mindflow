@@ -80,14 +80,14 @@ export function Proofread({ editor, ask = false }: { editor: Editor | null; /** 
     return () => (window.removeEventListener('haligtree:proofread', start), count(null))
   }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
   // Where the finding is on the page, so its reason and fix sit right under the marked words, following them as the page scrolls.
-  const [spot, setSpot] = useState<{ left: number; top: number } | null>(null)
+  const [spot, setSpot] = useState<{ left: string; top: number } | null>(null)
   const current = state && typeof state !== 'string' ? state.list[state.at] : null
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed || !current) return void setSpot(null)
     const place = (): void => {
       try {
         const at = editor.view.coordsAtPos(Math.min(current.from, editor.state.doc.content.size))
-        setSpot({ left: Math.max(16, Math.min(at.left - 12, window.innerWidth - 16 - 640)), top: at.bottom + 10 })
+        setSpot({ left: `clamp(16px, ${at.left - 12}px, calc(100vw - 40rem - 16px))`, top: at.bottom + 10 })
       } catch { setSpot(null) }
     }
     place()

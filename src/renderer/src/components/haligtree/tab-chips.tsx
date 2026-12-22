@@ -43,9 +43,10 @@ export function Tiles<T extends string>({ label, options, value, onPick, columns
         <Tip key={one.id} label={one.tip ?? ''}>
           <button type="button" data-tile {...(data ? { [`data-${data}`]: one.id } : {})} aria-pressed={one.id === value} aria-label={one.label}
             onClick={() => one.id !== value && (chime('tap'), onPick(one.id))}
-            className={cn('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 leading-none whitespace-nowrap transition-colors duration-[120ms]', one.id === value ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground')}>
+            className={cn('flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 leading-tight whitespace-nowrap transition-colors duration-[120ms]', one.id === value ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground')}>
             {one.icon && <one.icon className="size-4" />}
-            {/* Named under its picture: four icons alone were guessed at. */}
+            {/* Named under its picture: four icons alone were guessed at. A line tall enough for a g or a p: at its letters'
+                own height “Compact” and “Small grid” lost their tails (22 Dec). */}
             <Weighted on={one.id === value} className={one.icon ? 'text-[0.6471rem]' : 'text-control'}>{one.label}</Weighted>
           </button>
         </Tip>

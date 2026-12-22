@@ -183,7 +183,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
       {/* Narrow, the tag being read takes the whole page; the list is a step back. */}
       <div className={chosen ? 'hidden w-72 shrink-0 border-r @[56rem]/page:flex' : 'contents'}>
       {/* Find and Sort on the top line, where Gems, Sources and every other list keep them; they sat in the page's body here (3 Dec). */}
-      <Page title="Tags" count={example ? undefined : tags.length} unit={['tag', 'tags']}
+      <Page title="Tags" count={example ? undefined : found.length} unit={['tag', 'tags']}
         search={!example && tags.length > 12 && (
           <ListSearch value={query} placeholder="Find a tag" className="w-40"
             onChange={(to) => (setQuery(to), setCursor(to ? 0 : -1))}

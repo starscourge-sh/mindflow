@@ -96,7 +96,7 @@ export function Tour(): React.JSX.Element | null {
     ? { top: '30%', left: '50%', transform: 'translateX(-50%)' }
     : beside
       ? { top: clear(fit(rect.top - 8), rect.right + pad + 14), left: rect.right + pad + 14 }
-      : { top: rect.bottom + pad + 10 + cardH + 16 <= window.innerHeight ? rect.bottom + pad + 10 : fit(rect.top - pad - 10 - cardH), left: Math.max(16, Math.min(rect.left, window.innerWidth - 336)) }
+      : { top: rect.bottom + pad + 10 + cardH + 16 <= window.innerHeight ? rect.bottom + pad + 10 : fit(rect.top - pad - 10 - cardH), left: `clamp(16px, ${rect.left}px, calc(100vw - 20rem - 16px))` }
   return (
     <div role="dialog" aria-label="Where things are" className="fixed inset-0 z-[60]">
       {/* The dim, with a hole where the lit part is, outlined: one shadow, spread wide (a ring class would be overwritten by it). */}

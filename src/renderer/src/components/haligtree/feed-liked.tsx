@@ -252,7 +252,8 @@ function WeekStrip({ weeks, onWeek }: { weeks: LikedSide['weeks']; onWeek: (star
   const year = weeks.reduce((sum, one) => sum + one.n, 0)
   const years = yearMarks(weeks.map((one) => one.start))
   const top = weeks.reduce((best, one) => (one.n > best.n ? one : best), weeks[0])
-  const point = !year ? 'No likes in the last year' : `${likesSaid(year)} in the last year, the most in the week of ${written(top.start)} (${num(top.n)})`
+  // All in one week, said once: “1 like in the last year, the most in the week of 21 Dec (1)” said it twice.
+  const point = !year ? 'No likes in the last year' : top.n === year ? `${likesSaid(year)} in the last year, ${year > 1 ? 'all ' : ''}in the week of ${written(top.start)}` : `${likesSaid(year)} in the last year, the most in the week of ${written(top.start)} (${num(top.n)})`
   return (
     <section data-liked-strip aria-label="Likes each week, the last year" data-chart="liked-weeks" className="mf-chart mb-2">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">

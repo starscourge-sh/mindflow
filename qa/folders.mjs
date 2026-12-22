@@ -94,7 +94,8 @@ const drag = async (from, to, watch) => {
     const look = () => {
       const under = [...document.querySelectorAll(`aside [data-side-thing="${id}"]`)].map((one) => one.closest('[data-folder-group]')?.getAttribute('data-folder-group') ?? 'loose')
       const toast = [...document.querySelectorAll('[role="status"]')].some((one) => /Moved|Favorites/.test(one.textContent ?? ''))
-      if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), toast })
+      // A row carried off is never drawn again where it was taken, not even a copy of it fading out (22 Dec).
+      if (there) frames.push({ dropped, into: !!document.querySelector(there), was: !!here && !!document.querySelector(here), ghost: !!document.querySelector('[data-page] [data-crumple]:not(.fixed *)'), toast })
       else frames.push({ dropped, into: under.includes(into), was: under.includes(was), toast })
       if (frames.length < 240) requestAnimationFrame(look)
     }
@@ -231,6 +232,9 @@ try {
       // The line is on the folder's own row, never round it and all its notes (19 Dec), so it is read there.
       const lit = await h.evaluate(() => [...document.querySelectorAll('[data-page="articles"] :is([data-queue-hot], [data-drop-hot], [data-nest-hot])')].flatMap((el) => [el, ...el.querySelectorAll('.mf-drop-place[data-keep-drop]')]).map((el) => ({ fill: getComputedStyle(el).backgroundColor, line: getComputedStyle(el).boxShadow })))
       check('a page carried onto a folder in Writing\'s list: the folder lights by a thin line and no fill', lit.length > 0 && lit.every((one) => /rgba\(.*,\s*0\)|transparent/.test(one.fill)) && lit.some((one) => /inset/.test(one.line)), JSON.stringify(lit))
+      // The hand at rest, what letting go does is said whole: “Move into “Thesis”” ran off the window's edge until the hand moved again (22 Dec).
+      const label = await h.evaluate(() => { const one = document.querySelector('[data-split-card] [data-drag-label]'); return one ? { words: one.textContent, over: Math.round(one.getBoundingClientRect().right - innerWidth) } : null })
+      check('…and its words are whole in the window, the hand at rest', !!label && /Thesis/.test(label.words) && label.over <= 0, JSON.stringify(label))
       // Back over where it was taken and let go there: put back, whatever Escape did, so Thesis is as it was for the rest.
       await h.keyboard.press('Escape'); await h.mouse.move(page.x, page.y, { steps: 10 }); await h.mouse.up(); await wait(700)
     }
@@ -431,6 +435,15 @@ try {
   const ids = async () => (await rows().evaluateAll((all) => all.map((one) => one.getAttribute('data-id'))))
   check('Thesis opens on Writing\'s own list, holding only its two pages', (await ids()).sort().join() === [page, pages[0]].sort().join(), JSON.stringify(await ids()))
   check('the group shows there as it does in Writing', (await h.locator('[data-page="folders"] [data-group-block]').count()) >= 1)
+  // A group of notes counts notes and offers a new one: in Writing it said “2 questions” and “New question in group” (22 Dec).
+  const holdsSaid = await h.evaluate(() => {
+    const block = [...document.querySelectorAll('[data-page="folders"] [data-group-block]')].find((one) => one.getClientRects().length)
+    return block?.innerText.replace(/\s+/g, ' ').match(/Deep dives (\d+ [a-z]+)/)?.[1] ?? null
+  })
+  await h.locator('[data-page="folders"] [data-group-block]').first().getByText('Deep dives').first().click({ button: 'right' }); await wait(400)
+  const groupLines = await h.$$eval('[role="menu"] [role="menuitem"]', (all) => all.map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
+  await h.keyboard.press('Escape'); await wait(300)
+  check('a group in Writing counts its notes and offers a new note', holdsSaid === '2 notes' && groupLines.includes('New note in group') && !groupLines.some((one) => /question/i.test(one)), `“${holdsSaid}”, menu: ${groupLines.join(' | ')}`)
   check('no list of its own is left behind', (await h.locator('[data-folder-item]').count()) === 0)
   check('its name is the title over the list', ((await h.locator('[data-folder-title]').textContent()) ?? '').trim() === 'Thesis', await h.locator('[data-folder-title]').textContent())
   check('one row lit in the sidebar', (await h.evaluate(() => document.querySelectorAll('aside [data-side-row][aria-current="page"]').length)) === 1)
@@ -438,6 +451,15 @@ try {
   const counted = await h.evaluate(() => document.querySelector('[data-page="folders"] [data-list-count]')?.getAttribute('data-list-count') ?? '')
   check('what it holds is counted in its list\'s header, with no sentence saying it again', counted === '2' && (await h.locator('[data-folder-fact]').count()) === 0, `count ${counted}, fact lines ${await h.locator('[data-folder-fact]').count()}`)
   check('its sidebar row is marked as the page you are on', (await h.locator(`[data-side-folder="${thesis.id}"]`).getAttribute('aria-current')) === 'page')
+  // Pressed and left, its count stands at the row's end as the next folder's does: it stayed in the middle of the row, the
+  // room of buttons no longer shown kept beside it (22 Dec).
+  await h.mouse.move(900, 640); await wait(400)
+  const ends = await h.evaluate((id) => {
+    const end = (row) => { const one = [...(row?.querySelectorAll('.tabular-nums, [data-count]') ?? [])].at(-1); return one ? Math.round(row.getBoundingClientRect().right - one.getBoundingClientRect().right) : null }
+    const rows = [...document.querySelectorAll('aside [data-side-folder]')]
+    return { focused: document.activeElement?.closest('[data-side-folder]')?.dataset.sideFolder === id, own: end(rows.find((one) => one.dataset.sideFolder === id)), others: rows.filter((one) => one.dataset.sideFolder !== id && one.getClientRects().length).map(end).filter((one) => one !== null) }
+  }, thesis.id)
+  check('pressed and left, its sidebar row\'s count stands at the row\'s end', ends.own !== null && ends.others.length > 0 && Math.abs(ends.own - ends.others[0]) <= 1, JSON.stringify(ends))
   await shot('folder-page')
   // Its row's “Move to…” takes a page out of the folder, to Writing's top, the folder picker's first choice; Undo puts it
   // back. No “Take out of Thesis” line any more (the owner, 20 Dec: "why the heck does an obsidian user need this...?").
@@ -837,6 +859,8 @@ try {
     const got = landed(await h.evaluate(() => window.__landing ?? []), 'Reading list', 'the Inbox')
     check('the frame after the drop shows the note under Reading list in the sidebar, out of the Inbox', got.firstOk, got.first)
     check('in no frame after the drop is the note in neither place, before or after the notice', got.count > 0 && !got.lost, got.lost ?? `${got.count} frames`)
+    const ghosts = await h.evaluate(() => (window.__landing ?? []).filter((one) => one.dropped && one.ghost).length)
+    check('…and no copy of it stands in the Inbox while it lands', ghosts === 0, `${ghosts} frames`)
     await h.keyboard.press('Meta+z')
     check('⌘Z takes it out of the folder, back to the Inbox', await until(async () => (await inFolder()) === null && (await h.locator(`[data-page="inbox"] [data-id="${note}"]`).count()) > 0))
     // Favorites drawn with a row in it first, a kept page put there from its menu in the sidebar as a person would, then
@@ -1360,6 +1384,26 @@ try {
       const found = await h.evaluate(() => ({ field: document.activeElement?.closest('[data-side-list-line]') ? document.activeElement.value : null, rows: [...document.querySelectorAll('aside [data-side-list] button[data-row][data-id]')].map((one) => one.dataset.id) }))
       await shot('list-searched')
       check('…“Search in Writing” takes the words typed, and finds it in its folder with nothing else left standing', found.field === name && found.rows.includes(nestedId) && found.rows.length < 6, JSON.stringify({ name, nestedId, found }))
+      // Nothing by those words: said there, not a bare list. Then the same search on Writing's own page: it finds the note
+      // in its folder too, and stood saying “Nothing matches” under every folder (22 Dec).
+      await h.keyboard.press('Meta+a'); await h.keyboard.type('zzqx', { delay: 25 }); await wait(500)
+      const bare = await h.evaluate(() => /Nothing matches/.test(document.querySelector('aside [data-side-list]')?.innerText ?? ''))
+      await h.keyboard.press('Escape'); await wait(500)
+      await c.go('articles')
+      const onPage = () => h.evaluate(() => { const page = document.querySelector('[data-page="articles"]'); return {
+        rows: [...page.querySelectorAll('button[data-row][data-id]')].map((one) => one.dataset.id), folders: page.querySelectorAll('[data-folder-rows] [data-folder-open]').length, none: /Nothing matches/.test(page.innerText),
+        count: page.querySelector('[data-list-count]')?.innerText.replace(/\s+/g, ' ') ?? null, at: document.activeElement?.dataset.id ?? null } })
+      const whole = await onPage()
+      await h.locator('[data-page="articles"] label[data-list-search]').first().click(); await wait(300)
+      await h.keyboard.type(name, { delay: 25 }); await wait(700)
+      const hit = await onPage(); await shot('page-searched')
+      await h.keyboard.press('Enter'); await wait(300)
+      const at = (await onPage()).at
+      await h.locator('[data-page="articles"] label[data-list-search]').first().click(); await h.keyboard.press('Meta+a'); await h.keyboard.type('zzqx', { delay: 25 }); await wait(700)
+      const nothing = await onPage(); await shot('page-searched-none')
+      check('…and Writing\'s own page finds it in its folder too: only the folders holding a match, the count right, ↵ on a row found, “Nothing matches” only when nothing does',
+        bare && hit.rows.includes(nestedId) && hit.folders > 0 && hit.folders < whole.folders && !hit.none && Number.parseInt(hit.count) === hit.rows.length && hit.rows.includes(at) && nothing.none && !nothing.folders && !nothing.rows.length,
+        JSON.stringify({ name, nestedId, bare, whole: { ...whole, rows: whole.rows.length }, hit, at, nothing }))
       await h.keyboard.press('Escape'); await wait(500)
     }
     check('in the List, folders and loose pages stand on one left edge', list.edges.length > 0 && Math.max(...list.edges) - Math.min(...list.edges) <= 1, JSON.stringify(list))
@@ -1764,6 +1808,12 @@ try {
       return { down: box('More below'), top: box('Back to top') }
     })
     let feet = await footOf()
+    // The ↓'s own place is never let go while it stands: each row the list measured let it go until the next frame (22 Dec).
+    await h.evaluate(() => {
+      const card = document.querySelector('[data-probe-list]').closest('[data-pane-card]'), foot = card.querySelector(':scope > [data-pane-foot]')
+      window.__letGo = { told: 0, bare: 0 }
+      new MutationObserver(() => { window.__letGo.told++; if (!foot.style.getPropertyValue('--mf-hole-at') && card.querySelector('[data-more-below] button')) window.__letGo.bare++ }).observe(foot, { attributes: true, attributeFilter: ['style'] })
+    })
     for (let turn = 0; turn < 12 && !(feet.down && feet.top); turn++) { await h.mouse.wheel(0, 300); await h.waitForTimeout(500); feet = await footOf() }
     check('the list\'s ↓ and "Top" stand on one line at one size', !!feet.down && !!feet.top && Math.abs(feet.down.bottom - feet.top.bottom) <= 1 && feet.down.height === feet.top.height, JSON.stringify(feet))
     // Sharp over the pane's soft foot, as "Top" and "New" are: the foot leaves out the ↓'s place (the owner, 18 Dec:
@@ -1779,7 +1829,8 @@ try {
         // What else floats at the foot, to name what the hole was cut for when the ↓ is left out of it.
         floats: [...document.querySelectorAll('button[aria-label="More below"], button[aria-label="Back to top"], [data-word-count]')].filter((one) => !one.closest('aside')).map((one) => { const b = one.getBoundingClientRect(); return `${one.getAttribute('aria-label') ?? 'count'} ${Math.round(b.left)}-${Math.round(b.right)}@${Math.round(b.top)} ${getComputedStyle(one).opacity} ${one.closest('[data-pane-card]') === down.closest('[data-pane-card]') ? 'same card' : 'other card'}` }), inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
     })
-    check('the list\'s ↓ stands sharp over the pane\'s soft foot, its place left out of the blur', clear.inside === true, JSON.stringify(clear))
+    const letGo = await h.evaluate(() => window.__letGo)
+    check('the list\'s ↓ stands sharp over the pane\'s soft foot, its place left out of the blur the whole way down', clear.inside === true && letGo.bare === 0, JSON.stringify({ ...clear, letGo }))
     // Each place left out is its button's own: "Top" beside the ↓ left every word between the two sharp; and a page left
     // with its ↓ showing left the hole behind, so the Journal's foot had four sharp letters in it ("s bef", 22 Dec).
     const holes = () => h.evaluate(() => {
@@ -1791,10 +1842,14 @@ try {
       return { cut, stray: cut.filter((one) => !stands.some((b) => Math.abs(b.left - one.left) <= 10 && Math.abs(b.right - one.right) <= 10)) }
     })
     const beside = await holes()
+    // Back at the top, "Top" is gone, and its place in the soft foot with it (22 Dec: its way out cut the place again).
+    for (let turn = 0; turn < 30 && (await footOf()).top; turn++) { await h.mouse.wheel(0, -1200); await h.waitForTimeout(150) }
+    await h.waitForTimeout(700)
+    const up = await holes()
     await c.go('today'); await h.waitForTimeout(1400)
     const after = await holes()
-    check('the pane\'s foot leaves out each floating button and nothing between them, nor where one stood on the page before',
-      beside.cut.length >= 1 && beside.stray.length === 0 && after.stray.length === 0, JSON.stringify({ beside, after }))
+    check('the pane\'s foot leaves out each floating button and nothing between them, nor where one stood before it went',
+      beside.cut.length >= 1 && beside.stray.length === 0 && up.stray.length === 0 && after.stray.length === 0, JSON.stringify({ beside, up, after }))
   }
 
   // Gems is a view of every gem (kept things, 19 Dec: "gems is a view of every remembered note"). An everyday user opens
@@ -2171,6 +2226,12 @@ try {
       return /Reading list|The Rings of Saturn/.test(words) && words.includes('a heron on the canal')
     })
     const toast = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').find((text) => text.includes('heron.png')) ?? '')
+    // Two lines wide, it lay over “New note”: how wide a notice may get was asked in px, and it is said in rem (22 Dec).
+    const onNew = await h.evaluate(() => {
+      const [one, two] = [[...document.querySelectorAll('[data-toast]')].find((it) => it.textContent.includes('heron.png')), document.querySelector('div[data-new-float]')].map((it) => it?.getBoundingClientRect())
+      return one && two ? { notice: [one.left, one.right, one.top, one.bottom].map(Math.round), button: [two.left, two.right, two.top, two.bottom].map(Math.round), clear: one.right <= two.left || one.bottom <= two.top || one.top >= two.bottom } : null
+    })
+    check('a long notice stands clear of “New note”', !!onNew?.clear, JSON.stringify(onNew))
     check('let go, the Markdown and the text file come in as notes, the import card says where they went, and the picture is said back plainly', !!kept && /in Writing|in your Inbox/.test(card) && /“heron\.png” did not come in\. Writing takes Markdown, text and Word files/.test(toast), JSON.stringify({ kept, card: card.slice(0, 200), toast }))
     // Two kinds of file, two folders: the card names both, with how many went to each.
     check('…and names each folder they went to', /1 is kept in “Markdown” and 1 in “Files”, in Writing/.test(card), card)

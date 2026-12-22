@@ -86,7 +86,7 @@ export function MapPanel({ look, groups, nodes, onChange, onClose }: {
           <div data-map-groups className="flex flex-col gap-1 px-2">
             {groups.map((group, at) => (
               <div key={at} data-map-group={group.query} className="flex items-center gap-1.5">
-                <GroupPick nodes={nodes} pick={(query) => setGroups(groups.map((one, n) => (n === at ? { ...one, query } : one)))}>
+                <GroupPick nodes={nodes} listed={groups} pick={(query) => setGroups(groups.map((one, n) => (n === at ? { ...one, query } : one)))}>
                   <button type="button" aria-label={`${groupName(group.query)}: which notes`} data-map-group-pick
                     className="flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-md bg-accent/60 px-2 text-left text-foreground transition-colors hover:bg-accent">
                     <span className="truncate">{groupName(group.query)}</span>
@@ -99,7 +99,7 @@ export function MapPanel({ look, groups, nodes, onChange, onClose }: {
                 </button>
               </div>
             ))}
-            <GroupPick nodes={nodes} pick={(query) => setGroups([...groups, { query, colour: MAP_HUES[groups.length % MAP_HUES.length] }])}>
+            <GroupPick nodes={nodes} listed={groups} pick={(query) => setGroups([...groups, { query, colour: MAP_HUES[groups.length % MAP_HUES.length] }])}>
               <Button data-map-group-new variant="outline" size="sm" className="mt-1 w-full">
                 <Plus className="size-3.5" />New group
               </Button>
@@ -178,11 +178,15 @@ function Range({ id, label, value, min, max, step, percent, ends, set }: {
 
 /** A group's colour: a swatch that opens the theme's colours to pick from. */
 /** What a colour group is, picked from the map's own tags, folders and kinds, each with how many dots it holds; words in
- *  a note's name last, for what none of those catch. */
-function GroupPick({ nodes, pick, children }: { nodes: MapNode[]; pick: (query: string) => void; children: React.ReactNode }): React.JSX.Element {
+ *  a note's name last, for what none of those catch. What is `listed` already is left out: a dot takes the first group it
+ *  is in, so the same one a second time colours nothing (22 Dec, “Films and books” stood in the list twice). */
+function GroupPick({ nodes, listed, pick, children }: { nodes: MapNode[]; listed: MapGroup[]; pick: (query: string) => void; children: React.ReactNode }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [words, setWords] = useState('')
-  const choices = groupChoices(nodes)
+  const has = new Set(listed.map((one) => one.query))
+  const free = (list: GroupChoice[]): GroupChoice[] => list.filter((one) => !has.has(one.query))
+  const all = groupChoices(nodes)
+  const choices = { folders: free(all.folders), tags: free(all.tags), kinds: free(all.kinds) }
   const take = (query: string): void => (chime('tap'), pick(query), setOpen(false), setWords(''))
   const rows = (list: GroupChoice[]): React.JSX.Element => (
     <div className="flex flex-col p-1">
@@ -200,7 +204,7 @@ function GroupPick({ nodes, pick, children }: { nodes: MapNode[]; pick: (query: 
       <PopoverContent align="start" className={`w-64 gap-0 overflow-y-auto p-2 text-control ${POP_ISLANDS}`}>
         {choices.folders.length ? <Island compact title="Folders">{rows(choices.folders)}</Island> : null}
         {choices.tags.length ? <Island compact title="Tags">{rows(choices.tags)}</Island> : null}
-        <Island compact title="Kinds">{rows(choices.kinds)}</Island>
+        {choices.kinds.length ? <Island compact title="Kinds">{rows(choices.kinds)}</Island> : null}
         <Island compact title="Words in a name">
           <form className="p-1" onSubmit={(event) => (event.preventDefault(), words.trim() && take(words.trim()))}>
             <input value={words} onChange={(event) => setWords(event.target.value)} placeholder="Words, then ↵" spellCheck={false} aria-label="Words in a note's name"

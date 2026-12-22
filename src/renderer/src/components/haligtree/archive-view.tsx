@@ -278,6 +278,8 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     return () => window.removeEventListener('keydown', onKey, true)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const total = list.things.length + (list.marks?.length ?? 0)
+  // Searched, it counts what is found, as every list's count does: “3 things” stood over the one it had found.
+  const counted = words.length ? groups.reduce((sum, one) => sum + (one.kind === 'people' ? 0 : one.count), 0) : total
   const empty = !unloaded(list) && !total && !list.folders.some((one) => one.archived)
   /** Anything but highlights picked: they are the one thing here the Bin does not take. */
   const binnable = (keys: string[]): boolean => keys.some((key) => key !== MARKS && !key.startsWith('m:'))
@@ -431,7 +433,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
   // The open one's head, as Writing's: ↓ ↑ through what is archived, and its way back out of Archive.
   const top = opened && (
     // Neither part of it can shrink, so it keeps its whole width: let shrink, its ↓ ↑ ran over the note's size beside it.
-    <div data-head-left className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <Stepper turns at={things.indexOf(opened.id)} total={things.length} onStep={(to) => things[to] && show(things[to])} />
       <Tip label="Back where it came from">
         <Button size="sm" variant="secondary" data-archive-open-back className="h-7 cursor-pointer gap-1.5 px-2.5" onClick={() => back([thingKey(opened)])}><ArchiveRestore className="size-3.5" /> Bring back</Button>
@@ -443,7 +445,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
     <Page aside={!!opened} waiting={unloaded(list)} title="Archive" lead={empty && !chosen.length ? (
       // Nothing archived yet: said once, where the line opens on the left, as the Bin's count does (the shared column).
       <span data-archive-empty className="whitespace-nowrap">Nothing archived yet</span>
-    ) : undefined} count={unloaded(list) || empty ? undefined : (chosen.length && countOf(chosen)) || total} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']}
+    ) : undefined} count={unloaded(list) || empty ? undefined : (chosen.length && countOf(chosen)) || counted || undefined} unit={chosen.length ? ['selected', 'selected'] : ['thing', 'things']}
       search={!unloaded(list) && total > 0 && !chosen.length && <ListSearch value={typed} onChange={setTyped} onDone={() => undefined} placeholder="Find in Archive" />}
       actions={chosen.length ? (
         <span className="flex items-center gap-1">

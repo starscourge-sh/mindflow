@@ -816,6 +816,16 @@ try {
       JSON.stringify({ before, opened, after }))
     // Opened from its list, ⌘W still puts away only the note, and the tab is the list again.
     await c.go('nuggets'); await h.waitForTimeout(1500)
+    // The page you are on is lit in the sidebar and read whole: its row stopped under the fade at the sidebar's foot,
+    // half gone (22 Dec).
+    const lit = await h.evaluate(() => {
+      const row = document.querySelector('[data-side-scroll] [data-side-row][aria-current="page"]:not([inert] *)')
+      const list = row?.closest('[data-side-scroll]')
+      if (!row || !list) return null
+      const gone = parseFloat(getComputedStyle(list).getPropertyValue('--mf-fade-end'))
+      return { row: row.innerText.trim(), under: Math.round(row.getBoundingClientRect().bottom - (list.getBoundingClientRect().bottom - gone)) }
+    })
+    check('the page you are on stands whole in the sidebar, clear of the fade at its foot', !!lit && lit.under <= 0, JSON.stringify(lit))
     await h.locator('[data-pane-front] [data-page] button[data-row][data-id]').first().click(); await h.waitForTimeout(1500)
     const listed = await tabs()
     const open = () => h.evaluate(() => !!document.querySelector('[data-pane-front] [data-open]'))
@@ -985,6 +995,20 @@ try {
     await history()
     const opened = (await working()) && (await h.locator('[data-version-said]').count()) > 0
     await shot(h, 'versions-open')
+    // In one of three panes: which version it is is said, and all of the row stands in the pane. It was wider than the
+    // pane, which slid sideways and cut the page's first letters off, with no word of what was being read (22 Dec).
+    const bar = await h.evaluate(() => {
+      const row = document.querySelector('[data-head-looking]')
+      const pane = row?.closest('[data-pane]')
+      if (!row || !pane) return null
+      const box = pane.getBoundingClientRect()
+      const said = row.querySelector('[data-version-said]')
+      const slid = [...pane.querySelectorAll('*')].filter((one) => one.scrollLeft > 0 && one.contains(row)).length
+      return { pane: Math.round(box.width), words: said.innerText, whole: said.scrollWidth <= said.clientWidth, slid,
+        inside: [...row.children].every((one) => { const at = one.getBoundingClientRect(); return at.left >= box.left && at.right <= box.right }) }
+    })
+    check('in a narrow pane the row over an old version says which it is and fits: its slider, “Restore” and the way back all in sight, the page not slid sideways',
+      !!bar && bar.inside && bar.slid === 0 && bar.whole && /saved/.test(bar.words), JSON.stringify(bar))
     if (opened) { await h.locator('[aria-label="Back to now"]').first().click(); await wait(1500) }
     const backed = opened && (await working())
     if (backed) { await history(); await h.getByRole('button', { name: 'Restore', exact: true }).first().click(); await wait(1500) }

@@ -20,9 +20,13 @@ import { copiedText } from './pasteboard.mjs'
 process.env.QA_ARGS ??= '--sandbox'
 
 const asked = []
+let chipSeen = () => {}
+const seen = new Promise((done) => { chipSeen = done })
 const server = createServer((req, res) => {
   asked.push({ url: req.url, agent: req.headers['user-agent'] ?? '' })
-  const json = (status, body) => setTimeout(() => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }, asked.length === 1 ? 4000 : 1200)
+  const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
+  // The first is answered once the walk has read the chip that waits for it: after a set 4 s, a busy Mac read it too late.
+  const json = (status, body) => (asked.length === 1 ? seen.then(() => send(status, body)) : setTimeout(() => send(status, body), 1200))
   if (req.url.startsWith('/crossref/works/10.1000%2Ffrankenstein')) return json(200, { message: { title: ['Frankenstein; or, The Modern Prometheus'], author: [{ given: 'Mary', family: 'Shelley' }], issued: { 'date-parts': [[1831]] }, publisher: 'Henry Colburn and Richard Bentley', type: 'book' } })
   if (req.url.startsWith('/crossref/works/10.1000%2Fpair')) return json(200, { message: { title: ['On Two Minds'], author: [{ given: 'Ann', family: 'Lee' }, { given: 'Bo', family: 'Park' }], issued: { 'date-parts': [[2021]] }, 'container-title': ['Journal of Small Things'], publisher: 'Elsevier', type: 'journal-article' } })
   if (req.url.startsWith('/crossref/works/10.1000%2Foffline')) return json(503, {})
@@ -71,8 +75,11 @@ const chips = () => ed((editor) => { const out = []; editor.state.doc.descendant
 const chipTexts = () => h.evaluate(() => [...document.querySelectorAll('.mf-citation')].map((one) => one.textContent))
 const toastText = () => h.evaluate(() => [...document.querySelectorAll('[role="status"][aria-live]')].map((one) => one.textContent).join(' | '))
 const toastAction = (label) => h.evaluate((label) => { const button = [...document.querySelectorAll('[role="status"][aria-live] button')].find((one) => one.textContent.includes(label)); button?.click(); return !!button }, label)
+// Where each question's sheet hung, newest last: the questions of one act stay where the first one opened.
+const hung = []
 const answer = async (words) => {
   await h.waitForSelector('[data-ask] [data-ask-field] input, [data-ask] input', { timeout: 4000 })
+  hung.push(await h.evaluate(() => { const at = document.querySelector('[data-ask]').getBoundingClientRect(); return [Math.round(at.left), Math.round(at.top)].join() }))
   await h.evaluate(() => { const input = document.querySelector('[data-ask] input'); input.select() })
   if (words) await type(words)
   else await h.keyboard.press('Backspace')
@@ -111,6 +118,7 @@ try {
   const orb = await h.evaluate(() => { const chip = document.querySelector('.mf-citation'); return chip ? `${chip.querySelector('.mf-orb-pill') ? 'mf-orb-pill ' : ''}${chip.textContent}` : 'none' })
   check('the chip shows the orb with "Looking up…" while Crossref is asked', /mf-orb-pill/.test(orb) && /Looking up/.test(orb), `${orb}; asked so far: ${asked.map((one) => one.url).join(', ')}`)
   await type(' and weeps.')
+  chipSeen()
   const typed = await ed((editor) => editor.state.doc.textContent)
   check('typing goes on while it is looked up', typed.endsWith(' and weeps.'), typed)
   await h.waitForFunction(() => /Shelley/.test(document.querySelector('.mf-citation')?.textContent ?? ''), null, { timeout: 6000 })
@@ -147,6 +155,8 @@ try {
   check('its chip shows it was not found', (await chipTexts()).includes('(10.1000/nothing)'))
   check('"Fill it in by hand" is offered', await toastAction('Fill it in by hand'))
   await answer('Notes on the Analytical Engine'); await answer('Ada Lovelace'); await answer('1843'); await skip()
+  const hand = hung.slice(-3)
+  check('its questions, one after another, all hang where the first one did', new Set(hand).size === 1, hand.join(' then '))
   await wait(300)
   check('filled by hand, the chip reads "(Lovelace, 1843)"', (await chipTexts()).includes('(Lovelace, 1843)'), JSON.stringify(await chipTexts()))
 
@@ -155,7 +165,8 @@ try {
   await cite('10.1000/offline'); await h.waitForSelector('.mf-citation[data-citation-missing]', { timeout: 6000 }); await wait(200)
   check('a lookup that did not answer says so, not "offline"', /did not answer just now/.test(await toastText()) && !/is offline|seem to be offline/.test(await toastText()), await toastText())
   await c.electron.evaluate(({ net }) => { globalThis.__wasOnline = net.isOnline; net.isOnline = () => false })
-  await cite('10.1000/offline'); await wait(900)
+  await cite('10.1000/offline')
+  await h.waitForFunction(() => /this Mac is offline/.test([...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' ')), null, { timeout: 6000 }).catch(() => {})
   check('with the Mac offline, it says the Mac is offline', /this Mac is offline/.test(await toastText()), await toastText())
   // The same DOI cited a second time: its own chip says it was not found too, never "Looking up…" for good beside
   // "Could not look up" (13 Dec: only the first chip waiting for it was given the answer).
@@ -164,11 +175,28 @@ try {
   await c.electron.evaluate(({ net }) => { net.isOnline = globalThis.__wasOnline })
 
   // 6. A DOI pasted alone on a line: "Make it a citation?".
+  await h.evaluate(() => {
+    window.__noticeAt = []
+    const until = performance.now() + 6000
+    const look = () => {
+      const one = [...document.querySelectorAll('[data-toast]')].find((one) => /That is a DOI/.test(one.textContent))
+      const top = one && getComputedStyle(one).visibility !== 'hidden' ? Math.round(one.getBoundingClientRect().top) : null
+      if (top !== null && window.__noticeAt.at(-1)?.[0] !== top) {
+        const under = [...document.querySelectorAll('[role="dialog"],[role="menu"],[data-slot="popover-content"],[data-hint-line],[data-composer],[data-float-switch],.tiptap-word-count[data-clear]')].map((el) => { const at = el.getBoundingClientRect(); return `${el.dataset.slot ?? el.getAttribute('role') ?? el.className.slice(0, 20)} ${el.dataset.state ?? ''} ${[at.left, at.top, at.width, at.height].map(Math.round)}` })
+        window.__noticeAt.push([top, document.querySelector('[data-toast-lane]')?.getAttribute('style'), document.documentElement.hasAttribute('data-notice-on-bar'), under])
+      }
+      if (performance.now() < until) requestAnimationFrame(look)
+    }
+    look()
+  })
   await ed((editor) => editor.chain().focus('end').run()); await h.keyboard.press('Enter'); await wait(150)
   await h.evaluate((sel) => { const data = new DataTransfer(); data.setData('text/plain', 'https://doi.org/10.1000/frankenstein'); document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })) }, sel)
   await wait(300)
   const pasted = await ed((editor) => editor.state.doc.lastChild.textContent)
   check('the DOI goes in as pasted, and "Make it a citation?" is asked', pasted === 'https://doi.org/10.1000/frankenstein' && /Make it a citation\?/.test(await toastText()), JSON.stringify({ pasted, toast: await toastText() }))
+  // At the foot, over the thought bar, never on the note's own words: it lay on the list of works for a moment (22 Dec).
+  const seenAt = await h.evaluate(() => window.__noticeAt)
+  check('the notice that asks stands at the foot of the page from its first moment, never on the works cited', seenAt.length > 0 && seenAt.every(([top]) => top > 800 - 90), JSON.stringify(seenAt))
   check('"Make it a citation" pressed', await toastAction('Make it a citation'))
   await h.waitForFunction(() => [...document.querySelectorAll('.mf-citation')].filter((one) => /Shelley, 1831\)/.test(one.textContent)).length === 1, null, { timeout: 6000 })
   const line = await ed((editor) => ({ text: editor.state.doc.lastChild.textContent, kinds: editor.state.doc.lastChild.content.content.map((one) => one.type.name) }))

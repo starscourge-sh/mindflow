@@ -16,7 +16,7 @@ import { motion } from 'motion/react'
 
 import { HaligtreeEditor } from '../haligtree'
 import { PlainField } from './presets'
-import { ASKS, CAPTURE_TYPES, byKind, type CaptureType } from '../capture-kinds/capture-kind-picker'
+import { ASKS, KINDS, byKind, kindOf, type CaptureType } from '../capture-kinds/capture-kind-picker'
 import { SourceFoot, pageIn } from './source-page'
 import { openSource, voiceOf } from '@/lib/sources'
 import { Proofread } from './proofread'
@@ -59,7 +59,7 @@ import { GlossTimeline, PageThoughts, useRowGloss } from './gloss-line'
 import { ThoughtDock } from './thought-bar'
 import { RemindMe, SourceRow, sourceField, useFolding, wordHead } from './items-view'
 import { OneAtATime } from './one-at-a-time'
-import { copiesOf, fromCapture } from './inside-folders'
+import { SearchedContext, copiesOf, fromCapture, useFoundUnder } from './inside-folders'
 import { openPdf } from '@/components/pdf/pdf-reader'
 import { bookOf } from '@/lib/pdf-in'
 import { BookOpen, Inbox, Quote, TextSelect, WandSparkles, Waypoints } from 'lucide-react'
@@ -308,7 +308,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const rowById = new Map(kept.map((one) => [one.id, one]))
   const groups: [string, Row[]][] = folding.rows ? [['', folding.rows.flatMap((one) => rowById.get(one.id) ?? [])]] : islanded
   // Counted whole, islands or not: a folded island still holds its notes.
-  const counted = narrowed.reduce((sum, [, list]) => sum + list.length, 0)
+  // Writing searched, with what its folders hold: found there too, and counted (inside-folders.tsx `useFoundUnder`).
+  const inFolders = useFoundUnder(writingGroups?.folder ?? null, writingGroups ? query.trim() : '')
+  const counted = narrowed.reduce((sum, [, list]) => sum + list.length, inFolders.notes)
+  const foldersShown = query.trim() ? inFolders.folders : folders
   // Graph, beside the Inbox's kinds: what you have been capturing, as a map.
   const shown: Row[] = groups.flatMap(([, list]) => list)
   // The whole list, rows behind "Show N more" and in a folded island too: what ⌘A,
@@ -436,6 +439,12 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
     // the note away or changes the layout. ⌘[ is the way back.
     onEscape: () => query && setQuery('')
   })
+  // ↵ in the search: on the first one found, in a folder over the list when none of its own matches.
+  const toFound = (): void => {
+    if (shown.length) return setCursor(0)
+    const rows = document.querySelector(`${inPane ? `[data-pane="${inPane}"] ` : ''}[data-page] [data-folder-rows]`)
+    ;(rows?.querySelector<HTMLElement>('button[data-row][data-id]') ?? rows?.querySelector<HTMLElement>('[data-folder-open]'))?.focus()
+  }
   // A search cleared: the keyboard back on the one looked at, and it in view, wherever it is in the whole list.
   useEffect(() => void (!query && spread && peek && setCursor(shown.findIndex((one) => one.id === peek))), [query]) // eslint-disable-line react-hooks/exhaustive-deps
   // An exit undone: the capture open again, and the cursor on its row once the list has it back.
@@ -796,8 +805,8 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         ) : undefined)}
         // The Inbox is a place to set things down, never a queue with a number on it.
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
-        count={chosen.length || (title === 'Inbox' ? undefined : counted || (writingGroups ? folders : 0))}
-        search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
+        count={chosen.length || (title === 'Inbox' ? undefined : counted || (writingGroups ? foldersShown : 0))}
+        search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={toFound} placeholder={`Search in ${title}`} />}
         main={inboxPage && toSort.length > 0 && !chosen.length ? (
           // Imported notes still to sort wait here, in the Inbox, with the one pass through them (one-at-a-time.tsx `sorting`).
           <Tip label="Go through every imported note not yet sorted: keep, tag or bin each">
@@ -823,7 +832,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             )}
           </>
         )}
-        unit={chosen.length ? ['selected', 'selected'] : writingGroups ? (counted ? (['note', 'notes'].map((word) => (folders ? `${word}, ${plural(folders, 'folder')}` : word)) as [string, string]) : ['folder', 'folders']) : undefined}
+        unit={chosen.length ? ['selected', 'selected'] : writingGroups ? (counted ? (['note', 'notes'].map((word) => (foldersShown ? `${word}, ${plural(foldersShown, 'folder')}` : word)) as [string, string]) : ['folder', 'folders']) : undefined}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-1">
@@ -900,7 +909,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             <SnoozedChip />
           </div>
         ) : (
-          <div data-kind-chips className="list-over">{said}{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out not-first:mt-2 empty:hidden">{chips}</div></div>
+          <div data-kind-chips className="list-over"><SearchedContext.Provider value={query.trim()}>{said}</SearchedContext.Provider>{/* The chips are boxes (a border each): on the box edge with the islands under them; the words above on the ink edge. */}<div className="list-out not-first:mt-2 empty:hidden">{chips}</div></div>
         )}
         {/* Everything waits for its tasks and for which captures became them: drawn before, the made ones show, then hide, and the box above pops in. */}
         {everything && (unloaded(tasks) || !sources.ready) ? null : (islands ? groups.length : shown.length) ? (!listShown ? null : <div data-keeps={keepsSaid} className="contents">
@@ -922,7 +931,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             // sorted that way drew the carried row over its neighbours and the line over the chips (the owner, 29 Nov,
             // item 223). Refused, the row is still carried to a folder, the Bin and the split (split-drop.tsx).
             onMove={reorders ? (id, target, after) => move(kept.map((one) => one.id), id, target, after) : undefined} after={glossAfter} className="list-edge mb-2" /></div>
-        ) : unloaded(all) ? null : examples.length ? (
+        ) : unloaded(all) || inFolders.notes || inFolders.folders ? null : writingGroups && query.trim() ? <NoMatch typed={query} what="No title here" /> : examples.length ? (
           <Example tryIt={archived ? 'right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.' : writingTop ? `press “New note” above and write. It stays here, or in a folder you make for it.${awayHere ? ' Yours are in the Archive, nothing lost: bring any back from there.' : ''}` : `press ⌘. in any app, write a thought, and send it with ⌘↵. ${LIFECYCLE}`}>
             <CaptureList groups={[['', examples]]} density={density} cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
           </Example>
@@ -1025,7 +1034,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
               ]}
               tools={boardShown ? <span ref={setTools} className="contents" /> : undefined}
               looking={first !== null ? (
-                <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+                <span data-head-looking className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
                   As first written
                   {/* Put back, not just looked at: the words now kept for the undo. */}
                   <Tip label="Make these the note's words again; Undo brings back how it reads now">
@@ -1524,7 +1533,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     // no Kind chips there and no Kind filter, so nothing hides a fold's rows behind the folds' backs.
     // "To read" stands beside Link, a chip of the same row: the links not yet opened, in the browser or the reader
     // (main/link-opens.ts); opening one takes it off (the owner, 19 Dec: a link is a note holding the link).
-    ...(kindChips ? [{ key: 'kind', label: 'Kind', options: CAPTURE_TYPES.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }, ...(type.id === 'link' && reach.some((one) => one.toRead) ? [{ id: TO_READ, label: 'To read', icon: BookOpen, tint: type.tint }] : [])] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => (kind === TO_READ ? !!one.toRead : one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo')) }] : []),
+    ...(kindChips ? [{ key: 'kind', label: 'Kind', options: KINDS.flatMap((type) => (withTasks && type.id === 'todo' ? [TASK_KIND] : reach.some((one) => one.kind === type.id) ? [{ id: type.id, label: type.label, icon: type.icon, tint: type.tint }, ...(type.id === 'link' && reach.some((one) => one.toRead) ? [{ id: TO_READ, label: 'To read', icon: BookOpen, tint: type.tint }] : [])] : [])) as Choice[], test: (one: CaptureMeta, kind: string) => (kind === TO_READ ? !!one.toRead : one.kind === kind || (withTasks && kind === 'task' && one.kind === 'todo')) }] : []),
     // A Word is a lookup: asked until its answer is written. Offered once there is one.
     ...(reach.some((one) => one.lookup) ? [{ key: 'lookup', label: 'Meaning', options: [{ id: 'asked', label: 'No meaning yet' }, { id: 'answered', label: 'Written' }], test: (one: CaptureMeta, state: string) => one.lookup === state }] : []),
     { key: 'when', label: 'Captured', options: AGES, test: (one, when) => inAge(one.capturedAt, when) },
@@ -1558,7 +1567,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
     rating: (a, b) => Number(fieldOf(b.fields, 'rating') ?? 0) - Number(fieldOf(a.fields, 'rating') ?? 0) || b.capturedAt.localeCompare(a.capturedAt),
     manual: (a, b) => own.compare(a.id, b.id) || b.capturedAt.localeCompare(a.capturedAt)
   }, {
-    kind: (one) => (isTask(one) || one.kind === 'todo' ? 'Tasks' : CAPTURE_TYPES.find((type) => type.id === one.kind)?.many ?? 'Notes'),
+    kind: (one) => (isTask(one) || one.kind === 'todo' ? 'Tasks' : kindOf(one.kind).many),
     date: (one) => period(cameAt(one)),
     source: (one) => (isTask(one) ? 'Tasks' : one.source ? whereFrom(one.source) || 'Vault' : 'Typed here'),
     folder: (one) => one.folder ?? 'Archived',

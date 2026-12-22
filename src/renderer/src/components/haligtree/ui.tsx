@@ -238,7 +238,7 @@ export function FoldItem({ label, keys, icon: Icon, onSelect, disabled, on }: { 
       {/* At the row's icon size: an app icon drawn larger otherwise made its row taller than the rest. */}
       {Icon ? <Icon className="size-3.5 shrink-0 text-muted-foreground" /> : <span aria-hidden className="size-3.5 shrink-0" />}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {on && <Check className="size-3.5 text-[var(--tt-brand-color-400)]" />}
+      {on && <Check className="size-3.5 text-(--mf-accent-words)" />}
       {keys && <DropdownMenuShortcut>{keys}</DropdownMenuShortcut>}
     </DropdownMenuItem>
   )
@@ -470,9 +470,10 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
   const bar = tools !== undefined || main !== undefined
   // A count of something else ("3 selected" let go, back to "4 to read") takes its number at once, its words with it: rolled,
   // the old number stood under the new words, "3 to read" over four rows (13 Dec frames).
-  const countSaid = count ? <span data-list-count={count} data-count-apart={lead ? '' : undefined}
-    // Beside tabs, set apart by a hairline and a smaller size, so it never reads as one more tab.
-    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 border-l border-foreground/15 pl-3 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling key={unit[1]} text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
+  const countSaid = count ? <span data-list-count={count}
+    // With tabs on the line it stands at the right, in a smaller size, so it never reads as one more tab. No hairline: the
+    // tabs are at the other end, and it stood alone before the number ("| 63 notes and gems", 22 Dec).
+    className={cn('min-w-0 truncate whitespace-nowrap tabular-nums', bar ? 'text-xs @max-[36rem]/line:hidden' : lead && 'mr-2 text-xs', unit[1] === 'selected' && 'font-medium text-foreground')}><Rolling key={unit[1]} text={count} /> {count === 1 ? unit[0] : unit[1]}{more && <span className="@max-[44rem]/page:hidden"> · {more}</span>}</span> : null
   // Beside an open item the list is a page of its own for what is in it (@container/page): sized by the whole pane, the
   // Matrix laid its four boxes out two by two in a list a third as wide, and words broke mid-word ("oxygenato r", 13 Dec).
   // Its own classes still ask the pane, the container above it.
@@ -487,7 +488,7 @@ export function Page({ title, lead, count, unit = ['item', 'items'], more, actio
         <header data-chrome={aside || undefined} className={`page-column @container/line flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b px-5 text-muted-foreground`}>
           {typeof title === 'string' && title.startsWith('#') ? <span className="font-medium text-foreground">{title}</span> : null}
           {lead && <span ref={leadBox} className="contents">{lead}</span>}
-          {lead && aside && count !== undefined && <span aria-hidden data-count-room className="invisible absolute mr-2 border-l pl-3 text-xs whitespace-nowrap tabular-nums">{num(Math.max(count ?? 0, 888))} {unit[1]}</span>}
+          {lead && aside && count !== undefined && <span aria-hidden data-count-room className="invisible absolute mr-2 text-xs whitespace-nowrap tabular-nums">{num(Math.max(count ?? 0, 888))} {unit[1]}</span>}
           {/* With tabs or a switch at the line's left (lead), the count goes to the right, before the actions, so it is
               never read as one more tab; without, it opens the line. Said plainly when it counts what is picked. */}
           {/* Count alone opens the line, on the list's ink edge where the header's words already start (qa/list-edges.mjs; a 3px
@@ -1558,16 +1559,22 @@ export const ask = (question: string, placeholder: string, options: AskOptions):
  * was asked by keys (⌘K), and the sheet sits under the window's top instead.
  */
 let pressed: { el: Element; x: number; y: number } | null = null
+/**
+ * Where the last question hung, kept until something outside the sheets is pressed or keyed: the questions of one act
+ * ("The work's title", then "Who wrote it?") all hang there. Looked for afresh, the second opened by keys flew from the
+ * line being written to the window's top, over the note's first words (22 Dec).
+ */
+let hung: DOMRect | null | undefined
 const ASIDE = '[role="menu"], [data-ask], [data-sure]'
 if (typeof window !== 'undefined') {
   const press = (event: PointerEvent | MouseEvent): void => {
     const el = event.target instanceof Element ? event.target : null
-    if (el && !el.closest(ASIDE)) pressed = { el, x: event.clientX, y: event.clientY }
+    if (el && !el.closest(ASIDE)) (pressed = { el, x: event.clientX, y: event.clientY }), (hung = undefined)
   }
   window.addEventListener('pointerdown', press, true)
   window.addEventListener('contextmenu', press, true)
   window.addEventListener('keydown', (event) => {
-    if (!(event.target instanceof Element && event.target.closest(ASIDE))) pressed = null
+    if (!(event.target instanceof Element && event.target.closest(ASIDE))) (pressed = null), (hung = undefined)
   }, true)
 }
 /** Asked from Review: the sheet wears Review's finish (its satin metal), as Review's own cards do. */
@@ -1589,13 +1596,14 @@ function writingAt(): DOMRect | null {
 }
 
 /** The box a sheet hangs from: the pressed row or button, or the point pressed when that is a page-sized thing (the writing, a long list). */
-function opener(): DOMRect | null {
+function place(): DOMRect | null {
   if (!pressed) return writingAt()
   const { el, x, y } = pressed
   const host = el.closest(PRESSABLE) ?? el
   const box = host.isConnected ? host.getBoundingClientRect() : null
   return box && box.height > 0 && box.height <= 280 ? box : new DOMRect(x, y, 0, 0)
 }
+const opener = (): DOMRect | null => (hung === undefined ? (hung = place()) : hung)
 
 /** The app's own field (ui/input.tsx's frame, as hash-field.tsx's INPUT_FRAME), the one Tasks and Settings type in, its words at ⌘K's size (14px): a line you write, not small grey type. */
 const ASK_FIELD = `min-w-0 rounded-md border border-input bg-input/20 px-2 py-0.5 transition-colors focus-within:border-foreground/25 dark:bg-input/30 h-7 w-full text-body text-foreground placeholder:text-muted-foreground [&_input]:placeholder:text-muted-foreground`
@@ -1860,8 +1868,11 @@ export function controlsIn(box: { left: number; right: number; top: number; bott
  */
 /** The toast stepping aside for a celebration: a glide on a transform, not a jump. */
 const STEP_ASIDE = 'transform 220ms var(--mf-ease)'
-/** What slides out over one side of a pane while the hand is there: the hidden sidebar, the Calendar's own panel. */
-const OVER_SIDE = '[data-sidebar-peek="in"], [data-cal-side-out]'
+/**
+ * What stands at one side of a pane, over it or docked in it: the hidden sidebar and the Calendar's panel while the hand
+ * is there, a book's own page beside the shelf, a PDF's or a note's details, a folder's margin, the panel beside the Feed.
+ */
+const OVER_SIDE = '[data-sidebar-peek="in"], [data-cal-side-out], aside[data-reading-panel], aside.book-panel, aside[data-props], [data-folder-margin-beside], [data-map-panel], [data-queue-panel], .page-dock-side'
 /** The room a notice keeps from a box it steps round, above or below it. */
 const AIR = 16
 
@@ -1964,7 +1975,8 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       let covered = false
       for (const one of document.querySelectorAll<HTMLElement>(OVER_SIDE)) {
         const over = one.getBoundingClientRect()
-        if (!over.width) continue
+        // Not drawn, in the other pane, or as wide as its pane (a narrow pane stacks it under the page): nothing to clear.
+        if (!over.width || over.left >= inside.right || over.right <= inside.left || Math.max(over.left - inside.left, inside.right - over.right) < 320) continue
         covered = true
         if (over.left - inside.left < inside.right - over.right) inside.left = Math.max(inside.left, over.right)
         else inside.right = Math.min(inside.right, over.left)
@@ -1974,7 +1986,10 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // The toast's lane: the middle of the window, as wide as a toast gets.
       const strip = pane?.width ? pane : lane.current?.getBoundingClientRect()
       const middle = strip ? (strip.left + strip.right) / 2 : width / 2
-      const half = Math.min(576, (strip?.width ?? width) - 32) / 2
+      // As wide as one may get (its max-w, 36rem): in plain px, a larger interface size made notices wider than was looked
+      // for, and a long one lay over “New note” (22 Dec).
+      const most = 36 * rem
+      const half = Math.min(most, (strip?.width ?? width) - 32) / 2
       const hit = boxes.filter((at) => at.height && at.right > middle - half && at.left < middle + half)
       // Its usual height off the bottom, as the window sets it (the box lifts it over its own footer).
       const usual = given('--toast-bottom') ?? rem * 1.25
@@ -2032,7 +2047,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       // Against the lane where it would be, not where it has stepped to, so it does not swing back and forth.
       const left = strip?.left ?? 0
       const right = pane?.width ? pane.right : width - (given('--toast-right') ?? 0)
-      const reach = Math.min(576, right - left - 32) / 2
+      const reach = Math.min(most, right - left - 32) / 2
       const meets = party.filter((at) => at.top < low && at.bottom > low - tall && at.right > (left + right) / 2 - reach && at.left < (left + right) / 2 + reach)
       const lifted: React.CSSProperties | undefined = !meets.length ? clear
         // Moved from where it would be by a transform: the lane's right edge in to the card
@@ -2510,7 +2525,7 @@ export function Toaster({ page }: {
       {shown.undo && (
         <button
           type="button"
-          className="shrink-0 font-medium whitespace-nowrap text-[var(--tt-brand-color-400)] hover:underline"
+          className="shrink-0 font-medium whitespace-nowrap text-(--mf-accent-words) hover:underline"
           onClick={() => {
             chime('undo')
             quietFor(UNDO_HUSH)
@@ -2860,6 +2875,10 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
   const strip = useRef<HTMLDivElement>(null)
   // Sharp over the pane's soft foot once it has risen into place, as Tasks' bar is (blur-edge.tsx clearOfFoot).
   const button = useRef<HTMLButtonElement>(null)
+  // As it is now: its way out ends the same as its way in, and is drawn with the last words it was given (`shown`), so the
+  // place it had left was cut out of the soft foot again and stayed: "pend" of "independent", sharp in Gems' foot (22 Dec).
+  const shownNow = useRef(shown)
+  shownNow.current = shown
   useEffect(() => {
     const el = button.current
     if (!shown || !el || !strip.current) return void clearOfFoot(el, false)
@@ -2913,7 +2932,7 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
           ref={button}
           type="button"
           aria-label="Back to top"
-          onAnimationComplete={() => shown && clearOfFoot(button.current, true)}
+          onAnimationComplete={() => shownNow.current && clearOfFoot(button.current, true)}
         
           // It shows mid-scroll, so the whole transform is animated, off the
           // main thread; it grows from its own corner, and goes quicker than it came.
@@ -3028,9 +3047,12 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
   // Sharp over the pane's soft foot, as "Top" and "New" are (blur-edge.tsx clearOfFoot): the foot's blur lay over it, so
   // it read dim and borderless beside a sharp "New" (the owner, 18 Dec: "one is being covered by the blur").
   const arrow = useRef<HTMLButtonElement>(null)
+  // As it is now, for the end of its way out (BackToTop says why).
+  const belowNow = useRef(below)
+  belowNow.current = below
   useEffect(() => {
     const el = arrow.current
-    if (!below || !el) return void clearOfFoot(el, false)
+    if (!below || !el) return
     // Told again where it now stands as it is placed again (the pane resized, a switch under it). Read by the size
     // watch, after the window is laid out: read here at once, it made the window lay itself out in the middle of a
     // note opening (19 Dec trace, 103 ms).
@@ -3041,8 +3063,14 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
     // whole pane while the ↓ itself, now at the narrow list's middle, stood in the blur (folders, 19 Dec).
     const box = boxOf()
     if (box) watch.observe(box)
-    return () => (watch.disconnect(), clearOfFoot(el, false))
+    return () => watch.disconnect()
   }, [below, place])
+  // Let go only as it leaves, never as it is placed again: a list placed it anew at each row it measured, and until the
+  // next frame the foot had no place for the ↓ standing on it (folders, 22 Dec).
+  useEffect(() => {
+    const el = arrow.current
+    return () => clearOfFoot(el, false)
+  }, [below])
   return (
     // data-floating: it floats over the rows it scrolls to, by design, as "New" does (a probe leaves such pairs be).
     <div data-more-below={below || undefined} data-floating="" style={place} className="pointer-events-none absolute z-20 flex justify-center">
@@ -3052,7 +3080,7 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
             ref={arrow}
             type="button"
             aria-label="More below"
-            onAnimationComplete={() => below && clearOfFoot(arrow.current, true)}
+            onAnimationComplete={() => belowNow.current && clearOfFoot(arrow.current, true)}
             title="More below"
             // A fade with a 4px rise, never a pop: grown from 90% it read as a pop at the panel's foot.
             initial={{ opacity: 0, transform: shift('translateY(4px)') }}

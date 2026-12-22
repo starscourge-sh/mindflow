@@ -699,7 +699,9 @@ export function expectBack(ids: string[]): void {
  * while the rows after it close up, never simply gone (the owner, 16 Dec: "it first disappears"). Told before the move
  * is drawn, by what each row stands for (`data-id`, a sidebar row's `data-side-thing`); a row that stays where it is
  * (a list that still holds it, a move refused) is left be. Motion off or Reduce motion: simply gone, and the rows
- * simply there, as every room here (a copy fading over the row that jumped into its place read as two at once).
+ * simply there, as every room here (a copy fading over the row that jumped into its place read as two at once). One
+ * carried off by hand left its slot empty as it was taken (`data-carried-from`): the slot closes, and no copy of it
+ * stands there again with the row itself still on its way to the folder (22 Dec, a row with no name and the card still in the air).
  */
 export function leaveFading(ids: string[]): void {
   if (still() || !ids.length) return
@@ -713,8 +715,10 @@ export function leaveFading(ids: string[]): void {
     const scroller = scrollerOf(row)
     // Beside what scrolls the list, not in it: what closes the room counts the rows in it, and a copy there would be one.
     const into = (scroller ?? row.parentElement)?.parentElement ?? document.body
+    const taken = '[data-carried-from]'
+    const emptied = row.matches(taken) || !!row.querySelector(taken) || !!row.closest(taken)
     const name = row.dataset.id ? `[data-id="${CSS.escape(row.dataset.id)}"]` : `[data-side-thing="${CSS.escape(row.dataset.sideThing ?? '')}"]`
-    return { row, name, box: row.parentElement, into, place: row.getBoundingClientRect(), copy: copyOf(row), room: keepRoom(row), shown: false }
+    return { row, name, box: row.parentElement, into, place: row.getBoundingClientRect(), copy: emptied ? null : copyOf(row), room: keepRoom(row), shown: false }
   })
   for (const one of going) one.room?.close()
   const watch = new MutationObserver(() => {
@@ -723,7 +727,7 @@ export function leaveFading(ids: string[]): void {
       one.shown = true
       // Drawn afresh in the same place (a list that draws its rows anew): it never left.
       if (one.box?.isConnected && one.box.querySelector(one.name)) continue
-      show(one.copy, one.into, one.place)
+      if (one.copy) show(one.copy, one.into, one.place)
     }
     if (going.every((one) => one.shown)) stop()
   })

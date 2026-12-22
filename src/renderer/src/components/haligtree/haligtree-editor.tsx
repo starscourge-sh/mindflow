@@ -3042,7 +3042,7 @@ const howToOpen = (href: string): string =>
  * clipped by the same overflow that makes the document scrollable.
  */
 function LinkPreview({ editor }: { editor: Editor | null }): React.JSX.Element | null {
-  const [link, setLink] = useState<{ href: string; how: string; title: string; top?: number; bottom?: number; left: number } | null>(null)
+  const [link, setLink] = useState<{ href: string; how: string; title: string; top?: number; bottom?: number; left: string } | null>(null)
 
   // The editor's words once on the page: tiptap's view.dom throws before (lib/editor-dom.ts).
   const page = useEditorDom(editor ?? null)
@@ -3069,7 +3069,8 @@ function LinkPreview({ editor }: { editor: Editor | null }): React.JSX.Element |
         title: (anchor.getAttribute("title") ?? anchor.getAttribute("data-title-tip") ?? "").trim(),
         // Above the link when it sits near the window's foot, so it is never cut off there.
         ...(box.bottom + 80 > window.innerHeight ? { bottom: window.innerHeight - box.top + 4 } : { top: box.bottom + 4 }),
-        left: Math.max(8, Math.min(box.left, window.innerWidth - 8 - 448)),
+        // Its widest is 28rem (haligtree-editor.scss): in px, a larger interface size ran it past the window's edge.
+        left: `clamp(8px, ${box.left}px, calc(100vw - 28rem - 8px))`,
       })
     }
 

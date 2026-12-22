@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { gatherTag, keepIn } from '@/lib/folders'
 import { CAPTURES, KEPT_NOTES, haligtree, liveAll, liveNow, type KeptNote, type Task } from '@/lib/haligtree'
 import { carryAnswer, type CarryAnswer, type CarryPlace, type CarryThing } from '@/lib/carry-rule'
@@ -8,7 +8,7 @@ import type { CaptureMeta } from '../../../../main/captures'
 import type { Media } from '../../../../main/media'
 import { plural } from '../../../../main/dates'
 import { moveToProject } from '@/lib/projects'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { AnimatePresence, animate, cancelFrame, frame as motionFrame, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
 import { AppWindow, Columns2 } from 'lucide-react'
 
@@ -17,7 +17,7 @@ import { detent, edge as edgeTap } from '@/lib/haptics'
 import { canSplit } from '@/lib/split'
 import { dropPlaces } from '@/lib/drop-places'
 import { enqueue } from '@/lib/reading-queue'
-import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
+import { kindOf } from '../capture-kinds/capture-kind-picker'
 import { EASE, still } from '@/lib/motion'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { cn } from '@/lib/cn'
@@ -388,6 +388,10 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
   const [orbitAt, setOrbitAt] = useState<Orbit | null>(null)
   // The sidebar while the row in the hand is over it: what letting go does is said inside it, under the row.
   const [sideUnder, setSideUnder] = useState<HTMLElement | null>(null)
+  // The card is wider by its words: placed again for them as they come, before they are seen. Left to the hand's next
+  // move, a page's row held still over a folder had “Move into “Thesis”” cut off by the window's edge (22 Dec).
+  const again = useRef<() => void>(() => undefined)
+  useLayoutEffect(() => again.current(), [said])
   // How near the Bin the hand is (0 past the haze's reach, rising to the ring's edge, 1 inside): the Bin and its haze are
   // seen only this much, so far off the foot is as it always is (the owner, 19 Dec: "bin should only appear when i am
   // about this close"). The haze's strength (none far off, EDGE_SEEN at the ring, 1 inside it), the ring's edge (shown
@@ -587,7 +591,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       paper.at(folded, flat.x + (hand.x - flat.x) * folded, flat.y + (hand.y - flat.y) * folded, w, 1, BALL_PX)
       cardShow.set(0)
     }
-    // Whether the card is out and the paper may show: from `begin` until the carry is put away, its glide home included.
+    // Whether the card is out and the paper may show: from `begin` until the carry is put away, its glide home included, or
+    // the list's own drag has the row again (`hide`).
     let carryOn = false
     const offCrumple = crumple.on('change', drawPaper)
     const dropPaper = (): void => {
@@ -828,6 +833,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
     let side: { box: HTMLElement; edge: ReturnType<typeof edgeScroll>; x: number; y: number; rest: number; on: boolean } | null = null
     // Its rows move under a hand held still: what is under it is read again.
     const sideMoved = (): void => void (side && active && follow(side.x, side.y))
+    again.current = (): void => void (active && follow(hand.x, hand.y))
     const letSide = (): void => {
       side?.box.removeEventListener('scroll', sideMoved)
       side?.edge.stop()
@@ -1060,7 +1066,9 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       // too, since the list's own drag draws the row in the hand from that very row: left as an empty slot, the list
       // carried an empty box, and the row in hand was gone for the rest of the carry (the owner, 19 Dec: "dragging and
       // dropping breaks after the first drag and drop, the next one still drags, but you no longer get a floating
-      // version of the item"). Taken up by the split again, `begin` empties it again.
+      // version of the item"). Taken up by the split again, `begin` empties it again. Put away, so the row's picture still
+      // on its way empties nothing when it lands: it did, and the row back over its list was a blank card (22 Dec).
+      carryOn = false
       if (taken) delete taken.dataset.carriedFrom
       inRing = false
       crumple.jump(0)
@@ -1353,11 +1361,12 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
       lieTo = 1
       lie.jump(1)
       sayIn(null)
-      setRowFace(taken)
       carryOn = true
       if (!pending) emptyFrom()
-      setCarried(down.source.carried)
-      setSaid(null)
+      // Drawn at once: the row is gone from its list in this very frame, and the card came up in the next one, so the
+      // hand was empty for a frame at every hand-over (22 Dec, read frame by frame).
+      const { carried: card } = down.source
+      flushSync(() => (setRowFace(taken), setCarried(card), setSaid(null)))
       follow(px, py)
       // Up with the pointer already in a place (a list against the page's edge): the card is simply at rest there.
       if (over) aimCard(aim.x, aim.y, px, py, true)
@@ -1682,7 +1691,7 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
 
   // Resting in a strip, the card stays inside it.
   const strip = zones.find((zone) => zone.key === hot && zone.width <= NARROW)
-  const kind = carried?.kind ? CAPTURE_TYPES.find((one) => one.id === carried.kind) : undefined
+  const kind = carried?.kind ? kindOf(carried.kind) : undefined
   // A picture in its own shape; any other file as its cover is drawn everywhere, a recording's tape bare of the cover's ground.
   const held = carried?.held
   const face = held && (
@@ -1721,7 +1730,8 @@ export function SplitDrop({ onDrop, onRow }: { onDrop: (carried: Carried, at: nu
           {/* As the drawn ball, it shrinks into the ball at the point it was taken by. */}
           <motion.div className="absolute top-0 left-0" style={{ x: card.x, y: card.y, scale: cardScale, rotate: cardTurn, transformOrigin: `${GRIP_IN}px 50%`, translateY: '-50%', maxWidth: strip ? strip.width - 16 : undefined, opacity: inRow ? 0 : cardSeen }}
             exit={{ opacity: 0, transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }}>
-            <CarriedCard attrs={{ 'data-split-card': '' }} under={sideUnder} row={rowFace} width={faceW} tilt={tilt} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} face={face} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
+            {/* A row is whole from its first frame: it takes over from the row itself, which is gone at once. */}
+            <CarriedCard settled={!!rowFace} attrs={{ 'data-split-card': '' }} under={sideUnder} row={rowFace} width={faceW} tilt={tilt} words={said ?? null} tint="var(--tt-color-text-brown)" className={strip ? 'w-full max-w-full' : undefined} face={face} title={carried.title} icon={kind ? <kind.icon className="size-3.5 shrink-0" style={{ color: kind.tint }} /> : <Columns2 className="size-3.5 shrink-0 opacity-70" />} />
           </motion.div>
           {/* The row balled up with no paper of its own: its middle on the hand, anywhere in the ring. */}
           <motion.div data-paper-ball="" aria-hidden className="absolute top-0 left-0 -mt-[28px] -ml-[28px] h-[56px] w-[56px]" style={{ x, y, scale: ballScale, rotate: ballTurn, opacity: ballSeen }}>
@@ -1858,7 +1868,7 @@ function PlaceBox({ box, label, icon, attrs }: { box: { left: number; top: numbe
       initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08, ease: [0.42, 0, 0.58, 1] as const } }}
       transition={{ duration: 0.22, ease: [0.42, 0, 0.58, 1] as const }}>
       <span aria-hidden className="absolute inset-2 rounded-[15px] border border-[var(--tt-brand-color-400)] bg-[color-mix(in_oklab,var(--tt-brand-color-400)_6%,transparent)]" />
-      <span className="relative flex shrink-0 items-center gap-2 rounded-full border bg-popover px-3.5 py-2 font-medium text-control text-foreground shadow-(--mf-panel-shadow) [&_svg]:size-4 [&_svg]:text-[var(--tt-brand-color-400)]">
+      <span className="relative flex shrink-0 items-center gap-2 rounded-full border bg-popover px-3.5 py-2 font-medium text-control text-foreground shadow-(--mf-panel-shadow) [&_svg]:size-4 [&_svg]:text-(--mf-accent-words)">
         {icon}{label}
       </span>
     </motion.div>
@@ -1886,7 +1896,7 @@ function ZoneBox({ zone, what, hot, lean, grow }: { zone: Zone; /** What opens t
       transition={{ duration: 0.24, ease: [0.42, 0, 0.58, 1] as const }}
     >
       <span aria-hidden className={`pointer-events-none absolute inset-2 rounded-[15px] border transition-colors duration-150 ${hot ? 'border-[var(--tt-brand-color-400)]' : 'border-foreground/20'}`} />
-      <span className={`relative flex items-center justify-center transition-colors duration-150 [&_svg]:size-5 ${hot ? 'text-[var(--tt-brand-color-400)]' : 'text-muted-foreground'}`}><SplitMark side={zone.side} /></span>
+      <span className={`relative flex items-center justify-center transition-colors duration-150 [&_svg]:size-5 ${hot ? 'text-(--mf-accent-words)' : 'text-muted-foreground'}`}><SplitMark side={zone.side} /></span>
       <span className={`relative text-center font-medium text-control transition-colors duration-150 ${narrow ? 'max-w-16 leading-tight text-balance' : 'px-2'} ${hot ? 'text-foreground' : 'text-muted-foreground'}`}>{hot ? label : <span className="mf-shimmer mf-shimmer-strong" data-text={label}>{label}</span>}</span>
     </motion.div>
   )

@@ -248,7 +248,7 @@ export function TokenHint({ hover }: { hover: { token: BoxToken; rect: DOMRect }
       // In by `mf-pop` (main.css), as every tip is: grown down from the token by a short fade and grow.
       data-state="open" data-side="bottom"
       className="mf-pop mf-frost pointer-events-none fixed z-[100] flex max-w-xs flex-col gap-0.5 rounded-tip px-2.5 py-1.5 text-xs bg-popover text-popover-foreground shadow-(--mf-panel-shadow) ring-1 ring-foreground/10"
-      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 300)), top: rect.bottom + 6 }}
+      style={{ left: `clamp(8px, ${rect.left}px, calc(100vw - 20rem - 8px))`, top: rect.bottom + 6 }}
     >
       <span className="flex items-center gap-1.5">
         <InkDot ink={`var(--tt-color-text-${token.color})`} size={1.5} />

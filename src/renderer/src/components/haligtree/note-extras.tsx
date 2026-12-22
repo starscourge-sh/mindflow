@@ -86,7 +86,7 @@ export function KindAsker(): React.JSX.Element | null {
   // The row it was asked for, lit while the list is up and the list set just under it (above, near the window's foot):
   // centred over the page with the page dimmed, it covered the row and nothing said which note it was for (the owner,
   // 15 Dec: "it visually loses which item i opened it for"). Asked from an open note (⌘K), there is no row: centred.
-  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
+  const [at, setAt] = useState<{ left: string; top?: number; bottom?: number } | null>(null)
   useEffect(() => {
     const onAsk = (event: Event): void => {
       const detail = (event as CustomEvent).detail
@@ -95,7 +95,7 @@ export function KindAsker(): React.JSX.Element | null {
       const lit = detail.id ? [...document.querySelectorAll<HTMLElement>(`[data-row][data-id="${CSS.escape(detail.id)}"]`)].find((one) => one.getClientRects().length) : undefined
       const box = lit?.getBoundingClientRect()
       if (lit) lit.dataset.asking = ''
-      setAt(box ? { left: Math.max(12, Math.min(innerWidth - 332, box.left + 24)), ...(box.bottom + 360 < innerHeight ? { top: box.bottom + 6 } : { bottom: innerHeight - box.top + 6 }) } : null)
+      setAt(box ? { left: `clamp(12px, ${box.left + 24}px, calc(100vw - 20rem - 12px))`, ...(box.bottom + 360 < innerHeight ? { top: box.bottom + 6 } : { bottom: innerHeight - box.top + 6 }) } : null)
       setAsked(detail)
     }
     window.addEventListener('haligtree:pick-kind', onAsk)
@@ -532,9 +532,9 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
     )
   const version = list[at]
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+    <div data-head-looking className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
       {/* Oldest on the left, as time reads; the newest version is where it starts. */}
-      <Slider aria-label="Version" className="w-32 shrink-0" min={0} max={Math.max(1, list.length - 1)} step={1} disabled={list.length < 2}
+      <Slider aria-label="Version" className="w-32 shrink-0 @max-[34rem]/head:w-20" min={0} max={Math.max(1, list.length - 1)} step={1} disabled={list.length < 2}
         value={[list.length - 1 - at]} onValueChange={([value]) => {
           const index = list.length - 1 - value
           if (index === at) return
@@ -544,7 +544,10 @@ export function Versions({ table, id, onShow, onRestored, trigger }: {
           show(list, index)
         }} />
       {/* Said in words, so typing into a page that will not change is never a puzzle. */}
-      <span data-version-said className="truncate tabular-nums"><strong className="font-semibold text-foreground">{at === 0 ? 'The latest version' : 'An older version, to read'}</strong>, saved <Rolling text={whenSaved(version.savedAt)} by="word" /></span>
+      <span data-version-said className="truncate tabular-nums"><strong className="font-semibold text-foreground">
+        <span className="@max-[34rem]/head:hidden">{at === 0 ? 'The latest version' : 'An older version, to read'}</span>
+        <span className="hidden @max-[34rem]/head:inline">{at === 0 ? 'Latest' : 'Older'}</span>
+      </strong>, saved <Rolling text={whenSaved(version.savedAt)} by="word" /></span>
       <Button variant="ghost" size="sm" onClick={() => void notes.restore(table, id, version.id).then((undo) => {
         if (undo === null) return
         chime('rewind')
@@ -832,9 +835,12 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <PageLooksMark looks={looks} />
     <Gutters />
     <MarginRule on={looks.margin} />
-    <div ref={head} data-note-head className={`@container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
+    <div ref={head} data-note-head className={`group/nhead @container/head flex min-h-7 items-center justify-between gap-2 px-3 @[40rem]/page:px-[clamp(0.75rem,10%,4.25rem)] ${className}`}>
       {/* Where it lives first, then the list's stepper: the stepper comes with the list, so nothing beside it ever moves when it does. */}
-      {place ? <div data-head-left className="flex min-w-0 items-center gap-2">{place}{left}</div> : left ?? <span />}
+      {/* While an older text is read in a narrow pane, the row is that text's alone (which one, its slider, “Restore”, the
+          way back): beside the list's parts it was wider than the pane, which then slid sideways and cut the page's first
+          letters off, and which version it was went unsaid (22 Dec). */}
+      <div data-head-left className={`flex items-center gap-2 @max-[48rem]/head:group-has-[[data-head-looking]]/nhead:hidden ${place ? 'min-w-0' : 'shrink-0'}`}>{place}{left}</div>
       {looking ?? (
         <Versions {...versions} trigger={(open) => (
           // On the right even when there is no list position to its left. Each part keeps its own room at every width: the

@@ -7,8 +7,8 @@ import { type CaptureMeta } from '../capture-list'
 import { ThingRow, useOpenWalk } from './side-folder-section'
 import { useFullMenu } from './side-menu'
 import { ListSearch, NoteList, matches, type Entry } from './note-list'
-import { RoundRowsContext, fromCapture, useOwnRows } from './inside-folders'
-import { focusField, pickStep, showRow, typing } from './ui'
+import { RoundRowsContext, fromCapture, useFoundUnder, useOwnRows } from './inside-folders'
+import { NoMatch, focusField, pickStep, showRow, typing } from './ui'
 import type { Picking } from '@/lib/pick-range'
 
 /**
@@ -50,6 +50,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
   // The loose notes in Writing's groups, as its page draws them (captures-view.tsx `folds`): ⌘G's panels here too, and
   // a row carried as the page's rows are. Searched, the plain matches.
   const round = useOwnRows(true, (things) => [...walkOpen(things), ...loose], true, '[data-writing-list]', asked, asked ? null : loose)
+  const inFolders = useFoundUnder(null, asked)
   const byId = new Map(loose.map((one) => [one.id, one]))
   const entryOf = (one: (typeof loose)[number]): Entry => round.entry(one, () => onOpen('capture', one.id))
   const rows = round.top?.rows ? round.top.rows.flatMap((one) => byId.get(one.id) ?? []) : loose
@@ -93,7 +94,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
     <div ref={box} data-side-list="" data-writing-list="" onKeyDown={walk} className="flex min-h-full min-w-0 flex-1 flex-col">
       {(searching || !!query) && (
         <div data-side-list-line="" data-takes-keys="" onBlur={(event) => !(event.target as HTMLInputElement).value && leave()} className="flex h-8 min-w-0 items-center px-1 [&>[data-list-search]]:min-w-0 [&>[data-list-search]]:flex-1">
-          <ListSearch className="w-full" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder="Search in Writing" />
+          <ListSearch className="w-full" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => box.current?.querySelector<HTMLElement>('button[data-row][data-id]')?.focus()} placeholder="Search in Writing" />
         </div>
       )}
       {/* On the list's ink edge, as a list page's folders stand (items-view.tsx, `list-words`): bare, each folder's fold
@@ -103,6 +104,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
           there is the list's menu. With none, the last row ran to the sidebar's foot and every right-click was a note's. The
           rows on the list's edge (`list-edge`), as there: bare, their tiles stood 13px left of the folders' and Favorites'. */}
       <div data-list-space="" className="flex-1 pb-6">
+        {asked && !ordered.length && !inFolders.notes && !inFolders.folders && <NoMatch typed={asked} what="No title here" />}
         {(ordered.length > 0 || !!folds) && <NoteList groups={groups} density="list" table="captures" cursor={cursor} onCursor={setCursor} selected={lit} onPick={(id) => onOpen('capture', id)}
           chosen={loose.filter((one) => round.picked(one)).map((one) => one.id)} picking={picking} folds={folds} className="list-edge my-2" />}
       </div>

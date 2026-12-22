@@ -662,9 +662,11 @@ const Carried = memo(function Carried({ id, children, inner, indent = 0, y, snap
       el.style.transition = 'none'
       el.style.translate = ''
       queueMicrotask(() => {
-        el.style.transition = ''
-        // Still in the hand (the effect is only placing it again): nothing to land.
+        // Still in the hand (the effect is only placing it again): nothing to land, and still nothing that eases. Given its
+        // glide back here, from the first room it passed the row trailed the hand, and taken out of the list it faded away
+        // as a blank card over the one that took its place (22 Dec).
         if (el.isConnected && el.parentElement?.hasAttribute('data-held')) return
+        el.style.transition = ''
         if (!el.isConnected || still()) return
         const dy = seen - el.getBoundingClientRect().top
         el.animate([{ translate: `0 ${Math.abs(dy) > 0.5 ? dy : 0}px` }, { translate: '0 0' }], { duration: LAND_MS, easing: OUT })
