@@ -136,3 +136,19 @@ test('every theme colour used for words reaches 4.5:1 on its own page', () => {
   const failing = themes().flatMap((one) => HUES.map((hue) => ({ name: one.name, hue, ratio: contrast(colour(one.hues[hue]), one.bg) })).filter((one) => one.ratio < 4.5))
   assert.deepEqual(failing.map((one) => `${one.name} ${one.hue} ${one.ratio.toFixed(2)}:1`), [])
 })
+
+// The dark frame of a light theme (main.css): the sidebar's counts and icons sit on it in the nine colours, lifted. On
+// the row of the page you are on (paper 14% into the frame) each must still reach 4.5:1: the orange count beside Tasks
+// was the page's own dark orange there, about 2:1 (22 Dec).
+test('every colour reads on the dark frame, on the open row too', () => {
+  const lift = Number(file.match(/--tt-color-text-#\{\$hue\}: color-mix\(in oklab, var\(--mf-page-#\{\$hue\}\) (\d+)%, var\(--background\)\)/)?.[1]) / 100
+  assert.ok(lift > 0, 'the frame lifts all nine')
+  const light = inks().filter((one) => luminance(one.page) > 0.5)
+  assert.ok(light.length >= 2, `${light.length} light themes`)
+  const failing = light.flatMap((one) => {
+    const [, a, b] = toLab(oklab(one.accent, one.page, 0.35))
+    const row = oklab(one.page, fromLab([0.4 - 75 * 0.0026, a * 0.8, b * 0.8]), 0.14)
+    return HUES.map((hue) => ({ name: `${one.name} ${hue}`, ratio: contrast(oklab(one.hues[hue], one.page, lift), row) })).filter((one) => one.ratio < 4.5)
+  })
+  assert.deepEqual(failing.map((one) => `${one.name} ${one.ratio.toFixed(2)}:1`), [])
+})

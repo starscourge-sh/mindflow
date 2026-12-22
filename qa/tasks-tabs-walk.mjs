@@ -456,7 +456,7 @@ try {
   // A task with no subtasks and no description: "Subtasks" stands a section's gap under the hint "Add a description…",
   // as far as "Subtasks" stands under "For this" (24px), never pressed against it: the hint wraps to two lines here, and
   // its second line ran down to 9px over the heading (13 Dec). The hint's lines measured as drawn in the hint's own type.
-  const gap = await h.evaluate(() => {
+  const hintGap = () => h.evaluate(() => {
     const para = document.querySelector('[data-open] [data-editor-kind="description"] .ProseMirror > p.is-editor-empty')
     const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))
     if (!para || !head) return { para: !!para, head: !!head }
@@ -468,6 +468,7 @@ try {
     twin.remove()
     return { lines: Math.round(tall / parseFloat(css.lineHeight)) || null, gap: Math.round(head.getBoundingClientRect().top - (para.getBoundingClientRect().top + tall)) }
   })
+  const gap = await hintGap()
   check('a task with nothing under it: "Subtasks" stands a section\'s gap (20 to 32px) under "Add a description…"', gap.gap >= 20 && gap.gap <= 32, JSON.stringify(gap))
   await h.keyboard.press('Enter'); await h.waitForTimeout(800)
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
@@ -561,6 +562,9 @@ try {
   await h.evaluate(() => { localStorage.setItem('vim', 'on'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'on' })) })
   await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
   await h.locator('[data-task-row]:not([data-set-aside]) button[data-row] [data-title]').first().click(); await h.waitForTimeout(1200)
+  // The word “Normal” is given no room of its own there: "Subtasks" stood 40px lower with Vim on than off (22 Dec).
+  const vimGap = await hintGap()
+  check('…and as near with Vim on', vimGap.gap >= 20 && vimGap.gap <= 32, JSON.stringify(vimGap))
   const subtasks = () => h.evaluate(() => {
     const head = [...document.querySelectorAll('[data-open] h3')].find((one) => one.textContent.trim().startsWith('Subtasks'))
     let top = 0

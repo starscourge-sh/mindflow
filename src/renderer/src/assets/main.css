@@ -1061,7 +1061,6 @@ body {
   --mf-page-accent: var(--accent);
   --mf-page-border: var(--border);
   --mf-page-muted-fill: var(--muted);
-  --mf-page-yellow: var(--tt-color-text-yellow);
   --mf-page-card: var(--card);
   --mf-page-line: var(--mf-line, var(--border));
   --mf-page-popover: var(--popover);
@@ -1078,8 +1077,6 @@ body {
   --accent: color-mix(in oklab, var(--background) 14%, transparent);
   --muted: color-mix(in oklab, var(--background) 12%, transparent);
   --border: color-mix(in oklab, var(--background) 16%, transparent);
-  /* The sandbox's amber, lifted to read on the dark. */
-  --tt-color-text-yellow: color-mix(in oklab, var(--mf-page-yellow) 55%, var(--background));
   /* A style's boxes (Brutal, Paper) on the frame: a faint light fill, outlined in the light ink. */
   --card: color-mix(in oklab, var(--background) 8%, transparent);
   /* Anything floating on the frame (a disc's ✕, "More below", a corner card's button): the frame's own dark, a shade
@@ -1110,7 +1107,6 @@ body {
   --popover-foreground: var(--mf-page-popover-ink);
   --mf-muted-strong: var(--mf-page-muted-strong);
   --mf-muted: var(--mf-page-muted-soft);
-  --tt-color-text-yellow: var(--mf-page-yellow);
 }
 :root[data-light] [data-frame='dark'] [data-pane-card] {
   background-color: var(--background);

@@ -507,6 +507,21 @@ $mf-themes: (
   --tt-color-text-red-contrast: hsla(0, 67%, 60%, 0.25);
 }
 
+/* The nine colours on the dark frame of a light theme (main.css, "The dark frame"): each lifted toward the page's paper,
+   so an icon, a count or the sandbox's amber reads on the dark. Only yellow was, and the orange count beside Tasks could
+   not be read (22 Dec). A light card set on the frame takes the page's own back. */
+@each $hue in $mf-hues {
+  :root[data-light] [data-frame="dark"] {
+    --mf-page-#{$hue}: var(--tt-color-text-#{$hue});
+  }
+  :root[data-light] [data-frame="dark"] :is([data-on-frame], [data-tabs]) {
+    --tt-color-text-#{$hue}: color-mix(in oklab, var(--mf-page-#{$hue}) 55%, var(--background));
+  }
+  :root[data-light] [data-frame="dark"] :is([data-tabs] [data-tab-on], [data-celebration]) {
+    --tt-color-text-#{$hue}: var(--mf-page-#{$hue});
+  }
+}
+
 /* Highlight colors */
 :root {
   --tt-color-highlight-yellow: #fef9c3;
