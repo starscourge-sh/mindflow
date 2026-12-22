@@ -119,6 +119,8 @@ try {
       await row.first().hover(); await h.waitForTimeout(700)
       const lit = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] [class*="find-and-replace-result"]')].map((one) => one.textContent))
       check('⌘K\'s preview lights the word looked for, never each small “a” beside it', lit.length > 0 && lit.every((one) => one.length > 2), JSON.stringify(lit))
+      const marked = await row.first().evaluate((one) => [...one.querySelectorAll('mark')].map((mark) => mark.textContent))
+      check('and so does its row, under its name', marked.length > 0 && marked.every((one) => one.length > 2), JSON.stringify(marked))
     }
     // The preview calls it what its group does: a passage stood under “Passages” and was “Note” beside it (22 Dec).
     if (what === 'passage') {

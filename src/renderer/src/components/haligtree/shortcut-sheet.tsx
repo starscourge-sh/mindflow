@@ -19,14 +19,13 @@ export function Marked({ text, query }: { text: string; query: string }): ReactN
   // "Au[s]ten"), when the search itself finds by the starts of words (13 and 16 Dec, read in a test's frames).
   const at = (word: string): string => `(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
   const starts = (word: string): boolean => new RegExp(at(word), 'iu').test(text)
-  // Several words: the phrase itself where it stands whole, and the words apart only where every one of them starts a
-  // word in this line. "in the digest" lit every lone "in" and "the" in Settings (14 Dec, read in a test's frames).
+  // Several words: the phrase itself where it stands whole. Apart, only the words that say something, and only where every
+  // one of those starts a word in this line: a lone "in" or "the" lit is noise ("in the digest" lit each of them in
+  // Settings, 14 and 15 Dec), and a small word a line lacks is no reason to leave its found word unlit ("a creature",
+  // 22 Dec), as the search itself does not ask for it.
   if (words.length > 1) {
-    if (starts(phrase)) words = [phrase]
-    else if (!words.every(starts)) return text
-    // Apart, only the words that say something: a lone "in" or "the" lit is noise (15 Dec, the week walk).
-    else words = words.filter((word) => word.length > 3)
-    if (!words.length) return text
+    words = starts(phrase) ? [phrase] : words.filter((word) => word.length > 3)
+    if (!words.length || !words.every(starts)) return text
   }
   const parts = text.split(new RegExp(`(${words.map(at).join('|')})`, 'iu'))
   return parts.map((part, n) => (n % 2 ? <mark key={n} className="rounded-xs bg-[var(--tt-color-highlight-yellow)] text-inherit">{part}</mark> : part))
