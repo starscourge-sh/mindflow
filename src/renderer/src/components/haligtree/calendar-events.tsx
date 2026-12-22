@@ -31,6 +31,7 @@ import { cn } from '@/lib/cn'
 import { NAME_FIELD, oneLine, submitOnEnter } from './task-input'
 import { quoted } from '../../../../main/clip'
 import { IslandBox, useFold } from './islands'
+import { ShowMore, useShowMore } from './show-more'
 import type { Place } from './cal-add'
 import { clickOpens } from './month-plan'
 import { InkDot, Swatch } from './dot'
@@ -1414,7 +1415,8 @@ export function SecondZoneSetting({ value, set }: { value: string | null; set: (
   useEffect(() => { const every = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(every) }, [])
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone
   const words = find.trim().toLowerCase()
-  const found = (words ? ZONES.filter((one) => `${one.id} ${one.city}`.toLowerCase().replace(/_/g, ' ').includes(words) || zoneShort(one.id, now).toLowerCase() === words) : ZONES).slice(0, 80)
+  const found = (words ? ZONES.filter((one) => `${one.id} ${one.city}`.toLowerCase().replace(/_/g, ' ').includes(words) || zoneShort(one.id, now).toLowerCase() === words) : ZONES)
+  const list = useShowMore(found, 80, words)
   const zone = value ?? (here === 'America/New_York' ? 'Europe/London' : 'America/New_York')
   const city = cityOf
   return (
@@ -1434,13 +1436,14 @@ export function SecondZoneSetting({ value, set }: { value: string | null; set: (
               onKeyDown={(event) => event.key === 'Enter' && found[0] && (event.preventDefault(), chime('tap'), set(found[0].id), setOpen(false))}
               className="h-8 rounded-md border bg-transparent px-2 text-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30" />
             <div className="flex max-h-64 flex-col overflow-y-auto">
-              {found.map((one) => (
+              {list.shown.map((one) => (
                 <button key={one.id} type="button" data-zone={one.id} onClick={() => (chime('tap'), set(one.id), setOpen(false))}
                   className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-control text-foreground hover:bg-accent aria-pressed:bg-accent" aria-pressed={one.id === value}>
                   <span className="min-w-0 flex-1 truncate">{one.city} <span className="text-muted-foreground">{one.id.split('/')[0]}</span></span>
                   <span className="shrink-0 tabular-nums text-(--mf-muted-strong)">{clock(inZone(one.id, now).toISOString())} {zoneShort(one.id, now)}</span>
                 </button>
               ))}
+              <ShowMore total={found.length} shown={list.shown.length} few={80} onMore={list.onMore} onFewer={list.onFewer} className="shrink-0" />
               {!found.length && <p className="px-2 py-1 text-control text-foreground/85">No zone by that name.</p>}
             </div>
           </PopoverContent>

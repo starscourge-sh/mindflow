@@ -101,7 +101,7 @@ export function registerReadingQueue(): void {
       const link = row.type === 'capture' ? linkOf(row.kind, body, fields) : { url: null, words: 1 }
       return { ...row, title: row.title || 'Untitled', private: !!row.private, gem: !!row.gem, url: link.url, bare: row.kind === 'link' && !!link.url && link.words < 40 }
     })
-    return { queue: shaped.filter((row) => !row.doneAt), read: shaped.filter((row) => !!row.doneAt).slice(0, 200) }
+    return { queue: shaped.filter((row) => !row.doneAt), read: shaped.filter((row) => !!row.doneAt) }
   }
   handle('queue', read)
 

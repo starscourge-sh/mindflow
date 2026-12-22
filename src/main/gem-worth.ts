@@ -8,6 +8,26 @@
  */
 import { lineNotWorth } from './worth.ts'
 
+/** Lines read at one go by the Mac's model, and goes in one look: a folder of thousands is read over a few visits, never in one long run. */
+export const TURN = 60
+export const TURNS = 5
+/**
+ * The best of a folder's lines, every one of them read in the end: a turn at a time, until `most` good ones are found or
+ * this look's turns are up. What a line was rated is kept in `rated`, so none is read twice and the next look goes on from
+ * where this one stopped. Null when the model could not answer.
+ */
+export async function bestInTurns(lines: string[], rated: Map<string, number>, rate: (turn: string[]) => Promise<number[] | null>, most: number): Promise<string[] | null> {
+  const good = (): string[] => lines.filter((line) => (rated.get(line) ?? 0) >= 4)
+  for (let turn = 0; turn < TURNS && good().length < most; turn++) {
+    const next = lines.filter((line) => !rated.has(line)).slice(0, TURN)
+    if (!next.length) break
+    const said = await rate(next)
+    if (!said) return good().length ? good() : null
+    next.forEach((line, at) => rated.set(line, Number(said[at]) || 0))
+  }
+  return good().sort((a, b) => rated.get(b)! - rated.get(a)!).slice(0, most)
+}
+
 /** Words that point back to something the line does not say. */
 const BACK = /^(it|its|it's|this|that|these|those|they|them|their|theirs|he|she|him|her|his|hers|there|then|so|but|and|or|also|too|however|still|thus|hence|such|both|which|here|another|other|others|same|instead|otherwise|yes|no)\b/i
 /** "Locke kept one": a lone "one" standing for a thing named elsewhere. */

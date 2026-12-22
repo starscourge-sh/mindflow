@@ -544,7 +544,7 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     { label: 'New deck…', panel: <NameInMenu data-move-new-deck mark={<Layers aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />} placeholder="Name the new deck" label="New deck name"
       onDone={() => shutMenu()} onMake={(words) => void madeDeck(words).then((word) => word && move(moving, word))} /> },
     'separator',
-    ...[...new Set([...tags, ...made])].filter((one) => !moving.every((card) => card.tags.length === 1 && card.tags[0] === one)).slice(0, 12).map((one) => ({ label: titleOf(one), run: () => move(moving, one) }))
+    ...[...new Set([...tags, ...made])].filter((one) => !moving.every((card) => card.tags.length === 1 && card.tags[0] === one)).map((one) => ({ label: titleOf(one), run: () => move(moving, one) }))
   ] })
   // Back to new, as if never reviewed; Undo puts its progress back.
   const reset = (ids: string[]): void => void call<{ id: string; state: string | null; dueAt: string | null }[]>('cards:reset', ids).then((before) => {

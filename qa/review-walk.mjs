@@ -162,6 +162,24 @@ try {
       await h.locator(`[data-tile][aria-label="${name}"]`).first().click({ timeout: 3000 }).catch((error) => console.log(`  (“${name}” not pressed: ${error.message.split('\n')[0]})`))
       await wait(300); await h.keyboard.press('Escape'); await wait(1000)
     }
+    // Fourteen decks more, named to sort last: “Move to deck…” holds every one, and typing finds the one meant (22 Dec:
+    // it held twelve and said nothing of the rest).
+    const decksMade = Array.from({ length: 14 }, (_, n) => `zz-deck-${n + 1}`)
+    for (const tag of decksMade) await v('tag:set', tag, { deck: true })
+    await wait(600)
+    await h.locator('[data-card-row] [data-row-menu], [data-card-row] > *').first().click({ button: 'right', position: { x: 40, y: 12 } })
+    await wait(500)
+    await h.locator('[data-menu-line="Move to deck…"]').click({ timeout: 3000 }).catch(() => {})
+    await wait(500)
+    const deckLines = () => h.evaluate(() => { const menu = document.querySelector('[data-menu-find]')?.closest('[role="menu"]'); return menu ? [...menu.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent.trim()) : [] })
+    const everyDeck = (await deckLines()).filter((one) => /^zz deck \d+$/i.test(one))
+    await h.locator('[data-menu-find]').fill('zz 13').catch(() => {})
+    await wait(300)
+    const foundDecks = await deckLines()
+    await shot('move-to-deck')
+    check('“Move to deck…” holds every deck, and typing in it finds the one meant', everyDeck.length === 14 && foundDecks.length === 1 && /^zz deck 13$/i.test(foundDecks[0]), JSON.stringify({ every: everyDeck.length, foundDecks }))
+    await h.keyboard.press('Escape'); await h.keyboard.press('Escape'); await wait(300)
+    for (const tag of decksMade) await v('tag:set', tag, { deck: false })
     await viewAs('Cards')
     // Each card face on show, read: its words against the room they have, its foot, its picture, and where it stands.
     const readFaces = () => h.evaluate(() => {

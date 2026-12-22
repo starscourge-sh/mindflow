@@ -8,6 +8,7 @@ import { refuse, toast, Tip } from './ui'
 import { cn } from '@/lib/cn'
 import { fold, grouped } from '@/lib/menu-fold'
 import { chime } from '@/lib/sound'
+import { num } from '../../../../main/dates'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor } from '@/lib/keys'
 import { noteLinkText } from '@/lib/capture-links'
@@ -158,6 +159,39 @@ export const flat = (items: RowItem[]): MenuItem[] => {
 export const pageMenu = (items: RowItem[]): (MenuItem | { label: string; items: RowItem[] })[] =>
   items.flatMap((item): RowItem[] => (item && item !== 'separator' && 'island' in item ? ['separator', ...item.rows] : [item])).flatMap((item): (MenuItem | { label: string; items: RowItem[] })[] => (item && item !== 'separator' && 'items' in item ? [item] : flat([item])))
 
+/** Lines a menu that opens beside another holds before its first row is a search, as Display's long menus have (display.tsx `Pick`). */
+const FIND_PAST = 12
+/**
+ * The lines of a menu opened beside another, every one of them: past a dozen names (“Move to deck…”, sixty decks) its
+ * first row is a search. ↓ goes into the rows, ↵ takes the first found, and every other key is the field's own.
+ */
+function FoundLines({ items, run }: { items: Shown[]; run: (go: () => void) => void }): React.JSX.Element {
+  const [typed, setTyped] = useState('')
+  const named = items.filter((one): one is Exclude<MenuItem, 'separator' | false | null | undefined> => one !== 'separator' && 'run' in one)
+  if (named.length <= FIND_PAST) return <>{lines(items, run)}</>
+  const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const found = named.filter((one) => words.every((word) => one.label.toLowerCase().includes(word)))
+  return (
+    <>
+      <input autoFocus data-menu-find type="text" value={typed} onChange={(event) => setTyped(event.target.value)} placeholder={`Find among ${num(named.length)}…`} aria-label="Find a line" spellCheck={false}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && found[0]) {
+            event.preventDefault()
+            // Chosen as a press on its row is, so the menu shuts the same way.
+            event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-haspopup])')?.click()
+          } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            const rows = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="menuitem"]')
+            const to = rows?.[event.key === 'ArrowDown' ? 0 : rows.length - 1]
+            if (to) (event.preventDefault(), to.focus())
+          }
+          if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation()
+        }}
+        className="mb-1 h-8 w-full shrink-0 border-b border-border/60 bg-transparent px-2 text-control text-foreground outline-none placeholder:text-muted-foreground" />
+      {words.length ? (found.length ? lines(found, run) : <p className="px-2 py-1.5 text-control text-foreground">Nothing called “{typed.trim()}”</p>) : lines(items, run)}
+    </>
+  )
+}
+
 /** The lines of a menu, drawn: shared by the menu and the ones that open beside it, and by a sticky's menu window (windows/menu.tsx).
  * `run`: how a chosen line runs; a row's menu runs it once it has closed (RowMenu `later`), elsewhere at once. */
 export const lines = (items: Shown[], run: (go: () => void) => void = (go) => go()): React.ReactNode =>
@@ -209,7 +243,7 @@ export const lines = (items: Shown[], run: (go: () => void) => void = (go) => go
       <ContextMenuSub key={`${item.label}-${index}`}>
         <ContextMenuSubTrigger data-menu-line={item.label}>{item.icon}{item.icon ? <span className={MENU_LINE}>{item.label}</span> : item.label}{item.trail && <MenuEnd>{item.trail}</MenuEnd>}</ContextMenuSubTrigger>
         {/* Wider where a line carries a hint under its name, so the hint keeps to two lines. */}
-        <ContextMenuSubContent className={item.items.some((one) => one && one !== 'separator' && 'hint' in one && one.hint) ? 'w-64' : 'w-52'}>{lines(item.items.filter(Boolean) as Shown[], run)}</ContextMenuSubContent>
+        <ContextMenuSubContent className={item.items.some((one) => one && one !== 'separator' && 'hint' in one && one.hint) ? 'w-64' : 'w-52'}><FoundLines items={item.items.filter(Boolean) as Shown[]} run={run} /></ContextMenuSubContent>
       </ContextMenuSub>
     ) : (
       // Its hint on a quiet second line under its name, never a tip: a menu row shows no floating surface.

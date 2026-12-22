@@ -761,7 +761,6 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       const headings = note.id ? ((await findHeadings?.(note.id)) ?? []) : headingsOf(editor).map((one) => one.text)
       const found = [...new Set(headings)]
         .filter((heading) => heading.toLowerCase().includes(part))
-        .slice(0, 12)
         .map((heading) => ({ ...note, heading, group: note.label ? `Headings in ${note.label}` : "Headings in this note" }))
       // Then its lines, any one of which a link can land on (block-ids.ts).
       // `#^words` asks for lines only, as Obsidian has it.
@@ -769,7 +768,6 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       const lines = note.id ? ((await linkKinds.lines?.(note.id).catch(() => [])) ?? []) : linesIn(editor.getJSON())
       const rows = lines
         .filter((line) => !line.heading && line.text.toLowerCase().includes(wanted))
-        .slice(0, 12)
         .map((line) => ({ ...note, heading: undefined, block: line.id ?? undefined, blockIndex: line.index, blockText: line.text.slice(0, 80), group: note.label ? `Lines in ${note.label}` : "Lines in this note" }))
       return part.startsWith("^") ? rows : [...found, ...rows]
     }
@@ -787,7 +785,6 @@ export const NoteLink = Node.create<NoteLinkOptions>({
       const rows = lines
         // The title line is the note itself, already the first row.
         .filter((line) => line.text.trim() && !(line.heading && line.text.trim() === note.label.trim()) && line.text.toLowerCase().includes(part))
-        .slice(0, 40)
         .map((line) => ({ ...note, hint: undefined, heading: undefined, block: line.id ?? undefined, blockIndex: line.index, blockText: line.text.slice(0, 120), headingLine: line.heading, group: `Parts of ${note.label}` }))
       return part ? rows : [{ ...note, group: "The whole note" }, ...rows]
     }
