@@ -6,6 +6,7 @@ import { putInNote, readFiles } from '@/lib/media-files'
 import { pickedWith } from '@/lib/pick-range'
 import type { CaptureMeta } from '../../../../main/captures'
 import type { Media } from '../../../../main/media'
+import { plural } from '../../../../main/dates'
 import { moveToProject } from '@/lib/projects'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, animate, cancelFrame, frame as motionFrame, motion, useMotionValue, useFollowValue, useTransform, type MotionStyle, type MotionValue } from 'motion/react'
@@ -189,7 +190,7 @@ function sourceOf(target: EventTarget | null): { node: HTMLElement; carried: Car
   if (tile && file) {
     const picked = pickedWith(file.src).map((key) => fileOf(key.replace(/^deck:/, ''))).filter((one) => !!one)
     const files = picked.length > 1 ? picked : [file]
-    return { node: tile, carried: { files, open: file.uses.length ? `${file.type}:${file.id}` : undefined, title: files.length > 1 ? `${files.length} files` : titleOf(tile), held: file, picture: tile.querySelector('img')?.currentSrc || undefined }, column: false, ...(files.length > 1 ? { many: files.length } : {}) }
+    return { node: tile, carried: { files, open: file.uses.length ? `${file.type}:${file.id}` : undefined, title: files.length > 1 ? plural(files.length, 'file') : titleOf(tile), held: file, picture: tile.querySelector('img')?.currentSrc || undefined }, column: false, ...(files.length > 1 ? { many: files.length } : {}) }
   }
   const own = target.closest<HTMLElement>('[data-drag-open]')
   // One in a list of your own order (a pin in the sidebar) moves there first, as a list row does.

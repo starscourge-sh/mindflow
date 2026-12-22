@@ -21,7 +21,7 @@ test('typed: Enter takes the tag meant, never one that only holds the letters', 
   assert.deepEqual(said('book'), ['books', 'book-notes', 'new book'])
   assert.deepEqual(said('#Rome'), ['rome'])
   assert.deepEqual(said('port'), ['new port', 'sport'])
-  assert.deepEqual(said('recipies'), ['new recipies', 'recipes'])
+  assert.deepEqual(said('recipse'), ['new recipse', 'recipes'])
   // On it already: neither offered nor made twice.
   assert.deepEqual(said('rome', ['rome']), [])
 })

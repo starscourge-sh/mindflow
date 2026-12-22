@@ -92,7 +92,9 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // The Recent page, as the sidebar draws it.
   [/^recent$/i, History],
   [/^recently (changed|edited|opened)$/i, ClockArrowDown],
-  [/^longest unchanged$|^least recently/i, ClockArrowUp],
+  [/^longest (unchanged|without a log)$|^least recently/i, ClockArrowUp],
+  // Goals' Table in two parts: the ones with the nearest day first.
+  [/^needs you now$/i, AlarmClock],
   [/^a to z$|^alphabetical|^by name$/i, ArrowDownAZ],
   [/^z to a$/i, ArrowUpZA],
   // A picture's own ways (a cover, a face): what happens to the picture, never the stock arrow or bin (the owner, 26 Nov:

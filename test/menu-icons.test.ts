@@ -130,7 +130,7 @@ test('⌘K actions named from what they act on have a drawing', () => {
 // “Change icon…” both wore the pencil). Lines read as one menu when they sit within a few lines of each other in the
 // source; the words one line chooses between (a ? 'Pin' : 'Unpin') are one line, and so are lines never shown together,
 // listed below with why.
-const ROW_MENUS = ['side-folder-section.tsx', 'side-folders.tsx', 'side-projects.tsx', 'projects-view.tsx', 'questions-view.tsx', 'source-page.tsx',
+const ROW_MENUS = ['side-folder-section.tsx', 'kept-groups.tsx', 'side-projects.tsx', 'projects-view.tsx', 'questions-view.tsx', 'source-page.tsx',
   'books.tsx', 'book-box.tsx', 'decks.tsx', 'deck-shelf.tsx', 'tag-read.tsx'].map((name) => join('src/renderer/src/components/haligtree', name)).concat('src/renderer/src/lib/side-sections.ts')
 // One or the other, never both: a person is either made a character of a work or has one to change (source-page.tsx).
 const APART = [['Change the work…', 'Make a character of a work…']]
