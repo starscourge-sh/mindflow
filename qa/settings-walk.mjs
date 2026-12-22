@@ -682,6 +682,31 @@ try {
   check('a milestone tried: its name reads on its card, 4.5 to 1 or better', !!cardInk && cardInk.ratio >= 4.5, JSON.stringify(cardInk))
   await h.keyboard.press('Escape')
 
+  // ── A film picked for a moment ──
+  // Over what a card plays, it is refused as it is picked, with its size and the limit: it was taken, and then never
+  // played, without a word (22 Dec).
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'haligtree-film-'))
+    writeFileSync(join(dir, 'party.gif'), Buffer.alloc(30 * 1048576))
+    await electron.evaluate((_electron, path) => {
+      const g = globalThis
+      g.qaRealOpen = g.nativeDialog.showOpenDialog
+      g.nativeDialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, join(dir, 'party.gif'))
+    try {
+      const moment = h.locator('[data-moment="tasks"]').first()
+      await moment.scrollIntoViewIfNeeded()
+      await moment.getByRole('button', { name: 'Your file', exact: true }).click()
+      const said = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
+      await until(async () => /party\.gif/.test(await said()))
+      const picks = (await v('settings')).celebrationPicks ?? {}
+      check('a 30 MB file for a moment is refused as it is picked, its size and the 25 MB limit said, and not kept', /“party\.gif” is 30 MB.*25 MB/.test(await said()) && !(picks.tasks ?? []).length, JSON.stringify({ said: await said(), picks }))
+    } finally {
+      await electron.evaluate(() => { globalThis.nativeDialog.showOpenDialog = globalThis.qaRealOpen })
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
   // ── Import and backups: unused files ──
   await openSettings()
   await h.locator('[data-section="Import and backups"]').first().click(); await wait(80)

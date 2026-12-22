@@ -501,6 +501,14 @@ export function registerCelebrations(): void {
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'GIFs, pictures, sprites and clips', extensions: Object.keys(KINDS).map((ext) => ext.slice(1)) }]
     })
-    return filePaths
+    // The ones no card would play are named here, as they are picked (picks() would pass them over without a word).
+    const files: string[] = []
+    const big: { name: string; size: number }[] = []
+    for (const path of filePaths) {
+      const size = (await stat(path).catch(() => null))?.size ?? 0
+      if (size > LARGEST) big.push({ name: basename(path), size })
+      else files.push(path)
+    }
+    return { files, big, most: LARGEST }
   })
 }
