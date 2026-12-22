@@ -25,7 +25,7 @@ type ReadEvent = {
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 // "every …" as task-words.ts reads it (written out here so node's test runner loads this file on its own).
 const DAY = '(?:mon(?!th)|tue|wed|thu|fri|sat|sun)[a-z]*'
-const RECURRENCE = new RegExp(`\\bevery\\s+(day|weekday|week|month|year|(?:\\d+|other)\\s+(?:days?|weeks?|months?)|last\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
+const RECURRENCE = new RegExp(`\\bevery\\s+(day|weekday|week|month|year|(?:\\d+|other)\\s+(?:days?|weeks?|months?)|(?:last|other)\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
 const LENGTH = /\bfor\s+(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?|h|hr|hrs|hours?)\b/i
 const ALL_DAY = /\ball[ -]day\b/i
 const PLACE = /(?:^|\s)@\s*(\S.*)$/
@@ -37,8 +37,8 @@ export function repeatOf(unit: string): Repeat | null {
   const word = unit.toLowerCase().trim()
   if (/^last\s+/.test(word)) return { freq: 'monthly', by: 'nth', nth: -1 }
   const named = [...word.matchAll(/(mon|tue|wed|thu|fri|sat|sun)/g)].map((m) => DAYS.indexOf(m[1]))
-  if (/^(?:mon(?!th)|tue|wed|thu|fri|sat|sun)/.test(word) && named.length) return { freq: 'weekly', days: named }
   const n = /^other/.test(word) ? 2 : Number(/\d+/.exec(word)?.[0] ?? 1)
+  if (/^(?:other\s+)?(?:mon(?!th)|tue|wed|thu|fri|sat|sun)/.test(word) && named.length) return { freq: 'weekly', ...(n > 1 && { every: n }), days: named }
   if (word === 'weekday') return { freq: 'weekly', days: [1, 2, 3, 4, 5] }
   if (/day/.test(word)) return { freq: 'daily', every: n }
   if (/week/.test(word)) return { freq: 'weekly', every: n }

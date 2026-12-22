@@ -184,7 +184,7 @@ export function datesIn(text: string, at = new Date()): DateFound[] {
 // Named days, alone or listed: "every mon, wed", "every tuesday and friday".
 // Not "month", which starts like Monday.
 const DAY = '(?:mon(?!th)|tue|wed|thu|fri|sat|sun)[a-z]*'
-export const RECURRENCE = new RegExp(`\\bevery(!)?\\s+(day|weekday|week|month|year|(?:\\d+|other)\\s+(?:days?|weeks?|months?)|last\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
+export const RECURRENCE = new RegExp(`\\bevery(!)?\\s+(day|weekday|week|month|year|(?:\\d+|other)\\s+(?:days?|weeks?|months?)|(?:last|other)\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 /** The days of the week a "every mon, wed" rule falls on, or none. */
 /** "every last friday": the weekday a month's last-of rule falls on, or -1. */
@@ -199,10 +199,10 @@ const lastIn = (month: dayjs.Dayjs, weekday: number): dayjs.Dayjs => {
   return day
 }
 const namedDays = (unit: string): number[] =>
-  /^(?:mon(?!th)|tue|wed|thu|fri|sat|sun)/i.test(unit) ? [...unit.toLowerCase().matchAll(/(mon|tue|wed|thu|fri|sat|sun)/g)].map((m) => DAYS.indexOf(m[1])) : []
+  /^(?:other\s+)?(?:mon(?!th)|tue|wed|thu|fri|sat|sun)/i.test(unit) ? [...unit.toLowerCase().matchAll(/(mon|tue|wed|thu|fri|sat|sun)/g)].map((m) => DAYS.indexOf(m[1])) : []
 
 /**
- * The next date in a series, from `from`. `every 3 days`, `every other day`, `every weekday`, `every mon, wed`.
+ * The next date in a series, from `from`. `every 3 days`, `every other day`, `every weekday`, `every mon, wed`, `every other friday`.
  * `day` is the day of the month a monthly series began on: the 31st falls on
  * the 28th in February and is back on the 31st in March.
  */
@@ -220,7 +220,10 @@ export function advance(from: Date, rule: string, day?: number): Date {
   }
   // Days, weeks, months and years on the calendar: a clock change keeps the
   // time of day, and a month too short for the day takes its last one.
-  if (named.length) do next = next.add(1, 'day'); while (!named.includes(next.day()))
+  if (named.length) {
+    do next = next.add(1, 'day'); while (!named.includes(next.day()))
+    next = next.add(count - 1, 'week')
+  }
   else if (/day/.test(unit) && !/weekday/.test(unit)) next = next.add(count, 'day')
   else if (/weekday/.test(unit)) do next = next.add(1, 'day'); while ([0, 6].includes(next.day()))
   else if (/week/.test(unit)) next = next.add(count, 'week')
