@@ -1503,6 +1503,9 @@ try {
     // “Bring back” and the Bin together under their heading, shown, never a nameless line of one.
     const went = await h.evaluate(() => {
       const group = [...document.querySelectorAll('[role="menu"] [data-menu-group="Where it went"]')].at(-1)
+    // Its row of controls has the room over it that a note has on any page: its “Bring back” touched the page's top edge (22 Dec).
+    const room = await opened.evaluate((pane) => Math.round(pane.querySelector('[data-note-head]').getBoundingClientRect().top - pane.getBoundingClientRect().top))
+    check('archive walk: the note opened from the Archive has room over its head, as on every page', room >= 10 && room <= 16, `${room}px`)
       const label = group?.querySelector('[data-menu-island-label]')
       return { said: !!label && !!label.getClientRects().length, lines: [...(group?.querySelectorAll('[role="menuitem"]') ?? [])].map((one) => one.textContent.trim()) }
     })

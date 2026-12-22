@@ -279,8 +279,9 @@ export function CaptureWindow({ id, pane }: { id: string; pane?: InPane }): Reac
         main window's does; back, it is read afresh. */}
     <Apart type="capture" id={id} title={meta.label} hidden={!!meta.private} onBack={() => window.api.captures.get(id).then((found) => found && (setCapture(found), setRev((n) => n + 1)))}>
     <div data-open={pane ? id : undefined} className={`note-pane flex min-w-0 flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] ${pane ? 'flex-[1.4] @[56rem]/page:border-l' : 'flex-1'}`}>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <NoteHeader back={pane ? undefined : <OpenHere />} left={pane?.top} place={<CapturePlace capture={meta} />} table="captures" id={id} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })} onRestored={() => void window.api.captures.get(id).then((found) => {
+      {/* In a page's pane, the room over its row of controls that every other page's note has (items-view.tsx ItemDetail). */}
+      <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${pane ? 'pt-6' : ''}`}>
+        <NoteHeader className={pane ? '-mt-3 mb-1' : ''} back={pane ? undefined : <OpenHere />} left={pane?.top} place={<CapturePlace capture={meta} />} table="captures" id={id} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })} onRestored={() => void window.api.captures.get(id).then((found) => {
             setCapture(found)
             setRev((n) => n + 1)
           })}
