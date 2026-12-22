@@ -339,7 +339,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
               <Box key={quad.id} id={quad.id}
                 className={`flex min-h-[7rem] min-w-0 flex-col @[34rem]/page:min-h-0 gap-1 rounded-lg border p-2 transition-colors ${over === quad.id ? 'bg-accent/60 ring-1 ring-ring' : q === at.q ? 'bg-accent/25' : ''}`}>
                 <header className="mb-1 shrink-0 px-1">
-                  <h2 className="flex items-baseline gap-2 text-heading font-semibold" style={{ color: `var(--tt-color-text-${quad.tint})` }}>
+                  <h2 className="flex flex-wrap items-baseline gap-x-2 text-heading font-semibold *:whitespace-nowrap" style={{ color: `var(--tt-color-text-${quad.tint})` }}>
                     <span>{quad.title}</span>
                     {/* An empty box says so in its body ("Nothing here"): "Plan 0 tasks" over it said it twice. */}
                     {boxes[q].length > 0 && <span className="text-xs font-normal text-muted-foreground tabular-nums"><Rolling text={`${boxes[q].length} ${boxes[q].length === 1 ? 'task' : 'tasks'}`} by="word" /></span>}

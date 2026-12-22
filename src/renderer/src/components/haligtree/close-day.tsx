@@ -8,7 +8,7 @@ import { chime, binSound } from '@/lib/sound'
 import { EASING, glideWay, motionNow, useByKeys } from '@/lib/motion'
 import { notes, type Day } from '@/lib/notes'
 import { useLive, haligtree, when, type Settings, type Task } from '@/lib/haligtree'
-import { placed, taskName } from '@/lib/tasks'
+import { gotDone, placed, taskName } from '@/lib/tasks'
 import { frogOn } from '@/lib/day-plan'
 import { Button } from '@/components/ui/button'
 import { CloseBeside, Kbd, Tags, Tip, listEnd, toast, WRITE_BOX, writeHere } from './ui'
@@ -244,10 +244,10 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
   const thoughts = useNight(night).filter((one) => live.has(one.id))
   const fresh = new Map(tasks.map((task) => [task.id, task]))
 
-  // What got done, counted once, here: the day's ticks, less any still open (ticked, then unticked or reopened),
-  // so no task is both done and open, and every figure on the page reads this one list.
+  // What got done, counted once (lib/tasks.ts gotDone), less any still open here, so no task is both done and open, and
+  // every figure on the page reads this one list.
   const openIds = new Set(open.map((task) => task.id))
-  const done = (day?.done ?? []).filter((one) => !openIds.has(one.id) && fresh.get(one.id)?.status !== 'open')
+  const done = gotDone(day, tasks).filter((one) => !openIds.has(one.id))
   const ticked = useSheetRows(done.flatMap((one) => fresh.get(one.id) ?? []), tasks)
   const caught = day?.captured ?? []
   const painting = nightPainting(today)

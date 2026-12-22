@@ -102,7 +102,8 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
   // the first one added) crossfades in place: the one leaving is lifted out of the flow where it stood (popLayout) and
   // fades as the next fades in under it, so no frame is blank and nothing below jumps (the owner, 19 Dec: "the page is
   // also glitchy when you delete the last book and it goes back to place holders").
-  const state = !loaded ? 'waiting' : !books.length ? 'empty' : 'books'
+  const bare = !books.length
+  const state = !loaded ? 'waiting' : bare ? 'empty' : 'books'
   const body = state === 'waiting' ? (
     <div className="flex justify-center pt-24"><Orb label="Opening your shelf" /></div>
   ) : state === 'empty' ? (
@@ -128,7 +129,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
     const watch = new ResizeObserver(read)
     watch.observe(box)
     return () => watch.disconnect()
-  }, [])
+  }, [bare])
   // Books carried in from Finder: anywhere on the page they come in as "+ Add" brings them; on a collection in the list,
   // they join it too. Anything else is said back by name, in the same notice (the owner, 18 Dec: "very weird that i cant
   // drop files intothe books page"). The newest one's panel opens, so it is seen arriving.
@@ -149,7 +150,7 @@ export function ReadingPage({ focus }: { /** A book to open the panel on: the st
           covers, which narrowed their column, recounted their grid every frame and cut the panel mid-slide. */}
       <div className="reading-room" data-reading-page data-panel-over={picked && over ? '' : undefined}>
         <div data-page-scroll="" className="reading-side">
-          <div ref={column} className="reading-column">
+          <div ref={column} data-bare={bare ? '' : undefined} className="reading-column">
             <AnimatePresence initial={false} mode="popLayout">
               <Shown key={state}>{body}</Shown>
             </AnimatePresence>

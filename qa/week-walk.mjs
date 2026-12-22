@@ -279,7 +279,8 @@ try {
     // One tab bar for the page (the owner, 20 Dec: Goals' own row stood over Tasks'), Goals' lists chips over the list, none cut.
     const rows = await h.evaluate(() => {
       const box = document.querySelector('[data-chips="tasks-goals"]')?.getBoundingClientRect()
-      return { bars: [...document.querySelectorAll('[role="tablist"]')].filter((one) => one.checkVisibility()).length,
+      // The sidebar's own icon tabs, at the window's top, are not the page's.
+      return { bars: [...document.querySelectorAll('[role="tablist"]:not([data-top-tabs])')].filter((one) => one.checkVisibility()).length,
         cut: [...document.querySelectorAll('[data-chips="tasks-goals"] [data-chip]')].filter((one) => one.getBoundingClientRect().right > box.right + 1).map((one) => one.textContent) }
     })
     check('Tasks › Goals: a tab after Projects in Tasks\' own row, the page\'s one tab bar, with Goals\' own lists as chips over the list',
@@ -381,6 +382,8 @@ try {
     const named = (desk.lead ?? '').match(/Practising: (.+)/)?.[1]?.trim() ?? ''
     const times = await h.evaluate((name) => (document.querySelector('[data-page]')?.innerText ?? '').split(name).length - 1, named)
     check('Practices: the practice is named once on its desk, not twice', !!named && times === 1, JSON.stringify({ named, times }))
+    // The first time there is no answer from last time: the page says what will stand there, never a bare page (22 Dec).
+    check('Practices: the first time, its page says “What stuck?” is asked at the end', /What stuck\?/.test(await h.locator('[data-practice-desk]').innerText({ timeout: 3000 }).catch(() => '')))
     // Ended as a person ends it, with the focus pill's "Stop"; read back that it is over.
     const pill = electron.windows().find((one) => one.url().includes('view=focus'))
     if (pill) {
@@ -713,7 +716,7 @@ try {
       !!whole && (whole.clip === null || whole.clip <= whole.left) && (whole.banner === null || Math.abs(whole.left - whole.banner) <= 1), JSON.stringify(whole))
     // This week's tasks keep their tree (the owner, 20 Dec: "should also respect hierarchy and subtask relationships"): a
     // task for today typed on Tasks, a subtask written under it with S; and a subtask for today of a task with no day.
-    await cmdk('Today', 'Today')
+    await side('Tasks'); await tab('Today')
     await h.keyboard.press('a'); await h.keyboard.type('Pack the van today'); await h.keyboard.press('Enter'); await wait(900)
     await h.keyboard.press('Escape'); await wait(200)
     await h.keyboard.press('a'); await h.keyboard.type('Ring the ferry office today'); await h.keyboard.press('Enter'); await wait(900)
@@ -1039,6 +1042,13 @@ try {
   // ---- The year's strokes, as drawn: its own chapter, so a fault here never hides the Month's and Year's own steps.
   await chapter('The year\'s strokes', async () => {
     await cmdk("year's page", "year's page")
+    // Where captures go: its parts add up to the whole said under them. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
+    const split = await h.evaluate(() => {
+      const chart = document.querySelector('[data-chart="exits"]')
+      const whole = chart?.parentElement?.innerText.match(/Captures made in \d{4}[^\d]*([\d,]+)/)?.[1]
+      return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => Number(one.textContent.replace(/,/g, ''))), whole: Number((whole ?? '').replace(/,/g, '')) }
+    })
+    check("Journal › Year: “Where captures go” adds up to every capture made in the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))
     check("Journal › Year strokes: the year's page is open", (await pageId()) === 'yearpage' && (await h.locator('[data-year-marks] svg[data-strokes] rect[data-stroke]').count()) > 300, await pageId())
     // The month's story now two lines: its name under the strokes is the first line only, never both run together over
     // the months before it ("The month of the move Boxes everywhere", 18 Dec frames).
@@ -1566,8 +1576,8 @@ try {
     await h.keyboard.press('Enter'); await wait(500)
     await h.keyboard.type(', nobody missed a beat'); await wait(400)
     const afterSpeak = { text: await heardText(), pill: await h.locator('[data-talk-pill]').count(), chip: await h.evaluate(() => document.querySelector('[data-week-write] [data-speak-here]')?.textContent ?? null) }
-    check('Journal › Week: Return ends listening, the spoken words are in the box and typing carries on right after them',
-      afterSpeak.pill === 0 && /ringo kept time on the last take, nobody missed a beat/i.test(afterSpeak.text) && /Speak/.test(afterSpeak.chip ?? '') && !/zq/.test(afterSpeak.text), JSON.stringify(afterSpeak))
+    check('Journal › Week: Return ends listening, the spoken words stand after what was in the box and typing carries on right after them',
+      afterSpeak.pill === 0 && /ringo kept time on the last take, nobody missed a beat$/i.test(afterSpeak.text) && /Speak/.test(afterSpeak.chip ?? '') && !/zq/.test(afterSpeak.text), JSON.stringify(afterSpeak))
     await h.mouse.move(5, 5)
     const typeAtEnd = async (words) => {
       const box = h.locator(week).first()
@@ -1928,7 +1938,10 @@ try {
     const two = await h.evaluate((mine) => [mine, [...document.querySelectorAll('[data-page="inbox"] button[data-row][data-id]')].find((one) => one.checkVisibility() && one.dataset.id !== mine)?.dataset.id], mine)
     await rowOf(two[0]).click(); await wait(700)
     await h.keyboard.press('Meta+t'); await wait(700); await side('Goals')
-    await h.keyboard.press('Meta+t'); await wait(700); await side('Inbox'); await rowOf(two[1]).click(); await wait(700)
+    // The second note found with ⌘K in a tab of its own: the sidebar's Inbox goes to the tab already on it, never a second.
+    await h.keyboard.press('Meta+t'); await wait(700)
+    await h.keyboard.press('Meta+k'); await wait(600); await h.keyboard.type((await nameOf(two[1])).slice(0, 40)); await wait(900)
+    await h.locator(`div[aria-label="Search"] button[data-drag-open="capture:${two[1]}"]`).first().click(); await wait(1000)
     const tabsNow = () => h.locator('[data-tabs] [data-tab]').evaluateAll((all) => all.map((one) => one.innerText.replace(/\s+/g, ' ').trim()))
     const tabsWere = await tabsNow()
     await h.locator('[data-tab-all]').first().click(); await wait(500)

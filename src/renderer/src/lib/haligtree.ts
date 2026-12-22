@@ -375,6 +375,10 @@ export type GoalAttention = { id: string; title: string; goalAt: string | null; 
 /** What a task's save may change. */
 export type TaskPatch = Partial<{ /** Sites let through while a session runs on it, spaces between. */ sitesThrough: string | null; /** The task it is a subtask of: drawn under it, a full row of its own. */ stepOf: string | null; allDay: number; title: string; until: string | null; notes: unknown; /** The description it was written over (null: none yet): src/main/saved-words.ts. */ notesBase: unknown; due: string | null; recurrence: string | null; status: string; waitingOn: string | null; /** Added under it as light subtasks, never stored as steps. */ subtasks: Subtask[]; estimate: number | null; sortOrder: number | null; important: number; deadline: string | null; deadlineTimed: number; blocker: string | null; blockedBy: string | null; reschedules: number; notify: string | null; priority: number; plan: string | null; notifiedAt: string | null; completedAt: string | null; snoozedUntil: string | null; getReady: number | null; rollovers: number; skips: number; spanEnd: string | null; kids: { id: string; due: string | null }[]; touched: string | null; /** The goal it is a step toward, or null. */ goal: string | null; /** A new link (a page pasted on its chip), or null to take it off; with its title and icon, as an Undo gives them back. */ link: string | null; linkTitle: string | null; linkIcon: string | null }>
 
+/** A line of a task's words with ">admin" in it: the project it means and the words without the mark (place-rows.tsx), or null. */
+export const markIn = async (text: string, plain?: { from: number; to: number }[]): Promise<Awaited<ReturnType<typeof import('./place-rows').fileMark>>> =>
+  /(^|\s)>[\p{L}\p{N}]/u.test(text) ? (await import('./place-rows')).fileMark(text, plain) : null
+
 export const haligtree = {
   /** Other names a note goes by; `setAliases` gives back the list it had, for an undo. */
   aliases: (table: 'captures' | 'nuggets', id: string) => call<string[]>('aliases', table, id),
@@ -565,15 +569,21 @@ export const haligtree = {
   /** `today`: with no date in the words, it is for today. */
   // ">admin" in the words, wherever a task is typed: it goes to that project, and the mark is not part of its name.
   addTask: async (text: string, origin?: string, today = false, plain?: { from: number; to: number }[]): Promise<Made> => {
-    const mark = /(^|\s)>[\p{L}\p{N}]/u.test(text) ? await import('./place-rows').then(({ fileMark }) => fileMark(text, plain)) : null
+    const mark = await markIn(text, plain)
     const made = await call<Made>('task:add', mark?.words ?? text, origin, today, mark ? mark.plain : plain)
     void askTaskLinks()
     if (!mark || made.existed) return made
     await call('projects:file', [made.id], mark.filed.id)
     return { ...made, filed: mark.filed }
   },
-  /** A light subtask under a task (item 286), its words alone: its id, or null when there is no such task. */
-  lightTask: (parent: string, text: string) => call<string | null>('task:light', parent, text),
+  /** A subtask under a task (item 286), its words read as a task's are, ">admin" too: its id, or null when there is no such task. */
+  lightTask: async (parent: string, text: string, plain?: { from: number; to: number }[]): Promise<string | null> => {
+    const mark = await markIn(text, plain)
+    const id = await call<string | null>('task:light', parent, mark?.words ?? text, mark ? mark.plain : plain)
+    void askTaskLinks()
+    if (id && mark) await call('projects:file', [id], mark.filed.id)
+    return id
+  },
   saveTask: (id: string, patch: TaskPatch) =>
     call<TaskWas | true>('task:save', id, patch).then((was) => ((patch.title !== undefined || typeof patch.link === 'string') && void askTaskLinks(), was)),
   /** Gives back what it was, for `undoneTask`. */

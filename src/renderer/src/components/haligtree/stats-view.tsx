@@ -229,10 +229,11 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
   const exits = nonZero([
     { status: 'promoted', label: 'became gems', n: by.promoted ?? 0 },
     { status: 'term', label: 'kept as terms', n: by.term ?? 0 },
-    { status: 'writing', label: 'moved to Writing', n: by.writing ?? 0 },
-    { status: 'question', label: 'went into questions', n: by.question ?? 0 },
-    // Put in a folder ('filed'): out of the Inbox and kept, so dealt with. Left out, 38 of 238 went missing from the split.
-    { status: 'filed', label: 'filed in folders', n: by.filed ?? 0 },
+    // Kept, in a folder or at Writing's top ('filed'; 'writing' is an old page's way there), and questions, which have a
+    // place of their own ('asked'). Every status is one of these: left out, a kind goes missing from the split (38 of 238,
+    // then the 9 questions of 177, 22 Dec).
+    { status: 'filed', label: 'kept in Writing', n: (by.filed ?? 0) + (by.writing ?? 0) },
+    { status: 'asked', label: by.asked === 1 ? 'kept as a question' : 'kept as questions', n: by.asked ?? 0 },
     { status: 'resolved', label: 'resolved', n: by.resolved ?? 0 },
     { status: 'discarded', label: 'moved to the Bin', n: by.discarded ?? 0 }
   ].map((one, at) => ({ ...one, tone: toneAt(at) })))
@@ -409,7 +410,7 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
               </div>
             )}
             {/* The whole the split adds up to, as a figure; the parts are counted in the key above. */}
-            <Fact label={`Captures made in ${dayjs().year()}`} value={num(yearTotal)} note="Letting one go counts as much as saving it as a gem; the split says what you tend to capture." />
+            <Fact label={`Captures made in ${dayjs().year()}`} value={num(yearTotal)} note="Letting one go counts as much as keeping it; the split says what you tend to capture." />
           </Section>
         )}
 

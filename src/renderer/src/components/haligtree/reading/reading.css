@@ -47,16 +47,17 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
    where the free room is narrower, the covers are laid out short of it from the start. So opening, swapping or closing
    the panel moves no heading, count or cover, and no cover is ever under it (the owner, 19 Dec: "it was not taking
    actual space used by the books"; laid over the covers, it hid two of four across in a 1300px window). The left edge
-   stays the page's one column edge. Only a narrow page, with no room to give, has the panel lie over its covers. */
+   stays the page's one column edge. Only a narrow page, with no room to give, has the panel lie over its covers. A shelf
+   with no book yet has no panel to open: its example is as wide as every other page's (22 Dec). */
 @container reading (min-width: 56rem) {
-  .reading-column {
+  .reading-column:not([data-bare]) {
     padding-right: 21.25rem;
   }
-  html:is([data-width='page'], [data-width='wide']) .reading-column,
-  :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column {
+  html:is([data-width='page'], [data-width='wide']) .reading-column:not([data-bare]),
+  :is([data-pane], [data-page-place]):is([data-width='page'], [data-width='wide']) .reading-column:not([data-bare]) {
     padding-right: max(21.25rem, calc(max(0px, (100cqw - var(--mf-col-page)) / 2) + 1.25rem));
   }
-  :is([data-pane], [data-page-place])[data-width='full'] .reading-column {
+  :is([data-pane], [data-page-place])[data-width='full'] .reading-column:not([data-bare]) {
     padding-right: 21.25rem;
   }
 }

@@ -81,6 +81,16 @@ await v('task:done', made[2].id)
 await wait(1400)
 check('the task ticked elsewhere ticks the line', await h.locator(`li[data-task-id="${made[2].id}"]`).getAttribute('data-checked') === 'true')
 
+// Its own page opened, a task made from one line holds that line only: opening it copied the whole note into its
+// description, so ⌘K found every such task by any word of the note (22 Dec).
+await send('task', made[0].id)
+await h.waitForSelector('[data-open] [data-task-name]', { timeout: 6000 }).catch(() => {})
+await wait(900)
+const described = await h.evaluate(() => (document.querySelector('[data-open] [data-editor-kind="description"] .tiptap')?.innerText ?? 'no page').trim())
+check('a task made from one line of a note does not take the whole note as its description', !/plumber|parcel/.test(described) && described !== 'no page', described)
+await send('capture', id)
+await wait(1500)
+
 // A pasted list is offered nothing.
 await editor.click()
 await h.keyboard.press('Meta+ArrowDown')
@@ -330,6 +340,21 @@ if (goal) {
   const droppedRefused = await h.getByText('Only words go here').count()
   check('a picture carried over a goal’s log lights the box with where it goes, and dropped it waits there, with no refusal',
     dropped.lit && droppedIn === 1 && !droppedRefused, JSON.stringify({ ...dropped, droppedIn, droppedRefused }))
+  // Its page scrolled down to the log: its “…” stays in reach over the words, as a note's row does, and the words fade out
+  // under it. The row went with them, and the goal's name was cut across at the page's edge (22 Dec frames).
+  const scrolled = await h.evaluate(async () => {
+    const open = document.querySelector('[data-open]')
+    const words = open.querySelector('[data-grow]')
+    const row = open.querySelector('[data-note-head]')
+    const was = words.scrollTop
+    words.scrollTop = 200
+    await new Promise((done) => setTimeout(done, 300))
+    const said = { scrolled: words.scrollTop, row: Math.round(row.getBoundingClientRect().bottom), words: Math.round(words.getBoundingClientRect().top), page: Math.round(open.getBoundingClientRect().top), fade: getComputedStyle(words).getPropertyValue('--mf-less') }
+    words.scrollTop = was
+    return said
+  })
+  check('a goal’s page scrolled keeps its row of buttons over the words, which fade under it',
+    scrolled.scrolled > 60 && scrolled.row > scrolled.page + 20 && scrolled.words >= scrolled.row - 1 && parseFloat(scrolled.fade) > 0, JSON.stringify(scrolled))
   // Hovering a square in the goal's heatmap keeps its month lit and dims the other months, as the month's name lights
   // over them (the owner, 20 Dec: "while hovering, the other months' blocks dim a bit except current").
   const cells = h.locator('[data-heat-grid] [data-day]')
@@ -520,6 +545,33 @@ await h.keyboard.press('Escape'); await wait(300)
   check('a habit kept as a repeating task shows its run in a row and its days done on the year\'s grid', !!habit && /in a row/.test(habit.run) && habit.days > 28, JSON.stringify(habit))
   await shot('habit-task')
   await h.keyboard.press('Escape'); await wait(300)
+}
+
+// The Inbox with what is dealt with shown too, a note open beside it: each task's name takes its row's room, cut only where
+// something stands after it (an unseen “+ time” held 60px of every row), and the tick box's words stay inside the list (22 Dec).
+{
+  await c.go('inbox'); await wait(800)
+  await h.locator('[data-sorted-too]').filter({ visible: true }).first().click(); await wait(1000)
+  await h.locator('[data-page="inbox"] [data-row][data-type="capture"]').filter({ visible: true }).first().click(); await wait(1200)
+  const beside = await h.evaluate(() => {
+    const on = (one) => one.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    const rows = [...document.querySelectorAll('[data-page="inbox"] [data-row][data-type="task"]')].filter(on)
+    const short = rows.flatMap((row) => {
+      const name = row.querySelector('.private-text.truncate')
+      if (!name || name.scrollWidth <= name.clientWidth) return []
+      const last = Math.max(...[...name.parentElement.children].filter((one) => one === name || on(one)).map((one) => one.getBoundingClientRect().right))
+      const left = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight) - last
+      return left > 24 ? [`${name.textContent}: ${Math.round(left)}px empty`] : []
+    })
+    const box = [...document.querySelectorAll('[data-made-chip] button')].find(on)
+    const page = box?.closest('[data-page]').getBoundingClientRect()
+    const words = box && (() => { const range = document.createRange(); range.selectNodeContents(box); return range.getBoundingClientRect() })()
+    const list = rows[0]?.getBoundingClientRect()
+    return { rows: rows.length, short, box: box ? Math.round(list.right - words.right) : null, wide: page && Math.round(list.width) }
+  })
+  await shot('inbox-dealt-with')
+  check('the Inbox’s tasks beside an open note: no name is cut with empty room beside it, and the tick box’s words end inside the list',
+    beside.rows > 0 && !beside.short.length && beside.box !== null && beside.box >= 0, JSON.stringify(beside))
 }
 
 check('no errors on the page', !c.errors.length, c.errors.slice(0, 3).join(' | '))

@@ -13,6 +13,7 @@ import { atomically, changed, database, setting } from './captures'
  * written to project_move so "Put them back" (`unmoveProjects`) returns each task to its folder exactly.
  */
 
+import { freeWith, holdArchived } from './held'
 import { LIGHT } from './light-subtask'
 import { projectBack } from './start-fresh'
 import { orderNumbers } from './task-order'
@@ -276,6 +277,8 @@ export function registerProjects(): void {
   const handle = (channel: string, run: (...args: never[]) => unknown): void =>
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   const moved = moveTasksToProjects()
+  // A project archived before its tasks went on hold with it (22 Dec 2026).
+  holdArchived(db)
   handle('projects', () => listProjects())
   // How many the one-time lift moved, told the first time it is asked and never again.
   handle('projects:lifted', () => {
@@ -287,11 +290,12 @@ export function registerProjects(): void {
   handle('projects:file', (ids: string[], project: string | null) => fileTasks(ids, project))
   handle('projects:unfile', (was: Was[]) => unfileTasks(was))
   handle('projects:set', (id: string, patch: { name?: string; icon?: string | null; color?: string | null; starred?: boolean; archived?: boolean; folded?: boolean; folder?: string | null; gathers?: string | null }) => {
+    const since = (db.prepare('select archived_at as at from note_groups where id = ?').get(id) as { at: string | null } | undefined)?.at ?? null
     const fields = Object.entries({
       name: patch.name?.trim() || undefined, icon: patch.icon, color: patch.color,
       starred: patch.starred === undefined ? undefined : patch.starred ? 1 : 0,
       folded: patch.folded === undefined ? undefined : patch.folded ? 1 : 0,
-      archived_at: patch.archived === undefined ? undefined : patch.archived ? now() : null,
+      archived_at: patch.archived === undefined || patch.archived === !!since ? undefined : patch.archived ? now() : null,
       // Its working folder: only ever linked, never moved; archiving the project leaves the folder and its notes as they are.
       linked_folder: patch.folder,
       gathers: patch.gathers === undefined ? undefined : patch.gathers && bareTag(patch.gathers) || null,
@@ -299,9 +303,10 @@ export function registerProjects(): void {
     }).filter(([, value]) => value !== undefined)
     if (!fields.length) return false
     db.prepare(`update note_groups set ${fields.map(([key]) => `${key} = ?`).join(', ')} where id = ? and list in ('${LIST}', '${GROUPS}', '${SECTIONS}')`).run(...fields.map(([, value]) => value as string | number | null), id)
+    // Its open tasks go out of sight with it, and come back with it; what was tagged while it slept comes in then too.
+    if (patch.archived) holdArchived(db)
+    if (patch.archived === false && since) (freeWith(db, id, since), projectBack(id), gatherTagged())
     changed()
-    // Brought back from the archive: what was tagged while it slept comes in now.
-    if (patch.archived === false) (projectBack(id), gatherTagged())
     return true
   })
   // Gathering a tag: what "Gather them" would move, and the move itself (its Undo is `projects:unfile`).

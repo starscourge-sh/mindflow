@@ -290,3 +290,22 @@ test('a day and month said on that very day, in the afternoon, is today, not nex
   assert.equal(datesIn('Exam on 3 Dec', at)[0].date.toDateString(), new Date(2026, 11, 3).toDateString())
   assert.equal(datesIn('Exam on 2 Dec', at)[0].date.getFullYear(), 2027)
 })
+
+test('numbers that count something are never an hour: a student writes "chapters 3 to 5"', () => {
+  for (const line of ['Reread chapters 11 to 16', 'Read chapters 3-5', 'Do exercises 1 to 10', 'Review problems 1, 2 and 4', 'pp. 10 to 12', 'Buy 2 to 3 lemons', 'finish level 5 to 6']) {
+    const read = readTask(line, at)
+    assert.deepEqual([read.title, read.due], [line, null], line)
+  }
+  // The day beside them is still the day, and the numbers stay whole.
+  const pages = readTask('Read pages 4-12 tomorrow', at)
+  assert.deepEqual([pages.title, pages.allDay, !!pages.due], ['Read pages 4-12', true, true])
+  // What is held at an hour still is, and am or pm makes any number one.
+  for (const line of ['meeting 3 to 5', 'lecture 3 to 5', 'chapters 3 to 5pm']) assert.ok(readTask(line, at).due, line)
+})
+
+test('"an hour before" is before something else, never an hour ago', () => {
+  for (const line of ['Music cue: one minute before', 'Set the alarm an hour before']) {
+    const read = readTask(line, at)
+    assert.deepEqual([read.title, read.due], [line, null], line)
+  }
+})

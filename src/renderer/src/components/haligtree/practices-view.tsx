@@ -33,13 +33,19 @@ export function PracticesView({ focus, onOpen }: { focus?: string; onOpen: (type
   )
 }
 
-/** What stuck last time, the one thing on a practice's page: the session itself is just the timer. */
-function Desk({ practice, running }: { practice: PracticeRow; running: boolean }): React.JSX.Element | null {
-  if (!practice.lastNote) return null
+/**
+ * What stuck last time, the one thing on a practice's page: the session itself is just the timer. The first time there is
+ * nothing yet, and it says what will stand here: the page was empty under its name (week walk, 22 Dec).
+ */
+function Desk({ practice, running }: { practice: PracticeRow; running: boolean }): React.JSX.Element {
   return (
     // The header line already names it ("Practising: …"): said again here it read twice, one above the other (week-walk, 13 Dec).
     <Island title={running ? 'Now' : 'Ready for next time'} className="mt-6">
-      <p data-practice-desk={practice.id} className="px-4 py-2.5 text-body text-foreground"><span className="font-semibold">Last time:</span> <span className="private-text">{practice.lastNote}</span></p>
+      <p data-practice-desk={practice.id} className="px-4 py-2.5 text-body text-foreground">
+        {practice.lastNote
+          ? <><span className="font-semibold">Last time:</span> <span className="private-text">{practice.lastNote}</span></>
+          : 'When the timer ends it asks “What stuck?”. Your answer waits here for the next time.'}
+      </p>
     </Island>
   )
 }

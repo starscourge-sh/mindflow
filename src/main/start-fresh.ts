@@ -257,7 +257,8 @@ const liveInside = (db: DatabaseSync, id: string): boolean => {
 /**
  * A project brought back from Projects' “Archived” (projects.ts): the tasks Start fresh carried out of it into "From
  * before" come back into it, each held in Maybe or not as it was before, its light subtasks with it. The owner brought
- * "work" back and found its page without them (18 Dec). Gives back how many came.
+ * "work" back and found its page without them (18 Dec). Those held where they stood are off hold already (held.ts
+ * `freeWith`): their records say so. Gives back how many came.
  */
 export function projectBack(id: string): number {
   const db = database()
@@ -270,7 +271,8 @@ export function projectBack(id: string): number {
       broughtBack('tasks', row.id)
       db.prepare('update tasks set held_at = ? where id = ?').run((JSON.parse(row.was) as { held?: string | null }).held ?? null, row.id)
     }
-    db.prepare(`update ${AWAY} set back_at = ? where kind = 'project' and id = ? and back_at is null`).run(now(), id)
+    db.prepare(`update ${AWAY} set back_at = ? where back_at is null and ((kind = 'project' and id = ?)
+      or (kind = 'task' and id in (select id from tasks where project_id = ? and held_at is null)))`).run(now(), id, id)
   })
   return rows.length
 }
@@ -281,6 +283,8 @@ export function broughtBack(table: 'nuggets' | 'captures' | 'tasks' | 'goal', id
   freshTable(db)
   const kind = table === 'nuggets' ? 'nugget' : table === 'captures' ? 'capture' : table === 'tasks' ? 'task' : 'goal'
   const row = db.prepare(`select was from ${AWAY} where kind = ? and id = ? and back_at is null`).get(kind, id) as { was: string } | undefined
+  // A task of a project archived by hand: the project comes back with it, or it would ring from out of sight.
+  if (!row && table === 'tasks') db.prepare("update note_groups set archived_at = null where list = 'projects' and id = (select project_id from tasks where id = ?)").run(id)
   if (!row) return
   const was = JSON.parse(row.was) as { project?: string | null; group?: string | null }
   // Only while it is still where Start fresh put it ("From before", archived): a task the person has since filed in a

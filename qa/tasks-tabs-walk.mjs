@@ -3,6 +3,7 @@
 // list at the foot of each tab with its dates in quiet ink, and the carried-over card picks a day in place.
 import { checks } from './harness.mjs'
 import { sandbox } from './sandbox-lib.mjs'
+import { spelled } from '../src/main/dates.ts'
 const { check, done } = checks()
 const s = await sandbox({ width: 1300, height: 900 })
 const { h, close } = s
@@ -282,6 +283,13 @@ try {
     return Math.round(head.top - words.bottom)
   })
   check('…"Subtasks" stands right under the description, not a third of a page below it', room !== null && room < 72, String(room))
+  // One more written there: read as any task is, its day taken out of its name, and still under its task ("Wrap the plates
+  // today" lit "today", then kept the word and no day, 22 Dec).
+  await h.locator('[data-open] [data-subtask-new]').first().click(); await h.keyboard.type('Ring the venue tomorrow'); await h.keyboard.press('Enter'); await h.waitForTimeout(900)
+  const venue = (await s.v('tasks')).find((t) => t.title.startsWith('Ring the venue'))
+  check('…a subtask typed there with a day takes the day and stays under its task', venue?.title === 'Ring the venue' && venue.stepOf === parent.id && !!venue.dueAt && new Date(venue.dueAt).toDateString() === new Date(Date.now() + 864e5).toDateString(), JSON.stringify(venue && { title: venue.title, dueAt: venue.dueAt, under: venue.stepOf === parent.id }))
+  if (venue) await s.v('task:unmake', venue.id, false, [], [])
+  await h.locator('[data-open] [data-subtask-new]').first().evaluate((el) => el.blur()); await h.waitForTimeout(400)
   const menuOf = async (target) => {
     await target.click({ button: 'right' }); await h.waitForTimeout(450)
     const rows = await h.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim().split(/\s(?=[⌥⌘⇧⌫])/)[0]))
@@ -489,6 +497,19 @@ try {
   await h.getByRole('tab', { name: 'All' }).first().click(); await h.waitForTimeout(900)
   const doneOnAll = await doneSaid()
   check('"done today" is the same number on Today and on All', doneOnAll !== null && doneOnToday === doneOnAll, JSON.stringify({ doneOnToday, doneOnAll }))
+  // A routine ticked opens again for its next day, and is still done today: counted here, and named by Close the day,
+  // which left every routine out and said "Five done" the evening Tasks said "8 done today" (22 Dec).
+  const daily = (await s.v('tasks')).find((t) => t.recurrence && t.status === 'open' && !t.heldAt && !t.stepOf)
+  await h.locator(`[data-task-row][data-id="${daily?.id}"] [data-task-tick]`).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1200)
+  const withDaily = await doneSaid()
+  await h.keyboard.press('Meta+k'); await h.waitForTimeout(500); await h.keyboard.type('Close the day'); await h.waitForTimeout(700); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  const evening = await h.evaluate((name) => {
+    const part = document.querySelector('[data-close-done]')
+    return { opening: document.querySelector('[data-close-day] header')?.innerText.match(/(\w+(?:-\w+)?) done/)?.[1]?.toLowerCase() ?? null, names: !!part?.innerText.includes(name), more: part?.innerText.match(/and (\d+) more/)?.[1] ?? null }
+  }, daily?.title.split(/\s#/)[0])
+  await h.keyboard.press('Escape'); await h.waitForTimeout(700)
+  check('a routine ticked is one more done today, and Close the day says the same number', Number(withDaily) === Number(doneOnAll) + 1 && evening.opening === spelled(Number(withDaily)).toLowerCase() && (evening.names || !!evening.more), JSON.stringify({ doneOnAll, withDaily, evening, daily: daily?.title }))
+  await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
   await h.mouse.move(700, 500); for (let n = 0; n < 12; n++) await h.mouse.wheel(0, 800); await h.waitForTimeout(600)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(600)
   const ink = await h.evaluate(() => { const meta = document.querySelector('[data-set-aside] [data-task-meta] span'); const quiet = document.createElement('span'); quiet.className = 'text-muted-foreground'; document.body.append(quiet); const want = getComputedStyle(quiet).color; quiet.remove(); return { got: meta && getComputedStyle(meta).color, want } })
@@ -503,7 +524,7 @@ try {
   // An everyday user with Vim on opens a task on Today and pushes the wheel over its page, both ways (the owner, 12 Dec:
   // "if i scroll up on the page, the content snaps up"): its first push gave the task's words column the room kept for
   // "New", and "Subtasks" jumped 60px up with no glide. Read every 50 ms: it moves only as far as the page scrolls.
-  // Whichever box scrolls it: its words' column where the page is wide (tasks-view.tsx, [data-open] > [data-grow]), the
+  // Whichever box scrolls it: its words' column where the page is wide (ui.tsx OpenWords, [data-grow]), the
   // whole task's page where it is narrow and its details stand under its words, or the page round it. Read from one box
   // only, the walk called the narrow page's plain scroll a snap of exactly each turn of the wheel (19 Dec).
   await h.evaluate(() => { localStorage.setItem('vim', 'on'); window.dispatchEvent(new StorageEvent('storage', { key: 'vim', newValue: 'on' })) })
@@ -702,10 +723,18 @@ try {
   if (crop && step) (await s.v('task:hold', crop.id, heldAt), await s.v('task:hold', step.id, heldAt))
   await h.getByRole('tab', { name: 'Projects' }).first().click(); await h.waitForTimeout(900)
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click({ button: 'right' }); await h.waitForTimeout(500)
+  // Its open tasks go with it everywhere, not only from Tasks' lists: they still rang and stood on the Calendar and Home (22 Dec).
+  const marsId = (await s.v('projects')).find((one) => one.name === 'Mars base')?.id
+  const openIn = async () => (await s.v('tasks')).filter((one) => one.projectId === marsId && one.status === 'open' && !one.light).map((one) => one.id).sort()
+  const openWas = await openIn()
   await h.getByRole('menuitem', { name: /^Archive project/ }).first().click(); await h.waitForTimeout(900)
+  const openAway = await openIn()
   await h.locator('[data-projects-archived]').click(); await h.waitForTimeout(700)
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click({ button: 'right' }); await h.waitForTimeout(500)
   await h.getByRole('menuitem', { name: /^Bring back from the archive/ }).first().click(); await h.waitForTimeout(900)
+  const openBack = await openIn()
+  check('an archived project’s open tasks leave the Calendar, Home and every reminder with it, and come back with it, those in Maybe still there',
+    openWas.length > 0 && openAway.length === 0 && openBack.join() === openWas.join(), JSON.stringify({ was: openWas.length, away: openAway.length, back: openBack.length }))
   await h.locator('[data-projects-page]').getByText('Mars base', { exact: true }).first().click(); await h.waitForTimeout(1200)
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(800)
   const maybe = await h.evaluate((parent) => ({
@@ -720,6 +749,13 @@ try {
   await h.locator(`[data-task-row][data-id="${crop?.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
   const listed = await h.evaluate(() => [...document.querySelectorAll('[data-subtask-row]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
   check('a task in Maybe: its page lists every subtask, the one in Maybe and the one not', listed.some((one) => /seed potatoes/i.test(one)) && listed.some((one) => /water reclaimer/i.test(one)), JSON.stringify(listed))
+  // The project beside it keeps its name, and its two buttons whole: in that narrow column they took the name's whole
+  // room, and “New sub-project” was cut at the column's edge (22 Dec).
+  const headIs = await h.evaluate(() => {
+    const head = document.querySelector('[data-project-head]')?.getBoundingClientRect(), name = document.querySelector('[data-project-title] button')
+    return head && name && { room: Math.round(name.getBoundingClientRect().width), needs: name.scrollWidth, past: [...document.querySelectorAll('[data-project-adds] button')].map((one) => Math.round(one.getBoundingClientRect().right - head.right)) }
+  })
+  check('…and the project beside it keeps its whole name, its two buttons inside the column', !!headIs && headIs.room >= 60 && headIs.needs <= headIs.room + 1 && headIs.past.length === 2 && headIs.past.every((one) => one <= 8), JSON.stringify(headIs))
   await h.keyboard.press('Escape'); await h.waitForTimeout(1500)
   // Standing still, the list settles: nothing drawn again, the Done head never comes and goes (the owner's recording of
   // "dev", 18 Dec: Done, its month and the ↓ blinked every second with the pointer still).
@@ -954,5 +990,12 @@ try {
   await h.locator('[data-matrix-list] [data-card]').first().click(); await h.waitForTimeout(1500)
   const boxes = await h.evaluate(() => [...document.querySelectorAll('[data-matrix-list]')].map((one) => Math.round(one.getBoundingClientRect().width)))
   check('the matrix beside an open task: every box at least 200px wide, none squeezed to a sliver', boxes.length === 4 && boxes.every((w) => w >= 200), JSON.stringify(boxes))
+  // There "Hand off or batch" and its "Send it here" broke over two lines each, and a name that filled its line had an
+  // empty line under it, where the unseen "+ time" had gone (22 Dec).
+  const tidy = await h.evaluate(() => ({
+    broken: [...document.querySelectorAll('[data-quadrant] h2 > span')].filter((one) => one.getClientRects().length && one.offsetHeight > 1.8 * parseFloat(getComputedStyle(one).fontSize) * 1.3).map((one) => one.textContent),
+    gaps: [...document.querySelectorAll('[data-matrix-list] [data-task-title]')].filter((one) => one.offsetHeight > one.querySelector('[data-title]').offsetHeight + 8 && !one.querySelector('[data-length-pick]:not([data-length-pick=""])')).map((one) => one.textContent)
+  }))
+  check('…its boxes\' heads break no words over two lines, and no name has an empty line under it', !tidy.broken.length && !tidy.gaps.length, JSON.stringify(tidy))
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()

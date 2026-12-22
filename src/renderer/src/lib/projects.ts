@@ -69,7 +69,7 @@ export const useTaskSections = (): TaskSection[] => useLive(projects.sections, [
 export const useTaskGroups =(): TaskGroup[] => useLive(projects.groups, [] as TaskGroup[], [], undefined, 'projects:groups')
 
 /** Projects read as folders are, so the one picker and quick capture's ">name" match them the same way (lib/folders.ts `matchFolders`). */
-export const asFolders = (all: Project[]): Folder[] => all.map((one) => ({ ...one, pages: 0, gems: 0, notes: 0, tasks: one.open, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null, side: 'writing' as const }))
+export const asFolders = (all: Project[]): Folder[] => all.map((one) => ({ ...one, notes: 0, tasks: one.open, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null, side: 'writing' as const }))
 
 /** A project's path, outermost first. */
 export function projectPath(all: Project[], id: string | null): Project[] {

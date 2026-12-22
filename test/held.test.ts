@@ -4,12 +4,13 @@ process.env.TZ = 'Europe/London'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-const { rollOver } = await import('../src/main/held.ts')
+const { freeWith, holdArchived, rollOver } = await import('../src/main/held.ts')
 
 const fresh = (): DatabaseSync => {
   const db = new DatabaseSync(':memory:')
   db.exec(`create table tasks (id text primary key, status text not null default 'open', due_at text, deadline_at text, get_ready integer,
-    recurrence text, rollovers integer not null default 0, rolled_on text, held_at text, span_end text)`)
+    recurrence text, rollovers integer not null default 0, rolled_on text, held_at text, span_end text, project_id text, step_of text, priority integer not null default 0, plan_for text);
+    create table note_groups (id text primary key, list text, archived_at text)`)
   return db
 }
 const at = (day: string): string => new Date(`${day}T09:00:00`).toISOString()
@@ -43,4 +44,23 @@ test('each day left undone past its day is one carry over, counted once; held an
   rollOver(db, '2026-10-16'); rollOver(db, '2026-10-16'); rollOver(db, '2026-10-17')
   const count = (id: string): number => (db.prepare('select rollovers from tasks where id = ?').get(id) as { rollovers: number }).rollovers
   assert.deepEqual([count('tax'), count('stretch'), count('away')], [2, 0, 0])
+})
+
+// Someone archives "Kitchen" with a tap to fix on Friday, one thing already in Maybe and one job in another project. After
+// Start fresh the old book's tasks came back on their days, each with its reminder, in projects nobody could see (22 Dec).
+test('an archived project’s tasks stay away with it on their day, and come back with it, all but what was in Maybe', () => {
+  const db = fresh()
+  const archived = at('2026-10-17')
+  db.prepare("insert into note_groups values ('kitchen', 'projects', null), ('garden', 'projects', null)").run()
+  const task = db.prepare('insert into tasks (id, due_at, held_at, project_id) values (?, ?, ?, ?)')
+  task.run('tap', at('2026-10-20'), null, 'kitchen')
+  task.run('tiles', null, at('2026-10-01'), 'kitchen')
+  task.run('hedge', at('2026-10-20'), null, 'garden')
+  db.prepare("update note_groups set archived_at = ? where id = 'kitchen'").run(archived)
+  holdArchived(db)
+  rollOver(db, '2026-10-20')
+  assert.deepEqual(['tap', 'tiles', 'hedge'].map((id) => held(db, id)), [true, true, false])
+  db.prepare("update note_groups set archived_at = null where id = 'kitchen'").run()
+  freeWith(db, 'kitchen', archived)
+  assert.deepEqual(['tap', 'tiles', 'hedge'].map((id) => held(db, id)), [false, true, false])
 })

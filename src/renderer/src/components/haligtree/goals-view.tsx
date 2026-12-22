@@ -39,7 +39,7 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, NewButton, Grows, Island, Kbd, OpenHead, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { AskKey, NewButton, Grows, Island, Kbd, OpenHead, OpenWords, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
 import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
 import { pickFiles } from '@/lib/pick-files'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -1268,11 +1268,10 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
   return (
     <Apart type="goal" id={item.id} title={item.title} hidden={!!item.private}>
     <div data-open={item.id} data-iced={iced || undefined} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
-      {/* data-grow: its foot keeps room under the floating Goals / Someday / On ice / Ended switch, as an open task's does
-          (main.css), so the progress log's last words scroll clear of it (R1, 13 Dec: the switch sat on "Starter fed…"). */}
-      <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pt-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-3">
         {redating}
         <OpenHead left={top} name={item.title} menu={() => [...goalMenu(item, () => wantField(item.id, 'name'), redate), 'separator', sessionsOnCalendar(item), binItem([{ type: 'goal', id: item.id }])]} className="page-column px-5 @[44rem]/note:px-8" />
+        <OpenWords>
         <CollectionHeader
           // No cover and no second number: the title, its date line, then the road's own card says the days once.
           cover={null}
@@ -1353,6 +1352,7 @@ export function GoalDetail({ item, top }: { item: ItemFull; top?: React.ReactNod
           {dateless && item.closedHow === 'made it' && <CrossedOff id={item.id} day={item.closedAt!} />}
           <Logs item={item} trail={trail} picked={picked} onClear={() => setPicked(null)} />
         </div>
+        </OpenWords>
       </div>
 
       <Props>

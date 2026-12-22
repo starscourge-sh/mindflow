@@ -91,10 +91,10 @@ export function MadeChip({ on, hidden, onChange }: { on: boolean; hidden: number
     ? 'Each shows beside the task it became. Untick to hide them again'
     : `${plural(hidden, 'capture is', 'captures are')} hidden, since the task shows instead`
   return (
-    <span data-made-chip className="flex shrink-0 items-center">
+    <span data-made-chip className="flex min-w-0 items-center">
       <Tip label={tip}>
         <button type="button" aria-pressed={on} onClick={() => (chime(on ? 'off' : 'on'), onChange(!on))}
-          className="group/made flex min-h-6 items-center gap-2 rounded-md py-0.5 pr-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-pressed:text-foreground">
+          className="group/made flex min-h-6 items-center gap-2 text-left rounded-md py-0.5 pr-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-pressed:text-foreground">
           <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${on ? 'border-[var(--tt-brand-color-400)] bg-[var(--tt-brand-color-400)] mf-on-accent' : 'border-input group-hover/made:border-foreground/40'}`}>
             {on && <Check className="size-2.5" />}
           </span>
@@ -116,10 +116,10 @@ export function SnoozedChip(): React.JSX.Element | null {
   const on = !!useLive(haligtree.settings, null as Settings | null)?.showSnoozed
   if (!on && !hidden) return null
   return (
-    <span data-snoozed-chip className="flex shrink-0 items-center">
+    <span data-snoozed-chip className="flex min-w-0 items-center">
       <Tip label={on ? 'Each says the day it comes back. Untick to hide them again' : `${num(hidden)} hidden until a later day`}>
         <button type="button" aria-pressed={on} onClick={() => (chime(on ? 'off' : 'on'), void haligtree.setSettings({ showSnoozed: !on }))}
-          className="group/made flex min-h-6 items-center gap-2 rounded-md py-0.5 pr-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-pressed:text-foreground">
+          className="group/made flex min-h-6 items-center gap-2 text-left rounded-md py-0.5 pr-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-pressed:text-foreground">
           <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${on ? 'border-[var(--tt-brand-color-400)] bg-[var(--tt-brand-color-400)] text-[var(--on-brand,white)]' : 'border-input group-hover/made:border-foreground/40'}`}>
             {on && <Check className="size-2.5" />}
           </span>
@@ -310,7 +310,9 @@ export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }
     marks: (
       <>
         <TaskPriority task={task} />
-        <TaskLength task={task} />
+        {/* Its length once it has one: the faint “+ time” is Tasks' own rows' (main.css shows it nowhere else), and unseen here
+            it still took 60px, so every task's name was cut short beside empty room. The task's own page sets it. */}
+        {!!task.estimate && <TaskLength task={task} />}
       </>
     ),
     dim: finished,

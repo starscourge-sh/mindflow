@@ -5,7 +5,7 @@ import { unquoted } from '../../../main/clip'
 import { binned, seeTheBin } from './to-bin'
 import { binFlight } from './fly-home'
 import { expectBack } from './room'
-import { askTaskLinks, call, splitTags, taskSaid, haligtree, type Made, type Task, type TaskPatch, type TaskWas } from './haligtree'
+import { askTaskLinks, call, markIn, splitTags, taskSaid, haligtree, type Made, type Task, type TaskPatch, type TaskWas } from './haligtree'
 import { flying } from './capture-links'
 import { ask, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
@@ -277,6 +277,17 @@ export const itemName = (_type: string, title: string): { text: string; tags: st
  */
 export const onToday = (task: Pick<Task, 'status' | 'waitingOn' | 'dueAt' | 'deadline'> & Later): boolean =>
   task.status === 'open' && !task.waitingOn && (placed(task) ?? Infinity) < startOfDay(1)
+
+/**
+ * What was ticked on a day (its page's `done`, main's notes:day), less a task opened again since. A routine ticked stands
+ * open for its next day and still counts. The one count for "N done today" on Tasks and "What got done" in Close the day:
+ * Tasks counted from when a task was completed and took in subtasks made already ticked, and Close the day left every
+ * routine out, so one evening said "8 done today" there and "Five done" here (week walk, 22 Dec).
+ */
+export const gotDone = <Row extends { id: string }>(day: { done: Row[] } | null | undefined, tasks: Pick<Task, 'id' | 'status' | 'recurrence'>[]): Row[] => {
+  const byId = new Map(tasks.map((task) => [task.id, task]))
+  return (day?.done ?? []).filter(({ id }) => byId.get(id)?.status !== 'open' || !!byId.get(id)?.recurrence)
+}
 
 /**
  * Done today, from Today: what "N done" counts beside it.
@@ -697,7 +708,7 @@ export const atOn = (iso: string, day: string): string => dayjs(day).hour(dayjs(
 export async function renameTask(task: Pick<Task, 'id' | 'title' | 'priority' | 'estimate' | 'dueAt' | 'allDay' | 'deadline' | 'deadlineTimed' | 'recurrence' | 'repeatUntil' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, words: string, plain: { from: number; to: number }[] = [], on?: string): Promise<{ said: string; undo: () => void } | null> {
   if (!words || words === task.title) return null
   // ">admin" written into it: moved to that project, its mark out of the name, as in every line a task is typed in.
-  const mark = /(^|\s)>[\p{L}\p{N}]/u.test(words) ? await import('./place-rows').then(({ fileMark }) => fileMark(words, plain)) : null
+  const mark = await markIn(words, plain)
   if (mark) {
     const { projects } = await import('./projects')
     const was = await projects.file([task.id], mark.filed.id)

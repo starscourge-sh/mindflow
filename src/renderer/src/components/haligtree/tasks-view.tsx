@@ -40,8 +40,8 @@ import { BesideContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { isNewTask, newestFirst, fromBefore, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
-import { dateIn, lengthApart, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
+import { isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
+import { dateIn, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
 import { NameInPlace } from './name-in-place'
@@ -50,7 +50,7 @@ import { LitWords, PriorityRing, PriorityWord, TaskInput, keptIn, ownWords, plan
 import { TaskPeople } from '@/lib/task-people'
 import { ListSearch, useArrivals } from './note-list'
 import { TagRow } from './tag-picker'
-import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, OpenHead, Stepper, quietly, guarded, AppNamed } from './ui'
+import { Empty, NoMatch, Island, Kbd, Page, PANEL_FIELD, PanelRow, Prop, PropInput, Props, Rolling, Tags, sayNow, toast, refuse, whyFailed, useListKeys, typing, VirtualList, OpenHead, OpenWords, Stepper, quietly, guarded, AppNamed } from './ui'
 import { SideHint } from './ui'
 import { OverDraft } from './over-draft'
 import { Chip, Display, arrange, fadeSides, useView, type Facet } from './display'
@@ -1436,7 +1436,10 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // does: Today said "1 done today" beside All's "8 done today", one day told two ways (the reader of 13 Dec's sheets).
   // Not on a project's page: its head says what was done this week, and its List said "2 done today" where its Board said
   // nothing, one project told two ways (tasks-tabs-walk).
-  const doneToday = example ? 0 : tasks.filter((task) => task.status === 'done' && !!task.completedAt && dayKey(task.completedAt) === dayKey() && (mode === 'alltasks' || mode === 'today' || project ? found(task) : homeOf(task) === home)).length
+  // Not read yet (undefined) is not none done (null): "2 of 7 done" waits with the list rather than pushing it down a beat later.
+  const dayRead = useLive<Day | null | undefined>(() => (project ? Promise.resolve(null) : notes.day(dayKey())), undefined, [!!project, dayKey()], undefined, 'tasks-day')
+  const ticked = new Set(gotDone(dayRead, tasks).map((one) => one.id))
+  const doneToday = example ? 0 : tasks.filter((task) => ticked.has(task.id) && (mode === 'alltasks' || mode === 'today' ? found(task) : homeOf(task) === home)).length
   // The All tab's own three, under its "Today" (and "Overdue"), kept for the day as Today's are.
   const allThree = mode === 'alltasks' && !newOnly && view.group === 'when' && !example ? threeOf(live.filter((task) => dayOf(task) < startOfDay(1)), real, frogOn(settings), top) : []
   const groups: [string, Task[], string?][] = [...(
@@ -1679,9 +1682,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   }
 
   // How far through the day: what was done today (routines too) against that and what is left.
-  // Not read yet (undefined) is not none done (null): "2 of 7 done" waits with the list rather than pushing it down a beat later.
-  const dayRead = useLive<Day | null | undefined>(() => (mode === 'today' ? notes.day(dayKey()) : Promise.resolve(null)), undefined, [mode, dayKey()], undefined, 'tasks-day')
-  const dayDone = dayRead?.done.length ?? 0
+  const dayDone = ticked.size
   // Every read the list is drawn from: the tasks, those on hold, the settings (the frog, "One big thing") and the day's done.
   const reading = unloaded(real) || unloaded(held) || !settings || dayRead === undefined || time.reading
   // Sent here for one task, the list waits for the frame after the task is drawn (`sent`, below).
@@ -3196,7 +3197,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
             {frog && <FrogChip />}
             {naming
               ? <TaskRename task={task} onDone={named} />
-              : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
+              : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 max-w-full [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
             <TaskChips task={task} date={!compact} />
           </span>
           <TaskSmallLine task={task} time={time} alone={!under} project={project} more={more} extra={extra} compact={compact} shared={shared} />
@@ -3350,9 +3351,10 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
   return (
     <Apart type="task" id={first.id} title={task.title}>
     <div data-open={first.id} className="note-pane flex min-w-0 flex-[1.4] flex-col overflow-y-auto [--mf-padding:1rem_3.25rem] [--mf-foot-left:2.75rem] [--mf-foot-right:2.75rem] @[40rem]/page:flex-row @[40rem]/page:overflow-visible @[40rem]/page:[--mf-padding:1rem_4.75rem] @[40rem]/page:[--mf-foot-left:4.25rem] @[40rem]/page:[--mf-foot-right:4.25rem] @[56rem]/page:border-l [&>*:first-child]:min-h-[16rem] [&>*:first-child]:shrink-0 @[40rem]/page:[&>*:first-child]:min-h-0 @[40rem]/page:[&>*:first-child]:shrink">
-      {/* Its own words, cards and subtasks scroll as one beside the details, never a short box of notes. */}
-      <div data-grow className="flex min-h-0 min-w-0 flex-1 flex-col pt-6 @[40rem]/page:overflow-y-auto">
-        <OpenHead left={top} name={splitTags(task.title).text || 'Task'} menu={() => taskMenu(task, { now, closed: onClose })} onClose={onClose} className="-mt-3 mb-1 px-3 @[40rem]/page:px-[4.25rem]" />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-3">
+        <OpenHead left={top} name={splitTags(task.title).text || 'Task'} menu={() => taskMenu(task, { now, closed: onClose })} onClose={onClose} className="mb-1 px-3 @[40rem]/page:px-[4.25rem]" />
+        {/* Its own words, cards and subtasks scroll as one beside the details, never a short box of notes. */}
+        <OpenWords>
         {/* Where you said you would pick up, as the last session ended: on its own line, plain to see. */}
         {task.pickup && task.status === 'open' && (
           <div data-pickup-note className="page-narrow mx-auto mb-3 flex w-full items-start gap-3 px-12">
@@ -3419,6 +3421,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
         {/* Kept while the task is: a change made elsewhere (the other window, an undo) is taken in by the list itself, so
             writing the next subtask is never thrown out of its field by its own save. */}
         <Checklist key={task.id} task={task} onOpen={onOpen} />
+        </OpenWords>
       </div>
       <Props>
         {/* The focus timer turned off (Settings, Tasks): no sessions to start or count. */}
@@ -3960,10 +3963,10 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   /** Its subtasks put in this order, each its place as its sort order. */
   const order = (ids: string[]): Promise<unknown> => haligtree.saveTasks(ids.map((id, n) => ({ id, patch: { sortOrder: n + 1 } })))
   /** New light subtasks made at a place among the rest (at the end when `place` is past them). Gives back their ids. */
-  const add = async (texts: string[], place: number): Promise<string[]> => {
+  const add = async (texts: string[], place: number, plain?: { from: number; to: number }[]): Promise<string[]> => {
     const made: string[] = []
     for (const text of texts) {
-      const id = await haligtree.lightTask(task.id, text)
+      const id = await haligtree.lightTask(task.id, text, plain)
       if (id) made.push(id)
     }
     if (made.length && place < kids.length) await order([...kids.slice(0, place).map((one) => one.id), ...made, ...kids.slice(place).map((one) => one.id)])
@@ -4044,7 +4047,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
           const [head, tail] = [draft.slice(0, cut).trim(), draft.slice(cut).trim()]
           if (!head) return chime('nope')
           chime('tap')
-          void add([head], place).then((made) => quietly(() => unmake(made)))
+          void add([head], place, keptIn(newKept.list, head)).then((made) => quietly(() => unmake(made)))
           setDraft(tail)
           // Ready once the one just made stands where the new row was, the new row under it.
           const had = new Set(kids.map((one) => one.id))
@@ -4112,12 +4115,11 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
                     onRemove={() => remove(index)}
                     onGraduate={(words) => graduate(words, index)}
                     length={<TaskChips task={kid} />}
-                    // Its length said in its words ("~2h") is its length, as a task's is (the owner, 8 Dec, item 90).
-                    onWords={(words) => {
+                    // Read as a task's name is on its own page: a day, "~2h" or "!!" typed new is taken, and said.
+                    onWords={(words, plain) => {
                       if (words === kid.title) return
-                      const said = lengthApart(words)
-                      const patch = said.minutes === null ? { title: words } : { title: said.text, estimate: said.minutes }
-                      void haligtree.saveTask(kid.id, patch).then(() => quietly(() => void haligtree.saveTask(kid.id, { title: kid.title, estimate: kid.estimate })))
+                      void renameTask(kid, words, [...keptIn(ownWords(kid.title), words), ...plain]).then((set) =>
+                        set ? toast(set.said, set.undo) : quietly(() => void haligtree.saveTask(kid.id, { title: kid.title })))
                     }}
                     onSplit={(head, tail) => {
                       chime('tap')
@@ -4188,12 +4190,21 @@ function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMo
   /** Its right-click menu: the task menu, with these lines for its place among its siblings. */
   menuOf: (order: RowItem[]) => RowItem[]
   onTick: () => void; onMove: (to: number, follow: boolean) => void; onRemove: () => void; onGraduate: (words: string) => void
-  onWords: (words: string) => void; onSplit: (head: string, tail: string) => void; onNext: () => void; onEmptied: () => void
+  onWords: (words: string, plain: { from: number; to: number }[]) => void; onSplit: (head: string, tail: string) => void; onNext: () => void; onEmptied: () => void
 }): React.JSX.Element {
   const [words, setWords] = useState(item.text)
   // ⌫ just after a lit name or date keeps it as plain words, as in the add box (it was missing here: a subtask kept every tint).
   const kept = useKept()
-  useEffect(() => setWords(item.text), [item.text])
+  // The words last saved: ↵ saves them, then leaves the field, which saves too, and a day in them was said twice.
+  const saved = useRef(item.text)
+  useEffect(() => (setWords(item.text), void (saved.current = item.text)), [item.text])
+  const save = (): void => {
+    const now = words.trim()
+    if (!now) return setWords(item.text)
+    if (now === saved.current) return
+    saved.current = now
+    onWords(now, keptIn(kept.list, now))
+  }
   // The menu its row in the list has (taskMenu), the same words for the same acts, and its order here (the owner, 13 Dec:
   // a bare four-line menu with "Delete" on the page, the whole task menu in the list).
   const menu = (): RowItem[] => menuOf([
@@ -4256,7 +4267,7 @@ function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMo
             // ↵ keeps it and opens a new row under it, ready for the next.
             if (event.key === 'Enter') {
               event.preventDefault()
-              if (words.trim()) onWords(words.trim())
+              save()
               return onNext()
             }
             if (event.key === 'Backspace' && !field.value) return (event.preventDefault(), onEmptied())
@@ -4264,11 +4275,7 @@ function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMo
             event.preventDefault()
             onMove(index + (event.key === 'ArrowUp' ? -1 : 1), true)
           }}
-          onBlur={() => {
-            const kept = words.trim()
-            if (!kept) return setWords(item.text)
-            onWords(kept)
-          }} />
+          onBlur={save} />
         {length}
         </span>
         {meta}

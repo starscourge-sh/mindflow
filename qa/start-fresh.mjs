@@ -355,6 +355,7 @@ try {
     const wrong = []
     const passed = []
     const examples = []
+    const wide = {}
     for (const id of pages) {
       await c.go(id); await wait(900)
       const seen = await h.evaluate((id) => {
@@ -379,7 +380,7 @@ try {
         const head = [...page.querySelectorAll('header, [data-list-tabs], h1')].find((one) => on(one) && (!under || one.getBoundingClientRect().bottom <= under.getBoundingClientRect().top + 1))
         // How far in from its column a page's boxes stand (main.css --list-edge), as “Add a task” and every row do.
         const boxEdge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--list-edge')) * parseFloat(getComputedStyle(document.documentElement).fontSize)
-        return { boxEdge, empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null, exRows: exRows ? Math.round(exRows.getBoundingClientRect().left) : null }
+        return { boxEdge, empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exWide: exScene ? Math.round(exScene.getBoundingClientRect().width) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null, exRows: exRows ? Math.round(exRows.getBoundingClientRect().left) : null }
       }, id)
       if (seen.gone) { wrong.push(`${id}: page never came`); continue }
       // It starts as far under its bar as a full page does (21 Dec: Goals' example stood 51px down, its rows 17).
@@ -394,6 +395,7 @@ try {
         ].filter(Boolean)
         if (off.length) wrong.push(`${id}: ${off.join(', ')}, the page's box edge at ${at}px`)
         else examples.push(id)
+        if (seen.exWide !== null) wide[id] = seen.exWide
         continue
       }
       if (!seen.empties) { passed.push(id); continue }
@@ -406,7 +408,13 @@ try {
       ].filter(Boolean)
       if (why.length) wrong.push(`${id}: ${why.join(', ')}`)
     }
+    // Each as wide as the widest: Books' kept room for a book's panel with no book to open (22 Dec).
+    const widest = Math.max(...Object.values(wide))
+    for (const [id, w] of Object.entries(wide)) if (w < widest - 2) wrong.push(`${id}: its example is ${w}px wide, the others ${widest}px`)
     await shot('empty-pages')
+    // Nor is a digest or a milestone of the old book still in the corner: it said "You wrote on 107 days" (22 Dec).
+    const corner = await h.locator('[data-wrap-corner], [data-celebration]').filter({ visible: true }).allInnerTexts()
+    await check('no digest or milestone of the old book is left in the sidebar’s corner', corner.length === 0, JSON.stringify(corner))
     await check(`every empty page is the one empty page: painted, titled, once, on the page's left edge (examples: ${examples.join(', ') || 'none'}; not empty: ${passed.join(', ') || 'none'})`, wrong.length === 0, wrong.join('; '))
     // Projects too: every project, done tasks and all, under “Archived”, so the page shows its example (the owner, 18 Dec,
     // "work" with "3 in Maybe" and 11 done after Start fresh: "not going all the way").
@@ -446,6 +454,8 @@ try {
     const journal = n('select (select count(*) from day_pages) + (select count(*) from journal) + (select count(*) from period_pages)')
     await c.go('calendar'); await wait(900)
     const events = await h.locator('[data-cal-event], [data-cal-event-chip]').filter({ visible: true }).count()
+    // Nor a task of it, done ones too: “Water the plants”, done that morning, still stood on its day (22 Dec).
+    const onDays = await h.locator('[data-cal-block], [data-cal-untimed], [data-cal-task-bar]').filter({ visible: true }).allInnerTexts()
     await c.go('routines'); await wait(900)
     const routines = await h.locator('[data-page="routines"] [data-task-row]:not([data-example] *)').filter({ visible: true }).count()
     const offered = (await v('practices:list')).length
@@ -453,8 +463,8 @@ try {
     const kept = { journal: n("select count(*) from fresh_away where kind in ('day_pages', 'journal', 'period_pages')"), events: n("select count(*) from fresh_away where kind = 'events'") }
     await shot('journal-calendar-routines')
     await check('the Journal, the Calendar’s own events, Routines and People show nothing of the old book, each kept, none deleted',
-      before.journal + before.events + before.practices > 0 && journal === 0 && words === '' && events === 0 && routines === 0 && offered === 0 && named.length === 0 && kept.journal === before.journal && kept.events >= before.events,
-      JSON.stringify({ before: { journal: before.journal, events: before.events, practices: before.practices }, after: { journal, words: words.slice(0, 60), events, routines, offered, named: named.slice(0, 4), kept } }))
+      before.journal + before.events + before.practices > 0 && journal === 0 && words === '' && events === 0 && onDays.length === 0 && routines === 0 && offered === 0 && named.length === 0 && kept.journal === before.journal && kept.events >= before.events,
+      JSON.stringify({ before: { journal: before.journal, events: before.events, practices: before.practices }, after: { journal, words: words.slice(0, 60), events, onDays: onDays.slice(0, 4), routines, offered, named: named.slice(0, 4), kept } }))
   }
   // A page's main button is one filled box on every page (the owner, 18 Dec: "why doesn't that CTA look like 'new goal'";
   // 21 Dec: "what is the CTA on this page and have you stayed consistent with other pages?").

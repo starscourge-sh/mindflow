@@ -201,75 +201,82 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
   return (
     <div data-project-head={id} className="@container/head flex flex-col">
       <ProjectPath trail={path} onOpen={onOpen} />
-      {/* The project itself, apart from its list and larger: its mark (a press changes it), its name (a press renames it). */}
-      <Popover open={picking} onOpenChange={setPicking}>
-        <RowMenu items={menu}>
-          <div className="group/head -ml-1.5 flex min-w-0 items-center gap-1.5">
-            <PopoverAnchor asChild>
-              <button type="button" data-project-mark="" aria-label="Change its icon and colour" onClick={() => (chime('open'), setPicking(true))} className="flex size-8 shrink-0 cursor-pointer items-center justify-start rounded-md px-1.5 hover:bg-accent">
-                <ProjectMark project={project} className="size-5" />
-              </button>
-            </PopoverAnchor>
-            {naming ? (
-              <NameInPlace initial={project.name} data-project-title-name="" label="Project name" placeholder="Name the project" onDone={name}
-                className="min-w-0 flex-1 bg-transparent p-0 text-title font-semibold text-foreground outline-none" />
-            ) : (
-              <h1 data-project-title="" className="min-w-0 truncate text-title font-semibold text-foreground">
-                {/* Plain title text at rest, as a page's title is: a press puts the field in its place. */}
-                <button type="button" onClick={() => setNaming(true)} className="max-w-full cursor-pointer truncate text-left">{project.name}</button>
-              </h1>
-            )}
-            {project.archived ? <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-control font-medium text-foreground">Archived</span> : null}
-            <Tip label="More">
-              <button type="button" data-project-head-more="" aria-label={`${project.name} menu`} onClick={openFromGrip} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-                <MoreHorizontal className="size-4" />
-              </button>
-            </Tip>
-            {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. */}
-            {!project.archived && (
-              <span className="-mr-2 ml-auto flex shrink-0 items-center gap-1">
-                <Button variant="ghost" size="sm" data-section-new="" className="text-muted-foreground" onClick={() => void addSection(id)}>
-                  <Plus className="size-3.5" />Add section
-                </Button>
-                {!project.parent && (
-                  <Button variant="ghost" size="sm" data-sub-project-new="" className="text-muted-foreground" onClick={() => void newProjectHere(id)}>
-                    <Plus className="size-3.5" />New sub-project
-                  </Button>
-                )}
-              </span>
-            )}
-          </div>
-        </RowMenu>
-        <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
-          <IconChoice group={project} onPick={pick} onColor={(color) => { const was = project.color ?? null; void projects.set(id, { color }).then(() => quietly(() => void projects.set(id, { color: was }))) }} />
-        </PopoverContent>
-      </Popover>
-      {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
-      <p data-project-said="" className="mf-facts mt-0.5 ml-8 min-w-0 text-meta text-muted-foreground tabular-nums">
-        {counts && <span data-project-counts="">{counts}</span>}
-        {/* Why tasks come here on their own: the tag it gathers (work list 278), a way to that tag's page. */}
-        {project.gathers && (
-          <span data-project-gathers={project.gathers} className="flex items-center gap-1">
-            Gathers
-            <button type="button" onClick={() => (chime('page'), openTag(project.gathers!))}
-              className="-mx-1 cursor-pointer rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">#{project.gathers}</button>
-          </span>
-        )}
-        {/* Its working folder: a way to it, or the one way to link one, on the same quiet line. */}
-        {folder ? (
-          <span data-project-folder={folder.id} className="flex items-center gap-1">
-            Folder:
-            <button type="button" onClick={() => (chime('page'), onOpen('folder', `writing:${folder.id}`))}
-              className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
-              <FolderIcon folder={folder} className="size-3" />{folder.name}
-            </button>
-          </span>
-        ) : (
-          <RowMenu items={folderItems}>
-            <button type="button" data-project-link-folder="" onClick={openFromGrip} className="-mx-1 cursor-pointer rounded px-1 hover:bg-accent hover:text-foreground">Link a folder…</button>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center @max-[30rem]/head:grid-cols-[minmax(0,1fr)]">
+        {/* The project itself, apart from its list and larger: its mark (a press changes it), its name (a press renames it). */}
+        <Popover open={picking} onOpenChange={setPicking}>
+          <RowMenu items={menu}>
+            <div className="group/head -ml-1.5 flex min-w-0 items-center gap-1.5">
+              <PopoverAnchor asChild>
+                <button type="button" data-project-mark="" aria-label="Change its icon and colour" onClick={() => (chime('open'), setPicking(true))} className="flex size-8 shrink-0 cursor-pointer items-center justify-start rounded-md px-1.5 hover:bg-accent">
+                  <ProjectMark project={project} className="size-5" />
+                </button>
+              </PopoverAnchor>
+              {naming ? (
+                <NameInPlace initial={project.name} data-project-title-name="" label="Project name" placeholder="Name the project" onDone={name}
+                  className="min-w-0 flex-1 bg-transparent p-0 text-title font-semibold text-foreground outline-none" />
+              ) : (
+                <h1 data-project-title="" className="min-w-0 truncate text-title font-semibold text-foreground">
+                  {/* Plain title text at rest, as a page's title is: a press puts the field in its place. */}
+                  <button type="button" onClick={() => setNaming(true)} className="max-w-full cursor-pointer truncate text-left">{project.name}</button>
+                </h1>
+              )}
+              {project.archived ? <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-control font-medium text-foreground">Archived</span> : null}
+              <Tip label="More">
+                <button type="button" data-project-head-more="" aria-label={`${project.name} menu`} onClick={openFromGrip} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </Tip>
+            </div>
           </RowMenu>
+          <PopoverContent align="start" className="w-auto gap-0 overflow-hidden p-0" onFocusOutside={(event) => event.preventDefault()}>
+            <IconChoice group={project} onPick={pick} onColor={(color) => { const was = project.color ?? null; void projects.set(id, { color }).then(() => quietly(() => void projects.set(id, { color: was }))) }} />
+          </PopoverContent>
+        </Popover>
+        {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. In a narrow
+            column (a task open beside its list) they stand on a line of their own: beside the name they left it no room at
+            all, and the last was cut at the column's edge. */}
+        {!project.archived && (
+          <span data-project-adds="" className="-mr-2 flex items-center gap-1 @max-[30rem]/head:order-last @max-[30rem]/head:mt-1 @max-[30rem]/head:ml-6">
+            <Button variant="ghost" size="sm" data-section-new="" className="text-muted-foreground" onClick={() => void addSection(id)}>
+              <Plus className="size-3.5" />Add section
+            </Button>
+            {!project.parent && (
+              <Button variant="ghost" size="sm" data-sub-project-new="" className="text-muted-foreground" onClick={() => void newProjectHere(id)}>
+                <Plus className="size-3.5" />New sub-project
+              </Button>
+            )}
+          </span>
         )}
-      </p>
+        {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
+        <p data-project-said="" className="mf-facts col-span-full mt-0.5 ml-8 min-w-0 text-meta text-muted-foreground tabular-nums">
+          {counts && <span data-project-counts="">{counts}</span>}
+          {/* Why tasks come here on their own: the tag it gathers (work list 278), a way to that tag's page. */}
+          {project.gathers && (
+            <span data-project-gathers={project.gathers} className="flex items-center gap-1">
+              Gathers
+              <button type="button" onClick={() => (chime('page'), openTag(project.gathers!))}
+                className="-mx-1 cursor-pointer rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">#{project.gathers}</button>
+            </span>
+          )}
+          {/* Its working folder: a way to it, or the one way to link one, on the same quiet line. */}
+          {folder ? (
+            <span data-project-folder={folder.id} className="flex items-center gap-1">
+              Folder:
+              <button type="button" onClick={() => (chime('page'), onOpen('folder', `writing:${folder.id}`))}
+                className="-mx-1 flex cursor-pointer items-center gap-1 rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">
+                <FolderIcon folder={folder} className="size-3" />{folder.name}
+              </button>
+            </span>
+          ) : (
+            // In a fact of its own, as the two above: the button's own room put the dot nearer the words before it.
+            <span>
+              <RowMenu items={folderItems}>
+                <button type="button" data-project-link-folder="" onClick={openFromGrip} className="-mx-1 cursor-pointer rounded px-1 hover:bg-accent hover:text-foreground">Link a folder…</button>
+              </RowMenu>
+            </span>
+          )}
+        </p>
+      </div>
       {/* The projects inside it, rows of their own kind, before its own tasks. */}
       <SubProjects id={id} onOpen={(one) => onOpen('project', one)} />
       {/* Its folder's notes beside its tasks; on the board they are carried onto its columns from there instead. */}

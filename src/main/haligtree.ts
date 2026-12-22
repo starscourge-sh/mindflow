@@ -9,7 +9,7 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
-import { NOTES_IN_BOOK, countSpan, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
+import { NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -1311,8 +1311,8 @@ function privateFrom(task: string, origin: string | null): void {
  */
 function addTask(text: string, origin: string | null = null, today = false, plain: { from: number; to: number }[] = []): Made {
   const db = database()
-  const { task, fitted, title, twin, href } = taskOf(text, plain)
-  const notes = fitted ? JSON.stringify({ type: 'doc', content: text.trim().split('\n').map((line) => (line.trim() ? { type: 'paragraph', content: [{ type: 'text', text: line }] } : { type: 'paragraph' })) }) : null
+  const read = taskOf(text, plain)
+  const { task, twin } = read
   if (twin) {
     if (origin) db.prepare('insert or ignore into task_links (task_id, item_id) values (?, ?)').run(twin.id, origin)
     privateFrom(twin.id, origin)
@@ -1325,10 +1325,17 @@ function addTask(text: string, origin: string | null = null, today = false, plai
       db.prepare('update tasks set priority = ?, important = ? where id = ?').run(task.priority, [1, 2].includes(task.priority) ? 1 : 0, twin.id)
     return { id: twin.id, number: twin.number, existed: true }
   }
-  const id = randomUUID()
   // Typed into Today with no date, it is for today, as in Todoist: all day,
   // not dropped into a backlog the list you typed it in does not show.
   if (today && !task.due && !task.plan) Object.assign(task, { due: dayjs().hour(9).startOf('hour').toISOString(), allDay: true })
+  return { ...putTask(read, text, origin, plain), existed: false }
+}
+
+/** A task's row, a subtask's too, with everything its words said: its name, days, repeat, priority, reminder, length and link. */
+function putTask({ task, fitted, title, href }: ReturnType<typeof taskOf>, text: string, origin: string | null = null, plain: { from: number; to: number }[] = []): { id: string; number: number } {
+  const db = database()
+  const id = randomUUID()
+  const notes = fitted ? JSON.stringify({ type: 'doc', content: text.trim().split('\n').map((line) => (line.trim() ? { type: 'paragraph', content: [{ type: 'text', text: line }] } : { type: 'paragraph' })) }) : null
   const { number } = db
     .prepare(
       `insert into tasks (id, number, title, notes, due_at, all_day, recurrence, repeat_until, origin_capture_id, created_at, deadline_at, priority, important, plan_for, deadline_timed, notify, estimate)
@@ -1343,19 +1350,21 @@ function addTask(text: string, origin: string | null = null, today = false, plai
   privateFrom(id, origin)
   // The people and sources its words name, as the field lit them (task-people.ts): "meeting with Shaun" shows on Shaun's page.
   void linkTaskPeople(id, linkOut(text).text, [...plain, ...task.spans])
-  return { id, number, existed: false }
+  return { id, number }
 }
 
 /**
- * Steps put under a task as light subtasks (item 286: one kind of subtask): a task row each, under it (step_of), its
- * words the name, its tick kept, in the task's project, with no day of its own, after the subtasks it has already.
- * What every "steps" way in makes now: pasted "- [ ]" lines, the box's words, a sorted-out list, the one-time move.
+ * Steps put under a task as subtasks (item 286: one kind of subtask): a task row each, under it (step_of), its words read
+ * as any task's are, its tick kept, in the task's project, after the subtasks it has already. With no day or priority in
+ * its words it is a light one (light-subtask.ts). "Wrap the plates today" lit its day as it was typed, then kept the word
+ * in its name and no day (22 Dec). What every "steps" way in makes: a line typed under a task, pasted "- [ ]" lines, the
+ * box's words, a sorted-out list, the one-time move.
  */
 function lightKids(parent: string, steps: unknown): string[] {
   const db = database()
   const list = (Array.isArray(steps) ? steps : []).flatMap((one) => {
     const text = typeof one?.text === 'string' ? one.text.trim() : ''
-    return text ? [{ text, done: !!one.done }] : []
+    return text ? [{ text, done: !!one.done, plain: Array.isArray(one.plain) ? one.plain : [] }] : []
   })
   const owner = db.prepare('select project_id as project, created_at as at, status, completed_at as closed from tasks where id = ?').get(parent) as { project: string | null; at: string; status: string; closed: string | null } | undefined
   if (!list.length || !owner) return []
@@ -1364,15 +1373,11 @@ function lightKids(parent: string, steps: unknown): string[] {
   const shut = owner.status === 'done' || owner.status === 'dropped' ? owner.status : null
   // In the steps' order, after any subtasks already there: their order is their sort order.
   const last = (db.prepare('select max(sort_order) as n from tasks where step_of = ?').get(parent) as { n: number | null }).n ?? 0
-  const add = db.prepare(`insert into tasks (id, number, title, status, completed_at, created_at, project_id, step_of, sort_order, all_day, estimate)
-    values (?, (select coalesce(max(number), 0) + 1 from tasks), ?, ?, ?, ?, ?, ?, ?, 0, ?)`)
-  const at = now()
+  const under = db.prepare('update tasks set status = ?, completed_at = ?, project_id = ?, step_of = ?, sort_order = ? where id = ?')
   return list.map((one, n) => {
-    const id = randomUUID()
+    const { id } = putTask(taskOf(one.text, one.plain), one.text, null, one.plain)
     const status = one.done ? 'done' : shut ?? 'open'
-    // Its length said in its words ("~30min") is its length, as a task's is; a light subtask may have one (light-subtask.ts).
-    const said = lengthApart(one.text)
-    add.run(id, fittedTitle(said.text) ?? said.text, status, status === 'done' ? (one.done ? at : owner.closed ?? at) : null, at, owner.project, parent, last + n + 1, said.minutes)
+    under.run(status, status === 'done' ? (one.done ? now() : owner.closed ?? now()) : null, owner.project, parent, last + n + 1, id)
     return id
   })
 }
@@ -5250,11 +5255,14 @@ export function registerHaligtree(): void {
   // Each day a task is left undone past its day is one carry over, counted once a day;
   // and one held by a fresh start comes back by itself when a day after the fresh
   // start comes that it is for, or must be ready by. Late ones wait until opened.
+  // What was done before “Start fresh…” is the old book's: only its own project's page lists it (`withHidden`). The
+  // Calendar still showed it on its day (22 Dec).
   handle('tasks', (withHidden?: boolean) => (rollOver(db, dayKey()), db.prepare(`select ${TASK}, ${FROM} as fromId,
     coalesce((select case when private then 'Private note' else ${LABEL} end from captures where id = ${FROM}), (select title from nuggets where id = ${FROM}), (select f.title from tasks f where f.id = ${FROM})) as fromTitle,
     case when exists (select 1 from tasks f where f.id = ${FROM}) then 'task' end as fromType
     from tasks where held_at is null and (? or snoozed_until is null or snoozed_until <= date('now', 'localtime') or status = 'dropped')
-    order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed || withHidden === true ? 1 : 0)))
+      and (? or status != 'done' or coalesce(completed_at, created_at) >= ?)
+    order by status, case priority when 0 then 5 else priority end, coalesce(sort_order, 1e12), due_at is null, due_at, created_at`).all(settings().showSnoozed || withHidden === true ? 1 : 0, withHidden === true ? 1 : 0, freshSince(db))))
   // A fresh start: every open task on hold at once, nothing deleted; Undo takes back exactly that run.
   handle('tasks:fresh-start', () => {
     const at = now()
@@ -5275,23 +5283,22 @@ export function registerHaligtree(): void {
       where c.status != 'discarded'`).all())
   // A task held by a fresh start comes back only when asked ("Bring it back"): opening it once brought it back, and the
   // list moved it, and itself, out from under the pointer (the user, 17 Nov: "it abruptly snaps me and the task back up").
-  handle('task:back', (id: string) => {
-    const was = db.prepare('select held_at as at from tasks where id = ? and held_at is not null').get(String(id)) as { at: string } | undefined
+  /** Off hold, back in the project Start fresh took it from, its project back in sight with it. Gives back when it was held, for Undo. */
+  const offHold = (id: string): string | null => {
+    const was = db.prepare('select held_at as at from tasks where id = ? and held_at is not null').get(id) as { at: string } | undefined
     if (!was) return null
-    db.prepare('update tasks set held_at = null where id = ?').run(String(id))
-    // Put away by Start fresh: back in the project it had.
-    broughtBack('tasks', String(id))
-    return write(was.at)
+    db.prepare('update tasks set held_at = null where id = ?').run(id)
+    broughtBack('tasks', id)
+    return was.at
+  }
+  handle('task:back', (id: string) => {
+    const was = offHold(String(id))
+    return was && write(was)
   })
   handle('task:hold', (id: string, at: string) => write(db.prepare("update tasks set held_at = ? where id = ? and status = 'open'").run(String(at), String(id)).changes))
   handle('task', (id: string) => {
     const row = db.prepare(`select ${TASK}, notes, pickup from tasks where id = ?`).get(id) as Record<string, unknown> | undefined
     if (!row) return null
-    // Made from a capture before tasks carried what it held: given it now, once, so its pictures and words are here.
-    if (row.notes == null && typeof row.captureId === 'string') {
-      const notes = bodyAsNotes(row.captureId)
-      if (notes) (db.prepare('update tasks set notes = ? where id = ? and notes is null').run(notes, id), (row.notes = notes))
-    }
     const done = db.prepare('select done_at as at, s.recap from task_done d left join sessions s on s.id = d.session_id where d.task_id = ? order by done_at desc').all(id)
     // What the task is about, linked from gems and articles: shown as a
     // checklist on it, and the material comes up first when you open it.
@@ -5434,7 +5441,7 @@ export function registerHaligtree(): void {
     // A day and a vaguer when do not sit together: the newer one wins.
     if (patch.plan) db.prepare('update tasks set due_at = null where id = ?').run(id)
     // Given a day or a list while a fresh start holds it: you chose it again, so it is back.
-    if (patch.due || (patch.plan && patch.plan !== 'someday')) db.prepare('update tasks set held_at = null where id = ?').run(id)
+    if (patch.due || (patch.plan && patch.plan !== 'someday')) offHold(id)
     if (patch.due) db.prepare('update tasks set plan_for = null where id = ?').run(id)
     // Back from hiding and then given a day or a list: the day it came back is done with.
     if ((patch.due || patch.plan) && patch.snoozedUntil === undefined) db.prepare("update tasks set snoozed_until = null where id = ? and snoozed_until <= date('now', 'localtime')").run(id)
@@ -5468,8 +5475,9 @@ export function registerHaligtree(): void {
   // answered with what is there now (saved-words.ts), as a note's editor is.
   handle('task:words', (id: string, patch: SavedWords) =>
     write(saveWords(db, PLACES.tasks, String(id), patch, (text) => void db.prepare('update tasks set notes = ? where id = ?').run(text, String(id))), undefined))
-  // One light subtask written under a task (its page's Subtasks, Today's "Add a step"): its id, for the Undo.
-  handle('task:light', (parent: string, text: string) => write(lightKids(String(parent), [{ text: String(text), done: false }])[0] ?? null))
+  // One subtask written under a task (its page's Subtasks, Today's "Add a step"): its id, for the Undo. `plain`: the words
+  // you kept as words, never read as a day.
+  handle('task:light', (parent: string, text: string, plain?: { from: number; to: number }[]) => write(lightKids(String(parent), [{ text: String(text), done: false, plain }])[0] ?? null))
   // Tasks named by a link whose page has not been asked yet (lib/task-links.ts asks, with the app's link preview).
   handle('task:links:waiting', () => db.prepare("select id, link as href from tasks where link is not null and link_asked = 0 and status != 'dropped'").all())
   // A link's page answered: its icon kept, and its title the task's name while the name is still the site and path, never over your own words.

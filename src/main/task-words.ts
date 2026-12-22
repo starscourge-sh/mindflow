@@ -139,13 +139,25 @@ export const isTranscriptLine = (text: string): boolean => /^\s*\[\d{1,2}(?::\d{
  */
 export const possessive = (text: string, to: number): boolean => /^['’]s(?![\p{L}\p{N}])/u.test(text.slice(to))
 
+/**
+ * Numbers that count something and are never a time: "chapters 3 to 5", "pp. 10-12", "exercises 1, 2 and 4", "2 to 3
+ * lemons". Read as hours, "Reread chapters 11 to 16" was due at eleven and called "Reread chapters", and "pages 4-12
+ * tomorrow" was due at twelve (22 Dec). A thing that is held at an hour counts only as many ("lectures 7 to 9"): "lecture
+ * 3 to 5" is when it is. With am, pm or minutes after it, a number is a time whatever it follows.
+ */
+const COUNTED = new RegExp(
+  '(?<=\\b(?:chapters?|ch|pages?|pp?|sections?|parts?|books|volumes?|vols?|acts?|scenes?|verses?|psalms?|cantos?|lines?|paragraphs?|exercises?|questions?|qs?|problems?|lectures|lessons|sessions|classes|units?|modules?|topics?|episodes?|eps?|seasons?|weeks?|days|levels?|steps?|slides?|figures?|figs?|tables?|papers|articles|issues?|versions?|stages?|phases?|rounds?|rows?|tracks?|grades?|scale)\\.?\\s+)'
+  + '\\d+(?:\\.\\d+)*(?:\\s*(?:to|through|and|or|[-–—,&])\\s*\\d+(?:\\.\\d+)*)*(?!\\s*(?:am|pm|a\\.m|p\\.m)\\b|[:.]?\\d|\\s*(?:to|through|[-–—])\\s*\\d)'
+  + '|\\b\\d+\\s*(?:to|or|[-–—])\\s*\\d+(?=\\s+(?!(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*days?\\b)[a-z]{3,}s\\b)', 'gi')
+
 export function datesIn(text: string, at = new Date()): DateFound[] {
   const { fixed, starts, ends, edits } = mend(text)
   const tags = [...tagSpans(text), ...stampSpans(text)]
-  return dateReader().parse(fixed, at, { forwardDate: true }).filter((found) => {
+  return dateReader().parse(fixed.replace(COUNTED, (all) => '\uE000'.repeat(all.length)), at, { forwardDate: true }).filter((found) => {
     const [from, to] = [starts[found.index], ends[found.index + found.text.length - 1]]
-    // "you now have" is no time: "now" alone is how people talk, never when a task is for.
-    return !/^(?:right )?now$/i.test(found.text.trim()) && !tags.some((tag) => from < tag.to && to > tag.from) && !possessive(text, to)
+    // "you now have" is no time: "now" alone is how people talk, never when a task is for. Nor is "an hour before",
+    // which is before something else, never before now.
+    return !/^(?:right )?now$|\s(?:before|earlier)$/i.test(found.text.trim()) && !tags.some((tag) => from < tag.to && to > tag.from) && !possessive(text, to)
   }).map((found) => {
     const from = starts[found.index]
     const to = ends[found.index + found.text.length - 1]
