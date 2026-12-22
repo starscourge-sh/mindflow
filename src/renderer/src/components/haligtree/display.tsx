@@ -19,7 +19,6 @@ import { useHere } from '@/lib/split'
 import { ArrowDown, ArrowUp, Check, ChevronDown, LayoutGrid, List as LayoutList } from '@/components/ui/icons'
 import { DROP_LIT } from './sortable'
 import { Tiles } from './tab-chips'
-import { RowMenu, type RowItem } from './row-menu'
 import { InkDot } from './dot'
 
 /**
@@ -276,10 +275,8 @@ const NO_STYLE: React.CSSProperties = {}
 
 /** The chosen chip's pill. */
 const CHIP_LIT = 'rounded-full bg-foreground/10'
-export function Chips({ options, on, pick, className = '', sideways = false, drops, menuOf, after }: {
+export function Chips({ options, on, pick, className = '', sideways = false, drops, after }: {
   options: readonly Choice[]
-  /** A chip's own right-click menu (a collection's “Delete collection”): none for a chip with nothing to offer. */
-  menuOf?: (id: string) => RowItem[] | null
   /** Drawn at the row's end, inside it, so it scrolls along with the chips (a "+" that makes another). */
   after?: ReactNode
   /** Chips a dragged row can be dropped on (sortable.tsx's places), by the place each one is. */
@@ -326,8 +323,7 @@ export function Chips({ options, on, pick, className = '', sideways = false, dro
         </button>
         </Tip>
         )
-        const menu = menuOf?.(option.id)
-        return menu ? <RowMenu key={option.id} items={menu}>{chip}</RowMenu> : chip
+        return chip
       })}
       {after}
     </div>

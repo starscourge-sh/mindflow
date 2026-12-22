@@ -2753,19 +2753,23 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                   </button>
                 ) : row.key === 'held' ? (
                   // A fresh start's tasks, folded and quiet at the foot of their own tab: one click (or opening one) brings them out.
-                  // Its own menu brings every one of them back at once (the owner, 30 Nov).
-                  <RowMenu list items={[{ label: heldHere.length === 1 ? 'Bring it back' : `Bring all back (${num(heldHere.length)})`, hint: 'Out of “Maybe”, counted in your list again', id: 'bring-all-back', run: () => void bringAllBack(heldHere) }]}>
-                  <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 border-b pb-1.5 text-meta font-medium text-muted-foreground">
+                  // Open, “Bring all back” at its right brings every one of them back at once (the owner, 30 Nov).
+                  <h2 data-row-part={ON_HOLD} className="list-ink mt-6 mb-1 flex items-start gap-3 border-b pb-1.5 text-meta font-medium text-muted-foreground">
                     {/* The words on the same edge as every heading; the fold's chevron after the count. */}
-                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex w-full cursor-pointer flex-wrap items-center gap-1 text-left">
+                    <button type="button" data-on-hold aria-expanded={heldShown} onClick={() => (chime(heldShown ? 'off' : 'tap'), heldShown || unfold(heldHere), setHeldOpen(!heldShown))} className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-left">
                       {row.heading} <span className="font-normal"><Rolling text={row.count} /></span>
                       <ChevronRight className={`size-3.5 transition-transform duration-150 motion-reduce:transition-none ${heldShown ? 'rotate-90' : ''}`} style={{ transitionTimingFunction: EASING }} />
                       {/* Short enough for a list beside an open task (its heading about 268px wide): beside the heading, or whole on
                           a line of its own under it. The longer words ran past the heading's edge there (13 Dec); they still say what is left out and where to drag. */}
                       <SideHint className="text-(--mf-muted-strong)">{onlyHeld ? 'Nothing else here · drag one above this line' : 'Left out of the count · drag above this line'}</SideHint>
                     </button>
+                    {heldShown && (
+                      <Tip label="Out of “Maybe”, counted in your list again">
+                        <button type="button" data-bring-all-back onClick={() => void bringAllBack(heldHere)}
+                          className="-my-0.5 shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 text-foreground hover:bg-accent">{heldHere.length === 1 ? 'Bring it back' : 'Bring all back'}</button>
+                      </Tip>
+                    )}
                   </h2>
-                  </RowMenu>
                 ) : row.key.startsWith('tgroup:') ? (
                   // A group in a project: its heading folds it, renames in place (F2, its menu), and lets its tasks go.
                   <GroupHeading id={row.key.slice(7)} name={row.heading} count={row.count} folded={!!taskGroups.find((one) => one.id === row.key.slice(7))?.folded} naming={namingGroup === row.key.slice(7)} fresh={freshGroup === row.key.slice(7)}

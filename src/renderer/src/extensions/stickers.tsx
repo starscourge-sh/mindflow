@@ -10,8 +10,8 @@ import { createRoot, type Root } from "react-dom/client"
 
 import { BLOCK_TYPES } from "@/extensions/block-ids"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
-import { Island, refuse, toast } from "@/components/haligtree/ui"
-import { ImagePlus, RotateCw } from "lucide-react"
+import { Island, Tip, refuse, toast } from "@/components/haligtree/ui"
+import { ImagePlus, RotateCw, X } from "lucide-react"
 import { tipped } from "@/lib/lazy-root"
 import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import { FLOAT } from "@/lib/float"
@@ -573,12 +573,18 @@ function Shelf({ editor, kept, at, onClose }: { editor: Editor; kept: string[]; 
     onClose()
     void bring(editor, file)
   }
+  const takeOff = (src: string): void => {
+    const left = shelf.filter((one) => one !== src)
+    setShelf(left)
+    void haligtree.setSettings({ stickerShelf: left })
+    toast("Taken off your sticker shelf", () => (setShelf(shelf), void haligtree.setSettings({ stickerShelf: shelf })))
+  }
   const width = 296
   const left = Math.max(12, Math.min(at.left - 18, window.innerWidth - width - 12))
   const top = Math.min(at.top + 8, window.innerHeight - 340)
   const keys = (event: React.KeyboardEvent): void => {
     if (event.key === "Escape") return (event.preventDefault(), onClose())
-    const all = [...(card.current?.querySelectorAll<HTMLElement>("button") ?? [])]
+    const all = [...(card.current?.querySelectorAll<HTMLElement>("button[data-row]") ?? [])]
     const now = all.indexOf(document.activeElement as HTMLElement)
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : event.key === "ArrowDown" ? 4 : event.key === "ArrowUp" ? -4 : 0
     if (!step || now < 0) return
@@ -595,17 +601,17 @@ function Shelf({ editor, kept, at, onClose }: { editor: Editor; kept: string[]; 
         <Island title="Your stickers">
           <div className="grid grid-cols-4 gap-1 p-1.5">
             {shelf.map((src, n) => (
-              <RowMenu key={src} items={[{ label: "Take off the shelf", danger: true, run: () => {
-                const left = shelf.filter((one) => one !== src)
-                setShelf(left)
-                void haligtree.setSettings({ stickerShelf: left })
-                toast("Taken off your sticker shelf", () => (setShelf(shelf), void haligtree.setSettings({ stickerShelf: shelf })))
-              } } satisfies RowItem]}>
-                <button type="button" data-row data-shelf-sticker={n} aria-label={`Sticker ${n + 1}`} className="hg-shelf-item" style={{ ["--r" as string]: `${((n * 37) % 9) - 4}deg` }}
-                  onClick={() => (onClose(), stickOn(editor, src))}>
+              <div key={src} className="group/sticker relative">
+                <button type="button" data-row data-shelf-sticker={n} aria-label={`Sticker ${n + 1}`} className="hg-shelf-item w-full" style={{ ["--r" as string]: `${((n * 37) % 9) - 4}deg` }}
+                  onClick={() => (onClose(), stickOn(editor, src))} onKeyDown={(event) => event.key === "Backspace" && (event.preventDefault(), takeOff(src))}>
                   <span className="hg-shelf-cut"><Cut src={src} /></span>
                 </button>
-              </RowMenu>
+                {/* Its one other action, on the sticker itself (⌫ with the keys on it), never a menu of one row. */}
+                <Tip label="Take off the shelf  ⌫">
+                  <button type="button" tabIndex={-1} data-shelf-off={n} aria-label={`Take sticker ${n + 1} off the shelf`} onClick={() => takeOff(src)}
+                    className="absolute -top-0.5 -right-0.5 grid size-5 cursor-pointer place-items-center rounded-full bg-neutral-900 text-white opacity-0 transition-opacity duration-100 group-hover/sticker:opacity-100 hover:bg-black"><X className="size-3" /></button>
+                </Tip>
+              </div>
             ))}
           </div>
         </Island>

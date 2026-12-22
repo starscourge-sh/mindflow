@@ -8,7 +8,6 @@ import { keyFor, useKeyChanges } from '@/lib/keys'
 import { onboarding, useOnboarding, type Setup } from '@/lib/onboarding'
 import { ImportSheet, sourceFrom } from './welcome-import'
 import { haligtree } from '@/lib/haligtree'
-import { MenuButton } from './collection-header'
 import { LearnOffer } from './study'
 import { Kbd, Rolling, SectionHead, toast } from './ui'
 import { ProgressBar } from './progress-bar'
@@ -115,9 +114,7 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
           {/* The bar: a thin line of the accent, filling as the steps tick. */}
           <ProgressBar value={count / STEPS.length} label="Getting started" className="min-w-12 flex-1" thick={3} duration={500}
             fill="var(--primary)" track="color-mix(in oklab, var(--foreground) 8%, transparent)" />
-          {all
-            ? <button type="button" onClick={hide} className="rounded-full px-2.5 py-1 text-control font-medium text-foreground transition-colors hover:bg-foreground/[0.07]">Hide this</button>
-            : <MenuButton small items={[{ label: 'Hide Getting started', run: hide }]} />}
+          <button type="button" onClick={hide} className={`cursor-pointer rounded-full px-2.5 py-1 text-control font-medium transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${all ? 'text-foreground' : 'text-muted-foreground'}`}>Hide this</button>
         </span>
       } />
       {all ? (

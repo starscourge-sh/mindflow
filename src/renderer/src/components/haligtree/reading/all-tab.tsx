@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookMarked, BookOpen, ChevronRight, CircleCheck, FileText, Library, Plus } from 'lucide-react'
+import { BookMarked, BookOpen, ChevronRight, CircleCheck, FileText, Library, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
@@ -9,7 +9,6 @@ import { menuOpen } from '@/lib/menu-keys'
 import { Empty, Tip, VirtualList, askSure, typing } from '../ui'
 import { Branches } from '../branches'
 import { DROP_LIT } from '../sortable'
-import { RowMenu } from '../row-menu'
 import { NameInPlace } from '../name-in-place'
 import { num, plural } from '../../../../../main/dates'
 import { quoted } from '../../../../../main/clip'
@@ -81,7 +80,7 @@ function Row({ on, icon: Icon, label, count, onPick, tip, ...rest }: { on: boole
         className={`flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control outline-none transition-colors duration-100 ${on ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'} ${DROP_LIT}`}>
         {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="text-key tabular-nums">{num(count)}</span>
+        <span data-count className="text-key tabular-nums transition-opacity duration-100">{num(count)}</span>
       </button>
     </Tip>
   )
@@ -128,9 +127,14 @@ function Filters({ books, collections, filter, onFilter }: { books: Shelved[]; c
           <motion.div key="collections" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: still() ? 0 : 0.2, ease: EASE }} className="overflow-hidden">
             <Branches className="reading-collections-list ml-5 flex flex-col gap-px pt-0.5">
               {collections.map((each) => (
-                <RowMenu key={each.id} items={[{ label: 'Delete collection', danger: true, run: () => remove(each) }]}>
-                  <div><Row on={filter === `c:${each.id}`} label={each.name} count={each.count} tip="Your collection: right-click to delete it" onPick={() => (chime('tap'), onFilter(`c:${each.id}`))} data-reading-filter={`c:${each.id}`} data-finder-into={each.id} /></div>
-                </RowMenu>
+                // Pointed at, the ✕ that deletes it takes its count's place: its one action, in sight, never a menu of one row.
+                <div key={each.id} data-reading-collection={each.id} className="group/collection relative [&:is(:hover,:focus-within)_[data-count]]:opacity-0">
+                  <Row on={filter === `c:${each.id}`} label={each.name} count={each.count} onPick={() => (chime('tap'), onFilter(`c:${each.id}`))} data-reading-filter={`c:${each.id}`} data-finder-into={each.id} />
+                  <Tip label="Delete the collection: its books stay">
+                    <button type="button" aria-label={`Delete the collection ${each.name}`} onClick={() => remove(each)}
+                      className="absolute top-1 right-1 grid size-5 cursor-pointer place-items-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-100 group-hover/collection:opacity-100 hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100"><X className="size-3.5" /></button>
+                  </Tip>
+                </div>
               ))}
               {naming ? (
                 <div data-reading-naming className="flex h-7 items-center">

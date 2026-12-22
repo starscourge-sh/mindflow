@@ -497,6 +497,8 @@ try {
   // vague: what is not counted, dragged up where).
   const holdSaid = (await h.locator('[data-on-hold]').first().textContent())?.replace(/\s+/g, ' ') ?? ''
   check('"Maybe" says what it means: left out of the count, dragged above its line to count again', /count/.test(holdSaid) && /above this line/.test(holdSaid) && !/dragged up/.test(holdSaid), holdSaid)
+  // What it can do is a button in its heading, seen once it is open: it was a menu of one row behind a right-click (22 Dec).
+  check('“Maybe” open says how to bring its tasks back, in sight', /^Bring (it|all) back$/.test(((await h.locator('[data-bring-all-back]').first().innerText().catch(() => '')) ?? '').trim()))
   await h.locator('[data-on-hold]').first().click(); await h.waitForTimeout(400)
   // An everyday user with Vim on opens a task on Today and pushes the wheel over its page, both ways (the owner, 12 Dec:
   // "if i scroll up on the page, the content snaps up"): its first push gave the task's words column the room kept for
