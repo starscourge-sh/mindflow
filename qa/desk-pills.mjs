@@ -96,6 +96,9 @@ try {
   await giveUp.hover(); await h.mouse.down(); await wait(1500); await h.mouse.up(); await wait(400)
   const heldTo = await how()
   check('“Hold to give it up”: a click leaves the goal open, a hold ends it', pressed === null && heldTo === 'let go', JSON.stringify({ pressed, heldTo }))
+  // Its road then says how it stood, in words that go together (it read “1 day past left when it ended”).
+  const stood = await h.locator('[data-goal-left]:visible').first().evaluate((one) => `${one.textContent} ${one.nextElementSibling.textContent}`)
+  check('an ended goal says how late it ended', stood === '1 day past the day when it ended', stood)
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {
@@ -156,7 +159,7 @@ try {
   check('the notch is a ring taller for it, about the same middle', five.shape.h === rest.shape.h + 48 && five.shape.y === rest.shape.y - 24, JSON.stringify([rest.shape, five.shape]))
   await shot(notch, '2-plus-two')
   await wait(2600) // past main's breath for a goal just made (FRESH_MS), when they gather
-  const told = await h.evaluate(() => window.qaTold)
+  const told = (await h.evaluate(() => window.qaTold)).filter((one) => !/^Gave it up/.test(one)) // the walk's own goal, given up on its page above
   check('a new goal that makes them share a ring says nothing over the page', told.length === 0, JSON.stringify(told))
   for (const id of more) await v('goal:drop', id)
   await wait(2500)

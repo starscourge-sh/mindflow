@@ -1738,16 +1738,18 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
   const each = weeks ? 'week' : 'day'
   const gone = road.dots.filter((one) => one.past || one.today)
   const loggedDots = gone.filter((one) => logsIn(days, one).length > 0).length
-  const leftIn = left > 0 && weeks ? Math.ceil(left / 7) : left
+  const leftIn = left > 0 && weeks ? plural(Math.ceil(left / 7), 'week') : plural(Math.abs(left), 'day')
+  // Said as it stood on the day it ended or went on ice, where it has.
+  const then = iced ? ' when it went on ice' : item.closedAt ? ' when it ended' : ''
   return (
     <div ref={box} className="w-full">
     <section data-road-card data-road-by={road.by} aria-label="The road" className="mf-chart w-full">
       {/* The one number, large, and beside it what it means, small. */}
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span data-goal-left className="mf-big-number text-[1.5rem] leading-none tracking-[-0.02em]" style={{ color: iced ? ICE : !item.closedAt && left <= 30 ? warmth(Math.max(left, 0)) : 'var(--foreground)' }}>
-          {left === 0 ? 'Today' : left < 0 ? leftSaid(left) : plural(leftIn, each)}
+          {left === 0 && !then ? 'Today' : leftIn}
         </span>
-        <span className="text-meta text-muted-foreground">{iced ? 'left when it went on ice' : item.closedAt ? 'left when it ended' : left === 0 ? 'is the day' : left < 0 ? 'past the day' : 'left'}</span>
+        <span className="text-meta text-muted-foreground">{left === 0 && !then ? 'is the day' : `${left < 0 ? 'past the day' : 'left'}${then}`}</span>
         <span className="flex flex-wrap gap-1 self-center">
           <span data-road-pill className="rounded-sm bg-foreground/[0.07] px-1.5 py-px text-meta text-foreground tabular-nums">{percent(wayThrough(from, target, new Date(`${today}T${today === now ? new Date().toTimeString().slice(0, 8) : '23:59:59'}`)))} gone</span>
           {/* Nothing logged yet says nothing: the count turns up with the first log. */}

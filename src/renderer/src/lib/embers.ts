@@ -24,6 +24,7 @@ export function embers(button: HTMLElement, share: () => number): { out: () => v
   canvas.width = wide * dots
   canvas.height = tall * dots
   canvas.setAttribute('aria-hidden', 'true')
+  canvas.dataset.embers = ''
   canvas.style.cssText = `position:fixed;z-index:100;pointer-events:none;width:${wide}px;height:${tall}px`
   document.body.append(canvas)
 

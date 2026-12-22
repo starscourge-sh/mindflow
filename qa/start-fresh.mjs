@@ -107,7 +107,7 @@ try {
   // The red has burned about half across under the words, with sparks off its edge.
   const burning = await button.evaluate((el) => {
     const red = el.querySelector('[data-hold-red]')
-    const sparks = [...document.querySelectorAll('body > canvas[aria-hidden]')].some((one) => one.getContext('2d').getImageData(0, 0, one.width, one.height).data.some((n, k) => k % 4 === 3 && n > 0))
+    const sparks = [...document.querySelectorAll('canvas[data-embers]')].some((one) => one.getContext('2d').getImageData(0, 0, one.width, one.height).data.some((n, k) => k % 4 === 3 && n > 0))
     return { across: 100 - parseFloat(getComputedStyle(red).clipPath.split(' ')[1]), sparks, words: getComputedStyle(red).color }
   })
   await wait(900); await h.mouse.up()
