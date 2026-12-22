@@ -167,7 +167,7 @@ export function WhatStuck({ id, ended, onDone }: { id: string; ended: Ended | nu
       ) : (
         <span data-stuck-kept {...wait} className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="min-w-0 flex-1 truncate font-medium"><Typed text="Kept as a gem" step={35} delay={0} /></span>
-          <button type="button" onClick={() => (chime('undo'), void takeBack())} className="flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={() => (chime('undo'), void takeBack())} className="flex h-7 shrink-0 items-center rounded-md px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             Undo
           </button>
         </span>

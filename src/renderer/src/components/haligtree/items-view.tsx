@@ -896,7 +896,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           {folder && (
             <Tip label="Back out of the group  ⌘[">
             <button type="button" data-folder-back="" onClick={() => (chime('tuck'), setInGroup(null))}
-              className="list-out mb-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+              className="list-out mb-2 flex cursor-pointer items-center gap-1.5 rounded-float border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
               <ArrowLeft className="size-3.5" />
               <GroupIcon icon={folder.icon} color={folder.color} className="size-3.5" />
               <span className="font-medium text-foreground">{folder.name}</span>

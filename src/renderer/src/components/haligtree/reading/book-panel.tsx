@@ -209,7 +209,7 @@ export function BookPanel({ one, collections, onClose, onAuthor }: { one: Shelve
               )
             })}
             <button type="button" data-reading-new-collection onClick={() => (chime('open'), void newCollectionWith(one))}
-              className="flex h-6 cursor-pointer items-center gap-1 rounded-full border border-dashed border-border px-2.5 text-control text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
+              className="flex h-6 cursor-pointer items-center gap-1 rounded-float border border-dashed border-border px-2.5 text-control text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground">
               <Plus className="size-3" />{collections.length ? 'New' : 'New collection'}
             </button>
           </div>

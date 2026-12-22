@@ -953,7 +953,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
                   data-sort-these={group.unsorted.length}
                   onClick={() => onSort(group.unsorted!)}
                   onPointerDown={(event) => event.stopPropagation()}
-                  className="absolute top-1/2 flex h-6 -translate-y-1/2 cursor-pointer! items-center gap-1.5 rounded-full px-2.5 text-control font-medium text-foreground transition-[filter] hover:brightness-95 dark:hover:brightness-125"
+                  className="absolute top-1/2 flex h-6 -translate-y-1/2 cursor-pointer! items-center gap-1.5 rounded-float px-2.5 text-control font-medium text-foreground transition-[filter] hover:brightness-95 dark:hover:brightness-125"
                   style={{ right: '2rem', background: `color-mix(in srgb, var(--tt-color-text-orange) 14%, var(--background))` }}
                 >
                   <span aria-hidden className="size-1.5 rounded-full shrink-0 bg-[var(--tt-color-text-orange)]" />

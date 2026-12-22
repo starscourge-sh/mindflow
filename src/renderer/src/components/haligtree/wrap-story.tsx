@@ -1394,7 +1394,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // A page that has just come into view sets its pieces down one at a time; with Reduce motion it is simply there.
   const play = !still()
   const button = 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-opacity hover:opacity-70 active:scale-[0.97] disabled:cursor-default disabled:opacity-25'
-  const keepButton = 'h-7 cursor-pointer rounded-full px-3 text-[0.7353rem] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
+  const keepButton = 'h-7 cursor-pointer rounded-md px-3 text-[0.7353rem] font-medium whitespace-nowrap transition-opacity hover:opacity-80 active:scale-[0.97] disabled:cursor-default disabled:opacity-50'
   // On the body, both: the frost under the dialog, each in the page's own stacking order (inside the app's tree, a
   // parent's own layer put the frost over the pages).
   return createPortal(
@@ -2258,7 +2258,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           {b.links.meeting && <p data-wrap-themes-met className="m-0 mt-[0.8em] text-pretty" style={ROLE.body}>Your #{b.links.meeting.a} notes linked to your #{b.links.meeting.b} notes {times(b.links.meeting.n)}.</p>}
           {/* "What I'm into" as a picture to share (work list 56): the sheet lets you tick which themes go on it; only their names and counts do. */}
           <button type="button" data-wrap-into-share onClick={() => (chime('tap'), shareAsCard({ words: 'What I’m into', title: 'What I’m into', into: { span: spanSaid(f), period: f.period, themes: ranked.map((one) => ({ name: one.name, n: one.n })), picked: [] } }))}
-            className="mt-[1em] h-[2.2em] cursor-pointer self-start rounded-full border px-[1.1em] text-[0.85em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
+            className="mt-[1em] h-[2.2em] cursor-pointer self-start rounded-md border px-[1.1em] text-[0.85em] font-medium whitespace-nowrap transition-colors hover:bg-black/5 active:scale-[0.97]"
             style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 30%, transparent)', color: 'var(--wp-ink)' }}>Share what I’m into</button>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">

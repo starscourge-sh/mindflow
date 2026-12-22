@@ -120,7 +120,7 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
           {/* The bar: a thin line of the accent, filling as the steps tick. */}
           <ProgressBar value={count / STEPS.length} label="Getting started" className="min-w-12 flex-1" thick={3} duration={500}
             fill="var(--primary)" track="color-mix(in oklab, var(--foreground) 8%, transparent)" />
-          <button type="button" onClick={hide} className={`cursor-pointer rounded-full px-2.5 py-1 text-control font-medium transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${all ? 'text-foreground' : 'text-muted-foreground'}`}>Hide this</button>
+          <button type="button" onClick={hide} className={`cursor-pointer rounded-md px-2.5 py-1 text-control font-medium transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${all ? 'text-foreground' : 'text-muted-foreground'}`}>Hide this</button>
         </span>
       } />
       {all ? (

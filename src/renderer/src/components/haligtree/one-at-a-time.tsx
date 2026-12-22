@@ -762,7 +762,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
           <button
             type="button"
             onClick={() => onClose()}
-            className="flex h-7 items-center gap-1.5 rounded-full border bg-background px-3 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex h-7 items-center gap-1.5 rounded-md border bg-background px-3 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ReadDone className="size-3.5" />
             {sorting ? 'Done sorting' : 'Done reading'}
@@ -943,10 +943,10 @@ function QueueDone({ ended, onBack, onPutBack }: { ended: { titles: { id: string
           </ol>
         )}
         <div className="mt-10 flex flex-wrap items-center gap-3">
-          <button type="button" autoFocus onClick={onBack} className="flex h-9 items-center gap-2 rounded-full bg-foreground px-4 text-control font-medium text-background transition-colors hover:bg-foreground/85">
+          <button type="button" autoFocus onClick={onBack} className="flex h-9 items-center gap-2 rounded-md bg-foreground px-4 text-control font-medium text-background transition-colors hover:bg-foreground/85">
             Back to the Queue <Kbd className="bg-background/15 text-current">↵</Kbd>
           </button>
-          <button type="button" onClick={onPutBack} className="h-9 rounded-full px-3 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={onPutBack} className="h-9 rounded-md px-3 text-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             Not finished with the last one? Put it back
           </button>
         </div>
@@ -964,7 +964,7 @@ function UpNext({ queue, at, read, onSkip, onDone, onOpen }: { queue: QueueRow[]
   const now = queue[at]
   const next = queue[at + 1]
   const kind = next && kindOf(next)
-  const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-control transition-colors hover:bg-accent hover:text-foreground'
+  const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-control transition-colors hover:bg-accent hover:text-foreground'
   return (
     <div data-up-next className="relative z-10 flex shrink-0 justify-center px-4 pb-1">
       <div className={`flex max-w-full min-w-0 items-center gap-1 rounded-full py-1 pr-1 pl-3.5 text-control ${FLOAT}`}>
@@ -1010,7 +1010,7 @@ function SortBar({ left, onKeep, onTag, onMove, onBin }: {
   onBin: () => void
 }): React.JSX.Element {
   const tags = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>).slice(0, 5)
-  const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-control text-foreground transition-colors hover:bg-accent'
+  const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-control text-foreground transition-colors hover:bg-accent'
   return (
     <div data-sort-bar={left} className="relative z-10 flex shrink-0 flex-col items-center gap-1.5 px-4 pb-1">
       {/* The tags you use most, a click away; + for one of your own. */}

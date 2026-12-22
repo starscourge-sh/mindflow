@@ -2947,7 +2947,7 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
           // A glide however far (never longer than glideTo's 650 ms, so never a wait); a fade with Motion off. It jumped
           // most of the way before: the hard rule is that nothing jumps.
           onClick={() => target && glideTo(target, 0)}
-          className={`${FLOAT_PILL} ${narrow ? 'size-7 justify-center' : 'h-7 pr-3 pl-2.5'}`}
+          className={`${FLOAT_PILL} ${narrow ? 'size-7 justify-center rounded-full' : 'h-7 rounded-md pr-3 pl-2.5'}`}
         >
           <ArrowUp className="size-3.5" />{!narrow && ' Top'}
         </motion.button>
@@ -2958,8 +2958,8 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
 }
 
 // Dressed like the app's other floating controls: the popover surface, a
-// hairline edge, the shared panel shadow, the text size of every control.
-const FLOAT_PILL = 'pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border bg-popover text-control text-muted-foreground shadow-(--mf-panel-shadow) transition-colors hover:bg-accent hover:text-foreground'
+// hairline edge, the shared panel shadow, the text size of every control. Round with only an icon; with a word, a button's corners.
+const FLOAT_PILL = 'pointer-events-auto flex cursor-pointer items-center gap-1.5 border bg-popover text-control text-muted-foreground shadow-(--mf-panel-shadow) transition-colors hover:bg-accent hover:text-foreground'
 
 /**
  * "More below": a small round ↓ at the foot of a panel that scrolls, shown
@@ -3097,7 +3097,7 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
               const box = boxOf()
               if (box) glideTo(box, Math.min(box.scrollTop + box.clientHeight * 0.85, box.scrollHeight - box.clientHeight))
             }}
-            className={`${FLOAT_PILL} size-7 justify-center`}
+            className={`${FLOAT_PILL} size-7 justify-center rounded-full`}
           >
             <ArrowDown className="size-3.5" />
           </motion.button>

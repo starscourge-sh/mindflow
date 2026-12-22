@@ -45,7 +45,7 @@ closest to what item 98 asks for), and put a shot of the nearest existing screen
 | `rounded-xl` (an Island) | radius x 1.4 | 19.0px | same |
 | `rounded-float` (menus, popovers, hover cards) | radius x 0.6 | 8.2px | `main.css:164` |
 | `rounded-tip` (tooltips) | radius x 0.4 | 5.4px | `main.css:165` |
-| `rounded-full` | circles and chips | | |
+| `rounded-full` | circles, chips and tabs | | |
 | The one curve `--mf-ease` | `cubic-bezier(0.42, 0, 0.58, 1)` (ease in and out) | | `main.css:377` |
 | Default transition | 120ms on that curve | | `main.css:254` |
 | Motion library default | 0.2s on that curve | | `main.tsx:190` |
@@ -64,7 +64,7 @@ Each part: the component to use, its sizes, its states, and what not to do. If a
 screen in the app, use its parts, and add the new part here in the same change.
 
 ### Button (`components/ui/button.tsx`)
-- Sizes: `default` h-7 (29.75px), `sm` h-6 (25.5px), `xs` h-5 (21.3px), `lg` h-8 (34px); icon buttons are square at the
+- Sizes: `default` h-7 (29.75px), `sm` h-6 (25.5px, corners `rounded-float`), `xs` h-5 (21.3px, `rounded-sm`), `lg` h-8 (34px); icon buttons are square at the
   same sizes (`icon`, `icon-sm`, `icon-xs`, `icon-lg`). Icons 14px (`size-3.5`) in the default size. `text-control`,
   weight 500, 8px side padding.
 - Variants: `default` (accent fill, 80% on hover), `secondary`, `outline`, `ghost` (washes on hover), `destructive` (a red
@@ -74,6 +74,9 @@ screen in the app, use its parts, and add the new part here in the same change.
 - For an action in a page header that must fold into the page's ⋯ menu at a narrow width, use `Act` (`ui.tsx:215`), never
   a bare Button.
 - Don't: put text and a count in a button that changes width (reserve the widest); wrap or cut a button's label.
+- Don't: make a button that holds words a full oval (the owner, 22 Dec: it looks machine-made). One drawn by hand takes the
+  same corners: `rounded-md` from 28px high, `rounded-float` at 24px, `rounded-sm` under that. Ovals are for chips (a choice
+  that stays picked, a tag, a person), tabs, and a round button with only an icon.
 
 ### A page's main button (`ui.tsx`, `NewButton`)
 - One filled button on a page, the thing it is for (“New goal”, “New gem”, “Study now”); every other one beside it is

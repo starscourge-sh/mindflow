@@ -42,11 +42,11 @@ export function OverDraft({ session, className = '' }: { session: { id: string; 
       <span data-over-span className="text-xs text-muted-foreground tabular-nums">{span}</span>
       <span className="ml-auto flex items-center gap-1">
         <button type="button" data-over-leave onClick={() => void chooseOver(session.id, session.overMs!, 'left')}
-          className="flex h-7 items-center rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+          className="flex h-7 items-center rounded-md px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
           Leave it out
         </button>
         <button type="button" data-over-count onClick={() => void chooseOver(session.id, session.overMs!, 'counted')}
-          className="flex h-7 items-center rounded-full bg-[var(--tt-brand-color-400)] px-3 text-xs font-semibold mf-on-accent transition-[filter] hover:brightness-110">
+          className="flex h-7 items-center rounded-md bg-[var(--tt-brand-color-400)] px-3 text-xs font-semibold mf-on-accent transition-[filter] hover:brightness-110">
           Count {minutes}
         </button>
       </span>

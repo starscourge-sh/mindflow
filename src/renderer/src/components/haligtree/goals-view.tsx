@@ -724,7 +724,7 @@ function GoalRow({ item, days, today, open, cursor, picked, run, onRow, onLog, m
           {/* Its room kept while hidden, so nothing moves as the pointer comes onto the row. */}
           {live && (
             <button type="button" data-goal-row-log {...HELD} onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
-              className="h-6 shrink-0 cursor-pointer rounded-full border border-border px-2.5 text-xs whitespace-nowrap text-foreground opacity-0 transition-opacity duration-150 group-hover/goalrow:opacity-100 focus-visible:opacity-100 hover:bg-accent">
+              className="h-6 shrink-0 cursor-pointer rounded-float border border-border px-2.5 text-xs whitespace-nowrap text-foreground opacity-0 transition-opacity duration-150 group-hover/goalrow:opacity-100 focus-visible:opacity-100 hover:bg-accent">
               <span className="flex items-center gap-1"><Plus className="size-3" />Log</span>
             </button>
           )}
@@ -1210,7 +1210,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
 
 /** The three answers once the day has passed, as small buttons. */
 export function Answers({ item, small = false, onPick }: { item: { id: string; goalAt?: string | null }; small?: boolean; /** In place of settling it here: a window that says the answer its own way. */ onPick?: (how: 'made it' | 'missed' | 'let go') => void }): React.JSX.Element {
-  const size = small ? 'h-6 px-2 text-xs' : 'h-8 px-3 text-control'
+  const size = small ? 'h-6 rounded-float px-2 text-xs' : 'h-8 rounded-md px-3 text-control'
   const pick = (how: 'made it' | 'missed' | 'let go'): void => (onPick ? onPick(how) : settle(item, how))
   // Its day passed and not there yet: a week more, the goal's “+10 min”, with Undo.
   const more = (): void => {

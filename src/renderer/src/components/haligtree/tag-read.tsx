@@ -710,7 +710,7 @@ function StudyMenu({ onStudy }: { onStudy: (how: StudyWay) => void }): React.JSX
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <button type="button" data-study-menu className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-foreground/15 px-3 text-control font-medium text-foreground transition-[background-color,scale] duration-150 hover:bg-foreground/[0.06] active:scale-[0.97] data-[state=open]:bg-foreground/[0.06]">
+        <button type="button" data-study-menu className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-foreground/15 px-3 text-control font-medium text-foreground transition-[background-color,scale] duration-150 hover:bg-foreground/[0.06] active:scale-[0.97] data-[state=open]:bg-foreground/[0.06]">
           Study <ChevronDown className="size-3.5 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>

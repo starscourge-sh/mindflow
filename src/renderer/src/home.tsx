@@ -4046,7 +4046,7 @@ export function Home(): React.JSX.Element {
               : keyed(inFolderRef.current ? (inFolderRef.current.tier === 'folder' ? 'A new note in this folder' : 'A new note in this group') : 'A blank note', '⌘N')}>
               <button type="button" data-new={inFolderRef.current ? 'folder' : newPage ? 'page' : 'capture'} onClick={makeNew}
                 onMouseDown={(event) => event.preventDefault()}
-                className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-full border bg-popover py-1 pr-3 pl-2.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
+                className="pointer-events-auto flex cursor-pointer items-center gap-1.5 rounded-md border bg-popover py-1 pr-3 pl-2.5 text-control font-medium text-foreground shadow-(--mf-panel-shadow) transition-[background-color,scale] duration-100 hover:bg-accent active:scale-[0.97]">
                 {/* The size of "Top" over it (ui.tsx FLOAT_PILL): the owner, 2 Dec, "inconsistent sizing, I prefer the smaller". */}
                 <AliveIcon icon={QuillIcon} size={14} />
                 New note

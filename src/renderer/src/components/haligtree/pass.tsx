@@ -450,7 +450,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
                 {why && <span className="text-[var(--tt-color-text-purple)]">{why}</span>}
                 {became[item.id] && <span className="rounded-full bg-accent px-2 py-0.5 text-foreground"><Rolling text={became[item.id]} by="word" /></span>}
                 {tidy && back[item.id] && (
-                  <button type="button" onClick={() => comeBack(item.id)} className="rounded-full border border-[color-mix(in_srgb,var(--tt-color-text-orange)_35%,transparent)] px-2 py-0.5 text-[var(--tt-color-text-orange)] hover:bg-accent">
+                  <button type="button" onClick={() => comeBack(item.id)} className="rounded-sm border border-[color-mix(in_srgb,var(--tt-color-text-orange)_35%,transparent)] px-2 py-0.5 text-[var(--tt-color-text-orange)] hover:bg-accent">
                     <Rolling text={`Back on ${day}`} by="word" />
                   </button>
                 )}

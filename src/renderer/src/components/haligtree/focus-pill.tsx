@@ -983,7 +983,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   const more = entries.length - newest.length
 
   const upSaid = onBreak ? "Break's over" : "Time's up"
-  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-full px-2 text-[0.7059rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground [&_svg]:size-3'
+  const button = 'flex h-7 shrink-0 items-center whitespace-nowrap gap-1 rounded-md px-2 text-[0.7059rem] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground [&_svg]:size-3'
   // Past the end: how it went, and how long ago, once that is a minute or more. A session you keep working in says
   // instead how many minutes you have worked past it, counted only while the Mac is in use (main/overrun.ts).
   const overMin = over ? Math.floor(-(left ?? 0) / 60_000) : 0
@@ -1333,12 +1333,12 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
               {denied === 'restart' ? (
                 <>
                   <span className="min-w-0 flex-1"><b className="font-semibold text-foreground">Allowed. Restart {APP_NAME} to use it</b>, as macOS asks.</span>
-                  <button type="button" data-screen-restart onClick={() => (chime('tap'), window.api.restart())} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-foreground hover:bg-accent">Restart {APP_NAME}</button>
+                  <button type="button" data-screen-restart onClick={() => (chime('tap'), window.api.restart())} className="shrink-0 rounded-sm px-2 py-0.5 font-medium text-foreground hover:bg-accent">Restart {APP_NAME}</button>
                 </>
               ) : (
                 <>
                   <span className="min-w-0 flex-1"><b className="font-semibold text-foreground">{denied === 'asked' ? `Allow ${APP_NAME} in the window macOS opened` : denied === 'blank' ? 'The screenshot came out black, so it was not kept' : `${APP_NAME} can’t see the screen yet`}</b>{denied === 'asked' ? ', then try again.' : denied === 'blank' ? `. In “Privacy settings”, turn ${APP_NAME} off and on under Screen Recording, then restart it. Or paste or drop a picture.` : '. Paste or drop a picture instead. Already on? Turn it off and on, then restart.'}</span>
-                  <button type="button" onClick={() => window.api.privacySettings('screen')} className="shrink-0 rounded-full px-2 py-0.5 font-medium text-foreground hover:bg-accent">Open Privacy settings</button>
+                  <button type="button" onClick={() => window.api.privacySettings('screen')} className="shrink-0 rounded-sm px-2 py-0.5 font-medium text-foreground hover:bg-accent">Open Privacy settings</button>
                 </>
               )}
             </span>
@@ -1632,7 +1632,7 @@ const PRIMARY = `${KEY} h-7 px-3`
 /** The same on the pill at rest: “+10 min”, “Go again”. */
 const CHIP_KEY = `${KEY} h-6 px-2`
 const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
-const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
+const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-md px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
 /** A second answer that must read as a button, never as words: outlined (Keep going). */
 const OUTLINED = `${WORD_BUTTON} border border-[color-mix(in_oklab,var(--foreground)_32%,transparent)] text-foreground hover:border-[color-mix(in_oklab,var(--foreground)_50%,transparent)]`
 

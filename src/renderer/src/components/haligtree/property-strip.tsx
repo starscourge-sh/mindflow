@@ -543,10 +543,10 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
                                   className="cursor-pointer underline decoration-foreground/25 underline-offset-2 hover:text-foreground">{found.closest ? `Wikipedia, closest: ${found.closest}` : 'Wikipedia'}</a>
                               ) : <span data-meaning-source>{found.from === 'mac' ? 'Dictionary' : 'Free Dictionary'}{found.spelt !== head?.word.trim().toLowerCase() && <>, for “{found.spelt}”</>}</span>}
                               <button type="button" data-meaning-use onClick={use}
-                                className="cursor-pointer rounded-full border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground">Use it<AskKey label="Return">↵</AskKey></button>
+                                className="cursor-pointer rounded-sm border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground">Use it<AskKey label="Return">↵</AskKey></button>
                             </> : (
                               <button type="button" data-meaning-fix onClick={() => askFix((offered as { fix: string }).fix)}
-                                className="cursor-pointer rounded-full border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent">
+                                className="cursor-pointer rounded-sm border border-foreground/10 px-2 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent">
                                 Did you mean&nbsp;<span className="font-medium text-foreground">{(offered as { fix: string }).fix}</span>?
                               </button>
                             )}

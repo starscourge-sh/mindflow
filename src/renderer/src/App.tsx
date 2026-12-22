@@ -280,7 +280,7 @@ function LeftoverChip({ doc, onBack, onDrop, className, underWords }: { doc: JSO
     <div ref={row} data-leftover-row className={className} style={underWords ? { transform: `translateY(${-lift}px)`, transition: gliding ? 'transform 200ms var(--mf-ease, ease)' : 'none' } : undefined}>
       {/* No tip: its own words say what it is and what a click does, and a tip over it was a second surface. */}
       <button type="button" data-leftover onMouseDown={(event) => event.preventDefault()} onClick={onBack}
-        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-accent/60 px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]">
+        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm bg-accent/60 px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]">
         <span className="shrink-0">Unsaved from earlier:</span>
         <span className="truncate text-(--mf-muted-strong)">{leftoverName(doc)}</span>
         <span aria-hidden className="text-muted-foreground/60">·</span>
@@ -2880,7 +2880,7 @@ export default function App(): React.JSX.Element {
                   onClick={() => openCapture(like.id)}
                   // Hard to miss but not loud: a brand-tinted chip whose words
                   // roll in when a match arrives, and roll over when it changes.
-                  className="group/like ml-auto flex min-h-6 max-w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--tt-brand-color-400)_35%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-400)_12%,transparent)] px-2.5 py-0.5 text-xs text-foreground animate-in fade-in-0 zoom-in-95 duration-200 hover:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_20%,transparent)]"
+                  className="group/like ml-auto flex min-h-6 max-w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-float border border-[color-mix(in_srgb,var(--tt-brand-color-400)_35%,transparent)] bg-[color-mix(in_srgb,var(--tt-brand-color-400)_12%,transparent)] px-2.5 py-0.5 text-xs text-foreground animate-in fade-in-0 zoom-in-95 duration-200 hover:bg-[color-mix(in_srgb,var(--tt-brand-color-400)_20%,transparent)]"
                 >
                   {/* Still, not pulsing: it turns up while you write, and a beat that never stops pulls the eye off the words. */}
                   <span className="size-1.5 shrink-0 rounded-full bg-[var(--tt-brand-color-400)]" />

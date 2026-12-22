@@ -128,7 +128,7 @@ export function CollectPill(): React.JSX.Element | null {
           title="Open the note"
           onMouseDown={(event) => event.preventDefault()}
           onClick={open}
-          className="min-w-0 max-w-56 cursor-pointer truncate rounded-full px-2 py-1 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          className="min-w-0 max-w-56 cursor-pointer truncate rounded-float px-2 py-1 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
         >
           {shown.title}
         </button>
@@ -137,7 +137,7 @@ export function CollectPill(): React.JSX.Element | null {
           data-collect-stop
           onMouseDown={(event) => event.preventDefault()}
           onClick={stopCollect}
-          className="shrink-0 cursor-pointer rounded-full bg-foreground/[0.06] px-3 py-1 font-medium transition-[background-color,scale] hover:bg-foreground/10 active:scale-[0.97]"
+          className="shrink-0 cursor-pointer rounded-md bg-foreground/[0.06] px-3 py-1 font-medium transition-[background-color,scale] hover:bg-foreground/10 active:scale-[0.97]"
         >
           Stop
         </button>
@@ -204,7 +204,7 @@ export function CollectChip(): React.JSX.Element | null {
           data-collect-stop
           onMouseDown={(event) => event.preventDefault()}
           onClick={stopCollect}
-          className="cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors hover:bg-foreground/10"
+          className="cursor-pointer rounded-sm px-2 py-0.5 font-medium transition-colors hover:bg-foreground/10"
         >
           Stop
         </button>

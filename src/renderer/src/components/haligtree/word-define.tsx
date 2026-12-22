@@ -297,7 +297,7 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
       <>{roomKept}
       <div ref={box} style={hold} data-define="fix" className={`${LINE} mf-define-arrive flex items-center gap-1.5 pt-1.5 text-control text-muted-foreground`}>
         <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onFix(definition.fix!)}
-          className="inline-flex cursor-pointer items-center rounded-full border border-foreground/10 px-2.5 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent">
+          className="inline-flex cursor-pointer items-center rounded-sm border border-foreground/10 px-2.5 py-0.5 text-(--mf-muted-strong) transition-colors hover:border-foreground/20 hover:bg-accent">
           Did you mean&nbsp;<span className="font-medium text-foreground">{definition.fix}</span>?
         </button>
       </div></>

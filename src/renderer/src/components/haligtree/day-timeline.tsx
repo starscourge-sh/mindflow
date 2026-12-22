@@ -104,7 +104,7 @@ function EventRow({ event, past }: { event: MacEvent; past: boolean }): React.JS
         {/* On now (or about to start): recorded in one move, its name and people coming with it. */}
         {!event.allDay && Date.parse(event.start) - 10 * 60_000 <= Date.now() && Date.now() < Date.parse(event.end) && (
           <button type="button" data-record-event onClick={() => void recordMeeting({ title: event.title, start: event.start, end: event.end, people: event.people ?? [] })}
-            className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-full border px-2.5 text-control text-foreground transition-[background-color,scale] hover:bg-accent active:scale-[0.97]">
+            className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-md border px-2.5 text-control text-foreground transition-[background-color,scale] hover:bg-accent active:scale-[0.97]">
             <Users className="size-3.5" />Record this meeting
           </button>
         )}

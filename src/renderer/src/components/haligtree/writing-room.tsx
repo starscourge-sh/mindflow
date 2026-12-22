@@ -237,7 +237,7 @@ export function SpeakFoot(): React.JSX.Element {
         {ready ? <span data-room-listening>Listening</span> : <span role="status" className="mf-shimmer" data-text="Getting ready…">Getting ready…</span>}
         <span className="flex-1" />
         <button type="button" data-room-done disabled={!speaking} onClick={talkStop} onMouseDown={(event) => event.preventDefault()}
-          className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-foreground transition-[background-color,scale] duration-150 hover:bg-accent active:scale-[0.97] disabled:cursor-default">
+          className="flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-foreground transition-[background-color,scale] duration-150 hover:bg-accent active:scale-[0.97] disabled:cursor-default">
           <Square className="size-2.5 fill-current" /> Done
         </button>
         <span className="flex shrink-0 items-center gap-1.5 pl-1"><Kbd>Esc</Kbd> to finish</span>

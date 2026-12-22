@@ -386,7 +386,7 @@ export function OverPage({ nameOf, openMain }: {
               onClick={ask}
               onPointerLeave={() => asking && (letGo.current && clearTimeout(letGo.current), (letGo.current = setTimeout(() => setAsking(false), 600)))}
               className={asking
-                ? 'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[0.8125rem] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] transition-[filter,scale] duration-150 hover:brightness-110 active:scale-[0.96] [&_svg]:size-3.5'
+                ? 'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2.5 text-[0.8125rem] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] transition-[filter,scale] duration-150 hover:brightness-110 active:scale-[0.96] [&_svg]:size-3.5'
                 : BAR_TOOL}
               // One deep red in both themes (the dark theme's own red is a pale pink: "why so pale"), with the frame's grain.
               style={asking ? { backgroundColor: 'oklch(0.55 0.19 25)', backgroundImage: 'var(--frame-grain)', backgroundSize: '160px', backgroundBlendMode: 'overlay' } : undefined}
