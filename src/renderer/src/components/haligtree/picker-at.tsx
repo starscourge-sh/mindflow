@@ -22,7 +22,9 @@ const where = typeof IntersectionObserver === 'undefined' ? null : new Intersect
   where?.disconnect()
 })
 const note = (event: Event): void => {
-  const el = (event.target as Element | null)?.closest?.('[data-row], [data-side-row], [data-place-chip], [data-folder-item], [data-all-folder], [data-folder-open], button, [role="button"]')
+  const at = event.target as Element | null
+  // Right-clicked, whatever stands there is the place: its menu opened there (a card on Home is no row and no button).
+  const el = at?.closest?.('[data-row], [data-side-row], [data-place-chip], [data-folder-item], [data-all-folder], [data-folder-open], button, [role="button"]') ?? (event.type === 'contextmenu' ? at : null)
   // A line of a menu goes as its choice runs: what opened the menu stays the place.
   if (!el || el.closest('[role="menu"], [data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]')) return
   pressed = { el, box: null, x: event instanceof MouseEvent ? event.clientX : null }
@@ -40,9 +42,9 @@ const besideOf = (box: DOMRect, x: number | null): DOMRect =>
 
 /** Where a picker asked for now should stand: what was given, else what was last pressed, else the open page's place chip. */
 export function placeFor(given?: Element | null): DOMRect {
-  const el = given ?? (pressed?.el.isConnected ? pressed.el : null)
-  const x = el && el === pressed?.el ? pressed.x : null
-  if (el?.isConnected) return besideOf(el.getBoundingClientRect(), x)
+  // One on a page since left is still in the window but has no place there: read as the place, it put the picker in the corner.
+  const el = [given, pressed?.el].find((one) => one?.checkVisibility())
+  if (el) return besideOf(el.getBoundingClientRect(), el === pressed?.el ? pressed.x : null)
   if (pressed?.box) return besideOf(pressed.box, pressed.x)
   const chip = document.querySelector('[data-place-chip]')
   if (chip) return chip.getBoundingClientRect()
@@ -56,7 +58,7 @@ export function PickerAt({ at, label, onClose, children }: { at: DOMRect; label:
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={anchor} />
       {/* The sidebar card's own placing too (peek.tsx `Peek`): to the right, 10px off, clear of the title bar. */}
-      <PopoverContent ref={box} role="dialog" aria-label={label} side="right" align="start" sideOffset={10} className={`${PEEK_SURFACE} gap-0 overflow-hidden`} onCloseAutoFocus={(event) => event.preventDefault()}
+      <PopoverContent ref={box} role="dialog" aria-label={label} side="right" align="start" sideOffset={10} className={`${PEEK_SURFACE} gap-0 overflow-hidden [&_[data-slot=command]]:bg-transparent`} onCloseAutoFocus={(event) => event.preventDefault()}
         // The menu it was chosen from hands the keys back to its row as it shuts, after the picker took them: that is
         // no leaving (a press outside still is), so the keys come straight back to the picker's own field.
         onFocusOutside={(event) => (event.preventDefault(), box.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true }))}>
