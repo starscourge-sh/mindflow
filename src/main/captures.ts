@@ -373,6 +373,17 @@ function relisted(): void {
   unlisted.clear()
 }
 
+/**
+ * A change as every window is told it. A gem or a question is a note (kept things, 19 Dec), and what lists them (Gems,
+ * Questions, the sidebar, the kept panel) hears changes to items, so theirs is told as both: told as a note's alone, a
+ * clue just written stood under "no clues yet" in Questions, and a gem's new first line never reached Gems (22 Dec).
+ */
+const toldAs = (what?: Change): Change[] | null =>
+  !what ? null
+    : what.kind === 'capture' && db.prepare("select 1 from captures where id = ? and (remembered_at is not null or kind = 'question')").get(what.id)
+      ? [what, { kind: 'item', id: what.id }]
+      : [what]
+
 export const changed = (what?: Change): void => {
   if (listed && what?.kind === 'capture') {
     unlisted.add(what.id)
@@ -380,9 +391,10 @@ export const changed = (what?: Change): void => {
   } else if (what?.kind === 'item') {
     if (listed) listed = { ...listed, at: bookStamp() }
   } else listed = null
+  const tells = toldAs(what)
   for (const win of BrowserWindow.getAllWindows()) {
     if (win.isVisible()) {
-      win.webContents.send('captures:changed', what ? [what] : null)
+      win.webContents.send('captures:changed', tells)
       continue
     }
     const was = untold.get(win)
@@ -399,7 +411,7 @@ export const changed = (what?: Change): void => {
       const look = setInterval(() => (win.isDestroyed() ? clearInterval(look) : win.isVisible() && tell()), 300)
       win.once('show', tell)
     }
-    untold.set(win, was === null || !what ? null : [...(was ?? []), what].slice(-50))
+    untold.set(win, was === null || !tells ? null : [...(was ?? []), ...tells].slice(-50))
   }
   // A note's words change nothing the menu bar shows.
   if (what?.kind !== 'capture' && !laying) for (const tell of afterChange) tell()
@@ -932,7 +944,11 @@ export function registerCaptures(): void {
     // Back in the Inbox, a note is in no folder and no group: the Inbox is a place of its own, never inside a folder.
     if (patch.status === 'open' && was !== 'open') db.prepare("update captures set folder_id = null, group_id = null, group_order = null where id = ? and status = 'open'").run(key)
     // A copy alone changes nothing a window shows.
-    if (tell && !(patch.markdown !== undefined && kept === null && !fields.length)) changed({ kind: 'capture', id: key })
+    if (tell && !(patch.markdown !== undefined && kept === null && !fields.length)) {
+      changed({ kind: 'capture', id: key })
+      // Its kind changed: a question no longer one leaves Questions, which the note as it is now cannot say (`toldAs`).
+      if (patch.kind !== undefined) changed({ kind: 'item', id: key })
+    }
     // Renamed: once the new name rests, every link to it says it (renames.ts), looked at once this has answered.
     // Only a name you changed: a link card filling in its page's title, or a book being set out, is written as fetched and renames nothing.
     if (row && before && !patch.fetched && (landed || patch.title !== undefined)) setImmediate(() => named('save: the name watched', () => watchName(key, before.label ?? '', sender)))
