@@ -9,6 +9,7 @@ import { changed, database } from './captures'
 import type { Nudge } from './nudge'
 import { blockPrefs, pickedOn } from './haligtree'
 import { dueAt } from './session-log'
+import { clock } from './dates'
 import { blockedSite, hostOf, hoursEnd, letThrough, siteSaid, throughOf, type Hours } from './site-hosts'
 import { onHandOff, realRoot } from './sandbox'
 import { seenTitle, type SeenWindow } from './front-window'
@@ -402,15 +403,13 @@ ${look ? `body{background:${look.bg};color:${look.fg}}p{color:${look.muted}}
 .shine{background-image:linear-gradient(100deg,${look.primary} 0%,${look.primary} 38%,color-mix(in oklab,${look.primary} 45%,white) 47%,color-mix(in oklab,${look.primary} 65%,${look.purple}) 53%,${look.primary} 62%,${look.primary} 100%);background-size:300% 100%;background-position:30% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:sheen 7s cubic-bezier(.65,0,.35,1) .6s infinite}
 @keyframes sheen{0%{background-position:100% 0}30%,100%{background-position:0% 0}}
 @media (prefers-reduced-motion:reduce){.shine{animation:none}}` : ''}
-</style></head><body><main><h1><span class="shine">“${escape(siteSaid(site))}”</span> is blocked${until ? ' until <span id="until" class="shine"></span>' : ' while you focus'}</h1>
+</style></head><body><main><h1><span class="shine">“${escape(siteSaid(site))}”</span> is blocked${until ? ` until <span class="shine">${clock(until)}</span>` : ' while you focus'}</h1>
 <p>Haligtree is keeping it closed for this focus round.</p>
 <p>This tab goes on to the page you asked for once the round ends, and a refresh then takes you there too.</p></main>${catImage() ? `<img id="cat" src="${catImage()}" alt="" draggable="false">` : ''}${catMeow() ? `<audio id="meow" src="${catMeow()}" preload="auto"></audio>` : ''}
 <script>
 var cat = document.getElementById('cat'), meow = document.getElementById('meow')
 if (cat && meow) cat.addEventListener('click', function () { meow.volume = ${MEOW_LEVEL}; meow.currentTime = 0; meow.play().catch(function () {}) })
-var q = new URLSearchParams(location.search), until = ${JSON.stringify(until)}
-var u = document.getElementById('until')
-if (u && until) u.textContent = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+var q = new URLSearchParams(location.search)
 var timer, gone = false
 function go() { var to = q.get('to'); if (!gone && /^https?:/i.test(to || '')) (gone = true), location.replace(to) }
 function ask() {

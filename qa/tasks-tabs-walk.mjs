@@ -536,7 +536,7 @@ try {
     return { opening: document.querySelector('[data-close-day] header')?.innerText.match(/(\w+(?:-\w+)?) done/)?.[1]?.toLowerCase() ?? null, names: !!part?.innerText.includes(name), more: part?.innerText.match(/and (\d+) more/)?.[1] ?? null }
   }, daily?.title.split(/\s#/)[0])
   // Its name says evening only in the evening: closed early, it is the day alone.
-  const named = await h.evaluate(() => ({ title: document.querySelector('[data-close-day] h2')?.textContent.trim(), hour: Number(document.querySelector('[data-close-hour]')?.textContent.slice(0, 2)) }))
+  const named = await h.evaluate(() => ({ title: document.querySelector('[data-close-day] h2')?.textContent.trim(), hour: new Date().getHours() }))
   check('Close the day calls it the evening only from five until four in the morning', / evening$/.test(named.title ?? '') === (named.hour >= 17 || named.hour < 4), JSON.stringify(named))
   await h.keyboard.press('Escape'); await h.waitForTimeout(700)
   check('a routine ticked is one more done today, and Close the day says the same number', Number(withDaily) === Number(doneOnAll) + 1 && evening.opening === spelled(Number(withDaily)).toLowerCase() && (evening.names || !!evening.more), JSON.stringify({ doneOnAll, withDaily, evening, daily: daily?.title }))
