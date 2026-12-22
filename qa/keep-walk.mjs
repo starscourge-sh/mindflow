@@ -1504,15 +1504,26 @@ try {
     const overDots = (canvas) => h.evaluate((canvas) => {
       const el = document.querySelector(canvas)
       const dots = el?.mapDots?.() ?? [], names = el?.mapNames?.() ?? []
-      const over = names.flatMap(({ id, box }) => dots.filter((dot) => dot.id !== id && Math.hypot(Math.max(box[0], Math.min(dot.screen[0], box[2])) - dot.screen[0], Math.max(box[1], Math.min(dot.screen[1], box[3])) - dot.screen[1]) < dot.screen[2]).map((dot) => `${dots.find((one) => one.id === id)?.title} over ${dot.title}`))
+      // In sight only, and past the 3 pixels a name already drawn is let off (graph-canvas.tsx).
+      const over = names.flatMap(({ id, box }) => dots.filter((dot) => {
+        const x = Math.max(box[0], Math.min(dot.screen[0], box[2])), y = Math.max(box[1], Math.min(dot.screen[1], box[3]))
+        return dot.id !== id && x > 0 && y > 0 && x < el.clientWidth && y < el.clientHeight && dot.screen[2] - Math.hypot(x - dot.screen[0], y - dot.screen[1]) > 3.5
+      }).map((dot) => `${dots.find((one) => one.id === id)?.title} over ${dot.title}`))
       return { names: names.length, over }
     }, canvas)
     const map = '[data-page="map"] canvas'
     const at = await h.locator(map).boundingBox()
-    for (let n = 0; n < 4; n++) { await h.evaluate(([x, y, map]) => document.querySelector(map).dispatchEvent(new WheelEvent('wheel', { deltaY: -30, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })), [at.x + at.width / 2, at.y + at.height / 2, map]); await wait(250) }
-    await wait(900)
-    const close = await overDots(map)
-    check('zoomed in, the Map names its notes, and no name lies over another dot', close.names > 5 && !close.over.length, JSON.stringify(close).slice(0, 400))
+    const zoom = (deltaY) => h.evaluate(([x, y, map, deltaY]) => document.querySelector(map).dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })), [at.x + at.width / 2, at.y + at.height / 2, map, deltaY])
+    // Then out again a step at a time, the dots crowding back under the names. Motion off: with other names fading, the
+    // map draws on by itself and hid that a crowded-out name never asked for its next drawing (128 of them, 22 Dec).
+    await h.evaluate(() => (document.documentElement.dataset.motion = 'off'))
+    for (let n = 0; n < 9; n++) { await zoom(-14); await wait(120) }
+    const over = []
+    let named = 0
+    for (let n = 0; n < 9; n++) { await wait(600); const now = await overDots(map); named = Math.max(named, now.names); over.push(...now.over); await zoom(14) }
+    check('zoomed in and out, the Map names its notes, and at rest no name lies over another dot', named > 5 && !over.length, JSON.stringify({ named, over: over.length, first: over.slice(0, 4) }))
+    for (let n = 0; n < 4; n++) { await zoom(-30); await wait(250) }
+    await h.evaluate(() => delete document.documentElement.dataset.motion); await wait(900)
     // The busiest note in sight, clicked: it opens, and its Details hold its own map.
     const busiest = await h.evaluate((map) => { const el = document.querySelector(map), r = el.getBoundingClientRect(); const one = el.mapDots().filter((dot) => dot.type === 'capture' && dot.screen[0] > 60 && dot.screen[0] < r.width - 60 && dot.screen[1] > 60 && dot.screen[1] < r.height - 90).sort((a, b) => b.r - a.r)[0]; return one && [r.left + one.screen[0], r.top + one.screen[1]] }, map)
     if (busiest) await h.mouse.click(...busiest)
