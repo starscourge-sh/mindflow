@@ -609,7 +609,7 @@ function Shelf({ editor, kept, at, onClose }: { editor: Editor; kept: string[]; 
                 {/* Its one other action, on the sticker itself (⌫ with the keys on it), never a menu of one row. */}
                 <Tip label="Take off the shelf  ⌫">
                   <button type="button" tabIndex={-1} data-shelf-off={n} aria-label={`Take sticker ${n + 1} off the shelf`} onClick={() => takeOff(src)}
-                    className="absolute -top-0.5 -right-0.5 grid size-5 cursor-pointer place-items-center rounded-full bg-neutral-900 text-white opacity-0 transition-opacity duration-100 group-hover/sticker:opacity-100 hover:bg-black"><X className="size-3" /></button>
+                    className="absolute -top-0.5 -right-0.5 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full bg-neutral-900 text-white opacity-0 transition-opacity duration-100 group-hover/sticker:opacity-100 hover:bg-black"><X className="size-3" /></button>
                 </Tip>
               </div>
             ))}

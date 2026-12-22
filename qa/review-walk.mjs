@@ -337,7 +337,7 @@ try {
       }).map((chip) => chip.textContent)
     }))
     // Over 30 days, where the longest chip is.
-    await h.locator('[data-mono-card="minutes"] [data-mono-switch]').getByText('30 days').click(); await wait(400)
+    await h.locator('[data-mono-card="minutes"] [data-mono-switch]').getByRole('button', { name: '30 days' }).click(); await wait(400)
     const cutAt = {}
     for (const wide of [1190, 820, 620]) {
       await c.size(wide, 760); await wait(700)

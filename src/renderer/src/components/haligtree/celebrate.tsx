@@ -34,7 +34,7 @@ type Media = { url: string; video: boolean; name: string; sprite?: boolean
 /** A sprite's size on screen, worked out from its own once it has loaded. */
 type Size = { width: number; height: number; pixel: boolean }
 
-const PREVIEW = 'A preview. The real ones come on their own, on milestones like this.'
+const PREVIEW = 'A preview. Real ones come at milestones like this.'
 const SAMPLES: Record<MomentKind, Omit<Moment, 'id' | 'kind' | 'rank' | 'line'>> = {
   kept: { headline: '100 captures kept', mark: '100', tint: 'var(--tt-color-text-blue)' },
   streak: { headline: '7 days in a row', mark: '7', tint: 'var(--tt-color-text-orange)' },

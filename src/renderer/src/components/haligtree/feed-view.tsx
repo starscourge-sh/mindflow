@@ -13,6 +13,7 @@ import { thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
 import { chime, type Cue } from '@/lib/sound'
 import { cn } from '@/lib/cn'
+import { PageSwap } from './page-swap'
 import { TabChips } from './tab-chips'
 import { ago, dayMonth, dayjs, num, plural } from '../../../../main/dates'
 import type { Feed, FeedPost, FeedSide, PollAnswer, Reaction } from '../../../../main/feed'
@@ -356,7 +357,9 @@ export function FeedView({ onOpen: openNote, focus }: { onOpen: (type: string, i
     <Act label="What comes back…" tip="Which kinds come back, and how often: in Settings" icon={SlidersHorizontal} words={false} data-feed-come-back=""
       onSelect={() => (chime('open'), window.api.openInHome('view', 'settings', ':come-back'))} />
   ) : undefined
-  return <QueuedProvider>{tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</QueuedProvider>
+  // Each tab is a page with reads of its own, swapped as the window swaps its pages: the one you were on, and the switch
+  // floating over it, stay until the next is read. Put in its place at once, both were gone for a moment (22 Dec).
+  return <QueuedProvider><PageSwap id={tab}>{tab === 'liked' ? <FeedLiked tabs={tabs} onOpen={onOpen} /> : <FeedNotes tabs={tabs} extra={extra && <>{extra}{extraPrivate}{dials}</>} onOpen={onOpen} pages={pages} privateToo={privateToo} />}</PageSwap></QueuedProvider>
 }
 
 function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: string, id: string) => void; tabs: React.ReactNode; extra?: React.ReactNode; pages: boolean; privateToo: boolean }): React.JSX.Element {

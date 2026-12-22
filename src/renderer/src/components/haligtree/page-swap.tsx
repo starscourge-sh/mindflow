@@ -22,11 +22,15 @@ import { Covered, useReadsIn, useSeen } from '@/lib/reads-in'
  * Each place is named (`data-page-place`): what one page alone asks of the layout (a note's own page width,
  * page-looks.tsx) is said on its own place, never on the pane the two share. Said on the pane, the next page was made
  * under the last one's width and glided to its own as the last was taken down.
+ *
+ * A page whose tabs are pages of their own swaps them with one of these too (the Feed's Notes and Liked), inside the
+ * window's: whatever the page round it is, left or not yet on show, so is each of them.
  */
 export function PageSwap({ id, children }: { id: string; children: ReactNode }): React.JSX.Element {
   const [seen, setSeen] = useState<string | null>(null)
   // The page known to be still reading once its parts have had their first say: only then is the one before it held.
   const [waits, setWaits] = useState<string | null>(null)
+  const covered = useContext(Covered)
   const ready = seen === id
   // The page last on show, as it was last drawn: what stays up while the next one reads.
   const shown = useRef<{ id: string; node: ReactNode }>({ id, node: children })
@@ -87,7 +91,7 @@ export function PageSwap({ id, children }: { id: string; children: ReactNode }):
                 shape as it became the one left, and React built it all again: a note lost its list, its foot and its cursor
                 and a book opened anew, on show for as long as the next page read (the owner, 16 Dec: "flash the page, and
                 then went back"). */}
-            {[last && going && <Covered.Provider key={going.id} value={false}><Held next={false} shown={!!old}>{going.node}</Held></Covered.Provider>, next && <Covered.Provider key={id} value={!!old}><Held next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held></Covered.Provider>].filter(Boolean)}
+            {[last && going && <Covered.Provider key={going.id} value={false}><Held next={false} shown={!!old}>{going.node}</Held></Covered.Provider>, next && <Covered.Provider key={id} value={!!old || covered}><Held next onSeen={() => (setSeen(id), setWaits(null))} onWaits={() => setWaits(id)}>{children}</Held></Covered.Provider>].filter(Boolean)}
           </div>
         )
       })}
@@ -115,11 +119,13 @@ function Held({ next, shown = true, onSeen, onWaits, children }: {
 }): React.JSX.Element {
   const { provide, style, counted } = useReadsIn()
   const on = style === undefined
+  const leaving = useContext(Leaving)
+  const drawn = useContext(Drawn)
   useLayoutEffect(() => void (on && next && onSeen?.()), [on, next]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => void (counted && !on && next && onWaits?.()), [counted, on, next]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex min-w-0 flex-1" style={style}>
-      <Leaving.Provider value={!next}><Drawn.Provider value={shown}>{provide(children)}</Drawn.Provider></Leaving.Provider>
+      <Leaving.Provider value={!next || leaving}><Drawn.Provider value={shown && drawn}>{provide(children)}</Drawn.Provider></Leaving.Provider>
     </div>
   )
 }

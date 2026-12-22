@@ -66,10 +66,10 @@ export function useThemesWorn(): Record<string, number> {
   return worn
 }
 
-/** “worn 3 h”, “worn 12 min”, “worn under 1 min”, or “never worn”. */
+/** “worn 3 h”, “worn 12 min”, “worn a moment”, or “never worn”. */
 export function wornFor(seconds: number | undefined): string {
   if (!seconds) return 'never worn'
-  if (seconds < 60) return 'worn under 1 min'
+  if (seconds < 60) return 'worn a moment'
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `worn ${minutes} min`
   const hours = Math.round(minutes / 60)

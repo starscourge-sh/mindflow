@@ -2142,10 +2142,10 @@ function GoalWhen({ item, today, onLog }: { item: Item; today: string; onLog?: (
   // By its last log's day, never by how many: a goal counted logs with no day kept read "last log NaN days ago".
   const logs = item.lastLog
     ? <span data-goal-last-log className="min-w-0 truncate">last log {ago(item.lastLog)}</span>
-    : <span data-goal-last-log className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">No log yet{onLog && <><span aria-hidden className="text-muted-foreground/60">·</span><span role="button" tabIndex={0} data-goal-log-now {...HELD}
+    : <span data-goal-last-log className="mf-facts min-w-0"><span>No log yet</span>{onLog && <span><span role="button" tabIndex={0} data-goal-log-now {...HELD}
         onClick={(event) => (event.stopPropagation(), chime('open'), onLog(item.id))}
         onKeyDown={(event) => (event.stopPropagation(), (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), chime('open'), onLog(item.id)))}
-        className="-mx-1 inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 text-foreground transition-colors hover:bg-foreground/[0.06]"><Plus className="size-3" />Log progress</span></>}</span>
+        className="-mx-1 inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 text-foreground transition-colors hover:bg-foreground/[0.06]"><Plus className="size-3" />Log progress</span></span>}</span>
   return (
     <span className="flex min-w-0 flex-col gap-1.5">
       <span data-goal-mark="dated" className="inline-flex min-w-0 items-center gap-1.5">
