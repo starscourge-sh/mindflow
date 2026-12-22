@@ -926,6 +926,23 @@ try {
   const saidSo = await h.locator('[data-toast]').first().innerText().catch(() => '')
   await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(900)
   check('a task ticked on the matrix is done with its two subtasks, and one Undo opens all three', doneAs === 'done done done' && /Done, with its 2 subtasks/.test(saidSo) && (await states()) === 'open open open', JSON.stringify({ doneAs, saidSo, after: await states() }))
+  // A subtask given a priority stands on its own in the matrix, and in quick capture's lists: its row says whose it is
+  // (22 Dec: "Ring the ferry office" stood there with no word of the task it was part of).
+  await s.v('task:save', boxesIn[1], { priority: 1 }); await h.waitForTimeout(900)
+  const strap = await h.locator('[data-matrix-list] [data-card]', { hasText: 'Find the straps' }).first().innerText({ timeout: 4000 }).catch(() => '')
+  check('a subtask on its own in the matrix says whose it is: “Part of Pack the van”', /Part of Pack the van/.test(strap), JSON.stringify(strap))
+  // A weekly task with a list under it: one ticked, then the task. Next week it is all to do again; Undo ticks that one as it was.
+  const ferns = await s.v('task:add', 'Water the ferns every week', null, true)
+  const fern = await s.v('task:light', ferns.id, 'Fill the can')
+  await s.v('task:done', fern)
+  const fernIs = async () => (await s.v('tasks')).find((t) => t.id === fern)?.status
+  const fernWas = await fernIs()
+  const fernRow = h.locator('[data-matrix-list] [data-card]', { hasText: 'Water the ferns' }).first()
+  await fernRow.waitFor({ timeout: 4000 }).catch(() => null)
+  await fernRow.locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
+  const fernNext = await fernIs()
+  await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(900)
+  check('a weekly task ticked comes back with its ticked subtask to do again, and Undo ticks it as it was', fernWas === 'done' && fernNext === 'open' && (await fernIs()) === 'done', JSON.stringify({ fernWas, fernNext, after: await fernIs() }))
   await h.locator('[data-matrix-list] [data-card]').first().click(); await h.waitForTimeout(1500)
   const boxes = await h.evaluate(() => [...document.querySelectorAll('[data-matrix-list]')].map((one) => Math.round(one.getBoundingClientRect().width)))
   check('the matrix beside an open task: every box at least 200px wide, none squeezed to a sliver', boxes.length === 4 && boxes.every((w) => w >= 200), JSON.stringify(boxes))

@@ -13,7 +13,7 @@ import { BUCKETS, bucket, isNewTask, kidCounts, makeListTasks, makeTask, nestSub
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
-import { TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
+import { PartOf, TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { frogOn } from '@/lib/day-plan'
 import { TaskInput, keptIn, setPriority, tickRing, tickSaid, useKept } from './task-input'
@@ -411,6 +411,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
         <p data-task-meta className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {/* A list with no number column has no room beside the tick (8px): there the dot leads the small line. */}
           {rank === undefined && <SessionDot id={task.id} time={time} className={DOT_IN_LINE} />}
+          {!twig && <PartOf task={task} />}
           <TaskPriority task={task} />
           <TaskWhen task={task} />
           {later && !task.dueAt && <span>{BUCKETS[later]}</span>}

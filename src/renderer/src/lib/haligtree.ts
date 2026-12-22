@@ -220,6 +220,8 @@ export type Task = {
   /** The task in the way, when it is one of yours; with its name and whether it is done yet. */
   blockedBy?: string | null
   blockedByTitle?: string | null
+  /** The name of the task it is a subtask of (`stepOf`); none said when that one is private. */
+  stepOfTitle?: string | null
   blockedByStatus?: 'open' | 'done' | 'dropped' | null
   /** How many times it has been pushed later. */
   reschedules: number
@@ -277,7 +279,7 @@ export type Subtask = { text: string; done: boolean }
 /** What a save changed on its own, for an undo to put back: the reschedule count and when it was last told about. */
 export type TaskWas = { reschedules: number; notifiedAt: string | null; /** Its last day before a move that carried it along. */ spanEnd?: string | null; /** The subtasks a move carried along, and the days they had: given back, an Undo puts them there again. */ kids?: { id: string; due: string | null }[] }
 /** What a task was before it was done, so it can be put back; `kids` are the subtasks that were done with it. */
-export type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number; kids?: { id: string; was: Finished }[] }
+export type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number; kids?: { id: string; was: Finished }[]; /** A routine's subtasks, ticked last time, to do again. */ again?: { id: string; at: string | null }[] }
 /** One side of two notes made one (lib/join-notes.ts): a capture, or a gem, page or other item. */
 export type NoteSide = { table: 'captures' | 'nuggets'; id: string }
 /**

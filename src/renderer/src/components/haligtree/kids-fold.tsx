@@ -28,7 +28,7 @@ export function KidsFold({ id, kids, open, onTurn, everyone = false, small = fal
   return (
     // The count and its chevron say what it is. Its tip, over the task's own name, said the same again and hid the name:
     // now only the ⌥-click has words, beside it.
-    <Tip side="right" label={everyone ? `${turns}  ⌥-click for every task’s` : ''}>
+    <Tip side="right" label={everyone ? `${turns}. ⌥-click for every task’s` : ''}>
       {/* Its marks go on its card when it is carried (sortable.tsx marksOf), drawn folded. */}
       <Box role="button" tabIndex={small ? 0 : -1} data-kids-fold={id} data-carry-mark="" data-own-alt={everyone ? '' : undefined} aria-expanded={open} aria-label={`${turns}, ${num(kids.done)} of ${num(kids.all)} done`}
         onClick={(event) => (event.stopPropagation(), event.preventDefault(), onTurn(event))}

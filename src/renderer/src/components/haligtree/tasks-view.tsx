@@ -3192,7 +3192,7 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
               : <span dir="auto" data-title className={`${compact ? 'line-clamp-3 [overflow-wrap:anywhere]' : 'line-clamp-2 min-w-0 [overflow-wrap:anywhere]'} ${going ? '' : done ? 'text-muted-foreground line-through decoration-foreground/40' : ''}`}><span className={going ? 'mf-strike' : undefined}>{sought && hit ? <Marked text={name.text} query={sought} /> : <AppNamed id={task.id} text={name.text} />}</span></span>}
             <TaskChips task={task} date={!compact} />
           </span>
-          <TaskSmallLine task={task} time={time} project={project} more={more} extra={extra} compact={compact} shared={shared} />
+          <TaskSmallLine task={task} time={time} alone={!under} project={project} more={more} extra={extra} compact={compact} shared={shared} />
         </RowBox>
         {children}
       </div>
@@ -3201,13 +3201,22 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
 }
 
 /**
+ * A subtask standing in a list without its task (on another day, in another box of the matrix): whose it is, first on its
+ * small line, on every list alike (the owner, 20 Dec: "should also respect hierarchy and subtask relationships").
+ */
+export const PartOf = ({ task }: { task: Task }): React.JSX.Element | null =>
+  task.stepOfTitle ? <span data-part-of={task.stepOf} className="max-w-full truncate">Part of {taskName(task.stepOfTitle).text}</span> : null
+
+/**
  * A task's small line under its name: when, its priority, what waits, its link, its time and its project. One line,
  * drawn the same on its row in every list and under its task on the task's page (the owner, 13 Dec: "inconsistencies
  * buddy", a subtask bare on the page that said its priority and time in the list). A light subtask says nothing here.
  */
-export function TaskSmallLine({ task, time, project = false, more = false, extra, compact = false, shared = [] }: {
+export function TaskSmallLine({ task, time, alone = false, project = false, more = false, extra, compact = false, shared = [] }: {
   task: Task
   time: TaskTime
+  /** Drawn away from the task it is a subtask of, so it says whose it is. */
+  alone?: boolean
   /** No project said: on a project's own page, or a subtask in its task's project. */
   project?: boolean
   /** Tags its task wears already (a subtask under it): not said again on every subtask (the owner, 13 Dec: "dev" on each of six). */
@@ -3218,7 +3227,7 @@ export function TaskSmallLine({ task, time, project = false, more = false, extra
 }): React.JSX.Element {
   const done = task.status === 'done'
   const tags = taskName(task.title).tags.filter((one) => !shared.includes(one))
-  const said = more || !task.light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || addressesIn(task.title).length > 0 || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || tags.length > 0 || (!project && task.projectId))
+  const said = more || (alone && !!task.stepOfTitle) || !task.light && !!((task.priority && task.priority <= 2 && !done) || task.dueAt || task.recurrence || task.waitingOn || task.deadline || task.blocker || task.snoozedUntil || time.of(task.id) || task.link || addressesIn(task.title).length > 0 || (!!task.noteLinks && task.noteLinks !== '[]') || task.sitesThrough || done || tags.length > 0 || (!project && task.projectId))
   return (
           <AnimatePresence initial={false}>
             {said && (
@@ -3228,6 +3237,7 @@ export function TaskSmallLine({ task, time, project = false, more = false, extra
                 exit={{ height: 0, opacity: 0, marginTop: -4, overflow: 'hidden' }} transition={{ duration: 0.18, ease: EASE }}>
                 {/* As tall as the day it replaces (a late or today's day is set at the control size): a task ticked in Today's three
                     stays, and its line swapping to "Done" pulled the rows under it up 2px in one frame. */}
+                {alone && <PartOf task={task} />}
                 {done && task.completedAt
                   ? <span data-done-at className={`flex items-center gap-1 ${task.dueAt && loudOf(task.dueAt) ? 'min-h-(--text-control--line-height)' : ''}`} style={{ color: 'var(--tt-color-text-green)' }}><Check className="size-3" />Done · {whenInLine(task.completedAt)}</span>
                   : <TaskWhen task={task} />}

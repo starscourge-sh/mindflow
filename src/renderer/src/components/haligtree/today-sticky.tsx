@@ -38,11 +38,11 @@ const openTask = (task: Task): void => (chime('open'), window.api.openSticky('ta
  * (tasks-view.tsx useTaskNaming, TaskRename; the owner, 12 Dec: "if i double click on the titles i should be able to
  * rename in place"). The first click of the two still opens it, as one click does.
  */
-function StickyTaskName({ task, time, tick, taskNow }: { task: Task; time: ReturnType<typeof useTaskTime>; tick: (task: Task) => void; taskNow: ReturnType<typeof useTaskNow> }): React.JSX.Element {
+function StickyTaskName({ task, alone, time, tick, taskNow }: { task: Task; /** Drawn without the task it is a subtask of. */ alone: boolean; time: ReturnType<typeof useTaskTime>; tick: (task: Task) => void; taskNow: ReturnType<typeof useTaskNow> }): React.JSX.Element {
   const { naming, done, pressed } = useTaskNaming(task.id)
   if (naming) return <TaskRename task={task} onDone={done} />
   return (
-    <SpentTip task={task} time={time}>
+    <SpentTip task={task} time={time} first={alone && task.stepOfTitle ? `Part of ${taskName(task.stepOfTitle).text}` : undefined}>
     <button type="button" data-task-title data-sticky-task={task.id} onClick={(event) => (event.detail === 1 && pressed(), openUnlessRenamed(event, () => openTask(task)))}
       onContextMenu={(event) => (event.preventDefault(), void stickyMenu(taskMenu(task, { open: () => openTask(task), complete: () => tick(task), now: taskNow }), { x: event.clientX, y: event.clientY }))}
       className="relative min-w-0 text-left leading-snug text-foreground decoration-foreground/30 underline-offset-2 after:absolute after:-inset-y-1 after:inset-x-0 hover:underline">
@@ -232,7 +232,7 @@ export function TodaySticky(): React.JSX.Element {
                       {/* Right-clicked, the menu a task has on every list, drawn by the Mac: ours would not fit the sticky. The sticky's own menu stays on the rest of it. */}
                       {/* The time spent on it: said in its name's tip, the row having no small line. */}
                       {task.link && <span className="flex pt-[0.2rem]"><TaskSite task={task} /></span>}
-                      <StickyTaskName task={task} time={time} tick={tick} taskNow={taskNow} />
+                      <StickyTaskName task={task} alone={!order.nested.has(task.id)} time={time} tick={tick} taskNow={taskNow} />
                       {/* The tag right after the words, as every list has it. */}
                       <span className="flex min-w-0 max-w-[40%] shrink-0 pt-0.5"><Tags tags={taskName(task.title).tags.filter((one) => !order.nested.has(task.id) || !taskName(all.find((up) => up.id === task.stepOf)?.title ?? '').tags.includes(one))} alone /></span>
                       {kids.all > 0 && <KidsFold small id={task.id} kids={kids} open={order.parents.has(task.id)} onTurn={() => fold(task.id)} />}
