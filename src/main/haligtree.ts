@@ -27,6 +27,7 @@ import { LOOKUP, MEANING } from './book-words'
 import { fileThings } from './folders'
 import { deleteNoteForGood, forgetBeforeBin, freeOrphan, itemIntoBin, noteBeforeBin, putBackFromBin } from './before-bin'
 import { realNotes } from './task-notes'
+import { setStatus } from './task-done'
 import { dissolveSmallGroups, groupsOf, reviveGroups } from './groups'
 import { ask as askReader, left as leftReader } from './reader'
 import { named as timed } from './stalls'
@@ -5466,7 +5467,7 @@ export function registerHaligtree(): void {
     // A new due-by date is a new moment to be told about, as a new day is.
     if (patch.deadline !== undefined && patch.deadline !== deadlineWas) db.prepare('update tasks set notified_at = null where id = ?').run(id)
     // An undo back to done says when it was done, so it keeps its place among the day's done lines.
-    if (patch.status !== undefined) db.prepare('update tasks set status = ?, completed_at = ? where id = ?').run(patch.status, patch.status === 'done' ? (patch.completedAt ?? now()) : null, id)
+    if (patch.status !== undefined) setStatus(db, id, patch.status, patch.completedAt)
     if (patch.notifiedAt !== undefined) db.prepare('update tasks set notified_at = ? where id = ?').run(patch.notifiedAt, id)
     return write(before ?? true)
   }
