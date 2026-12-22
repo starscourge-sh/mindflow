@@ -265,7 +265,7 @@ export function RecentGrid({ files, across, when, onOpen, menuFor, onShowAll, mo
           // A little larger or smaller each, the same for the same file, so the line reads as things set down by hand.
           const scale = 0.84 + (hashText(one.src) % 17) / 100
           return (
-            <RowMenu key={one.src} items={menuFor(one)}>
+            <RowMenu key={one.src} items={() => menuFor(one)}>
               <button type="button" data-recent-file={one.kind} data-src={one.src} data-drag-file={one.src} data-drag-title={title} onClick={(event) => onOpen(one, event)} className="pdf-book files-recent min-w-0" style={{ animationDelay: `${at * 55}ms` }}>
                 <span className="files-recent-stage" style={{ '--s': scale } as React.CSSProperties}>
                   {picture ? (

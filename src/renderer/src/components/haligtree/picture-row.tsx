@@ -133,7 +133,7 @@ function StillRow({ items, onOpen, menuFor, counter, label, height, inset = 0, w
               <span className={`-mt-1 text-meta text-muted-foreground tabular-nums group-hover:text-foreground ${item.note?.includes('\n') ? 'line-clamp-2 whitespace-pre-line' : 'truncate'}`}>{item.noteLead && item.note?.startsWith(item.noteLead) ? <><span className="font-medium text-foreground">{item.noteLead}</span>{item.note.slice(item.noteLead.length)}</> : item.note ?? place}</span>
             </button>
           )
-          return menuFor ? <RowMenu key={at} items={menuFor(at)}>{card}</RowMenu> : card
+          return menuFor ? <RowMenu key={at} items={() => menuFor(at)}>{card}</RowMenu> : card
         })}
       </div>
     </div>

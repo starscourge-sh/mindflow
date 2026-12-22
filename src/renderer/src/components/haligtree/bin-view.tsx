@@ -484,7 +484,7 @@ function Rows({ list, narrow = false, onRestore, onForget, cursor = -1, chosen =
         const picked = chosen.includes(key)
         return (
         // A right-click offers what the row's button does, and its words to copy.
-        <RowMenu key={key} items={menuFor?.(one) ?? binMenu(one, {
+        <RowMenu key={key} items={() => menuFor?.(one) ?? binMenu(one, {
           restore: (rows) => onRestore(rows[0]),
           look: onLook,
           ask: onForget && (() => onAsk?.([key])),

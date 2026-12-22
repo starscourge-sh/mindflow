@@ -696,7 +696,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                 <Fragment key={capture.id}>
                   {/* Drawn again only when what it shows changes: an arrow press redraws two rows, not sixty menus. */}
                   <Kept deps={[capture, index, on, several.picked(capture), run, several.count, rowsShown.length, island, tasks, pins, shown, menus, on && !asking && !preview]} draw={() => (
-                  <RowMenu items={menus ? live.current.menuOf(capture) : []}>
+                  <RowMenu items={menus ? () => live.current.menuOf(capture) : []}>
                   <button
                     type="button"
                     // One line that never wraps (what it is, its name, a few tags, its kind at the right),
