@@ -2924,7 +2924,8 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 // until then, the same quiet pill as the controls so the two read as one header.
 .tiptap-code-name {
   position: absolute;
-  top: 0.5rem;
+  // Its middle on the controls' middle, across the header.
+  top: 0.4375rem;
   left: 0.5rem;
   z-index: 2;
   // Its max-width is measured by the node view (code-block-node-view.ts `roomForName`): the room the controls leave.
@@ -3129,8 +3130,11 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
 
 .tiptap-code-controls {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  // Whole inside the header's own room (the code's 2.4rem above it): its buttons at 1.75rem with 0.125rem round them
+  // and a hairline come to 34px, and stand 4px down. At 2rem, 8px down, it lay over the tops of the first line's
+  // letters (22 Dec).
+  top: 0.25rem;
+  right: 0.25rem;
   display: flex;
   align-items: center;
   gap: 0.125rem;
@@ -3184,6 +3188,11 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-caption {
   height: 1rem;
   margin-inline: 0.25rem;
   background: var(--tt-border-color);
+}
+
+.tiptap-code-controls > button {
+  height: 1.75rem;
+  min-width: 1.75rem;
 }
 
 .tiptap-code-controls > button .tiptap-button-text {

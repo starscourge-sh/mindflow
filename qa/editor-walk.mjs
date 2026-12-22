@@ -1068,6 +1068,14 @@ try {
   const atStart = await pad()
   check('a long code line: with the caret at its end or back at its start, the code keeps its padding from the box\'s edge', atEnd.right >= 12 && atStart.left >= 12, JSON.stringify({ atEnd, atStart }))
   await h.hover(`${sel} .tiptap-code-block pre`); await wait(400)
+  // The header's tools stand over the code, never on it (22 Dec: they lay over the tops of the first line's letters).
+  const over = await h.evaluate((sel) => {
+    const block = document.querySelector(`${sel} .tiptap-code-block`), first = document.createRange()
+    first.selectNodeContents(block.querySelector('pre > code'))
+    const words = first.getClientRects()[0], tools = block.querySelector('.tiptap-code-controls').getBoundingClientRect(), name = block.querySelector('.tiptap-code-name').getBoundingClientRect()
+    return { tools: Math.round(tools.bottom * 10) / 10, name: Math.round(name.bottom * 10) / 10, words: Math.round(words.top * 10) / 10, middles: Math.abs((tools.top + tools.bottom - name.top - name.bottom) / 2) }
+  }, sel)
+  check('a code block pointed at: its name and its tools stand on one line over the code, clear of the first line', over.tools <= over.words + 0.5 && over.name <= over.words + 0.5 && over.middles <= 1, JSON.stringify(over))
   const button = h.locator(`${sel} .tiptap-code-block [data-code-wrap]`)
   const offered = await button.isVisible().catch(() => false)
   if (offered) await button.click()
