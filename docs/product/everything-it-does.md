@@ -1800,7 +1800,7 @@ Also: the sidebar looks “Haligtree” and “Notes first” (`h/place-homes.ts
 
 1. “Display” button (F): Sort, View as, Filter popover `h/display.tsx:860`
 2. “Sort by” with reverse (each sort can be flipped) `h/display.tsx:404, 435`
-3. Sorts for Writing/Gems: “Newest”, “Oldest”, “Recently changed”, “Longest unchanged”, “A to Z”, “Kind”, “Next review”, “Highest rated”, “Custom order”, plus any property `h/items-view.tsx:2012`; Inbox sorts `h/captures-view.tsx:1385`
+3. Sorts for Writing/Gems: “Newest”, “Oldest”, “Recently changed”, “Longest unchanged”, “A to Z”, “Kind”, “Next review”, “Highest rated”, “Your order”, plus any property `h/items-view.tsx:2012`; Inbox sorts `h/captures-view.tsx:1385`
 4. “Grouping”: Kind / None / Date / Source / First letter (Inbox adds: Book looked up in, Came from, Folder) `h/items-view.tsx:2023`, `h/captures-view.tsx:1386`
 5. “Sections as”: Islands / One list `h/display.tsx:757`
 6. “View as”: Compact / List / Small grid / Grid (keys 1 to 4) `h/display.tsx:53-56, 765`

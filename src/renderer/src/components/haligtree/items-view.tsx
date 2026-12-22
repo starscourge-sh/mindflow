@@ -530,7 +530,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
       event.preventDefault()
       // Sorted some other way, moving a row would change the sort under you: ask instead.
       if (view.sort !== 'manual')
-        return toast('Moving rows needs “Custom order”. Switch?', undefined, 'info', { label: 'Switch', key: 'S', run: () => (chime('shift'), setView({ ...view, sort: 'manual' })) })
+        return toast('Moving rows needs “Your order”. Switch?', undefined, 'info', { label: 'Switch', key: 'S', run: () => (chime('shift'), setView({ ...view, sort: 'manual' })) })
       // Among groups, a step can go into one or out of it: the row is followed wherever it lands.
       if (folding.rows) {
         const to = folding.step(row.id, by)
@@ -1976,8 +1976,8 @@ export function useItemDisplay(name: string, every: KeptNote[], withGroups = fal
   const density = columned ? (shownCount < FEW_FOR_COLUMNS ? 'list' : columnsOrList(view)) : view.density ?? 'list'
   // By kind only where there is more than one kind; by next review only where something is due for one (pieces of writing never are).
   // Named once: Display's "Sort" and the list's own right-click "Sort" offer the same orders.
-  // Recently changed turns round to Longest unchanged on its own row's arrow; Custom order says, while chosen, where folders go.
-  const sorts: Choice[] = [{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(all.some((one) => one.dueAt) ? [{ id: 'due', label: 'Next review' }] : []), ...(rated ? [{ id: 'rating', label: 'Highest rated' }] : []), ...byProp.choices, { id: 'manual', label: 'Custom order', hint: withGroups ? 'Folders on top, in your order; then the loose pages, where you put them' : undefined }]
+  // Recently changed turns round to Longest unchanged on its own row's arrow; Your order says, while chosen, where folders go.
+  const sorts: Choice[] = [{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(all.some((one) => one.dueAt) ? [{ id: 'due', label: 'Next review' }] : []), ...(rated ? [{ id: 'rating', label: 'Highest rated' }] : []), ...byProp.choices, { id: 'manual', label: 'Your order', hint: withGroups ? 'Folders on top, in your order; then the loose pages, where you put them' : undefined }]
   // Gems' "Your groups": each gem loose, or in a group you made (old gem folders became these, kept things 19 Dec);
   // under any other grouping the groups stand aside and every gem is in its section.
   const groupings: Choice[] = [...(asking ? [{ id: STATE, label: 'Open or answered' }] : []), ...(kinds ? [{ id: 'kind', label: 'Kind' }] : []), ...(gems ? [{ id: YOUR_GROUPS, label: 'Your groups', hint: 'Loose, or in groups you made' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(sourced ? [{ id: 'source', label: 'Source' }] : []), ...(all.length && all.every((one) => one.kind === 'word') ? [{ id: 'letter', label: 'First letter' }] : [])]
@@ -2134,7 +2134,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   type Part = { item: T } | { sub: string; items: T[]; parts: Part[] }
   type Block = { group?: string; items: T[]; parts?: Part[] }
   // A group opened as a page shows what it holds: its subgroups as the groups, its own notes loose.
-  // `own`: drawn in your own order, as it will be once a drop in a sorted list has switched it to “Custom order”.
+  // `own`: drawn in your own order, as it will be once a drop in a sorted list has switched it to “Your order”.
   const blocks = (from: Layout, list = shown ?? every, root: string | null | undefined = within, own = ordered): Block[] => {
     const visible = new Map(list.map((one) => [one.id, one]))
     const rank = new Map(list.map((one, at) => [one.id, at]))
@@ -2400,7 +2400,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     return name && (at === 0 || sectionOf(now[at - 1]) !== name) ? [name, loose.get(name)!] : undefined
   }
   // Only a move within where it already is needs your own order, laid out as you saw it: sorted, letting go there
-  // switches the list to “Custom order”, so what the drop shows is drawn that way (a list of another kind, Goals, keeps
+  // switches the list to “Your order”, so what the drop shows is drawn that way (a list of another kind, Goals, keeps
   // its own sort and is drawn so). Joining or leaving a group keeps the sort.
   const reorders = (next: Layout, ids: string[]): boolean => !next.make && groupOf(base, ids[0]) === groupOf(next, ids[0])
   const viewOf = (id: string, members: string[]): GroupView => {
@@ -2468,7 +2468,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     ordered,
     own: !!kind,
     // Sorted some other way, a row still carries: what that does is said once over the list, so the grip promises nothing else.
-    hint: ordered || kind ? undefined : { name: 'sorted-drag', said: 'Drag a row to move it: that puts this list in “Custom order”. Hold it on another row to make a group.' },
+    hint: ordered || kind ? undefined : { name: 'sorted-drag', said: 'Drag a row to move it: that puts this list in “Your order”. Hold it on another row to make a group.' },
     ...marks,
     list: tier,
   })

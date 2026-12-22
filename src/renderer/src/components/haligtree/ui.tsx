@@ -1956,8 +1956,11 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const hit = boxes.filter((at) => at.height && at.right > middle - half && at.left < middle + half)
       // Its usual height off the bottom, as the window sets it (the box lifts it over its own footer).
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-      const given = lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-bottom').trim() : ''
-      const usual = given ? parseFloat(given) * (given.endsWith('rem') ? rem : 1) : rem * 1.25
+      const given = (name: string): number | null => {
+        const said = lane.current ? getComputedStyle(lane.current).getPropertyValue(name).trim() : ''
+        return said ? parseFloat(said) * (said.endsWith('rem') ? rem : 1) : null
+      }
+      const usual = given('--toast-bottom') ?? rem * 1.25
       // As tall as the notice really is: a long one wraps to two lines, and stepped round as one line it stood over the
       // box it was meant to clear.
       const toast = lane.current?.querySelector<HTMLElement>('[data-toast]')
@@ -2011,7 +2014,7 @@ function useClearSpot(on: boolean, lane: React.RefObject<HTMLDivElement | null>)
       const low = clear?.top === undefined ? height - (typeof clear?.bottom === 'number' ? clear.bottom : usual) : 12 + tall
       // Against the lane where it would be, not where it has stepped to, so it does not swing back and forth.
       const left = strip?.left ?? 0
-      const right = pane?.width ? pane.right : width - (parseFloat(lane.current ? getComputedStyle(lane.current).getPropertyValue('--toast-right') : '') || 0)
+      const right = pane?.width ? pane.right : width - (given('--toast-right') ?? 0)
       const reach = Math.min(576, right - left - 32) / 2
       const meets = party.filter((at) => at.top < low && at.bottom > low - tall && at.right > (left + right) / 2 - reach && at.left < (left + right) / 2 + reach)
       const lifted: React.CSSProperties | undefined = !meets.length ? clear

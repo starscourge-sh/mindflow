@@ -704,7 +704,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   useEffect(() => readNames(editor, 0), [editor, writingNote]) // eslint-disable-line react-hooks/exhaustive-deps
   // Sent here for one note: the list comes in whole beside it once drawn (Page's `apart`).
   const sent = !!focus && (coming ?? open?.id) === focus
-  // Your own order too: drawn before it is read, a list in Custom order showed newest first for a frame.
+  // Your own order too: drawn before it is read, a list in Your order showed newest first for a frame.
   const listUnread = unloaded(all) || ownUnread || (everything && (unloaded(tasks) || !sources.ready))
   // What is around a note's words (who links to it, a thought on it) comes the frame after them.
   const later = useAfterFirstPaint()
@@ -1573,7 +1573,7 @@ export function useCaptureDisplay(name: string, all: CaptureMeta[], filter?: Vie
       facets={facets}
       items={kept}
       defaults={filter ?? {}}
-      sorts={[{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kindsHere > 1 ? [{ id: 'kind', label: 'Kind' }] : []), ...(rated ? [{ id: 'rating', label: 'Rating' }] : []), ...byProp.choices, { id: 'manual', label: 'Custom order' }]}
+      sorts={[{ id: 'newest', label: 'Newest', reverse: { id: 'first', label: 'Oldest' } }, { id: 'changed', label: 'Recently changed', reverse: { id: 'untouched', label: 'Longest unchanged' } }, { id: 'name', label: 'A to Z' }, ...(kindsHere > 1 ? [{ id: 'kind', label: 'Kind' }] : []), ...(rated ? [{ id: 'rating', label: 'Rating' }] : []), ...byProp.choices, { id: 'manual', label: 'Your order' }]}
       groups={[...(kindsHere > 1 ? [{ id: 'kind', label: 'Kind' }] : []), { id: 'none', label: 'None' }, { id: 'date', label: 'Date' }, ...(wordsOnly ? [{ id: 'letter', label: 'First letter' }] : []), ...(books ? [{ id: 'book', label: 'Book looked up in' }] : []), ...(sources > 1 ? [{ id: 'source', label: 'Came from' }] : []), ...(showArchived ? [{ id: 'folder', label: 'Folder' }] : [])]}
       density={density}
       onDensity={(next) => setView({ ...view, density: next })}

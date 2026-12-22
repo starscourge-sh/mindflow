@@ -1968,6 +1968,9 @@ export function Home(): React.JSX.Element {
   const { style: sideStyle } = useReadsIn(!settings || unloaded(away) || !countsIn || unloaded(pinsUsual) || unloaded(tags) || unloaded(recents))
   // Its width dragged by its edge (SideWidth), never on the narrow rail.
   const sideWide = !narrow && settings?.sidebarWidth ? settings.sidebarWidth : 0
+  // Its look's own width: the rail, with a ribbon or tabs above it, or plain. The notices' lane starts past it (it was a
+  // fixed 15rem: with a wider sidebar a notice stood up to 120px left of the page's middle, 22 Dec).
+  const sideRem = narrow ? 3 : ribbonOpen || topOpen ? 17.5 : 14
   // Come into from the welcome's "Open my book": the sidebar comes up with Home's parts, a little apart, never simply there.
   const [opened, setOpened] = useState(false)
   useEffect(() => {
@@ -2756,7 +2759,7 @@ export function Home(): React.JSX.Element {
     <TooltipProvider delayDuration={600} skipDelayDuration={400}>
     <div data-tab-look={settings?.tabsFade === false ? 'pills' : 'faded'} data-frame={settings?.darkFrame === false ? undefined : 'dark'} data-frame-grain={settings?.frameGrain === false ? undefined : ''} style={{ '--mf-frame-depth': settings?.frameDepth ?? 75 } as CSSProperties} className="isolate flex h-screen flex-col bg-background text-foreground">
       {/* Centred over the page, not the sidebar beside it. */}
-      <div data-toast-lane className={`contents ${sidebar ? (right ? (narrow ? '[--toast-right:4rem]' : '[--toast-right:15rem]') : (narrow ? '[--toast-left:4rem]' : '[--toast-left:15rem]')) : ''}`}><Toaster page={view.id} /></div>
+      <div data-toast-lane className="contents" style={sidebar ? { [right ? '--toast-right' : '--toast-left']: sideWide ? `${sideWide + 16}px` : `${sideRem + 1}rem` } as CSSProperties : undefined}><Toaster page={view.id} /></div>
       <ExportPreview />
       <WordNetSheet />
       <PutBookPicker />
@@ -3054,7 +3057,7 @@ export function Home(): React.JSX.Element {
       <Popover open={customizing} onOpenChange={setCustomizing}>
       <PopoverAnchor asChild>
       {/* Anything the sidebar opens, its menus too, was found by the sidebar (lib/usage.ts). */}
-      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={sideWide ? { ...sideStyle, width: sideWide } : sideStyle} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 w-12 [:root[data-fullscreen]_&]:mt-0' : sideWide ? '' : ribbonOpen || topOpen ? 'w-[17.5rem]' : 'w-56'} [:root[data-resizing]_&]:transition-none ${opened ? 'mf-opened-side' : ''}`}>
+      <aside data-chrome data-book-tint data-hero-still data-side-on={sidebar && settings?.sidebarOnWindow !== false ? 'window' : 'card'} data-on-frame={sidebar && settings?.sidebarOnWindow !== false ? '' : undefined} style={{ ...sideStyle, width: sideWide || `${sideRem}rem` }} onClickCapture={() => via('sidebar')} className={`group/side relative flex shrink-0 flex-col overflow-hidden rounded-xl border bg-accent/20 transition-[width] duration-200 ease-(--mf-ease) motion-reduce:transition-none ${narrow ? 'mt-9 [:root[data-fullscreen]_&]:mt-0' : ''} [:root[data-resizing]_&]:transition-none ${opened ? 'mf-opened-side' : ''}`}>
         {!narrow && <SideWidth onWidth={(px) => void haligtree.setSettings({ sidebarWidth: px })} />}
         {/* Room for the traffic lights, and somewhere to hold the window by.
             It stays put: only the list under the search scrolls, so nothing

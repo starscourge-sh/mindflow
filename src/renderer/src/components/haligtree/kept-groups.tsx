@@ -438,7 +438,7 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       const words =
         make ? (outer ? (n > 1 ? `New subgroup of ${num(n + 1)}` : `New subgroup in ${name(outer)}`) : n > 1 ? `New group of ${num(n + 1)}` : 'New group')
         : into !== own ? (into ? (isGroup(lead) ? `Put inside ${name(into)}` : own ? `Move ${some}to ${name(into)}` : `Add ${some}to ${name(into)}`) : isGroup(lead) ? `Move out of ${name(own)}` : `Remove ${some}from ${name(own)}`)
-        : `${n > 1 ? `Move ${num(n)} here` : 'Move here'}${ordered || ownSort ? '' : ' · Custom order'}`
+        : `${n > 1 ? `Move ${num(n)} here` : 'Move here'}${ordered || ownSort ? '' : ' · Your order'}`
       // In the gap row's own group (or first in the group whose row it is), the room sits close under it.
       const gapRow = gap !== null && gap >= 0 ? keys[gap] : undefined
       // First in its part, the row before it on show is another part's: the room sits just over the next row, under their heading.

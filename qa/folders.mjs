@@ -317,7 +317,13 @@ try {
   })
   check('the note\'s picker opens on “Find a folder…”, “Writing, at the top” and “All folders”, before any folder is used', before.field === 'Find a folder…' && before.top === 'Writing, at the top' && before.groups.at(-1) === 'All folders' && before.groups[0] === 'Writing', JSON.stringify(before))
   // Beside the row it was asked from, the window never dimmed (the gate's first rule).
-  const spot = await h.evaluate((id) => {
+  // Read once the card has grown to its size: measured on its way in, it stood 25 to 29px off the foot (22 Dec).
+  const spot = await h.evaluate(async (id) => {
+    for (let n = 0, was = 0, same = 0; n < 60 && same < 4; n++) {
+      const wide = document.querySelector('[data-folder-picker]')?.getBoundingClientRect().width ?? 0
+      same = wide === was ? same + 1 : 0; was = wide
+      await new Promise((done) => requestAnimationFrame(done))
+    }
     const row = document.querySelector(`[data-row][data-id="${id}"]`)?.getBoundingClientRect()
     const pick = document.querySelector('[data-folder-picker]')?.getBoundingClientRect()
     const dim = [...document.querySelectorAll('body *')].some((one) => { const s = getComputedStyle(one); return s.position === 'fixed' && one.getBoundingClientRect().width >= innerWidth - 2 && one.getBoundingClientRect().height >= innerHeight - 2 && /rgba\(0, 0, 0, 0\.[1-9]/.test(s.backgroundColor) })
@@ -1408,6 +1414,12 @@ try {
   const keptWide = (await c.v('settings')).sidebarWidth
   check('letting go of the sidebar\'s edge ends the drag: no resize cursor or lit edge left behind', !(await h.evaluate(() => document.documentElement.hasAttribute('data-resizing'))))
   check('dragging the sidebar\'s edge 60px widens it by as much, and the width is kept', !!grip && Math.abs(wideAfter - wideBefore - 60) <= 3 && Math.abs(keptWide - wideAfter) <= 2, `${Math.round(wideBefore)} → ${Math.round(wideAfter)}, kept ${keptWide}`)
+  // Notices are centred on the page, however wide the sidebar beside it (22 Dec: up to 120px left of its middle).
+  const middles = await h.evaluate(() => {
+    const mid = (el) => { const box = el?.getBoundingClientRect(); return box ? Math.round((box.left + box.right) / 2) : -1 }
+    return { notice: mid([...document.querySelectorAll('[data-toast-lane] > div')].at(-1)), page: mid([...document.querySelectorAll('[data-pane]')].find((one) => one.checkVisibility())) }
+  })
+  check('with the sidebar widened, a notice still stands at the page\'s middle', Math.abs(middles.notice - middles.page) <= 8, JSON.stringify(middles))
   await edge.dblclick().catch(() => {}); await wait(600)
   const wideBack = await widthSide.evaluate((el) => el.getBoundingClientRect().width).catch(() => 0)
   check('a double-click on its edge gives the sidebar back its own width', Math.abs(wideBack - wideBefore) <= 2 && !(await c.v('settings')).sidebarWidth, `${Math.round(wideBack)} against ${Math.round(wideBefore)}`)

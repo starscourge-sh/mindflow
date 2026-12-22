@@ -29,8 +29,9 @@ function scrollers(dom: HTMLElement, into: HTMLElement[]): HTMLElement[] {
   }
   // Quick capture's drawn frame is all of it there is to see: the window is
   // cut to it (one line tall as the pill), whatever size the page thinks it is.
-  const frame = dom.closest<HTMLElement>('.app-container')
-  if (frame) into.push(frame)
+  // A note's pane the same, whether its words fill it or not: a short note scrolls nothing, so nothing held the bar in,
+  // and over words at the margin it hung out over the sidebar (22 Dec).
+  for (const frame of [dom.closest<HTMLElement>('.app-container'), dom.closest<HTMLElement>('[data-pane]')]) if (frame) into.push(frame)
   return into
 }
 

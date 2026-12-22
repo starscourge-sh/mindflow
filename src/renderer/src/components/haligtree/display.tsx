@@ -524,7 +524,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }): R
  * Sort by as a Mac's menu lists it: every row the menu's own height, corners and gliding light (context-menu.tsx
  * MenuScroll's), the tick in a column of its own at the left, the chosen order's name in the chosen weight. An order
  * with two directions is one row: on the chosen one, an arrow at its right end turns it round (Newest to Oldest),
- * and the name says which way it now runs. What the chosen order does that its name does not say (Custom order
+ * and the name says which way it now runs. What the chosen order does that its name does not say (Your order
  * keeps folders on top) is its quiet second line, never a sentence loose among the rows.
  */
 function SortList({ sorts, sort, note, onSort }: { sorts: Choice[]; sort: string; note?: string; onSort: (id: string) => void }): React.JSX.Element {
