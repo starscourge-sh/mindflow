@@ -1240,7 +1240,6 @@ function GemDetail({ item, onOpen, top, back, board: place }: { item: KeptWhole;
         <NoteHeader className="-mt-3 mb-1" left={top} back={back} type={keptType(item)} table={keptTable(item)} id={item.id} copyKey={noteLinkText(item.id, name)} onShow={(body, key) => setPast(body === null ? null : { body, key: key ?? '' })}
           onRestored={() => void haligtree.item(item.id).then((fresh) => fresh && setRestored((was) => ({ body: fresh.body, rev: (was?.rev ?? 0) + 1 })))}
           edited={item.updatedAt} captured={item.createdAt} made="Saved" stage={stageOf({ archivedAt: item.archivedAt })}
-          source={{ who: item.attribution, where: item.medium, year: fieldOf(item.fields, 'year') }}
           word={word}
           pinned={!!item.pinnedAt} onPin={() => pin('captures', item.id, !item.pinnedAt)}
           board={board} details={!boardShown} tools={boardShown ? <span ref={setTools} className="contents" /> : undefined} size={past ? undefined : <NoteSize editor={ready} body={item.body} />}

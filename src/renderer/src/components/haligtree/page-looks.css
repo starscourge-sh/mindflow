@@ -262,7 +262,7 @@ html[data-motion='off'] [data-look-palette] .tiptap.ProseMirror img { transition
 }
 
 /* --- Across the margin (item 258): one picture a note runs the full width of the page, over the gutters and, with
-   “Source in the margin” on, over the margin column and its rule, as the bat sticker crosses the reference's rule. */
+   the “Margin” look on, over the margin column and its rule, as the bat sticker crosses the reference's rule. */
 /* Its width and step left come from the page's own gutters as they are drawn (`--mf-bleed-width`, `--mf-bleed-left`,
    pixels measured by Gutters in page-looks.tsx onto the words' box), keeping 1rem of each: it never reaches past the
    page, so the note is never scrolled sideways (139px, then 190px past the edge, 3 Dec). With the margin look on, the

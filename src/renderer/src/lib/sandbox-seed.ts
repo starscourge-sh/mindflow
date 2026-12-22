@@ -841,7 +841,7 @@ Heard it on a podcast about conspiracy theories, then saw a face in my toast the
   await field(apophenia, 'definition', 'Seeing meaningful patterns in random things.')
   await field(apophenia, 'example', 'Faces in clouds; a model that finds a cat in static.')
 
-  // Its book and edition stand in the margin on their own (a quote's source, page-looks.tsx); under the lines, the reader's
+  // Its book and edition are said under its lines (the quote's caption, note-powers.tsx); under those, the reader's
   // own two, and the plaque of him coming home cut out and stuck at the corner.
   await window.api.captures.save(odyssey, { fetched: true, body: laid(doc(`
 Tell me, O muse, of that ingenious hero who travelled far and wide after he had sacked the famous town of Troy. Many cities did he visit, and many were the nations with whose manners and customs he was acquainted; moreover he suffered much by sea while trying to save his own life and bring his men safely home; but do what he might he could not save his men, for they perished through their own sheer folly in eating the cattle of the Sun-god Hyperion; so the god prevented them from ever reaching home.

@@ -618,14 +618,12 @@ export const TOOL = 'flex size-7 shrink-0 items-center justify-center rounded-md
  * right, quietly, when it last changed (a click goes back through its
  * versions), and everything else behind the dots. `looking` takes the right side while an older text is shown.
  */
-export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, source, word, stage = 'kept', className = '', ...versions }: {
+export function NoteHeader({ left, place, back, type = 'capture', edited, captured, made = 'Captured', pinned, onPin, copyKey, menu, looking, board, tools, details = true, size, word, stage = 'kept', className = '', ...versions }: {
   /** Where the note is in its life (lib/notes.ts `stageOf`), as its row's menu reads it (capture-list.tsx `captureMenu`).
    *  In the Inbox, not settled: its “…” offers only what it is and where it goes, never Favorites, the lock, a date or
    *  Export, which are for kept notes. Put away (archived): only its way back, the Bin, and opening, reading and looking
    *  at it, and its link; nothing is made of it, marked, dated, laid out or copied until it is back. */
   stage?: NoteStage
-  /** Where its words came from, for “Source in the margin” (page-looks.tsx). */
-  source?: { who?: string | null; where?: string | null; year?: string | null }
   /** A kept word as a dictionary prints it, for “Dictionary entry” (page-looks.tsx). */
   word?: { word: string; phonetic?: string; part?: string; meaning?: string }
   left?: React.ReactNode

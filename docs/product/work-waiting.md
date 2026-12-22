@@ -683,7 +683,7 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] (19 Dec, ec13e6542 and 1c16c0311: the details float beside the covers, and together-looks checks nothing is under “New”) Books: the floating “New” covers the book panel's “Start reading” in an 820-tall window (helper line-gap).
 - [x] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left. **Done**: on a list the fold arrow stands on the left at every level (side-folder-section.tsx).
 - [x] (16 Dec, 1818f7a59) The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
-- [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
+- [x] (15 Dec, b0a073c85) The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"): gone from the margin; “said by” under the words is its one place.
 
 ## 16 Dec, afternoon (the owner's words)
 - [x] (16 Dec, 37bb173bb) "why can i scroll that far?" / "notice something" (the sidebar's ↓ with nothing below): the List's empty room was a sidebar tall under its last row.
