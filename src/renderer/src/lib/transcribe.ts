@@ -16,7 +16,7 @@ import { AUDIO_END } from '../../../main/media-words'
  * Plain paragraphs, so search finds them, they quote, Look Up reads them and they can become cards like any others.
  */
 type Segment = { text: string; start: number; end: number }
-type Transcript = { segments: Segment[]; text: string } | { error: { code: string; message: string } } | { stopped: true }
+type Transcript = { segments: Segment[]; text: string; /** Why the words stop before the recording does. */ cut?: string } | { error: { code: string; message: string } } | { stopped: true }
 /** One paragraph of a transcript, as it was written under the recording, and when in the recording it starts. */
 export type Spoken = { at: number; text: string }
 
@@ -195,6 +195,8 @@ export async function transcribe(editor: Editor, src: string): Promise<void> {
     writeWords(editor, src, spoken)
     chime("saved")
     const heard = spoken.length === 1 ? "A paragraph" : `${num(spoken.length)} paragraphs`
+    // Not all of it: said, with where the words stop, never passed off as the whole.
+    if ("cut" in result && result.cut) return toast(`Only part of it: the words stop at ${clock(result.segments[result.segments.length - 1].end)}. ${result.cut}`, () => writeWords(editor, src, was.spoken, was.lines), "error")
     // Undo here puts back the words exactly as said, wherever the note has moved since.
     if (!had.lines.length) return toast(tidied ? `${heard} of words under the recording, without the ums and repeats. Undo keeps them as said` : `${heard} of words, under the recording`, tidied ? () => writeWords(editor, src, said) : undefined, "success")
     // Transcribed again: the words it had are put back by Undo, wherever the note has moved since.

@@ -9,12 +9,13 @@ import { assetsDir } from './pictures'
 
 /**
  * Voice notes into words, on this Mac: Apple's own speech recognition, offline
- * wherever the Mac can, run by a small helper (native/transcribe.swift) that
+ * only, run by a small helper (native/transcribe.swift) that
  * says each sentence with its start and end. Nothing leaves the Mac, and it
  * costs nothing, so it is fine in a sold app.
  */
 export type Segment = { text: string; start: number; end: number }
-export type Transcript = { segments: Segment[]; text: string; onDevice: boolean } | { error: { code: string; message: string } } | { stopped: true }
+/** `cut`: why the words stop before the recording does, when they do. */
+export type Transcript = { segments: Segment[]; text: string; cut?: string } | { error: { code: string; message: string } } | { stopped: true }
 
 const STORED = /^(?:haligtree|mindflow):\/\/assets\/([a-f0-9]{64}\.[a-z0-9]+)$/
 
@@ -62,10 +63,11 @@ function run(args: string[], each?: (line: Record<string, unknown>) => void, key
 /** Speech recognition allowed: asked once (macOS remembers), never during a probe, which no one is there to answer. */
 async function allowed(): Promise<string> {
   const [now] = await run(['--status'])
-  const status = String(now?.status ?? 'not-determined')
+  // No answer at all: the helper could not be run, which is not macOS saying no.
+  const status = String(now?.status ?? 'failed')
   if (status !== 'not-determined' || process.env.HALIGTREE_QA_AWAY) return status
   const [asked] = await run(['--ask'])
-  return String(asked?.status ?? 'denied')
+  return String(asked?.status ?? 'failed')
 }
 
 /**
@@ -80,6 +82,7 @@ export async function transcribe(src: string, wav?: Uint8Array, locale?: string,
   stopping.delete(src)
   const status = await allowed()
   if (stopping.delete(src)) return { stopped: true }
+  if (status === 'failed') return { error: { code: 'unstarted', message: 'The words could not be made out: the part of Haligtree that listens did not start. Try again' } }
   if (status !== 'granted')
     return { error: { code: 'denied', message: 'Haligtree may not use speech recognition. Allow it in System Settings, under Privacy & Security, then Speech Recognition' } }
   let folder: string | null = null
@@ -99,10 +102,12 @@ export async function transcribe(src: string, wav?: Uint8Array, locale?: string,
     // Apple's own words for a Mac with Siri and Dictation off say what, not what to do.
     if (error && /siri and dictation are disabled/i.test(error.message))
       return { error: { code: 'denied', message: 'Speech recognition needs Dictation on: turn it on in System Settings, under Keyboard, then Dictation' } }
-    if (error) return { error }
-    const done = lines.find((one) => one.done)?.done as { text: string; onDevice: boolean } | undefined
-    if (!done) return { error: { code: 'failed', message: 'The words could not be made out. Try again' } }
-    return { segments: lines.filter((one) => one.segment).map((one) => one.segment as Segment), text: done.text, onDevice: done.onDevice }
+    const segments = lines.filter((one) => one.segment).map((one) => one.segment as Segment)
+    const done = lines.find((one) => one.done)?.done as { text: string } | undefined
+    if (done) return { segments, text: done.text }
+    // It stopped part way: the words it had made out are kept, and said to be only part.
+    const why = error ?? { code: 'failed', message: 'The words could not be made out. Try again' }
+    return segments.length ? { segments, text: segments.map((one) => one.text).join(' '), cut: why.message } : { error: why }
   } finally {
     if (folder) await rm(folder, { recursive: true, force: true })
   }
