@@ -40,6 +40,11 @@ export function edgeProps(edge: Edge): React.HTMLAttributes<HTMLElement> {
     tabIndex: 0,
     'aria-orientation': 'vertical',
     'aria-label': edge.label,
+    // No room to move (a list already at its least beside an open page): it offers no drag, neither its arrow nor its line.
+    onPointerEnter: (event) => {
+      const [least, most] = edge.range(event.currentTarget)
+      event.currentTarget.toggleAttribute('data-fixed', most - least < 1)
+    },
     // The caret stays in the note being written: an edge pressed is not a place to be.
     onMouseDown: (event) => event.preventDefault(),
     onDoubleClick: (event) => {

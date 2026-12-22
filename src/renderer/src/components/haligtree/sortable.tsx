@@ -148,7 +148,8 @@ const carriedOf = (id: string, event: Event): Lift | null => {
   const mark = (whole ?? look)?.cloneNode(true) as SVGSVGElement | undefined
   if (!whole) mark?.removeAttribute('class')
   // A project's own icon (an emoji or a picture, not a drawing) is its card's mark too (side-folder-section.tsx `ProjectMark`).
-  const own = node.querySelector<HTMLElement>('[data-project-own]')?.firstElementChild ?? undefined
+  // So is a goal's dot in its table: the first drawing on that row is the + of its “Log”.
+  const own = node.querySelector<HTMLElement>('[data-project-own], [data-goal-dot]')?.firstElementChild ?? undefined
   const icon = node.querySelector('[data-task-row], [data-subtask-row]') ? undefined : mark ?? own ?? [...node.querySelectorAll('svg')].find((one) => !one.closest('[data-grip], [data-folder-fold]'))
   // Its list's own part of the page: the nearest thing round it that holds another row. Rows of a list inside this row
   // (a task's own steps, sortable on their own) are not others: counted, a task with its steps open took its own box
@@ -539,6 +540,8 @@ type ListProps<T> = {
    * Note carried in the Inbox grouped by kind drew the line through “Quotes 4”).
    */
   groupOf?: (id: string) => string | undefined
+  /** What the card says for a plain move among the rows: "Move here", or that it also changes the list's sort ("Move here · Your order"). */
+  here?: string
   children: (items: T[]) => ReactNode
 }
 
@@ -588,7 +591,7 @@ function useHeld<T>(items: T[], keyOf: (item: T) => string): { shown: T[]; keys:
   }
 }
 
-function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNest, nests, nestSays, nestRight, places, parts, anchored, groupOf, children }: ListProps<T>): React.JSX.Element {
+function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNest, nests, nestSays, nestRight, places, parts, anchored, groupOf, here = 'Move here', children }: ListProps<T>): React.JSX.Element {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
   // Nothing to move or nest (several picked, a sort of its own): the same list, with no hand to lift a row. Drawn bare
   // instead, the list was a different tree and was made again from nothing, and its scroll went with it: a ⌘-click that
@@ -796,7 +799,7 @@ function Rows<T>({ items, keyOf, onMove, moveSays, along, alongSays, folds, onNe
       return point({ target: says.before, how: 'before', into: null, label: says.says, indent: 0, gap: at - 1, around: [] })
     }
     // Last of its part (a heading comes next), the room sits close under the row before it.
-    const label = says?.says ?? 'Move here'
+    const label = says?.says ?? here
     const more = alongIds.length ? alongSays?.(id, alongIds.length) ?? '' : ''
     // Made the subtask of the row it is on, from below: it lands just under that row, the line there too.
     const under = !!says && 'after' in says && !!says.after && from > to

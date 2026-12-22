@@ -639,7 +639,7 @@ html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:no
   --mf-padding: 1rem 4.75rem 0.25rem;
 }
 html[data-overhang] .app-container:not([data-pill]) .haligtree-editor-wrapper:not(.is-line, .is-plain):has(> :is(.tiptap-word-count, [data-count-room])) > .haligtree-editor-content {
-  padding-bottom: 1.75rem;
+  padding-bottom: var(--mf-count-room, 1.75rem);
 }
 /* The pill's height: its one line of writing (the editor's line, 1.6 times its words' size, which grow with “Text size”)
    and the room round it. 56px at 100%; never shorter, so main's floor (index.ts PILL) holds. Registered as a length so
@@ -3528,6 +3528,10 @@ html:is([data-dragging], [data-split-drag]), [data-carry-cursor='grabbing'] { cu
 html:is([data-stretching], [data-scrubbing]), [data-carry-cursor='ew-resize'] { cursor: ew-resize !important; }
 /* Carried over a part that will not take it (Pinned, Tags): the pointer says so. */
 html[data-drag-refused], [data-carry-cursor='not-allowed'] { cursor: not-allowed !important; }
+/* A panel's edge with no room to move offers no drag (lib/edge.ts). */
+[role='separator'][data-fixed] { cursor: default; }
+[role='separator'][data-fixed] > * { visibility: hidden; }
+
 /* A pane's edge dragged wider or narrower. */
 html[data-resizing], [data-carry-cursor='col-resize'] { cursor: col-resize !important; }
 [data-sortable-id] :is(input, textarea, [contenteditable="true"], [contenteditable="true"] *) { cursor: text; }
@@ -3858,7 +3862,7 @@ html[data-accent-try='own'] [data-tile-accent] { background: var(--sw-accent) !i
 }
 .mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open])::after,
 .mf-line-row:has(+ .mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open]))::after,
-[data-index]:has(+ [data-index] .mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open])) .mf-line-row::after { opacity: 0; }
+:is([data-index], [data-sortable-id]):has(+ :is([data-index], [data-sortable-id]) .mf-line-row:is(:hover, :focus-visible, [data-picked], [data-cursor], [data-open])) .mf-line-row::after { opacity: 0; }
 /* A row set aside (a question answered or let go, a closed goal, a paused card, a held task, a capture dealt with)
    stays plainly set aside and readable: every word in it, its name too, wears Faded Ink (4.5:1 or more on every ground,
    and stepped up where a hover or a pick steps quiet words up), and its pictures, icons and marks drop to half. Its own

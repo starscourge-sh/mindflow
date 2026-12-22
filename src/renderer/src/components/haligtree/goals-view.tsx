@@ -34,6 +34,9 @@ import { cn } from '@/lib/cn'
 import { Chips, Display, everySort, useView, type Choice, type Density } from './display'
 import { ListSearch, NoteList, type Entry } from './note-list'
 import type { Bundle } from './kept-groups'
+import { isGroup } from '@/lib/group-layout'
+import { SortableList, SortableRow } from './sortable'
+import type { Places } from './carry'
 import { RowMenu, copy, copyLinkItem, type MenuItem, type RowItem } from './row-menu'
 import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
@@ -583,21 +586,21 @@ const GOAL_COLUMNS = {
 }
 /**
  * The orders Goals' Table can go by, in Display and by clicking its column heads, each with its other direction. “Your
- * order” is the one goals are dragged into in Cards. A someday goal has no day and no time gone: those two are not
- * offered there.
+ * order” is the one goals are dragged into, here or in Cards. A someday goal has no day and no time gone: those two are
+ * not offered there.
  */
 const GOAL_SORTS: Choice[] = [
   { id: 'day', label: 'Nearest day', reverse: { id: 'far', label: 'Furthest day' } },
   { id: 'name', label: 'A to Z', reverse: { id: 'name-z', label: 'Z to A' } },
   { id: 'gone', label: 'Most time gone', reverse: { id: 'fresh', label: 'Least time gone' } },
   { id: 'log', label: 'Latest log', reverse: { id: 'quiet', label: 'Longest without a log' } },
-  { id: 'manual', label: 'Your order', hint: 'As you dragged them in Cards' }
+  { id: 'manual', label: 'Your order', hint: 'As you drag them, here or in Cards' }
 ]
 /** The Table's two shapes: one flat list, or the one or two that need you now over the rest. */
 const GOAL_GROUPS: Choice[] = [{ id: 'none', label: 'None' }, { id: 'needs', label: 'Needs you now', hint: 'First the goal with the nearest day, and the one left longest without a log' }]
-/** The table's rows by the chosen order; goals it cannot tell apart keep the list's own (`list` as given). */
-const goalsBy = (list: Item[], sort: string, today: string): Item[] => {
-  if (sort === 'manual') return list
+/** The table's rows by the chosen order (`own`: yours); goals it cannot tell apart keep the list's own (`list` as given). */
+const goalsBy = (list: Item[], sort: string, today: string, own: (a: string, b: string) => number): Item[] => {
+  if (sort === 'manual') return [...list].sort((a, b) => own(a.id, b.id))
   // A goal still open, by its day, a late one first; one closed, by how near its day is to now, so the latest leads.
   const day = (one: Item): number => (one.goalAt ? (one.closedAt ? Math.abs(daysLeft(one.goalAt, today)) : daysLeft(one.goalAt, today)) : Infinity)
   const gone = (one: Item): number => (one.goalAt ? wayThrough(one.goalFrom ?? dayKey(one.createdAt), one.goalAt) : -1)
@@ -621,7 +624,8 @@ const lastSaid = (item: Item): string => {
   return [when[0].toUpperCase() + when.slice(1), logsSaid(item.clues)].filter(Boolean).join(' · ')
 }
 
-function GoalTable({ needs, rest, today, sort, onSort, open, cursor, chosen, onRow, onLog, menuFor }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; open?: string; cursor?: string; chosen: string[]
+function GoalTable({ needs, rest, today, sort, onSort, open, cursor, chosen, onRow, onLog, menuFor, onMove, places }: { needs: Item[]; rest: Item[]; today: string; sort: string; onSort: (sort: string) => void; open?: string; cursor?: string; chosen: string[]
+  /** A row dragged beside another: your own order from then on. Unset while several are picked. */ onMove?: (id: string, target: string, after: boolean) => void; places: Places
   onRow: (event: React.MouseEvent, id: string) => void; onLog: (id: string) => void; menuFor: (one: Item) => RowItem[] }): React.JSX.Element {
   const by = sortColumn(sort, onSort)
   // Someday's goals have no day: its three columns stood there empty.
@@ -629,14 +633,18 @@ function GoalTable({ needs, rest, today, sort, onSort, open, cursor, chosen, onR
   // One head over the whole table, whatever its parts: drawn again over each part, one click seemed to sort only that one.
   const head = <TableHead columns={[by('Goal', 'name', 'name-z', GOAL_COLUMNS.name), ...(days ? [by('Day', 'day', 'far', GOAL_COLUMNS.day), by('Days left', 'day', 'far', `${GOAL_COLUMNS.left} text-xs`),
     by('Time gone', 'gone', 'fresh', GOAL_COLUMNS.gone)] : []), by('Last log', 'log', 'quiet', GOAL_COLUMNS.last)]} />
-  const part = (list: Item[]): React.JSX.Element => (
-    <div role="list" className="flex flex-col">
-      {list.map((one, at) => <GoalRow key={one.id} item={one} days={days} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
-        run={runAt(list, at, (each) => chosen.includes(each.id))} onRow={onRow} onLog={onLog} menu={menuFor(one)} />)}
-    </div>
+  const row = (list: Item[], one: Item, at: number): React.JSX.Element => <GoalRow key={one.id} item={one} days={days} today={today} open={open === one.id} cursor={cursor === one.id} picked={chosen.includes(one.id)}
+    run={runAt(list, at, (each) => chosen.includes(each.id))} onRow={onRow} onLog={onLog} menu={menuFor(one)} />
+  // Dragged as every list's rows are (sortable.tsx): among themselves, onto a tab that takes one, or off the list to the
+  // Bin, the sidebar and the split. From another sort the card says it also becomes your order, as Writing's does (the
+  // owner, 22 Dec: "why cant i drag to order here?" ... "in a way consisstent with other pages").
+  const rows = (
+    <SortableList items={rest} keyOf={(one) => one.id} onMove={onMove} places={places} here={sort === 'manual' ? undefined : 'Move here · Your order'}>
+      {(list) => <div role="list" className="flex flex-col">{list.map((one, at) => <SortableRow key={one.id} id={one.id}>{row(list, one, at)}</SortableRow>)}</div>}
+    </SortableList>
   )
   // Flat, as it comes; grouped (Display, Grouping), the ones that need you now stand as a part of their own over the rest.
-  if (!needs.length) return <div data-goals-table className="@container/goals list-edge mb-2">{head}{part(rest)}</div>
+  if (!needs.length) return <div data-goals-table className="@container/goals list-edge mb-2">{head}{rows}</div>
   const late = needs.some((one) => daysLeft(one.goalAt!, today) < 0)
   return (
     <div data-goals-table className="@container/goals list-edge mb-2">
@@ -644,12 +652,12 @@ function GoalTable({ needs, rest, today, sort, onSort, open, cursor, chosen, onR
       <section data-need-you aria-label="Needs you now" className="mt-6 flex flex-col gap-2">
         <SectionHead chip="Needs you now" n={1} size="sm" className="px-2"
           title={needs.length > 1 ? 'The nearest day, and the one left quiet longest' : late ? 'One goal is past its day' : 'The goal with the nearest day'} />
-        {part(needs)}
+        <div role="list" className="flex flex-col">{needs.map((one, at) => row(needs, one, at))}</div>
       </section>
       {rest.length > 0 && (
         <section data-goals-rest aria-label="Your other goals" className="mt-8 flex flex-col gap-2">
           <SectionHead chip="Your other goals" n={2} size="sm" className="px-2" title={`${num(rest.length)} more`} />
-          {part(rest)}
+          {rows}
         </section>
       )}
     </div>
@@ -672,7 +680,7 @@ function GoalRow({ item, days, today, open, cursor, picked, run, onRow, onLog, m
   const held = { onClick: (event: React.MouseEvent) => event.stopPropagation(), onContextMenu: (event: React.MouseEvent) => event.stopPropagation(), onKeyDown: (event: React.KeyboardEvent) => event.stopPropagation() }
   return (
     <RowMenu items={menu}>
-      <div role="listitem" tabIndex={0} data-goal-row={item.id} data-id={item.id} data-open={open ? '' : undefined} data-picked={picked || undefined} data-run={run} data-cursor={cursor || undefined}
+      <div role="listitem" tabIndex={0} data-row data-type="goal" data-goal-row={item.id} data-id={item.id} data-private={item.private ? '' : undefined} data-open={open ? '' : undefined} data-picked={picked || undefined} data-run={run} data-cursor={cursor || undefined}
         onClick={(event) => onRow(event, item.id)}
         className={`group/goalrow ${TABLE_ROW} min-h-11 ${picked ? PICKED : open ? '' : cursor ? TABLE_CURSOR : ''}`}
         style={open && !picked ? { background: `color-mix(in oklab, ${ACCENT} 9%, transparent)` } : undefined}>
@@ -922,7 +930,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
   const table = density === 'compact'
   // The Table sorts and groups as Tasks' lists do, in Display and by its column heads, kept with the view. Flat unless
   // “Needs you now” is chosen under Grouping (the owner, 21 Dec, of the two parts it always had: "it feels like a grouping
-  // you chose for me and id really like an option to just have a flat, sortable list"). Cards keeps your own order, by drag.
+  // you chose for me and id really like an option to just have a flat, sortable list"). Your own order is by drag, in both.
   const sorts = show === 'someday' ? GOAL_SORTS.filter((one) => one.id !== 'day' && one.id !== 'gone').reverse() : GOAL_SORTS
   const sort = everySort(sorts).some((one) => one.id === view.sort) ? view.sort : sorts[0].id
   // Under Goals, unsearched: the one or two that need you now, as cards over the list or the grouped table's first part.
@@ -984,7 +992,20 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     show === 'open' ? sectionsOf(listed, today) : undefined, undefined, { noun: ['goal', 'goals'] }, partOf)
   // The rows in the order they show: the groups first, then the loose goals.
   const drawn = folding.rows ?? listed
-  const rows = table ? goalsBy(drawn, sort, today) : drawn
+  // Table has no groups, so every goal is a row of it: one in a group folded in Cards was missing from it.
+  const rows = table ? goalsBy(listed, sort, today, own.compare) : drawn
+  // A row of the Table dragged, or moved with ⌥↑ ⌥↓, is put in your own order. From another sort the order on show is
+  // what the move starts from, and the list turns to yours, with Undo, as in Writing.
+  const move = (id: string, target: string, after: boolean, quiet = false): void => {
+    const was = view
+    const turns = sort !== 'manual'
+    if (turns) setView({ ...view, sort: 'manual' })
+    const whole = listOf(show)
+    // The groups' own places in Cards are kept, and so is every other tab's order.
+    own.move([...new Set([...whole.map((one) => one.id), ...own.order.filter((key) => isGroup(key) || byId.has(key)), ...byId.keys()])], id, target, after, quiet,
+      turns ? goalsBy(whole, sort, today, own.compare).map((one) => one.id) : undefined, turns ? () => setView(was) : undefined)
+  }
+  const places = { said: (place: string, id: string) => tabMove(id, place)?.label ?? null, drop: (id: string, place: string) => tabMove(id, place)?.run() }
   // The goals in the order they show, the cards first: what the open goal's arrows step through.
   const stepped = [...needs, ...rows]
   // What ↑ ↓ ↵ walk: the list's rows, or in Table every row, the part that needs you now first, as the table draws them.
@@ -1080,6 +1101,24 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // ⌥↑ ⌥↓ (or ⌥K ⌥J) move the keyboard's row in the Table, as they move a row in every list.
+  const nudge = useRef<(by: number) => void>(() => undefined)
+  nudge.current = (by) => {
+    const at = rows.findIndex((one) => one.id === walked[cursor]?.id)
+    if (!table || at < 0 || !rows[at + by]) return
+    move(rows[at].id, rows[at + by].id, by > 0, true)
+    setCursor(cursor + by)
+  }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const by = event.key === 'ArrowUp' || event.code === 'KeyK' ? -1 : event.key === 'ArrowDown' || event.code === 'KeyJ' ? 1 : 0
+      if (!by || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || !here() || typing()) return
+      event.preventDefault()
+      nudge.current(by)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const entries = !listShown ? [] : islanded([{ entries: listed.map(entryOf) }])[0].entries
   const islandFolds = <T extends { bundles: Bundle[] }>(folds: T): T => ({ ...folds, bundles: islanded(folds.bundles) })
   // ⌘G groups the picked goals (or the one under the cursor), ⇧⌘G lets their group go; ⌘K's "Group" too.
@@ -1127,7 +1166,8 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
         </FloatingSwitch></div>}
         {!listShown ? null : items.length && table ? (
           <GoalTable needs={needs} rest={rows} today={today} sort={sort} onSort={(next) => setView({ ...view, sort: next })} open={coming ?? open?.id} cursor={walked[cursor]?.id} chosen={several.chosen}
-            onRow={(event, id) => several.picking.click(event, id) || (chime('open'), pick(id))} onLog={logOn} menuFor={menuFor} />
+            onRow={(event, id) => several.picking.click(event, id) || (chime('open'), pick(id))} onLog={logOn} menuFor={menuFor}
+            onMove={several.chosen.length > 1 ? undefined : move} places={places} />
         ) : items.length ? (
           <div data-goals-column>
           {needs.length > 0 && (
@@ -1146,7 +1186,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           {needs.length > 0 && <h3 data-goals-rest className={`list-edge mt-6 ${GOALS_HEAD}`}>Your other goals</h3>}
           <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className="list-edge mb-2"
             folds={folding.rows ? { ...islandFolds(folding.folds(entryOf)), picked: several.chosen, days: false, onNewNote: pick,
-              parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
+              parts: { of: partOf, take: takes, drop: toDay }, places,
               } : undefined} />
           {/* What carrying a goal does, said once at the list's foot in the app's quiet line, never over the goals. */}
           <div className="list-edge"><OnceHint name={`goals-drag-${show}`} said={dragSaid} after="goals" when={listed.length > 1} plain /></div>
