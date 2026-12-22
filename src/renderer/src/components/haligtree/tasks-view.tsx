@@ -1235,6 +1235,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   // What a fresh start holds stays in its own tab, folded and dimmed under "On hold" at the foot: never moved out of sight.
   // Kept by name, as the lists are: Back to this page draws it at once from what was read last, and reads afresh.
   const allHeld = useLive(() => call<Task[]>('tasks:held'), [] as Task[], [], undefined, 'tasks-held')
+  /** Every task, those in Maybe too, which the list above leaves out: what a task's subtasks are counted and drawn from. */
+  const everyKid = useMemo(() => (allHeld.length ? [...every, ...allHeld] : every), [every, allHeld])
   // Only its own on a project's page, as its list is (a fresh start held every project's there).
   // Maybe too: Start fresh holds every open task in its archived "From before", and All's “Maybe 30” still listed them.
   const held = allHeld.filter((task) => (mode === 'alltasks' || homeOf(task) === home) && (!keep || keep(task)) && (!!project || !task.projectId || !away.has(task.projectId)))
@@ -1292,7 +1294,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
   const kidsShown = new Set<string>()
   const withKids = new Set<string>()
   /** A task's subtasks, light and full, for its count: the ones its fold shows (lib/tasks.ts countedKid). */
-  const kidsCounted = useMemo(() => kidCounts(every), [every])
+  const kidsCounted = useMemo(() => kidCounts(everyKid), [everyKid])
   const kidsCount = (id: string): { done: number; all: number } => kidsCounted.get(id) ?? { done: 0, all: 0 }
 
   // Later starts grouped by tag, its interests apart; every other tab by date.
@@ -1577,7 +1579,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     // The one nesting quick capture's Tasks tab draws by too (lib/tasks.ts). Folded shut a task is a plain row: a drop
     // after it is no drop among subtasks it is not showing.
     // Opened, a task shows every subtask its count counts, a ticked one struck where it stood; in Maybe, its held ones too.
-    const laid = nestSubtasks(live.map(([, list]) => list), every, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? false)))
+    const laid = nestSubtasks(live.map(([, list]) => list), everyKid, (task) => (withKids.add(task.id), kidSays(task.id) || (kidFolds.get(task.id) ?? false)))
     // Full subtasks folded away under their task: still counted, in their task's part (`ownTasks`, above).
     const after = new Set(laid.parts.flat().map((task) => task.id))
     for (const task of live.flatMap(([, list]) => list)) if (!after.has(task.id) && task.stepOf && task.status === 'open' && !task.heldAt) tuckedKids.set(task.stepOf, (tuckedKids.get(task.stepOf) ?? 0) + 1)

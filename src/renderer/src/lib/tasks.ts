@@ -388,16 +388,12 @@ export const useTypedName = (id: string): string | null => useSyncExternalStore(
 }, () => typedNames.get(id) ?? null)
 
 /**
- * A subtask its task's count counts, and so one its fold shows: open or done, light or full, wherever its own day puts
- * it; never one in the Bin, nor one held in Maybe (it stands there), unless its task is held in Maybe too (`heldTasks`):
- * then it stands under it. The count and the fold read this one rule: the count said "1/1" for a done subtask while the
- * fold drew open ones only, so pressing it opened nothing (the owner, 12 Dec: "says it has a sub item, but when i click
- * it there is no collapse").
+ * A subtask its task's count counts, and so one its fold shows: open or done, light or full, in Maybe or not, wherever its
+ * own day puts it; never one in the Bin. The count and the fold read this one rule: the count said "1/1" for a done
+ * subtask while the fold drew open ones only, so pressing it opened nothing (the owner, 12 Dec: "says it has a sub item,
+ * but when i click it there is no collapse"), and "1/2" over three, one of them in Maybe (22 Dec).
  */
-export const countedKid = <T extends Pick<Task, 'stepOf' | 'status' | 'heldAt'>>(task: T, heldTasks: Set<string>): task is T & { stepOf: string } => !!task.stepOf && task.status !== 'dropped' && (!task.heldAt || heldTasks.has(task.stepOf))
-
-/** The tasks held in Maybe, by id. */
-const heldIn = (every: Task[]): Set<string> => new Set(every.filter((task) => task.heldAt).map((task) => task.id))
+export const countedKid = <T extends Pick<Task, 'stepOf' | 'status'>>(task: T): task is T & { stepOf: string } => !!task.stepOf && task.status !== 'dropped'
 
 /**
  * A task list's subtasks drawn right under their task, indented on the tree line (Branches), wherever their task
@@ -417,8 +413,7 @@ export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, 
   const ids = new Set(all.map((task) => task.id))
   const top = new Map(all.map((task) => [task.id, task]))
   const under = (task: Task): boolean => !!task.stepOf && task.stepOf !== task.id && ids.has(task.stepOf) && !top.get(task.stepOf)?.stepOf
-  const held = heldIn(every)
-  const kids = [...all.filter(under), ...every.filter((task) => !ids.has(task.id) && countedKid(task, held) && under(task))].sort(yourOrder)
+  const kids = [...all.filter(under), ...every.filter((task) => !ids.has(task.id) && countedKid(task) && under(task))].sort(yourOrder)
   if (!kids.length) return { parts, nested, parents, guests }
   return {
     nested,
@@ -437,8 +432,7 @@ export function nestSubtasks(parts: Task[][], every: Task[], open: (task: Task, 
 /** Each task's subtasks counted once, done and all, light and full: the ones its fold shows (`countedKid`). */
 export function kidCounts(every: Task[]): Map<string, { done: number; all: number }> {
   const out = new Map<string, { done: number; all: number }>()
-  const held = heldIn(every)
-  for (const one of every) if (countedKid(one, held)) {
+  for (const one of every) if (countedKid(one)) {
     const at = out.get(one.stepOf) ?? { done: 0, all: 0 }
     out.set(one.stepOf, { done: at.done + (one.status === 'done' ? 1 : 0), all: at.all + 1 })
   }
