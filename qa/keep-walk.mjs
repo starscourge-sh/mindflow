@@ -1228,6 +1228,10 @@ try {
     check('Sources\' count is the same as a grid', (await count()) === sourceCount, `${await count()} vs ${sourceCount}`)
     await display('List')
     await footClear('Sources › Grid')
+    // The page's parts are headed alike, whichever way it shows them (“People 12” stood in bigger type than “Sources 9” under it, 22 Dec).
+    const heads = await h.evaluate(() => [...document.querySelectorAll('[data-page="sources"] [data-group-head]')].filter((el) => el.getClientRects().length)
+      .map((el) => `${el.dataset.groupHead}: ${getComputedStyle(el).fontSize}, ${Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft))}`))
+    check('Sources › Grid heads every part in one size, on one left edge', heads.length > 1 && new Set(heads.map((one) => one.split(': ')[1])).size === 1, heads.join(' | '))
     reached.add('sources:grid')
   })
 

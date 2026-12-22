@@ -18,6 +18,7 @@ import { call, unloaded, useLive, haligtree } from '@/lib/haligtree'
 import { UNATTRIBUTED, VOICE_TINT, askRename, openSource, pageRef, readFocus, sources, type SourceField, type SourceItem, type SourceSummary, type Voice } from '@/lib/sources'
 import { Avatar } from './avatar'
 import { ListSearch, NoteList, type Entry } from './note-list'
+import { SectionHead } from './kept-groups'
 import { Example } from './example'
 import { Display, useView } from './display'
 import { Count, Empty, NewButton, NoMatch, FoldItem, Grows, MenuRows, Page, Tip, ask, askSure, openTag, quietly, sayNow, toast, typing } from './ui'
@@ -1027,7 +1028,8 @@ function FaceGrid({ people, title = 'People' }: { people: SourceSummary[]; title
   const quiet = title === NAMED_ONLY
   return (
     <section data-people-grid={title === 'People' ? '' : undefined} data-characters-grid={title === 'Characters' ? '' : undefined} data-named-only={quiet ? '' : undefined} className={cn('mx-3 mb-2', quiet && 'mt-6')}>
-      <h3 className="mb-2 flex items-center gap-2 px-2 text-heading font-semibold">{title} <Count n={people.length} className="text-control font-normal text-muted-foreground" /></h3>
+      {/* Headed as the lists around it are, the page's other way of showing the same people. */}
+      <SectionHead head={[title, people.length]} first />
       <div className="grid gap-x-2 gap-y-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${quiet ? 7 : 10}rem, 1fr))` }}>
         {people.slice(0, all ? undefined : FACES_SHOWN).map((one) => (
           <PersonMenu key={one.name} name={one.name} work={one.work ?? ''}>
