@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { countSpan, sinceFresh, spanBounds, type SpanName } from './counts'
+import { goalWork } from './goal-work'
 import { dayjs } from './dates'
 
 /**
@@ -72,10 +73,11 @@ export function registerStatsMore(): void {
     return { all, untouched: pages.length, pages: pages.slice(0, 6) }
   })
 
-  // Goals: each open goal's steps (its logs, `glosses`) in each of the last four weeks, and its day.
+  // Goals: each open goal's steps (its logs, and what the tasks and habits that are part of it came to, as its page lists
+  // them) in each of the last four weeks, and its day.
   ipcMain.handle('haligtree:stats:goals', () => {
     const goals = db.prepare("select id, title, goal_at as day from nuggets where tier = 'goal' and closed_at is null and binned_at is null and archived_at is null order by goal_at is null, goal_at").all() as { id: string; title: string; day: string | null }[]
-    const steps = db.prepare('select created_at as at from glosses where item_id = ? and created_at >= ?')
+    const steps = db.prepare(`select * from (select created_at as at from glosses where item_id = ?1 union all select at from (${goalWork('?1')})) where at >= ?2`)
     const from = Date.now() - 28 * 86_400_000
     return goals.map((goal) => {
       const weeks = [0, 0, 0, 0]

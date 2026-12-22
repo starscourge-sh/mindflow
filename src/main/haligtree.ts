@@ -74,7 +74,8 @@ import { assetsDir } from './pictures'
 import { asHtml, deckPackage } from './anki-export'
 import { ALERT_AT, againAlerts, dueAlerts } from './task-alerts'
 import { eventFromBin, eventToBin, eventsInBin, forgetEvents } from './events'
-import { forgetPractices, practiceFromBin, practiceToBin, practicesInBin } from './practices'
+import { forgetPractices, practiceFromBin, practiceTables, practiceToBin, practicesInBin } from './practices'
+import { goalWork } from './goal-work'
 import type { Nudge } from './nudge'
 import { isTagWord, nameWithoutTags, tagWritten, tagsIn, withoutTags } from './tag-words'
 import { tagLine } from './tags-off-name'
@@ -1588,6 +1589,8 @@ export function registerHaligtree(): void {
     }
   }
   column('task_done', 'session_id text')
+  // Every tick of one task, found by it: a goal's list reads the ticks of each habit that is part of it (goal-work.ts).
+  db.exec('create index if not exists task_done_by_task on task_done(task_id, done_at)')
   column('nuggets', 'superseded_by text')
   column('nuggets', 'revisions integer not null default 0')
   column('nuggets', 'edited_since_review integer not null default 0')
@@ -3691,24 +3694,17 @@ export function registerHaligtree(): void {
   // What its steps came to, read from the tasks themselves (no copies kept): each step ticked done, each thought in a
   // step's Log and each focus session ended on one, newest first, every line named by its task. The goal's page lists
   // them in its log beside its own logs (the owner, 6 Dec: "task updates are also goal logs").
-  handle('goal:trail', (id: string) => db.prepare(`select * from (
-      select 'done' as kind, t.id || ':done' as id, t.id as taskId, t.title, t.completed_at as at, null as body, null as ms
-        from tasks t where t.goal_id = ?1 and t.status = 'done' and t.completed_at is not null
-      union all select 'thought', g.id, t.id, t.title, g.created_at, g.body, null
-        from glosses g join tasks t on t.id = g.item_id where t.goal_id = ?1 and t.status != 'dropped'
-      union all select 'session', s.id, t.id, t.title, s.ended_at, nullif(trim(coalesce(s.recap, '')), ''), ${sessionMs('s.')}
-        from sessions s join tasks t on t.id = s.task_id where t.goal_id = ?1 and t.status != 'dropped' and s.ended_at is not null and s.abandoned_at is null
-    ) order by at desc`).all(String(id)))
+  handle('goal:trail', (id: string) => db.prepare(`select * from (${goalWork('?1')}) order by at desc`).all(String(id)))
   // Each goal under way in a span (a digest's "Your goals this week"), with what it got in it, its own logs and its
   // steps' work alike, and when it was last touched at all. Under way: not settled, or reached within the span.
   handle('goals:attention', (from: string, to: string) => db.prepare(`select n.id, n.title, n.goal_at as goalAt, n.created_at as createdAt, n.closed_how as closedHow,
-      (select count(*) from tasks t where t.goal_id = n.id and t.status = 'done' and t.completed_at between ?1 and ?2) as done,
+      (select count(*) from (${goalWork('n.id')}) where kind = 'done' and at between ?1 and ?2) as done,
       (select count(*) from tasks t where t.goal_id = n.id and t.status != 'dropped' and coalesce(t.goal_linked_at, t.created_at) between ?1 and ?2) as added,
       (select count(*) from tasks t where t.goal_id = n.id and t.status != 'dropped') as steps,
-      (select count(*) from sessions s join tasks t on t.id = s.task_id where t.goal_id = n.id and t.status != 'dropped' and s.abandoned_at is null and s.ended_at between ?1 and ?2) as sessions,
-      (select coalesce(sum(${sessionMs('s.')}), 0) from sessions s join tasks t on t.id = s.task_id where t.goal_id = n.id and t.status != 'dropped' and s.abandoned_at is null and s.ended_at between ?1 and ?2) as ms,
+      (select count(*) from (${goalWork('n.id')}) where kind = 'session' and at between ?1 and ?2) as sessions,
+      (select coalesce(sum(ms), 0) from (${goalWork('n.id')}) where kind = 'session' and at between ?1 and ?2) as ms,
       (select count(*) from glosses g where g.item_id = n.id and g.created_at between ?1 and ?2)
-        + (select count(*) from glosses g join tasks t on t.id = g.item_id where t.goal_id = n.id and t.status != 'dropped' and g.created_at between ?1 and ?2) as logs,
+        + (select count(*) from (${goalWork('n.id')}) where kind = 'thought' and at between ?1 and ?2) as logs,
       ${goalTouched('n.id')} as touched
     from nuggets n where n.tier = 'goal' and n.archived_at is null and n.created_at <= ?2
       and (n.closed_at is null or (n.closed_how = 'made it' and n.closed_at between ?1 and ?2))
@@ -5883,6 +5879,7 @@ export function registerHaligtree(): void {
   // (70 ms of main with five years of them, on every page that shows a timer).
   // A task's own sessions, found by it (its time spent, Stats' estimates against time spent) rather than by walking every ended one.
   db.exec('create index if not exists sessions_by_end on sessions(ended_at); create index if not exists sessions_by_task on sessions(task_id, ended_at)')
+  practiceTables(db)
   handle('sessions', (taskId: string) =>
     // Its practice's sessions too, once ended (a running one belongs to the practice's own pill), marked so the
     // task's log does not repeat the practice's own line: practice minutes count toward the routine they practise.
@@ -6630,9 +6627,7 @@ function freeGoalColor(): string {
 export const goalTouched = (id: string): string => `nullif(max(
     coalesce((select max(created_at) from glosses where item_id = ${id}), ''),
     coalesce((select max(coalesce(goal_linked_at, created_at)) from tasks where goal_id = ${id} and status != 'dropped'), ''),
-    coalesce((select max(completed_at) from tasks where goal_id = ${id} and status = 'done'), ''),
-    coalesce((select max(g.created_at) from glosses g join tasks t on t.id = g.item_id where t.goal_id = ${id} and t.status != 'dropped'), ''),
-    coalesce((select max(s.ended_at) from sessions s join tasks t on t.id = s.task_id where t.goal_id = ${id} and t.status != 'dropped' and s.abandoned_at is null), '')), '')`
+    coalesce((select max(at) from (${goalWork(id)})), '')), '')`
 
 /** An open goal, as the menu bar, nudges and milestones read it. */
 export type OpenGoal = { id: string; title: string; goalAt: string; goalFrom: string; private: number; createdAt: string; lastLog: string | null; beacon: 'always' | 'sometimes' | 'off' | null }

@@ -69,8 +69,8 @@ export const practiceFromBin = (id: string): boolean => database().prepare('upda
 export const forgetPractices = (id?: string): number =>
   Number((id ? database().prepare('delete from practices where id = ? and binned_at is not null').run(id) : database().prepare('delete from practices where binned_at is not null').run()).changes)
 
-export function registerPractices(): void {
-  const db = database()
+/** The practices' tables, made with the sessions' (haligtree.ts): a goal's work is read through them (goal-work.ts). */
+export function practiceTables(db: ReturnType<typeof database>): void {
   db.exec(`create table if not exists practices (
     id text primary key, name text not null, days text not null default '[0,1,2,3,4,5,6]', at text not null default '21:00',
     target_min integer not null default 30, load_kind text, load text, created_at text not null, binned_at text,
@@ -91,12 +91,18 @@ export function registerPractices(): void {
   } catch {
     // Already there.
   }
-  practicesToTasks(db)
   if (!(db.prepare('pragma table_info(sessions)').all() as { name: string }[]).some((one) => one.name === 'practice_id')) {
     db.exec('alter table sessions add column practice_id text')
     // The log line, once written: a session ended anywhere (⌘K, sleep, away) gets its line too.
     db.exec('alter table sessions add column practice_logged integer')
   }
+  // A practice's own sessions, found by it: a goal's work reads them on every list of goals.
+  db.exec('create index if not exists sessions_by_practice on sessions(practice_id, ended_at) where practice_id is not null')
+}
+
+export function registerPractices(): void {
+  const db = database()
+  practicesToTasks(db)
   const handle = (channel: string, run: (...args: never[]) => unknown): void =>
     void ipcMain.handle(`haligtree:${channel}`, (_event, ...args) => run(...(args as never[])))
   // Practices change only practice views: never every list of notes.

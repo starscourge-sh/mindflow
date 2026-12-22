@@ -130,7 +130,7 @@ export function UntouchedSection(): React.JSX.Element | null {
 }
 
 type GoalSteps = { id: string; title: string; day: string | null; weeks: number[] }[]
-/** Each open goal's steps (its logs) in each of the last four weeks, and the weeks left to its day. */
+/** Each open goal's steps (its logs, and its tasks' and habits' work) in each of the last four weeks, and the weeks left to its day. */
 export function GoalStepsSection(): React.JSX.Element | null {
   const goals = useLive(() => window.api.haligtree('stats:goals') as Promise<GoalSteps>, null as GoalSteps | null)
   useReading(!goals)
@@ -144,7 +144,7 @@ export function GoalStepsSection(): React.JSX.Element | null {
   }
   return (
     <Section title="Steps toward your goals">
-      <p data-goal-rule className="text-meta text-(--mf-muted-strong)">A step is a log written on a goal. A goal does not say how many steps it needs, so each is set beside the weeks left to its day, not against a number made up for it.</p>
+      <p data-goal-rule className="text-meta text-(--mf-muted-strong)">A step is a log on the goal, or something done on a task or habit that is part of it. A goal does not say how many steps it needs, so each is set beside the weeks left to its day, not against a number made up for it.</p>
       <ul data-goal-steps className="flex flex-col gap-1">
         {stepped.slice(0, 8).map((one) => (
           <li key={one.id}>
