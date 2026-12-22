@@ -335,17 +335,27 @@ const bound = (cloth: string): CSSProperties => ({ '--mf-cloth': cloth, '--mf-we
 /** A title kept whole: cut only past 70 letters, and then at a word. */
 const whole = (title: string): string => (title.length > 70 ? `${title.slice(0, 69).replace(/\s+\S*$/, '')}…` : title)
 
+/** The size a page's labels are set at, the least any title on the shelf is pressed in, and how wide a letter runs for its size. */
+const LEAST = 0.66, LETTER = 0.66
+/** The lines a title needs down a spine at that least size: one if it fits, else as many as it takes broken at its words. */
+const linesOn = (text: string, along: number): number => {
+  const run = text.length * LETTER * LEAST
+  return run <= along ? 1 : Math.max(2, Math.ceil(run / (0.925 * along)))
+}
+/** A long title is a thicker book, as on a real shelf: on the thinnest cloth "The Picture of Dorian Gray" was pressed in 7 px (22 Dec). */
+const spineWidth = (title: string, w: number, h: number): number => Math.max(w, linesOn(whole(title), h - 2.5) * LEAST * 1.1 + 0.75)
+
 /**
  * A cloth spine, made of the app's own book's parts (book-box.tsx, shelf.css): woven cloth over a round back, a valley at
  * each joint, two foil rules at its head and foot, and its title pressed in foil between them, whole, on one line or
- * two broken at a word. Plain rectangles with a name on them stood beside the one real book (the owner, 16 Dec: "why
+ * more broken at a word. Plain rectangles with a name on them stood beside the one real book (the owner, 16 Dec: "why
  * only the opened book, looks realistic").
  */
 function ClothSpine({ title, cloth, h, w, by }: { title: string; cloth: string; h: number; w: number; /** How far its words show: they go as the book comes round. */ by?: { to: number; delay: number } }): React.JSX.Element {
   const text = whole(title)
   const along = h - 2.5
-  const one = along / (text.length * 0.66)
-  const size = one >= 0.66 ? Math.min(1, w * 0.42, one) : Math.max(0.5, Math.min(0.72, (w - 0.75) / 2.2, (1.85 * along) / (text.length * 0.66)))
+  const lines = linesOn(text, along)
+  const size = lines === 1 ? Math.min(1, w * 0.42, along / (text.length * LETTER)) : Math.max(0.5, Math.min(0.72, (w - 0.75) / (lines * 1.1), (lines * 0.925 * along) / (text.length * LETTER)))
   return (
     <span className="mf-book-case absolute inset-0 block" style={bound(cloth)}>
       <span data-series-cloth className="mf-book-spine absolute inset-0 flex items-center justify-center overflow-hidden" style={{ borderRadius: '0.5em / 3px' }}>
@@ -353,7 +363,7 @@ function ClothSpine({ title, cloth, h, w, by }: { title: string; cloth: string; 
         <span aria-hidden className="mf-book-spine-rule" style={{ top: '0.55em', insetInline: 6 }} />
         <span aria-hidden className="mf-book-spine-rule" style={{ bottom: '0.55em', insetInline: 6 }} />
         <motion.span className="mf-book-spine-words" initial={by ? { opacity: 1 } : false} animate={{ opacity: by ? by.to : 1 }} transition={{ duration: 0.5, ease: EASE, delay: by?.delay ?? 0 }}
-          style={{ fontSize: `${size}em`, lineHeight: 1.08, maxHeight: `${along / size}em`, whiteSpace: one >= 0.66 ? 'nowrap' : 'normal' }}>
+          style={{ fontSize: `${size}em`, lineHeight: 1.08, maxHeight: `${along / size}em`, whiteSpace: lines === 1 ? 'nowrap' : 'normal' }}>
           <span aria-hidden className="mf-book-spine-deboss">{text}</span>
           <span className="mf-book-spine-title">{text}</span>
         </motion.span>
@@ -403,7 +413,8 @@ export function Shelf({ books, at }: { books: { title: string; by?: string | nul
     </motion.div>
   )
   const row = spines.map((one, i) => {
-    const { cloth, w, h } = SPINES[i % SPINES.length]
+    const { cloth, h, w: thin } = SPINES[i % SPINES.length]
+    const w = spineWidth(one.title, thin, h)
     // A hairline in the page's ink round each spine and the cover: in the dark look a dark cloth sat on the dark paper
     // with no edge at all, the book gone but for its title. Under it, where it stands, its own shadow.
     return (

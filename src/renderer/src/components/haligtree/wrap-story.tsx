@@ -2347,7 +2347,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       })
     }
     case 'weeks':
-      return sheet({ ratio: '1fr', a: <><Heading title={`${f.name}, as you kept it`} /><MonthOfWeeks from={f.from} /></> })
+      return sheet({ ratio: '1fr', a: <><Heading title={`${f.name}, as you kept it`} /><MonthOfWeeks from={f.from} wrote={b.wroteOn} /></> })
     case 'days': {
       // Every day of the span written on says so once: "30 days of 30" and "a run of 30 days, 1 to 30 November" were the
       // same fact twice on one page (the roast, item 132).
@@ -2409,7 +2409,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
             {!p.lines.length && <p className="m-0 text-pretty" style={ROLE.body}>No day of the week or month stands apart yet: the days read about the same.</p>}
             {p.words.length > 0 && <p className="dp-line m-0 text-pretty" style={ROLE.small}>The words that came back most: {p.words.map((one) => `${one.word} (${one.n} days)`).join(', ')}.</p>}
           </div>
-          <Note>Counted from {plural(p.days, 'day')} with a mood, read on this Mac or set by you.</Note>
+          {/* The comparisons read every day with a mood in the book so far, the dots only this span's: said so, or 29 dots stood over "30 days" (22 Dec). */}
+          <Note>{p.days === m.days.length ? 'Each mood was' : `Compared over all ${num(p.days)} days with a mood in your book so far, each`} read on this Mac or set by you.</Note>
         </Piled>
       })
     }
@@ -2445,8 +2446,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
             {a.lastYear && <div data-wrap-last-year>
               <Label>This time last year</Label>
               <p className="m-0 mt-[0.4em] text-pretty" style={ROLE.body}>
-                {/* Never a figure of nothing ("0 days a week then", the 13 Dec walk): a year ago with no journal says so in words. */}
-                {a.lastYear.then.perWeek ? <>{plural(a.lastYear.then.perWeek, 'day')} a week then, {num(a.lastYear.now.perWeek)} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.</> : <>Hardly a day a week then; {num(a.lastYear.now.perWeek)} now, at {plural(a.lastYear.now.words, 'word')} an entry.</>}
+                {/* In whole days, the same span both years: "Hardly a day a week then; 0.6 now" said nothing anyone could picture (22 Dec). */}
+                You wrote on {plural(a.lastYear.then.days, 'day')} then and {num(a.lastYear.now.days)} now; {plural(a.lastYear.then.words, 'word')} an entry then, {num(a.lastYear.now.words)} now.
               </p>
               <p className="m-0 mt-[0.15em] text-pretty" style={ROLE.small}>“{cut(a.lastYear.line, 110)}”, {dayFull(a.lastYear.day)} last year</p>
             </div>}
@@ -2688,7 +2689,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         b: <div data-wrap-known className="my-auto">
           <p className="m-0 tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(8, 22 / num(k.kept).length)}em`, color: 'var(--wp-red)' }}>{num(k.kept)}</p>
           <p className="m-0 mt-[0.6em]" style={ROLE.label}>{k.kept === 1 ? 'card kept for a week or more' : 'cards kept for a week or more'}</p>
-          <Note className="mt-[0.5em]">Of {plural(k.of, 'card')} you reviewed {spanWord(f)}.</Note>
+          {/* Each card once: "242 cards reviewed" elsewhere counts every time a card came round. */}
+          <Note className="mt-[0.5em]">Of the {k.of === 1 ? 'one card' : plural(k.of, 'different card')} you reviewed {spanWord(f)}.</Note>
         </div>
       })
     }
@@ -3025,6 +3027,9 @@ const toldFor = new Map<string, Promise<Ready[]>>()
 /** And what came of it, kept as it arrives: Home drawn again (Back, a tab) has its cover in its first frame, never pushed down after its scroll is put back. */
 const toldNow = new Map<string, Ready[]>()
 let lastWrapSettings: { on: boolean; seen: string[] } | null = null
+// Started fresh: what was read of the old book's digests is let go. Kept for the session, the sidebar went on saying
+// "You wrote on 107 days" of a book whose every number had begun again (start-fresh's frames, 22 Dec).
+window.addEventListener('haligtree:fresh', () => (factsFor.clear(), toldFor.clear(), toldNow.clear()))
 const tellOut = (due: string[]): Promise<Ready[]> => {
   const key = due.join(' ')
   if (!toldFor.has(key)) toldFor.set(key, (async () => {
@@ -3054,8 +3059,10 @@ export function useWrapsOut(): Ready[] {
   const [out, setOut] = useState<Ready[]>(() => toldNow.get(due.join(' ')) ?? [])
   useEffect(() => {
     let live = true
-    void tellOut(due).then((told) => live && setOut(told))
-    return () => void (live = false)
+    const tell = (): void => void tellOut(due).then((told) => live && setOut(told))
+    tell()
+    window.addEventListener('haligtree:fresh', tell)
+    return () => ((live = false), window.removeEventListener('haligtree:fresh', tell))
   }, [due.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
   return out.filter((one) => due.includes(one.id)).map((one) => ({ ...one, seen: seen.includes(one.id) }))
 }

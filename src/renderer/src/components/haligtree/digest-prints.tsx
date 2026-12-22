@@ -482,7 +482,7 @@ export function PrintPile({ pictures, order, onOrder, at }: { pictures: (Shown &
   const top = pictures[order[0]]
   const calm = at === undefined || still()
   return (
-    <motion.button type="button" data-print-pile={pictures.length} data-print-top={top.id} data-wrap-own-keys={many ? `${last ? '' : 'ArrowRight '}${first ? '' : 'ArrowLeft'}` : undefined}
+    <motion.button type="button" data-own-focus="" data-print-pile={pictures.length} data-print-top={top.id} data-wrap-own-keys={many ? `${last ? '' : 'ArrowRight '}${first ? '' : 'ArrowLeft'}` : undefined}
       aria-label={`${top.title}, ${many ? `the top of ${pictures.length} photographs. Press to lift it off` : 'a photograph'}`}
       onClick={() => many && under()}
       onKeyDown={(event) => {

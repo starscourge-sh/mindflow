@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react'
-import { haligtree } from '@/lib/haligtree'
 import { useBookBegan } from '@/lib/books'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { TYPE } from './wrap-look'
@@ -9,24 +7,11 @@ import { issueOf } from '@/lib/share-card'
 /**
  * A long span opens on the shorter ones it gathers, drawn as the calendar pages the owner keeps as references
  * (Studio/ui references/calendars: a paper page, hairline cells, big numbers, pictures set across the cells, ink rings,
- * small months in the margin). The month is its own page with each week you kept laid across its row in that week's
+ * small months in the margin). The month is its own page with each week you wrote in laid across its row in that week's
  * painting; the year is a planner of twelve small months, each under its month's painting, every day you wrote ringed in
  * ink. Days before the book began stay faint, never missing, so a new book's first month reads true (the 18 Dec board,
  * "Day one").
  */
-type Seen = { kept: Set<string>; began: string | null }
-function useSeen(): Seen | null {
-  const began = useBookBegan()
-  const [kept, setKept] = useState<Set<string> | null>(null)
-  useEffect(() => {
-    let live = true
-    void haligtree.settings().then((settings) => live && setKept(new Set(settings.wrapsSeen ?? [])))
-    return () => void (live = false)
-  }, [])
-  // Both read before anything is drawn, so no day turns faint after it showed.
-  return kept && began !== undefined ? { kept, began } : null
-}
-
 const LABEL = { fontFamily: TYPE.label, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' } as const
 const INK = 'var(--wp-red)'
 // Faint, yet still read at 3 to 1 on the paper in either look: at 28% a day out of the month was 1.75 to 1.
@@ -55,8 +40,8 @@ function Small({ month }: { month: ReturnType<typeof dayjs> }): React.JSX.Elemen
   )
 }
 
-export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
-  const seen = useSeen()
+export function MonthOfWeeks({ from, wrote }: { from: string; wrote: string[] }): React.JSX.Element {
+  const began = useBookBegan()
   const month = dayjs(from).startOf('month')
   const today = dayKey()
   const start = month.subtract((month.day() + 6) % 7, 'day')
@@ -78,13 +63,15 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
         <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
           {weeks.map((monday) => {
             const id = `week:${dayKey(monday)}`
-            const kept = seen?.kept.has(id)
+            // A week you wrote in, as the year's months are ones you lived: counted by its own digest having been opened,
+            // the page was an empty calendar for anyone who had not (22 Dec frames: 78 things caught, and nothing on it).
+            const kept = wrote.some((day) => day >= dayKey(monday) && day < dayKey(monday.add(7, 'day')))
             const art = kept ? paintingFor(`ticket:${dayKey(monday)}`) : null
             return (
               <div key={id} data-month-week={dayKey(monday)} data-kept={kept || undefined} className="relative grid grid-cols-7">
                 {Array.from({ length: 7 }, (_, d) => {
                   const day = dayKey(monday.add(d, 'day'))
-                  const out = !monday.add(d, 'day').isSame(month, 'month') || (!!seen?.began && day < seen.began)
+                  const out = !monday.add(d, 'day').isSame(month, 'month') || (!!began && day < began)
                   return (
                     // A kept week's name stands on its Sunday's line after the date, at the day's right, and goes under the
                     // date where the day is too narrow for both: set at a fixed distance from the right, it lay over a
@@ -92,7 +79,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
                     <span key={day} className="relative flex flex-wrap content-start items-start justify-between gap-x-[0.4em] px-[0.5em] pt-[0.3em] tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em', color: out ? faint : 'var(--wp-ink)', outline: `1px solid ${rule}`, outlineOffset: '-0.5px' }}>
                       <span className="relative inline-grid place-items-center px-[0.3em]" style={day === today ? ring(day) : undefined}>{monday.add(d, 'day').date()}</span>
                       {d === 6 && kept && <span className="relative whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>Week {issueOf('week', dayKey(monday))}</span>}
-                      {day === seen?.began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>The book began</span>}
+                      {day === began && <span className="absolute left-[0.5em] bottom-[0.3em] whitespace-nowrap" style={{ ...LABEL, fontSize: '1em', color: INK }}>The book began</span>}
                     </span>
                   )
                 })}
@@ -108,7 +95,7 @@ export function MonthOfWeeks({ from }: { from: string }): React.JSX.Element {
 
 /** The year as a planner: twelve small months, each under its month's painting, every day written ringed. */
 export function YearOfMonths({ from, wrote }: { from: string; wrote: string[] }): React.JSX.Element {
-  const seen = useSeen()
+  const began = useBookBegan()
   const on = new Set(wrote)
   const today = dayKey()
   const months = Array.from({ length: 12 }, (_, i) => dayjs(from).startOf('year').add(i, 'month'))
@@ -118,7 +105,7 @@ export function YearOfMonths({ from, wrote }: { from: string; wrote: string[] })
       {months.map((month) => {
         const key = month.format('YYYY-MM')
         // Blank paper for a month before the book began or still to come: never a painting over nothing.
-        const lived = dayKey(month.endOf('month')) >= (seen?.began ?? '') && dayKey(month) <= today
+        const lived = dayKey(month.endOf('month')) >= (began ?? '') && dayKey(month) <= today
         const art = lived ? paintingFor(`ticket:${dayKey(month)}`) : null
         return (
           <div key={key} data-year-month={key} className="flex min-w-0 flex-col gap-[0.35em]">
@@ -129,7 +116,7 @@ export function YearOfMonths({ from, wrote }: { from: string; wrote: string[] })
             <div className="grid grid-cols-7 gap-y-[0.12em] text-center tabular-nums" style={{ fontFamily: TYPE.label, fontSize: '0.66em' }}>
               {daysOf(month).map((day, i) => {
                 if (!day) return <span key={`_${i}`} />
-                const before = !!seen?.began && day < seen.began
+                const before = !!began && day < began
                 return (
                   <span key={day} data-year-day={day} data-wrote={on.has(day) || undefined} className="mx-auto grid aspect-square w-full max-w-[1.9em] place-items-center"
                     style={{ color: before || day > today ? faint : 'var(--wp-ink)', ...(day > today ? DAY_SMALL.ahead : null), ...(on.has(day) || day === today ? ring(day) : null), ...(day === today ? { boxShadow: `inset 0 0 0 2.2px ${INK}` } : null) }}>

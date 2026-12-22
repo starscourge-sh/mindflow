@@ -100,7 +100,7 @@ export type AboutYou = {
   /** Words written on three or more days of the span against the tasks closed (and still open) with that word in them. */
   doing: { word: string; wrote: number; closed: number; open: string | null; line: string; day: string }[]
   /** The same weeks a year before against now: days written a week and words an entry; and a line from then. */
-  lastYear: { then: { days: number; perWeek: number; words: number }; now: { days: number; perWeek: number; words: number }; line: string; day: string } | null
+  lastYear: { then: { days: number; words: number }; now: { days: number; words: number }; line: string; day: string } | null
 }
 
 const parse = (text: string | null): unknown => {
@@ -312,11 +312,10 @@ function aboutYou(from: string, to: string): AboutYou | null {
       return line && day ? [{ word, wrote: days.length, closed: closedBy.get(stem) ?? 0, open: closedBy.has(stem) ? null : openBy.get(stem) ?? null, line, day }] : []
     })
 
-  // 3. This time last year: the same span a year before, as days a week and words an entry.
+  // 3. This time last year: the same span a year before, as days written on and words an entry.
   const [then0, then1] = [dayjs(from).subtract(1, 'year').format('YYYY-MM-DD'), dayjs(to).subtract(1, 'year').format('YYYY-MM-DD')]
   const before = pages.filter((one) => one.day >= then0 && one.day <= then1)
-  const weeks = Math.max(1, dayjs(to).diff(dayjs(from), 'day') / 7 + 1 / 7)
-  const figures = (list: { text: string }[]): { days: number; perWeek: number; words: number } => ({ days: list.length, perWeek: Math.round((list.length / weeks) * 10) / 10, words: list.length ? Math.round(list.reduce((n, one) => n + wordsIn(one.text).length, 0) / list.length) : 0 })
+  const figures = (list: { text: string }[]): { days: number; words: number } => ({ days: list.length, words: list.length ? Math.round(list.reduce((n, one) => n + wordsIn(one.text).length, 0) / list.length) : 0 })
   const fullest = [...before].sort((a, b) => wordsIn(b.text).length - wordsIn(a.text).length)[0]
   const lastYear = fullest && inSpan.length ? { then: figures(before), now: figures(inSpan), line: firstLine(fullest.text).slice(0, 180), day: fullest.day } : null
 

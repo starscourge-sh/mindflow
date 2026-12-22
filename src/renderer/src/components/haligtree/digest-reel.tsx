@@ -187,7 +187,7 @@ function Reel({ object, stops, print, under, accent, words, after }: { object: s
       <ul className="dr-days" data-reel-days onPointerLeave={() => clearTimeout(intent.current)}>
         {stops.map((one, i) => (
           <li key={one.key} data-reel-day={one.key}>
-            {one.ahead ? <span className="dr-day" data-up={i === up ? '' : undefined}>{one.row(i === up)}</span> : <button type="button" className="dr-day" data-up={i === up ? '' : undefined} aria-pressed={i === up}
+            {one.ahead ? <span className="dr-day" data-up={i === up ? '' : undefined}>{one.row(i === up)}</span> : <button type="button" data-own-focus="" className="dr-day" data-up={i === up ? '' : undefined} aria-pressed={i === up}
               onPointerEnter={() => (clearTimeout(intent.current), (intent.current = window.setTimeout(() => hand(i), 110)))} onClick={() => (clearTimeout(intent.current), hand(i, true))}>{one.row(i === up)}</button>}
           </li>
         ))}
@@ -237,18 +237,18 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
   const yours = days.filter((one) => one.picture).length
   return (
     <Reel object="reel" under={paintingFor(`days:${from}`)} accent={accent}
-      print={{ script: dayjs(from).format('D MMMM'), number: `Disc ${issue}`, pair: ['Week', dayjs(from).format('YYYY')], said: [`${plural(days.reduce((sum, one) => sum + one.n, 0), 'thing')} kept`, `on ${plural(days.filter((one) => one.written).length, 'day')}`], foot: yours ? [`Includes ${plural(yours, 'picture')}`, 'of yours'] : [] }}
+      print={{ script: dayjs(from).format('D MMMM'), number: `Disc ${issue}`, pair: ['Week', dayjs(from).format('YYYY')], said: [`${plural(days.reduce((sum, one) => sum + one.n, 0), 'thing')} written`, `on ${plural(days.filter((one) => one.written).length, 'day')}`], foot: yours ? [`Includes ${plural(yours, 'picture')}`, 'of yours'] : [] }}
       words={<>
         <h2 className="m-0 text-balance" style={display('2.2em')}>{heading}</h2>
         <p className="m-0 mt-[0.45em] text-pretty" style={small}>{note}</p>
       </>}
       stops={days.map((one) => ({
-        key: one.day, name: dayjs(one.day).format('ddd D'), ahead: one.ahead, aria: `${dayjs(one.day).format('dddd D MMMM')}: ${plural(one.n, 'thing')} kept`,
+        key: one.day, name: dayjs(one.day).format('ddd D'), ahead: one.ahead, aria: `${dayjs(one.day).format('dddd D MMMM')}: ${plural(one.n, 'thing')} written`,
         view: one.written && <DayPicture {...shown.get(one.day)!} />,
         row: (up) => <>
           <span className="tabular-nums whitespace-nowrap" style={label('0.7em', { letterSpacing: '0.06em', color: up ? 'var(--wp-red)' : 'var(--wp-quiet)' })}>{dayjs(one.day).format('ddd D')}</span>
           <span className="dr-day-line" style={one.written ? undefined : { color: 'var(--wp-quiet)', fontStyle: 'normal' }}>{one.line ?? (one.picture ? one.picture.title : one.written ? '' : one.ahead ? 'Still to come' : 'Nothing written')}</span>
-          {one.n > 0 && <span className="whitespace-nowrap tabular-nums" style={{ ...small, fontSize: '0.8em' }}>{num(one.n)} kept</span>}
+          {one.n > 0 && <span className="whitespace-nowrap tabular-nums" style={{ ...small, fontSize: '0.8em' }}>{num(one.n)} written</span>}
         </>
       }))} />
   )

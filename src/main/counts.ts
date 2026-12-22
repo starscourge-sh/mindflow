@@ -53,7 +53,7 @@ export type Counts = {
   kinds: Named[]
   /** Captures by local hour, 24 counts. */
   hours: number[]
-  /** Where the span's captures went: open (still in the Inbox), a gem, resolved, the Bin, Writing, a question, filed in a folder. */
+  /** Where the span's captures went: open (still in the Inbox), a gem, resolved, the Bin, Writing ('filed'), a question ('asked'). */
   went: Record<string, number>
   inbox: number
   gems: number; terms: number; pages: number; questions: number

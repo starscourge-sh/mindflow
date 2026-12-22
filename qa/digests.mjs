@@ -306,6 +306,8 @@ const pileAsDrawn = async () => {
   const met = new Set([first, second])
   for (let i = 2; i < n; i++) { await h.keyboard.press('ArrowRight'); await wait(600); met.add(await top()) }
   if (met.size !== n) wrong.push(`pile: → showed ${met.size} of ${n} prints`)
+  // Reached by keys it lifts its top print; no rectangle is drawn round the pile (22 Dec).
+  if (n > 2 && (await pile.evaluate((one) => getComputedStyle(one).outlineStyle)) !== 'none') wrong.push('pile: a rectangle stands round it')
   if ((await atNow()) !== page) wrong.push('pile: → turned the page before the pile was gone through')
   await h.keyboard.press('ArrowLeft'); await wait(600)
   if (n > 2 && ((await atNow()) !== page || (await top()) === [...met].at(-1))) wrong.push('pile: ← did not bring the last print back')
@@ -658,7 +660,7 @@ const objectPages = async (kind, said) => {
     })
     check(`${said}: it ends on its span's own keepsake, filling its half of the page, its figures beside it, each whole`, !!end && end.own && end.share > 0.9 && !end.out && end.figures >= 2 && end.beside && !end.cut.length && (end.period !== 'year' || end.tracks >= 2), JSON.stringify(end))
   }
-  // A month opens on its weeks (the 18 Dec board): its own calendar page, a row a week, each week you kept laid across
+  // A month opens on its weeks (the 18 Dec board): its own calendar page, a row a week, each week you wrote in laid across
   // its row in that week's painting, the picture loaded.
   if (kind === 'weeks') {
     const page = await h.evaluate(() => {
@@ -668,7 +670,7 @@ const objectPages = async (kind, said) => {
       const kept = rows.filter((one) => one.hasAttribute('data-kept'))
       return { rows: rows.length, kept: kept.length, painted: kept.filter((one) => one.querySelector('img')?.naturalWidth > 0).length, bare: rows.filter((one) => !one.hasAttribute('data-kept') && one.querySelector('img')).length }
     })
-    check(`${said}: the month opens on its own calendar page, each week you kept in its painting and no other`, !!page && page.rows >= 4 && page.rows <= 6 && page.painted === page.kept && !page.bare, JSON.stringify(page))
+    check(`${said}: the month opens on its own calendar page, each week written in under its painting and no other`, !!page && page.rows >= 4 && page.rows <= 6 && page.kept > 0 && page.painted === page.kept && !page.bare, JSON.stringify(page))
   }
   // A year opens on its months: a planner of twelve, every day written ringed and no other.
   if (kind === 'days' && await h.locator('[data-wrap-room] [data-wrap-year-months]').count()) {
@@ -903,7 +905,7 @@ try {
     await watchTurns()
     const seen = []
     const worn = new Set(), tagOn = [], cutLights = [], clippedWords = [], saidAgain = [], creditCut = [], faint = []
-    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], objects = []
+    const issues = [], empty = [], twice = [], cut = [], sums = [], uneven = [], nothing = [], lastYear = [], small = [], tiny = [], counted = [], seenShort = [], objects = [], unsaid = []
     const painted = {}
     let letter = ''
     let hours = null, days = null
@@ -940,6 +942,12 @@ try {
       uneven.push(...page.unevenInk.map((n) => `${kind}: ${n}`))
       nothing.push(...page.nothing.map((one) => `${kind}: ${one}`))
       if (page.lastYear) lastYear.push(kind)
+      // Two counts of one thing on a page say why they differ: "29 days" over "Counted from 30 days with a mood", "Of 53
+      // cards you reviewed" after "242 cards reviewed", and "Hardly a day a week then; 0.6 now" (22 Dec).
+      const dots = page.text.match(/(\d+) days?, a dot a day/)?.[1], over = page.text.match(/(\d+) days with a mood/)?.[1]
+      if (dots && over && dots !== over && !/with a mood in your book so far/.test(page.text)) unsaid.push(`${kind}: ${dots} days, then ${over}`)
+      if (/of \d+ cards? you reviewed/i.test(page.text)) unsaid.push(`${kind}: cards said twice, not that each counts once`)
+      if (page.lastYear && /\d\.\d now|hardly a day/i.test(page.text)) unsaid.push(`${kind}: last year in parts of a day`)
       for (const src of page.paintings) (painted[src] ??= new Set()).add(kind)
       tiny.push(...page.tiny.slice(0, 3).map((one) => `${kind}: ${one}`))
       counted.push(...page.aiCounts.map((n) => `${kind}: Hal AI says ${n}`))
@@ -1027,6 +1035,7 @@ try {
     check(`${period}: the focus receipt's rows add up to its total`, !sums.length, JSON.stringify(sums))
     check(`${period}: two words used as often are inked alike`, !uneven.length, JSON.stringify(uneven))
     check(`${period}: no figure of nothing ("0 days a week")`, !nothing.length, JSON.stringify(nothing))
+    check(`${period}: two counts of one thing say why they differ`, !unsaid.length, JSON.stringify(unsaid))
     check(`${period}: "This time last year" is said on one page, not two`, lastYear.length <= 1, JSON.stringify(lastYear))
     if (hours) hoursRead(period, hours)
     if (seen.includes('journal') && period !== 'year') dayByDayCheck(`${period} (${LOOK}, ${WIDTH} wide)`, days)
