@@ -9,7 +9,7 @@ import type { Slept } from '../main/session-log'
 import type { PictureLines } from '../main/picture-words'
 import { standInClipboard } from './stand-in-clipboard'
 import { sayOwnCopies } from './say-own-copies'
-import { encodeWebP, smaller, TURNS } from '../main/webp-encode'
+import { encodeWebP, isShot, smaller, TURNS } from '../main/webp-encode'
 
 // A test run's pages copy to and paste from main's stand-in, never the Mac's clipboard (main/pasteboard.ts).
 if (process.env.HALIGTREE_QA_AWAY)
@@ -148,7 +148,7 @@ const api = {
     // The picture's own bytes as a hash, sent with the smaller copy: the same file added from Media later is met, not
     // kept twice (main/media.ts turnedFrom).
     const from = small ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))].map((one) => one.toString(16).padStart(2, '0')).join('') : undefined
-    return ipcRenderer.invoke('save-image', small ? 'image/webp' : mime, small ?? bytes, from)
+    return ipcRenderer.invoke('save-image', small ? 'image/webp' : mime, small ?? bytes, from, isShot(bytes))
   },
 
   /** Store any file and get back the URL that reads it again. */

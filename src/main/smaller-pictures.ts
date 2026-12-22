@@ -6,7 +6,8 @@ import { join } from 'path'
 import { atomically, changed, database } from './captures'
 import { backUpWatched, backupDir, backupStatus } from './backup'
 import { assetsDir, lookAhead } from './pictures'
-import { inPage, smaller } from './webp'
+import { inPage, isShot, smaller } from './webp'
+import { keepShot } from './own-pictures'
 import { giveBack, giveBackRows, repointRows, sharedIn, sharedOf, swapper, type Place, type Turned } from './repoint-names'
 
 /**
@@ -104,8 +105,11 @@ async function run(): Promise<{ turned: number; before: number; after: number } 
   await inPage(async (encode) => {
     for (const { name, size } of await pngs()) {
       if (!existsSync(join(kept, name))) continue
-      const small = await smaller(await readFile(join(assetsDir(), name)), encode)
+      const original = await readFile(join(assetsDir(), name))
+      const small = await smaller(original, encode)
       if (!small) continue
+      // A screenshot says so in its PNG alone: written down, and it follows the picture to its new name (repoint).
+      if (isShot(original)) keepShot(name)
       const webp = `${createHash('sha256').update(small).digest('hex')}.webp`
       if (!existsSync(join(assetsDir(), webp))) fresh.add(webp)
       const temporary = join(assetsDir(), `${webp}.${randomUUID()}.tmp`)

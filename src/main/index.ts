@@ -44,7 +44,8 @@ import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } 
 import { catchFreezes } from './freeze-catch'
 import { appendFile, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'fs/promises'
 import { convertOnMac, MAC_CONVERTS } from './mac-convert'
-import { inPage, smaller, TURNS } from './webp'
+import { inPage, isShot, smaller, TURNS } from './webp'
+import { keepShot, registerOwnPictures } from './own-pictures'
 import { writeWhole, writeWholeSync } from './write-whole'
 import { basename, dirname, join, relative } from 'path'
 import { uptime } from 'os'
@@ -5954,6 +5955,7 @@ app.whenReady().then(() => {
     typeof name === 'string' && name.trim() && name.length <= 1024 ? bringLinked(name, typeof path === 'string' ? path : undefined) : { found: 'none', vault: false, unread: [] })
   registerPictures()
   registerPictureSight()
+  registerOwnPictures()
   registerContacts()
   registerPermissions()
   registerPeople()
@@ -6503,7 +6505,7 @@ app.whenReady().then(() => {
   ipcMain.handle('focus:shot', async (event) => {
     const shot = await shootScreen(displayOf(BrowserWindow.fromWebContents(event.sender)))
     if ('denied' in shot) return shot
-    const url = await storeImage('image/png', new Uint8Array(shot.png))
+    const url = await storeImage('image/png', new Uint8Array(shot.png), undefined, true)
     return url ? { url } : null
   })
   // The same for quick capture's note: the screen the box is on, and the app
@@ -6520,7 +6522,7 @@ app.whenReady().then(() => {
       if (box && box === prompt && !box.isDestroyed()) void refit(box)
     })
     if ('denied' in shot || 'cancelled' in shot) return shot
-    const url = await storeImage('image/png', new Uint8Array(shot.png))
+    const url = await storeImage('image/png', new Uint8Array(shot.png), undefined, true)
     return url ? { url, app: shot.app } : null
   })
   /**
@@ -6539,7 +6541,7 @@ app.whenReady().then(() => {
     try {
       const shot = await shootArea(box)
       if ('cancelled' in shot) return
-      const sent = 'denied' in shot ? shot : await storeImage('image/png', new Uint8Array(shot.png)).then((url) => (url ? { url, app: shot.app } : null))
+      const sent = 'denied' in shot ? shot : await storeImage('image/png', new Uint8Array(shot.png), undefined, true).then((url) => (url ? { url, app: shot.app } : null))
       if (!sent) return
       shotWaiting = sent
       if (!prompt?.isVisible() || !prompt.isFocused()) toggleWindow()
@@ -6982,11 +6984,14 @@ app.whenReady().then(() => {
     }
   })
 
-  ipcMain.handle('save-image', (_event, mime: unknown, bytes: unknown, from: unknown) =>
-    typeof mime === 'string' && bytes instanceof Uint8Array ? storeImage(mime, bytes, typeof from === 'string' && /^[a-f0-9]{64}$/.test(from) ? from : undefined) : '')
-  keepPicturesWith(storeImage)
-  /** `from`: the hash of the picture's own bytes when these are its smaller WebP copy, written down so Media knows them as one. */
-  async function storeImage(mime: string, bytes: Uint8Array, from?: string): Promise<string> {
+  ipcMain.handle('save-image', (_event, mime: unknown, bytes: unknown, from: unknown, shot: unknown) =>
+    typeof mime === 'string' && bytes instanceof Uint8Array ? storeImage(mime, bytes, typeof from === 'string' && /^[a-f0-9]{64}$/.test(from) ? from : undefined, shot === true || undefined) : '')
+  keepPicturesWith((mime, bytes) => storeImage(mime, bytes))
+  /**
+   * `from`: the hash of the picture's own bytes when these are its smaller WebP copy, written down so Media knows them as one.
+   * `shot`: it is a screenshot, by the mark in it or because Haligtree took it: written down too, as its copy cannot say so.
+   */
+  async function storeImage(mime: string, bytes: Uint8Array, from?: string, shot = isShot(bytes)): Promise<string> {
     // The same picture kept whole already (added from Media): that file, never a second copy of it.
     const whole = from && keptWhole(from)
     if (whole) return whole
@@ -6995,14 +7000,14 @@ app.whenReady().then(() => {
     const into = MAC_CONVERTS[mime]
     if (into && bytes.byteLength) {
       const shown = await convertOnMac(bytes, into).catch(() => null)
-      return shown ? storeImage(into === 'jpeg' ? 'image/jpeg' : 'image/png', shown) : ''
+      return shown ? storeImage(into === 'jpeg' ? 'image/jpeg' : 'image/png', shown, undefined, shot) : ''
     }
 
     // A PNG taken here (the clipboard collector, a snip, a picture from the web) is kept as WebP, about a fifth the
     // size (webp.ts); a page's own pictures were turned already, in the preload.
     if (TURNS.has(mime) && bytes.byteLength) {
       const small = await inPage((encode) => smaller(bytes, encode)).catch(() => null)
-      if (small) return storeImage('image/webp', small, createHash('sha256').update(bytes).digest('hex'))
+      if (small) return storeImage('image/webp', small, createHash('sha256').update(bytes).digest('hex'), shot)
     }
     const extension = EXTENSIONS[mime]
     if (!extension) return ''
@@ -7022,6 +7027,7 @@ app.whenReady().then(() => {
     // Its size and colours worked out now, so the note it lands in keeps its place.
     lookAhead(`${hash}.${extension}`)
     if (from) keptSmaller(from, `haligtree://assets/${hash}.${extension}`)
+    if (shot) keepShot(`${hash}.${extension}`)
 
     return `haligtree://assets/${hash}.${extension}`
   }

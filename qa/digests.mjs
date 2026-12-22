@@ -13,6 +13,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { crc32 } from 'node:zlib'
 import { checks, paintedFrames, jumpsIn } from './harness.mjs'
 import { pastArrival, sandbox } from './sandbox-lib.mjs'
 
@@ -184,7 +185,7 @@ const read = () => h.evaluate(() => {
   const aiCounts = [...ai.matchAll(/\b(\d+) (?:notes?|things?)\b/gi)].map((m) => m[1]).filter((n) => !new RegExp(`\\b${n}\\b`).test(before))
   // The Seen page's list adds up to its count: "6 pictures of your own" over 5 names and "and 1 more".
   const seenN = Number(/(\d+) pictures of your own/.exec(text)?.[1] ?? 0)
-  const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more in the pile/.exec(text)?.[1] ?? 0)
+  const seenListed = document.querySelectorAll('[data-wrap-print-names] li:not([data-wrap-print-more])').length + Number(/and (\d+) more in (?:the pile|Files)/.exec(text)?.[1] ?? 0)
   const seenShort = seenN && document.querySelector('[data-wrap-print-names]') && seenListed !== seenN ? `${seenN} said, ${seenListed} listed` : null
   const fit = Number(document.querySelector('[data-wrap-room] [data-wrap-paper]')?.style.getPropertyValue('--wrap-fit') || 1)
   // The 14 Dec walk of the frames (G5). The background's name sits in the band above the page, never on its corner.
@@ -781,6 +782,30 @@ try {
     // A new book's window opens at the size it last had; set it to the size asked for, so QA_WIDTH holds here too.
     await s.size(WIDTH, 860)
   }
+  // A photo kept this week, and a screenshot: macOS writes “Screenshot” inside each one it takes, and by that mark it is
+  // no picture of yours, however few words are in it (the owner, 22 Dec: "how do you decide that its a screenshot").
+  if (!FIRST && ONLY[0] === 'week') {
+    const plain = async (hue) => Buffer.from(await h.evaluate(async (hue) => {
+      const canvas = new OffscreenCanvas(480, 320)
+      const g = canvas.getContext('2d')
+      const sky = g.createLinearGradient(0, 0, 480, 320)
+      ;[0, 0.5, 1].forEach((at) => sky.addColorStop(at, `hsl(${hue + at * 40} 55% ${30 + at * 40}%)`))
+      g.fillStyle = sky; g.fillRect(0, 0, 480, 320)
+      return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()).toBase64()
+    }, hue), 'base64')
+    const chunk = Buffer.concat([Buffer.from('tEXt'), Buffer.from('Comment\0Screenshot', 'latin1')])
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(chunk)); const size = Buffer.alloc(4); size.writeUInt32BE(chunk.length - 4)
+    const taken = await plain(20)
+    const [photo, screenshot] = [await plain(200), Buffer.concat([taken.subarray(0, 33), size, chunk, crc, taken.subarray(33)])]
+    const kept = await Promise.all([photo, screenshot].map((bytes) => h.evaluate(async (data) => {
+      const src = await window.api.saveImage('image/png', Uint8Array.fromBase64(data))
+      await window.api.captures.create({ body: { type: 'doc', content: [{ type: 'image', attrs: { src } }] } })
+      return src
+    }, bytes.toString('base64'))))
+    const today = await h.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
+    const yours = (await v('pictures:own', today, today, true)).pictures.map((one) => one.src)
+    check('a photo kept today is one of your pictures, and a screenshot is not, told by the mark macOS puts in it', yours.includes(kept[0]) && !yours.includes(kept[1]), JSON.stringify({ yours, kept }))
+  }
   await h.locator('aside [data-side-row]', { hasText: /^Home/ }).first().click().catch(() => {})
   await wait(2500)
   // The look the walk is read in, switched as a person switches it.
@@ -1245,6 +1270,19 @@ try {
     await shot('week-skipped')
     check('the opening skipped with → twice: the page, its foot and both arrows are there within 2 seconds', Object.values(there).every((one) => one !== null && one > 0.95), JSON.stringify({ ...there, at: await atNow() }))
     await h.keyboard.press('Escape'); await wait(1500)
+  }
+  // With the app's motion off there is no arrival to read behind: the week, out now, comes with its pages at once.
+  if (!FIRST && ONLY[0] === 'week' && LOOK === 'light') {
+    await v('settings:set', { motion: false }); await wait(600)
+    await h.evaluate(() => { window.waited = 0; const each = () => ((window.waited += /Gathering your pages/.test(document.body.innerText) ? 1 : 0), (window.looking = requestAnimationFrame(each))); each() })
+    await h.keyboard.press('Meta+k'); await wait(600)
+    await h.keyboard.type('Your week’s digest'); await wait(900)
+    await h.locator('div[aria-label="Search"] button', { hasText: 'Your week’s digest' }).first().click()
+    await h.waitForSelector('[data-wrap-card]', { timeout: 15000 }); await wait(2500)
+    const waited = await h.evaluate(() => (cancelAnimationFrame(window.looking), window.waited))
+    check('a digest that is out opens on its pages, never on “Gathering your pages…”', waited === 0, `${waited} frames of it`)
+    await h.keyboard.press('Escape'); await wait(800)
+    await v('settings:set', { motion: true }); await wait(600)
   }
   // A power user's month, laid over the real one as worst-case facts (break-ui): thousands caught, the most at 1 am,
   // right beside midnight, and something every hour. Most other pages are emptied so the hours page is in the run.

@@ -7,6 +7,7 @@ import helper from '../../resources/labels?asset&asarUnpack'
 import { database } from './captures'
 import { assetsDir } from './pictures'
 import { PICTURE } from './picture-lines'
+import { nearCopies } from './near-copies'
 
 /**
  * What each kept picture shows and what it looks like, read by the Mac's own Vision (native/labels.swift --sight, in
@@ -16,8 +17,6 @@ import { PICTURE } from './picture-lines'
  * the small copies are made (pictures.ts `fill`). Nothing leaves the Mac.
  */
 
-/** A near copy: two pictures this close are the same picture, give or take a cursor, a clock or a crop. */
-const NEAR = 0.35
 /** "More like this": the closest, up to this many, and none further than this. */
 const LIKE = 24
 const LIKE_FAR = 0.9
@@ -44,6 +43,7 @@ let knownFor = ''
 const sights = (): Map<string, Sight> => {
   if (known && knownFor === assetsDir()) return known
   knownFor = assetsDir()
+  nearKept = null
   known = new Map((db().prepare('select name, labels, print from picture_sight').all() as { name: string; labels: string; print: Buffer | null }[])
     .map((row) => [row.name, { labels: JSON.parse(row.labels) as string[], print: row.print ? new Float32Array(row.print.buffer.slice(row.print.byteOffset, row.print.byteOffset + row.print.byteLength)) : new Float32Array() }]))
   return known
@@ -61,6 +61,7 @@ function look(name: string): Promise<Sight | null> {
         const sight = { labels: said.labels.map((one) => one.name), print: Float32Array.from(said.print) }
         db().prepare('insert or replace into picture_sight (name, labels, print, read_at) values (?, ?, ?, ?)').run(name, JSON.stringify(sight.labels), Buffer.from(sight.print.buffer), new Date().toISOString())
         sights().set(name, sight)
+        nearKept = null
         done(sight)
       } catch {
         done(null)
@@ -100,29 +101,21 @@ const distance = (a: Float32Array, b: Float32Array): number => {
 const srcOf = (name: string): string => `haligtree://assets/${name}`
 const nameOf = (src: unknown): string => String(src ?? '').replace(/^haligtree:\/\/assets\//, '').replace(/\?.*$/, '')
 
-/** Near copies, each group oldest-kept first by file name order as read; only groups of two or more. */
-function nearCopies(): string[][] {
-  const all = [...sights()].filter(([, one]) => one.print.length)
-  const taken = new Set<string>()
-  const groups: string[][] = []
-  for (const [name, one] of all) {
-    if (taken.has(name)) continue
-    const group = [name, ...all.filter(([other, two]) => other !== name && !taken.has(other) && distance(one.print, two.print) < NEAR).map(([other]) => other)]
-    if (group.length < 2) continue
-    for (const each of group) taken.add(each)
-    groups.push(group.map(srcOf))
-  }
-  return groups
-}
+/** The near copies as last gathered (near-copies.ts), until another picture is looked at. */
+let nearKept: Promise<string[][]> | null = null
+const nearNow = async (): Promise<string[][]> => (await nearCopies([...sights()].map(([name, one]) => [name, one.print]))).map((group) => group.map(srcOf))
 
 const ART = new Set(['art', 'painting', 'paintings', 'drawing', 'sketch', 'illustrations'])
+/** What the Mac calls a picture, as Files says it; none when it has not looked at it yet. */
+export const labelsOf = (name: string): string[] => said(sights().get(name)?.labels ?? [])
 /** A picture the Mac has looked at and calls a painting or a drawing (picture-words.ts asks more of the words read in one). */
 export const isArt = (name: string): boolean => !!sights().get(name)?.labels.some((label) => ART.has(label.toLowerCase()))
 
 export function registerPictureSight(): void {
   setInterval(() => void lookSome(), 15_000)
-  // Files: every picture's words, and the near copies gathered.
-  ipcMain.handle('haligtree:pictures:sight', () => ({ labels: Object.fromEntries([...sights()].map(([name, one]) => [srcOf(name), said(one.labels)])), near: nearCopies() }))
+  // Files: every picture's words, and apart from them, as it takes longer, the near copies gathered.
+  ipcMain.handle('haligtree:pictures:sight', () => Object.fromEntries([...sights()].map(([name, one]) => [srcOf(name), said(one.labels)])))
+  ipcMain.handle('haligtree:pictures:near', () => (nearKept ??= nearNow()))
   // "More like this": the closest pictures to this one, closest first.
   ipcMain.handle('haligtree:pictures:like', (_event, src: unknown) => {
     const one = sights().get(nameOf(src))

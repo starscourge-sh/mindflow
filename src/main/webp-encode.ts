@@ -23,6 +23,13 @@ export const encodeWebP = async (bytes: Uint8Array): Promise<Uint8Array | null> 
 /** The kinds worth turning: a PNG (a screenshot, a copied picture) and a BMP. A JPEG is already small, a GIF may move. */
 export const TURNS = new Set(['image/png', 'image/bmp'])
 
+/**
+ * macOS (and an iPhone) writes “Screenshot” inside each one it takes, near the file's start. The WebP kept in its place
+ * carries no such mark, so it is read before the picture is turned (own-pictures.ts `keepShot`).
+ */
+export const SHOT_WITHIN = 64 * 1024
+export const isShot = (bytes: Uint8Array): boolean => new TextDecoder('latin1').decode(bytes.subarray(0, SHOT_WITHIN)).includes('Screenshot')
+
 /** The WebP to keep instead, or null to keep the picture as it came (unreadable, or no smaller). */
 export async function smaller(bytes: Uint8Array, encode: (bytes: Uint8Array) => Promise<Uint8Array | null>): Promise<Uint8Array | null> {
   const small = await encode(bytes).catch(() => null)

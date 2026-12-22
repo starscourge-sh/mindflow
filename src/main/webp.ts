@@ -1,7 +1,7 @@
 import { BrowserWindow } from 'electron'
 import { encodeWebP } from './webp-encode'
 
-export { smaller, TURNS } from './webp-encode'
+export { isShot, smaller, TURNS } from './webp-encode'
 
 /**
  * A hidden page that encodes, for as long as `work` runs, then closed: one page for a whole batch (the command turns

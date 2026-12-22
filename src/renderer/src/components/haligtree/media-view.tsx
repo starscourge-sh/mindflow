@@ -182,12 +182,13 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const [decks, setDecks] = useState(false)
   const anyDeck = all.some((one) => one.deck)
   // What each picture shows and its near copies, read by the Mac in quiet minutes (main/picture-sight.ts).
-  const sight = useLive(() => call<{ labels: Record<string, string[]>; near: string[][] }>('pictures:sight'), { labels: {}, near: [] }, [], ['capture'])
+  const labels = useLive(() => call<Record<string, string[]>>('pictures:sight'), {}, [], ['capture'])
+  const near = useLive(() => call<string[][]>('pictures:near'), [], [], ['capture'])
   const [seeing, setSeeing] = useState<string | null>(null)
   const [copiesOnly, setCopiesOnly] = useState(false)
   // "More like this": a picture, and the ones most like it, closest first.
   const [like, setLike] = useState<{ src: string; title: string; srcs: string[] } | null>(null)
-  const nearSet = useMemo(() => new Set(sight.near.flat()), [sight.near])
+  const nearSet = useMemo(() => new Set(near.flat()), [near])
   const showLike = (one: Media): void => void call<{ src: string }[]>('pictures:like', one.src).then((list) => {
     if (!list.length) return refuse('Nothing kept looks like it yet')
     chime('tap')
@@ -201,7 +202,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     // return there, never carried out to All or another kind (the owner, 6 Dec: "Diagram" left All showing one pile).
     const inPictures = kind === 'picture'
     const found = all.filter((one) => !!one.deck === decks && (kind === 'all' || (shelfOf(one) === kind && (!inPictures || pictureFilterOf(one, pictureFilter)))) && (!unlinkedOnly || isUnlinked(one)) &&
-      (!inPictures || !seeing || !!sight.labels[one.src]?.includes(seeing)) && (!inPictures || !copiesOnly || nearSet.has(one.src)) && (!like || like.srcs.includes(one.src)) &&
+      (!inPictures || !seeing || !!labels[one.src]?.includes(seeing)) && (!inPictures || !copiesOnly || nearSet.has(one.src)) && (!like || like.srcs.includes(one.src)) &&
       (words.every((word) => `${one.title} ${one.name} ${one.near}`.toLowerCase().includes(word)) || !!within?.has(keyOf(one))))
     // On Unlinked, by the day each was let go, newest first, and in a day pictures, recordings, books, as they are drawn.
     if (unlinkedOnly && !table) return unlinkedOrder(found)
@@ -209,7 +210,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
     if (like) return found.sort((a, b) => like.srcs.indexOf(a.src) - like.srcs.indexOf(b.src))
     // Newest first, so a month's or a day's files sit together under its heading.
     return found.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
-  }, [all, query, inside, kind, pictureFilter, decks, unlinkedOnly, table, seeing, copiesOnly, like, sight, nearSet])
+  }, [all, query, inside, kind, pictureFilter, decks, unlinkedOnly, table, seeing, copiesOnly, like, labels, nearSet])
   // Table's filters, from Display: what kind (where there is more than one), and whether a note holds it.
   const facets = useMemo<Facet<Media>[]>(() => [
     ...(kind === 'all' ? [{ key: 'kind', label: 'Kind', options: [{ id: 'picture', label: 'Images' }, { id: 'gif', label: 'GIFs' }, { id: 'audio', label: 'Recordings' }, { id: 'video', label: 'Videos' }, { id: 'document', label: 'Documents' }].filter((option) => all.some((one) => one.kind === option.id)), test: (one: Media, id: string) => one.kind === id }]
@@ -353,7 +354,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
       put: () => setPutting(these),
       bin: () => toBin(keys),
       asFile: table ? () => openAsFile(one) : undefined,
-      moreLike: sight.labels[one.src] ? () => showLike(one) : undefined,
+      moreLike: labels[one.src] ? () => showLike(one) : undefined,
       // Only on a tile of the page's own list ("Recent pictures" stands outside it).
       pick: listed ? { picked: chosen.includes(keyOf(one)), all: order.length > 0 && chosen.length === order.length, toggle: () => picking.toggle(keyOf(one)), selectAll: () => (chime('tick'), setChosen(order)), clear: () => (chime('off'), clear()) } : undefined
     })
@@ -391,13 +392,13 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
   const labelChips = useMemo(() => {
     const counts = new Map<string, number>()
     let pictures = 0
-    for (const one of all) if (shelfOf(one) === 'picture' && !one.deck) (pictures++, (sight.labels[one.src] ?? []).forEach((label) => counts.set(label, (counts.get(label) ?? 0) + 1)))
+    for (const one of all) if (shelfOf(one) === 'picture' && !one.deck) (pictures++, (labels[one.src] ?? []).forEach((label) => counts.set(label, (counts.get(label) ?? 0) + 1)))
     // A word every picture has picks nothing out: not a chip.
     return [...counts].filter(([label, count]) => (count >= 2 && count < pictures) || label === seeing).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8)
-  }, [all, sight.labels, seeing])
+  }, [all, labels, seeing])
   // A group's copies, its newest note's first: the one kept.
   const newestFirst = (group: string[]): string[] => [...group].sort((a, b) => (all.find((one) => one.src === b)?.at ?? '').localeCompare(all.find((one) => one.src === a)?.at ?? ''))
-  const spare = sight.near.reduce((sum, group) => sum + group.length - 1, 0)
+  const spare = near.reduce((sum, group) => sum + group.length - 1, 0)
   const held = SHELVES.filter((one) => one.id === kind || all.some((item) => shelfOf(item) === one.id && !item.deck))
   const kinds = held.length + (anyDeck ? 1 : 0) + (unlinkedCount || unlinkedOnly ? 1 : 0) < 2 ? null : (
     <div data-media-kinds className="flex flex-wrap gap-1 pb-3 text-xs">
@@ -426,7 +427,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
         <span data-media-like="" className="contents"><Chip on onClick={() => (chime('off'), setLike(null))} mark={<X className="size-3.5" />}>Like {quoted(like.title, 40)}</Chip></span>
       )}
       {kind === 'picture' && copiesOnly && spare > 0 && (
-        <Button variant="ghost" size="sm" data-media-bin-near className="ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binFiles(sight.near.flatMap((group) => newestFirst(group).slice(1)))}>Keep the newest of each, move {num(spare)} to the Bin</Button>
+        <Button variant="ghost" size="sm" data-media-bin-near className="ml-auto h-7 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => void binFiles(near.flatMap((group) => newestFirst(group).slice(1)))}>Keep the newest of each, move {num(spare)} to the Bin</Button>
       )}
       {/* What acts on the view sits at the end of the row, on its own: only on Unlinked, and only with something to move. */}
       {unlinkedOnly && unlinkedCount > 0 && (

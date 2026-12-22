@@ -5,7 +5,7 @@ import { chime } from '@/lib/sound'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
-import { call, useLive, haligtree, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
+import { call, useLive, haligtree, splitTags, type Counts, type GoalAttention, type Item, type Recap, type Settings, type SpanSession, type Task } from '@/lib/haligtree'
 import { spanBefore } from '@/lib/span-before'
 import { meets, readCaps, useHas } from '@/lib/needs'
 import { useShelf } from '@/lib/books'
@@ -14,7 +14,6 @@ import { pulpFor, type Voice, type WrapPage } from '../../../../main/wrap-lines'
 import type { WrapBook } from '../../../../main/wrap-book'
 import { taskName } from '@/lib/tasks'
 import markLeaves from '@/assets/mark-gold-leaves.png'
-import { usePicturesFrom } from './recap-view'
 import { DateStamp, DropCap, Gull, Hand, Roll, RollText, WrapRest } from './wrap-art'
 import { CHAPTER, WrapBackdrop, pageColour } from './wrap-backdrop'
 import { framePictures } from '@/lib/picture-focus'
@@ -233,7 +232,7 @@ const spanOf = (id: string): Span => {
 
 /** Articles read in the reader in the span (main/read-time.ts): finished only with their end reached and half their reading time spent. */
 type Reads = { total: number; finished: number; left: { title: string; minutes: number; needs: number }[] }
-type Picture = { src: string; title: string; type: string; id: string; stored?: string; at?: string; kind?: string }
+type Picture = { src: string; title: string; type: string; id: string; at?: string }
 
 /** What the pages are made of: what main read from the book (main/wrap-book.ts), and the span's captures, focus and reading. */
 type Facts = {
@@ -258,8 +257,9 @@ type Facts = {
   drafts: Draft[]
   sites: { site: string; count: number }[]
   reads: Reads
-  /** Your own photos and art from the span, none of words (heroesOf). */
+  /** Your own photos and paintings from the span, up to a pile of them; `saw`: how many there are in all, and how many the Mac has still to look at (picturesOf). */
   pictures: Picture[]
+  saw: { n: number; left: number }
   /** Days in the span so far: a month still running counts to today. */
   days: number
   /** The span counted the one way Stats and Home count it (main/counts.ts): reviews, tasks, people and sources. */
@@ -279,6 +279,9 @@ type Facts = {
   /** The first picture in each goal's own notes, by its id. */
   goalPictures: Map<string, string>
 }
+/** What the book says of a span, before its pictures; and a digest read whole, before it is judged too thin to tell. */
+type SpanFacts = Omit<Facts, 'pictures' | 'saw' | 'thin'>
+type Whole = Omit<Facts, 'thin'>
 /** The last day a digest counts: today while its span still runs (a year's is out in December, before the year ends). */
 const lastOf = (span: { to: string }): string => (dayKey() < span.to ? dayKey() : span.to)
 /** A year's digest is the year in full once the year is over, and the year so far until then. */
@@ -321,7 +324,7 @@ const draftsFor = async (id: string): Promise<Draft[]> => {
   return draftsOf(mondays, pages.map((page) => page.fields.summary))
 }
 
-async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'pictures' | 'thin'>> {
+async function factsOf({ period, from, to }: Span): Promise<SpanFacts> {
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const prior = spanBefore(period, from, to, dayKey())
   const mondays = mondaysOf({ period, from, to })
@@ -389,7 +392,7 @@ async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'picture
  * finished). Less is not announced on Home; opened anyway, it is one plain page ("A quiet week: 3 things caught,
  * nothing reviewed").
  */
-const enough = (f: Omit<Facts, 'pictures' | 'thin'>): boolean => {
+const enough = (f: SpanFacts): boolean => {
   const done = nonZero([f.captures, f.gems, f.book.journal.days, f.counts.reviews, f.sessions, f.reads.finished].map((n) => ({ n })))
   return done.length >= 2 && done.reduce((sum, one) => sum + one.n, 0) >= 5
 }
@@ -403,39 +406,18 @@ const thinkingHour = (hours: number[]): number | null => {
   return total >= 8 && order[0][0] > order[1][0] ? order[0][1] : null
 }
 
-/** What the Mac's Vision calls a picture of words, a page or a screen (main/picture-sight.ts): never shown as one of yours. */
-const WORDY = new Set(['document', 'screenshot', 'text', 'receipt', 'chart', 'diagram', 'table', 'spreadsheet', 'printed_page', 'handwriting', 'paper', 'letter', 'invoice', 'menu', 'whiteboard', 'blackboard', 'computer', 'monitor', 'screen', 'display', 'website', 'map', 'calendar', 'book', 'magazine', 'poster', 'sign', 'card', 'qr_code', 'barcode', 'logo', 'icon', 'symbol', 'emblem', 'trademark', 'brand', 'graphics', 'font', 'typography', 'web_page'])
-const nameIn = (src: string): string => src.replace(/^[a-z]+:\/\/assets\//, '').replace(/\?.*$/, '')
+/** The prints in the pile (digest-prints.tsx PrintPile). */
+const PILE = 7
 /**
- * Your pictures fit to show: photos and art, never a screenshot of a page of figures (it can be private, and it is no
- * picture of the month). Taken only once the Mac has read it for words and found almost none, and Vision does not call
- * it a page or a screen. Read four at a time, not one after another (each reading takes the Mac a moment; one by one
- * held the digest on "Gathering your pages…" for many seconds every time it opened, the owner, 29 Nov), up to twelve,
- * until four fit; the answer is kept for the session.
+ * Your pictures from the span: up to a pile of them, spread evenly from its first day to its last, how many there are in
+ * all, and how many the Mac has still to look at (main/own-pictures.ts, which says what counts as one of yours). None
+ * with Settings' list pictures off. `whole`: every one is looked at first, however long it takes. A digest is told
+ * without its pictures where they cannot be had.
  */
-const picturesFor = new Map<string, Promise<Picture[]>>()
-function picturesOf(pictures: Picture[]): Promise<Picture[]> {
-  const key = pictures.map((one) => one.stored ?? '').join('|')
-  if (picturesFor.has(key)) return picturesFor.get(key)!
-  const found = (async () => {
-    const sight = await call<{ labels: Record<string, string[]> }>('pictures:sight').catch(() => ({ labels: {} as Record<string, string[]> }))
-    const labels = new Map(Object.entries(sight.labels).map(([src, said]) => [nameIn(src), said.map((one) => one.toLowerCase())]))
-    // A link's picture is its website's preview or logo, never a picture you kept (the 3 Dec run: a reel of site logos).
-    const asked = pictures.filter((one) => one.stored && one.type !== 'gem' && one.kind !== 'link' && one.kind !== 'web' && !(labels.get(nameIn(one.stored)) ?? []).some((label) => WORDY.has(label))).slice(0, 12)
-    // Four at a time (each reading is a program of its own on the Mac), stopping once four fit.
-    const found: Picture[] = []
-    // Up to seven: the prints in the pile (digest-prints.tsx PrintPile).
-    for (let at = 0; at < asked.length && found.length < 7; at += 4) {
-      const some = asked.slice(at, at + 4)
-      const read = await Promise.all(some.map((one) => window.api.imageText(one.stored!).catch(() => null)))
-      // No words at all: a logo or a title card is a word or two on a plain ground (the 3 Dec run on the owner's book
-      // showed "Claude" as a picture kept), and a photograph or a painting carries none.
-      found.push(...some.filter((_, n) => read[n] !== null && read[n]!.split(/\s+/).filter((word) => /\p{L}|\d/u.test(word)).length === 0))
-    }
-    return found.slice(0, 7)
-  })()
-  picturesFor.set(key, found)
-  return found
+async function picturesOf({ from, to }: Span, whole: boolean): Promise<Pick<Facts, 'pictures' | 'saw'>> {
+  const shown = (await haligtree.settings()).thumbnails !== false
+  const { pictures, left } = (shown && (await call<{ pictures: Picture[]; left: number }>('pictures:own', from, to, whole).catch(() => null))) || { pictures: [], left: 0 }
+  return { pictures: spreadOut(pictures.map((one) => ({ ...one, title: splitTags(one.title).text })), PILE), saw: { n: pictures.length, left } }
 }
 
 type Kind = 'quiet' | 'intro' | 'weeks' | 'lines' | 'thought' | 'own' | 'reading' | 'met' | 'themes' | 'tag' | 'words' | 'pictures' | 'journal' | 'learned' | 'days' | 'moods' | 'about' | 'hours' | 'well' | 'drafts' | 'focus' | 'sites' | 'plan' | 'goals' | 'figures' | 'next' | 'letter' | 'idea' | 'back' | 'known' | 'curious'
@@ -587,7 +569,7 @@ const painted = (id: string, seed: string): TallPrint => {
 }
 /** The picture you kept on a day, by its day. */
 const keptOn = (f: Facts): Map<string, { src: string; title: string }> =>
-  new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.stored ?? one.src, title: one.title }] as [string, { src: string; title: string }]).reverse())
+  new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.src, title: one.title }] as [string, { src: string; title: string }]).reverse())
 /** The print for a day: the picture you kept on it with its date in your hand, else a painting. */
 const printOf = (kept: Map<string, { src: string; title: string }>, id: string, day: string, seed: string, said = dayFull(day)): TallPrint => {
   const own = kept.get(day)
@@ -912,7 +894,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const ticks = Array.from({ length: Math.floor(whole / (whole > 45 ? 7 : 1)) + 1 }, (_, n) => n * (whole > 45 ? 7 : 1)).filter((n) => n !== ahead)
   const atDay = (n: number): string => `${((n / whole) * 100).toFixed(3)}%`
   const picture = f.pictures[0]
-  const issue: Issue = { period: f.period, from: f.from, picture: picture && { src: picture.stored ?? picture.src, title: picture.title } }
+  const issue: Issue = { period: f.period, from: f.from, picture: picture && { src: picture.src, title: picture.title } }
   const paper = (body: ReactNode): React.JSX.Element => <PostcardFace day={sent ? dayKey(sent.at) : today} lands={arrives} issue={issue}>{body}</PostcardFace>
   const typed = (body: string): React.JSX.Element => <p data-letter-text className="m-0 text-pretty break-words whitespace-pre-wrap">{body}</p>
   return (
@@ -1042,21 +1024,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // Each opening gives out its paintings afresh, none printed twice in it (wrap-series.tsx paintingFor).
   useMemo(() => freshPaintings(), [id])
   const span = spanOf(id)
-  const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
-  // Read fresh each time it opens: what was kept since Home read its hero is in it.
-  useEffect(() => (keptFromDigest.clear(), void factsOf(span).then(setRead)), [id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const all = usePicturesFrom(dayjs(span.from).startOf('day').toISOString(), dayjs(span.to).endOf('day').toISOString())
-  const [pictures, setPictures] = useState<Picture[] | null>(null)
-  useEffect(() => {
-    if (!all) return
-    let live = true
-    // Each picture's faces are asked for as the pages are gathered, never waited on: a slow Mac's Vision held the pages
-    // back past the arrival (the 2 Dec runs). A crop stays unseen until its framing is known and fades in right
-    // (useFramed), so it never jumps to its faces after showing.
-    void picturesOf(all).then((found) => (void framePictures(found.slice(0, 8).map((one) => one.stored ?? one.src)), found)).then((found) => (performance.mark('wrap:pictures'), live && setPictures(found)), () => live && setPictures([]))
-    return () => void (live = false)
-  }, [all])
-  const facts = useMemo<Facts | null>(() => (read && pictures ? { ...read, pictures, thin: !enough(read), ...worst } : null), [read, pictures, worst])
+  const [read, setRead] = useState<Whole | null>(null)
+  // The digest as it was made before it was said to be ready (tellOut): its pages, should reading it again take longer than it has.
+  const [standIn] = useState(() => made.get(id))
+  const facts = useMemo<Facts | null>(() => (read ? { ...read, thin: !enough(read), ...worst } : null), [read, worst])
   const shelf = useShelf()
   const ink = PAGES[useSurface()]
   // While the pages are open, the corner's cards wait (main's showNudge), so nothing sits over them.
@@ -1113,6 +1084,22 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   // The opening: when the card began to rise, and whether the title page is still on its first showing.
   const [rise, setRise] = useState(false)
   const firstShow = useRef(true)
+  // Read afresh each time it opens, so what was kept since it was made is in it. Come after the one made ahead has shown
+  // its title page, it takes its place there; once a page is turned, nothing changes under the reader.
+  useEffect(() => {
+    let live = true
+    keptFromDigest.clear()
+    void Promise.all([factsOf(span), picturesOf(span, false)]).then(([said, seen]) => {
+      const whole = { ...said, ...seen }
+      performance.mark('wrap:pictures')
+      // Each picture's faces are asked for as the pages are gathered, never waited on: a slow Mac's Vision held the pages
+      // back past the arrival (the 2 Dec runs). A crop stays unseen until its framing is known and fades in right
+      // (useFramed), so it never jumps to its faces after showing.
+      void framePictures(whole.pictures.map((one) => one.src))
+      if (live) setRead((was) => (was && !firstShow.current ? was : whole))
+    })
+    return () => void (live = false)
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   // A key pressed before the pages are read is kept, and taken the moment they are.
   const early = useRef<number | null>(null)
   const [held, setHeld] = useState({ over: false, foot: false, key: false, pile: false, back: false })
@@ -1159,9 +1146,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const lead = setTimeout(() => setLed(true), (still() ? 0.1 : OPEN.lead) * 1000)
-    const wait = setTimeout(() => setSlow(true), OPEN.wait * 1000)
+    // With no arrival to read behind, the card comes with the pages made ahead, where there are any.
+    const wait = setTimeout(() => (setSlow(true), !full && standIn && setRead((was) => was ?? standIn)), OPEN.wait * 1000)
     return () => (clearTimeout(lead), clearTimeout(wait))
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // The page is laid down, unseen, the moment its facts are read, while only the room moves: the card never carries the
   // work of drawing it, and sets off only once it is down. It comes up as the card settles (OPEN.page after the card
   // sets off), or, read only after the card came (`late`), it fades in in place over the orb. `gap`: how long the laid
@@ -1174,11 +1162,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [full] = useState(() => !still())
   // When the card set off.
   const cardAt = useRef(0)
-  // The full arrival over and the pages still not read: only then the loader (a time the person sees: the arrival's length).
+  // The full arrival over and the pages still not read: the ones made ahead, and only with none of those the loader (a
+  // time the person sees: the arrival's length).
   const [overdue, setOverdue] = useState(false)
   useEffect(() => {
     if (!full) return
-    const due = setTimeout(() => setOverdue(true), ARRIVAL.page * 1000 + OPEN.lead * 1000)
+    const due = setTimeout(() => (standIn ? setRead((was) => was ?? standIn) : setOverdue(true)), ARRIVAL.page * 1000 + OPEN.lead * 1000)
     return () => clearTimeout(due)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [openedAt] = useState(() => performance.now())
@@ -2010,7 +1999,7 @@ const FOOT = {
 /** A tag's stamp held in the hand: printed with a picture from the tag's own notes when one fits (picturesOf), else a painting the app ships. */
 const tagStamp = (f: Facts, tag: { name: string; n: number; ids?: string[] }, at: number | undefined): React.JSX.Element => {
   const own = f.pictures.find((one) => tag.ids?.includes(one.id))
-  return <Held by={7} className="mx-auto w-[min(100%,16em)]"><CoilStamp at={at} className="" postDay={dayjs(f.from).format('D MMM').toUpperCase()} name={tag.name} count={tag.n} unit={tag.n === 1 ? 'note' : 'notes'} picture={own ? { src: own.stored ?? own.src, title: own.title } : null} /></Held>
+  return <Held by={7} className="mx-auto w-[min(100%,16em)]"><CoilStamp at={at} className="" postDay={dayjs(f.from).format('D MMM').toUpperCase()} name={tag.name} count={tag.n} unit={tag.n === 1 ? 'note' : 'notes'} picture={own ? { src: own.src, title: own.title } : null} /></Held>
 }
 /** A public-domain painting the app ships, in place of a drawing (the owner, 3 Dec: "tacky artwork ... just using the art pieces you already have access to"). */
 const ink = (seed: string, className: string): React.JSX.Element => <Painting seed={seed} className={className} />
@@ -2081,7 +2070,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         </>,
         // The issue's own stamp, small (digest-prints.tsx, as the cover's is), never a plain field with type on it (the
         // owner, 16 Dec: "this is ugly, i gave you better examples"): the issue still came, there was little in it.
-        b: <div className="my-auto grid place-items-center"><div className="w-[min(62%,15em)] rotate-[-0.8deg]"><IssueStamp period={f.period} from={f.from} picture={f.pictures[0] && { src: f.pictures[0].stored ?? f.pictures[0].src, title: f.pictures[0].title }} /></div></div>
+        b: <div className="my-auto grid place-items-center"><div className="w-[min(62%,15em)] rotate-[-0.8deg]"><IssueStamp period={f.period} from={f.from} picture={f.pictures[0] && { src: f.pictures[0].src, title: f.pictures[0].title }} /></div></div>
       })
     }
     case 'intro': {
@@ -2098,7 +2087,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         ratio: `${COVER_SHARE[f.period]}fr 1fr`,
         // The issue as the thing it is printed as: a stamp, three tickets, a length of film (digest-prints.tsx).
         a: <Cover period={f.period} from={f.from} to={date} running={date < f.to} kept={bookName} at={accent}
-          pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title }))}
+          pictures={f.pictures.map((one) => ({ src: one.src, title: one.title }))}
           caption={picture && { name: cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90), said: `your picture of ${dayjs(picture.at ?? f.from).format('D MMMM')}` }} />,
         // From the page's own top line (the label's), as the left column is: the sheet's one-em lift is taken back.
         b: <div className="-mt-[1em]">
@@ -2151,7 +2140,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const stills = shown.map((one, i) => {
         const own = one.note ? f.pictures.find((picture) => picture.id === one.note) : undefined
         const painted = own ? null : paintingFor(`line:${one.id}`, one.who)
-        return { id: one.id, src: own ? own.stored ?? own.src : painted!.src, title: own ? own.title : painted!.title, text: one.text, who: one.who, credit: painted ? painted.credit ?? painted.title : null, aside: i === 0 ? one.thought : null }
+        return { id: one.id, src: own ? own.src : painted!.src, title: own ? own.title : painted!.title, text: one.text, who: one.who, credit: painted ? painted.credit ?? painted.title : null, aside: i === 0 ? one.thought : null }
       })
       // The lines themselves fill the page at reading size, beside one painting set large (the owner, 3 Dec, of the
       // stills, the list of names and the slips stuck over the words: "waste of space"). After R102 and R049: a picture
@@ -2631,7 +2620,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // A picture kept in the span that names them ("Mona Lisa, Leonardo da Vinci"), for one with no portrait.
       const ofTheirs = (name: string): { src: string; title: string } | null => {
         const one = f.pictures.find((each) => each.title.toLowerCase().includes(name.toLowerCase()))
-        return one ? { src: one.stored ?? one.src, title: one.title } : null
+        return one ? { src: one.src, title: one.title } : null
       }
       const lineOf = (name: string): { text: string; from: string | null } | null => {
         const said = b.lines.find((one) => one.who?.toLowerCase() === name.toLowerCase())
@@ -2781,7 +2770,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const whole = first ? wholeSentence(first.text, 150) : null
       const line = first && whole ? { ...first, text: whole } : null
       const own = f.pictures[0]
-      const art = own ? { src: own.stored ?? own.src, title: own.title } : paintingFor(`ticket:${f.from}`)
+      const art = own ? { src: own.src, title: own.title } : paintingFor(`ticket:${f.from}`)
       // The object of the span, filling its half, and its figures beside it as the cover sets its contents (digest-tickets.tsx).
       return sheet({
         grid: 'quad',
@@ -2812,7 +2801,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
  * lit, and a name pressed brings its print up (digest-prints.tsx).
  */
 function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 'head' | 'date' | 'tab'>) => React.JSX.Element; at?: number }): React.JSX.Element {
-  const n = f.pictures.length
+  const { n, left } = f.saw
   // By the day each was kept, the pile and the list alike: going through the pile walks down the list, which never moves.
   const pictures = useMemo(() => [...f.pictures].sort((a, b) => (a.at ?? '9').localeCompare(b.at ?? '9')), [f.pictures])
   const [order, setOrder] = useState(() => f.pictures.map((_, i) => i))
@@ -2823,7 +2812,7 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
     a: <>
       {/* The running head names the section ("What you saw"); the heading says what this span holds, so the page never
           says its name twice (the 14 Dec run). */}
-      <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${n > 1 ? ' Click the pile to lift the top one off.' : ''}`} wash={WASH.rose} />
+      <Heading lead title={`${n === 1 ? 'One picture' : `${num(n)} pictures`} of your own`} note={`Photographs and paintings you kept ${spanWord(f)}, never a screenshot or a website's picture.${left ? ` Your Mac has ${num(left)} more to look at.` : ''}${n > 1 ? ' Click the pile to lift the top one off.' : ''}`} wash={WASH.rose} />
       {named.length > 0 && <ol data-wrap-print-names className="m-0 mt-[1.6em] list-none border-t p-0" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 25%, transparent)' }}>
         {named.map((one) => (
           <li key={one.id} data-day={one.at} className="border-b" style={{ borderColor: 'color-mix(in srgb, var(--wp-ink) 12%, transparent)' }}>
@@ -2835,10 +2824,10 @@ function Pictures({ f, sheet, at }: { f: Facts; sheet: (props: Omit<SheetProps, 
           </li>
         ))}
         {/* The rest said, so the list adds up to the count above it ("6 of the pictures" over 5 names, the 13 Dec walk). */}
-        {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more in the pile</li>}
+        {n > named.length && <li data-wrap-print-more className="py-[0.45em]" style={{ ...ROLE.small, color: 'var(--wp-quiet)' }}>and {num(n - named.length)} more {n > f.pictures.length ? 'in Files' : 'in the pile'}</li>}
       </ol>}
     </>,
-    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
+    b: <div data-wrap-prints className="my-auto mx-auto w-full max-w-[34em]"><PrintPile pictures={pictures.map((one) => ({ src: one.src, title: one.title, id: one.id }))} order={order} onOrder={setOrder} at={at} /></div>
   })
 }
 
@@ -2940,7 +2929,7 @@ function plannerDays(f: Facts): PlannerDay[] {
   const moods = new Map(f.book.journal.insight.moods.map((one) => [one.day, one]))
   const skies = new Map((f.skies ?? []).map((one) => [one.day, one.sky]))
   const wrote = new Set(f.book.journal.written)
-  const pictures = new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.stored ?? one.src, title: one.title }]))
+  const pictures = new Map(f.pictures.filter((one) => one.at).map((one) => [dayKey(one.at), { src: one.src, title: one.title }]))
   const today = dayKey()
   const first = f.period === 'week' ? dayjs(f.from) : dayjs(f.from).startOf('month')
   return Array.from({ length: f.period === 'week' ? 7 : first.daysInMonth() }, (_, i) => {
@@ -3002,12 +2991,8 @@ export const dueWraps = (now = dayjs()): string[] => [
   ...(now.date() >= now.daysInMonth() - 1 ? [`month:${now.format('YYYY-MM')}`] : []),
   ...(now.day() === 0 ? [`week:${dayKey(now.startOf('week'))}`] : [])
 ]
-/** Each span's facts, read once a session: Home, the corner and the sidebar's dot ask the same question. */
-const factsFor = new Map<string, Promise<Omit<Facts, 'pictures' | 'thin'>>>()
-const readFacts = (id: string): Promise<Omit<Facts, 'pictures' | 'thin'>> => {
-  if (!factsFor.has(id)) factsFor.set(id, factsOf(spanOf(id)))
-  return factsFor.get(id)!
-}
+/** The digests out now and not yet opened, each whole before it is said to be ready (tellOut). */
+const made = new Map<string, Whole>()
 type Ready = { id: string; title: string; headline: string; period: Period; /** Opened: it is one of what you opened lately until its window closes. */ seen: boolean }
 /** Digests whose stamp was sent off the sidebar's corner with its ×, on this Mac: Home still has it. */
 const AWAY = 'wraps-away'
@@ -3028,7 +3013,7 @@ const useAway = (): string[] => {
  * day written weighs more than a thing caught). Gems lifted out of saved links in one go are not a week of keeping
  * (the digest's `lifted`): left out of the count.
  */
-const headlineOf = (f: Omit<Facts, 'pictures' | 'thin'>, week: { kept: number; pages?: number; lifted?: { passages: number } } | null): string => {
+const headlineOf = (f: SpanFacts, week: { kept: number; pages?: number; lifted?: { passages: number } } | null): string => {
   // A week's kept is the week card's own figure, under it on Home: one number for one thing on one page.
   const lifted = week?.lifted?.passages ?? 0
   const pages = week ? (week.pages ?? 0) : f.book.pages
@@ -3054,14 +3039,17 @@ const toldNow = new Map<string, Ready[]>()
 let lastWrapSettings: { on: boolean; seen: string[] } | null = null
 // Started fresh: what was read of the old book's digests is let go. Kept for the session, the sidebar went on saying
 // "You wrote on 107 days" of a book whose every number had begun again (start-fresh's frames, 22 Dec).
-window.addEventListener('haligtree:fresh', () => (factsFor.clear(), toldFor.clear(), toldNow.clear()))
+window.addEventListener('haligtree:fresh', () => (made.clear(), toldFor.clear(), toldNow.clear()))
 const tellOut = (due: string[]): Promise<Ready[]> => {
   const key = due.join(' ')
   if (!toldFor.has(key)) toldFor.set(key, (async () => {
     const told: Ready[] = []
     for (const id of due) {
-      const f = await readFacts(id).catch(() => null)
+      const f = await factsOf(spanOf(id)).catch(() => null)
       if (!f || !enough(f)) continue
+      // Made whole before it is said to be ready (the owner, 22 Dec: "i htought the current digest is created by the time i
+      // open it...?"): every picture looked at, so it opens on its pages and never on “Gathering your pages…”.
+      if (!(lastWrapSettings?.seen ?? []).includes(id)) made.set(id, { ...f, ...(await picturesOf(spanOf(id), true)) })
       const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
       told.push({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period, seen: false })
     }

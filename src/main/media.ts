@@ -535,7 +535,7 @@ const sameStamp = (kept: MediaStamp | null | undefined): boolean => {
   return kept.db === now.db && kept.n === now.n
 }
 
-function allMedia(): Media[] {
+export function allMedia(): Media[] {
   // Nothing it reads written since the last read: the same answer (Files, the Calendar and Home each ask as they open; a big book's read is 400 ms of main).
   if (media && sameStamp(media.at)) return [...media.all]
   const db = database()
