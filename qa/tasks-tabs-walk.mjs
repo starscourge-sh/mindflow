@@ -786,6 +786,9 @@ try {
   await h.locator(`[data-task-row][data-id="${crop?.id}"] [data-title]`).first().click(); await h.waitForTimeout(1200)
   const listed = await h.evaluate(() => [...document.querySelectorAll('[data-subtask-row]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
   check('a task in Maybe: its page lists every subtask, the one in Maybe and the one not', listed.some((one) => /seed potatoes/i.test(one)) && listed.some((one) => /water reclaimer/i.test(one)), JSON.stringify(listed))
+  // Its row counts what stands under it: the row said 1/2 over three subtasks, and its page 1/3 (22 Dec).
+  const says = await h.evaluate((id) => [document.querySelector(`[data-task-row][data-id="${id}"]`), [...document.querySelectorAll('h3')].find((one) => /^Subtasks/.test(one.textContent))].map((one) => one?.textContent.match(/\d+\/\d+/)?.[0]), crop?.id)
+  check('…and its row counts the same subtasks as its page', !!says[0] && says[0] === says[1] && says[0].endsWith(`/${listed.length}`), JSON.stringify({ says, listed: listed.length }))
   // The project beside it keeps its name, and its two buttons whole: in that narrow column they took the name's whole
   // room, and “New sub-project” was cut at the column's edge (22 Dec).
   const headIs = await h.evaluate(() => {
