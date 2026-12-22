@@ -132,7 +132,8 @@ screen in the app, use its parts, and add the new part here in the same change.
   14px icon, `gap-2`; keys sit at the right as keycaps (`Kbd`). A row's own name is `MENU_LINE` (one line, cut with …); what
   it means goes under it as `MENU_HINT`. Danger rows use `variant="destructive"` (red text and icon), never a red fill.
 - Group related rows in a labelled island (`{ island, rows }`), as the list's Sort and View menu does; one gliding
-  highlight per menu. They open at once and fade out in 60ms (`duration-60` in `dropdown-menu.tsx` and `context-menu.tsx`). A right-clicked row stays lit while its menu is
+  highlight per menu. A menu made by hand uses the same part, `MenuIsland` (`row-menu.tsx`). Lines parted only by
+  `'separator'` become unnamed groups by themselves (`lib/menu-fold.ts` `grouped`): never bare rows with hairlines between. They open at once and fade out in 60ms (`duration-60` in `dropdown-menu.tsx` and `context-menu.tsx`). A right-clicked row stays lit while its menu is
   open.
 - Rules: never a menu or submenu of one row; a row may be left out (`can`) or greyed with a hint saying why, but never
   offered and then refused.
