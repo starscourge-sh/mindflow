@@ -526,10 +526,17 @@ export async function carryWalk(h, go, check) {
   // On Home, a page picked up from the sidebar and put back: what is chosen on the page stays drawn as chosen. Only the
   // pointer's own light is out while carrying; taken with it, Home's “All” was a light word on the page's light ground (22 Dec).
   await go('home'); await h.waitForTimeout(600)
-  const anyPage = await h.locator('aside [data-side-tab-tree] [data-drag-open]:visible').first().boundingBox().catch(() => null)
-  if (anyPage) {
-    await h.mouse.move(anyPage.x + 40, anyPage.y + anyPage.height / 2); await h.mouse.down()
-    await h.mouse.move(anyPage.x + 60, anyPage.y + anyPage.height / 2 + 20, { steps: 6 }); await h.waitForTimeout(250)
+  const page = await h.evaluate(() => {
+    for (const row of document.querySelectorAll('aside [data-drag-open^="capture:"]')) {
+      const at = row.getBoundingClientRect(), [x, y] = [at.left + 40, at.top + at.height / 2]
+      if (at.height && row.contains(document.elementFromPoint(x, y))) return { x, y }
+    }
+    return null
+  })
+  if (!page) check('Everyday user: on Home, the sidebar has a page in sight to pick up', false)
+  else {
+    await h.mouse.move(page.x, page.y); await h.mouse.down()
+    await h.mouse.move(page.x + 20, page.y + 20, { steps: 6 }); await h.waitForTimeout(250)
     const pill = await h.evaluate(() => {
       const row = [...document.querySelectorAll('[data-page="home"] [role="tablist"]')].find((one) => one.checkVisibility() && one.querySelector(':scope > [data-glide=""]'))
       const on = row?.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect(), mark = row?.querySelector(':scope > [data-glide=""]')?.getBoundingClientRect()

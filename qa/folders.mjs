@@ -119,7 +119,8 @@ try {
     }
     return null
   })
-  if (cutName) {
+  if (!cutName) check('the sidebar has a name cut short, to hover', false)
+  else {
     await h.mouse.move(cutName.x, cutName.y); await wait(900)
     const tip = await h.evaluate(() => {
       const box = document.querySelector('[data-title-tips]')
