@@ -179,9 +179,6 @@ try {
   check('only the minutes the Mac was in use count past the end', Math.round(counted / MIN) === 23, `${counted / MIN} min`)
   const said = await until(() => pill.evaluate(() => /\+23 min over/.test(document.querySelector('[data-over-counting]')?.textContent ?? '')), 120)
   check('the pill says it quietly beside Time’s up: “+23 min over”', said, await pill.evaluate(() => document.querySelector('[data-over-counting]')?.textContent ?? 'none'))
-  // Shut again, the name is still whole beside “+10 min” and “Time's up” (22 Dec: larger words beside it cut it).
-  const named = await until(() => pill.evaluate(() => { const one = document.querySelector('[data-session-goal]'); const chip = document.querySelector('[data-more-chip]'); return !!one && !!chip && one.scrollWidth <= one.clientWidth }), 40)
-  check('shut, at Time’s up, the pill shows the task’s whole name beside “+10 min”', named, await pill.evaluate(() => { const one = document.querySelector('[data-session-goal]'); return JSON.stringify({ words: one?.textContent, needs: one?.scrollWidth, has: one?.clientWidth, chip: !!document.querySelector('[data-more-chip]') }) }))
   // In its own look: the small muted line under Time's up, never larger or in the accent.
   const ink = await pill.evaluate(() => { const one = document.querySelector('[data-over-counting]'); const s = getComputedStyle(one); return { size: Math.round(parseFloat(s.fontSize)), muted: !!one.closest('.text-muted-foreground') || one.classList.contains('text-muted-foreground') } })
   check('in the pill’s own small, muted words', ink.size === 12 && ink.muted, JSON.stringify(ink))
@@ -193,6 +190,12 @@ try {
   })
   check('at time up only its words and ring are in the accent, no button', filledLoud.length === 0, filledLoud.join(' | '))
   await both('1-pill-over', (path) => pill.screenshot({ path }))
+
+  // Looked at and left, it shuts, and the name is still whole beside “+10 min” and “Time's up” (22 Dec: larger words beside it cut it).
+  await pill.hover('[data-island]').catch(() => {}); await wait(700)
+  await pill.mouse.move(-40, -40)
+  const named = await until(() => pill.evaluate(() => { const one = document.querySelector('[data-session-goal]'); const chip = document.querySelector('[data-more-chip]'); return !!one && !!chip && one.scrollWidth <= one.clientWidth }), 40)
+  check('shut, at Time’s up, the pill shows the task’s whole name beside “+10 min”', named, await pill.evaluate(() => { const one = document.querySelector('[data-session-goal]'); return JSON.stringify({ words: one?.textContent, needs: one?.scrollWidth, has: one?.clientWidth, chip: !!document.querySelector('[data-more-chip]') }) }))
 
   // Done, from the open pill.
   await pill.hover('[data-island]').catch(() => {})
