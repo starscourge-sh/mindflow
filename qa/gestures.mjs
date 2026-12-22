@@ -412,6 +412,25 @@ try {
     return { words: words.length, light: root.hasAttribute('data-light'), late: late.length, such: late.slice(0, 3).map((one) => one.textContent.trim().slice(0, 24)) }
   })
   check('Dark to light: every word on the page turns with it, none still in the old ink a frame later', lagging.light && lagging.words > 50 && !lagging.late, JSON.stringify(lagging))
+  // And the window goes from one look to the other with nothing between that is neither: with the old picture fading out
+  // under the new one as it faded in, the window's own backing came through, and the dark brown sidebar flashed mid brown
+  // at every change. Read in every frame the window draws, not in a picture taken of it.
+  const pane = await c.electron.browserWindow(h)
+  await pane.evaluate((w) => {
+    globalThis.__turned = []
+    w.webContents.beginFrameSubscription(false, (image) => {
+      const { width, height } = image.getSize()
+      const at = (x, y) => { const b = image.crop({ x: Math.round(x), y: Math.round(y), width: 2, height: 2 }).toBitmap(); return Math.round((b[0] + b[1] + b[2]) / 3) }
+      globalThis.__turned.push([at(6, height / 2), at(width - 6, height / 2)])
+    })
+  })
+  const turned = {}
+  for (const name of ['dark', 'light', 'dark ', 'light ']) { await c.look(name.trim()); await h.waitForTimeout(300); turned[name] = await pane.evaluate(() => globalThis.__turned.splice(0)) }
+  await pane.evaluate((w) => w.webContents.endFrameSubscription())
+  const [rested, frames] = [['dark', 'light'].map((name) => turned[name].at(-1)), Object.values(turned).flat()]
+  const between = (at) => { const [low, high] = [Math.min(...rested.map((one) => one?.[at] ?? 0)), Math.max(...rested.map((one) => one?.[at] ?? 0))]; return frames.filter((one) => one[at] < low - 8 || one[at] > high + 8).map((one) => one[at]) }
+  const strays = [...between(0), ...between(1)]
+  check('A change of look goes straight from one to the other: no frame lighter or darker than both', frames.length > 12 && rested.every(Boolean) && !strays.length, JSON.stringify({ frames: frames.length, rested, strays: strays.slice(0, 8) }))
   await c.look('light'); await c.size(1300, 900)
   // A daily ten-minute task's time is every day's together, never "4 h 50 min of 10 min" (13 Dec, "Chip at the wall").
   await main('today')
