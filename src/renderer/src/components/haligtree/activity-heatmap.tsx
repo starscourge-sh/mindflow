@@ -154,10 +154,17 @@ export function ActivityHeatmap({
   useLayoutEffect(() => {
     const box = scroller.current
     if (!box) return
-    const now = box.querySelector<HTMLElement>('[data-today]')
-    if (now) box.scrollLeft = Math.max(0, now.offsetLeft - box.clientWidth / 3)
-    readMore()
-    const watch = new ResizeObserver(readMore)
+    let landed = 0
+    const land = (): void => {
+      const now = box.querySelector<HTMLElement>('[data-today]')
+      if (now) box.scrollLeft = Math.max(0, now.offsetLeft - box.clientWidth / 3)
+      landed = box.scrollLeft
+      readMore()
+    }
+    land()
+    // Narrowed or widened, it opens on today again, unless it was scrolled by hand: the newest months slid out past the
+    // right edge as the window narrowed (22 Dec).
+    const watch = new ResizeObserver(() => (Math.abs(box.scrollLeft - Math.min(landed, box.scrollWidth - box.clientWidth)) < 2 ? land() : readMore()))
     watch.observe(box)
     return () => watch.disconnect()
   }, [model])

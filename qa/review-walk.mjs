@@ -133,13 +133,19 @@ try {
     check('Decks: no line reads the mind ("just before you would forget")', !/just before you|just as you would forget|before you would forget/.test(page), (page.match(/[^.]*(?:just before you|would forget)[^.]*\./) ?? [''])[0])
     // Narrowing the window folds the ways over the decks into “More”, never one alone: a “More” of one row is a menu
     // of one, wider than the button it stood for.
-    const folds = []
+    const [folds, days] = [[], []]
     for (const width of [1100, 960, 860, 760, 660]) {
       await size(width, 860); await wait(500)
       folds.push([width, await h.evaluate(() => [...document.querySelectorAll('[data-review-toolbar] [data-way]')].filter((one) => !one.offsetWidth).length)])
+      // The year's map stays on today as the window narrows: its newest months slid out past the right edge (22 Dec).
+      days.push([width, await h.evaluate(() => {
+        const [map, now] = [document.querySelector('[data-review-page] [data-activity-heatmap]'), document.querySelector('[data-review-page] [data-activity-heatmap] [data-today]')].map((one) => one?.getBoundingClientRect())
+        return map && now ? Math.round(map.right - now.right) : null
+      })])
     }
     await size(1300, 860); await wait(500)
     check('Decks: the toolbar folds none or at least two ways into “More”, never one', folds.every(([, folded]) => folded !== 1), JSON.stringify(folds))
+    check('Decks: at every width the year’s map shows today', days.every(([, short]) => short !== null && short >= 0), JSON.stringify(days))
     await h.locator('[data-chips="review"] button', { hasText: 'All cards' }).click(); await wait(1200)
     await shot('review-cards')
     miss = await noHand('[data-review-page]')
