@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { chime } from '@/lib/sound'
+import { keySaid } from '@/lib/keys'
 import { typing } from './ui'
 import { plural } from '../../../../main/dates'
 
@@ -30,7 +31,7 @@ export function InkLine(): React.JSX.Element | null {
     let heard = ''
     const onKey = (event: KeyboardEvent): void => {
       if (on || event.metaKey || event.ctrlKey || event.altKey || typing() || event.key.length !== 1) return
-      heard = (heard + event.key.toLowerCase()).slice(-WORD.length)
+      heard = (heard + keySaid(event).toLowerCase()).slice(-WORD.length)
       if (heard !== WORD) return
       heard = ''
       chime('open')
@@ -150,7 +151,7 @@ function Board({ onLeave }: { onLeave: () => void }): React.JSX.Element {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey) return
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+      const key = event.key.length === 1 ? keySaid(event).toLowerCase() : event.key
       event.preventDefault()
       event.stopImmediatePropagation()
       if (key === 'Escape') return onLeave()

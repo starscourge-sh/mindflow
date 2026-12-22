@@ -3,6 +3,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } fro
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 
 import { onlyWordsChanged } from "@/lib/tiptap-utils"
+import { keySaid } from "@/lib/keys"
 import { isAudio } from "@/lib/transcribe"
 import { under } from "./block-room"
 
@@ -114,7 +115,7 @@ function captionView(view: EditorView, getPos: () => number | undefined, caption
     const tab = event.key === "Tab" && !meta && !event.altKey
     const then = event.key === "Enter" && !event.shiftKey ? "below" : event.key === "Escape" || tab || (event.key === "Backspace" && !field.textContent) ? "media" : null
     // The browser's own select all reaches for the whole note around it.
-    if (!then && !(meta && event.key === "a")) return
+    if (!then && !(meta && keySaid(event) === "a")) return
     event.preventDefault()
     if (then) finish(then)
     else getSelection()?.selectAllChildren(field)

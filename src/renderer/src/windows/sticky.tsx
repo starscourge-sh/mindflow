@@ -8,6 +8,7 @@ import { TodaySticky } from '../components/haligtree/today-sticky'
 import { Toaster } from '../components/haligtree/ui'
 import { params, start } from '../main'
 import { clearRoom } from '../lib/clear-room'
+import { keySaid } from '@/lib/keys'
 import { carryOnPress } from '../lib/carry'
 
 const type = params.get('type')
@@ -33,7 +34,7 @@ start(
 // link) is left to it.
 window.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || !event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-  const key = event.key.toLowerCase()
+  const key = keySaid(event).toLowerCase()
   if (key !== 'k' && key !== 'p' && key !== '/') return
   event.preventDefault()
   if (key === '/') window.api.openInHome('shortcuts', '')

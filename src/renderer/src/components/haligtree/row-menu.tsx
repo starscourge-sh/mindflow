@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn'
 import { fold, grouped } from '@/lib/menu-fold'
 import { chime } from '@/lib/sound'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { keyFor } from '@/lib/keys'
+import { keyFor, keySaid } from '@/lib/keys'
 import { noteLinkText } from '@/lib/capture-links'
 import { MenuEnd, MenuGlyph } from '@/components/ui/menu-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
@@ -369,11 +369,11 @@ export function RowMenu({ items, writes, list = false, onOpenChange, children }:
         // right-clicked: press R with the menu open and that row resolves.
         onKeyDown={(event) => {
           // ⌘X, ⌘C and ⌘V do as the edit lines say, with the menu open.
-          const chord = event.metaKey && !event.ctrlKey && !event.altKey ? `⌘${event.key.toUpperCase()}` : ''
+          const chord = event.metaKey && !event.ctrlKey && !event.altKey ? `⌘${keySaid(event).toUpperCase()}` : ''
           // A line folded into one beside it keeps its key too (Do it next week, W, under Later).
           const every = flat(built.current.shown)
           if ((event.ctrlKey || event.altKey || event.metaKey) && !every.some((one) => one && one !== 'separator' && one.keys === chord)) return
-          const item = every.find((one) => one && one !== 'separator' && (chord ? one.keys === chord : one.keys?.length === 1 && one.keys.toLowerCase() === event.key.toLowerCase()))
+          const item = every.find((one) => one && one !== 'separator' && (chord ? one.keys === chord : one.keys?.length === 1 && one.keys.toLowerCase() === keySaid(event).toLowerCase()))
           if (!item || item === 'separator') return
           event.preventDefault()
           event.stopPropagation()

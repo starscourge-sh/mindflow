@@ -1,4 +1,5 @@
 import { useSideEnds } from '@/lib/side-ends'
+import { isKey, keySaid } from '@/lib/keys'
 import { TOOL } from './note-extras'
 import { small } from '@/lib/small-picture'
 import { dragWords } from '@/lib/drag-words'
@@ -314,7 +315,7 @@ export function useBoard(table: NoteTable, id: string | undefined, editor: Edito
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
-      if (!(event.metaKey && event.altKey && event.code === 'KeyB') || !latest.current.can) return
+      if (!isKey(event, '⌥⌘B') || !latest.current.can) return
       event.preventDefault()
       latest.current.toggle()
     }
@@ -624,7 +625,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
         return
       }
       // ⌘Z takes back the board's last change, as it would in the note.
-      if (event.metaKey && !event.altKey && event.code === 'KeyZ') {
+      if (isKey(event, '⌘Z', '⇧⌘Z')) {
         take()
         const done = (event.shiftKey ? redo : undo)(editor.state, editor.view.dispatch)
         // A toast offering to undo is out of date once the note has moved under it.
@@ -632,14 +633,14 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
         return chime(done ? 'undo' : 'nope')
       }
       // ⌘F finds a card, as it finds words in the note.
-      if (event.metaKey && !event.altKey && !event.shiftKey && event.code === 'KeyF') return void (take(), chime('search'), setQuery((was) => was ?? ''))
+      if (isKey(event, '⌘F')) return void (take(), chime('search'), setQuery((was) => was ?? ''))
       if (event.metaKey || event.ctrlKey) return
       const lanes = shape.lanes
       const open = lanes.map((lane, at) => ({ lane, at })).filter(({ lane }) => !folds.includes(lane.title))
       const shown = (lane: number): number => lanes[lane]?.cards.length ?? 0
       const at = cursor ?? (open[0] ? { lane: open[0].at, card: shown(open[0].at) ? 0 : -1 } : null)
       if (!at) return
-      const key = event.key
+      const key = keySaid(event)
       // G and g g: the last card of the list the cursor is in, and its first.
       const end = event.altKey ? null : listEnd(event)
       if (end) {
@@ -652,17 +653,16 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
       const left = key === 'ArrowLeft' || key === 'h'
       const right = key === 'ArrowRight' || key === 'l'
       // ⌥⇧ and an arrow moves the whole list the cursor is in.
-      if (event.altKey && event.shiftKey && (left || right || ['Ó', 'Ò'].includes(key) || ['KeyH', 'KeyL'].includes(event.code))) {
+      if (event.altKey && event.shiftKey && (left || right || key === 'H' || key === 'L')) {
         take()
-        const by = left || event.code === 'KeyH' ? -1 : 1
+        const by = left || key === 'H' ? -1 : 1
         return latest.current.moveList(at.lane, by)
       }
       if (event.altKey) {
         // ⌥ carries the card: up and down in its list, or to the list beside it.
-        if (!cursor || cursor.card < 0 || !(up || down || left || right || ['∆', '˚', '˙', '¬'].includes(key))) return
+        if (!cursor || cursor.card < 0 || !(up || down || left || right)) return
         take()
-        const code = event.code
-        const by = code === 'KeyJ' || key === 'ArrowDown' ? [0, 1] : code === 'KeyK' || key === 'ArrowUp' ? [0, -1] : code === 'KeyH' || key === 'ArrowLeft' ? [-1, 0] : [1, 0]
+        const by = down ? [0, 1] : up ? [0, -1] : left ? [-1, 0] : [1, 0]
         if (by[0]) {
           const next = open.findIndex(({ at }) => at === cursor.lane) + by[0]
           if (next < 0 || next >= open.length) return chime('nope')

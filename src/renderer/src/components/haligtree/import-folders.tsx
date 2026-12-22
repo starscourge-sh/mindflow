@@ -4,6 +4,7 @@ import { Check, FolderClosed } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { EASE, shift, spring, still } from '@/lib/motion'
+import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { cn } from '@/lib/cn'
 import { num } from '../../../../main/dates'
@@ -138,7 +139,7 @@ export function ImportFolders(): React.JSX.Element | null {
               return setCursor((at) => Math.max(0, Math.min(folders.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1))))
             }
             if (event.key === ' ' && folders[cursor]) return (event.preventDefault(), toggle(folders[cursor].id))
-            if (event.key === 'a' && event.metaKey) return (event.preventDefault(), all(!every))
+            if (isKey(event, '⌘A')) return (event.preventDefault(), all(!every))
             if (event.key === 'Enter') return (event.preventDefault(), bring())
           }}
         >

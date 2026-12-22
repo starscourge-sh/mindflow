@@ -1,4 +1,5 @@
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { quoted } from '../../../../main/clip'
 import { useEffect, useState } from 'react'
 import { Plus, Trash, X } from 'lucide-react'
@@ -58,14 +59,14 @@ export function KeptPanel({ onOpen, open, inFront }: { onOpen: (type: string, id
       if (!here()) return
       if (typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       // ; a thought on the row under the cursor, written under it in place.
-      if (event.key === ';' && items[cursor] && tier !== 'questions') {
+      if (isKey(event, ';') && items[cursor] && tier !== 'questions') {
         event.preventDefault()
         chime('tap')
         return setGlossing(items[cursor].id)
       }
       if (escapeLetsGo(event, chosen.length, () => (chime('off'), setChosen([])))) return
       const row = items[cursor]
-      if (event.key === 'x' && row) choose(row.id)
+      if (isKey(event, 'X') && row) choose(row.id)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)

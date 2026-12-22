@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { useView } from './display'
 import { RowMenu, type RowItem } from './row-menu'
 import { type CaptureMeta } from '../capture-list'
@@ -66,7 +67,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing()) return
     // ⇧J ⇧K (⇧↓ ⇧↑) pick as they go, as the page's list does.
     const picks = pickStep(event.nativeEvent)
-    const by = picks || (event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0)
+    const by = picks || (event.key === 'ArrowDown' || isKey(event, 'J') ? 1 : event.key === 'ArrowUp' || isKey(event, 'K') ? -1 : 0)
     if (!by) return
     const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button[data-folder-open], button[data-row][data-id]')]
     const from = rows.indexOf(document.activeElement as HTMLElement)

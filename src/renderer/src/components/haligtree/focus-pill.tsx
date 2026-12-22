@@ -7,6 +7,7 @@ import { Coffee, Pause, Paperclip, Square, Volume2, VolumeX, X as XSmall } from 
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { TICKS, abandoned, alarm, chime, sessionClock, tickSample } from '@/lib/sound'
+import { keySaid } from '@/lib/keys'
 import { bareSession, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
 import { useAlive, useSurface } from '@/lib/use-alive'
 import './beam.css'
@@ -1017,7 +1018,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
       const into = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(event.target.tagName))
       if (into) return
       if (event.key === 'Enter') (event.preventDefault(), guard.carryOn())
-      else if (event.key.toLowerCase() === 's') (event.preventDefault(), end())
+      else if (keySaid(event).toLowerCase() === 's') (event.preventDefault(), end())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

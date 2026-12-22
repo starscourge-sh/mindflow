@@ -3,6 +3,7 @@
 import { Banner } from "@/extensions/banner"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { afterPaint } from "@/lib/haligtree"
+import { keySaid } from "@/lib/keys"
 import { createPortal } from "react-dom"
 import { getAttributesFromExtensions, getRenderedAttributes, type Attributes, type Extensions, type JSONContent } from "@tiptap/core"
 import { Fragment, Slice } from "@tiptap/pm/model"
@@ -1328,7 +1329,7 @@ function Surface({
         // pairs stay: those are vim's own, and swallowing them here, before
         // any plugin runs, would take them off vim mode as well.
         if (event.ctrlKey && !event.metaKey && !event.altKey) {
-          const key = event.key.toLowerCase()
+          const key = keySaid(event).toLowerCase()
           // Unless a menu is open, and then Ctrl-K is its "up". `handleKeyDown`
           // is read off the props, which ProseMirror checks before any plugin,
           // so swallowing it here took the key away from the slash menu before

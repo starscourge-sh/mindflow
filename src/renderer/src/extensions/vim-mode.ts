@@ -14,6 +14,7 @@ import { closeHistory, undo, redo } from "@tiptap/pm/history"
 import { wordRangeAt } from "@/lib/word-range"
 import { reindent } from "@/lib/reindent"
 import { currentVimLines } from "@/lib/vim"
+import { isKey, keySaid } from "@/lib/keys"
 import { caretLine, downIntoRoom, lineOf, lineSpan, noteLines } from "./line-numbers"
 
 /**
@@ -179,6 +180,13 @@ const CLEARED = {
 /** The waiting operator, if it is one a find can be a target for. */
 const rangeOperator = (vim: VimState): Operator | null =>
   vim.operator === ">" || vim.operator === "<" || vim.operator === "=" ? null : vim.operator
+
+/**
+ * The key as Vim names it. A Russian or Greek letter is the command on its key, except where the letter itself is
+ * wanted: words being typed, and the one r, f or t waits for.
+ */
+const commandKey = (vim: VimState, event: KeyboardEvent): string =>
+  vim.mode !== "insert" && !vim.pendingFind && !vim.pendingReplace && /^(?!\p{Script=Latin})\p{L}$/u.test(event.key) ? keySaid(event) : event.key
 
 /** Is a command half typed: a count, an operator, a prefix waiting for more? */
 const isPending = (vim: VimState): boolean =>
@@ -2248,7 +2256,7 @@ export const VimMode = Extension.create<VimModeOptions>({
       const before = vimPluginKey.getState(view.state)
       if (!before?.enabled || replaying) return run(event)
       const plain = !event.metaKey && !event.ctrlKey && !event.altKey
-      const { key } = event
+      const key = commandKey(before, event)
 
       // Insert mode: the words of the change end where Escape (⌃[, or the jk chord) leaves it.
       if (before.mode === "insert") {
@@ -2495,7 +2503,7 @@ export const VimMode = Extension.create<VimModeOptions>({
             if (!before?.enabled) return false
             keyedSelect =
               (event.shiftKey && /^(Arrow|Home$|End$|Page)/.test(event.key)) ||
-              ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a")
+              ((event.metaKey || event.ctrlKey) && keySaid(event).toLowerCase() === "a")
 
             // Words selected some other way - a drag, a double-click, Shift
             // and an arrow, Cmd-A, a box drawn from the margin - are a visual
@@ -2534,7 +2542,7 @@ export const VimMode = Extension.create<VimModeOptions>({
                 : {}
 
             // ⌃[ is Escape, as in vim and Obsidian's Vim mode: here it did nothing and stayed in insert mode.
-            if (event.key === "Escape" || (event.key === "[" && event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey)) {
+            if (event.key === "Escape" || isKey(event, "⌃[")) {
               // Normal mode with no half-typed command is the resting state. Any half-typed one (a waiting f, t, r,
               // an operator, a count, a text object's i or a) is cancelled by Escape, as in vim: a waiting f took
               // Escape as resting and the next key typed as the character to find.
@@ -2560,7 +2568,7 @@ export const VimMode = Extension.create<VimModeOptions>({
               return true
             }
 
-            const key = event.key
+            const key = commandKey(vim, event)
 
             if (vim.mode === "insert") {
               if (event.metaKey || event.ctrlKey || event.altKey) return false

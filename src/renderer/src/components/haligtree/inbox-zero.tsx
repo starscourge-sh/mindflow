@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { shift, spring } from '@/lib/motion'
 import { useLive, haligtree } from '@/lib/haligtree'
 import { useQueue, type QueueRow } from '@/lib/reading-queue'
@@ -52,7 +53,7 @@ export function InboxBinned({ compact = false, left }: { compact?: boolean; left
   useEffect(() => {
     if (!last) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.shiftKey || event.altKey || event.key !== 'z' || typing()) return
+      if (!isKey(event, '⌘Z') || typing()) return
       setTimeout(() => lastBinned()?.undo === last.undo && (chime('undo'), last.undo()), 0)
     }
     window.addEventListener('keydown', onKey)

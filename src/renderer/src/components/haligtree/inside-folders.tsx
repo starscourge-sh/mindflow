@@ -1,5 +1,6 @@
 import { createContext, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { haligtree, useLive, type KeptNote } from '@/lib/haligtree'
 import { useCaptureFolderOf, useFolders, type Folder } from '@/lib/folders'
 import { GEM_LIST, groups } from '@/lib/groups'
@@ -169,7 +170,7 @@ export function useOwnRows(on: boolean, walk: (things: RoundRows['things']) => K
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined)
   keys.current = (event) => {
     const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(within) && (document.activeElement as HTMLElement).closest<HTMLElement>('[data-folder-thing], button[data-row][data-id]')
-    if (!writing || !on || !row || typing() || !event.metaKey || event.ctrlKey || event.altKey || event.code !== 'KeyG') return
+    if (!writing || !on || !row || typing() || !isKey(event, '⌘G', '⇧⌘G')) return
     const these = (picked.length ? picked : [row.dataset.folderThing ?? row.dataset.id!]).filter((id) => !!byId.get(id)?.capture)
     if (!these.length) return
     event.preventDefault()

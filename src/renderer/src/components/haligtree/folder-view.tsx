@@ -4,6 +4,7 @@ import type { JSONContent } from '@tiptap/react'
 import { HaligtreeEditor } from './haligtree-editor'
 import { saveImage } from '@/extensions/image-drop'
 import { pickFiles } from '@/lib/pick-files'
+import { isKey } from '@/lib/keys'
 import { quietly, sayNow } from './ui'
 import { ChevronRight, ListTodo, PenLine, FolderPlus, ImagePlus, Layers, MoreHorizontal, Text } from 'lucide-react'
 import { OnceHint } from './page-hint'
@@ -355,7 +356,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
       ) : (
         // ↑↓ (j/k) step from row to row, ↵ opens one (the row's own button), as on every list.
         <div data-recent="" className="flex flex-col" onKeyDown={(event) => {
-          const step = event.key === 'ArrowDown' || event.key === 'j' ? 1 : event.key === 'ArrowUp' || event.key === 'k' ? -1 : 0
+          const step = event.key === 'ArrowDown' || isKey(event, 'J') ? 1 : event.key === 'ArrowUp' || isKey(event, 'K') ? -1 : 0
           if (!step || event.metaKey || event.ctrlKey || event.altKey) return
           const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button[data-row]')]
           const next = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement as HTMLElement) + step))]

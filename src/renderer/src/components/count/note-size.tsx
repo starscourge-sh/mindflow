@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Pressed } from '@/components/haligtree/ui'
 import { caretLine, lineOf } from '@/extensions/line-numbers'
 import { minutesToRead, type Size } from '@/lib/note-size'
+import { isKey } from '@/lib/keys'
 import { storedSize } from '@/lib/stored-size'
 import { domOf } from '@/lib/editor-dom'
 import { openCue } from '@/lib/sound'
@@ -88,7 +89,7 @@ export function NoteSize({ editor, body }: { editor: Editor | null; /** The note
   useEffect(() => {
     if (!editor) return
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.altKey || event.ctrlKey || event.code !== 'KeyW' || event.defaultPrevented) return
+      if (!isKey(event, '⇧⌘W') || event.defaultPrevented) return
       const dom = domOf(editor)
       if (!dom?.isConnected || !(dom as HTMLElement).offsetParent) return
       const pane = dom.closest('[data-pane]')?.getAttribute('data-pane')

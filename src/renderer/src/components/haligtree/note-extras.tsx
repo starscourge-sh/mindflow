@@ -51,7 +51,7 @@ import { age, dated as datedAs, dayKey, dayMonth, dayjs, daysFromToday, noon, nu
 import { Switch } from './mono-card'
 import { moment, when } from '@/lib/clock'
 import { DatePicker } from './date-picker'
-import { keyFor } from '@/lib/keys'
+import { keyFor, keySaid } from '@/lib/keys'
 import { Check, Link as Link2, ListTodo as ListChecks, Tag as Tags, Type, X } from '@/components/ui/icons'
 import { quoted } from '../../../../main/clip'
 import { makeQuestions } from './note-questions'
@@ -124,7 +124,7 @@ export function KindAsker(): React.JSX.Element | null {
           onKeyDown={(event) => {
             event.stopPropagation()
             if (event.key === 'Escape') return done(null)
-            const picked = CAPTURE_TYPES[Number(event.key) - 1]
+            const picked = CAPTURE_TYPES[Number(keySaid(event)) - 1]
             if (!picked) return
             event.preventDefault()
             done(picked.id)

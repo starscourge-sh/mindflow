@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { folders, type Folder } from '@/lib/folders'
+import { isKey } from '@/lib/keys'
 import { ArchiveRestore, BookOpen, ChevronsDownUp, ChevronsUpDown, FileText, HelpCircle, Highlighter, ListChecks, Trash2, User, Users, X } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { haligtree, splitTags, unloaded, useLive } from '@/lib/haligtree'
@@ -272,7 +273,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       if (!here() || typing() || menuOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'Escape' && now.current.chosen.length) return void (event.preventDefault(), event.stopPropagation(), clear())
       const row = now.current.order[now.current.cursor]
-      if (event.key === 'x' && row) (event.preventDefault(), picking.toggle(row))
+      if (isKey(event, 'X') && row) (event.preventDefault(), picking.toggle(row))
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)

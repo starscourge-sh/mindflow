@@ -4,6 +4,7 @@ import type { JSONContent } from '@tiptap/core'
 import { ArchiveRestore, ListChecks, Trash2, X } from 'lucide-react'
 import { AnimatePresence, PresenceContext, motion } from 'motion/react'
 import { EASE, byKeys, shift, spring, still } from '@/lib/motion'
+import { isKey } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { call, unloaded, useLive, haligtree, whenInLine, type BinPeek } from '@/lib/haligtree'
 import { HaligtreeEditor } from '@/components/haligtree'
@@ -148,7 +149,7 @@ export function BinView({ onOpen, focus }: { onOpen?: (type: string, id: string)
         return setQuick(true)
       }
       const row = now.current.shown[now.current.cursor]
-      if (event.key === 'x' && row) {
+      if (isKey(event, 'X') && row) {
         event.preventDefault()
         toggle(keyOf(row))
       }

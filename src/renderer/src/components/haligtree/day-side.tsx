@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { heroBack, heroing } from '@/lib/hero'
+import { isKey } from '@/lib/keys'
 import { EASE, byKeys, still } from '@/lib/motion'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -102,7 +103,7 @@ export function DaySide({ ask, onClose, onOpen, inline = false, width, grip }: {
         chime('away')
         return onClose()
       }
-      if (!event.metaKey || event.shiftKey || event.altKey || event.key !== 'z' || writing() || document.querySelector('[data-scope-ask]')) return
+      if (!isKey(event, '⌘Z') || writing() || document.querySelector('[data-scope-ask]')) return
       if (!undoLastEvent()) return
       event.preventDefault()
       event.stopPropagation()

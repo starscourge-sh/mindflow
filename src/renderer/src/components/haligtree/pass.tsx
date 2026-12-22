@@ -3,6 +3,7 @@ import { TagRow, TAGS_ON_PAGE } from './tag-picker'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, TURN, byKeys } from '@/lib/motion'
+import { isKey, keySaid } from '@/lib/keys'
 import { Scale } from 'lucide-react'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
@@ -282,7 +283,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       if (document.querySelector('[role="dialog"]:not([data-pass])')) return
       if (event.metaKey || event.ctrlKey || event.altKey) {
         // Taking words out is writing too; the marks (⌘B, ⌘Z) are welcome.
-        if (tidy && event.metaKey && ['x', 'v'].includes(event.key.toLowerCase()) && !event.shiftKey) event.preventDefault()
+        if (tidy && isKey(event, '⌘X', '⌘V')) event.preventDefault()
         return
       }
       const arrows = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']
@@ -291,7 +292,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       if (event.key === 'Shift') return
       event.preventDefault()
       event.stopPropagation()
-      const key = event.key.toLowerCase()
+      const key = keySaid(event).toLowerCase()
       if (event.key === 'Escape') return onClose()
       // G and g g, with J and K: the last note of the pass, and the first.
       const end = listEnd(event)
@@ -304,7 +305,7 @@ function Pass({ mode, ids, onClose, onOpen }: { mode: PassMode; ids?: string[]; 
       if (!item) return
       if (key === 'c') return tidy ? comeBack(item.id) : nextWeek(item.id)
       if (tidy) {
-        if (key === 't' || event.key === '#') return setTagging(true)
+        if (key === 't' || isKey(event, '#')) return setTagging(true)
         if (key === 'b') return mark((one) => wholeLine(one, 'bold'), 'noted')
         if (key === 'f') return mark((one) => one.chain().focus().toggleHeadingSection().run(), 'fold')
         if (key === 'x') return mark(crossOff, 'done')

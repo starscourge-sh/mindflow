@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { TaskSite } from './task-site'
 import { CardAt, CarriedCard, swallowRelease } from './carry'
 import { whenDrawn } from '@/lib/when-drawn'
+import { isKey, keySaid } from '@/lib/keys'
 import { useReading, useReadsIn, useSeen } from '@/lib/reads-in'
 import { CalendarClock, CalendarX2, Check, ChevronDown, Hourglass, PanelLeft, Repeat as RepeatIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -578,7 +579,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      const key = event.key
+      const key = keySaid(event)
       const take = (run: () => void): void => (event.preventDefault(), run())
       if (key === 'd' || key === 'w' || key === 'm') return take(() => setMode(({ d: 'day', w: 'week', m: 'month' } as const)[key]))
       if (key === 't') return take(today)
@@ -598,10 +599,10 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
     }
     // ⌘C, ⌘X and ⌘D on the event picked, ⌘V where the pointer is (or the day shown, at its time), as Notion Calendar has them.
     const onCopy = (event: KeyboardEvent): void => {
-      if (!here() || typing() || event.defaultPrevented || !event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || !['c', 'x', 'd', 'v'].includes(event.key)) return
-      if (event.key !== 'v' && window.getSelection()?.toString()) return
+      if (!here() || typing() || event.defaultPrevented || !isKey(event, '⌘C', '⌘X', '⌘D', '⌘V')) return
+      if (!isKey(event, '⌘V') && window.getSelection()?.toString()) return
       const one = live.current.shownEvents.find((ev) => ev.key === live.current.pickedEvent)
-      if (event.key === 'v') {
+      if (isKey(event, '⌘V')) {
         if (!holding()) return
         event.preventDefault()
         const at = pointed.current
@@ -610,8 +611,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       if (!one || one.readOnly) return
       event.preventDefault()
       event.stopPropagation()
-      if (event.key === 'c') copyEvent(one)
-      else if (event.key === 'x') (setOpened(null), cutEvent(one))
+      if (isKey(event, '⌘C')) copyEvent(one)
+      else if (isKey(event, '⌘X')) (setOpened(null), cutEvent(one))
       else void duplicateEvent(one)
     }
     window.addEventListener('keydown', onKey)
@@ -973,7 +974,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                         onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, at)) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') (event.preventDefault(), openTask(task.id, event.currentTarget))
-                          if (event.key === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey && task.status === 'open') (event.preventDefault(), pressTask(task))
+                          if (isKey(event, 'E') && task.status === 'open') (event.preventDefault(), pressTask(task))
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
                         className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${row.under ? 'ml-6 w-[calc(100%-1.5rem)]' : ''} ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
@@ -1960,7 +1961,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') (event.preventDefault(), onPick(task.id, event.currentTarget))
-          if (event.key === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey && task.status === 'open') (event.preventDefault(), pressTask(task))
+          if (isKey(event, 'E') && task.status === 'open') (event.preventDefault(), pressTask(task))
           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
         }}
         className={`group/block @container absolute z-[1] flex cursor-grab touch-none overflow-hidden rounded-[6px] text-left text-control leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring ${finished ? 'text-muted-foreground' : 'text-foreground'} transition-[translate,box-shadow] duration-150 ease-in-out motion-reduce:transition-none ${lifted || busy ? 'z-30 translate-x-1.5 -translate-y-1 cursor-grabbing shadow-(--mf-shadow-lift)' : 'hover:shadow-sm'}`}

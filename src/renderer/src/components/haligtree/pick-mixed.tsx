@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { manyTaskItems } from './task-about'
@@ -127,7 +128,7 @@ export function usePickMixed(shown: Pickable[], { here = () => true, keys = true
     const onKey = (event: KeyboardEvent): void => {
       if (!here() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if ((!typing() || !keys) && escapeLetsGo(event, now.current.length, clear, { stop: true })) return
-      if (!keys || typing() || event.key !== 'x') return
+      if (!keys || typing() || !isKey(event, 'X')) return
       const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-pick], [data-drag-open]')
       const key = row?.dataset.pick ?? row?.dataset.dragOpen
       if (!key) return

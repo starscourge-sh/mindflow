@@ -1,4 +1,5 @@
 import { useSideProjectFolds } from '@/lib/side-folds'
+import { isKey } from '@/lib/keys'
 import { useEffect, useRef, useState } from 'react'
 import { Branches } from './branches'
 import { FolderRow, useFolderMoves, type TreeKind } from './side-folder-section'
@@ -200,7 +201,7 @@ export function ProjectsTree({ here, onOpen, page = false, archived = false, und
   // Keys on the rows, as on every list: ⌘A picks them all, Esc lets go.
   const keysOn = (event: React.KeyboardEvent): void => {
     if (onPage || typing()) return
-    if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'a') return (event.preventDefault(), event.stopPropagation(), chime('tick'), setPicked(keys))
+    if (isKey(event, '⌘A')) return (event.preventDefault(), event.stopPropagation(), chime('tick'), setPicked(keys))
     if (event.key === 'Escape' && picked.length) return (event.preventDefault(), event.stopPropagation(), chime('off'), setPicked([]))
   }
   const asRows = asFolders(shown)

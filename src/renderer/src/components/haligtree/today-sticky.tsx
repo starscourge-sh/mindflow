@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import '@/assets/styles/_variables.scss'
 import './sticky-note.scss'
 import { chime } from '@/lib/sound'
+import { keySaid } from '@/lib/keys'
 import { useStickyDo } from '@/lib/sticky-do'
 import { byKeys, EASE, shift } from '@/lib/motion'
 import { useAppearance, useLive, haligtree, type Finished, type Task } from '@/lib/haligtree'
@@ -95,7 +96,7 @@ export function TodaySticky(): React.JSX.Element {
     document.body.dataset.sticky = 'paper'
     const key = (event: KeyboardEvent): void => {
       // ⌘W does just what its − does: the window has no close of its own.
-      if (!event.metaKey || event.key.toLowerCase() !== 'w') return
+      if (!event.metaKey || keySaid(event).toLowerCase() !== 'w') return
       event.preventDefault()
       chime('unstick')
       window.api.takeDownSticky('Today')

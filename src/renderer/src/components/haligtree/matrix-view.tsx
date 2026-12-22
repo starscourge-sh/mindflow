@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dragWords } from '@/lib/drag-words'
+import { keySaid } from '@/lib/keys'
 import { moveToBin } from '@/lib/to-bin'
 import { motion } from 'motion/react'
 import { byKeys } from '@/lib/motion'
@@ -221,7 +222,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
       if (event.altKey && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
       // ⇧J and ⇧K (⇧↓ ⇧↑) walk as J and K do, picking the cards they pass.
       const picks = pickStep(event)
-      const key = picks ? (picks > 0 ? 'j' : 'k') : event.key
+      const key = picks ? (picks > 0 ? 'j' : 'k') : keySaid(event)
       const take = (run: () => void): void => (event.preventDefault(), run())
       // The push asked for: ↵ takes a week, Esc keeps it where it was.
       if (pushing && key === 'Escape') return take(() => push(null))

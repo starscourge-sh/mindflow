@@ -2,6 +2,7 @@ import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect,
 import { AnimatePresence, motion, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { chime } from '@/lib/sound'
+import { isKey, keySaid } from '@/lib/keys'
 import { EASE, still } from '@/lib/motion'
 import { CAM, ENTER, MORPH, MOVE } from './welcome-reel'
 import { useSurface } from '@/lib/use-alive'
@@ -1334,11 +1335,11 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
       if (field?.closest?.(`[data-wrap-own-keys~="${event.key}"]`)) return
       if ((event.key === 'Enter' || event.key === ' ') && (event.target as HTMLElement | null)?.closest?.('button')) return
       if (event.key === 'Escape') ending ? finish() : close()
-      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(event.key)) go(at + 1)
-      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(event.key)) go(at - 1)
+      else if (['ArrowRight', ' ', 'Enter', 'l', 'j', 'PageDown'].includes(keySaid(event))) go(at + 1)
+      else if (['ArrowLeft', 'h', 'k', 'PageUp'].includes(keySaid(event))) go(at - 1)
       else if (event.key === 'Home') go(0)
       else if (event.key === 'End') go(last)
-      else if (event.key === 'p' || event.key === 'P') setHeld((was) => ({ ...was, key: !was.key }))
+      else if (isKey(event, 'P', '⇧P')) setHeld((was) => ({ ...was, key: !was.key }))
       else return
       event.preventDefault()
       event.stopPropagation()

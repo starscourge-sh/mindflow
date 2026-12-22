@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useEditorDom } from '@/lib/editor-dom'
+import { isKey } from "@/lib/keys"
 import { useBeforePaint } from '@/lib/before-paint'
 import type { Editor } from "@tiptap/react"
 
@@ -268,8 +269,8 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
       onBlur={() => keyed !== null && setKeyed(null)}
       onKeyDown={(event) => {
         if (keyed === null) return
-        const down = event.key === "ArrowDown" || event.key === "j"
-        const up = event.key === "ArrowUp" || event.key === "k"
+        const down = event.key === "ArrowDown" || isKey(event, "J")
+        const up = event.key === "ArrowUp" || isKey(event, "K")
         if (down || up) {
           event.preventDefault()
           const next = Math.min(headings.length - 1, Math.max(0, keyed + (down ? 1 : -1)))

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { chime } from './sound'
+import { isKey } from './keys'
 import { haligtree } from './haligtree'
 import { toast, typing } from '@/components/haligtree/ui'
 import { num } from '../../../main/dates'
@@ -53,7 +54,7 @@ export function usePickLines(ids: string[], scope: RefObject<HTMLElement | null>
       if ((!inside && !live.length) || typing() || event.ctrlKey || event.altKey || event.defaultPrevented) return
       if (document.querySelector('[role="menu"], [role="dialog"]')) return
       const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-line-id]')?.dataset.lineId
-      if (event.metaKey && event.code === 'KeyA' && inside) return void (event.preventDefault(), event.stopPropagation(), all())
+      if (isKey(event, '⌘A') && inside) return void (event.preventDefault(), event.stopPropagation(), all())
       if (event.key === 'Escape' && live.length) return void (event.preventDefault(), event.stopPropagation(), clear())
       if ((event.key === 'Backspace' || event.key === 'Delete') && !event.shiftKey) {
         const list = live.length ? live : row && inside ? [row] : []
@@ -62,7 +63,7 @@ export function usePickLines(ids: string[], scope: RefObject<HTMLElement | null>
         event.stopPropagation()
         return remove(list)
       }
-      if (event.key === 'x' && !event.metaKey && row && inside) (event.preventDefault(), event.stopPropagation(), toggle(row))
+      if (isKey(event, 'X') && row && inside) (event.preventDefault(), event.stopPropagation(), toggle(row))
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)

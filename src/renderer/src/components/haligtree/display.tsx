@@ -1,4 +1,5 @@
 import { byLetter } from '@/lib/headword'
+import { isKey, keySaid } from '@/lib/keys'
 import { byKind } from '@/components/capture-kinds/capture-kind-picker'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlignJustify, Columns2, Grid3x3, SlidersHorizontal, X } from 'lucide-react'
@@ -785,7 +786,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
-      if (event.key !== 'f' || event.metaKey || event.ctrlKey || event.altKey) return
+      if (!isKey(event, 'F')) return
       // Already taken by what had the keys (a rot card's F tidies it).
       if (typing() || event.defaultPrevented) return
       // Only where its button, or the ⋯ it is folded behind, is on show: quick capture's hidden list opened a Display over
@@ -826,7 +827,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
   const Shown = views.find((one) => one.id === density)?.icon ?? DENSITIES.find((one) => one.id === density)?.icon
   // 1 to 4 pick a view while it is open, in either shape.
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    const at = Number(event.key) - 1
+    const at = Number(keySaid(event)) - 1
     if (!onDensity || event.metaKey || event.ctrlKey || event.altKey || !views[at]) return
     if ((event.target as Element).closest('input, textarea')) return
     event.preventDefault()

@@ -1,3 +1,6 @@
+import { keySaid } from './keys'
+import type { Press } from '../../../main/key-press'
+
 /**
  * Which way a key moves through a list.
  *
@@ -6,18 +9,13 @@
  * Radix dropdown. Without this the `/` menu and the handle menu were the two
  * places where `Ctrl-j` typed a letter instead.
  */
-export function listDirection(event: {
-  key: string
-  ctrlKey: boolean
-  metaKey: boolean
-  altKey: boolean
-}): "up" | "down" | null {
+export function listDirection(event: Press & { ctrlKey: boolean; metaKey: boolean; altKey: boolean }): "up" | "down" | null {
   if (event.key === "ArrowDown") return "down"
   if (event.key === "ArrowUp") return "up"
   if (!event.ctrlKey || event.metaKey || event.altKey) return null
 
   // Emacs's Ctrl-N and Ctrl-P alongside vim's Ctrl-J and Ctrl-K.
-  const key = event.key.toLowerCase()
+  const key = keySaid(event).toLowerCase()
   if (key === "n" || key === "j") return "down"
   if (key === "k" || key === "p") return "up"
   return null

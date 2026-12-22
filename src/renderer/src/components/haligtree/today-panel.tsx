@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjects } from '@/lib/projects'
+import { isKey, keySaid } from '@/lib/keys'
 import { TaskLink } from './task-site'
 import { Plus } from 'lucide-react'
 import { AnimatePresence, PresenceContext, motion } from 'motion/react'
@@ -166,17 +167,17 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
     const onKey = (event: KeyboardEvent): void => {
       if (!here()) return
       if (typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'a') {
+      if (isKey(event, 'A')) {
         event.preventDefault()
         return add.current?.focus()
       }
       const task = example ? undefined : due[cursor]
       if (!task) return
-      const days = { t: 0, m: 1, w: 7 }[event.key]
-      if (/^[0-4]$/.test(event.key)) setPriority(task, Number(event.key))
+      const days = { t: 0, m: 1, w: 7 }[keySaid(event)]
+      if (/^[0-4]$/.test(keySaid(event))) setPriority(task, Number(keySaid(event)))
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
-      else if (event.key === ';' && !open) (event.preventDefault(), chime('tap'), setGlossing(task.id))
-      else if (event.key === 'e') press(task)
+      else if (isKey(event, ';') && !open) (event.preventDefault(), chime('tap'), setGlossing(task.id))
+      else if (isKey(event, 'E')) press(task)
       else if (days !== undefined) move(task, days)
     }
     window.addEventListener('keydown', onKey)

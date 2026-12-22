@@ -2,6 +2,7 @@ import { PlainField } from './presets'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { byKeys, spring, still } from '@/lib/motion'
+import { keySaid } from '@/lib/keys'
 import { mayCarry } from '@/lib/own-press'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { createPortal } from 'react-dom'
@@ -135,7 +136,7 @@ function ScopeAsk({ verb, offerOne, onPick }: { verb: string; offerOne: boolean;
     <div data-scope-ask className="fixed inset-0 z-[90] flex items-center justify-center bg-black/25" onPointerDown={(event) => event.target === event.currentTarget && (chime('away'), onPick(null))}
       onKeyDown={(event) => {
         if (event.key === 'Escape') (event.preventDefault(), event.stopPropagation(), chime('away'), onPick(null))
-        const n = Number(event.key)
+        const n = Number(keySaid(event))
         if (n >= 1 && n <= choices.length) (event.preventDefault(), chime('tap'), onPick(choices[n - 1][0]))
       }}>
       <div role="dialog" aria-label={`${verb} a repeating event`} className="flex w-80 flex-col gap-1 rounded-float border bg-background p-3 shadow-(--mf-panel-shadow)">

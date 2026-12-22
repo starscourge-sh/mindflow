@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { chime, binSound } from '@/lib/sound'
+import { isKey, keySaid } from '@/lib/keys'
 import { EASE, still as calm, useByKeys } from '@/lib/motion'
 import { useLive, haligtree, type PeriodPage, type Task } from '@/lib/haligtree'
 import { Button } from '@/components/ui/button'
@@ -136,9 +137,9 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
       const task = pass.on
       const end = listEnd(event)
       if (end) (event.preventDefault(), pass.end(end === 'last'))
-      else if (event.key === 'j' || event.key === 'ArrowDown') (event.preventDefault(), pass.down())
-      else if (event.key === 'k' || event.key === 'ArrowUp') (event.preventDefault(), pass.up())
-      else if (task && ['n', 's', 'b', 'd'].includes(event.key.toLowerCase())) (event.preventDefault(), void choose(task, ({ n: 'next', s: 'someday', b: 'bin', d: 'bin' } as const)[event.key.toLowerCase() as 'n' | 's' | 'b' | 'd']))
+      else if (isKey(event, 'J') || event.key === 'ArrowDown') (event.preventDefault(), pass.down())
+      else if (isKey(event, 'K') || event.key === 'ArrowUp') (event.preventDefault(), pass.up())
+      else if (task && ['n', 's', 'b', 'd'].includes(keySaid(event).toLowerCase())) (event.preventDefault(), void choose(task, ({ n: 'next', s: 'someday', b: 'bin', d: 'bin' } as const)[keySaid(event).toLowerCase() as 'n' | 's' | 'b' | 'd']))
       else return
       event.stopPropagation()
     }

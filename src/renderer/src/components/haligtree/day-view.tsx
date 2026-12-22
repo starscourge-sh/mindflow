@@ -8,6 +8,7 @@ import { MeetingItems } from './meeting-items'
 
 import { HaligtreeEditor, TAGS } from '../haligtree'
 import { findCaptures, findHeadings, follow } from '@/lib/capture-links'
+import { isKey } from '@/lib/keys'
 import { dayOf, notes, type Day } from '@/lib/notes'
 import { chime } from '@/lib/sound'
 import { useBookBegan } from '@/lib/books'
@@ -133,7 +134,7 @@ export function DayView({ onOpen, start, onScale, onView }: {
       if (typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'ArrowLeft') go(shift(day, -1))
       else if (event.key === 'ArrowRight') go(shift(day, 1))
-      else if (event.key === 't') go(today)
+      else if (isKey(event, 'T')) go(today)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

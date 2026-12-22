@@ -1,4 +1,5 @@
 import { behindOf, picturesIn, wordsOf } from '@/lib/answer-picture'
+import { isKey, keySaid } from '@/lib/keys'
 import { ProgressBar } from './progress-bar'
 import { fieldOf } from '../capture-list'
 import { useEffect, useRef, useState } from 'react'
@@ -526,13 +527,13 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
         return
       }
       // ⇧⌘U: the queue panel, open or shut, locked or writing.
-      if (queue && event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.code === 'KeyU') {
+      if (queue && isKey(event, '⇧⌘U')) {
         event.preventDefault()
         event.stopPropagation()
         return togglePanel()
       }
       // ⌘L: the lock at the top right, either way.
-      if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && event.code === 'KeyL' && item && item.body === undefined && !document.querySelector('.tiptap-suggestion-popup, [role="menu"], [role="dialog"]:not([aria-label="Reading"])')) {
+      if (isKey(event, '⌘L') && item && item.body === undefined && !document.querySelector('.tiptap-suggestion-popup, [role="menu"], [role="dialog"]:not([aria-label="Reading"])')) {
         event.preventDefault()
         event.stopPropagation()
         return toggleLock()
@@ -563,21 +564,21 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       // A thought being written on the page has the keys, Escape too; so does a tag being written to sort it.
       if (document.activeElement?.closest('[data-gloss], [data-sort-tag], [data-feed-composer]')) return
       // ⌘; as well as ;: the composer under the page.
-      if (event.key === ';' && event.metaKey && !event.ctrlKey && !event.altKey && composerFor) {
+      if (isKey(event, '⌘;') && composerFor) {
         event.preventDefault()
         event.stopPropagation()
         return openGloss(composerFor)
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return
       // A letter is the same key with ⇧ or without: the list writes them as capitals (E, J, L).
-      const letter = event.key.length === 1 ? event.key.toLowerCase() : event.key
+      const letter = event.key.length === 1 ? keySaid(event).toLowerCase() : event.key
       // A question asked over the page (who said it?) has the keys.
       if (document.querySelector('[role="dialog"]:not([aria-label="Reading"])')) return
       // The queue's own: ] the next one, ⇧→ this one read and the next, O a link's page.
-      if (queue && ((event.key === 'ArrowRight' && event.shiftKey) || event.key === ']' || (letter === 'o' && queue[at]?.url))) {
+      if (queue && ((event.key === 'ArrowRight' && event.shiftKey) || isKey(event, ']') || (letter === 'o' && queue[at]?.url))) {
         event.preventDefault()
         event.stopPropagation()
-        if (event.key === ']') return upNext.skip()
+        if (isKey(event, ']')) return upNext.skip()
         if (letter === 'o') return upNext.open()
         return upNext.done()
       }
@@ -609,9 +610,9 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       else if (back) setAt((n) => (stepFrom(n, -1) >= 0 ? stepFrom(n, -1) : n))
       else if (event.key === 'Escape') onClose()
       // ? the keys for reading, over the page.
-      else if (event.key === '?') (event.stopImmediatePropagation(), window.dispatchEvent(new CustomEvent('haligtree:shortcuts', { detail: 'Reading' })))
+      else if (isKey(event, '?')) (event.stopImmediatePropagation(), window.dispatchEvent(new CustomEvent('haligtree:shortcuts', { detail: 'Reading' })))
       // ; a thought on the page in front of you, kept beside it, dated.
-      else if (event.key === ';' && composerFor) openGloss(composerFor)
+      else if (isKey(event, ';') && composerFor) openGloss(composerFor)
       else if ((letter === 'e' || event.key === 'Enter') && item && item.body === undefined) {
         event.preventDefault()
         toggleLock()

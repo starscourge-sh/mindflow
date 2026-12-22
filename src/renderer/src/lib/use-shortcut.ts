@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { keySaid } from "./keys"
 
 /**
  * A Ctrl chord that opens something, and closes it again.
@@ -18,7 +19,7 @@ import { useEffect } from "react"
 export function useShortcut(key: string | null, setOpen: (open: boolean) => void, isOpen = false): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key.toLowerCase() !== key || !event.ctrlKey) return
+      if (keySaid(event).toLowerCase() !== key || !event.ctrlKey) return
       if (event.metaKey || event.altKey) return
       const menu = "[cmdk-root], [role=menu], [role=listbox], .tiptap-suggestion-popup"
       if (!isOpen && document.querySelector(menu)) return

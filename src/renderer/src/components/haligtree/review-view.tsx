@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { line, curveMonotoneX } from 'd3-shape'
 import { tagsIn } from '../../../../main/tag-words'
 import { byDefault, useToolKeys } from '@/lib/tool-keys'
+import { isKey, keySaid } from '@/lib/keys'
 import { fieldOf } from '@/components/capture-list'
 import { quoted } from '../../../../main/clip'
 import type { JSONContent } from '@tiptap/core'
@@ -535,7 +536,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
   const reviewKey = (event: KeyboardEvent): void => {
       if (!here()) return
       // ⌘Z: the last grade or Not today taken back, the card in front again.
-      if (event.metaKey && !event.shiftKey && event.key === 'z' && !typing() && !source) {
+      if (isKey(event, '⌘Z') && !typing() && !source) {
         // Newest first: a picture taken off already (by its toast) is passed over.
         const stack = undos.current
         // A grade already taken back (by its button) is passed over too.
@@ -572,7 +573,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         chime('fold')
         return hints?.busy ? stopHint() : stopJudge()
       }
-      if (event.key === 'h' && canHint) {
+      if (isKey(event, 'H') && canHint) {
         event.preventDefault()
         return giveHint()
       }
@@ -585,17 +586,17 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
       // The slipping card's choices take the keys until one is made.
       if (slipping) {
         if (slipping.splitting) return
-        const way = { '1': rewrite, '2': () => setSlipping({ ...slipping, splitting: true }), '3': aside, Escape: () => setSlipping(null) }[event.key]
+        const way = { '1': rewrite, '2': () => setSlipping({ ...slipping, splitting: true }), '3': aside, Escape: () => setSlipping(null) }[keySaid(event)]
         if (!way) return
         event.preventDefault()
         event.stopPropagation()
         return way()
       }
-      if (event.key === 'r' && lineCard?.lineOf) {
+      if (isKey(event, 'R') && lineCard?.lineOf) {
         event.preventDefault()
         return openLine(lineCard.lineOf, lineCard.prompt)
       }
-      if (event.key === 'r' && missed) {
+      if (isKey(event, 'R') && missed) {
         event.preventDefault()
         chime('read')
         setSource(missed)
@@ -614,21 +615,21 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         return
       }
       // The grade key is used up here: its digit is never typed into the next card's box, which may take the keys at once.
-      if (['1', '2', '3', '4'].includes(event.key)) {
+      if (isKey(event, '1', '2', '3', '4')) {
         event.preventDefault()
-        grade(Number(event.key) as 1 | 2 | 3 | 4)
+        grade(Number(keySaid(event)) as 1 | 2 | 3 | 4)
       }
       // Anki's keys too, for hands that learnt them there: - (or =) buries, * marks, @ (or !) suspends.
-      if (event.key === 'b' || event.key === '-' || event.key === '=') {
+      if (isKey(event, 'B', '−', '=')) {
         event.preventDefault()
         bury()
       }
-      if ((event.key === '@' || event.key === '!') && card) {
+      if (isKey(event, '@', '!') && card) {
         event.preventDefault()
         return setAside(card, true, () => drop(card.id))
       }
       // E: rewrite the question right here, without leaving Review (Enter keeps it, Esc leaves it as it was).
-      if (event.key === 'e' && card && !event.metaKey) {
+      if (isKey(event, 'E') && card) {
         event.preventDefault()
         // Unmasked first, then focused with its words picked, once React has drawn them (the effect below).
         setEditing(true)
@@ -636,14 +637,14 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         return
       }
       // A: a new card on the same thing, keeping this one's context, source and tags.
-      if (event.key === 'a' && card) {
+      if (isKey(event, 'A') && card) {
         event.preventDefault()
         chime('open')
         return setAsking(card.id)
       }
       // The answer read aloud again.
-      if (event.key === 'p' && shown) sayAgain()
-      if ((event.key === 's' || event.key === '*') && card) {
+      if (isKey(event, 'P') && shown) sayAgain()
+      if (isKey(event, 'S', '*') && card) {
         event.preventDefault()
         star()
       }
@@ -653,7 +654,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
         return binItem([{ type: 'card', id: card.id }], () => drop(card.id)).run()
       }
       // ; once the answer shows: a thought on it, without leaving the card.
-      if (event.key === ';' && card && shown) {
+      if (isKey(event, ';') && card && shown) {
         event.preventDefault()
         openGloss(card.id)
       }

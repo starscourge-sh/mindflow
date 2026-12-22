@@ -1,5 +1,6 @@
 import { FloatingSwitch } from './tab-chips'
 import { useMinute } from '@/lib/clock'
+import { isKey, keySaid } from '@/lib/keys'
 import { PlainField, type PlainHandle } from './presets'
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react'
 import { useStepped } from '@/lib/nav'
@@ -469,7 +470,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
     const onKey = (event: KeyboardEvent): void => {
       if (thread || !here() || !posts.length || typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
-      const by = event.code === 'KeyJ' || event.key === 'ArrowDown' ? 1 : event.code === 'KeyK' || event.key === 'ArrowUp' ? -1 : 0
+      const by = isKey(event, 'J', '⇧J') || event.key === 'ArrowDown' ? 1 : isKey(event, 'K', '⇧K') || event.key === 'ArrowUp' ? -1 : 0
       if (by) {
         event.preventDefault()
         const next = Math.max(0, Math.min(posts.length - 1, cursor + by))
@@ -484,11 +485,11 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       const press = (what: string): void => (event.preventDefault(), node.querySelector<HTMLElement>(what)?.click())
       if (post.quiz) {
         // Space and the grades only on a card reached by keys; a click put the cursor here, so the buttons answer.
-        if (!byKeys.current && (event.key === ' ' || ['1', '2', '3', '4'].includes(event.key))) return
+        if (!byKeys.current && (event.key === ' ' || ['1', '2', '3', '4'].includes(keySaid(event)))) return
         if (event.key === ' ') press('[data-feed-quiz-show]')
         // Esc stops Hal AI checking what an explanation means, as in Review.
         else if (event.key === 'Escape' && node.querySelector('[data-job-stop]')) press('[data-job-stop]')
-        else if (['1', '2', '3', '4'].includes(event.key)) press(`[data-feed-grade="${event.key}"]`)
+        else if (['1', '2', '3', '4'].includes(keySaid(event))) press(`[data-feed-grade="${keySaid(event)}"]`)
         else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open('card', post.id))
         return
       }
@@ -512,8 +513,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
       if (post.poll || post.pair) return
       // ⌫: the post's note to the Bin, with the Undo "Move to the Bin" gives; the cursor stays where it was, on the next one.
       if ((event.key === 'Backspace' || event.key === 'Delete') && post.type !== 'day' && post.type !== 'highlight') return void (event.preventDefault(), node.dispatchEvent(new Event('haligtree:feed-bin')))
-      if (event.code === 'KeyL') press('[data-feed-reaction="like"]')
-      else if (event.code === 'KeyR') (event.preventDefault(), openGloss(post.id))
+      if (isKey(event, 'L', '⇧L')) press('[data-feed-reaction="like"]')
+      else if (isKey(event, 'R', '⇧R')) (event.preventDefault(), openGloss(post.id))
       else if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a, [role="link"]')) (event.preventDefault(), open(post.type, post.id))
     }
     window.addEventListener('keydown', onKey)
@@ -522,7 +523,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   // ⌘Z: the last quiz card graded here taken back, as Review's ⌘Z takes back its last grade.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.shiftKey || event.key !== 'z' || typing() || !here() || !quizUndo.current) return
+      if (!isKey(event, '⌘Z') || typing() || !here() || !quizUndo.current) return
       event.preventDefault()
       event.stopPropagation()
       const undo = quizUndo.current

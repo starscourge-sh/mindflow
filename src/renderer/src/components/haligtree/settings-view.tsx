@@ -23,7 +23,7 @@ import CameraIcon from '@/components/ui/camera-icon'
 import CameraOffIcon from '@/components/ui/camera-off-icon'
 import { allThemes, applyTheme, customThemes, importTheme, removeTheme, restoreTheme, themeName } from '@/lib/theme'
 import { KeysEditor, Marked } from './shortcut-sheet'
-import { keyFor } from '@/lib/keys'
+import { isKey, keyFor } from '@/lib/keys'
 import { Swatch } from '../theme/theme-picker'
 import { StylePicker } from '../theme/style-picker'
 
@@ -657,12 +657,12 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
       if (end) {
         event.preventDefault()
         ;(end === 'last' ? controls.at(-1) : controls[0])?.focus()
-      } else if (event.key === 'j' || event.key === 'k') {
+      } else if (isKey(event, 'J', 'K')) {
         event.preventDefault()
-        controls[Math.max(0, Math.min(controls.length - 1, at + (event.key === 'j' ? 1 : -1)))]?.focus()
-      } else if ((event.key === 'h' || event.key === 'l') && active?.getAttribute('role') === 'slider') {
+        controls[Math.max(0, Math.min(controls.length - 1, at + (isKey(event, 'J') ? 1 : -1)))]?.focus()
+      } else if (isKey(event, 'H', 'L') && active?.getAttribute('role') === 'slider') {
         event.preventDefault()
-        active.dispatchEvent(new KeyboardEvent('keydown', { key: event.key === 'h' ? 'ArrowLeft' : 'ArrowRight', bubbles: true }))
+        active.dispatchEvent(new KeyboardEvent('keydown', { key: isKey(event, 'H') ? 'ArrowLeft' : 'ArrowRight', bubbles: true }))
       }
     }
     window.addEventListener('keydown', onKey)

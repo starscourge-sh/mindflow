@@ -17,6 +17,7 @@ import { busyOver, pictureAt } from "@/components/image/picture-busy"
 import { FLOAT } from "@/lib/float"
 import { chime } from "@/lib/sound"
 import { host } from "@/lib/host"
+import { isKey, keySaid } from "@/lib/keys"
 import { pickFiles } from "@/lib/pick-files"
 import { haligtree } from "@/lib/haligtree"
 import { SETTLE, motionOff, still } from "@/lib/motion"
@@ -944,21 +945,24 @@ function StickerView({ view, id }: { view: EditorView; id: string }): React.JSX.
 
   const keys = (event: React.KeyboardEvent): void => {
     const mod = event.metaKey || event.ctrlKey
+    const key = keySaid(event).toLowerCase()
+    const turn = isKey(event, "]") ? 5 : isKey(event, "[") ? -5 : 0
+    const size = isKey(event, "+") ? 12 : isKey(event, "−") ? -12 : 0
     const by = event.shiftKey ? 10 : 1
     const nudge: Record<string, [number, number]> = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }
     // Every key it answers is its own: the note and the app hear none of them.
-    if (nudge[event.key] || event.key === "Backspace" || event.key === "Delete" || event.key === "[" || event.key === "]" || event.key === "=" || event.key === "+" || event.key === "-" || event.key === "Escape" || event.key === "Enter" || (mod && /^[dz]$/i.test(event.key))) event.stopPropagation()
+    if (nudge[event.key] || event.key === "Backspace" || event.key === "Delete" || turn || size || event.key === "Escape" || event.key === "Enter" || (mod && (key === "d" || key === "z"))) event.stopPropagation()
     if (nudge[event.key] && !mod) return (event.preventDefault(), change(view, id, { x: sticker.x + nudge[event.key][0], y: sticker.y + nudge[event.key][1] }))
     if (event.key === "Backspace" || event.key === "Delete") return (event.preventDefault(), void peel(view, id, outer.current))
-    if (mod && event.key.toLowerCase() === "d") return (event.preventDefault(), duplicate(view, id))
-    if (mod && event.key.toLowerCase() === "z") {
+    if (mod && key === "d") return (event.preventDefault(), duplicate(view, id))
+    if (mod && key === "z") {
       event.preventDefault()
       const editor = liveOf(view)?.editor
       if (editor) (event.shiftKey ? editor.commands.redo() : editor.commands.undo(), chime(event.shiftKey ? "redo" : "undo"))
       return
     }
-    if (event.key === "[" || event.key === "]") return (event.preventDefault(), change(view, id, { r: Math.round((sticker.r + (event.key === "]" ? 5 : -5)) * 10) / 10 }))
-    if (event.key === "=" || event.key === "+" || event.key === "-") return (event.preventDefault(), change(view, id, { w: Math.max(48, Math.min(520, sticker.w + (event.key === "-" ? -12 : 12))) }))
+    if (turn) return (event.preventDefault(), change(view, id, { r: Math.round((sticker.r + turn) * 10) / 10 }))
+    if (size) return (event.preventDefault(), change(view, id, { w: Math.max(48, Math.min(520, sticker.w + size)) }))
     if (event.key === "Escape" || event.key === "Enter") {
       event.preventDefault()
       setPicked(null)

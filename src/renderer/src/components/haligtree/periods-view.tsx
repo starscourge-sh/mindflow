@@ -3,6 +3,7 @@ import { SpanFigures } from './stats-view'
 import { WeekAtlas, readAtlas, saveAtlas, type Atlas } from './week-atlas'
 import { AnimatePresence, motion } from 'motion/react'
 import { EASE, still, useStill } from '@/lib/motion'
+import { isKey } from '@/lib/keys'
 import { useHas } from '@/lib/needs'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -113,7 +114,7 @@ function useSteps(go: (by: -1 | 1 | 0) => void): void {
       if (typing() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'ArrowLeft') go(-1)
       else if (event.key === 'ArrowRight') go(1)
-      else if (event.key === 't') go(0)
+      else if (isKey(event, 'T')) go(0)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

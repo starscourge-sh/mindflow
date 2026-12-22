@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 
 import { cue } from "@/lib/cues"
+import { isKey } from "@/lib/keys"
 import { scrollerOf, sentElsewhere } from "@/lib/note-place"
 import { Roll } from "@/lib/roll"
 import { ChevronDown, ChevronRight, ChevronUp, X } from "@/components/ui/icons"
@@ -68,7 +69,7 @@ export function SearchBar({ editor, open, onOpen, onClose }: SearchBarProps): Re
       // Take over find-in-page, which is meaningless in an app window. ⌥⌘F
       // opens it with replace showing.
       // ⌘F only: ⌃F is Vim's page down and the Mac's one-letter forward, never find.
-      if (event.metaKey && !event.ctrlKey && event.code === "KeyF" && !event.shiftKey) {
+      if (isKey(event, "⌘F", "⌥⌘F")) {
         // One page can hold several editors, each with a find bar. The one
         // you are typing in answers; with the caret in none, the first does.
         const mine = barRef.current?.closest(".haligtree-editor-wrapper")
@@ -178,7 +179,7 @@ export function SearchBar({ editor, open, onOpen, onClose }: SearchBarProps): Re
       inert={!open}
       aria-hidden={!open}
       onKeyDown={(event) => {
-        if (!replaced.current || !editor || !event.metaKey || event.key.toLowerCase() !== "z") return
+        if (!replaced.current || !editor || !isKey(event, "⌘Z", "⇧⌘Z")) return
         event.preventDefault()
         if (event.shiftKey) editor.commands.redo()
         else editor.commands.undo()

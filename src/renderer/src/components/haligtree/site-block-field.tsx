@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 
 import { ChevronDown, Link as LinkIcon, X } from '@/components/ui/icons'
 import { chime } from '@/lib/sound'
+import { isKey } from '@/lib/keys'
 import { still } from '@/lib/motion'
 import { call, useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { ALWAYS_BLOCKED, COLLECTIONS, SUGGESTED, collectionOf, hostOf, siteSaid, sitesIn, withSite } from '../../../../main/site-hosts'
@@ -146,7 +147,7 @@ export function SiteBlockField({ settings, compact = false, allow = false }: { s
 
   const chips = list.filter((one) => !one.startsWith('-'))
   const onKey = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.metaKey && event.key.toLowerCase() === 'z' && !event.shiftKey && !text && taken.current.length) {
+    if (isKey(event, '⌘Z') && !text && taken.current.length) {
       event.preventDefault()
       event.stopPropagation()
       chime('undo')
@@ -183,7 +184,7 @@ export function SiteBlockField({ settings, compact = false, allow = false }: { s
     }
     if (!text && chips.length) {
       // ⌘A on an empty line picks every chip.
-      if (event.metaKey && event.key.toLowerCase() === 'a') return void (event.preventDefault(), setPicked([...chips]), chime('tap'))
+      if (isKey(event, '⌘A')) return void (event.preventDefault(), setPicked([...chips]), chime('tap'))
       // ← steps into the chips from the right, ←→ move along them, → past the last comes back to the line.
       if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.metaKey && (picked.length || event.key === 'ArrowLeft')) {
         event.preventDefault()

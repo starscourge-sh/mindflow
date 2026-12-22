@@ -7,6 +7,7 @@ import { PlainField } from "@/components/haligtree/presets"
 import { toast } from "@/components/haligtree/ui"
 import { vimPluginKey } from "@/extensions/vim-mode"
 import { drawWith, fieldChanged, fieldIn, setFieldIn, type Leave, type WordsFieldAsk } from "@/extensions/words-field"
+import { isKey, keySaid } from "@/lib/keys"
 
 /** What the field and the widget that holds it both read: the editor once it is there, its words, and whether it was left. */
 type Live = { inner: Editor | null; text: string; done: boolean; wanted: { at?: { x: number; y: number } | null } | null }
@@ -96,11 +97,11 @@ function Field({ page, ask, live }: { page: Editor; ask: WordsFieldAsk; live: Li
     }
     if (event.key === "Escape") return take("escape")
     if (event.key === "Tab" && !meta && !event.altKey) return take("tab")
-    if (meta && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z" && undoDepth(one.state) === 0) return take("undo")
+    if (meta && !event.shiftKey && !event.altKey && keySaid(event) === "z" && undoDepth(one.state) === 0) return take("undo")
     if (meta || event.altKey || event.shiftKey || !selection.empty) return
     if (event.key === "Backspace" && !normal && !doc.textContent && doc.childCount === 1) return take("empty")
     if (event.key === "ArrowRight" && selection.head >= doc.content.size - 1) return take("down")
-    const down = event.key === "ArrowDown" || (event.key === "j" && vim?.enabled && vim.mode === "normal")
+    const down = event.key === "ArrowDown" || (isKey(event, "J") && vim?.enabled && vim.mode === "normal")
     if (down && selection.$head.parent === doc.lastChild && one.view.endOfTextblock("down")) return take("down")
   }
 

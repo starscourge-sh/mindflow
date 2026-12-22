@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { glideWay } from './motion'
+import { isKey } from './keys'
 import { useHere } from './split'
 import { refuse } from '@/components/haligtree/ui'
 
@@ -17,7 +18,7 @@ export const useCloseBeside = (): (() => void) | null => useContext(BesideContex
 
 /** The key for “Show in list”: free everywhere in the app. */
 const SHOW_KEY = '⌥⌘L'
-const isShowKey = (event: KeyboardEvent): boolean => event.metaKey && event.altKey && !event.shiftKey && event.code === 'KeyL'
+const isShowKey = (event: KeyboardEvent): boolean => isKey(event, SHOW_KEY)
 
 /**
  * The open one's row in the list beside it, as Finder's “Show in Enclosing

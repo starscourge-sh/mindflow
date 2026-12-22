@@ -34,7 +34,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useStoredChoice } from '@/lib/use-stored-flag'
 import { useDetailsShown } from '@/lib/reading'
-import { keyFor, useKeyChanges, withKeys } from '@/lib/keys'
+import { isKey, keyFor, keySaid, useKeyChanges, withKeys } from '@/lib/keys'
 import { Kbd as ShadKbd, KbdGroup, TipText } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TermInfo, TermPlain } from './term'
@@ -823,12 +823,12 @@ export function Stepper({ at, total, onStep, turns = false }: { at: number; tota
     const onKey = (event: KeyboardEvent): void => {
       // ⌃⌥J and ⌃⌥K, from anywhere on the page: taken before the editor (and Vim) sees them. A menu or a box over the
       // page keeps its keys. At either end, nothing, as the arrow there is off.
-      if (event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey && (event.code === 'KeyJ' || event.code === 'KeyK')) {
+      if (isKey(event, '⌃⌥J', '⌃⌥K')) {
         if (event.defaultPrevented || !here() || document.querySelector(HELD) || menuShowing()) return
         event.preventDefault()
         event.stopPropagation()
         const { at, total, onStep, turns } = latest.current
-        const to = at + (event.code === 'KeyJ' ? 1 : -1)
+        const to = at + (isKey(event, '⌃⌥J') ? 1 : -1)
         if (to < 0 || to >= total) return
         // The keyboard on the list first, on the open one's row (the keyboard's row follows what is open), so the
         // list moves it on to the next one's row as it opens (useListKeys), gliding it into view.
@@ -1136,9 +1136,9 @@ export function listEnd(event: KeyboardEvent | React.KeyboardEvent): 'first' | '
   const raw = 'nativeEvent' in event ? event.nativeEvent : event
   if (ends.event === raw) return ends.said
   if (raw.key === 'Shift') return null
-  const said = raw.metaKey || raw.ctrlKey || raw.altKey ? null : raw.key === 'G' ? 'last' : raw.key === 'g' && ends.last === 'g' ? 'first' : null
+  const said = isKey(raw, '⇧G') ? 'last' : isKey(raw, 'G') && ends.last === 'g' ? 'first' : null
   // A finished g g starts over, so a third g is the start of the next pair.
-  Object.assign(ends, { event: raw, said, last: said === 'first' ? '' : raw.key })
+  Object.assign(ends, { event: raw, said, last: said === 'first' ? '' : keySaid(raw) })
   return said
 }
 
@@ -1172,7 +1172,7 @@ export function useScrollEnds(target: HTMLElement | null | React.RefObject<HTMLE
  */
 export const pickStep = (event: KeyboardEvent): 1 | -1 | 0 => {
   if (!event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return 0
-  const key = event.key.toLowerCase()
+  const key = keySaid(event).toLowerCase()
   return key === 'arrowdown' || key === 'j' ? 1 : key === 'arrowup' || key === 'k' ? -1 : 0
 }
 
@@ -1252,8 +1252,8 @@ export function useListKeys(count: number, { onOpen, onEscape, enabled = true, o
         move(to)
         return onExtend(at < 0 ? to : at, to)
       }
-      if ((chord && event.key === 'j') || (!inBox && !chord && (event.key === 'j' || event.key === 'ArrowDown'))) return move(at < 0 ? 0 : upDown ? upDown(at, 1) : at + across)
-      if ((chord && event.key === 'k') || (!inBox && !chord && (event.key === 'k' || event.key === 'ArrowUp'))) return move(upDown && at >= 0 ? upDown(at, -1) : at - across)
+      if (isKey(event, '⌃J') || (!inBox && !chord && (isKey(event, 'J') || event.key === 'ArrowDown'))) return move(at < 0 ? 0 : upDown ? upDown(at, 1) : at + across)
+      if (isKey(event, '⌃K') || (!inBox && !chord && (isKey(event, 'K') || event.key === 'ArrowUp'))) return move(upDown && at >= 0 ? upDown(at, -1) : at - across)
       if (inBox) return
       if (across > 1 && !chord && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) return move(at < 0 ? 0 : at + (event.key === 'ArrowRight' ? 1 : -1))
       const end = listEnd(event)
@@ -2352,7 +2352,7 @@ export function Toaster({ page }: {
   // The toast's next step on its own key, while it is up and you are not writing: a tool's key
   // (lib/tool-keys.ts), asked before the app's own, so a toast's C is never also a new capture.
   useToolKeys(shown?.action ? (event) => {
-    if (!shown.action || event.metaKey || event.ctrlKey || event.altKey || typing() || event.key.toLowerCase() !== shown.action.key.toLowerCase()) return false
+    if (!shown.action || event.metaKey || event.ctrlKey || event.altKey || typing() || keySaid(event).toLowerCase() !== shown.action.key.toLowerCase()) return false
     putAway()
     shown.action.run()
     return true
@@ -2390,14 +2390,14 @@ export function Toaster({ page }: {
     const onKey = (event: KeyboardEvent): void => {
       // Reading full screen counts as a list, not as typing, unless writing in it.
       const reading = !!document.activeElement?.closest?.('[aria-label="Reading"]') && !document.activeElement?.closest?.('[contenteditable="true"]')
-      if (!back || !event.metaKey || event.key !== 'z' || event.shiftKey || (typing() && !reading)) return
+      if (!back || !isKey(event, '⌘Z') || (typing() && !reading)) return
       event.preventDefault()
       undo()
     }
     // In a note or a field, ⌘Z is the notice's while nothing was changed there since it came up (quick capture's field
     // always has the keys: ⌘Z after ⌫ on its list brings the rows back); once anything was, it is the field's own.
     const onWritingUndo = (event: KeyboardEvent): void => {
-      if (!back || !event.metaKey || event.key !== 'z' || event.shiftKey || event.altKey) return
+      if (!back || !isKey(event, '⌘Z')) return
       if (focus() === null || lastEdit > back.key) return
       event.preventDefault()
       event.stopPropagation()
@@ -2412,7 +2412,7 @@ export function Toaster({ page }: {
   }, [shown, held])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (['Meta', 'Shift', 'Alt', 'Control'].includes(event.key) || (event.metaKey && event.key.toLowerCase() === 'z')) return
+      if (['Meta', 'Shift', 'Alt', 'Control'].includes(event.key) || isKey(event, '⌘Z', '⇧⌘Z')) return
       if (focus() !== null) edited()
     }
     window.addEventListener('keydown', onKey, true)

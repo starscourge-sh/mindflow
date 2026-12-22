@@ -6,6 +6,7 @@ import { motion } from 'motion/react'
 import { sayNow } from './ui'
 
 import { EASE, shift, still } from '@/lib/motion'
+import { keySaid } from '@/lib/keys'
 import { chime } from '@/lib/sound'
 import { wornStyle } from '@/lib/theme'
 import { useStickyDo } from '@/lib/sticky-do'
@@ -255,7 +256,7 @@ export function GoalsCard(): React.JSX.Element {
     const key = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') return void (focusNow.current && (chime('off'), setFocus(null)))
       // ⌘W does just what its − does: the window has no close of its own.
-      if (!event.metaKey || event.key.toLowerCase() !== 'w') return
+      if (!event.metaKey || keySaid(event).toLowerCase() !== 'w') return
       event.preventDefault()
       chime('unstick')
       window.api.takeDownSticky('All goals')

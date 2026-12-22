@@ -7,6 +7,7 @@ import { start } from '../main'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '../components/ui/context-menu'
 import { flat, lines, type RowItem, type Shown } from '../components/haligtree/row-menu'
 import { grouped } from '../lib/menu-fold'
+import { keySaid } from '@/lib/keys'
 import { useAppearance } from '../lib/haligtree'
 import { Check } from 'lucide-react'
 
@@ -74,9 +75,9 @@ function PopupMenu(): React.JSX.Element | null {
       <ContextMenuContent className="w-60" collisionPadding={12} data-popup-menu
         // The keys a line shows work here too, as in a row's menu: R on a task, ⌘W to take it down.
         onKeyDown={(event) => {
-          const chord = event.metaKey && !event.ctrlKey && !event.altKey ? `⌘${event.key.toUpperCase()}` : ''
+          const chord = event.metaKey && !event.ctrlKey && !event.altKey ? `⌘${keySaid(event).toUpperCase()}` : ''
           if ((event.ctrlKey || event.altKey || event.metaKey) && !chord) return
-          const line = flat(shown).find((one) => one && one !== 'separator' && (chord ? one.keys === chord : one.keys?.length === 1 && one.keys.toLowerCase() === event.key.toLowerCase()))
+          const line = flat(shown).find((one) => one && one !== 'separator' && (chord ? one.keys === chord : one.keys?.length === 1 && one.keys.toLowerCase() === keySaid(event).toLowerCase()))
           if (!line || line === 'separator') return
           event.preventDefault()
           event.stopPropagation()

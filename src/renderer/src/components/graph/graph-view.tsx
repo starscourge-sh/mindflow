@@ -3,6 +3,7 @@ import { NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/rea
 import type { MathJsInstance } from "mathjs"
 
 import katex from "@/lib/shims/katex"
+import { isKey } from "@/lib/keys"
 import { chime } from "@/lib/sound"
 import { Slider as SliderControl } from "@/components/ui/slider"
 import { Minus, Plus, RotateCcw } from "lucide-react"
@@ -489,7 +490,7 @@ export function GraphView(props: NodeViewProps): React.JSX.Element {
 
   const onKey = (event: React.KeyboardEvent<HTMLInputElement>, line: GraphLine, index: number): void => {
     // The note's own Undo and Redo, not the field's: every change here is one of the note's steps.
-    if (event.metaKey && event.key.toLowerCase() === "z") {
+    if (isKey(event, "⌘Z", "⇧⌘Z")) {
       event.preventDefault()
       if (event.shiftKey) editor.commands.redo()
       else editor.commands.undo()

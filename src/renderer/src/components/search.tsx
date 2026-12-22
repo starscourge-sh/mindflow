@@ -52,7 +52,7 @@ import { BUCKETS, bucket, taskName } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../main/task-words'
 import { GlossLine, openGloss } from './haligtree/gloss-line'
 import { age, dayjs, num, plural } from '../../../main/dates'
-import { keyFor } from '@/lib/keys'
+import { isKey, keyFor } from '@/lib/keys'
 import { wordFor } from '@/lib/words'
 import { ALL_WORDS, openWord } from './haligtree/term'
 import { realMove } from '@/lib/real-move'
@@ -859,16 +859,16 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
               if (choosing) {
                 if (event.key === 'Escape' || (event.key === 'Backspace' && !choiceQuery)) unchoose()
                 else if (event.key === 'Enter') { if (choices[choiceAt]) choose(choices[choiceAt]) }
-                else if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'j')) { click('soft'); setChoiceAt((n) => Math.min(n + 1, choices.length - 1)) }
-                else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'k')) { click('soft'); setChoiceAt((n) => Math.max(n - 1, 0)) }
+                else if (event.key === 'ArrowDown' || isKey(event, '⌃J')) { click('soft'); setChoiceAt((n) => Math.min(n + 1, choices.length - 1)) }
+                else if (event.key === 'ArrowUp' || isKey(event, '⌃K')) { click('soft'); setChoiceAt((n) => Math.max(n - 1, 0)) }
                 else return
                 event.preventDefault()
               }
               else if (picking) {
                 if (event.key === 'Escape' || (event.key === 'Backspace' && !themeQuery)) unpick()
                 else if (event.key === 'Enter') { if (theme) keep(theme) }
-                else if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'j')) setThemeAt((n) => Math.min(n + 1, themes.length - 1))
-                else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'k')) setThemeAt((n) => Math.max(n - 1, 0))
+                else if (event.key === 'ArrowDown' || isKey(event, '⌃J')) setThemeAt((n) => Math.min(n + 1, themes.length - 1))
+                else if (event.key === 'ArrowUp' || isKey(event, '⌃K')) setThemeAt((n) => Math.max(n - 1, 0))
                 else return
                 event.preventDefault()
               }
@@ -877,7 +877,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
               // ⌫ in an empty box opened about one thing: every action again.
               else if (event.key === 'Backspace' && scoped && !query) { chime('fold'); setScoped(false); setAt(0) }
               // ⌘A: the words first, as any box; pressed again with them all selected (or none typed), every result.
-              else if (event.metaKey && !event.shiftKey && !event.altKey && event.code === 'KeyA' && results.length && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === event.currentTarget.value.length) several.selectAll()
+              else if (isKey(event, '⌘A') && results.length && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === event.currentTarget.value.length) several.selectAll()
               // ⇧↵, Arc's instant link: the top result opens, wherever the highlight is.
               else if (event.key === 'Enter' && event.shiftKey && rowsShown[0]) onOpen(rowsShown[0].type, rowsShown[0].id)
               else if (event.key === 'Enter' && at < doing.length) run(doing[at], event.altKey)
@@ -890,10 +890,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
               else if (event.key === 'Tab') { /* kept here */ }
               // ⌘; a thought on the highlighted one, without opening it.
               // Taken even on an action, so it never reaches a hint card behind search.
-              else if (event.metaKey && event.key === ';') { if (glossable) { chime('tap'); setGlossing(true); if (preview) openGloss(current.id) } }
+              else if (isKey(event, '⌘;')) { if (glossable) { chime('tap'); setGlossing(true); if (preview) openGloss(current.id) } }
               // The arrows, or Ctrl-J and Ctrl-K: the editor's vim, carried into the box.
-              else if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'j')) { click('soft'); setAt((n) => Math.min(n + 1, total - 1)) }
-              else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'k')) { click('soft'); setAt((n) => Math.max(n - 1, 0)) }
+              else if (event.key === 'ArrowDown' || isKey(event, '⌃J')) { click('soft'); setAt((n) => Math.min(n + 1, total - 1)) }
+              else if (event.key === 'ArrowUp' || isKey(event, '⌃K')) { click('soft'); setAt((n) => Math.max(n - 1, 0)) }
               else return
               event.preventDefault()
             }}
