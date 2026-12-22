@@ -5493,6 +5493,16 @@ export function registerHaligtree(): void {
     if (watches('task:save') && saves.length) celebrateAfter('task:save', event.sender, [saves.at(-1)!.id, saves.at(-1)!.patch], results.at(-1))
     return results
   })
+  // Many done at once (picked rows, a task with its subtasks), and their Undo: one write and one change told for the lot.
+  const many = <T>(run: () => T): T => {
+    quiet++
+    try {
+      return atomically(run)
+    } finally {
+      quiet--
+      write(null)
+    }
+  }
   // Done. A routine moves to its next date instead: from the due date when the
   // calendar matters, from today when only the gap does ("every!"), and never
   // onto a day already gone, so a missed week does not stack up.
@@ -5501,14 +5511,24 @@ export function registerHaligtree(): void {
   // It gives back what it was, so a routine ticked by mistake can be put back.
   // Skipped, a routine moves on to its next date the same way, with nothing
   // counted as done; its skips in a row go up by one, and a tick clears them.
-  const finish = (id: string, session: string | null = null, skip = false): { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number } => {
-    const task = db.prepare('select due_at, deadline_at, recurrence, repeat_until, repeat_day, notified_at, skips from tasks where id = ?').get(id) as { due_at: string | null; deadline_at: string | null; recurrence: string | null; repeat_until: string | null; repeat_day: number | null; notified_at: string | null; skips: number }
-    const doneAt = now()
-    const was = { dueAt: task.due_at, doneAt, notifiedAt: task.notified_at, deadlineAt: task.deadline_at, skips: task.skips }
+  // Its subtasks still to do are done with it, here, so every list, window and notice that finishes a task does the same
+  // and its one Undo opens them all again. A routine that comes back leaves its own open for next time.
+  type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number; kids?: { id: string; was: Finished }[] }
+  const finish = (id: string, session: string | null = null, skip = false): Finished => {
+    const task = db.prepare('select status, completed_at, due_at, deadline_at, recurrence, repeat_until, repeat_day, notified_at, skips from tasks where id = ?').get(id) as { status: string; completed_at: string | null; due_at: string | null; deadline_at: string | null; recurrence: string | null; repeat_until: string | null; repeat_day: number | null; notified_at: string | null; skips: number }
+    // A task and its subtask ticked together: the subtask was done with its task, and is counted that once.
+    const already = task.status === 'done' && !session
+    const doneAt = (already && task.completed_at) || now()
+    const was: Finished = { dueAt: task.due_at, doneAt, notifiedAt: task.notified_at, deadlineAt: task.deadline_at, skips: task.skips }
+    if (already) return was
     if (skip && !task.recurrence) return was
     if (!skip) db.prepare('insert into task_done (task_id, done_at, session_id) values (?, ?, ?)').run(id, doneAt, session)
     db.prepare('update tasks set skips = ? where id = ?').run(skip ? task.skips + 1 : 0, id)
-    const close = (): typeof was => write((db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(doneAt, id), was))
+    const close = (): Finished => many(() => {
+      db.prepare("update tasks set status = 'done', completed_at = ? where id = ?").run(doneAt, id)
+      const kids = (db.prepare("select id from tasks where step_of = ? and status = 'open'").all(id) as { id: string }[]).map((kid) => ({ id: kid.id, was: finish(kid.id) }))
+      return kids.length ? { ...was, kids } : was
+    })
     if (!task.recurrence) return close()
     const fromToday = task.recurrence.includes('!') || !task.due_at
     // Counted from today, but at the time of day it had: "every! 3 days" at
@@ -5549,26 +5569,17 @@ export function registerHaligtree(): void {
   handle('task:skip', (id: string) => finish(id, null, true))
   // Done by mistake: open again, on the date it had, and that time it was
   // done no longer counted. The same for a one-off and a routine.
-  const undoneOne = (id: string, was: { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number }) => {
+  const undoneOne = (id: string, was: Finished): true => many(() => {
+    for (const kid of was.kids ?? []) undoneOne(kid.id, kid.was)
     if (typeof was.skips === 'number') db.prepare('update tasks set skips = ? where id = ?').run(was.skips, id)
     db.prepare('delete from task_done where task_id = ? and done_at = ?').run(id, was.doneAt)
     db.prepare("update tasks set status = 'open', completed_at = null, due_at = ?, notified_at = ? where id = ?").run(was.dueAt, was.notifiedAt, id)
     if (was.deadlineAt !== undefined) db.prepare('update tasks set deadline_at = ? where id = ?').run(was.deadlineAt, id)
-    return write(true)
-  }
+    return true
+  })
   handle('task:undone', undoneOne)
-  // Many done at once (picked rows), and their Undo: one write and one change told for the lot.
-  const many = <T>(run: () => T): T => {
-    quiet++
-    try {
-      return atomically(run)
-    } finally {
-      quiet--
-      changed()
-    }
-  }
   handle('task:done-many', (ids: string[]) => many(() => ids.map((id) => finish(id))))
-  handle('task:undone-many', (list: { id: string; was: Parameters<typeof undoneOne>[1] }[]) => many(() => list.map((one) => undoneOne(one.id, one.was))))
+  handle('task:undone-many', (list: { id: string; was: Finished }[]) => many(() => list.map((one) => undoneOne(one.id, one.was))))
   // A task made by mistake, from wherever it was made: a new one goes with
   // its links; one it joined loses only the links this added. What was
   // resolved to make it is open again.

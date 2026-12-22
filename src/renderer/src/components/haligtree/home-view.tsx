@@ -29,7 +29,7 @@ import { tagColour } from './tag-read'
 import { Avatar } from './avatar'
 import { SiteIcon } from './site-block-field'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
-import { TaskPriority, TaskWhen, kidsDoneToo, taskMenu, useTaskNow, useTickOff } from './tasks-view'
+import { TaskPriority, TaskWhen, taskMenu, useTaskNow, useTickOff } from './tasks-view'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
 import { KidsFold, useKidsTurn } from './kids-fold'
 import { Branches } from './branches'
@@ -421,6 +421,8 @@ function NextUp({ list, every, actions, time }: { list: Task[]; every: Task[]; a
   const box = useRef<HTMLDivElement>(null)
   const turn = useKidsTurn(box)
   const rows = useTaskRows(list, every)
+  // Ticked off in Tasks' one motion: filled and struck, held, faded as its room closes, saved after; Motion off, it goes.
+  const tick = useTickOff(280, every)
   return (
     <div ref={box}>
       <Branches kids>
@@ -428,7 +430,7 @@ function NextUp({ list, every, actions, time }: { list: Task[]; every: Task[]; a
           <div key={row.task.id} data-index="">
             {row.lent
               ? <div {...twigs(row)}><ParentLine task={row.task} onOpen={() => actions.open({ type: 'task', id: row.task.id, title: row.task.title, kind: 'todo', private: row.task.private ?? 0, at: row.task.createdAt })} className="px-2 pt-2 pb-1" /></div>
-              : <TaskRow row={row} every={every} actions={actions} time={time} onTurn={() => turn(row.task.id, !row.open)} stays={!!row.under && !rows.some((one) => one.lent && one.task.id === row.under?.id)} />}
+              : <TaskRow row={row} tick={tick} actions={actions} time={time} onTurn={() => turn(row.task.id, !row.open)} goes={tick.ticking(row.under && !rows.some((one) => one.lent && one.task.id === row.under?.id) ? row.under.id : row.task.id)} />}
           </div>
         ))}
       </Branches>
@@ -437,22 +439,19 @@ function NextUp({ list, every, actions, time }: { list: Task[]; every: Task[]; a
 }
 
 /** A task you can tick from here, the same circle as Today's. */
-function TaskRow({ row, every, actions, time, onTurn, stays }: { row: TreeRow; every: Task[]; actions: Actions; /** The session running now, for its dot (task-time.tsx). */ time?: TaskTime; /** Its subtasks folded open or shut. */ onTurn: () => void; /** Ticked under its task it stays, struck. */ stays: boolean }): React.JSX.Element {
+function TaskRow({ row, tick, actions, time, onTurn, goes }: { row: TreeRow; tick: ReturnType<typeof useTickOff>; actions: Actions; /** The session running now, for its dot (task-time.tsx). */ time?: TaskTime; /** Its subtasks folded open or shut. */ onTurn: () => void; /** Ticked under its task it stays, struck, and goes with that task. */ goes: boolean }): React.JSX.Element {
   const { task, under, kids } = row
-  // Ticked off in Tasks' one motion: filled and struck, held, faded as its room closes, saved after; Motion off, it goes.
-  // Read against this row's own task: Home's list drops it once it is read back done.
-  const { ticking, tickOff } = useTickOff(280, [task])
   const was = task.status === 'done'
-  const done = ticking(task.id) || was
+  const done = tick.ticking(task.id) || was
   const at = placed(task)
   const card: Card = { type: 'task', id: task.id, title: task.title, kind: 'todo', private: task.private ?? 0, at: task.createdAt }
   return (
-    <ListRow card={card} actions={actions} place={twigs(row)} className={`${ticking(task.id) && !stays ? 'mf-tick-leave' : ''} ${under ? 'ml-7' : ''}`} lead={<>
+    <ListRow card={card} actions={actions} place={twigs(row)} className={`${goes ? 'mf-tick-leave' : ''} ${under ? 'ml-7' : ''}`} lead={<>
       {/* A focus session running on it: the dot in the margin, as Today's rows have it. */}
       {time && <SessionDot id={task.id} time={time} className="absolute right-full mr-1 flex w-3 items-center justify-end top-2 h-5" />}
       <Tip label={was ? 'Not done after all' : tickSaid('Mark it done', task.priority)}>
         <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} aria-label={was ? 'Not done after all' : tickSaid('Complete', task.priority)}
-          onClick={() => (was ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : (tickOff(task), kidsDoneToo(task, every)))}
+          onClick={() => (was ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : tick.tickOff(task))}
           className={`group/tick relative flex ${under ? 'mt-1 size-3.5' : 'mt-0.5 size-[1.0588rem]'} shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent`}
           style={done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
           <Check className={`${under ? 'size-2.5' : 'size-3'} transition-opacity ${done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />

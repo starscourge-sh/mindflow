@@ -7,7 +7,7 @@ import { Branches } from './branches'
 import { KidsFold, useKidsTurn } from './kids-fold'
 import { PICKED } from './row-shape'
 import { RowMenu, type RowItem } from './row-menu'
-import { TaskLine, kidsDoneToo, useTickOff } from './tasks-view'
+import { TaskLine, useTickOff } from './tasks-view'
 import type { TaskTime } from './task-time'
 
 /** These tasks as the rows their tree draws now, folded as they are everywhere (lib/tasks.ts treeRows). */
@@ -65,8 +65,8 @@ export function TaskTree({ rows, every, time, onOpen, menu, click, picked, run }
       <Branches kids>
         {rows.map((row) => {
           const { task, under } = row
-          // Under a task of this list it stays when ticked, struck, as on Tasks; else it goes.
-          const goes = ticking(task.id) && !(under && !rows.some((one) => one.lent && one.task.id === under.id))
+          // Under a task of this list it stays when ticked, struck, as on Tasks, and goes with that task; else it goes.
+          const goes = ticking(under && !rows.some((one) => one.lent && one.task.id === under.id) ? under.id : task.id)
           return (
             <div key={task.id} data-index="">
               {row.lent ? <div {...twigs(row)}><ParentLine task={task} onOpen={() => open(task)} className="-mx-2 w-[calc(100%+1rem)] px-2 pt-2 pb-1" /></div> : (
@@ -76,7 +76,7 @@ export function TaskTree({ rows, every, time, onOpen, menu, click, picked, run }
                     <TaskLine task={task} time={time} under={!!under} going={ticking(task.id)} picked={picked?.(task)}
                       // Its task's project and tags are said once, on its task.
                       project={!!under && under.projectId === task.projectId} shared={under ? taskName(under.title).tags : undefined}
-                      onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : (tickOff(task), kidsDoneToo(task, every)))}
+                      onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : tickOff(task))}
                       onRow={(event) => click?.(event, task) || open(task)}
                       more={row.kids.all > 0}
                       extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => turn(task.id, !row.open)} />} />

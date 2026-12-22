@@ -541,18 +541,13 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
 // Only a row that will be gone once done leaves: today's three keep a done task in its slot, ticked, so a row there that
 // faded out came back a moment later as if it were brought back (the owner, 1 Dec). It fills and strikes, and stays.
 export const TICK_LEAVE_MS = 640
-export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt'>[]): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
+export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt' | 'stepOf'>[]): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
   // Saved as done, waiting for the list to say so: each with the day it had when ticked.
   const saved = useRef(new Map<string, string | null>())
-  const drop = (id: string): void => {
-    saved.current.delete(id)
-    setIds((now) => {
-      if (!now.has(id)) return now
-      const next = new Set(now)
-      next.delete(id)
-      return next
-    })
+  const drop = (...gone: string[]): void => {
+    for (const id of gone) saved.current.delete(id)
+    setIds((now) => (gone.some((id) => now.has(id)) ? new Set([...now].filter((id) => !gone.includes(id))) : now))
   }
   const latest = useRef(tasks)
   latest.current = tasks
@@ -563,11 +558,13 @@ export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status
   const tickOff = (task: Task): void => {
     if (ids.has(task.id)) return
     chime('done')
-    setIds((now) => new Set(now).add(task.id))
+    // Its open subtasks here are ticked with it in the same stroke (main's `finish` does them with it); a routine's wait for its next time.
+    const going = [task, ...(task.recurrence ? [] : latest.current.filter((one) => one.stepOf === task.id && one.status === 'open'))]
+    setIds((now) => new Set([...now, ...going.map((one) => one.id)]))
     // Saved once the row's leaving motion (main.css .mf-tick-leave) has played out: read back sooner, the row was cut
     // off mid-motion, still ticked, then gone (the owner, 30 Nov). With Motion off it goes at once.
     // The read may have come back before the save's answer: settled at once then.
-    setTimeout(() => void completeTask(task, true).then(() => (saved.current.set(task.id, task.dueAt), settle()), () => drop(task.id)), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
+    setTimeout(() => void completeTask(task, true).then(() => (going.forEach((one) => saved.current.set(one.id, one.dueAt)), settle()), () => drop(...going.map((one) => one.id))), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
   }
   return { ticking: (id) => ids.has(id), tickOff }
 }
@@ -601,17 +598,13 @@ export function completeTask(task: Task, heard = false): Promise<void> {
     if (today && !(await haligtree.tasks()).some(onToday)) return dayCleared(back, keep)
     // A routine says when it is back.
     if (task.recurrence) return toast(`Done · next ${whenInLine((await haligtree.task(task.id))?.dueAt ?? null)}`, back)
-    if (keep) return toast('Done. There is writing in its notes', back, 'success', keep)
+    // Its subtasks were done with it (main's `finish`): said, and the one Undo opens them all again.
+    const kids = was.kids?.length ?? 0
+    const said = kids ? `Done, with its ${kids === 1 ? 'subtask' : plural(kids, 'subtask')}` : 'Done'
+    if (keep) return toast(`${said}. There is writing in its notes`, back, 'success', keep)
+    if (kids) return toast(said, back)
     quietly(back)
   })
-}
-
-/** A task just ticked: its open subtasks are done with it, as Todoist does, said once with one Undo for them all. */
-export function kidsDoneToo(task: Task, every: Task[]): void {
-  const kids = task.status === 'open' ? every.filter((one) => one.stepOf === task.id && one.status === 'open') : []
-  if (kids.length)
-    void haligtree.doneTasks(kids.map((one) => one.id)).then((was) =>
-      toast(kids.length === 1 ? 'Its subtask is done too' : `Its ${num(kids.length)} subtasks are done too`, () => void haligtree.undoneTasks(kids.map((one, n) => ({ id: one.id, was: was[n] })))))
 }
 
 /** A focus session on a task, as long as its estimate or 25 minutes: the timer floats over everything. */
@@ -1969,7 +1962,6 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       else setOpen(null)
     }
     tickOff(task)
-    kidsDoneToo(task, every)
   }
 
   // --- dragging ------------------------------------------------------------------
@@ -2817,6 +2809,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               // Its subtasks counted, light and full (item 286): the count is the fold, where the steps' chip was.
               const kids = task.stepOf ? { done: 0, all: 0 } : kidsCount(task.id)
               const home = subtaskHome(task)
+              // It leaves the list with the task it stands under; a subtask ticked by itself stays there, struck.
+              const goesWith = nested.has(task.id) ? task.stepOf ?? '' : task.id
               return (
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
@@ -2845,7 +2839,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                         data-guest={guests.has(task.id) || undefined}
                         data-twig-id={parents.has(task.id) || stepRow === task.id ? task.id : undefined}
                         data-twig-of={nested.has(task.id) ? task.stepOf ?? undefined : undefined}
-                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(task.id) && task.status === 'open' && !three.includes(task.id) && !stay && !nested.has(task.id) ? 'mf-tick-leave' : ''}`}
+                        className={`group group/item relative flex items-start gap-3 rounded-md list-ink py-2 transition-colors [&[data-ghosted]_[data-row]]:opacity-0 ${nested.has(task.id) ? 'ml-7' : ''} ${several.chosen.includes(task.id) ? PICKED : task.id === (coming ?? open?.id) ? 'bg-accent' : index === cursor ? 'bg-accent/40' : ''} ${arrived(task.id) || fresh(task.id) >= 0 ? 'mf-arrive' : ''} ${leaving(goesWith) && (task.status === 'open' || goesWith !== task.id) && !three.includes(goesWith) && !stay ? 'mf-tick-leave' : ''}`}
                         style={fresh(task.id) > 0 ? { animationDelay: `${Math.min(fresh(task.id), 8) * 30}ms` } : undefined}
                       >
                         {/* Rested on as a drop's target: where the task will land, one step in, under it, drawn as every drop's
@@ -3999,7 +3993,7 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
     const kid = kids[index]
     if (kid.status === 'open') {
       chime('done')
-      void haligtree.saveTask(kid.id, { status: 'done' }).then(() => quietly(() => void haligtree.saveTask(kid.id, { status: 'open' })))
+      void haligtree.doneTask(kid.id).then((was) => quietly(() => void haligtree.undoneTask(kid.id, was)))
       // The last one ticked: finishing the task is offered, never done for you.
       if (task.status === 'open' && kids.every((one) => one.id === kid.id || one.status === 'done'))
         toast('All done: finish the task too?', undefined, 'info', { label: 'Finish it', key: 'F', run: () => void completeTask(task) })

@@ -40,7 +40,7 @@ import { PlanDid, PlannedTotal, useFocusOn } from './planned-did'
 import { calendarHere } from '@/lib/calendar-scope'
 import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/events'
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
-import { TaskLine, completeTask, kidsDoneToo } from './tasks-view'
+import { TaskLine, completeTask } from './tasks-view'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
 import { KidsCount, KidsFold, useKidsTurn } from './kids-fold'
 import { Branches } from './branches'
@@ -975,7 +975,7 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                         }}
                         className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${row.under ? 'ml-6 w-[calc(100%-1.5rem)]' : ''} ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
                         <TaskLine task={task} time={taskTime} under={!!row.under} onRow={(event) => event.preventDefault()}
-                          onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : (void completeTask(task), kidsDoneToo(task, tasks)))}
+                          onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : void completeTask(task))}
                           project={!!row.under && row.under.projectId === task.projectId} shared={row.under ? taskName(row.under.title).tags : undefined}
                           more={row.kids.all > 0} extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => looseTurn(task.id, !row.open)} />} />
                       </div>

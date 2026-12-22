@@ -914,6 +914,18 @@ try {
   // The Eisenhower matrix with a task opened beside it: its boxes stack in the narrow list rather than squeeze two
   // by two until words break mid-word ("oxygenato r repair", 13 Dec frames).
   await h.keyboard.press('Meta+k'); await h.waitForTimeout(500); await h.keyboard.type('Eisenhower'); await h.waitForTimeout(700); await h.keyboard.press('Enter'); await h.waitForTimeout(1500)
+  // Ticked where its subtasks are not drawn, a task is still done with them, as on Tasks (22 Dec: the matrix, a project's
+  // board, quick capture and the Calendar left them open): said once, and its one Undo opens them all again.
+  const van = await s.v('task:add', 'Pack the van', null, true)
+  const boxesIn = [await s.v('task:light', van.id, 'Tape the boxes'), await s.v('task:light', van.id, 'Find the straps')]
+  const states = async () => (await s.v('tasks')).filter((t) => t.id === van.id || boxesIn.includes(t.id)).map((t) => t.status).join(' ')
+  const vanRow = h.locator('[data-matrix-list] [data-card]', { hasText: 'Pack the van' }).first()
+  await vanRow.waitFor({ timeout: 4000 }).catch(() => null)
+  await vanRow.locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
+  const doneAs = await states()
+  const saidSo = await h.locator('[data-toast]').first().innerText().catch(() => '')
+  await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(900)
+  check('a task ticked on the matrix is done with its two subtasks, and one Undo opens all three', doneAs === 'done done done' && /Done, with its 2 subtasks/.test(saidSo) && (await states()) === 'open open open', JSON.stringify({ doneAs, saidSo, after: await states() }))
   await h.locator('[data-matrix-list] [data-card]').first().click(); await h.waitForTimeout(1500)
   const boxes = await h.evaluate(() => [...document.querySelectorAll('[data-matrix-list]')].map((one) => Math.round(one.getBoundingClientRect().width)))
   check('the matrix beside an open task: every box at least 200px wide, none squeezed to a sliver', boxes.length === 4 && boxes.every((w) => w >= 200), JSON.stringify(boxes))

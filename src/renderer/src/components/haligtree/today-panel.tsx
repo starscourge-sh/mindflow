@@ -280,7 +280,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
           <TaskRow key={task.id} task={task} act={act} scope={scope} rank={ranked ? three.indexOf(task.id) + 1 : undefined}
             twig={nested.has(task.id) ? task.stepOf ?? undefined : undefined} twigTitle={nested.has(task.id) ? real.find((one) => one.id === task.stepOf)?.title : undefined} trunk={parents.has(task.id)} kidsDone={task.stepOf ? 0 : counts.get(task.id)?.done ?? 0} kidsAll={task.stepOf ? 0 : counts.get(task.id)?.all ?? 0}
             open={task.id === open} cursor={index === cursor} picked={several.chosen.includes(task.id)} run={runAt(due, index, (one) => several.chosen.includes(one.id))} picking={several.chosen.length}
-            ticking={ticking(task.id)} glossing={glossing === task.id} frog={frog} focus={now.focus} long={long} time={time} />
+            ticking={ticking(task.id)} leaving={ticking(nested.has(task.id) ? task.stepOf ?? '' : task.id)} glossing={glossing === task.id} frog={frog} focus={now.focus} long={long} time={time} />
         )
         // A task's subtasks hang off its tick on one trunk, drawn as every tree in the app is (Branches), as on Tasks.
         return <Branches kids>{long ? (
@@ -318,7 +318,7 @@ type RowActs = {
  * marks (open, cursor, picked, ticking), how many are picked (its menu), the
  * frog or a focus session (its menu too).
  */
-const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, run, picking, ticking, glossing, long, time, twig, twigTitle, trunk, kidsDone = 0, kidsAll = 0 }: {
+const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, run, picking, ticking, leaving, glossing, long, time, twig, twigTitle, trunk, kidsDone = 0, kidsAll = 0 }: {
   task: Task
   /** Drawn under its task, on the tree line: that task's id. */
   twig?: string
@@ -344,6 +344,8 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
   run?: Run
   picking: number
   ticking: boolean
+  /** It goes: ticked itself, or the task it stands under is (a subtask ticked by itself stays, struck). */
+  leaving: boolean
   glossing: boolean
   frog: unknown
   focus: unknown
@@ -368,7 +370,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
       data-twig-of={twig}
       data-twig-id={trunk ? task.id : undefined}
       data-run={run}
-      className={`group group/item relative flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 pr-8 hover:bg-accent/50 ${twig ? 'ml-6' : ''} ${picked ? PICKED : open ? "bg-accent" : cursor ? "bg-accent/50" : ""} ${ticking && !twig ? 'mf-tick-leave' : ''}`}
+      className={`group group/item relative flex flex-wrap items-start gap-2 rounded-md px-2 py-1.5 pr-8 hover:bg-accent/50 ${twig ? 'ml-6' : ''} ${picked ? PICKED : open ? "bg-accent" : cursor ? "bg-accent/50" : ""} ${leaving ? 'mf-tick-leave' : ''}`}
     >
       {/* A focus session running on it: the dot stands in the number's column while it runs, as in Tasks, and nothing in the row moves. */}
       {rank !== undefined && <span data-rank-column className="mt-px flex w-2.5 shrink-0 justify-center">{time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-[1.125rem] items-center" /> : rank > 0 && <ThreeMark n={rank} />}</span>}

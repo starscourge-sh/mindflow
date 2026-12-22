@@ -276,8 +276,8 @@ export type Task = {
 export type Subtask = { text: string; done: boolean }
 /** What a save changed on its own, for an undo to put back: the reschedule count and when it was last told about. */
 export type TaskWas = { reschedules: number; notifiedAt: string | null; /** Its last day before a move that carried it along. */ spanEnd?: string | null; /** The subtasks a move carried along, and the days they had: given back, an Undo puts them there again. */ kids?: { id: string; due: string | null }[] }
-/** What a task was before it was done, so it can be put back. */
-export type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number }
+/** What a task was before it was done, so it can be put back; `kids` are the subtasks that were done with it. */
+export type Finished = { dueAt: string | null; doneAt: string; notifiedAt: string | null; deadlineAt?: string | null; skips?: number; kids?: { id: string; was: Finished }[] }
 /** One side of two notes made one (lib/join-notes.ts): a capture, or a gem, page or other item. */
 export type NoteSide = { table: 'captures' | 'nuggets'; id: string }
 /**
