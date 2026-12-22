@@ -184,6 +184,7 @@ import { pasteboard } from './pasteboard'
 import { clip, cut, quoted } from './clip'
 import { APP_NAME } from './name'
 import { registerSpelling, wakeSpelling } from './spell-check'
+import { byPlace, heldInWelcome, isKey, readLayout, stepOf } from './key-press'
 
 // Every module above has run: main's code is read (start-times.ts).
 reached('code')
@@ -363,6 +364,17 @@ function accelerator(keys: string | null | undefined): string | null {
 
 /** The keys you chose in Settings (default keys: yours, or null for none), for the menus' labels. */
 let chosenKeys: Record<string, string | null> = {}
+/** Takes the shortcuts heard in every app again, once they are first taken. */
+let takeAgain = (): void => undefined
+let layoutNow = ''
+// What each key types on this keyboard, told as a window comes to the front (lib/keys.ts): a person switches keyboards.
+ipcMain.handle('haligtree:keys:layout', (_event, typed: [string, string][]) => {
+  const now = JSON.stringify(typed)
+  if (now === layoutNow) return
+  layoutNow = now
+  readLayout(new Map(typed))
+  takeAgain()
+})
 /** A menu item's key as you press it now: your own if you changed it, none if you cleared it. */
 const chordFor = (made: string): string | undefined => accelerator(made in chosenKeys ? chosenKeys[made] : made) ?? undefined
 
@@ -963,7 +975,7 @@ function guard(win: BrowserWindow): void {
     // another page wait, in the box and the main window alike: a first-timer
     // pressing one by mistake is told so in a line, never taken somewhere else.
     // ⌘[ and ⌘] in the main window are the welcome's own Back and Next: they go on to its page, which holds them from the app.
-    const step = page === home?.webContents && input.meta && !input.shift && !input.control && !input.alt && (input.key === '[' || input.key === ']')
+    const step = page === home?.webContents && stepOf(input, true) !== 0
     if (input.type === 'keyDown' && isWelcoming() && !step && heldInWelcome(input, page === prompt?.webContents)) {
       event.preventDefault()
       page.send('onboarding:held')
@@ -971,43 +983,25 @@ function guard(win: BrowserWindow): void {
     }
     // A key typed: the Feed's insights ask nothing of Apple Intelligence while the person writes (insights.ts).
     if (input.type === 'keyDown' && !input.meta) noteTyped()
-    if (input.type !== 'keyDown' || !input.meta || input.control || input.alt) return
+    if (input.type !== 'keyDown') return
     // Cmd+, opens Settings, as in every Mac app: from any window, typing or not.
-    if (input.key === ',') {
+    if (isKey(input, '⌘,')) {
       event.preventDefault()
       return sendHome('view', 'settings')
     }
     // Cmd+O opens the main window from the box, a sticky or a note's own window.
     // From the box it carries what you are writing with it (Arc's "Open in
     // Arc"): the page saves it and asks for the glide (`box:promote`).
-    if (input.key === 'o' && !input.shift && home?.webContents !== page) {
+    if (isKey(input, '⌘O') && home?.webContents !== page) {
       event.preventDefault()
       // A small window (small-window.ts) is the box's page: it carries its note to the main window the same way.
       if ((page === prompt?.webContents && prompt.isVisible()) || isSmall(win)) return page.send('box:promote-asked')
       return openHome()
     }
-    if (input.key.toLowerCase() !== 'q') return
+    if (!isKey(input, '⌘Q')) return
     event.preventDefault()
     quit()
   })
-}
-
-/**
- * The keys held back while the welcome runs: the side panel and its tabs, search,
- * a new note, back and forward, the source, Settings, focus and the window's size.
- * Typing, copying, pasting, undo, ⌘↵ and Esc are left alone, and in the box ⌘1
- * to ⌘9 still choose a kind.
- */
-function heldInWelcome(input: Electron.Input, box: boolean): boolean {
-  const key = input.key.toLowerCase()
-  if (input.meta && !input.control && !input.alt) {
-    if (input.shift) return ['y', 'r', 'd', 'f', 'c', 'k'].includes(key)
-    if (/^[1-9]$/.test(key)) return !box
-    return ['\\', 'k', 'p', 'n', '[', ']', 'e', 'f', ',', 'l', 'j', 'g', 't', 'w', 'm', 'h'].includes(key) || (!box && key === 'b')
-  }
-  // ⌃L picks the kind of what you are writing in the box: yours to use in the welcome too.
-  if (input.control && !input.meta) return /^[0-9]$/.test(key) || ['j', 'k', 'f'].includes(key) || (!box && key === 'l')
-  return false
 }
 
 /** The capture prompt. Every other window is something else. */
@@ -7727,7 +7721,7 @@ app.whenReady().then(() => {
     globalShortcut.unregisterAll()
     const take = (made: string, run: () => void): void => {
       const now = made in keys ? keys[made] : made
-      const chord = accelerator(now)
+      const chord = accelerator(now && byPlace(now))
       // Told to the welcome, which offers another key when the one it teaches is taken.
       const ok = !!chord && !pretendTaken(now) && globalShortcut.register(chord, run)
       chordRuns.set(made, run)
@@ -7755,6 +7749,7 @@ app.whenReady().then(() => {
     take('⌃⌥⌘C', toggleCollect)
   }
   anywhere(whenKeys(anywhere))
+  takeAgain = () => anywhere(chosenKeys)
 
   // The Dock icon clicked, or Haligtree opened again while it runs: the main
   // window, back from wherever it was put away. The sticky notes and the

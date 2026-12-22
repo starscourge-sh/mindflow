@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import { dayjs } from '../../../main/dates'
 import { seeded, typingWaits } from './typing'
+import { heldInWelcome } from '../../../main/key-press'
+import { isKey, wayOf } from './keys'
 import { still } from '@/lib/motion'
 import { story } from './welcome-stories'
 
@@ -95,26 +97,16 @@ export const tellBox = (lines: string[], first: boolean): void => {
  * The keys held back while the welcome runs, in the box (`box`) and the main
  * window: the side panel and its tabs, search, a new note, back and forward,
  * the source, focus and the window's size. The main process holds the same
- * ones before they reach a page (index.ts, heldInWelcome); this catches them
- * in the page as well, ahead of every other listener, for keys that arrive
- * another way.
+ * ones before they reach a page (main/key-press.ts, heldInWelcome); this
+ * catches them in the page as well, ahead of every other listener, with Back
+ * and Forward, which main lets through, and ⌥C.
  */
-export function heldInWelcome(event: KeyboardEvent, box: boolean): boolean {
-  const key = event.key.toLowerCase()
-  if (event.metaKey && !event.ctrlKey && !event.altKey) {
-    if (event.shiftKey) return ['y', 'r', 'd', 'f', 'c', 'k'].includes(key)
-    if (/^[1-9]$/.test(key)) return !box
-    return ['\\', 'k', 'p', 'n', '[', ']', 'e', 'f', ',', 'l', 'j', 'g', 't', 'w', 'm', 'h'].includes(key) || (!box && key === 'b')
-  }
-  // ⌃L picks the kind of what you are writing in the box: yours to use in the welcome too.
-  if (event.ctrlKey && !event.metaKey) return /^[0-9]$/.test(key) || ['j', 'k', 'f'].includes(key) || (!box && key === 'l')
-  return event.altKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyC'
-}
+const heldHere = (event: KeyboardEvent, box: boolean): boolean => heldInWelcome(event, box) || wayOf(event) !== 0 || isKey(event, '⌥C')
 
 /** Holds those keys back in this window while `on()` says the welcome is running; `told` hears each one. */
 export function holdKeys(on: () => boolean, box: boolean, told: (event: KeyboardEvent) => void): void {
   addEventListener('keydown', (event) => {
-    if (!on() || !heldInWelcome(event, box)) return
+    if (!on() || !heldHere(event, box)) return
     event.preventDefault()
     event.stopImmediatePropagation()
     told(event)
