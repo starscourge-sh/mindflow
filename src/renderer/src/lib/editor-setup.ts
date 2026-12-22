@@ -5,6 +5,7 @@ import '@fontsource/opendyslexic/700.css'
 // From their own files rather than the editor's index, which would pull the
 // whole editor into everything that reads the settings.
 import { setCues, type EditorCue } from '@/lib/cues'
+import { isKey, zoomOf } from './keys'
 import { setCalc } from '@/extensions/calc'
 import { setTypePause } from '@/extensions/type-pause'
 import { setFoldHeadings } from '@/extensions/heading-fold'
@@ -160,16 +161,14 @@ export function useEditorSetup(settings: Settings | null): void {
   // Chromium's own page zoom, which is off (main) and never saved.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.ctrlKey || !settings || event.defaultPrevented) return
-      // By the key's place, not its letter: with ⌥ held, = types ≠ and − types –.
-      const way = event.code === 'Equal' || event.code === 'NumpadAdd' ? 1 : event.code === 'Minus' || event.code === 'NumpadSubtract' ? -1 : event.code === 'Digit0' || event.code === 'Numpad0' ? 0 : null
-      if (way === null || event.defaultPrevented) return
-      if (event.altKey) {
-        // ⌥⌘0 is a math block in a note, so the text size has no reset key: Settings puts it back.
-        if (way === 0) return
+      if (!settings || event.defaultPrevented) return
+      // ⌥⌘0 is a math block in a note, so the text size has no reset key: Settings puts it back.
+      if (isKey(event, '⌥⌘+', '⌥⌘−')) {
         event.preventDefault()
-        return stepTextSize(settings, way)
+        return stepTextSize(settings, isKey(event, '⌥⌘+') ? 1 : -1)
       }
+      const way = zoomOf(event)
+      if (way === null) return
       // The drawing window keeps ⌘+ ⌘− ⌘0 for its own zoom.
       if (new URLSearchParams(window.location.search).has('drawing')) return
       event.preventDefault()

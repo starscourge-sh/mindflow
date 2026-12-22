@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { BookOpenText, Copy, Gem, Highlighter, Languages, Quote, SquareDashed, SquareStack, Trash2, Volume2 } from "lucide-react"
 import { readToMe } from "@/lib/read-aloud"
+import { isKey } from "@/lib/keys"
 import { translatable, translateWords } from "@/lib/translate"
 import { capsNow, meets } from "@/lib/needs"
 import { Toolbar } from "@/components/tiptap-ui-primitive/toolbar"
@@ -143,17 +144,16 @@ function usePlaced(box: React.RefObject<HTMLDivElement | null>, at: { x: number;
 export function readKey(event: KeyboardEvent, actions: ReadActions): boolean {
   const field = event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable=true]")
   if (field) return false
-  if (event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.code === "KeyC") return actions.copy(), true
-  if (event.shiftKey && !event.metaKey && !event.ctrlKey && event.code === "KeyC" && actions.blank) return actions.blank(event.altKey), true
+  if (isKey(event, "⇧⌘C")) return actions.copy(), true
+  if (isKey(event, "⇧C", "⌥⇧C") && actions.blank) return actions.blank(event.altKey), true
   // ⌥C: the card kept as a gem as well.
-  if (event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey && event.code === "KeyC" && actions.card) return actions.card(true), true
-  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false
-  if (event.code === "KeyH") return actions.highlight(lastColor()), true
-  if (event.code === "KeyK") return actions.keep(), true
-  if (event.code === "KeyL") return actions.lookUp(), true
-  if (event.code === "KeyC" && actions.card) return actions.card(false), true
-  const digit = /^Digit([1-6])$/.exec(event.code)
-  if (digit) return actions.highlight(MARK_COLORS[Number(digit[1]) - 1].id), true
+  if (isKey(event, "⌥C") && actions.card) return actions.card(true), true
+  if (isKey(event, "H")) return actions.highlight(lastColor()), true
+  if (isKey(event, "K")) return actions.keep(), true
+  if (isKey(event, "L")) return actions.lookUp(), true
+  if (isKey(event, "C") && actions.card) return actions.card(false), true
+  const digit = ["1", "2", "3", "4", "5", "6"].findIndex((one) => isKey(event, one))
+  if (digit >= 0) return actions.highlight(MARK_COLORS[digit].id), true
   return false
 }
 

@@ -4,7 +4,7 @@ import { CirclePlus, Keyboard } from 'lucide-react'
 import { chime, click } from '@/lib/sound'
 import { capsNow, meets } from '@/lib/needs'
 import { SHORTCUTS, findShortcuts, grouped, whereSaid, type Shortcut } from '@/lib/shortcuts'
-import { clashes, comboOf, fixed, keyFor, listen, saveKeys, swapped, useKeyChanges } from '@/lib/keys'
+import { clashes, comboOf, fixed, isKey, keyFor, listen, saveKeys, swapped, useKeyChanges } from '@/lib/keys'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tip, Typed, toast, typing } from './ui'
 import { Lock, Search as SearchIcon, X } from '@/components/ui/icons'
@@ -306,9 +306,9 @@ export function ShortcutSheet(): React.JSX.Element | null {
     const onKey = (event: KeyboardEvent): void => {
       // ⌘/ works even while writing; ? when not, or in vim's normal mode,
       // where letters are commands rather than words.
-      const command = event.metaKey && !event.ctrlKey && !event.altKey && (event.key === '/' || event.code === 'Slash')
+      const command = isKey(event, '⌘/', '⌘?')
       const vimAtRest = document.activeElement?.closest?.('[data-vim-mode]')?.getAttribute('data-vim-mode') === 'normal'
-      const plain = event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey && (!typing() || vimAtRest)
+      const plain = isKey(event, '?') && (!typing() || vimAtRest)
       if (!command && !plain) return
       event.preventDefault()
       chime('open')
