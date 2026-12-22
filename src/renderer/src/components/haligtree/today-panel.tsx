@@ -303,6 +303,7 @@ const DRAWN_WHOLE = 80
 type RowActs = {
   onOpen: (id: string) => void
   tick: (task: Task) => void
+  press: (task: Task) => void
   move: typeof moveTo
   frog: ReturnType<typeof frogOn>
   now: ReturnType<typeof useTaskNow>

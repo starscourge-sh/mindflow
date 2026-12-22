@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { haligtree, type Task } from '@/lib/haligtree'
+import type { Task } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { taskName, treeRows, useKidFolds, type TreeRow } from '@/lib/tasks'
 import type { Run } from '@/lib/picked-run'
