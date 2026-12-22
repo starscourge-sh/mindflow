@@ -254,8 +254,9 @@ try {
   const stats = await v('focus:task', task)
   check('the task’s focus numbers say the same', stats.minutes === 24, JSON.stringify(stats.minutes))
   // The task's log too, right under the total: it said "1 min of focus" under 24 min (22 Dec).
-  const logged = await until(() => h.evaluate(() => /24 min of focus/.test(document.querySelector('[data-task-page], [data-pane-front]')?.innerText ?? '')))
-  check('the task’s log says “24 min of focus”', logged, await h.evaluate(() => (document.body.innerText.match(/\S+ \S+ of focus/g) ?? ['none']).join(' | ')))
+  const inLog = () => h.evaluate(() => document.body.innerText.match(/\S+ \S+ of focus/g) ?? [])
+  const logged = await until(async () => { const said = await inLog(); return said.length > 0 && said.every((one) => one === '24 min of focus') })
+  check('the task’s log says “24 min of focus”', logged, (await inLog()).join(' | ') || 'none')
 
   // The next one, on another task, the way the evening goes on (the owner, 14 Dec: the day page showed the ended
   // session as running and missed the new one). Typed on Today's line, started from its page; then the Journal,
@@ -281,6 +282,27 @@ try {
   // Its minutes past time were counted, so it ended when they did: “14:10 to 14:11 · 24 min” was read under both.
   const ended = await h.evaluate((sid) => [document.querySelector(`[data-line-session="${sid}"] [data-session-when]`), document.querySelector(`[data-day-session="${sid}"]`)].map((one) => /14:10 to 14:3\d · 24 min/.test(one?.innerText.replace(/\s+/g, ' ') ?? '') || one?.innerText.slice(0, 160)), first)
   check('the ended one says when it really ended, in the hours and in Sessions', ended.every((one) => one === true), JSON.stringify(ended))
+  // Someone who times their tea while they work: a timer started over the session is the one shown; the session comes
+  // back the moment its time is up, and rings; ended, the tea is shown again. Rounds started over the tea leave it
+  // running, and it rings in its turn (22 Dec: what was started first ran out in silence, or was thrown away).
+  const onPill = async (id, name) => {
+    const top = await until(async () => (await v('focus:now'))?.id === id)
+    return name ? top && (await until(() => pill.evaluate((n) => !!document.querySelector('[data-timeup]') && document.body.innerText.includes(n), name))) : top
+  }
+  const tea = await v('timer:start', 'Green tea', 40 * MIN)
+  const teaFirst = await onPill(tea)
+  await forward(26 * MIN)
+  const sessionRang = await onPill(second, `${TASK} next`)
+  await v('session:end', second, '', false)
+  const teaAgain = await onPill(tea)
+  check('a timer started over a session shows; the session comes back as its time is up, and rings; ended, the timer is there again', teaFirst && sessionRang && teaAgain, JSON.stringify({ teaFirst, sessionRang, teaAgain }))
+  const rounds = await v('rounds:start', 'Essay', { rounds: 2, workMs: 25 * MIN, breakMs: 5 * MIN, longMs: 15 * MIN })
+  const roundsFirst = await onPill(rounds)
+  await forward(15 * MIN)
+  const teaRang = await onPill(tea, 'Green tea')
+  await v('session:cancel', tea)
+  const roundsAgain = await onPill(rounds)
+  check('rounds started over a timer leave it running: it rings as its time is up, and the rounds are there after it', roundsFirst && teaRang && roundsAgain, JSON.stringify({ roundsFirst, teaRang, roundsAgain }))
   check('no errors on the page', !errors.length, errors.join(' | '))
 } finally {
   await c.close()

@@ -4,6 +4,7 @@ import { ipcMain } from 'electron'
 import { changed, database } from './captures'
 import { cut } from './clip'
 import { settleOver } from './overrun'
+import { PASSING, dueAt } from './running'
 
 /**
  * A session's log: the thoughts, context and pictures added from the pill
@@ -72,11 +73,16 @@ export function registerSessionLog(): void {
 }
 
 /**
- * When a session with a length is due to end: its start, plus the time it
- * spent paused, plus its planned length. Null for one with no length.
+ * What you focus on now, ended for the next thing to start: a session is kept, closed as Done closes it (at its own end
+ * if it ran past it, the active minutes after that a draft); rounds and a break simply go. A plain timer runs on.
  */
-export const dueAt = (startedAt: string, pausedMs: number, plannedMs: number | null): number | null =>
-  plannedMs ? new Date(startedAt).getTime() + pausedMs + plannedMs : null
+export function endFocus(at = new Date()): void {
+  const db = database()
+  for (const { id } of db.prepare("select id from sessions where ended_at is null and (task_id != '' or kind = 'focus')").all() as { id: string }[])
+    db.prepare('update sessions set ended_at = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ?')
+      .run(settleOver(db, id, at.getTime()) ?? at.toISOString(), at.toISOString(), id)
+  db.prepare(`delete from sessions where ${PASSING} and ended_at is null`).run()
+}
 
 /** What became of a session when the Mac slept in it, for the pill to say once it wakes. */
 export type Slept = { id: string; goal: string; endedAt: string; sleptAt: string; timer: boolean; kind: string | null; how: 'asleep'; choice: 'abandon' | 'finish' }

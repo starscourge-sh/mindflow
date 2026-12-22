@@ -7,6 +7,7 @@ import { dayKey } from './dates'
 import { gate } from './haligtree'
 import { practicesToTasks } from './properties'
 import { isWelcoming, whenWelcoming } from './onboarding'
+import { endFocus } from './session-log'
 import { DECLINES_TO_MOVE, HONEST_DAYS, bestHour, honestOf, logLine, minutesOf, minutesRun, offerDue, partOfDay, stageOf, type Stage } from './practice-rules'
 
 /**
@@ -266,7 +267,7 @@ export function registerPractices(): void {
     const at = now()
     // Starting it ends a session running, kept; a timer from the box carries on underneath.
     const was = db.prepare("select id from sessions where ended_at is null and practice_id is not null").all() as { id: string }[]
-    db.prepare("update sessions set ended_at = ? where ended_at is null and (task_id != '' or kind = 'focus')").run(at)
+    endFocus(new Date(at))
     // A practice it ended gets its log line now, not at the next half-minute look.
     for (const one of was) logEnded(one.id)
     const session = randomUUID()

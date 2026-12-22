@@ -2,6 +2,7 @@ import { ipcMain, powerMonitor } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { changed, database } from './captures'
+import { dueAt } from './running'
 
 /**
  * Time's up, and you kept working (owner, 3 Dec: "timer ended, but i kept
@@ -23,9 +24,6 @@ const GIVE_UP = 2 * 3600_000
 const TICK = 60_000
 /** An overrun under a minute is no question worth asking. */
 const KEPT = 60_000
-
-/** When a session is due to end: its start, its pauses and its length (as session-log.ts dueAt, kept here so neither imports the other). */
-const dueAt = (startedAt: string, pausedMs: number, plannedMs: number): number => Date.parse(startedAt) + pausedMs + plannedMs
 
 type Row = { id: string; started_at: string; planned_ms: number; paused_ms: number; paused_at: string | null; over_ms: number; over_to: string | null }
 /** A session that can run over: a focus session with a length, never a timer, a break or a practice. */

@@ -105,11 +105,14 @@ export function ScreenGlow(): React.JSX.Element | null {
 export function FocusPill(): React.JSX.Element | null {
   // Your Sounds, pack, volume and Motion here too: a window of its own still obeys them.
   useAppearance()
-  const focus = useLive(haligtree.focusNow, undefined as Focus | null | undefined)
+  // Asked again as the one underneath (a timer under a session, or a session under a timer) runs out: it shows then, and rings.
+  const [ranOut, setRanOut] = useState(0)
+  const focus = useLive(haligtree.focusNow, undefined as Focus | null | undefined, [ranOut])
   // A session left running in another book by a switch: named, and a click goes back there.
   const elsewhere = useLive(haligtree.focusElsewhere, null as Elsewhere | null)
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [now, setNow] = useState(Date.now())
+  useEffect(() => void (focus?.nextEnd && now >= focus.nextEnd && setRanOut(focus.nextEnd)), [now, focus])
 
   // A see-through window: only the pill is drawn.
   useEffect(() => {
@@ -414,7 +417,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   const top = tucked ? 0 : TOP
   const restH = tucked ? notch : REST
   // The bubble's one look: the dinosaur running along a line that fills with the session (the owner's, cut list #54).
-  const rang = useRef<string | null>(null)
+  // Kept by stretch: back on the pill after the other's time was up, one already rung for does not ring again.
+  const rang = useRef(new Set<string>())
   // Hover told by the pointer itself: a window's drag area never reports it.
   const [hover, setHover] = useState(false)
   // The beam and the goo run frame loops of their own: only with Motion on
@@ -754,8 +758,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   // A round that is not the last goes straight on to its break, or a break to the next round.
   // Its planned length is part of the stretch, so a session given ten more minutes rings again at its new end.
   const stretch = `${focus.id}:${rounds ? `${rounds.round}${rounds.phase}` : ''}:${focus.plannedMs}`
-  if (over && rang.current !== stretch && !woke) {
-    rang.current = stretch
+  if (over && !rang.current.has(stretch) && !woke) {
+    rang.current.add(stretch)
     const next = rounds && nextStretch(rounds)
     if (next) {
       // A break starts with its own sound, airy and soft; its end calls you back, bright.

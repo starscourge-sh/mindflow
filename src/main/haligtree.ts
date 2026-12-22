@@ -83,7 +83,8 @@ import { linkOpened } from './link-opens'
 import { clueCount, mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
 import { onlyList, withAlways } from './site-hosts'
-import { dueAt } from './session-log'
+import { endFocus } from './session-log'
+import { PASSING, PLAIN, allRunning, dueAt, onTop, type Running } from './running'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
@@ -311,8 +312,6 @@ function withDevPicks(saved: Picks): Picks {
 
 /** A focus session, on a task or bare (kind 'focus'), as SQL on the sessions table. */
 const FOCUSED = "(task_id != '' or kind = 'focus')"
-/** A plain timer, a break or a set of rounds: no task and not a bare session. */
-const TIMER = "(task_id = '' and coalesce(kind, '') != 'focus')"
 
 /**
  * The settings and their defaults. The plan budgeted five; the argument for
@@ -5963,10 +5962,7 @@ export function registerHaligtree(): void {
       ? db.prepare('select id from sessions where task_id = ? and ended_at is null order by started_at desc limit 1').get(taskId)
       : db.prepare("select id from sessions where task_id = '' and kind = 'focus' and practice_id is null and ended_at is null and coalesce(goal, '') = ? and planned_ms is ? limit 1").get(goal?.trim() || '', plannedMs ?? null)) as { id: string } | undefined
     if (same) return same.id
-    // A timer from the box keeps running underneath: only a focus session ends.
-    // Run past its time, it closes as Done does: at its end, the active minutes after it kept as a draft.
-    for (const one of db.prepare(`select id from sessions where ended_at is null and ${FOCUSED}`).all() as { id: string }[])
-      db.prepare('update sessions set ended_at = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ?').run(settleOver(db, one.id, Date.now()) ?? now(), now(), one.id)
+    endFocus()
     const id = randomUUID()
     const at = now()
     // The five-second rule: it starts held, and the pill lets it go after counting 5 to 1.
@@ -5996,7 +5992,6 @@ export function registerHaligtree(): void {
   handle('session:again', () => {
     const last = lastKept()
     if (!last) return write(null)
-    db.prepare("delete from sessions where task_id = '' and kind = 'break' and ended_at is null").run()
     // A bare one called “Focus” only for want of a name goes again unnamed.
     return write(startOne(last.taskId, last.taskId || last.goal !== 'Focus' ? last.goal : null, last.plannedMs))
   })
@@ -6004,7 +5999,7 @@ export function registerHaligtree(): void {
   handle('break:start', (sessionId: string | null, ms: number) => {
     const at = now()
     if (sessionId) db.prepare('update sessions set ended_at = ?, paused_ms = paused_ms + coalesce(round((julianday(?) - julianday(paused_at)) * 86400000), 0), paused_at = null where id = ? and ended_at is null').run(settleOver(db, sessionId, Date.parse(at)) ?? at, at, sessionId)
-    db.prepare(`delete from sessions where ${TIMER} and ended_at is null`).run()
+    db.prepare(`delete from sessions where ${PASSING} and ended_at is null`).run()
     const id = randomUUID()
     db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms, kind) values (?, '', ?, 'Break', ?, 'break')").run(id, at, ms)
     return write(id)
@@ -6033,18 +6028,14 @@ export function registerHaligtree(): void {
     if (db.prepare(`select 1 from sessions where ended_at is null and ${FOCUSED}`).get()) return write(false)
     return write(db.prepare('update sessions set ended_at = null, over_state = null where id = ? and abandoned_at is null').run(id).changes > 0)
   })
-  /** The session running now, with its task's name, for the floating timer. */
-  handle('focus:now', () =>
-    db.prepare(`select s.id, s.task_id as taskId, coalesce(s.goal, t.title, case s.kind when 'focus' then 'Focus' else 'Timer' end) as goal, s.started_at as startedAt, s.planned_ms as plannedMs,
-      s.paused_ms as pausedMs, s.paused_at as pausedAt, s.rounds, s.kind, s.extended_ms as extendedMs, s.over_ms as overMs,
-      s.practice_id as practiceId, (select target_min from practices p where p.id = s.practice_id) as practiceTarget from sessions s left join tasks t on t.id = s.task_id
-      where s.ended_at is null and (t.id is not null or s.task_id = '') order by s.started_at desc limit 1`).get() ?? null)
+  /** What is running, with its task's name, for the floating timer: of a session and a timer both on, the one to show (running.ts). */
+  handle('focus:now', () => onTop(db.prepare(allRunning(', s.over_ms as overMs, s.practice_id as practiceId, (select target_min from practices p where p.id = s.practice_id) as practiceTarget')).all() as Running[], Date.now()))
   // A timer from the box ("5m tea"): a session with no task behind it, so the
   // floating timer shows it as it shows any other. Ending it deletes it: a
   // kettle is not effort worth a record.
-  // One timer at a time; a focus session running carries on underneath it.
+  // One timer at a time; what you focus on (a session, rounds, a break) carries on underneath it.
   handle('timer:start', (goal: string, ms: number) => {
-    db.prepare(`delete from sessions where ${TIMER} and ended_at is null`).run()
+    db.prepare(`delete from sessions where ${PLAIN} and ended_at is null`).run()
     const id = randomUUID()
     db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms) values (?, '', ?, ?, ?)").run(id, now(), goal.trim() || null, ms)
     return write(id)
@@ -6052,7 +6043,7 @@ export function registerHaligtree(): void {
   // Pomodoro rounds: one timer row that runs each stretch in turn, work and
   // break, so the pill stays the same pill from the first round to the last.
   handle('rounds:start', (goal: string, plan: { rounds: number; workMs: number; breakMs: number; longMs: number }) => {
-    db.prepare(`delete from sessions where ${TIMER} and ended_at is null`).run()
+    endFocus()
     const id = randomUUID()
     const rounds = { rounds: plan.rounds, round: 1, phase: 'work', workMs: plan.workMs, breakMs: plan.breakMs, longMs: plan.longMs }
     db.prepare("insert into sessions (id, task_id, started_at, goal, planned_ms, rounds) values (?, '', ?, ?, ?, ?)").run(id, now(), goal.trim() || null, plan.workMs, JSON.stringify(rounds))
@@ -6656,8 +6647,9 @@ export function toggleSafeMode(): boolean {
  */
 export function extendRunning(ms: number, id?: string): number | false {
   const db = database()
-  const row = db.prepare(`select id, started_at, planned_ms, paused_ms, paused_at from sessions where ended_at is null and planned_ms > 0
-    ${id ? 'and id = ?' : ''} order by started_at desc limit 1`).get(...(id ? [id] : [])) as { id: string; started_at: string; planned_ms: number; paused_ms: number; paused_at: string | null } | undefined
+  // Not said which (⌃⌥⌘= from anywhere): the one on the pill.
+  const which = id ?? (onTop(db.prepare(allRunning()).all() as (Running & { id: string })[], Date.now())?.id ?? '')
+  const row = db.prepare('select id, started_at, planned_ms, paused_ms, paused_at from sessions where ended_at is null and planned_ms > 0 and id = ?').get(which) as { id: string; started_at: string; planned_ms: number; paused_ms: number; paused_at: string | null } | undefined
   if (!row || !(ms > 0)) return false
   const at = Date.now()
   // Pressed after time is up: the active minutes past the end count at once, the idle ones go in with the pauses.
