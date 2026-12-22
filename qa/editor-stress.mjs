@@ -736,7 +736,7 @@ try {
       }
     }
     // Rows that take the note away, or reach outside the app; each has its own probe.
-    const AWAY = /^(Move to the Bin|Move to a new book…|Move to book|Archive|Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room|Open in a new window|Stick on the desktop|Read it to me|Make study cards from it|Move to Writing|Task|Proofread|Share as picture…|Save as .*|Download|Copy title)$/
+    const AWAY = /^(Move to the Bin|Move to a new book…|Move to book|Archive|Show in list|Open over the page|Open to the side|Open in a new tab|Quiet room|Open in a new window|Stick on the desktop|Read it to me|Make study cards from it|Move to Writing|Task|Question|Proofread|Share as picture…|Save as .*|Download|Copy title)$/
     const ASKS = { 'Give it a title': 'A title', 'Date it…': null, 'Move to…': null, 'Move to folder in Writing…': null, 'Add to a question as a clue…': null, 'Set a word aim': null }
     const doRow = async (path) => {
       const name = path.at(-1)

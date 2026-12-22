@@ -274,13 +274,15 @@ try {
     cut: [...document.querySelectorAll('[data-open] [data-subtask]')].filter((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1).map((one) => one.value),
     rows: document.querySelectorAll('[data-open] [data-subtask]').length,
     days: [...document.querySelectorAll('[data-span-strip="week"] [data-span-day]')].map((one) => {
-      const words = document.createRange()
-      words.selectNodeContents(one)
-      return { lines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size, over: Math.round(words.getBoundingClientRect().width - one.getBoundingClientRect().width) }
+      // The words themselves, not the boxes round them: a box over its number is as wide as the column.
+      const words = document.createTreeWalker(one, NodeFilter.SHOW_TEXT), boxes = []
+      while (words.nextNode()) { const range = document.createRange(); range.selectNodeContents(words.currentNode); if (words.currentNode.data.trim()) boxes.push(...range.getClientRects()) }
+      const column = one.getBoundingClientRect()
+      return { lines: new Set(boxes.map((box) => Math.round(box.top))).size, over: Math.round(Math.max(...boxes.map((box) => Math.max(column.left - box.left, box.right - column.right)))) }
     })
   }))
   check('…every subtask\'s name on the page is whole, and the days over the narrow list all stand alike, each inside its own column',
-    whole.rows >= 5 && !whole.cut.length && whole.days.length === 7 && new Set(whole.days.map((one) => one.lines)).size === 1 && whole.days.every((one) => one.over <= -2), JSON.stringify(whole))
+    whole.rows >= 5 && !whole.cut.length && whole.days.length === 7 && new Set(whole.days.map((one) => one.lines)).size === 1 && whole.days.every((one) => one.over <= -1), JSON.stringify(whole))
   // Its task's tag is said once, on the task (the owner, 13 Dec: "dev" on every one of six subtasks under a "dev" task).
   check('…and neither row repeats its task\'s "#dev" under the subtask', !!inList && !!onPage && !inList.tags.includes('dev') && !onPage.tags.includes('dev'), JSON.stringify({ list: inList?.tags, page: onPage?.tags }))
   check('…and its row says the plan once: "~30 min" on the chip, the time spent with no "of 30 min" beside it', !!inList?.spent && !/ of /.test(inList.spent), JSON.stringify(inList))
@@ -309,7 +311,7 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     return rows
   }
-  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`[data-subtask][title^="${oxy.title.slice(0, 12)}"]`) }).locator('[data-subtask]').first())).filter((one) => !/^Move (up|down)/.test(one))
+  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`[data-subtask][aria-label^="Step: ${oxy.title.slice(0, 12)}"]`) }).locator('[data-subtask]').first())).filter((one) => !/^Move (up|down)/.test(one))
   const listMenu = await menuOf(h.locator(`[data-task-row][data-id="${oxy.id}"] [data-title]`).first())
   // The field's own "Paste" (its words are written in) is the page's only extra.
   const onlyPage = pageMenu.filter((one) => !listMenu.includes(one) && !/^Paste/.test(one)), onlyList = listMenu.filter((one) => !pageMenu.includes(one))
@@ -321,7 +323,7 @@ try {
   check('…and ticking a subtask leaves its task\'s "Carried 6×" on its row', carriedNow === '6', String(carriedNow))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
   // The same tick from the task's page, where the owner ticked it: the count stays on the task's row there too.
-  await h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`[data-subtask][title^="${oxy.title.slice(0, 12)}"]`) }).locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
+  await h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`[data-subtask][aria-label^="Step: ${oxy.title.slice(0, 12)}"]`) }).locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
   const carriedPage = await h.locator(`[data-task-row][data-id="${parent.id}"] [data-carried]`).first().getAttribute('data-carried').catch(() => null)
   check('…ticked on its task\'s page, its task\'s "Carried 6×" stays on the row too', carriedPage === '6', String(carriedPage))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
