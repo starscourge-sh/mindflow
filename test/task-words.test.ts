@@ -81,6 +81,7 @@ test('"weekly" before a noun is part of the name, not a repeat', () => {
 
 test('"weekly" saying when is still a repeat', () => {
   assert.equal(readTask('review the garden weekly', at).recurrence, 'every week')
+  assert.equal(readTask('water the ferns fortnightly', at).recurrence, 'every 2 weeks')
   assert.equal(readTask('review the garden weekly', at).title, 'review the garden')
   assert.equal(readTask('water plants weekly on monday', at).recurrence, 'every week')
   assert.equal(readTask('stretch daily !!', at).recurrence, 'every day')

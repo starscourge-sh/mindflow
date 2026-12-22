@@ -402,6 +402,7 @@ export function readTask(text: string, at = new Date(), plain: { from: number; t
     [/(?<!every\s)\b(?:on\s+)?weekdays\b/i, 'every weekday'],
     [said('daily'), 'every day'],
     [said('weekly'), 'every week'],
+    [said('fortnightly'), 'every 2 weeks'],
     [said('monthly'), 'every month'],
     [said('yearly|annually'), 'every year']
   ] as const) {
@@ -856,7 +857,7 @@ export function commandFor(text: string, task: Placed, at = new Date()): Command
 
   // "every last friday", "repeat every week", "daily".
   const again = /^(?:repeat |make it repeat )?(.+)$/.exec(words)![1]
-  if (/^(?:every|daily|weekly|monthly|yearly|annually|on weekdays|weekdays)\b/.test(again)) {
+  if (/^(?:every|daily|weekly|fortnightly|monthly|yearly|annually|on weekdays|weekdays)\b/.test(again)) {
     const read = readTask(again, at)
     if (read.recurrence && !read.title.replace(/[\s,]+/g, '')) return { kind: 'repeat', rule: read.recurrence, due: read.due }
   }
