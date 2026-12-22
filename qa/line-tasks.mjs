@@ -125,7 +125,14 @@ await wait(1500)
 const oldOnes = Object.fromEntries((await tasks()).filter((one) => /library card|Buy stamps/.test(one.title)).map((one) => [one.title, one.status]))
 check('a checklist made into tasks: its ticked line is a task done already, and not one finished today',
   oldOnes['Renew the library card'] === 'done' && oldOnes['Buy stamps'] === 'open' && !(await dayDone()).includes('Renew the library card'), JSON.stringify([oldOnes, await dayDone()]))
+// The bar's button pressed, the keys are still in the note: what is typed next is written there (22 Dec: they went nowhere,
+// and a paste landed in the task's own line).
 await h.keyboard.press('Meta+ArrowDown')
+await h.keyboard.press('Enter')
+await h.keyboard.type('Then lunch', { delay: 15 })
+await wait(300)
+const typedOn = await h.evaluate(() => [...document.querySelectorAll('.tiptap.ProseMirror[contenteditable="true"] p')].map((one) => one.textContent).slice(-2))
+check('a button of the bar pressed, what is typed next is written in the note', typedOn.includes('Then lunch'), JSON.stringify(typedOn))
 
 // A pasted mixed page is offered nothing either; "Sort this out" opens as asked.
 await h.keyboard.press('Meta+ArrowDown')

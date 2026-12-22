@@ -160,7 +160,7 @@ const useToolbarNavigation = (
 }
 
 export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(
-  ({ children, className, variant = "fixed", ...props }, ref) => {
+  ({ children, className, variant = "fixed", onMouseDown, ...props }, ref) => {
     const toolbarRef = useRef<HTMLDivElement>(null)
     const composedRef = useComposedRef(toolbarRef, ref)
     useToolbarNavigation(toolbarRef)
@@ -173,6 +173,14 @@ export const Toolbar = forwardRef<HTMLDivElement, ToolbarProps>(
         data-variant={variant}
         className={cn("tiptap-toolbar", className)}
         {...props}
+        // A press on a button here leaves the keys where they are, in the note. The button took them, and went with the bar
+        // once its work was done (“2 tasks” over picked lines), so the next words typed went nowhere (22 Dec). A field of
+        // the bar's own still takes them, and what opens out of it (a portal, outside this box) is left alone.
+        onMouseDown={(event) => {
+          onMouseDown?.(event)
+          const at = event.target as Element
+          if (event.currentTarget.contains(at) && !at.closest('input, textarea, select, [contenteditable="true"]')) event.preventDefault()
+        }}
       >
         {children}
       </div>
