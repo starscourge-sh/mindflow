@@ -873,7 +873,7 @@ try {
   }
   half.end = await h.evaluate(() => document.querySelector('[data-cmdk-panel] [data-pdf-scrub-page]')?.textContent?.trim())
   await h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/pdf-search-half.png` })
-  check('⌘K shows a PDF\'s cover beside the list, its pages turn under the pointer, and nothing floats over the rows', half.drawn === 1 && half.over === 0 && /^3\b/.test(half.end ?? ''), JSON.stringify(half))
+  check('⌘K shows a PDF\'s cover beside the list, its pages turn under the pointer, and nothing floats over the rows', half.drawn === 1 && half.over === 0 && /^p\. 3 of 3$/.test(half.end ?? ''), JSON.stringify(half))
   // With that half put away, its row previews the pages on hover, as everywhere a PDF is named: the cover, then across the card to the last page.
   await h.click('[aria-label="Hide the preview"]'); await wait(500)
   const rowName = h.locator('[data-drag-open^="pdf:"] [data-pdf-peek]').first()
