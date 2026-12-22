@@ -35,7 +35,7 @@ import { AWAY, GOALS, archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLef
  * Put away whole (each row written to fresh_away with all it held, then taken out of its table, as nothing reads them
  * archived; fresh-goals.ts putRowsAway): the Journal (day pages, its questions' answers, moods, places and
  * skies picked, week, month and year pages, week paragraphs, letters to the future), every Calendar event made here and
- * its notes' links, milestones, study sets, reading collections, and the page of every person or source with nothing
+ * its notes' links, milestones, exam days, study sets, reading collections, and the page of every person or source with nothing
  * left in sight. Kept, as it comes from outside: Apple Calendar's events (never stored), the weather fetched, web pages
  * saved for reading, looked-up meanings. Kept as settings: tag colours, properties, the look.
  * From then on every count, insight and digest reads from this moment (counts.ts `sinceFresh`).

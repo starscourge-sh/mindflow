@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { archiveProjectsLeft, iceGoalsLeft, putRowsLeft } from '../src/main/fresh-goals.ts'
+import { archiveProjectsLeft, iceGoalsLeft, putRowsAway, putRowsLeft } from '../src/main/fresh-goals.ts'
 
 const FRESH = '2026-12-18T00:38:36.679Z'
 
@@ -108,4 +108,13 @@ test('a book that started fresh before the Journal, events and people were put a
   db.prepare("insert into day_pages values ('2026-12-01', 'Came back to this day', '2026-12-01T21:00:00Z')").run()
   assert.equal(putRowsLeft(db, '2026-12-19T08:00:00Z'), 0)
   assert.deepEqual(ids('day_pages', 'day'), ['2026-12-01', '2026-12-18'])
+})
+
+test('a student who starts fresh: the exam day set on a tag is put away, so Home no longer counts down to it; the tag stays', () => {
+  const db = book()
+  db.exec('alter table nuggets add column deck text; create table tag_meta (tag text primary key, color text, deck integer not null default 0, exam_at text)')
+  db.prepare("insert into tag_meta values ('astrophysics', 'blue', 0, '2027-01-12'), ('reading', null, 0, null)").run()
+  assert.equal(putRowsAway(db, FRESH), 1)
+  assert.deepEqual(db.prepare('select tag, color, exam_at from tag_meta order by tag').all().map((one) => ({ ...one })), [{ tag: 'astrophysics', color: 'blue', exam_at: null }, { tag: 'reading', color: null, exam_at: null }])
+  assert.deepEqual(JSON.parse((db.prepare("select was from fresh_away where kind = 'tag_meta.exam_at'").get() as { was: string }).was), { tag: 'astrophysics', exam_at: '2027-01-12' })
 })

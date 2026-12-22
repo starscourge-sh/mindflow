@@ -212,6 +212,15 @@ export function putRowsAway(db: DatabaseSync, at: string, before?: string): numb
       n++
     }
   }
+  // An exam's day, set on a tag: Home still counted “21 days to #astrophysics exam” after Start fresh (22 Dec). It holds
+  // no moment it was set, so only Start fresh itself takes it, never the one-time pass.
+  if (has('tag_meta') && !before) {
+    for (const one of db.prepare('select tag, exam_at from tag_meta where exam_at is not null').all() as { tag: string; exam_at: string }[]) {
+      record.run('tag_meta.exam_at', `${one.tag}@${at}`, JSON.stringify(one), at)
+      n++
+    }
+    db.prepare('update tag_meta set exam_at = null').run()
+  }
   return n
 }
 
