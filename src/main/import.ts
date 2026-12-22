@@ -159,6 +159,10 @@ export const isBit = (line: string): boolean => /^(joke|bit)\b/i.test(line.trim(
 // "said by Socrates" names Socrates, not "by Socrates" (the owner, 19 Dec: “Know thy self” said by soc gave "by soc").
 const SAID = String.raw`(?:once |always |used to |would )?(?:said|says|say|told me|tells me|wrote|writes|asked|asks|put it|puts it)(?:\s+by)?`
 
+/** One letter of a credit after its dash: a hyphen or an apostrophe inside a word is part of the name ("Slaughterhouse-Five", "Flannery O'Connor"), never its end. */
+export const CREDIT_LETTER = String.raw`(?:[^-–—”"']|(?<=\p{L})[-'](?=\p{L}|$))`
+const CREDITED = new RegExp(String.raw`[”"']\s*([-–—]\s*(${CREDIT_LETTER}{2,90}?))\s*$`, 'u')
+
 /**
  * Who said a quote, and where its line says so (`from` to `to`), so the box
  * can light it and the note keep the words without it. Read three ways:
@@ -167,7 +171,7 @@ const SAID = String.raw`(?:once |always |used to |would )?(?:said|says|say|told 
  * middle of a thought is left alone. Empty when the line names no one.
  */
 export function saidBy(line: string): { who: string; where: string; year: string; page: string; from: number; to: number; said: boolean } {
-  const tail = /[”"']\s*([-–—]\s*([^-–—”"']{2,90}?))\s*$/.exec(line)
+  const tail = CREDITED.exec(line)
   if (tail) {
     const [who = '', ...rest] = tail[2].trim().split(',').map((part) => part.trim())
     // A year ("1818") and a page ("p. 42") after the source are their own fields, not part of its name.

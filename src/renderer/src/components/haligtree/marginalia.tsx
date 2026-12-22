@@ -16,6 +16,7 @@ import { Island } from './ui'
 import { ShowMore, useShowMore } from './show-more'
 import { num } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
+import { CREDIT_LETTER } from '../../../../main/import'
 
 /** What a quote carried out of the margin says it is, so the page's own drop takes it. */
 const MIME = 'application/x-haligtree-quote'
@@ -46,8 +47,10 @@ export function namesIn(doc: PMNode, own?: string | null): string[] {
   return [...out.values()]
 }
 
+/** A quote's own credit at the end of its line, as the box reads it (main/import.ts saidBy). */
+const CREDIT = new RegExp(`\\s*[-–—]\\s*${CREDIT_LETTER}{2,90}$`, 'u')
 /** A quote's own words, without the marks round it or its "- Name" tail. */
-const wordsOf = (label: string): string => label.replace(/\s*[-–—]\s*[^-–—”"']{2,90}$/, (tail) => (/[”"']\s*[-–—]/.test(label) ? '' : tail)).trim().replace(/^[“"']+|[”"']+$/g, '').trim()
+const wordsOf = (label: string): string => label.replace(CREDIT, (tail) => (/[”"']\s*[-–—]/.test(label) ? '' : tail)).trim().replace(/^[“"']+|[”"']+$/g, '').trim()
 
 /**
  * The quote as the page keeps it: its words in a block quote, signed under

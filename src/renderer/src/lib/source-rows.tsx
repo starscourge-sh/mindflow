@@ -8,6 +8,10 @@ import { IN_WINDOW } from '@/components/suggestion/suggestion-renderer'
 import { forgives } from '@/lib/slash-rank'
 import { typedOnly } from '@/lib/typed-suggestion'
 import { sources, type SourceField, type SourceSummary } from '@/lib/sources'
+import { CREDIT_LETTER } from '../../../main/import'
+
+/** A credit being typed after a quote's closing mark (main/import.ts saidBy). */
+const CREDIT_TYPED = new RegExp(String.raw`[”"']\s*([-–—]\s*(${CREDIT_LETTER}{0,90}))$`, 'u')
 
 /**
  * The people (field 'attribution') or the works ('medium') already in the book that fit a name being typed, as the
@@ -60,7 +64,7 @@ export function saidBySuggestion({ editor, allow, render }: { editor: Editor; /*
       const block = $position.parent
       if (!block.isTextblock || $position.parentOffset !== block.content.size) return null
       const before = block.textBetween(0, $position.parentOffset, undefined, ' ')
-      const tail = /[”"']\s*([-–—]\s*([^-–—”"']{0,90}))$/.exec(before)
+      const tail = CREDIT_TYPED.exec(before)
       if (!tail) return null
       const parts = tail[2].split(',')
       const query = parts.at(-1)!.replace(/^\s+/, '')

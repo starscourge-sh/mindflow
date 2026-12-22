@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AskKey, Island, PANEL_FIELD, POP_ISLANDS, Tip, toast } from './ui'
 import { ChevronDown, Undo2, X } from 'lucide-react'
 import { menuOpen } from '@/lib/menu-keys'
+import { CREDIT_LETTER } from '../../../../main/import'
 
 /**
  * Sort this out: a running page pasted in (the kind kept in Raycast Notes or
@@ -44,9 +45,10 @@ const TINT: Record<Sort, string> = {
 
 /** A note's words as the editor keeps them: one paragraph. */
 const doc = (text: string): unknown => ({ type: 'doc', content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }] })
+const SAYING = new RegExp(String.raw`^["“'‘]?(.+?)["”'’]?\s*[-–—]\s*(${CREDIT_LETTER}{2,60})$`, 'u')
 /** "Slow is smooth. - Navy SEALs": the words and who said them. */
 const saying = (text: string): { words: string; by?: string } => {
-  const found = /^["“'‘]?(.+?)["”'’]?\s*[-–—]\s*([^-–—]{2,60})$/.exec(text)
+  const found = SAYING.exec(text)
   return found ? { words: found[1].trim(), by: found[2].trim() } : { words: text.replace(/^["“'‘]|["”'’]$/g, '').trim() }
 }
 

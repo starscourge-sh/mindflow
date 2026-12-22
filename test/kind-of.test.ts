@@ -88,6 +88,9 @@ test('a quote names who said it before or after the words, and the line says whe
   assert.equal(saidBy('person t said "x y z"').who, 'person t')
   assert.equal(cut('Tom said “the way out is through”'), '“the way out is through”')
   assert.equal(saidBy('Mum: “wear a coat”').who, 'Mum')
+  // A hyphen or an apostrophe in the name left the quote with no one's name on it (22 Dec).
+  const { who, where } = saidBy('“So it goes.” - Kurt Vonnegut, Slaughterhouse-Five')
+  assert.deepEqual([who, where, saidBy("“I write to discover.” - Flannery O'Connor").who], ['Kurt Vonnegut', 'Slaughterhouse-Five', "Flannery O'Connor"])
   // An everyday user types the words then who said them, as the box's tip shows: the name, never "by" with it.
   assert.equal(saidBy('“Know thy self” said by soc').who, 'soc')
   assert.equal(saidBy('“Know thy self,” said by Socrates').who, 'Socrates')
