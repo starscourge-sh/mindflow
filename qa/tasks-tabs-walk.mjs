@@ -129,9 +129,12 @@ try {
   // Rested on, the count's tip never lies over the task's name (it did, 22 Dec).
   await count.hover(); await h.waitForTimeout(1200)
   const hid = await h.evaluate((id) => {
-    const name = document.querySelector(`[data-task-row][data-id="${id}"] [data-title]`)?.getBoundingClientRect()
+    // The name's letters, not the air its line keeps over and under them.
+    const line = document.querySelector(`[data-task-row][data-id="${id}"] [data-title]`), box = line?.getBoundingClientRect()
+    const air = line ? (box.height - parseFloat(getComputedStyle(line).fontSize)) / 2 : 0
+    const name = box && { left: box.left, right: box.right, top: box.top + air, bottom: box.bottom - air }
     const tip = [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((one) => one.getBoundingClientRect()).find((one) => one.width > 1)
-    return { tip: !!tip, over: !!name && !!tip && tip.left < name.right && tip.right > name.left && tip.top < name.bottom && tip.bottom > name.top }
+    return { tip: !!tip, over: !!name && !!tip && tip.left < name.right && tip.right > name.left && tip.top < name.bottom && tip.bottom > name.top, name: name && [name.top, name.bottom].map(Math.round), at: tip && [tip.top, tip.bottom].map(Math.round) }
   }, parent.id)
   check('the tip on a task\'s count of subtasks leaves the task\'s name in sight', hid.tip && !hid.over, JSON.stringify(hid))
   await count.click(); await h.waitForTimeout(700)
