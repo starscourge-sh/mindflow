@@ -29,7 +29,7 @@ import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
 import { TAGS_KEY, foldTagFields, isTagsName } from './property-tags'
 import { keptTagsDo } from './kept-tags-do'
-import { foldOwnNames, ownName } from './property-words'
+import { KEPT_SQL, foldOwnNames, ownName } from './property-words'
 import { PLACES, placeOf, saveWords, stillThere, versionKey } from './saved-words'
 import { readKept, type SavedWords } from './kept-words'
 
@@ -308,7 +308,7 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
     if (names && Date.now() - names.at < 60_000) return names.list
     const typed = new Map((db.prepare('select name, type, options from properties').all() as { name: string; type: string; options: string | null }[]).map((row) => [row.name.toLowerCase(), row]))
     const used = db.prepare(`select distinct key from (select j.key from captures, json_each(captures.fields) j where json_valid(captures.fields)
-      union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in ('_kept', '_card', '_meaningRead', '_tags', '_scrapbook', '_form', '_margin', '_furniture', '_palette', '_entry', '_width', '_locked', 'phonetic', 'part')`).all() as { key: string }[]
+      union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in (${KEPT_SQL})`).all() as { key: string }[]
     const found = new Map<string, { name: string; type: string | null; options: string[] }>()
     for (const { key } of used) found.set(key.toLowerCase(), { name: ownName(key), type: typed.get(key.toLowerCase())?.type ?? null, options: [] })
     for (const row of typed.values()) found.set(row.name.toLowerCase(), { name: ownName(row.name), type: row.type, options: (parse(row.options) as string[] | null) ?? [] })

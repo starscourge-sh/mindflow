@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { PAGE_LOOK_KEYS } from '@/lib/page-look-keys'
 import { useReading } from '@/lib/reads-in'
 import { AlignLeft, Calendar, Check, ChevronRight, Clock, Hash, Link2, List, Plus, SquareCheck, Star, Tags, Text, X, type LucideIcon } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
@@ -15,7 +14,7 @@ import type { Answer } from '../../../../main/define'
 import { wikiMeaning } from '@/lib/wiki'
 import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
-import { OWN_NAMES, PROP_TYPES, ownName, readValue, type PropType } from '../../../../main/property-words'
+import { KEPT_KEYS, OWN_NAMES, PROP_TYPES, ownName, readValue, type PropType } from '../../../../main/property-words'
 import { dayMonth } from '../../../../main/dates'
 import { TAGS_KEY, cleanTag, isTagsName, tagsBeside, tagsKept } from '../../../../main/property-tags'
 import { tagsIn } from '../../../../main/tag-words'
@@ -44,9 +43,6 @@ type Prop = { key: string; label: string; type: PropType | 'rating' | 'long'; op
 /** A field's type in the strip's words: a super tag's kinds of field read as a property's. */
 const typeOf = (field: Field): Prop['type'] =>
   field.type === 'rating' ? 'rating' : field.type === 'long' ? 'long' : field.type === 'choice' ? 'choice' : field.type === 'date' ? 'date' : field.type === 'link' ? 'link' : 'text'
-
-/** Keys the app keeps for itself, never shown: when a thing was decided or answered, a deck card's own Anki fields. */
-const KEPT = new Set(['_kept', '_card', '_scrapbook', ...PAGE_LOOK_KEYS, 'decidedAt', 'heldAt', 'answeredAt', '_anki', '_meaningRead', TAGS_KEY])
 
 /**
  * A value, said: "3 Nov", "Yes", "★★★★". Whole on the page, where the row cuts it by the room it has (28 Nov: cut at
@@ -250,7 +246,7 @@ export function PropertyStrip({ table, id, kind, fields, text, body, created, up
   const typeFor = (name: string): PropType | null => (names.find((one) => one.name.toLowerCase() === name.toLowerCase())?.type as PropType | null) ?? null
   const optionsFor = (name: string): string[] => names.find((one) => one.name.toLowerCase() === name.toLowerCase())?.options ?? []
   const fromTags: Prop[] = groups.flatMap(([tag, fields]) => fields.filter((field) => field.type !== 'hidden' && !(sourced && field.key === 'location') && !(cited && field.key === 'year')).map((field) => ({ key: field.key, label: field.label, type: OWN_NAMES.includes(field.key) || typeOf(field) !== 'text' ? typeOf(field) : typeFor(field.key) ?? 'text', options: field.options ?? [], tag, field, value: values[field.key] })))
-  const own: Prop[] = Object.keys(values).filter((key) => !KEPT.has(key) && !isTagsName(key) && !(sourced && key === 'location') && !(cited && key === 'year') && !fromTags.some((prop) => prop.key === key)).map((key) => {
+  const own: Prop[] = Object.keys(values).filter((key) => !KEPT_KEYS.includes(key) && !isTagsName(key) && !(sourced && key === 'location') && !(cited && key === 'year') && !fromTags.some((prop) => prop.key === key)).map((key) => {
     const value = values[key]
     const guessed: PropType = typeof value === 'boolean' ? 'bool' : typeof value === 'number' ? 'number' : typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) ? 'date' : 'text'
     return { key, label: OLD_LABELS[key] ?? key, type: typeFor(key) ?? guessed, options: optionsFor(key), tag: null, value }

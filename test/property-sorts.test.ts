@@ -15,3 +15,10 @@ test('a property sort is offered only where two notes hold it with different val
 test('the board switch is never a property to sort by', () => {
   assert.deepEqual(said([{ 'kanban-plugin': 'board' }, { 'kanban-plugin': 'basic' }]), [])
 })
+
+test('nothing the app keeps for itself, no address and no sentence is offered to sort by', () => {
+  assert.deepEqual(said([
+    { _card: { description: 'Earth from Voyager 1' }, _width: 'wide', url: 'https://a.org', title: 'Dune (novel)', ask: 'Does it still hold?', back: '2026-12-25', call: 'A paper book in bed', 'The call': 'Say nothing. The cake was still a surprise.', Source: 'https://a.org/1', Pages: 12 },
+    { _card: { none: 'offline' }, _width: 'narrow', url: 'https://b.org', title: 'Pale Blue Dot', ask: 'Still true?', back: '2027-01-02', call: 'The cake', 'The call': 'Tell them on Friday.', Source: 'https://b.org/2', Pages: 300 }
+  ]), ['By Pages'])
+})

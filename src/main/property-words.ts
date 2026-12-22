@@ -32,6 +32,16 @@ export function foldOwnNames(fields: Record<string, unknown>): Record<string, un
 }
 
 /**
+ * What the app keeps among a note's properties for itself: a page's looks and lock, a link's card, a word's sound, when a
+ * thing was decided. The one list of them: none is shown as a property (property-strip.tsx), offered to sort by
+ * (lib/property-sorts.ts), or named in a search (notes.ts `props:names`, book-find.ts).
+ */
+export const KEPT_KEYS = ['_kept', '_card', '_scrapbook', '_form', '_margin', '_furniture', '_palette', '_entry', '_width', '_locked', '_anki', '_meaningRead',
+  '_tags', 'phonetic', 'part', 'decidedAt', 'heldAt', 'answeredAt']
+/** Those, for a query's `not in (…)`. */
+export const KEPT_SQL = KEPT_KEYS.map((key) => `'${key}'`).join(', ')
+
+/**
  * A line that is a property: `Author:: Ursula Le Guin`. No space before the
  * `::`, so `question :: answer` stays a review card (study.ts). The name starts
  * with a letter, holds letters, digits, spaces and - _ ' . only, and is at
