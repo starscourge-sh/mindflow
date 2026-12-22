@@ -2264,6 +2264,9 @@ html[data-card-focus] [data-cursor] {
    on half-inked words. At the box's end the ↓ goes and the strip glides back to nothing: the last row is whole. The
    top keeps its own fade (.mf-more's --mf-less). Doubled, so it outranks the box's own fade wherever that is set. */
 @property --mf-pill-clear { syntax: '<length>'; inherits: false; initial-value: 0px; }
+/* Said on the box for the box alone: handed down, each time the ↓ was placed every element in the page was styled again
+   (2,556 in the Feed, up to 0.4 s: 22 Dec). */
+@property --mf-pill-foot { syntax: '<length>'; inherits: false; initial-value: 12px; }
 [data-more-room][data-more-room]:not([data-pane-card] :is([data-page-scroll], .page-dock-scroll, .page-dock-side, [data-to-foot])) {
   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mf-less), #000 calc(100% - var(--mf-pill-clear) * 1.75), transparent calc(100% - var(--mf-pill-clear)));
   transition: --mf-pill-clear 200ms var(--mf-ease), background-color 150ms var(--mf-ease);

@@ -2949,7 +2949,7 @@ export function BackToTop({ target }: { target: HTMLElement | null }): React.JSX
           // A glide however far (never longer than glideTo's 650 ms, so never a wait); a fade with Motion off. It jumped
           // most of the way before: the hard rule is that nothing jumps.
           onClick={() => target && glideTo(target, 0)}
-          className={`${FLOAT_PILL} ${narrow ? 'size-7 justify-center rounded-full' : 'h-7 rounded-md pr-3 pl-2.5'}`}
+          className={`${FLOAT_PILL} ${narrow ? 'size-7 shrink-0 justify-center rounded-full' : 'h-7 rounded-md pr-3 pl-2.5'}`}
         >
           <ArrowUp className="size-3.5" />{!narrow && ' Top'}
         </motion.button>
@@ -3030,7 +3030,8 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
     placeNow.current = place
     // Drawn in the frame the box is laid out in (lib/before-paint.ts says why): left to React's own time, the ↓ stood off
     // the middle by half of what a resized window gained, for a frame or more (22 Dec frames).
-    const sized = new ResizeObserver(() => flushSync(() => (place(), check())))
+    // What is below is read before the box is written on, so the page is laid out once, not twice.
+    const sized = new ResizeObserver(() => flushSync(() => (check(), place())))
     sized.observe(box)
     for (const one of box.children) sized.observe(one)
     // A part put in later (a list read in) is watched too; and the box held still or let scroll again.
@@ -3099,7 +3100,7 @@ export function MoreBelow({ target: given, foot = 12, overSwitch = false }: { /*
               const box = boxOf()
               if (box) glideTo(box, Math.min(box.scrollTop + box.clientHeight * 0.85, box.scrollHeight - box.clientHeight))
             }}
-            className={`${FLOAT_PILL} size-7 justify-center rounded-full`}
+            className={`${FLOAT_PILL} size-7 shrink-0 justify-center rounded-full`}
           >
             <ArrowDown className="size-3.5" />
           </motion.button>
