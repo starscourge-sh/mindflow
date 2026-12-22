@@ -279,12 +279,12 @@ try {
     // One tab bar for the page (the owner, 20 Dec: Goals' own row stood over Tasks'), Goals' lists chips over the list, none cut.
     const rows = await h.evaluate(() => {
       const box = document.querySelector('[data-chips="tasks-goals"]')?.getBoundingClientRect()
-      // The sidebar's own icon tabs, at the window's top, are not the page's.
-      return { bars: [...document.querySelectorAll('[role="tablist"]:not([data-top-tabs])')].filter((one) => one.checkVisibility()).length,
+      // The sidebar's own icon tabs and the window's row of open tabs are not the page's.
+      return { bars: [...document.querySelectorAll('[role="tablist"]:not([data-top-tabs], [data-tab-row])')].filter((one) => one.checkVisibility()).map((one) => one.dataset.chips ?? one.getAttribute('aria-label')),
         cut: [...document.querySelectorAll('[data-chips="tasks-goals"] [data-chip]')].filter((one) => one.getBoundingClientRect().right > box.right + 1).map((one) => one.textContent) }
     })
     check('Tasks › Goals: a tab after Projects in Tasks\' own row, the page\'s one tab bar, with Goals\' own lists as chips over the list',
-      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && rows.bars === 1 && !rows.cut.length, JSON.stringify({ bar, page: await pageId(), rows }))
+      bar.indexOf('Goals') === bar.indexOf('Projects') + 1 && (await pageId()) === 'taskgoals' && rows.bars.join() === 'tasks-when' && !rows.cut.length, JSON.stringify({ bar, page: await pageId(), rows }))
     check('Tasks › Goals: the same goals as the Goals page, the same count, each with its days left and how it is going',
       !!there.counted && there.counted === page.counted && JSON.stringify(there.titles) === JSON.stringify(page.titles) && there.cards === page.cards && !there.bare.length && there.titles.length + there.cards > 0,
       JSON.stringify({ page, there }))
@@ -764,7 +764,7 @@ try {
     const back = { times: await times(), panel: await panel() }
     check("Week's page: opened again, the kept draft is not offered again", back.times === 1 && back.panel === 'none', JSON.stringify(back))
     // A long summary of their own, the theme cleared: the banner never sets a paragraph in its big serif.
-    const field = (label) => h.locator('[data-page] div.cursor-text').filter({ has: h.getByText(label, { exact: true }) }).last().locator('[contenteditable="true"]').first()
+    const field = (label) => h.locator(`[data-week-fields] [data-field="${label}"] [contenteditable="true"]`).last()
     await field('Theme').scrollIntoViewIfNeeded(); await field('Theme').click(); await wait(200)
     await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace')
     await field('Summary').click(); await wait(200)
