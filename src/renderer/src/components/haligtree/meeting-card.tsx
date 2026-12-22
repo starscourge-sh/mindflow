@@ -307,7 +307,7 @@ const chooserRow = (key: string, label: React.ReactNode, on: boolean, run: () =>
   <button key={key} type="button" role="menuitemradio" aria-checked={on} data-meeting-from={key} onClick={run}
     className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-control text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
     <span className="min-w-0 flex-1 truncate">{label}</span>
-    {on && <Check className="size-3.5 shrink-0 text-[var(--tt-brand-color-500)]" />}
+    {on && <Check className="size-3.5 shrink-0 text-(--mf-accent-words)" />}
   </button>
 )
 

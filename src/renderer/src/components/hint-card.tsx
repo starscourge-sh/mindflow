@@ -294,8 +294,8 @@ export function HintCard({ onOpen }: { onOpen: (type: string, id: string) => voi
               sit at its right on hover, so no empty row is kept for them under the words. */}
           {!asking && (
             <div className="relative mb-1 flex min-h-6 items-center gap-1 text-control">
-              <span data-hint-mark className={`mr-auto inline-flex min-w-0 items-center gap-1.5 font-medium ${hint.memory ? 'text-[var(--tt-brand-color-400)]' : 'text-foreground'}`}>
-                {!hint.memory && <RotateCcw aria-hidden className="size-3.5 shrink-0 text-[var(--tt-brand-color-400)]" />}
+              <span data-hint-mark className={`mr-auto inline-flex min-w-0 items-center gap-1.5 font-medium ${hint.memory ? 'text-(--mf-accent-words)' : 'text-foreground'}`}>
+                {!hint.memory && <RotateCcw aria-hidden className="size-3.5 shrink-0 text-(--mf-accent-words)" />}
                 <span className="truncate">{hint.memory ?? (!hint.gem ? 'Still in your Inbox' : 'Came back')}</span>
               </span>
               {/* More of these, or fewer. Open, fix, not now and the Bin are in its right-click menu. Shown on pointing, over

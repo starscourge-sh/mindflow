@@ -42,7 +42,7 @@ export function SiteIcon({ site, size = 16 }: { site: string; size?: number }): 
   if (src && !broken) return <img src={src} alt="" draggable={false} onError={() => setBroken(true)} data-site-icon="picture" className="shrink-0 rounded-[3px] object-contain" style={box} />
   return (
     <span aria-hidden data-site-icon="letter" style={{ ...box, fontSize: Math.round(size * 0.62) }}
-      className="grid shrink-0 place-items-center rounded-[4px] bg-[color-mix(in_oklab,var(--tt-brand-color-400)_18%,var(--popover))] leading-none font-semibold text-[var(--tt-brand-color-400)] uppercase">
+      className="grid shrink-0 place-items-center rounded-[4px] bg-[color-mix(in_oklab,var(--tt-brand-color-400)_18%,var(--popover))] leading-none font-semibold text-(--mf-accent-words) uppercase">
       {site.replace(/^www\./, '')[0] ?? '?'}
     </span>
   )

@@ -244,7 +244,7 @@ export { SOLID }
 export const SHADOW = 'shadow-[0_1px_2px_color-mix(in_oklab,var(--mf-shadow-ink)_14%,transparent),0_3px_8px_-2px_color-mix(in_oklab,var(--mf-shadow-ink)_12%,transparent)]'
 /** Time up is said as a goal's days left are on its card (goals-view.tsx NeedBody): the heading face, the accent held
  *  towards the ink, a band of light over it as it comes. It is the one thing in the accent, so it says it alone. */
-const DUE = 'mf-glint font-heading font-semibold text-[color-mix(in_oklab,var(--tt-brand-color-400)_80%,var(--foreground))]'
+const DUE = 'mf-glint font-heading font-semibold text-(--mf-accent-words)'
 /** How tall the island last was, so the stage after it starts from there. */
 const lastShape = { height: 44 }
 
@@ -1105,7 +1105,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
         </div>
       ) : (
       <div className="flex items-end justify-between gap-2 pt-0.5 pb-2">
-        <span className={`flex items-baseline gap-2 ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}>
+        <span className={`flex items-baseline gap-2 ${over || last ? 'text-(--mf-accent-words)' : paused ? 'text-muted-foreground' : ''}`}>
           {over ? <span data-timeup data-text={upSaid} className={`${DUE} text-[1.5rem] leading-[1.4118rem]`}>{upSaid}</span> : <DotMatrix text={timeText || '00:00'} className="h-[24px]" />}
           <span data-over-counting={counting ? overWorked : undefined} className={`text-[0.7059rem] text-muted-foreground ${practiceTarget ? 'whitespace-nowrap' : ''}`}>{count !== null ? 'Starting in a moment' : paused ? (guard.idlePaused ? 'Paused: you were away' : 'Paused') : over ? overSaid : focus.plannedMs ? `of ${lengthSaid(focus.plannedMs)}${onBreak ? ' break' : ''}` : practiceTarget ? stageWords(fillOf(done, practiceTarget), practiceTarget) : 'so far'}</span>
         </span>
@@ -1446,7 +1446,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
                 {rounds && rounds.rounds > 1 && <RoundDots at={rounds} />}
               </span>
               {/* At rest the wing says it in the accent; open, the button below does, so the wing is plain. */}
-              <span className={`flex items-center text-[0.7059rem] font-semibold ${(over || last) && !open ? 'text-[var(--tt-brand-color-400)]' : paused || (over && open) ? 'text-muted-foreground' : ''}`}>
+              <span className={`flex items-center text-[0.7059rem] font-semibold ${(over || last) && !open ? 'text-(--mf-accent-words)' : paused || (over && open) ? 'text-muted-foreground' : ''}`}>
                 {over ? 'Up' : <DotMatrix text={clock(leftShown ?? done)} className="h-[12px]" />}
               </span>
             </div>
@@ -1487,7 +1487,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
             <span
               aria-live="off"
               aria-hidden={open}
-              className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[0.7647rem] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}
+              className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[0.7647rem] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-(--mf-accent-words)' : paused ? 'text-muted-foreground' : ''}`}
             >
               {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
               {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? !onBreak && <span data-text={upSaid} className={`${DUE} text-[0.8235rem]`}>{upSaid}</span> : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}

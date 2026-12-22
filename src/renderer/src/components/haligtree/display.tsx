@@ -603,7 +603,7 @@ export function Chip({ on, onClick, children, addon, mark }: {
   const press = (event: React.MouseEvent<HTMLElement>): void => (onClick(), event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: glideWay() }))
   const face = (
     <>
-      <span className="grid size-3.5 shrink-0 place-items-center">{on ? <Check className="size-3 text-[var(--tt-brand-color-400)]" /> : mark}</span>
+      <span className="grid size-3.5 shrink-0 place-items-center">{on ? <Check className="size-3 text-(--mf-accent-words)" /> : mark}</span>
       {children}
     </>
   )

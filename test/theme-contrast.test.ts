@@ -6,7 +6,7 @@
 // theme table in _variables.scss, and the default dark theme's own colours.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const file = readFileSync(join(import.meta.dirname, '../src/renderer/src/assets/styles/_variables.scss'), 'utf8')
@@ -135,6 +135,20 @@ test('the calendar\'s pill words reach 4.5:1 on their fill in every theme and hu
 test('every theme colour used for words reaches 4.5:1 on its own page', () => {
   const failing = themes().flatMap((one) => HUES.map((hue) => ({ name: one.name, hue, ratio: contrast(colour(one.hues[hue]), one.bg) })).filter((one) => one.ratio < 4.5))
   assert.deepEqual(failing.map((one) => `${one.name} ${one.hue} ${one.ratio.toFixed(2)}:1`), [])
+})
+
+// The accent as words (a link that would not open, "New" on a book, the hour you are in: --mf-accent-words, main.css) is
+// the accent part of the way to the ink. It reaches 4.5:1 on the page and on a card or a menu in every theme, and no
+// rule writes words in the accent itself: 2.5:1 in the Dark theme (22 Dec).
+test('the accent as words reaches 4.5:1 on the page and a card in every theme, and words wear nothing rawer', () => {
+  const share = Number(css.match(/--mf-accent-words: color-mix\(in oklab, var\(--primary\) (\d+)%, var\(--foreground\)\);/)![1]) / 100
+  const all = [...inks(), { name: 'dark', page: [14, 14, 17] as RGB, ink: [245, 245, 245] as RGB, accent: hex('#c23600'), card: [32, 32, 34] as RGB }]
+  const failing = all.flatMap((one) => (['page', 'card'] as const).map((on) => ({ name: one.name, on, ratio: contrast(oklab(one.accent, one.ink, share), one[on]) })).filter((one) => one.ratio < 4.5))
+  assert.deepEqual(failing.map((one) => `${one.name} on its ${one.on} ${one.ratio.toFixed(2)}:1`), [])
+  const src = join(import.meta.dirname, '../src/renderer/src')
+  const raw = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((name) => /\.(css|scss|tsx)$/.test(name))
+    .flatMap((name) => readFileSync(join(src, name), 'utf8').split('\n').flatMap((line, at) => (/(^|[^-\w])color: var\(--(tt-brand-color-[45]00|primary)[,)]|text-\[var\(--tt-brand-color-[45]00\)\]/.test(line) ? [`${name}:${at + 1}`] : [])))
+  assert.deepEqual(raw, [])
 })
 
 // The dark frame of a light theme (main.css): the sidebar's counts and icons sit on it in the nine colours, lifted. On

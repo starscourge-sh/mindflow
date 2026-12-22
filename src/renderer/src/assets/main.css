@@ -357,6 +357,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --text-color-primary: var(--mf-accent-words);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -527,6 +528,10 @@
    its own ink in --pill-on-accent keeps it. */
 :root {
   --primary-foreground: oklch(from var(--primary) clamp(0.2, (0.62 - l) * 1000, 1) clamp(0, (l - 0.62) * 1000, 0.02) 100) !important;
+  /* The accent as words (a link, “New”, a time you are in): a quarter of the way to the ink, so they reach 4.5:1 on the
+     page, a card and a menu in every theme (test/theme-contrast.test.ts). The accent itself fills, rings and marks: as
+     words it was 2.5:1 in the Dark theme and 3.8:1 on Nord's cards. `text-primary` is this too (@theme, below). */
+  --mf-accent-words: color-mix(in oklab, var(--primary) 75%, var(--foreground));
 }
 /* A caption's look: the quiet line under a picture. The editor's captions (extensions/caption.ts) and a row of
    pictures' title under its pictures (flex-carousel.tsx) both wear it. */
@@ -2211,6 +2216,9 @@ body {
    last row sat in the shadow). Every list with these fades keeps this much room at each edge when it scrolls a row in. */
 .mf-more { scroll-padding-block: 1.5rem 2.5rem; }
 .mf-fade-end { scroll-padding-bottom: 2rem; }
+/* The sidebar's fade is taller (below): stopped by the shorter one's room, the row of the page you are on stood half
+   faded out at the foot (22 Dec). */
+.mf-fade-end.mf-fade-clear { scroll-padding-bottom: 4.5rem; }
 /* All of it in view (lib/fade-fits.ts marks it): no fade at either edge, whatever the scroll last left behind. The
    fades' own lengths are held at nothing (an important value outranks what an animation gives), never the scroller's
    whole animation: that also stopped any other it wore, so the sidebar's list, all in view in a new book, never rose
@@ -2620,12 +2628,14 @@ input[type='number']::-webkit-outer-spin-button {
 /* An island reads only when it differs from what it sits on. On a frosted
    panel (⌘K, a card, a menu) the panel is already the card's colour, so the
    island steps off it: lighter on a light page, a shade up on a dark one, as
-   Inbox's islands sit lighter than its page. */
+   Inbox's islands sit lighter than its page. A step of the ink, or of white, over whatever the frost shows, never a
+   colour of its own: over a white PDF in the dark the frost comes up lighter, and an island mixed from the panel's plain
+   colour stood darker than its panel (22 Dec). */
 :root .mf-frost .mf-island {
-  background-color: color-mix(in oklab, var(--foreground) 6%, var(--popover));
+  background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 :root:is(.light, .paper) .mf-frost .mf-island {
-  background-color: color-mix(in oklab, white 22%, var(--popover));
+  background-color: color-mix(in oklab, white 22%, transparent);
   border-color: color-mix(in oklab, var(--foreground) 9%, transparent) !important;
 }
 
@@ -2811,11 +2821,13 @@ input[type='number']::-webkit-outer-spin-button {
    theme shows its own accent as you try it. */
 .mf-welcome[data-page='light']:not([data-dial]) {
   --primary: #7c4f09;
+  --mf-accent-words: var(--primary);
   --primary-foreground: #fffaf0;
   --ring: #7c4f09;
 }
 .mf-welcome[data-page='dark']:not([data-dial]) {
   --primary: #fabd2f;
+  --mf-accent-words: var(--primary);
   --primary-foreground: #1d1608;
   --ring: #fabd2f;
 }
@@ -3242,7 +3254,7 @@ button.mf-signed:hover .mf-signature { text-decoration: underline; text-decorati
   left: calc(100% + 0.75rem);
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--primary);
+  color: var(--mf-accent-words);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -4477,6 +4489,7 @@ html:not([data-light]) {
 [data-notch] {
   --notch-glass: var(--mf-float, var(--popover));
   --notch-gold: #86591d;
+  --mf-accent-words: var(--notch-gold);
   --notch-out: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--foreground);
   /* A moment on what shows of it before it comes out, so a pointer only passing the edge leaves it in; it goes at once. */
@@ -4902,6 +4915,9 @@ textarea[data-talking]::selection {
     -webkit-backdrop-filter: blur(var(--mf-frost-blur, 24px)) saturate(var(--mf-frost-saturate, 1.6));
     backdrop-filter: blur(var(--mf-frost-blur, 24px)) saturate(var(--mf-frost-saturate, 1.6));
     --muted-foreground: var(--mf-frost-quiet);
+    /* The lit row and the picked tile, a step of the ink over what the frost shows, for the reason the islands are: as a
+       plain colour the picked tile could not be told in the dark over a white PDF (45 against its island's 48, 22 Dec). */
+    --accent: color-mix(in oklab, var(--popover-foreground) 9%, transparent);
     --mf-muted: var(--muted-foreground);
     --mf-muted-strong: color-mix(in srgb, var(--muted-foreground), var(--foreground));
     /* Tailwind's shadow stack (FLOAT's ring and panel shadow) has a slot for an inset one: the lit top edge goes there. */
@@ -4920,7 +4936,7 @@ textarea[data-talking]::selection {
 .mf-meeting-line[data-same] .mf-meeting-name { visibility: hidden; }
 .mf-meeting-time { flex-shrink: 0; font-size: 0.7059rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); cursor: pointer; border-radius: 4px; }
 .mf-meeting-time:hover { color: var(--foreground); }
-.mf-meeting-line[data-marked] .mf-meeting-time { color: var(--tt-brand-color-500); font-weight: 600; }
+.mf-meeting-line[data-marked] .mf-meeting-time { color: var(--mf-accent-words); font-weight: 600; }
 .mf-meeting-words { min-width: 0; }
 /* Opened on from search: the line lit a moment, then back to the page. */
 .mf-meeting-line { border-radius: 6px; transition: background-color 600ms var(--mf-ease); cursor: pointer; margin-inline: -0.5rem; padding: 0.125rem 0.5rem; }
@@ -4928,7 +4944,7 @@ textarea[data-talking]::selection {
 .mf-meeting-line[data-found] { background: color-mix(in oklab, var(--tt-brand-color-500) 16%, transparent); transition-duration: 0ms; }
 /* The line being said, softly lit while the meeting plays, its speaker with it. */
 .mf-meeting-line[data-lit] { background: color-mix(in oklab, var(--tt-brand-color-500) 10%, transparent); transition-duration: 200ms; }
-.mf-meeting-line[data-lit] .mf-meeting-name, .mf-meeting-line[data-lit] .mf-meeting-time { color: var(--tt-brand-color-500); }
+.mf-meeting-line[data-lit] .mf-meeting-name, .mf-meeting-line[data-lit] .mf-meeting-time { color: var(--mf-accent-words); }
 .mf-meeting-line[data-lit][data-same] .mf-meeting-name { visibility: visible; }
 /* The transcript reads as text: picked and copied as text, never typed into. */
 [data-meeting-transcript] .mf-meeting-words { user-select: text; cursor: inherit; }
@@ -5061,11 +5077,12 @@ textarea[data-talking]::selection {
 @media (prefers-reduced-motion: reduce) { .mf-blur-bar::before, .mf-blur-bar > span { transition: none; } }
 /* The bar floated over its scroller's foot (useDockRoom, blur-edge.tsx sets --mf-dock-h, its height): lifted over
    the words by its height, and the words keep that much room, and the fade's, after their last line, so the last
-   line still scrolls clear of the bar. A note's word count and session line, and "Top", rise above it too. */
+   line still scrolls clear of the bar. A note's word count and session line, and "Top", rise above it too. The page's
+   own words only: a note shown inside another kept the same room, 98px of nothing under its last line (22 Dec). */
 [data-docked] > :is([data-thought-dock], [data-read-dock]) { margin-top: calc(-1 * var(--mf-dock-h, 0px)); }
-[data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content,
+[data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > .haligtree-editor-content,
 [data-docked] > [data-dock-scroll] { padding-bottom: calc(var(--mf-dock-h, 0px) + max(3.25rem, var(--mf-corner-room, 0px))); }
-[data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > :is(.tiptap-word-count, .mf-session-foot),
+[data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > :is(.tiptap-word-count, .mf-session-foot),
 [data-docked] [data-back-to-top] { margin-bottom: var(--mf-dock-h, 0px); }
 
 /* A fact on a page's line with nothing in it (source-page.tsx FactPart) draws nothing at rest, its label and the words
@@ -5110,7 +5127,7 @@ textarea[data-talking]::selection {
    scroller it ended the note on a line above the pill. A note over its thought bar already keeps it ([data-docked]). */
 :root[data-collect-on]:not([data-new-float]) { --mf-new-room: calc(var(--spacing) * 14); }
 :root[data-collect-on]:not([data-new-float]) [data-new-room=""]::after { content: ''; display: block; flex-shrink: 0; height: calc(var(--mf-new-room) + 0.5rem); pointer-events: none; }
-:root[data-collect-on]:not([data-new-float]) .haligtree-editor-wrapper:not(.is-line, .is-plain, [data-docked] *) > .haligtree-editor-content { padding-bottom: calc(var(--mf-new-room) + 0.5rem); }
+:root[data-collect-on]:not([data-new-float]) .haligtree-editor-wrapper:not(.is-line, .is-plain, [data-docked] *, .haligtree-editor-wrapper *) > .haligtree-editor-content { padding-bottom: calc(var(--mf-new-room) + 0.5rem); }
 
 /* A small dot is a whole number of pixels across, or the screen draws it lopsided. Sizes scale with the text
    (6.38px at the default size), so each round dot is snapped to the nearest whole pixel, both ways alike. */
@@ -5159,7 +5176,7 @@ html[data-small][data-small-auto] .app-container {
    screen's worth more to scroll into), the window as tall as that (lib/fit-box.ts measurePage). */
 html[data-small] [data-reading-pane] [data-voice-edge] { padding-top: 0.25rem; min-height: 0; }
 html[data-small] [data-reading-pane] [data-voice-edge] > [data-note-head] { margin-top: 0; }
-html[data-small] [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain) > .haligtree-editor-content { padding-bottom: var(--mf-dock-h, 0px); }
+html[data-small] [data-docked]:not(.mf-read) .haligtree-editor-wrapper:not(.is-line, .is-plain, .haligtree-editor-wrapper *) > .haligtree-editor-content { padding-bottom: var(--mf-dock-h, 0px); }
 /* A page all in view has nothing scrolling under its bar: the band that blurs what passes under it would only blur the
    last line, which now sits right above the bar. */
 html[data-small] [data-reading-pane] .note-pane[data-all-shown] [data-thought-dock] > .mf-blur-edge { display: none; }

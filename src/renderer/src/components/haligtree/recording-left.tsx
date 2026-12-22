@@ -77,7 +77,7 @@ export function RecordingLeftLine({ left }: { left: Asked }): React.JSX.Element 
               {one.said}{more > 0 && <span data-recording-left-more>{` (${more.toLocaleString()} more after this)`}</span>}
               {trouble && <span data-recording-left-trouble className="mt-0.5 block font-medium text-[var(--tt-color-text-orange)]">{trouble}</span>}
             </span>
-            <button type="button" data-recording-left-keep onClick={(event) => event.detail < 2 && keep()} className="min-h-8 shrink-0 self-end cursor-pointer font-medium whitespace-nowrap text-[var(--tt-brand-color-400)] hover:underline">Keep</button>
+            <button type="button" data-recording-left-keep onClick={(event) => event.detail < 2 && keep()} className="min-h-8 shrink-0 self-end cursor-pointer font-medium whitespace-nowrap text-(--mf-accent-words) hover:underline">Keep</button>
             <button type="button" data-recording-left-discard onClick={(event) => event.detail < 2 && discard()} className="group/act min-h-8 shrink-0 self-end cursor-pointer font-medium whitespace-nowrap text-foreground">
               <span className="underline decoration-muted-foreground/50 underline-offset-2 group-hover/act:decoration-foreground">Discard</span>
             </button>

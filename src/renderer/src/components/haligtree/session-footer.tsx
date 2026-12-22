@@ -88,7 +88,7 @@ function Foot({ editor, focus, note }: { editor: Editor | null; focus: Focus; no
         title={paused ? 'Resume' : over ? undefined : 'Pause'}
         aria-label={over ? "Time's up" : `${paused ? 'Paused' : left !== null ? `${clock(left)} left` : `${clock(done)} so far`}. ${paused ? 'Resume' : 'Pause'}`}
         onClick={() => void (paused ? haligtree.resumeSession(focus.id) : haligtree.pauseSession(focus.id)).then(() => chime(paused ? 'on' : 'off'))}
-        className={`pointer-events-auto -mx-1 min-w-[9ch] shrink-0 rounded px-1 text-left whitespace-nowrap transition-colors hover:text-foreground disabled:hover:text-muted-foreground ${over ? 'text-[var(--tt-brand-color-400)]' : ''}`}
+        className={`pointer-events-auto -mx-1 min-w-[9ch] shrink-0 rounded px-1 text-left whitespace-nowrap transition-colors hover:text-foreground disabled:hover:text-muted-foreground ${over ? 'text-(--mf-accent-words)' : ''}`}
       >
         {focus.kind === 'break' && !over ? 'Break · ' : ''}{over ? (focus.kind === 'break' ? "Break's over" : "Time's up") : paused ? 'Paused' : clock(left ?? done)}
       </button>

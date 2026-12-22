@@ -39,7 +39,7 @@ export function SoundPacks({ chosen }: { chosen: PackName }): React.JSX.Element 
             }}
             className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/60 ${chosen === name ? 'bg-accent' : ''}`}
           >
-            <Check className={`mt-0.5 size-4 shrink-0 ${chosen === name ? 'text-[var(--tt-brand-color-400)]' : 'invisible'}`} />
+            <Check className={`mt-0.5 size-4 shrink-0 ${chosen === name ? 'text-(--mf-accent-words)' : 'invisible'}`} />
             <span>
               <span className="block font-medium">{PACKS[name].label}</span>
               <span className="block text-meta leading-relaxed text-pretty text-muted-foreground">{PACKS[name].feel}</span>

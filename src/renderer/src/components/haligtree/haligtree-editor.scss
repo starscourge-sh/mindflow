@@ -382,7 +382,7 @@
   }
 
   &:hover {
-    color: var(--primary, currentColor);
+    color: var(--mf-accent-words);
   }
 }
 
@@ -402,7 +402,7 @@
   padding-right: 0.25rem;
   font: 600 0.625rem/1 var(--mf-app-font, -apple-system, system-ui, sans-serif);
   letter-spacing: 0.02em;
-  color: var(--primary, currentColor);
+  color: var(--mf-accent-words);
   opacity: 0;
   transition: opacity 140ms var(--mf-ease);
 
@@ -434,7 +434,7 @@
   gap: 0.1875rem;
   font: 600 0.625rem/1 var(--mf-app-font, -apple-system, system-ui, sans-serif);
   letter-spacing: 0.02em;
-  color: var(--primary, currentColor);
+  color: var(--mf-accent-words);
   opacity: 1;
 
   svg {
@@ -545,7 +545,7 @@
   transition: background-color 120ms var(--mf-ease), color 120ms var(--mf-ease);
 
   &:hover {
-    color: var(--primary, currentColor);
+    color: var(--mf-accent-words);
     background-color: color-mix(in srgb, var(--primary, currentColor) 14%, transparent);
   }
 }
@@ -1958,7 +1958,7 @@
 
   &:hover {
     background-color: var(--mf-surface);
-    color: var(--tt-brand-color-500);
+    color: var(--mf-accent-words);
   }
 }
 
@@ -2597,19 +2597,15 @@ html[data-menu-up] .tiptap-word-count {
 
   // Its size and colour are the shared caption look (.mf-caption-look, main.css).
   .mf-caption {
-    max-width: 100%;
     margin-bottom: 1.25rem;
-
-    &[data-align="center"] {
-      margin-inline: auto;
-    }
-
-    &[data-align="right"] {
-      margin-inline-start: auto;
-    }
   }
 
+  // Where the picture stands and how wide it is, measured (extensions/caption.ts followMedia): under a very small one
+  // the words still get room for a few on a line, and under one wider than the note's words they keep to the words'.
   .mf-caption-text {
+    --least: min(12rem, 100%);
+    width: clamp(var(--least), var(--mf-caption-wide, 100%), 100%);
+    margin-inline-start: clamp(0px, var(--mf-caption-from, 0px), 100% - var(--least));
     outline: none;
     cursor: text;
     overflow-wrap: anywhere;
@@ -4407,7 +4403,7 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 
   // The one that commits, in the brand's ink: a row in an island, so no disc of its own.
   &.is-done {
-    color: var(--tt-brand-color-500);
+    color: var(--mf-accent-words);
   }
 
   svg {
@@ -5153,7 +5149,7 @@ img[data-banded] {
   }
 
   &[aria-pressed="true"] {
-    color: var(--mf-accent-ink, var(--tt-brand-color-500));
+    color: var(--mf-accent-words);
   }
 }
 
@@ -5196,7 +5192,7 @@ img[data-banded] {
 
   &:hover,
   &:focus-visible {
-    color: var(--mf-accent-ink, var(--tt-brand-color-500));
+    color: var(--mf-accent-words);
     background-color: var(--mf-surface);
   }
 
@@ -5286,7 +5282,7 @@ html[data-motion="off"] .tiptap.ProseMirror.haligtree-editor .mf-contents-landed
 
 /* A video time in a line, "[13:03]": a link that plays the note's video from there. */
 .tiptap.ProseMirror.haligtree-editor .mf-time-link {
-  color: var(--tt-brand-color-500, currentColor);
+  color: var(--mf-accent-words);
   font-variant-numeric: tabular-nums;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
@@ -5861,7 +5857,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
     margin: 0;
     padding: 0 0.1em;
     border-radius: 0.25rem;
-    color: var(--tt-brand-color-400);
+    color: var(--mf-accent-words);
     font-size: 0.7em;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -5887,7 +5883,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
     display: inline;
     padding: 0.05em 0.25em;
     border-radius: 0.25rem;
-    color: var(--tt-brand-color-400);
+    color: var(--mf-accent-words);
     background-color: color-mix(in oklab, var(--tt-brand-color-400) 9%, transparent);
     cursor: pointer;
     transition: background-color 150ms ease-in-out;
@@ -6012,7 +6008,7 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
     }
 
     a {
-      color: var(--tt-brand-color-400);
+      color: var(--mf-accent-words);
       cursor: pointer;
     }
   }

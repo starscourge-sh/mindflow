@@ -412,7 +412,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                 <span className="flex w-full items-baseline gap-1">
                   {calendar
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
-                    : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-[var(--tt-brand-color-400)]' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
+                    : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-(--mf-accent-words)' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
                   {/* The day's mood, low to bright, by its date; its words are in the day's label, said on pointing. */}
                   {mood && (
                     <Tip label={`Felt ${MOOD_WORD[mood.mood - 1]}${mood.word ? `, ${mood.word}` : ''}${mood.own ? ' (yours)' : ' (' + (mood.by === 'words' ? 'your Mac’s read' : 'Hal AI’s read') + ')'}`}>
@@ -469,7 +469,7 @@ function CalendarKey({ weather }: { weather: boolean }): React.JSX.Element {
       <span className={item}><span aria-hidden className="size-[0.3529rem] rounded-full" style={{ background: 'color-mix(in oklab, var(--foreground) 55%, transparent)' }} />A page written</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-color-text-purple) 18%, transparent)' }} />Reviews done</span>
       <span className={item}><span aria-hidden className="h-3 w-4 rounded-[3px]" style={{ background: 'color-mix(in oklab, var(--tt-brand-color-400) 22%, transparent)' }} />A marked day</span>
-      <span className={item}><FlagTriangleRight aria-hidden className="size-3 text-[var(--tt-brand-color-400)]" fill="currentColor" />An exam</span>
+      <span className={item}><FlagTriangleRight aria-hidden className="size-3 text-(--mf-accent-words)" fill="currentColor" />An exam</span>
       <span className={item}><span aria-hidden className="font-medium text-foreground">N cards</span>Due for review, on today</span>
       {weather && <span className={item}><SkyMark sky="sun" size={12} />The day’s weather, from a capture or set by you</span>}
       <span>Click a day to open it</span>
