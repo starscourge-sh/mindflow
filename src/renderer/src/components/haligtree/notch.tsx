@@ -72,7 +72,7 @@ export function Notch(): React.JSX.Element | null {
     if (!el) return
     const draw = (one: Shape): void => {
       drawn.current = one
-      for (const path of el.querySelectorAll(':scope > svg > path')) path.setAttribute('d', outline(one, right))
+      for (const path of el.querySelectorAll(':scope > svg path')) path.setAttribute('d', outline(one, right))
       el.dataset.glassShape = [right ? NOTCH_WINDOW.width - one.wide : 0, one.top, one.wide, one.bottom - one.top, one.round, right ? NOTCH.flare : -NOTCH.flare].join(' ')
     }
     const from = drawn.current
@@ -134,8 +134,17 @@ export function Notch(): React.JSX.Element | null {
     <div ref={host} data-clear data-notch={now.side} data-open={open ?? undefined} data-carried={carried ? '' : undefined} data-flat={flat}
       data-tucked={now.fills && !near && !open && !carried ? '' : undefined} {...hands} className="pointer-events-none fixed inset-0 font-sans">
       <svg aria-hidden data-clear width={NOTCH_WINDOW.width} height={NOTCH_WINDOW.height} className="absolute inset-0 overflow-visible">
+        <defs>
+          <clipPath id="notch-inside"><path /></clipPath>
+          <linearGradient id="notch-light" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0.08" stopOpacity={1} />
+            <stop offset="0.4" stopOpacity={0} />
+          </linearGradient>
+        </defs>
         <path data-notch-shade />
+        <path data-notch-edge fill="none" />
         <path data-notch-glass fill="none" />
+        <path data-notch-light fill="none" />
       </svg>
       <AnimatePresence initial={false}>
         {open && (
@@ -162,7 +171,7 @@ export function Notch(): React.JSX.Element | null {
           </Ring>
         ))}
         <Ring key="plus" edge={edge} top={first + rings.length * STEP} name="New note" label="New sticky note" onClick={() => (chime('pin'), window.api.newStickyNote())}>
-          <Plus aria-hidden className="size-[19px]" strokeWidth={2} />
+          <Plus aria-hidden className="size-[18px]" strokeWidth={1.75} />
         </Ring>
       </AnimatePresence>
       {/* A goal answered on its card says so here, beside the notch it has just left. */}
