@@ -349,7 +349,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
   return (
     <Page title="Writing" lead={lead} count={loading ? undefined : recent.length} unit={['note or gem', 'notes and gems']} waiting={loading}>
       {example ? (
-        <Example tryIt="press “New note” in Writing, or keep a gem from your Inbox with P. The one you touched last is always at the top here.">
+        <Example tryIt="press “New note” above and write, or W on a note in your Inbox. The one you touched last is always at the top here.">
           <NoteList groups={shown} density="list" table="captures" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
         </Example>
       ) : (

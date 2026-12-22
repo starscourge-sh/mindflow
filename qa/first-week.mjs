@@ -116,6 +116,18 @@ try {
   check('…no "Not in a folder" anywhere', !/Not in a folder/.test(await h.evaluate(() => document.body.textContent ?? '')))
   check('…"New folder" in its head, not the big empty page', (await h.locator('[data-folder-head] [data-folders-new-page]').count()) === 1 && (await h.locator('[data-empty]').count()) === 0)
   await shot('writing-top')
+  // Home's guide says how a note comes back, and the key it names works where it takes you: its second step sent a
+  // first-timer to the Inbox to press P, which the Inbox refuses ("Move it to Writing first", 22 Dec).
+  await c.go('home'); await wait(1200)
+  const step = h.locator('[aria-label="Getting started"] button', { hasText: 'Mark a note to remember' })
+  await step.click(); await wait(1200)
+  const told = await h.evaluate(() => ({ writing: !!document.querySelector('[data-page="articles"]'), said: [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent).join(' | ') }))
+  await h.keyboard.press('j'); await wait(300); await h.keyboard.press('p'); await wait(1200)
+  const kept = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.rememberedAt).length
+  await c.go('home'); await wait(1200)
+  check('Getting started\'s “Mark a note to remember” opens Writing, says to press P, and P there ticks the step', told.writing && /press P/.test(told.said) && kept === 1 && await step.isDisabled(), JSON.stringify({ ...told, kept }))
+  await shot('guide-remember')
+  await c.go('articles'); await wait(1200)
   // Their first folder, and the one page moved into it: Writing holds a folder, so it is not empty (the owner's
   // screenshot, 20 Dec: under Writing's own folders, "Nothing here yet. Press ⌘. in any app to catch a thought").
   await h.locator('[data-folder-head] [data-folders-new-page]').click(); await wait(500)

@@ -436,7 +436,7 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
         {unloaded(list) ? null : empty ? (
           // Nothing archived yet: as the Bin does, a few made-up ones show what waits here, faded and out of reach,
           // drawn by the very row the page's own things take (EntryRow), never a bare page under a lone line.
-          <Example tryIt={<>right-click any note and choose “Archive”, or press A while deciding.</>}>
+          <Example tryIt={<>right-click any note and choose “Archive”. It is kept here, out of sight, never in the Bin.</>}>
             <div className="list-edge flex flex-col gap-px">{EXAMPLES().map((entry) => <EntryRow key={entry.id} entry={entry} open={false} onPick={() => undefined} />)}</div>
           </Example>
         ) : !groups.length ? (

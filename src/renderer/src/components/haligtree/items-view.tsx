@@ -937,7 +937,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         ) : questionsOnly && !unloaded(all) && (!all.length || all.every((one) => one.archivedAt)) ? (
           // No questions yet, or all in the Archive after "Start fresh": the page as it will look, as every other list shows
           // itself, saying where yours went (the owner, 18 Dec, a plain "in the Archive" card: "regarding ghost examples").
-          <Example tryIt={`press H on a note in your Inbox, or “New question” above. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
+          <Example tryIt={`press “New question” above, or right-click a note and choose “Kind”, then “Question”. It is held here, gathering dated clues until you know.${all.length ? ARCHIVED : ''}`}>
             <NoteList groups={[['', exampleQuestions().map((one) => questionEntry(one, false, undefined, true, density === 'compact'))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} columns={density === 'compact'} className="list-edge mb-2" />
           </Example>
         ) : all.length && query.trim() ? (
@@ -950,7 +950,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           // for a book that never kept one: among a real book's own, Neo and Marcus Aurelius read as the person's own
           // gems (the owner, 18 Dec, Gems after "Start fresh": "ive just started afresh...?").
           // One empty page either way: a second one, laid out apart, showed for a moment before this one.
-          <Example tryIt={`pick a note in your Inbox list and press P. It lands here, ready to come back to you.${all.length ? ARCHIVED : ''}`}>
+          <Example tryIt={`press “New gem” above, or P on a note in Writing. It lands here, ready to come back to you.${all.length ? ARCHIVED : ''}`}>
             <NoteList groups={[['', exampleIdeas().map((one) => itemEntry(one))]]} density={density} table="captures" cursor={-1} onPick={() => undefined} className="list-edge mb-2" />
           </Example>
         )}

@@ -702,7 +702,7 @@ Once a day, a few minutes over the last few days: a tag here, a bold line there.
 
 ## Decide
 
-Once a week: keep it (P), finish it (R) or move it to the Bin (D). Nothing is ever destroyed: ${link(pitch, 'a pitch in the Bin')} is still there to bring back.
+Once a week: move it to Writing (W) or to the Bin (D). Nothing is ever destroyed: ${link(pitch, 'a pitch in the Bin')} is still there to bring back.
 
 ## Come back
 
@@ -734,8 +734,8 @@ Each of these is done on one of their notes. Open it from the link, do the one t
 
 - **Cards in a line.** In ${link(kepler, "Kepler's three laws")}, a line written as a question, two colons and its answer is a review card of its own. Add a line the same way, then find it in Review, where R opens the note at that line.
 - **Sums that answer.** In ${link(kessel, 'Kessel Run maths')}, a line ending in = shows its answer, faint, with units and money converted. Put the caret at the end of one and press Tab to write the answer in.
-- **Keeping a quote.** Find ${link(napoleon, 'the Napoleon quote')} in the Inbox list and press P. ${APP_NAME} asks what it means to you first: a quote kept with nothing of yours beside it is one you collected, not one you understood.
-- **Keeping a word.** Find ${link(apophenia, 'Apophenia')} in the Inbox list and press P: it comes back in Review, the word on the front and its meaning behind.
+- **Keeping a quote.** Find ${link(napoleon, 'the Napoleon quote')} in the Inbox list and press W: it moves to Writing. Press P on it there, to remember it, and ${APP_NAME} asks what it means to you first: a quote kept with nothing of yours beside it is one you collected, not one you understood.
+- **Keeping a word.** Find ${link(apophenia, 'Apophenia')} in the Inbox list and press W, then P on it in Writing: it comes back in Review, the word on the front and its meaning behind.
 - **A link as a card.** Paste any link into a note, on a line of its own, and it becomes a card like ${link(blueDot, 'The Pale Blue Dot')}, kept so it works offline.
 - **Mining a long quote.** In ${link(odyssey, 'the opening of the Odyssey')}, select one sentence and choose “Gem” in the bar that appears. It is kept on its own, and the long quote steps aside.
 - **Looking closely.** In ${link(leonardo, "Leonardo's notebooks")}, click a picture and press Space. Space again puts it back.

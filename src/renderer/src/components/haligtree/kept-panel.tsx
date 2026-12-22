@@ -160,13 +160,13 @@ export function KeptPanel({ onOpen, open, inFront }: { onOpen: (type: string, id
         />
       ) : unloaded(all) ? null : !all.length && !away ? (
         // Nothing kept yet: the tab as it will look, with a few made-up ones.
-        <Example compact tryIt={tier === 'gems' ? 'pick a note in your Inbox list and press P. It lands here, ready to come back to you.' : 'press H on a note in your Inbox. It is held here, gathering clues.'}>
+        <Example compact tryIt={tier === 'gems' ? 'press P on a note in Writing, in the main window. It lands here, ready to come back to you.' : 'write a question on the left and send it with ⌘↵. It is held here, gathering clues.'}>
           <NoteList groups={[['', (tier === 'gems' ? exampleIdeas() : exampleQuestions().filter((one) => !one.closedAt)).map((one) => (tier === 'questions' ? questionEntry(one) : itemEntry(one)))]]}
             density={tier === 'questions' ? 'list' : density} table="captures" cursor={-1} onPick={() => undefined} />
         </Example>
       ) : (
         <Empty compact title={away && !all.length && tier === 'gems' ? 'Your gems are in the Archive' : tier === 'gems' ? 'No gems yet' : 'No questions yet'}>
-          {tier === 'gems' ? 'Keep one from your Inbox with P and it lands here, to come back to you.' : 'For what you keep thinking about and cannot answer yet. Press H on a note in your Inbox to make it a question.'}
+          {tier === 'gems' ? 'Press P on a note in Writing, in the main window, and it lands here, to come back to you.' : 'For what you keep thinking about and cannot answer yet. Write one on the left and send it with ⌘↵.'}
         </Empty>
       )}
     </div>

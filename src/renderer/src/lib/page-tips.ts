@@ -11,7 +11,7 @@ export const LIFECYCLE = 'Catch it here, keep the best as gems, write it out as 
 
 /** Each page's line: its bold lead says what the page is for (⌘K's "Go to" rows read it), the rest the next step. */
 export const HINTS: Record<string, string> = {
-  inbox: '**What you catch waits here.** Keep the best as gems, and write them out as pages.',
+  inbox: '**What you catch waits here.** W moves one to Writing for good, ⌫ to the Bin.',
   review: '**A card comes back as you start to forget it: then it is due.** “Study now” goes through them.',
   day: '**Write a line a day.** What you catch, finish and review gathers under it.',
   today: `**Type a task the way you would say it.** ${APP_NAME} reads the when in ‘call Mum friday 6pm’.`,

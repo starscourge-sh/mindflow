@@ -27,7 +27,7 @@ import { APP_NAME } from '../../../../main/name'
 type Step = { id: 'catch' | 'keep' | 'review' | 'space' | 'import' | 'goal'; label: string; keys?: string }
 const BASE: Step[] = [
   { id: 'catch', label: 'Catch a thought from any app', keys: '⌘.' },
-  { id: 'keep', label: 'Keep one from your Inbox to see it again', keys: 'P' },
+  { id: 'keep', label: 'Mark a note to remember, to see it again', keys: 'P' },
   { id: 'review', label: 'See it come back in Review' }
 ]
 /** The list for what the welcome was told: the firsts, then the rest. */
@@ -84,10 +84,16 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
   if (!state || state.sandbox || !state.welcomed || state.hidden) return null
   if (state.doneAt && Date.now() - new Date(state.doneAt).getTime() > LINGER) return null
 
+  /** To where P is taken: Writing, or the Inbox while nothing is kept yet (a note is remembered once it is kept, lib/capture-links.tsx KEEP_FIRST). */
+  const remember = async (): Promise<void> => {
+    const kept = (await window.api.captures.list()).some((one) => one.status === 'filed' && !one.archivedAt)
+    onView(kept ? 'articles' : 'inbox')
+    toast(kept ? 'Pick a note and press P: it shows on Gems and comes back to you' : 'Move one to Writing first (W), then press P on it there', undefined, 'info')
+  }
   const run = async (step: Step): Promise<void> => {
     chime('tap')
     if (step.id === 'catch') return window.api.showPrompt()
-    if (step.id === 'keep') return (onView('inbox'), toast('Pick one and press P to keep it', undefined, 'info'))
+    if (step.id === 'keep') return remember()
     if (step.id === 'space') return (onView('tags'), toast('Write a #tag in any note, and it has its own page here.', undefined, 'info'))
     if (step.id === 'import') return setImporting(true)
     if (step.id === 'goal') return onView('goals')
@@ -95,7 +101,7 @@ export function GettingStarted({ onOpen, onView }: { onOpen: (type: string, id: 
     // idea opens, to be given one.
     if (await haligtree.dueCount()) return onView('review', ':today')
     const idea = (await haligtree.gems()).find((one) => !one.archivedAt)
-    if (!idea) return (onView('inbox'), toast('Keep one first: pick one and press P', undefined, 'info'))
+    if (!idea) return remember()
     onOpen('capture', idea.id)
     toast('Write the question it answers, under “Review”. Then Review asks you.', undefined, 'info')
   }

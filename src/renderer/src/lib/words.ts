@@ -55,7 +55,7 @@ export const WORDS: Word[] = [
     line: 'Where every capture waits until you deal with it',
     origin: 'From the office in-tray',
     here: '**Every capture you have not dealt with yet.** Each one leaves when you keep it: ↵ keeps it in Writing, ⇧⌘M in a folder, R is done with it, ⌫ moves it to the Bin. P marks it to remember, and it waits here until you keep it. Open one and “Inbox”, over it, lists every place it can go.',
-    try: 'Press ↵, R or ⌫ on one in the Inbox, or P to remember it; leaving one waiting is fine too.',
+    try: 'Press W on one in the Inbox to move it to Writing, or ⌫ for the Bin; leaving one waiting is fine too.',
     history: 'Desks once had two wire trays, in and out: papers arrived in one and left by the other. Email borrowed the in-tray as the inbox.',
     see: ['capture', 'tidy', 'decide']
   },
