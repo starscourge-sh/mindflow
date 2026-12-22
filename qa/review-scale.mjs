@@ -694,7 +694,7 @@ try {
 
     // The cards as cards: View as "Cards" (F), a fast scroll through the grid, "Turn all over", "Flip through".
     await h.keyboard.press('f'); await wait(500)
-    await h.locator('button[aria-pressed]').filter({ has: h.locator('span', { hasText: /^Cards$/ }) }).first().click({ timeout: 3000 }).catch((error) => console.log(`  ("Cards" not pressed: ${error.message.split('\n')[0]})`))
+    await h.locator('[data-tile][aria-label="Cards"]').first().click({ timeout: 3000 }).catch((error) => console.log(`  ("Cards" not pressed: ${error.message.split('\n')[0]})`))
     await wait(300); await h.keyboard.press('Escape')
     const gridMs = await until(async () => {}, () => document.querySelectorAll('[data-card-grid] [data-pick]').length > 0, 8000)
     TIMES('View as Cards: the grid drawn', gridMs, 1000)
@@ -731,7 +731,7 @@ try {
     await inPage(() => document.querySelector('[data-card-flow]')?.click()); await wait(400)
     // Back to the list for the next run (the view is kept per browser).
     await h.keyboard.press('f'); await wait(500)
-    await h.locator('button[aria-pressed]').filter({ has: h.locator('span', { hasText: /^List$/ }) }).first().click({ timeout: 3000 }).catch(() => {})
+    await h.locator('[data-tile][aria-label="List"]').first().click({ timeout: 3000 }).catch(() => {})
     await h.keyboard.press('Escape'); await wait(300)
   }
 

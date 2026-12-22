@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { call } from '@/lib/haligtree'
+import { call, forgetSaid } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
 import { HoldButton } from './hold-button'
@@ -35,6 +35,8 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     const done = await call<Result>('fresh:run').catch((error: unknown) => ({ done: false as const, why: `Start fresh stopped: ${String((error as Error)?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}` })).finally(() => setRunning(false))
     if (!done.done) return refuse(`${done.why}. Your book was left as it was.`)
     const inbox = before ? await call<{ moved: number }>('putaway:before', before).catch(() => ({ moved: 0 })) : { moved: 0 }
+    // No page opens on what it said before: Home drew the notes just put away for a moment.
+    forgetSaid()
     chime('anew')
     window.dispatchEvent(new Event('haligtree:fresh-tabs'))
     setOpen(false)

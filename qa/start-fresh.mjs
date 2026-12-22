@@ -168,9 +168,11 @@ try {
   walk('feed', await v('feed'), '')
   walk('home', await v('home'), '')
   await check('the Feed and Home show nothing put away', found.length === 0, found.slice(0, 6).join('; '))
-  // And as drawn: Home opened again on its last answer, so what a person sees is read off the page, not asked of the app.
-  await c.go('home'); await wait(1500)
-  const homeWords = await h.evaluate(() => [...document.querySelectorAll('[data-page="home"]')].find((one) => one.checkVisibility())?.innerText ?? '')
+  // And as drawn, every frame from the moment it opens: a page opened again starts on its last answer, so Home drew the
+  // notes just put away before its new one came (22 Dec).
+  await h.evaluate(() => { const seen = window.__homeSeen = new Set(), from = performance.now(); const look = () => { for (const one of document.querySelectorAll('[data-page="home"] [data-nav]')) if (one.checkVisibility()) seen.add(one.innerText); if (performance.now() - from < 2500) requestAnimationFrame(look) }; look() })
+  await c.go('home'); await wait(2600)
+  const homeWords = await h.evaluate(() => [...window.__homeSeen].join('\n'))
   const homeSays = JSON.stringify(await v('home'))
   const drawn = (await v('archive:list')).things.map((one) => (one.title ?? one.name ?? '').trim()).filter((one) => one.length > 8 && homeWords.includes(one) && !homeSays.includes(one))
   await check('Home, as drawn, names nothing put away', homeWords.length > 40 && drawn.length === 0, JSON.stringify({ words: homeWords.length, drawn: drawn.slice(0, 6) }))

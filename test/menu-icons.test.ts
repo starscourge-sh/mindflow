@@ -155,6 +155,15 @@ test('no right-click menu on a row has two lines wearing one drawing', () => {
   assert.deepEqual(twins, [], `give one line of each pair its own drawing in menu-icon-rules.ts:\n${twins.join('\n')}`)
 })
 
+// A task's menu as one reads it: its lines come from four files (tasks-view.tsx, task-about.tsx, open-items, capture-links),
+// so the look at one file above never met two of them together. "Mark it done" and "Add a subtask" wore one tick (22 Dec).
+test('no two lines of a task\'s right-click menu wear one drawing', () => {
+  const lines = ['Date: Today 10:00', 'Repeat', 'How long it takes', 'Start a focus session, 25 min', 'Try it for 5 minutes', 'Mark it done', 'Skip this time', 'Add a subtask', 'Make it a subtask of…', 'Open in…', 'Add a thought…', 'Move to…', 'Share', 'Make it private', 'Move to the Bin']
+  const by = new Map<unknown, string[]>()
+  for (const one of lines) by.set(menuRule(one), [...(by.get(menuRule(one)) ?? []), one])
+  assert.deepEqual([...by].filter(([drawing, on]) => !drawing || on.length > 1).map(([, on]) => on), [])
+})
+
 // A ticked line in a ⋯ menu ({ label, on, set }, options-menu.tsx) has no `run:`, and a sort's turned-round order
 // ({ reverse: { id, label } }) is a line of its own: both went unseen above, so "Eisenhower matrix" stood blank over
 // "Your order" in Tasks' ⋯ menu and Files' "Longest" in its Sort (the owner, 18 Dec: "im getting tired of pointing this out").

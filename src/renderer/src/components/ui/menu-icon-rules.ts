@@ -5,7 +5,7 @@ import {
   CalendarClock, CalendarDays, CalendarPlus, CalendarX, Camera, CameraOff, ChartBar, CheckCheck, ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleOff,
   MousePointerClick, CircleX, Clipboard, Clock, Folder, Columns2, Copy, CopyPlus, Dice5, DoorOpen, Download, GripVertical, Eraser, ExternalLink, Eye, EyeOff, FilePlus, FileText, Files, Flag,
   FolderCheck, FolderInput, FolderMinus, FolderPlus, Footprints, Gift, GraduationCap, Hash, History, Hourglass, House, Image, Images, Inbox, Keyboard, LayoutGrid,
-  Library, Lightbulb, Link, List, ListChecks, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
+  Library, Lightbulb, Link, List, ListChecks, ListPlus, ListStart, Lock, LockOpen, LogOut, Map as MapIcon, Maximize2, Merge, MessageCircleQuestion, MessageSquare, Minimize2, Monitor,
   Share2, MoveRight, NotebookText, Palette, Languages, Scissors, Pause, Play, Scale, ScanText, PanelLeft, PanelRight, Pencil, Pin, PinOff, Plus, Quote, Repeat, RotateCcw, Search, Settings, Shapes, Shield,
   ShieldCheck, Smile, Snowflake, Sparkles, Sprout, Sticker, SquareCheck, SquareSquare, SquareKanban, SquarePen, Star, StickyNote, Sun, Tag, Target, Timer, Trash2, Type, Undo2, Ungroup, Upload,
   PanelTop, PanelsTopLeft, Speech, ThumbsDown, ThumbsUp, Unlink, User, UserCheck, UserX, Video, Volume2, VolumeX, WandSparkles, Wrench, X, Zap, PenLine, SpellCheck, Mic, ArrowLeftRight, ClipboardPaste, Minus, Highlighter, Layers, Heart, StarOff, ArrowUpToLine, ArrowDownToLine, ToggleLeft, ToggleRight, FlipVertical2, GalleryVertical, File as FileIcon, Moon, ScrollText, Users, Magnet, Mountain, PaintBucket, Telescope, Cloud, ImagePlus, ImageOff, Crop, Brush, Contrast, Puzzle, type LucideIcon,
@@ -160,7 +160,10 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^change its day/i, CalendarDays],
   [/^change .+…$/i, Pencil],
   [/^get [A-Z]/, Download],
-  [/^mark [0-9,]+ done$/i, CircleCheck],
+  // One or many marked done wear the one tick; “Add a subtask” is a line added to a list, and the five minutes a first
+  // step beside the session's clock: each pair stood in the task menu with one drawing (22 Dec).
+  [/^mark ([0-9,]+|it) done$/i, CircleCheck],
+  [/^add a subtask/i, ListPlus],
   [/^mark .+ as read$/i, CheckCheck],
   [/^take .+ out of (read|the queue)$/i, CircleX],
   [/^unlink\b/i, Unlink],
@@ -315,7 +318,7 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   // A folder's "Write from this folder" (main/folder-gems.ts): a new page, the pen.
   [/^write from this folder$/i, PenLine],
   [/^how it reads/i, BookOpen],
-  [/^try it for/i, Timer],
+  [/^try it for/i, Footprints],
   [/^how long (it|each) takes/i, Hourglass],
   [/^hidden pages/i, EyeOff],
   [/^peek$|^details$/i, PanelRight],

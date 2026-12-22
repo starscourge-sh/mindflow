@@ -812,13 +812,15 @@ export const unloaded = (value: unknown): boolean => !!value && typeof value ===
 
 /** What each read last said, by its deps: the start of the same page opened again (useLive). */
 type Said = Map<string, { value: unknown; json: string }>
-const saidByRead = new WeakMap<object, Said>()
+let saidByRead = new WeakMap<object, Said>()
 const saidByName = new Map<string, Said>()
 /** Kept by the read itself (forgotten with it) or by a name. */
 const said = {
   get: (by: object | string): Said | undefined => (typeof by === 'string' ? saidByName.get(by) : saidByRead.get(by)),
   set: (by: object | string, map: Said) => (typeof by === 'string' ? saidByName.set(by, map) : saidByRead.set(by, map), said)
 }
+/** Let go of every answer kept: after Start fresh, a page opened again began on the book just put away. */
+export const forgetSaid = (): void => ((saidByRead = new WeakMap()), saidByName.clear())
 const keyOf = (deps: unknown[]): string | null => {
   try {
     return JSON.stringify(deps)

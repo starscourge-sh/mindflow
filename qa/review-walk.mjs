@@ -153,7 +153,7 @@ try {
     // Display's “View as” buttons are a picture over their name (display.tsx): pressed by that name, then put away.
     const viewAs = async (name) => {
       await h.keyboard.press('f'); await wait(500)
-      await h.locator('button[aria-pressed]').filter({ has: h.locator('span', { hasText: new RegExp(`^${name}$`) }) }).first().click({ timeout: 3000 }).catch((error) => console.log(`  (“${name}” not pressed: ${error.message.split('\n')[0]})`))
+      await h.locator(`[data-tile][aria-label="${name}"]`).first().click({ timeout: 3000 }).catch((error) => console.log(`  (“${name}” not pressed: ${error.message.split('\n')[0]})`))
       await wait(300); await h.keyboard.press('Escape'); await wait(1000)
     }
     await viewAs('Cards')
