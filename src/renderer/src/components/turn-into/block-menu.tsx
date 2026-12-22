@@ -1248,7 +1248,7 @@ export function BlockMenu({
         menus={false}
         takes={HOLDERS}
         // The note the blocks are in is no place to move them to.
-        leave={(type, id) => String(documentId ?? "") === `${type === "capture" || type === "day" ? type : "item"}-${id}`}
+        leaveOut={(type, id) => String(documentId ?? "") === `${type === "capture" || type === "day" ? type : "item"}-${id}`}
         inCard={!!card}
         placeholder={moving === 1 ? "Move the block to which note?" : `Move ${num(moving)} blocks to which note?`}
         onClose={() => (setMoving(0), editor.commands.focus())}
