@@ -13,7 +13,7 @@ import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
 import { notePage, wholeNote } from './note-picture'
 import { linesIn } from '../../../main/blocks'
-import { dayjs, num } from '../../../main/dates'
+import { dayjs, num, weekNumber } from '../../../main/dates'
 
 /**
  * A note, quote or gem as a picture to send or post. First a spread: the book lying open on a desk, a picture from
@@ -498,7 +498,7 @@ export const issueOf = (period: 'week' | 'month' | 'year', from: string): number
   const d = dayjs(from)
   if (period === 'month') return d.month() + 1
   if (period === 'year') return d.year()
-  return Math.floor(d.diff(d.startOf('year').startOf('week'), 'day') / 7) + 1
+  return weekNumber(d)
 }
 /** A flat colour for a desk, its fine grain (the same every time) and the lamp's light across it. */
 function layDesk(ink: CanvasRenderingContext2D, width: number, height: number, colour: string): void {

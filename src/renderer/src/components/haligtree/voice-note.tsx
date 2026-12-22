@@ -11,6 +11,7 @@ import { wantsWords } from '@/lib/transcribe'
 import { dictation, recordingNow, setRecording } from '@/lib/recording'
 import { byKeys, still } from '@/lib/motion'
 import { BACK, BACK_AFTER, RecorderBar } from './recorder-bar'
+import { clockInName } from '../../../../main/dates'
 
 /** The kinds a recording can be kept as, the first the recorder makes: `.m4a` plays anywhere, `.weba` is Chromium's own. */
 const KINDS = [
@@ -166,7 +167,7 @@ function Recorder({ stream, onDone, docked, from, over }: { stream: MediaStream;
     record.onstop = () => {
       if (!keep || !parts.length) return done.current(null)
       const at = new Date()
-      const name = `Voice note ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${at.getHours()}.${String(at.getMinutes()).padStart(2, '0')}.${kind.extension}`
+      const name = `Voice note ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${clockInName(at)}.${kind.extension}`
       // Timed from the recorder's own start to the press that kept it, to the hundredth.
       const seconds = Math.round(((pressed ?? performance.now()) - begun) / 10) / 100
       done.current({ file: new File(parts, name, { type: kind.type.split(';')[0] }), seconds, silent: listened.current >= 5 && loudest.current < DEAD })

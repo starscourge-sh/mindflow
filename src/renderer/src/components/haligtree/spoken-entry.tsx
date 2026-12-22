@@ -8,7 +8,7 @@ import { saveAttachment } from '@/extensions/image-drop'
 import { speakOrStop, talkInto, useTalkingInto } from './talk'
 import { Chips } from './display'
 import { Tip, toast } from './ui'
-import { num } from '../../../../main/dates'
+import { clockInName, num } from '../../../../main/dates'
 
 /**
  * The spoken journal: “Speak” on a Journal day opens the quiet room and what you say is written at the end of the
@@ -88,7 +88,7 @@ async function keepRecording(): Promise<((editor: Editor) => Promise<void>) | nu
       record.onstop = () => {
         stream.getTracks().forEach((track) => track.stop())
         const at = new Date()
-        const name = `Spoken ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${at.getHours()}.${String(at.getMinutes()).padStart(2, '0')}.${type === 'audio/mp4' ? 'm4a' : 'weba'}`
+        const name = `Spoken ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${clockInName(at)}.${type === 'audio/mp4' ? 'm4a' : 'weba'}`
         void saveAttachment(new File(parts, name, { type }))
           .then((stored) => {
             if (editor.isDestroyed) return

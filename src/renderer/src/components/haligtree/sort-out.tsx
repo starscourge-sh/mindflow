@@ -11,7 +11,7 @@ import { dayjs } from '../../../../main/dates'
 import { inReminders, remindersInUse } from '@/lib/reminders'
 import { speakOrStop, talkInto, useTalkingInto } from './talk'
 import { Mic } from 'lucide-react'
-import { num, plural } from '../../../../main/dates'
+import { clock, num, plural } from '../../../../main/dates'
 import { shiftTo } from './tasks-view'
 import { LitWords } from './task-input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -68,7 +68,7 @@ export function SortSheet(): React.JSX.Element | null {
 /** When a task's words say it is for: "Fri 5 Dec", "by Mon 1 Jan", or nothing. Read as the task will be made. */
 function whenSaid(words: string): string | null {
   const read = readTask(words)
-  const day = (iso: string, timed: boolean): string => dayjs(iso).format(timed ? 'ddd D MMM, H:mm' : 'ddd D MMM')
+  const day = (iso: string, timed: boolean): string => `${dayjs(iso).format('ddd D MMM')}${timed ? `, ${clock(iso)}` : ''}`
   const parts = [read.due && day(read.due, !read.allDay), read.deadline && `due by ${day(read.deadline, read.deadlineTimed)}`, read.plan === 'someday' && 'Maybe, someday', read.recurrence && read.recurrence]
   return parts.filter(Boolean).join(' · ') || null
 }

@@ -16,7 +16,7 @@ import { useMotionValue } from 'motion/react'
 import { Tape, TapeFace } from './files-records'
 import { Play } from 'lucide-react'
 import { call } from '@/lib/haligtree'
-import { dayMonth, daysFromToday, num, plural } from '../../../../main/dates'
+import { clock, dayMonth, daysFromToday, num, plural } from '../../../../main/dates'
 import type { Media, MediaUse } from '../../../../main/media'
 
 /**
@@ -345,7 +345,6 @@ const dayOf = (iso: string): string => {
   const days = Math.round((new Date(today.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000)
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : DAY.format(date)
 }
-const TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
 type Line = { key: string; head: string; count: number } | { key: string; files: Media[]; from: number }
 
@@ -615,7 +614,7 @@ const AudioPiece = memo(function AudioPiece({ one, here, picked, run, island, wa
         </span>
         {/* Played where it sits: a press on the player is the player's, never the row's (which opens the note). */}
         <span className="files-audio-player min-w-0" onClick={(event) => event.stopPropagation()}><SoundPlayer src={one.src} className="w-full" inline onPlaying={setPlaying} onPlace={(share) => played.set(share)} onLength={setHeard} /></span>
-        <span className="files-audio-time text-right text-xs text-muted-foreground tabular-nums">{one.at ? TIME.format(new Date(one.at)) : ''}</span>
+        <span className="files-audio-time text-right text-xs text-muted-foreground tabular-nums">{one.at ? clock(one.at) : ''}</span>
       </div>
     </RowMenu>
     </div>

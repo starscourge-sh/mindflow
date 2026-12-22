@@ -6,6 +6,7 @@ import { writeMarkdown } from './backup'
 import { markdown } from './haligtree'
 import { caps, shaped } from './understand'
 import { meets } from './needs'
+import { clock } from './dates'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
 
 /**
@@ -183,11 +184,10 @@ const headingWords = (block: { content?: unknown[] }): string => (block.content 
 // with Sam · 8 Nov 15:28" does, its day and time kept after a dot so they stay findable and in order).
 
 const day = (at: Date): string => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-const clock = (at: Date): string => `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`
 /** A recording's own name as it is kept (meeting.ts): "Recording, 8 Nov at 15:28". */
-export const recordingName = (startedAt: string): string => `Recording, ${day(new Date(startedAt))} at ${clock(new Date(startedAt))}`
+export const recordingName = (startedAt: string, twelve?: boolean): string => `Recording, ${day(new Date(startedAt))} at ${clock(startedAt, twelve)}`
 /** Its name by what was said: "Pricing call with Sam · 8 Nov 15:28". */
-const saidName = (topic: string, startedAt: string): string => `${topic} · ${day(new Date(startedAt))} ${clock(new Date(startedAt))}`
+const saidName = (topic: string, startedAt: string): string => `${topic} · ${day(new Date(startedAt))} ${clock(startedAt)}`
 
 /** The first minutes of a recording are what it is named from. */
 const FIRST_SECONDS = 180
@@ -206,9 +206,10 @@ function recorded(id: string): Recorded | null {
   const at = String(meeting?.attrs?.startedAt ?? '')
   if (!meeting || !at || Number.isNaN(Date.parse(at))) return null
   const event = String((meeting.attrs?.event as { title?: string } | null)?.title ?? '').trim()
-  const kept = event || recordingName(at)
+  // Kept under whichever clock the Mac had then ("at 15:28", "at 3:28 PM").
+  const kept = (event ? [event] : [recordingName(at, false), recordingName(at, true)]).find((name) => name === row.name)
   const head = doc?.content?.[0]
-  if (row.name !== kept || (head?.type === 'heading' && headingWords(head) !== kept)) return null
+  if (!kept || (head?.type === 'heading' && headingWords(head) !== kept)) return null
   const lines = ((meeting.attrs?.lines ?? []) as MeetingLine[]).filter((one) => one.at < FIRST_SECONDS)
   return { id, name: kept, at, event, said: transcriptLines(lines).join('\n') }
 }

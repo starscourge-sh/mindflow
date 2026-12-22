@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LengthMark } from './length-mark'
-import { num } from '../../../../main/dates'
+import { num, weekNumber } from '../../../../main/dates'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { Bell, BellOff, Check, ChevronRight, Eye, FileText, FlagTriangleRight, Folder, Link2, Lock, Pause, Repeat, ScanText, Share, Sparkles, Star, Unlock } from 'lucide-react'
 import { EASE, spring } from '@/lib/motion'
@@ -13,14 +13,12 @@ import { Tape } from './tape'
 import { Kbd, Rolling as RollingText } from './ui'
 import dayjs from 'dayjs'
 import { LEARN_TAG } from '../../../../main/name'
-import isoWeek from 'dayjs/plugin/isoWeek.js'
 import { TAG } from '../../../../main/tag-words'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
 import { readTask } from '../../../../main/task-words'
 import { when } from '@/lib/clock'
 
-dayjs.extend(isoWeek)
 
 /**
  * The small moving pictures on the What Haligtree can do page, one per power, by
@@ -871,7 +869,7 @@ const LaterDemo: Demo = ({ live }) => {
 // by: read each time it is drawn, since the app stays open across midnight.
 const scales = (now = dayjs()): { id: string; says: string }[] => [
   { id: 'Day', says: now.format('dddd D MMMM') },
-  { id: 'Week', says: `Week ${now.isoWeek()}: the move` },
+  { id: 'Week', says: `Week ${weekNumber(now)}: the move` },
   { id: 'Month', says: `${now.format('MMMM')}: finding a rhythm` },
   { id: 'Year', says: `${now.year()}, month by month` }
 ]

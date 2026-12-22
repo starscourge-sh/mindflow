@@ -362,7 +362,7 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
               ))}
             </div>
             <div className="flex justify-between text-control text-muted-foreground">
-              <span>midnight</span><span>6 am</span><span>noon</span><span>6 pm</span><span>11 pm</span>
+              {[0, 6, 12, 18, 23].map((hour) => <span key={hour}>{hourSaid(hour)}</span>)}
             </div>
             <p>Every capture you made in {dayjs().year()}, by the hour it was caught.</p>
           </Section>

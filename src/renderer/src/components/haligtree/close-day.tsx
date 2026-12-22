@@ -18,7 +18,7 @@ import { ClosingRows, useClosing, useSheetRows } from './closing-rows'
 import { Sticker } from './home-brief'
 import { paintingCredit } from './scenery'
 import { CloseWeekSheet, openCloseWeek, weekDue } from './close-week'
-import { dayjs, dayKey, num, startOfDay, plural, spelled as say } from '../../../../main/dates'
+import { clock, dayjs, dayKey, num, startOfDay, plural, spelled as say } from '../../../../main/dates'
 import { TomorrowLines, TomorrowWhy, dayAfter, nightOf, readNight, takeBack, useNight } from './tomorrow-lines'
 import { quoted } from '../../../../main/clip'
 import dnieperUrl from '@/assets/scenery/dnieper-moonlight.webp'
@@ -322,7 +322,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
     if (signed) return
     // The closing line, signed: when, how many carried, and tomorrow's one big thing. Nothing said at zero.
     const sent = Object.values(chosen).filter((one) => one === 'tomorrow').length
-    const closing = [`Closed at ${dayjs().format('HH:mm')}`, sent ? `${num(sent)} carried` : '', frog ? `one big thing for ${dayjs(tomorrow).format('dddd')}` : ''].filter(Boolean).join(' · ')
+    const closing = [`Closed at ${clock(dayjs())}`, sent ? `${num(sent)} carried` : '', frog ? `one big thing for ${dayjs(tomorrow).format('dddd')}` : ''].filter(Boolean).join(' · ')
     // The day's page keeps the line typed and the closing line, in one write.
     void addToPage(...[!lineKept && !handed.current && line.trim() ? line.trim() : '', closing].filter(Boolean))
     handed.current = true
@@ -405,7 +405,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
               {dayjs(today).format('dddd')}{dayjs().hour() >= 4 && dayjs().hour() < 17 ? '' : ' evening'}
             </h2>
             <p aria-hidden data-close-hour className="absolute top-0 bottom-0 right-5 m-0 grid place-items-center whitespace-nowrap text-[2rem] leading-none italic text-[oklch(0.97_0.01_95)] [text-shadow:0_2px_18px_oklch(0_0_0/0.55)] [writing-mode:vertical-rl]" style={SERIF}>
-              {dayjs().format('HH:mm')}
+              {clock(dayjs())}
             </p>
           </figure>
           <div className="mt-3 flex items-baseline justify-between gap-6">
@@ -427,7 +427,7 @@ function Pass({ onClose }: { onClose: () => void }): React.JSX.Element {
                     return (
                       <div className="min-w-0">
                         <p className={`flex min-w-0 items-center gap-2 text-body font-medium ${rides ? 'text-muted-foreground' : 'text-foreground'}`}><span className="min-w-0 truncate">{taskName(task.title).text}</span>{fold}</p>
-                        <p className="text-control text-muted-foreground">{rides ? (task.status === 'done' ? 'Done before today' : 'Still open') : [at ? `Done at ${dayjs(at).format('HH:mm')}` : 'Done today', carried(task) > 1 ? `carried ${num(carried(task))} times first` : ''].filter(Boolean).join(', ')}</p>
+                        <p className="text-control text-muted-foreground">{rides ? (task.status === 'done' ? 'Done before today' : 'Still open') : [at ? `Done at ${clock(at)}` : 'Done today', carried(task) > 1 ? `carried ${num(carried(task))} times first` : ''].filter(Boolean).join(', ')}</p>
                       </div>
                     )
                   }}

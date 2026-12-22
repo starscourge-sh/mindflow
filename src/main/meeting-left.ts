@@ -2,6 +2,8 @@
  * A recording left behind by a crash, as words and lines: what its offer says, and the lines as they were written to
  * its folder while it recorded. No Electron here, so a test reads it (test/meeting-left.test.ts).
  */
+import { clock } from './dates.ts'
+
 export type Line = { id: string; track: 'you' | 'others'; text: string; start: number; end: number; final: boolean; speaker: string }
 
 /** Under this many seconds of sound there is nothing worth asking about: cleared without a word. */
@@ -21,7 +23,7 @@ export function offerWords(startedAt: string, seconds: number, now = new Date())
   const day = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const ago = Math.round((day(now) - day(at)) / 86400000)
   const when = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return `A recording from ${when} at ${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')} stopped early: ${keptFor(seconds)} kept`
+  return `A recording from ${when} at ${clock(at)} stopped early: ${keptFor(seconds)} kept`
 }
 
 /** Two lines with mostly the same words. */

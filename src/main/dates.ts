@@ -23,8 +23,10 @@ export type { Dayjs }
 let twelveHour = (globalThis as { api?: { twelveHour?: boolean } }).api?.twelveHour === true
 /** Set once by the main process as it starts, from the Mac's setting. */
 export const useTwelveHour = (on: boolean): void => void (twelveHour = on)
-/** A time of day: "15:00", "9:05", or "3:00 PM" on a 12-hour Mac. */
-export const clock = (date: ConfigType): string => dayjs(date).format(twelveHour ? 'h:mm A' : 'H:mm')
+/** A time of day: "15:00", "9:05", or "3:00 PM" on a 12-hour Mac. `twelve`: read the other way, for a name kept before the Mac's clock was changed. */
+export const clock = (date: ConfigType, twelve = twelveHour): string => dayjs(date).format(twelve ? 'h:mm A' : 'H:mm')
+/** The same time in a file's name, where a colon cannot stand: "15.28", "3.28 PM". */
+export const clockInName = (date: ConfigType): string => clock(date).replace(':', '.')
 /**
  * Now, a Date, or a moment written out in full ("2026-10-05T09:30:00.000Z"), as a Date; null for
  * anything else (a day alone, a Day.js), which Day.js reads. Day.js took a tenth of a millisecond
@@ -170,8 +172,16 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
 const SPELLED = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 /** A small count as a sentence says it, "no" and "one" to "twelve", then in figures: "13", "1,204". */
 export const spelled = (n: number): string => SPELLED[n] ?? num(n)
-/** An hour said as a person says it: "midnight", "9 am", "noon", "3 pm" (never "Afternoons, around 12:00", work list 303). */
-export const hourWords = (hour: number): string => (hour === 0 ? 'midnight' : hour === 12 ? 'noon' : hour < 12 ? `${hour} am` : `${hour - 12} pm`)
+/** An hour said as the Mac's clock says it: "midnight", "9:00", "noon", "15:00", or "9 am" and "3 pm" on a 12-hour Mac (never "around 12:00", work list 303). */
+export const hourWords = (hour: number): string => (hour === 0 ? 'midnight' : hour === 12 ? 'noon' : !twelveHour ? `${hour}:00` : hour < 12 ? `${hour} am` : `${hour - 12} pm`)
+/**
+ * The number of the week a day is in, Monday to Sunday, as the Mac's Calendar counts it (ISO 8601): the week that holds
+ * the year's first Thursday is week 1. The one count: the Calendar, the month's page, the digest and Milestones all read it.
+ */
+export const weekNumber = (day: ConfigType): number => {
+  const thursday = dayjs(day).startOf('week').add(3, 'day')
+  return Math.floor(thursday.diff(thursday.startOf('year'), 'day') / 7) + 1
+}
 // Rounded down, so a badge never says more than there is: 19,999 is "19k".
 const SHORT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0, roundingMode: 'floor' })
 const SHORT_M = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1, roundingMode: 'floor' })

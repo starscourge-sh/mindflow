@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { EASE, byKeys, shift, useFirstVisit } from '@/lib/motion'
-import isoWeek from 'dayjs/plugin/isoWeek.js'
 
 import { chime } from '@/lib/sound'
 import { Button } from '@/components/ui/button'
@@ -9,9 +8,8 @@ import { useLive } from '@/lib/haligtree'
 import { Highlight, useFluidHover } from './glide'
 import { SectionHead } from './ui'
 import { issues, type PastIssue } from '@/lib/issues'
-import { dayjs, noon, num } from '../../../../main/dates'
+import { dayjs, noon, num, weekNumber } from '../../../../main/dates'
 
-dayjs.extend(isoWeek)
 
 /**
  * A week's or a month's page: a line of plain facts in the typewriter face
@@ -35,7 +33,7 @@ export const weekSpan = (monday: string): string => {
   return start.month() === end.month() ? `${start.format('D')}–${end.format("D MMM 'YY")}` : `${start.format('D MMM')} – ${end.format("D MMM 'YY")}`
 }
 /** The week of the year, Monday first, as a calendar prints it. */
-const weekOfYear = (monday: string): number => noon(monday).isoWeek()
+const weekOfYear = (monday: string): number => weekNumber(noon(monday))
 
 /** Facts in a row, set in the typewriter face, a quiet dot between each. */
 export function IssueLine({ parts, className = '' }: { parts: ReactNode[]; className?: string }): React.JSX.Element {

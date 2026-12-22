@@ -73,6 +73,7 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import DownloadIcon from '@/components/ui/download-icon'
 import UploadIcon from '@/components/ui/upload-icon'
 import { ago, dayjs, num, weekdayName, plural, wrapNow } from '../../../../main/dates'
+import { timeSaid } from '@/lib/practices'
 import { exportLine } from '../../../../main/export-line'
 import { TomorrowPreview } from './tomorrow-lines'
 import { BOX_TABS, NEW_NOTE, SECTIONS as PLACES, ShowList, shownPages, startPageOf } from './places'
@@ -1181,7 +1182,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             {(settings.closeDay !== false || settings.tomorrowBox !== false) && <>
               {/* “At sunset” is one of the times: “For tomorrow” and the scenery's light follow it too. */}
               <Chips options={[{ id: 'time', label: 'At a time' }, { id: 'sunset', label: 'At sunset' }]} on={(id) => (id === 'sunset') === (settings.closeDayAt === 'sunset')} pick={(id) => set({ closeDayAt: id === 'sunset' ? 'sunset' : '18:00' })} />
-              {settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground tabular-nums">{eveningAt(settings)}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />}
+              {settings.closeDayAt === 'sunset' ? <span className="text-control text-muted-foreground tabular-nums">{timeSaid(eveningAt(settings))}</span> : <TimeField label="Offer it after" value={settings.closeDayAt ?? '18:00'} onChange={(closeDayAt) => set({ closeDayAt })} />}
             </>}
             <Switch checked={settings.closeDay !== false} onCheckedChange={(closeDay) => set({ closeDay })} />
           </Setting>

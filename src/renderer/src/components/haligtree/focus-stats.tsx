@@ -299,8 +299,8 @@ export function FocusSections(): React.JSX.Element | null {
       {focus.sessions >= 3 && focus.best && (
         <Section title="When you focus" big={{ value: `Around ${hourSaid(focus.best.hour)}`, label: 'when most of your focus falls, the last 12 weeks' }}>
           <div>
-            <Bars className="h-14" values={focus.hours} tips={focus.hours.map((n, hour) => `${hour}:00 · ${n ? timeSaid(n) : 'none'}`)} highlight={focus.hours.indexOf(peak)} peak={timeSaid} />
-            <div className="mt-1.5 flex justify-between text-xs">{/* The hours as "When you capture" names them, never a clock's 00 and 23. */}<span>midnight</span><span>6 am</span><span>noon</span><span>6 pm</span><span>11 pm</span></div>
+            <Bars className="h-14" values={focus.hours} tips={focus.hours.map((n, hour) => `${hourSaid(hour)} · ${n ? timeSaid(n) : 'none'}`)} highlight={focus.hours.indexOf(peak)} peak={timeSaid} />
+            <div className="mt-1.5 flex justify-between text-xs">{/* The hours as "When you capture" names them, never a clock's 00 and 23. */}{[0, 6, 12, 18, 23].map((hour) => <span key={hour}>{hourSaid(hour)}</span>)}</div>
           </div>
         </Section>
       )}

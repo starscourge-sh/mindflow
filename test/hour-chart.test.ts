@@ -22,6 +22,6 @@ test('the busiest hour beside a named one takes its place, so two names never pr
     for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] - ticks[i - 1] >= 3, `busiest ${busiest}: ${ticks} crowd`)
   }
   assert.equal(hourName(0), 'Midnight')
-  assert.equal(hourName(23), '11 pm')
+  assert.equal(hourName(23), '23:00')
   assert.deepEqual([tickAlign(0), tickAlign(12), tickAlign(23)], ['start', 'center', 'end'])
 })

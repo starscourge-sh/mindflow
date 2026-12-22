@@ -22,7 +22,7 @@ import { placeTask } from '@/lib/calendar'
 import { CALM, land as landOn, type Landing } from '@/lib/snap'
 import { call, unloaded, useLive, haligtree, whenInLine, type Item, type Task } from '@/lib/haligtree'
 import { lengthSaid } from '../../../../main/day-load'
-import { dayjs, dayKey, num, plural, type Dayjs } from '../../../../main/dates'
+import { dayjs, dayKey, num, plural, weekNumber, type Dayjs } from '../../../../main/dates'
 import { Island, NewButton, POP_ISLANDS, Rolling, Tip, listEnd, stage, typing, useScrollEnds } from './ui'
 import { MORE_STEP } from './show-more'
 import { IslandBox, useFold } from './islands'
@@ -115,10 +115,8 @@ const manyDays = (one: Shown): boolean => !!one.allDay && dayKey(one.start) !== 
 /** A study chip in a month's line: tinted, so it stands 2px under the line above (the date, or another chip), as a task's words do. */
 const MONTH_CHIP: React.CSSProperties = { height: 'calc(1.25rem - 2px)', lineHeight: 'calc(1.25rem - 2px)', marginTop: 2 }
 const MUTED_DAY = 'bg-[color-mix(in_oklab,var(--background)_97%,var(--foreground))]'
-/** The week's number, Monday to Sunday, the way a Mac's Calendar counts it (ISO 8601). */
-const weekOf = (day: Dayjs): number => { const thursday = day.startOf('week').add(3, 'day'); return Math.floor(thursday.diff(thursday.startOf('year'), 'day') / 7) + 1 }
 /** A month's weeks, "Weeks 44 – 49", or "Wk 44–49" narrow. */
-const weeksSaid = (month: Dayjs, narrow: boolean): string => narrow ? `Wk ${weekOf(month.startOf('month'))}–${weekOf(month.endOf('month'))}` : `Weeks ${weekOf(month.startOf('month'))} – ${weekOf(month.endOf('month'))}`
+const weeksSaid = (month: Dayjs, narrow: boolean): string => narrow ? `Wk ${weekNumber(month.startOf('month'))}–${weekNumber(month.endOf('month'))}` : `Weeks ${weekNumber(month.startOf('month'))} – ${weekNumber(month.endOf('month'))}`
 /** "12 – 18 Oct", or "28 Sept – 4 Oct" across a month's end. */
 // Day before month, as every other page says a date (the Journal's "30 Nov – 6 Dec", a task's "Late · 30 Nov"): the
 // Calendar alone said "Nov 30 – Dec 6" (UI pass, 3 Dec).
@@ -437,8 +435,8 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
   // A narrow header (beside the sidebar on a small window) says the month and day short, so neither is cut.
   const short = mode !== 'week' || first.month() === last.month() ? anchor.format('MMM YYYY') : title
   // Narrow, the days alone: the week's number is the part to spare.
-  const said = (narrow: boolean): string => few ? (narrow ? `${FEW} days` : `${FEW} days · ${rangeSaid(first, last)}`) : mode === 'week' ? (narrow ? rangeSaid(first, last) : `Week ${weekOf(first)} · ${rangeSaid(first, last)}`)
-    : mode === 'day' ? (narrow ? anchor.format('ddd D') : `${anchor.format('dddd D MMM')} · Week ${weekOf(anchor)}`)
+  const said = (narrow: boolean): string => few ? (narrow ? `${FEW} days` : `${FEW} days · ${rangeSaid(first, last)}`) : mode === 'week' ? (narrow ? rangeSaid(first, last) : `Week ${weekNumber(first)} · ${rangeSaid(first, last)}`)
+    : mode === 'day' ? (narrow ? anchor.format('ddd D') : `${anchor.format('dddd D MMM')} · Week ${weekNumber(anchor)}`)
     // Narrow, beside the late count, "Weeks 44 – 49" was cut to "Weeks 4…", "Mon, Nov 9" to "Mon, No…" and "3 days · Nov 9 – 11"
     // to "3 days · …": the short forms keep their numbers whole (the month is in the title above, the dates on the days' heads).
     : weeksSaid(anchor, narrow)

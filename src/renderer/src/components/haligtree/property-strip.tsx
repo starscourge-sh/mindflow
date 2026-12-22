@@ -15,7 +15,7 @@ import { wikiMeaning } from '@/lib/wiki'
 import { propSaid } from '@/lib/property-sorts'
 import { OLD_LABELS, SUPER_TAGS, type Field } from '../capture-kinds/kind-fields'
 import { KEPT_KEYS, OWN_NAMES, PROP_TYPES, ownName, readValue, type PropType } from '../../../../main/property-words'
-import { dayMonth } from '../../../../main/dates'
+import { clock, dayMonth } from '../../../../main/dates'
 import { TAGS_KEY, cleanTag, isTagsName, tagsBeside, tagsKept } from '../../../../main/property-tags'
 import { tagsIn } from '../../../../main/tag-words'
 import { plain } from '../../../../main/card-words'
@@ -558,7 +558,7 @@ const ICONS: Partial<Record<Prop['type'], LucideIcon>> = { text: Text, long: Ali
 const stamp = (iso: string, short = false): string => {
   const at = new Date(iso)
   const year = short && at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
-  return Number.isNaN(at.getTime()) ? iso : at.toLocaleString(undefined, { day: 'numeric', month: 'short', year, hour: '2-digit', minute: '2-digit' })
+  return Number.isNaN(at.getTime()) ? iso : `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year })}, ${clock(at)}`
 }
 
 /** The editor the block sits in, or in the details, the page beside them: tiptap keeps itself on its page's element. */

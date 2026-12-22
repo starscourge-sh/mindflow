@@ -5,7 +5,7 @@ import { Bookmark, CalendarDays, Check, CircleHelp, ListChecks, ListTodo, Mic, U
 
 import { cn } from '@/lib/cn'
 import { chime } from '@/lib/sound'
-import { num, plural } from '../../../../main/dates'
+import { clock as timeOfDay, num, plural } from '../../../../main/dates'
 import { makeTask } from '@/lib/tasks'
 import { call, haligtree, useLive } from '@/lib/haligtree'
 import { pointAtLine } from '@/extensions/meeting'
@@ -307,7 +307,7 @@ export function MeetingView({ node, editor, updateAttributes }: NodeViewProps): 
       <div ref={box} className="space-y-4">
         <div className="space-y-4 select-none">
           <div data-meeting-length className="text-meta text-muted-foreground">
-            Recorded{when && ` ${when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`} · {clock(a.seconds)} long
+            Recorded{when && ` ${when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} at ${timeOfDay(when)}`} · {clock(a.seconds)} long
             {quietAfter != null && <span data-meeting-quiet> · nothing heard after {clock(quietAfter)}</span>}
           </div>
           {a.stopped && <div data-meeting-stopped className="text-body text-pretty"><b className="font-semibold">This recording stopped early{a.stopped === 'disk' ? ' because the disk was full' : ''}.</b> Everything up to that moment was saved.</div>}

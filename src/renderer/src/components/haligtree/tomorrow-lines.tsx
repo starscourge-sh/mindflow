@@ -5,7 +5,7 @@ import { useByKeys } from '@/lib/motion'
 import { unloaded, useLive, haligtree, type Settings, type Task } from '@/lib/haligtree'
 import { readLines } from '../../../../main/day-lines'
 import { smallHours } from '../../../../main/day-parts'
-import { dated, dayjs, dayKey, num } from '../../../../main/dates'
+import { clock, dated, dayjs, dayKey, num } from '../../../../main/dates'
 import { clock } from '@/lib/clock'
 import { Tip, Typed, quietly, toast } from './ui'
 import { renameTask } from '@/lib/tasks'
@@ -394,7 +394,7 @@ export function TomorrowPreview({ at, on }: { at: string; on: boolean }): React.
         {['Email Sam the draft', 'Book the dentist'].map((line, n) => (
           <p key={line} className="mt-1 flex items-center gap-2 text-control text-foreground">
             <span className="grid w-3 shrink-0 place-items-center"><span className="size-1.5 rounded-full shrink-0 bg-muted-foreground" /></span>{line}
-            {n === 1 && <span className="ml-auto text-xs text-muted-foreground tabular-nums">9:00</span>}
+            {n === 1 && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{clock(dayjs().hour(9).minute(0))}</span>}
           </p>
         ))}
       </div>

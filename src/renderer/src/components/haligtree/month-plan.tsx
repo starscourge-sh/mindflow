@@ -39,7 +39,7 @@ import { calendarInk, useCalendars } from '@/lib/events'
 import { call, unloaded, useLive, haligtree, type Settings, type Stats, type Task } from '@/lib/haligtree'
 import { SKY_WORD, SkyMark } from './sky'
 import type { DaySky } from '../../../../main/sky'
-import { dayjs, type Dayjs, dayKey, num, plural } from '../../../../main/dates'
+import { dayjs, type Dayjs, dayKey, num, plural, weekNumber } from '../../../../main/dates'
 import { PLACED } from '@/lib/note-place'
 import { APP_NAME } from '../../../../main/name'
 
@@ -61,12 +61,6 @@ const ROWS = 6
 const SCREEN = 5
 /** The slide from one month to the next. */
 const SLIDE = { duration: 0.28, ease: EASE }
-
-/** The week's number, as calendars count it: the week that holds the year's first Thursday is week 1. */
-export const weekNumber = (monday: Dayjs): number => {
-  const thursday = monday.add(3, 'day')
-  return Math.floor(thursday.diff(thursday.startOf('year'), 'day') / 7) + 1
-}
 
 /**
  * The one month grid's frame, the Calendar's and the Journal's month page's alike (milestones.tsx DayGrid): fine

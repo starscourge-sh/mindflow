@@ -3,7 +3,7 @@
 process.env.TZ = 'Europe/London'
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
-const { ago, heldFor, daysAgo, when, short, moment, dated, clock, useTwelveHour, spelled } = await import('../src/main/dates.ts')
+const { ago, heldFor, daysAgo, when, short, moment, dated, clock, useTwelveHour, spelled, hourWords, clockInName, weekNumber } = await import('../src/main/dates.ts')
 
 test('a moment late last night is yesterday, even under 24 hours ago', () => {
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-07T09:00:00+01:00') })
@@ -46,9 +46,21 @@ test('times follow the Mac: 24 hours to start, 12 once it is set so', () => {
   try {
     assert.equal(clock(at), '9:05 PM')
     assert.equal(clock('2026-10-07T00:30:00+01:00'), '12:30 AM')
+    // A voice note's file, an hour in Stats, and a recording kept before the clock was changed.
+    assert.equal(clockInName(at), '9.05 PM')
+    assert.deepEqual([0, 9, 12, 15].map(hourWords), ['midnight', '9 am', 'noon', '3 pm'])
+    assert.equal(clock(at, false), '21:05')
   } finally {
     useTwelveHour(false)
   }
+  // Focus, Stats and the digest said "3 pm" on a Mac whose every other time read "15:00".
+  assert.equal(clockInName(at), '21.05')
+  assert.deepEqual([0, 9, 12, 15].map(hourWords), ['midnight', '9:00', 'noon', '15:00'])
+})
+
+// The digest's ticket counted from 1 January: the week of 4 January 2027 was No. 2 there and week 1 on the Calendar.
+test('a week has one number everywhere, the one the Mac’s Calendar gives it', () => {
+  assert.deepEqual(['2026-12-21', '2026-12-28', '2027-01-03', '2027-01-04', '2027-06-07', '2024-12-30'].map((day) => weekNumber(day)), [52, 53, 53, 1, 23, 1])
 })
 
 // Home's "Start here", the Journal's day and Close the day each kept their own list of number words; the day's stopped at

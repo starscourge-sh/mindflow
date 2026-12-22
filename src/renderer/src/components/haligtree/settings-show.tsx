@@ -23,6 +23,7 @@ import { HUES, hueName, markInk, pickBookColor, type Book, type Hue } from '@/li
 import { InkDot, Swatch as ColourSwatch } from './dot'
 import { LOOKS, pickLook, type Look } from './place-homes'
 import type { Settings } from '@/lib/haligtree'
+import { clockInName } from '../../../../main/dates'
 import { entry, inText, MODES, STYLES } from '../../../../main/cite-style'
 
 /**
@@ -1063,7 +1064,7 @@ export function TranscribeSample({ on }: { on: boolean }): React.JSX.Element {
       <div className="flex w-72 max-w-full flex-col gap-2 rounded-lg border border-border/60 bg-background p-3">
         <div className="flex items-center gap-2 rounded-md bg-muted/60 px-2.5 py-2 text-control">
           <AudioLines className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">Voice note 31 Oct 15.51</span>
+          <span className="truncate">Voice note 31 Oct {clockInName('2026-10-31T15:51:00')}</span>
         </div>
         {stage === 'listening' && <Orb state="listening" label="Listening…" />}
         {stage === 'words' && <p className="text-meta font-semibold text-muted-foreground">Transcript</p>}

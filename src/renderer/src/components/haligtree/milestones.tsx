@@ -19,9 +19,9 @@ import { RowMenu, type RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { AskKey, Grows, Island, PANEL_FIELD, POP_ISLANDS, PanelRow, Rolling, Tip, refuse, toast } from './ui'
 import { cn } from '@/lib/cn'
-import { dayKey, dayMonth, dayName, dayjs, noon, num, plural } from '../../../../main/dates'
+import { dayKey, dayMonth, dayName, dayjs, noon, num, plural, weekNumber } from '../../../../main/dates'
 import { daysBetween } from '../../../../main/goal-days'
-import { MONTH_COLS, MonthNames, dayNumberLook, weekNumber } from './month-plan'
+import { MONTH_COLS, MonthNames, dayNumberLook } from './month-plan'
 
 /**
  * Marked days on the page: the asker that sets one, the small flag a day

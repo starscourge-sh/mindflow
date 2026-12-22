@@ -2,9 +2,10 @@
  * The pure parts of the digest's hours chart (wrap-series.tsx HourDots): what each bar's count says and which hours the
  * axis names. A bar is about a twenty-fourth of the chart, so its count and the axis words must fit that.
  */
+import { hourWords } from '../../../main/dates.ts'
 
-/** An hour on the chart's axis: "Midnight", "6 am", "Noon", "6 pm". */
-export const hourName = (h: number): string => (h === 0 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? `${h} am` : `${h - 12} pm`)
+/** An hour on the chart's axis, by the Mac's own clock (main/dates.ts hourWords): "Midnight", "6:00", "Noon", "18:00", or "6 am" and "6 pm". */
+export const hourName = (h: number): string => hourWords(h).replace(/^[a-z]/, (one) => one.toUpperCase())
 
 /**
  * A bar's count, short enough for its column: whole up to 999, then "1.2k" and "12k", rounded down so a bar never
