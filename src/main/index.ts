@@ -73,6 +73,7 @@ import { cardComesDown } from './goal-tuck'
 import { cursorAgain, cursorInBackground, cursorShown, sinceClick, tap, tapKinds, taps } from './haptic'
 import { fetchOutside, setOutsideAgent, isOutside } from './outside'
 import { registerNotes } from './notes'
+import { pageColour, registerPageColour, wearsPage } from './page-colour'
 import { fitSmall, isSmall, registerSmallWindows } from './small-window'
 import { registerGroups } from './groups'
 import { registerSections } from './sections'
@@ -882,7 +883,7 @@ function openDrawing(id: string, scene: unknown, note: Electron.WebContents, nam
     height: 650,
     show: false,
     title: 'Drawing',
-    backgroundColor: '#1c1c1c',
+    backgroundColor: pageColour(),
     autoHideMenuBar: true,
     // The app's own bar, as the main window has, not a grey system strip saying "Drawing".
     titleBarStyle: 'hiddenInset',
@@ -890,6 +891,7 @@ function openDrawing(id: string, scene: unknown, note: Electron.WebContents, nam
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
 
+  wearsPage(window)
   const entry = { window, note, scene, picture, kept: true as boolean | Promise<boolean> }
   drawings.set(id, entry)
   window.on('ready-to-show', () => window.show())
@@ -2898,7 +2900,7 @@ function makeHome(): BrowserWindow {
     ...place,
     show: false,
     title: APP_NAME,
-    backgroundColor: '#1c1c1c',
+    backgroundColor: pageColour(),
     fullscreenable: !opening,
     autoHideMenuBar: true,
     // The app draws its own toolbar, with the traffic lights set into it the
@@ -2910,6 +2912,7 @@ function makeHome(): BrowserWindow {
   }))
   // Small enough to sit in a corner, not so small its pages fold up.
   home.setMinimumSize(560, 400)
+  wearsPage(home)
   // Swipe back (swipe-back.tsx): the page hears the wheel but never the fingers. The Mac's scroll event says when
   // they touch and lift (its phase, native/glass.mm); resting still says nothing. Passed on for this window only.
   const sideways = home
@@ -6231,6 +6234,7 @@ app.whenReady().then(() => {
   // for a frame, grey under a paper page. There the window's own colour is the
   // theme's instead, so a new edge is the page's colour from its first frame.
   // A see-through theme keeps the frosting, which is its look.
+  registerPageColour()
   const surfaces = new WeakMap<BrowserWindow, string | null>()
   ipcMain.on('window:surface', (event, color: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)

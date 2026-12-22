@@ -418,6 +418,15 @@ try {
     await drawing.mouse.move(area.w * 0.55, area.h * 0.6, { steps: 8 }); await drawing.mouse.up()
     await wait(1500)
     await shot(drawing, 'drawing-window')
+    // Each opaque window's own colour, seen before its page is drawn and at the edge a resize uncovers, is the page's:
+    // the main window's and the drawing's were near black under a light page, a dark flash (22 Dec).
+    const page = await h.evaluate(() => {
+      const ink = document.createElement('canvas').getContext('2d')
+      ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--background').trim(); ink.fillRect(0, 0, 1, 1)
+      return `#${[...ink.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join('')}`
+    })
+    const behind = await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((one) => /drawing=|view=home/.test(one.webContents.getURL())).map((one) => one.getBackgroundColor().toLowerCase().replace(/^#ff(?=.{6}$)/, '#')))
+    check("the main window and a drawing's window wear the page's own colour behind it, never near black", behind.length >= 2 && behind.every((one) => one === page), JSON.stringify({ page, behind }))
     // Made small, as the owner keeps one beside their notes: its name never runs under the tools (14 Dec, "Drawing"
     // under the tools' pill at about 400 wide): beside them when it fits, or not shown.
     await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().includes('drawing'))?.setSize(420, 260))

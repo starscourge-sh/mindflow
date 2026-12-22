@@ -24,6 +24,7 @@ import { keepLinkFacts } from './link-facts'
 import { NOTE_KEY } from './name'
 import { fileLink } from './pdf-highlights'
 import { clueCount, linkedAmong, mentionsIn } from './links-in'
+import { pageColour, wearsPage } from './page-colour'
 import { closeSmall, isSmall, liftSmall, putDownSmall, showSmall } from './small-window'
 import { broughtBack } from './start-fresh'
 import { foldersBackFor } from './archive'
@@ -636,13 +637,14 @@ export function registerNotes({ load, guard, home, homeWindow }: Windows): void 
       ...size,
       show: false,
       title: 'Note',
-      backgroundColor: '#1c1c1c',
+      backgroundColor: pageColour(),
       autoHideMenuBar: true,
       titleBarStyle: 'hiddenInset',
       trafficLightPosition: { x: 16, y: 16 },
       webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
     })
     open.set(link, win)
+    wearsPage(win)
     // Closed wherever else it is open: the box, the main window, the other.
     // The window that sent it closes it there itself, once it has lifted away.
     for (const other of BrowserWindow.getAllWindows()) if (other !== win && other.webContents !== event.sender) other.webContents.send('notes:opened-apart', id)
