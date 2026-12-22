@@ -108,20 +108,22 @@ try {
   await wait(1500)
   const kind = await h.getAttribute('[data-wrap-card]', 'data-wrap-card')
   const said = (await h.locator('[data-wrap-card]').innerText()).replace(/\s+/g, ' ')
-  check('the week\'s digest is one card, "A quiet week"', kind === 'quiet' && /A quiet week/.test(said), `${kind}: ${said} (${counts})`)
+  check('the week\'s digest opens on one plain page, "A quiet week"', kind === 'quiet' && /A quiet week/.test(said), `${kind}: ${said} (${counts})`)
   // The quiet page says what there is as it counts pages elsewhere in Wrapped ("Pages begun"), since b6b3a6293.
   check('…naming what there is: "1 page begun"', /\b1 page begun\b/.test(said), said)
   check('…no "None yet", no 0 as a hero, no empty cover', !/None yet|\b0 minutes\b/.test(said) && (await h.locator('[data-wrap-report], [data-wrap-cover]').count()) === 0, said)
   check('…nothing offered to share', (await h.locator('[data-wrap-copy], [data-wrap-save]').count()) === 0)
   check('…and no bars for cards to turn through', (await h.locator('[data-wrap-story] button[aria-label^="Card "]').count()) === 0)
-  // A turn by key has nowhere to go: still the one card.
-  await h.keyboard.press('ArrowRight')
-  await wait(500)
-  check('→ stays on the one card', (await h.getAttribute('[data-wrap-card]', 'data-wrap-card')) === 'quiet')
-  const draft = await h.waitForSelector('[data-wrap-quiet-drafts] [data-wrap-draft]', { timeout: 25000 }).then(() => true, () => false)
-  check('Hal AI\'s summary comes in at the foot of the page once it is written', draft)
+  // Held with P, as someone reading it would: left alone, the pages turn by themselves to the week's figures.
+  await h.keyboard.press('p')
+  const held = await h.waitForSelector('[data-wrap-held]', { timeout: 3000 }).then(() => true, () => false)
+  const draft = await h.waitForSelector('[data-wrap-card="quiet"] [data-wrap-draft]', { timeout: 25000 }).then(() => true, () => false)
+  check('P holds the page, and Hal AI\'s summary comes in at its foot once it is written', held && draft, `held ${held}, on ${await h.getAttribute('[data-wrap-card]', 'data-wrap-card').catch(() => 'none')}`)
   await wait(700)
   await shot('wrap-quiet')
+  // The arrows beside the card turn its two pages, there and back.
+  const turned = async (dir) => { await h.click(`[data-wrap-side="${dir}"]`); await wait(900); return h.getAttribute('[data-wrap-card]', 'data-wrap-card') }
+  check('its arrows go on to the week\'s figures and back', (await turned('next')) === 'figures' && (await turned('back')) === 'quiet')
   await h.keyboard.press('Escape')
   await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })
 

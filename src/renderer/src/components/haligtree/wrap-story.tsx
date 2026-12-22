@@ -1106,6 +1106,9 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [turn, setTurn] = useState({ dir: 1, run: 0 })
   const fading = useRef(false)
   const last = kinds.length - 1
+  // The foot is there wherever there is a page to turn: a thin week's two pages turned by themselves with no way back in
+  // sight (22 Dec).
+  const footed = !!facts && (!facts.thin || kinds.length > 1)
   // The opening: when the card began to rise, and whether the title page is still on its first showing.
   const [rise, setRise] = useState(false)
   const firstShow = useRef(true)
@@ -1435,7 +1438,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           <WrapBackdrop colour={litColour} span={id} period={spanOf(id).period} first={litKind === 'intro'} kind={litKind} last={kinds.length > 1 && kinds[last] === litKind} />
         </motion.div>
         {/* A soft dusk along the light's foot, edge to edge under the card, so the foot's cream row reads on the brightest part of any light; never a box. */}
-        {facts && !facts.thin && rise && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px]" style={{ background: 'linear-gradient(to top, rgb(0 0 0 / 0.3), transparent)' }} />}
+        {facts && footed && rise && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px]" style={{ background: 'linear-gradient(to top, rgb(0 0 0 / 0.3), transparent)' }} />}
         {/* The arrival's words over the light (work list 131: "a real arrive, a buildup, like onboarding"): on a digest's
             first opening the onboarding's own staging (ARRIVAL), the book's line written on in its hand, then the name
             rising out of the light a word at a time as the card draws in; on later openings a short one (SHORT). The
@@ -1585,7 +1588,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             under it (the owner, 3 Dec: "amateur looking nav, and i liked the seagul better"). Back, the gull's horizon as
             the run's progress, on; then the sound, the page kept as a picture, Share, and on the last page Finish, all
             small and evenly spaced, in the light's own cream. */}
-        {facts && !facts.thin && rise && (
+        {facts && footed && rise && (
           <motion.div data-wrap-foot className="wrap-foot flex items-center px-[1.5%]" style={{ color: FOOT.ink, textShadow: FOOT.shadow }}
             initial={still() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' }} animate={up ? { opacity: 1 + hair, transform: `translateY(${hair}px)` } : undefined} transition={pageIn}>
             <div data-wrap-controls className="flex min-w-0 flex-1 items-center gap-3" onPointerEnter={() => setHeld((was) => ({ ...was, foot: true }))} onPointerLeave={() => setHeld((was) => ({ ...was, foot: false }))}>
@@ -1600,11 +1603,13 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
             {/* Said as the app's other keys are, a keycap in plain words (the 13 Dec audit: "Held" meant nothing to a newcomer). */}
             {held.key && at !== last && <span data-wrap-held className="inline-flex items-center gap-[0.35em] text-[0.7059rem] whitespace-nowrap" style={{ color: FOOT.quiet, fontFamily: TYPE.label }}>Paused · <Kbd className="border-current/40 bg-transparent text-current">P</Kbd> to play</span>}
             <span data-wrap-keep className="flex shrink-0 items-center gap-3">
-              {/* The page kept as a picture: two small marks with their tips. */}
+              {/* The page kept as a picture: two small marks with their tips. A thin span has nothing worth sending. */}
+              {!facts.thin && <>
               <Tip label="Copy this page as a picture"><button type="button" data-wrap-copy aria-label="Copy page" disabled={keeping} onClick={() => void keep(false)} className={button}><Copy className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
               <Tip label="Save this page as a picture"><button type="button" data-wrap-save aria-label="Save page…" disabled={keeping} onClick={() => void keep(true)} className={button}><Download className="size-[0.8235rem]" strokeWidth={1.8} /></button></Tip>
               {/* Soft fills, never a ring round a pill (no outlines), and never a solid cream slab. */}
               <button type="button" data-wrap-share onClick={share} className={keepButton} style={{ background: FOOT.fill }}>Share…</button>
+              </>}
               {/* One way out at a time (the owner, 18 Dec: "why 2 'finishes'"): the ✕ on every page, and on the last “Finish”
                   in its place, the ✕ fading out under it. Both stand in one place as wide as “Finish”, so nothing on the foot
                   moves as the last page comes. Esc there ends it as “Finish” does. */}
@@ -1624,7 +1629,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           on the left, on to the right; none to the right on the last page, where there is nothing next (the owner, 16 Dec:
           "why is there a next button on the last page") and “Finish” stands at the foot. They come with the page, and
           only where the window leaves room beside the card. */}
-      {facts && !facts.thin && rise && kinds.length > 1 && ([-1, 1] as const).map((dir) => {
+      {facts && rise && kinds.length > 1 && ([-1, 1] as const).map((dir) => {
         const off = dir < 0 ? at === 0 : at === last || finishing
         // The big arrows are for the pointer; the foot's ‹ › ("Previous page", "Next page") and "Finish" stay the named
         // controls for keys and screen readers, so each control is said once, never twice.
