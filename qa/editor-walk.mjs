@@ -737,6 +737,8 @@ try {
   // Seen, not only there: the bar's clip once cut them off whole, and a click went through to the picture.
   const choicesSeen = await h.evaluate(() => { const one = document.querySelector('[data-image-choices] [aria-label="Medium"]'); if (!one) return false; const r = one.getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-image-choices]') })
   check('…and its three sizes are seen under “Size”, on top of the picture, not cut off by the bar', choicesSeen)
+  const lines = await h.evaluate(() => [...document.querySelectorAll('[data-image-choices] .tiptap-button-text')].map((one) => { const words = document.createRange(); words.selectNodeContents(one); return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size }))
+  check('…each size’s name on one line', lines.length === 3 && lines.every((n) => n === 1), JSON.stringify(lines))
   await h.locator('[data-image-choices] [aria-label="Small"]').click(); await wait(500)
   const small = await imgWidth()
   check('…“Size” opens Settings\' own three words, Small, Medium and Full width; “Small” makes the picture smaller and closes them', three.join('|') === 'Small|Medium|Full width' && small < wide && (await h.locator('[data-image-choices]').count()) === 0, JSON.stringify({ three, wide, small }))

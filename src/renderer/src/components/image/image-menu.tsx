@@ -114,7 +114,9 @@ function Choices({ on, children }: { on: boolean; children: React.ReactNode }): 
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -4, scale: 0.97 }}
           transition={{ duration: still() ? 0 : 0.16, ease: EASE }}
-          className="absolute top-full left-1/2 z-10 mt-2"
+          // As wide as its choices: hung from the button's middle, it had only the room to the button's own edge, and
+          // “Full width” broke onto two lines, cut at both (22 Dec).
+          className="absolute top-full left-1/2 z-10 mt-2 w-max"
           style={{ x: "-50%" }}
           onKeyDown={(event) => event.key === "Escape" && (event.currentTarget.parentElement?.querySelector("button")?.click())}
         >
