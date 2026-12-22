@@ -4172,6 +4172,9 @@ $media-brand: var(--tt-brand-color-500, currentColor);
 // A long title takes a second line before it stops: notes that start alike
 // ("How do you...") differ at their ends, and one line cut them all the same.
 .tiptap-note-link-title {
+  // Its name wraps, so it gives way to the icon and the hint beside it. Kept at the row's whole width, as the “/”
+  // menu's one-line names are, a long name ran out past the menu's edge by the icon's width (22 Dec frames).
+  flex: 1 1 auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -4683,6 +4686,15 @@ body > div[dir] > .tableWrapper {
   // so here it ran the whole width of the pane behind the callout and showed past both sides of its box. Clipped,
   // not hidden: nothing scrolls, and the box's round corners trim the band's ends.
   overflow: clip;
+  // Not while a line in it has a margin note, which stands outside the box: clipped, the note was kept and never seen
+  // (22 Dec). The band then ends just inside the box by itself.
+  &:has(.mf-margin-note) {
+    overflow: visible;
+
+    .vim-cursor-line {
+      border-image-outset: 0 0.75rem 0 2.25rem !important;
+    }
+  }
   // The same gap above and below as a code block's.
   margin: 1em 0;
   // A margin note, as a commonplace book sets one: no box, no tint, a fine rule in the margin in the callout's colour

@@ -1,4 +1,6 @@
-.tiptap.ProseMirror {
+// The editor, and the box in a picture of a checklist (slash-peek.tsx).
+.tiptap.ProseMirror,
+[data-checklist-box] {
   --tt-checklist-bg-color: var(--tt-gray-light-a-100);
   --tt-checklist-bg-active-color: var(--tt-gray-light-a-900);
   --tt-checklist-border-color: var(--tt-gray-light-a-200);

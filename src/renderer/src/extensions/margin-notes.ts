@@ -380,11 +380,13 @@ function covered(view: EditorView, pos: number, row?: number): boolean {
 function column(view: EditorView): { left: number; right: number; width: number; free: boolean } | null {
   const style = getComputedStyle(view.dom)
   const box = view.dom.getBoundingClientRect()
-  const em = parseFloat(style.fontSize) || 16
+  // The margin is as wide as the app's text makes it (rem, page-looks.css), whatever size this note's own words are:
+  // measured in the note's size, larger text had the hint and the clicks run past the rule to the words (22 Dec).
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   const words = box.left + parseFloat(style.paddingLeft)
   if (view.dom.closest("[data-look-margin]") && style.getPropertyValue("--mf-margin-col").trim()) {
-    const left = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 0.5) * em
-    const width = (parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) * em - 0.75 * em
+    const left = box.left + (parseFloat(style.getPropertyValue("--mf-margin-start")) || 0.5) * rem
+    const width = ((parseFloat(style.getPropertyValue("--mf-margin-col")) || 8) - 0.75) * rem
     // To the column's own edge, never on to the words: between them stand a heading's fold and the grip, and a pointer
     // resting there, just before a line's first letter, crossed in and out and the cue blinked on and off (the owner,
     // 17 Dec: "it even happens if my cursor is right behind the 'T'").
@@ -392,7 +394,6 @@ function column(view: EditorView): { left: number; right: number; width: number;
   }
   const room = parseFloat(style.getPropertyValue("--mf-note-room"))
   if (!room) return null
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   // Past the grip where line numbers put it further out than the page's own room, as the notes are (page-looks.css,
   // `--mf-lines-grip`): the hint stood 22px into the words' side of the notes it offered.
   const past = Math.max(0, (parseFloat(style.getPropertyValue("--mf-lines-grip")) || 0) - 0.25 * rem - (4.75 * rem + (parseFloat(style.getPropertyValue("--mf-lines-extra")) || 0)))

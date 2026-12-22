@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
-import { ChevronDown, FileDown, Image as ImageIcon, Paperclip, Play } from 'lucide-react'
-import { BesidePeek, MCard, MCheck, MLines, PeekCard, tinted } from '@/components/haligtree/peek'
+import { Check, ChevronDown, FileDown, Image as ImageIcon, Paperclip, Play } from 'lucide-react'
+import { BesidePeek, MCard, MLines, PeekCard, tinted } from '@/components/haligtree/peek'
 import { Tree, treeOf } from '@/components/haligtree/branches'
 import tabletSticker from '@/assets/sandbox/cuneiform-tablet-sticker.webp'
 import { StickerCut } from '@/extensions/stickers'
@@ -21,6 +21,11 @@ const Para = ({ children }: { children: ReactNode }): React.JSX.Element => <p cl
 /** A recording's sound drawn as bars, for the peeks of the blocks that record. */
 const Wave = (): React.JSX.Element => (
   <span className="flex h-3 flex-1 items-center gap-px">{[3, 6, 9, 5, 11, 7, 4, 8, 12, 6, 3, 7, 10, 5, 8, 4, 6, 9, 5, 3].map((h, i) => <span key={i} className="w-0.5 rounded-full bg-foreground/50" style={{ height: h }} />)}</span>
+)
+/** A checklist line's box, square as the page draws it, in its own colours (list-node.scss): only a task in Tasks has a round one. */
+const Box = ({ done }: { done: boolean }): React.JSX.Element => (
+  <span data-checklist-box className="grid size-2.5 shrink-0 place-items-center rounded-[0.1875rem] border text-(--tt-checklist-check-icon-color)"
+    style={{ borderColor: `var(--tt-checklist-border-${done ? 'active-' : ''}color)`, background: `var(--tt-checklist-bg-${done ? 'active-' : ''}color)` }}>{done && <Check aria-hidden className="size-2" strokeWidth={3.5} />}</span>
 )
 const Dot = (): React.JSX.Element => <span className="mt-[0.3529rem] size-1 shrink-0 rounded-full bg-foreground/70" />
 
@@ -76,7 +81,7 @@ const PEEKS: Record<string, BlockPeek> = {
   'Heading 3': { text: '**A small heading, for the finer points.** Type ### and a space.', art: () => (<><div className="mb-1 text-[0.7059rem] leading-tight font-semibold">Scene two</div><Para>Hamlet, still in black, will not smile at court.</Para></>) },
   'Bulleted list': { text: '**A simple list with bullets.** Type - and a space to start one.', art: () => (<><div className="mb-1 font-semibold">Books to reread</div>{['Hamlet', 'Dune', 'Frankenstein', 'Pride and Prejudice'].map((one) => <div key={one} className={`${serif} flex gap-1.5`}><Dot />{one}</div>)}</>) },
   'Numbered list': { text: '**A list in order, numbered for you.** Type 1. and a space.', art: () => (<><div className="mb-1 font-semibold">Reading the Rosetta Stone</div>{['Copy the Greek text', 'Find the names in cartouches', 'Match them to the hieroglyphs'].map((one, n) => <div key={one} className={`${serif} flex gap-1.5`}><span className="w-2.5 text-muted-foreground">{n + 1}.</span>{one}</div>)}</>) },
-  Checklist: { text: '**Track what to do with boxes to tick.** Type [] and a space.', art: () => (<>{[['Read Act 1', true], ['Learn the soliloquy', false], ['Book seats at the Globe', false]].map(([one, done]) => <div key={one as string} className={`${serif} flex items-center gap-1.5`}><MCheck done={done as boolean} tint={done ? 'green' : 'gray'} /><span className={done ? 'text-muted-foreground line-through' : ''}>{one as string}</span></div>)}</>) },
+  Checklist: { text: '**Track what to do with boxes to tick.** Type [] and a space.', art: () => (<>{[['Read Act 1', true], ['Learn the soliloquy', false], ['Book seats at the Globe', false]].map(([one, done]) => <div key={one as string} className={`${serif} flex items-center gap-1.5`}><Box done={done as boolean} /><span className={done ? 'text-muted-foreground line-through' : ''}>{one as string}</span></div>)}</>) },
   Quote: { text: "**Capture a quote, set apart from your own words.** Type > and a space.", art: () => (<div className="border-l-[3px] border-foreground/60 pl-2"><p className={`${serif} italic`}>To be, or not to be, that is the question.</p><p className="mt-1 text-[0.5588rem] text-muted-foreground">Hamlet, Act 3</p></div>) },
   Code: { text: '**Keep code exactly as typed, coloured by language.** Type ``` to start.', art: () => (<pre className="rounded-md bg-foreground/[0.06] px-2 py-1.5 font-mono text-[0.5588rem] leading-snug"><span style={tinted('purple')}>const</span> spice = <span style={tinted('green')}>'must flow'</span>{'\n'}<span style={tinted('blue')}>if</span> (fear) {'{'}{'\n'}  <span style={tinted('orange')}>face</span>(fear){'\n'}{'}'}</pre>) },
   'Newsletter columns': { text: '**Words that flow down one column and on into the next, as a newsletter.** One column again on a narrow page.', art: () => (<div className="columns-2 gap-3"><p lang="en" className={`${serif} hyphens-auto text-justify`}>Mary Shelley began the story one wet summer by Lake Geneva, when Byron asked each of his guests to write a ghost story. Hers kept growing long after the others gave up.</p></div>) },

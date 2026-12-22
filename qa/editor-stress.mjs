@@ -678,6 +678,11 @@ try {
     const kinds = part === 'turn-a' ? ['line', 'heading', 'quote', 'callout'] : ['nested bullet', 'numbered item', 'task', 'toggle']
     // Notes on blocks, and notes tied to words, each once.
     const margins = () => h.evaluate((ED) => { let n = 0; const ids = new Set(); [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.descendants((node) => { if (node.attrs?.margin) n++; for (const m of node.marks ?? []) if (m.type.name === 'marginNote') ids.add(m.attrs.id) }); return n + ids.size }, ED)
+    /** Notes drawn beside the page that nobody can see: something cuts them off or lies over them (a callout did, 22 Dec). */
+    const unseen = () => h.evaluate((ED) => [...[...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).querySelectorAll('.mf-margin-note')].filter((one) => {
+      const r = one.getBoundingClientRect(), page = one.closest('.note-pane').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+      return r.width && y > page.top + 60 && y < page.bottom - 90 && !one.contains(document.elementFromPoint(x, y))
+    }).map((one) => one.textContent.trim().slice(0, 30)), ED)
     /** Right-click on the words, “Turn into” › `into`. */
     const turn = async (spec, into) => {
       await rightClick(spec)
@@ -700,6 +705,8 @@ try {
           const text = await h.evaluate((ED) => [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.state.doc.textContent, ED)
           if (!text.includes(spec.words)) problems.push(`its words are gone after “${into}”`)
           if ((await margins()) !== marked) problems.push(`margin notes ${marked} → ${await margins()} after “${into}”`)
+          const lost = await unseen()
+          if (lost.length) problems.push(`kept but out of sight after “${into}”: ${lost.join(', ')}`)
           if (text.includes(spec.words) && back && into !== back) {
             // Turned back, its words and notes are all there; the shape may differ (a toggle turned into lines and
             // back holds its first line, the rest under it), and ⌘Z below must still bring back the note exactly.
@@ -760,6 +767,9 @@ try {
     }
     await openMore()
     const top = await lines(OPEN)
+    // “Kind” says what the note is now, right beside its arrow at the line's end (it stood in the middle, 22 Dec).
+    const kindEnds = await h.evaluate((q) => { const row = [...document.querySelectorAll(q)].at(-1).querySelector('[data-menu-line="Kind"]'); const at = (one) => one?.getBoundingClientRect(); const [word, arrow] = [at(row.querySelector('[data-menu-trail]')), at(row.querySelector('[data-icon="RightChevron"] svg'))]; return word && arrow ? Math.round(arrow.left - word.right) : null }, OPEN)
+    check('5. "…": “Kind” says the note’s kind right beside its arrow', kindEnds !== null && kindEnds >= 0 && kindEnds <= 16, `${kindEnds}px between them`)
     // The owner, 17 Dec: "One-row groups … and the Bin alone at the foot of every “⋯”" and ""Proofread" sits in both the
     // note's “⋯” and Writing tools": no group of one line, the Bin the last line of the last group in red, and Proofread
     // only inside “Writing tools”, never a line of the “…” itself.
