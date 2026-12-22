@@ -305,7 +305,7 @@ const everyItem: SlashItem[] = [
     title: 'Newsletter columns',
     group: 'Layout',
     // Told apart from "Columns" (blocks side by side) at a glance: its own sign and what it does.
-    hint: 'flowing on, as a newsletter',
+    hint: 'flowing on',
     keywords: ['columns', 'newsletter', 'flow', 'multi column', 'text in columns', 'magazine'],
     icon: <Newspaper />,
     when: (editor) => editor.can().setTextColumns(2),

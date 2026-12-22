@@ -200,8 +200,9 @@
 // under their group) it looks at every box under the note: 70 ms each way in a 7,017-block note, on every press
 // outside it. A class asks only the lines that wear `vim-cursor-line`.
 .tiptap.ProseMirror.haligtree-editor.ProseMirror-focused:not(.is-line):not(:is([data-cursor-line="off"], [data-room]) *) .vim-cursor-line:not(.is-empty[data-placeholder]:not([data-placeholder=""])) {
-  // More than any indent; the scrolling box's `overflow-x: hidden` takes the rest.
-  border-image: linear-gradient(var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent)), var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent))) fill 0 / 0 / 0 50rem;
+  // Past the page's edge from wherever the line is; the scrolling box's `overflow-x: hidden` takes the rest. At 50rem,
+  // measured from a margin note's own small box, the band of the line it is beside stopped short on a wide window.
+  border-image: linear-gradient(var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent)), var(--mf-cursor-line, color-mix(in srgb, currentColor 7%, transparent))) fill 0 / 0 / 0 100vw;
 }
 
 // A band never leaves the box its line is in. A code block is one line to the band and a box of its own: lit, the

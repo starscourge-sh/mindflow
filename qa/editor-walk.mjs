@@ -112,7 +112,20 @@ try {
   }, sel)
   check('student: the formula’s sheet opens under the line being written and covers no words', asked && covers.length === 0, JSON.stringify(covers))
   await shot('math-ask')
+  // The first formula of the window: its library is fetched as it lands, and its line is a line all the while.
+  await h.evaluate((sel) => {
+    window.__low = Infinity
+    const until = performance.now() + 2000
+    const look = () => {
+      const one = document.querySelector(`${sel} [data-type="block-math"]`)
+      if (one) window.__low = Math.min(window.__low, Math.round(one.getBoundingClientRect().height))
+      if (performance.now() < until) requestAnimationFrame(look)
+    }
+    look()
+  }, sel)
   await type('P = A(1 + r)^t'); await h.keyboard.press('Enter'); await wait(400)
+  const low = await h.evaluate(() => window.__low)
+  check('student: a formula takes its line from the first frame, never nothing until it is drawn', low >= 16 && low < Infinity, `${low}px at its lowest`)
   const latex = await h.evaluate((sel) => document.querySelector(sel).editor.getJSON().content.find((one) => one.type === 'blockMath')?.attrs.latex, sel)
   check('student: "/" "Math" asks for the formula at once and it lands in the maths block', asked && latex === 'P = A(1 + r)^t', JSON.stringify({ asked, latex }))
   let made = await outline()

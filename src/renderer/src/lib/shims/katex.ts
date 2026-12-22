@@ -21,6 +21,9 @@ function render(latex: string, element: HTMLElement, options?: Options): void {
   // the element itself inline, its parent for a block.
   const host = element.dataset.type ? element : element.parentElement
   element.style.visibility = "hidden"
+  // Its words hold its place, unseen: empty, a block formula had no height, so its line's number was drawn over the next
+  // one's and the page moved down as the formula came in (22 Dec, editor-walk's frames).
+  element.textContent = latex
   void load()
     .then((katex) => katex.render(latex, element, options))
     .then(
