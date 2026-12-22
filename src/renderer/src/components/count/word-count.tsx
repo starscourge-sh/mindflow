@@ -147,7 +147,8 @@ export function WordCount({ editor, whole = true }: { editor: Editor | null; /**
       // As much room under it as it stands off the foot. The browser holds a stuck thing inside the scroller's padding
       // (the bar's and New's room), so with less, scrolled to the note's end the pill was lifted back onto the last
       // line: “Normal” over the foot of “the water” as it was written (12 Dec, the long run).
-      stick.style.marginBottom = stick.style.bottom
+      // A task's description keeps none: its one spare line holds the pill (haligtree-editor.scss).
+      stick.style.marginBottom = `var(--mf-count-room, ${stick.style.bottom})`
       stick.append(holder)
       return stick
     }

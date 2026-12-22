@@ -6374,12 +6374,10 @@ html[data-block-carry] .tiptap-toolbar[data-variant="floating"] {
 
   // Vim's word and the count stand in that one line more: with a note's room kept for them too, "Subtasks" was 40px
   // lower for anyone with Vim on (22 Dec).
-  &:has(> :is(.tiptap-word-count, [data-count-room])) > .haligtree-editor-content {
-    padding-bottom: 0;
-  }
+  --mf-count-room: 0px;
 
-  > .tiptap-word-count {
-    bottom: 0.25rem;
+  .tiptap-word-count {
+    top: 0.125rem;
   }
 
   > .haligtree-editor-content {

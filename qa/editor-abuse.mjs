@@ -195,6 +195,16 @@ try {
       got = await turn('Milk', into)
       shot = true
     }
+    // Whatever it is now, line 1's number stands on its words (22 Dec: a toggle's stood on the empty line inside it).
+    const [number, words] = await h.evaluate(() => {
+      const mid = (one) => { const r = one?.getBoundingClientRect(); return r ? r.top + r.height / 2 : null }
+      const page = [...document.querySelectorAll('[data-open] .tiptap.ProseMirror')].find((one) => one.checkVisibility())
+      const text = document.createTreeWalker(page, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      while (text.nextNode()) if (text.currentNode.textContent.includes('Milk')) { range.selectNodeContents(text.currentNode); break }
+      return [mid([...document.querySelectorAll('[data-open] .mf-lines > .mf-line')].find((one) => one.checkVisibility())), mid(range)]
+    })
+    check(`…and its number is level with its words (${into})`, number !== null && Math.abs(number - words) <= 6, JSON.stringify({ number, words }))
     check(`turn a bullet into ${into}`, want(got, { text: 'Milk', ...expect }), got.missing ? got.titles : `${(got.bad ?? []).join('; ')}\n${got.tree}`)
   }
 
