@@ -210,7 +210,7 @@ export const POWERS: Power[] = [
     show: { view: 'today', at: '[data-write-here]', text: 'Click here, then write a line and press ↵.' } },
   { id: 'projectpicker', group: 'Tasks and time', name: 'Put it in a project with >', tryIt: 'Type a task, then > and the start of a project’s name, and pick it from the list.', line: 'Type > in a task and pick a project from the list that drops down, or name a new one.', keys: ['>'],
     show: { view: 'today', at: ROW, text: 'Type a task with > and the start of a project’s name, then pick it.' } },
-  { id: 'prioritytick', group: 'Tasks and time', name: 'Priority on the tick', tryIt: 'End a task with !!! for Urgent, !! for High or ! for Medium.', line: 'A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance.', keys: ['!'],
+  { id: 'prioritytick', group: 'Tasks and time', name: 'Priority on the tick', tryIt: 'End a task with !!! for Urgent, !! for High or ! for Medium.', line: 'A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance.', keys: ['!!'],
     show: { view: 'today', at: ROW, text: 'End a task with !!!, !! or ! and its tick takes the colour.' } },
   { id: 'projectboard', group: 'Tasks and time', name: 'A project as a board', tryIt: 'Open a project and choose “Board” at its top.', line: 'See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it.',
     show: { view: 'projects', text: 'Open a project and choose “Board” at its top.' } },

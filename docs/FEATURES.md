@@ -158,7 +158,7 @@ Tasks, timers and goals that check in on you.
 | --- | --- | --- | --- | --- | --- |
 | Write out your day `writeday` | Write Today’s list a task a line: ↵ for the next, ⇥ for a subtask, and O on a task starts one under it. | On Today, click the space under the list, then write a line and press ↵. | O ↵ ⇥ |  | wired |
 | Put it in a project with > `projectpicker` | Type > in a task and pick a project from the list that drops down, or name a new one. | Type a task, then > and the start of a project’s name, and pick it from the list. | > |  | wired |
-| Priority on the tick `prioritytick` | A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance. | End a task with !!! for Urgent, !! for High or ! for Medium. | ! |  | wired |
+| Priority on the tick `prioritytick` | A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance. | End a task with !!! for Urgent, !! for High or ! for Medium. | !! |  | wired |
 | A project as a board `projectboard` | See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it. | Open a project and choose “Board” at its top. |  |  | wired |
 | Goals with a road there `goals` | Each goal counts the days left and keeps a log of how it is going, in one list you sort by any column. | Right-click a task and choose “Turn into a goal…”. | G E |  | wired |
 | Routines `routines` | Say every day, every Monday or every 3 days, and the task comes back by itself. | Type a task that ends with every Monday. | G O |  | wired |

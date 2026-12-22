@@ -51,17 +51,16 @@ export const saveKeys = (next: KeyChanges): void => {
 }
 
 /**
- * Keys that stay as they are. Some do their job by being the key (Esc, ↵, the
- * arrows, typing / or + or a task's !alert), some stand for a run (1 to 4, ⌘1 to ⌘9), ⌘, ⌘O and ⌘Q
- * are taken before the page sees them, and the editor's own formatting keys are
- * kept so writing always behaves the same.
+ * Keys that stay as they are. Some do their job by being the key (Esc, ↵, the arrows, a task's !alert, what is typed in
+ * a note: / @ [[ or Vim's > >), some are held for a click (⌥, ⇧⌥), some stand for a run (1 to 4, ⌘1 to ⌘9), some are
+ * the Mac's own in every app (⌘W, ⌘C, ⌘A), ⌘, ⌘O and ⌘Q are taken before the page sees them, and the editor's own
+ * formatting keys are kept so writing always behaves the same.
  */
 export const fixed = (keys: string): boolean =>
-  /Esc|↵|←|→|↑|↓|Space|⇥|⌫/.test(keys) ||
-  ['/', '+', '⌘', '⌥', '⌘,', '⌘O', '⌘Q', '⌘Z', '⌘1', '1', '⌘B', '⌘I', '⌘U', '⇧⌘S', '⌥⌘T'].includes(keys) ||
-  /^⌥⌘\d$/.test(keys) ||
-  // Words typed in a task ("!alert") or read by quick capture, not keys.
-  keys.startsWith('!') || SHORTCUTS.some((one) => one.keys === keys && one.group === READS)
+  /Esc|↵|←|→|↑|↓|Space|⇥|⌫/.test(keys) || /^[⌃⌥⇧⌘]+$/.test(keys) || /^⌥⌘\d$/.test(keys) ||
+  ['⌘,', '⌘O', '⌘Q', '⌘W', '⌘A', '⌘C', '⌘X', '⌘V', '⌘Z', '⇧⌘Z', '⌘1', '1', '⌘B', '⌘I', '⌘U', '⇧⌘S', '⌥⌘T', '+'].includes(keys) ||
+  // Words typed in a task ("!alert") or read by quick capture, and characters typed in a note: not keys to press.
+  keys.startsWith('!') || SHORTCUTS.some((one) => one.keys === keys && (one.group === READS || (one.where === 'In a note' && !/[⌃⌥⇧⌘]/.test(keys))))
 
 /** Each changeable default, once, with every place it works. */
 export const KEYED = [...new Set(SHORTCUTS.map((one) => one.keys))]
