@@ -409,7 +409,7 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   : `@container relative flex min-h-12 min-w-0 flex-col items-start gap-0.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent/60 ${now ? 'bg-accent' : 'bg-foreground/[0.04]'}`}
                 style={style}>
                 {/* A day's quiet words sit on its fill (a marked day's colour, today's wash): the strong quiet ink reads at 4.5:1 on each, where Faded Ink fell to 3.8:1. */}
-                <span className="flex w-full items-baseline gap-1">
+                <span className={`flex w-full items-baseline gap-1 ${calendar ? '' : 'flex-wrap'}`}>
                   {calendar
                     ? <span data-day-number aria-current={now ? 'date' : undefined} className={dayNumberLook(now, false, false)}>{fact.date}</span>
                     : <span className={`text-xs tabular-nums ${now ? 'font-semibold text-(--mf-accent-words)' : gone ? 'text-(--mf-muted-strong)' : 'text-foreground'}`}>{fact.date}</span>}
@@ -421,9 +421,10 @@ export function DayGrid({ days, onOpenDay, label, calendar = false }: { days: st
                   )}
                   {/* What was caught, as a dot each (a number past seven), small and tight: "6 caught" in tiny grey type in a
                       row of mostly empty cells read as a table, not a week (3 Dec pass). The words are in its label.
-                      Past seven, one dot "×9": a bare "9" beside the date read as a second date ("8 •9  9 •9", 13 Dec). */}
+                      Past seven, one dot "×9": a bare "9" beside the date read as a second date ("8 •9  9 •9", 13 Dec).
+                      In a narrow window they go under the date, never on over the next day's. */}
                   {!calendar && !!kept.get(day) && (
-                    <span data-caught-dots aria-hidden className="ml-auto flex shrink-0 items-center gap-[0.1765rem] self-center">
+                    <span data-caught-dots aria-hidden className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-[0.1765rem] self-center">
                       {kept.get(day)! > 7
                         ? <><span className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" /><span className="text-[0.6875rem] text-(--mf-muted-strong) tabular-nums">×{num(kept.get(day)!)}</span></>
                         : Array.from({ length: kept.get(day)! }, (_, n) => <span key={n} className="size-[0.3529rem] rounded-full bg-[var(--tt-brand-color-400)]" />)}

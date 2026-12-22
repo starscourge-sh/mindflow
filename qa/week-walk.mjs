@@ -655,13 +655,13 @@ try {
       // What the line draws, in order: each fact's words (its example in brackets when empty) and the words between.
       const said = [...line.querySelectorAll('input, span')].filter((one) => !one.children.length && seen(one))
         .map((one) => one.matches('input') ? (one.value || `[${one.placeholder}]`) : one.textContent.trim()).filter(Boolean)
-      return { said, empty: [...line.querySelectorAll('[data-fact]')].filter((one) => seen(one) && !one.value && one.getAttribute('data-fact') !== 'Died').map((one) => one.getAttribute('data-fact')) }
+      // Its own facts only: a person's page left behind this one keeps its line in the page's markup.
+      return { said, facts: [...line.querySelectorAll('[data-fact]')].filter((one) => one.value).length, empty: [...line.querySelectorAll('[data-fact]')].filter((one) => seen(one) && !one.value && one.getAttribute('data-fact') !== 'Died').map((one) => one.getAttribute('data-fact')) }
     })
     await h.mouse.move(2, 300); await wait(400)
     const atRest = await factLine()
-    const facts = await h.evaluate(() => [...document.querySelectorAll('[data-person-line] [data-fact]')].map((one) => one.value).filter(Boolean).length)
     check('Sources › a person: at rest, no fact is drawn empty, its label alone (“Born”), and no “·” starts or ends the line',
-      !!atRest && atRest.empty.length <= (facts ? 0 : 1) && atRest.said[0] !== '·' && atRest.said.at(-1) !== '·', JSON.stringify({ atRest, facts }))
+      !!atRest && atRest.empty.length <= (atRest.facts ? 0 : 1) && atRest.said[0] !== '·' && atRest.said.at(-1) !== '·', JSON.stringify(atRest))
     const personLine = h.locator('[data-person-line]').first()
     if (await personLine.count()) { await personLine.hover(); await wait(400) }
     const pointed = await factLine()
@@ -790,6 +790,9 @@ try {
       return { text: words.innerText, fits: inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && inner.left >= outer.left - 1 && inner.right <= outer.right + 1 }
     })
     check("Week's page: light look, narrow window: the banner's name still whole inside it", narrow.none || narrow.fits, JSON.stringify(narrow))
+    // Six dots ran on over the next day's number here ("15 ••••16", 22 Dec sheets).
+    const strayed = await h.evaluate(() => [...document.querySelectorAll('[data-page] [data-caught-dots]')].filter((one) => one.checkVisibility()).map((one) => ({ one: one.getBoundingClientRect(), cell: one.closest('[data-grid-day]').getBoundingClientRect() })).map(({ one, cell }) => one.right <= cell.right + 0.5 && one.left >= cell.left && one.bottom <= cell.bottom + 0.5))
+    check("Week's page, narrow: each day's dots stay inside its own day", strayed.length > 3 && strayed.every(Boolean), JSON.stringify(strayed))
     await s.size(1300, 900); await s.look(had === 'paper' ? 'light' : had ?? 'dark'); await wait(1000)
     await field('People').scrollIntoViewIfNeeded(); await field('People').click(); await wait(400)
     check("Week's page: the summary changed, Hal AI's kept draft still not offered again", (await panel()) === 'none', await panel())
