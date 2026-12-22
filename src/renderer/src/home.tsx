@@ -3743,10 +3743,10 @@ export function Home(): React.JSX.Element {
           </RowMenu>
           <DropdownMenu modal={false} open={footMenu} onOpenChange={(open) => (open && setFootCut(false), setFootMenu(open))}>
             <DropdownMenuTrigger asChild>
-              <button type="button" data-foot-book="" aria-label={`${APP_NAME} menu`} onContextMenu={(event) => openBookMenu(event, openBook)}
+              <button type="button" data-foot-book="" aria-label={narrow ? `${APP_NAME} menu` : undefined} onContextMenu={(event) => openBookMenu(event, openBook)}
                 className={`flex min-w-0 items-center gap-2 text-(--mf-muted-strong) transition-colors hover:bg-accent/60 data-[state=open]:bg-accent/60 ${narrow ? NARROW_ICON : 'flex-1 rounded-md px-2 py-1.5'}`}>
                 <AliveIcon icon={GearIcon} size={16} />
-                {!narrow && <BookName fixed={SANDBOX ? 'Sandbox' : undefined} />}
+                {!narrow && <><BookName fixed={SANDBOX ? 'Sandbox' : undefined} /><span className="sr-only">, {APP_NAME} menu</span></>}
                 {!narrow && <AliveIcon icon={DownChevron} size={14} className="text-muted-foreground" />}
               </button>
             </DropdownMenuTrigger>

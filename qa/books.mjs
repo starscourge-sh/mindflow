@@ -75,7 +75,7 @@ let book, pictureCapture, linkCapture, draftWords = 'Unsent draft words kept ove
   const c = await launch()
   const first = await shelf(c)
   check('My book is the one open, by that name', first.current === 'default' && first.name === 'My book' && first.books.length === 1, JSON.stringify(first))
-  check('the sidebar says My book', (await c.h.$eval('[aria-label="Haligtree menu"]', (one) => one.textContent).catch(() => '')).includes('My book'))
+  check('the sidebar says My book', (await c.h.$eval('[data-foot-book]', (one) => one.textContent).catch(() => '')).includes('My book'))
   // An everyday user with one book clicks its name: the menu has no shelf of one book and no “New book…”. A first run
   // opens on the welcome, over the sidebar: left first as a person leaves it (as the pickers part below does).
   {
@@ -156,7 +156,7 @@ const before = print()
   check('the copy is new here, numbered here', map.id !== pictureCapture && linked.id !== linkCapture)
   const state = await c.v('onboarding:state')
   check('a new book gets Getting started, not the whole welcome', !state.firstRun && !!state.welcomed)
-  check('the sidebar says Scratch', (await c.h.$eval('[aria-label="Haligtree menu"]', (one) => one.textContent).catch(() => '')).includes('Scratch'))
+  check('the sidebar says Scratch', (await c.h.$eval('[data-foot-book]', (one) => one.textContent).catch(() => '')).includes('Scratch'))
   // Two books now: the foot's menu shelves both, and still has no “New book…” (made in Settings only).
   const two = await footMenu(c)
   check('two books: the foot\'s menu shelves both, with no “New book…” row', two.menu && two.books.length === 2 && two.books.includes(book) && two.books.includes('default') && !two.newRow, JSON.stringify(two))
@@ -177,7 +177,7 @@ await wait(1200)
   await c.v('onboarding:set', { welcomed: new Date().toISOString(), newsSeen: true, welcoming: false, pageHints: false })
   await c.h.reload(); await c.h.waitForTimeout(1500)
   await stub(c)
-  await c.h.click('[aria-label="Haligtree menu"]')
+  await c.h.click('[data-foot-book]')
   await c.h.waitForSelector('[data-slot="dropdown-menu-content"] [data-book="default"]', { timeout: 4000 })
   check('the menu under the book’s name lists every book, and no Sandbox among them', (await c.h.$$('[data-slot="dropdown-menu-content"] [data-book]')).length === 2 && !(await c.h.$('[data-slot="dropdown-menu-content"] [data-book="sandbox"]')))
   await c.h.click('[data-slot="dropdown-menu-content"] [data-book="default"]')

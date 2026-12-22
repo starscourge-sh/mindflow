@@ -378,7 +378,7 @@ Items:
 - **Three charts, where to use them** (the owner, 22 Dec: "this is pretty cool, suggest places to use it", activity rings; "this too", a donut chart and a radar chart; pictures, film and notes in ~/Documents/haligtree/Studio/research/charts-22dec). Places suggested the same day, nothing built. **waiting for the owner's pick** **22 Dec, the owner: "show me mockups first"**: mock-ups of the tick ring on the focus timer and the donut made (claude.ai/artifact/W1xrQmRQL1g2iNHi3WjF7X; copies in charts-22dec/mock). The donut's place is the Journal's Year page (“Where captures go”), not Stats. Build nothing before their yes. **Redone 22 Dec** after "look and act nothing like the referece" and "new options, dig deeper": see 22 Dec, 10:59, points 2 and 3.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
-## 22 Dec, 10:59: thirteen points from the owner
+## 22 Dec, 10:59: thirteen points from the owner, and one since
 
 Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Their words, then where each stands.
 
@@ -386,15 +386,16 @@ Pictures 6509 to 6515 in ~/Documents/haligtree/Studio/research/asks-22dec/. Thei
 2. "try again with (leave the current onws) new options , dig deeper" (where to use the rings, the donut and the radar). **Mock-ups with the owner**: nine new places as working cards, the old five kept, claude.ai/artifact/W1xrQmRQL1g2iNHi3WjF7X. My picks: lines never seen again (Review), write, keep, remember (Journal's Day), kept against opened again (month's digest).
 3. "your founut version look and act nothing like the referece". **Redone on the same page**, beside the one they sent: parts close, pull out and glide as its code does.
 4. "to the mockups add a plain report, i mean just the numbers and their line kind of report, no fancy ui at all, almost a spreadsheet". **Added** to claude.ai/artifact/8RZJaGKmi2uNdj7A7dcVnM.
-5. "bring them in" (the finished branch onto main).
+5. "bring them in" (the finished branch onto main). **Done** 22 Dec, 11:50 (b8a8097f9, 169 commits). The next part, the 14 bugs, waits for its checks.
 6. "the docs page without high fidenlity exmples similar to the 'how haligtree works page' or the settings, but even more realistic, right now feels like an endless wall of text". **working** (a helper, branch docs-page of the site).
 7. "not much of a difference here, still does not feel premium, or apple, still just feels like a flat mockup" (the timer). **Mock-ups with the owner**: glass, dial and flaps, claude.ai/artifact/9BTa4ux3d5L2UbeYRpVzvF. I recommend glass. Row 168 of found-22dec goes with it.
 8. "i was wrong here, i actually prefer the shapes of the old version" (the Map). **Done**: the old Map is back whole, drawing and layout.
 9. "if anything you find is an issue. just fix it, stop waisting time". Standing rule since.
-10. "once again another example of something allegedly in the app , but ive never seen before or even knew ws in. ... do you document this stuff in the docs page of the site?" (`rating:5`, `author:`). They were nowhere. **working**: named in ⌘K, in powers.ts and on the docs page.
+10. "once again another example of something allegedly in the app , but ive never seen before or even knew ws in. ... do you document this stuff in the docs page of the site?" (`rating:5`, `author:`). They were nowhere. Named in ⌘K, in powers.ts and FEATURES.md; the docs page is with point 6. **working**
 11. "arent you batching tests?" and "i notice you ar emaxing out my cpu". **Done** (99e8de0a2): one batch a round, behind their own apps.
-12. "once again , everything should be fixed" (the 14 bugs of the two audits). **working**: seven done by the first helper (e2cbb11c8 to b111329c0), the rest with the second.
-13. "archive them" (PDF highlights on Start fresh). **Done** (ba98c10e6).
+12. "once again , everything should be fixed" (the 14 bugs of the two audits). **All 14 fixed**, on worktree-agent-ac222b447063b3afa, being checked before main.
+13. "archive them" (PDF highlights on Start fresh). **Done** (ba98c10e6), with the 14 bugs.
+14. (11:46, picture 6516) "what are the unlines for?" (the blue dotted lines under words). They are “Mark mistakes as I write”; the lines never said so. **Done**: pointed at, a line says why; right-click has the fix (row 212 of found-22dec).
 
 ## Audit, 14 Dec: the true state of every item not marked done below
 
