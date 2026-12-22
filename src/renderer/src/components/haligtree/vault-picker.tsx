@@ -54,7 +54,7 @@ export function VaultPicker(): React.JSX.Element | null {
   }
   const title = asked.into ? `Import into ${asked.into}` : 'Import a vault'
   return (
-    <div data-vault-picker="" className="fixed inset-0 z-[80] flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={close}>
+    <div data-vault-picker="" className="fixed inset-0 z-(--layer-sheet) flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={close}>
       <div role="dialog" aria-modal="true" aria-label={title} className="w-[min(32rem,92vw)] overflow-hidden rounded-xl bg-popover shadow-(--mf-panel-shadow) animate-in fade-in-0 zoom-in-95 duration-150" onMouseDown={(event) => event.stopPropagation()}>
         <div className="border-b px-4 pt-4 pb-3">
           <h2 className="font-serif text-lg leading-tight text-foreground">{title}</h2>

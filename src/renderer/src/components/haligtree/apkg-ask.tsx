@@ -61,7 +61,7 @@ export function ApkgAskSheet(): React.JSX.Element {
   const name = ask.names.join('; ') || 'This deck'
   return (
     <AnimatePresence>
-      <motion.div key="apkg-ask" data-apkg-ask="" className="fixed inset-0 z-[80] flex items-start justify-center bg-black/40 pt-[16vh]"
+      <motion.div key="apkg-ask" data-apkg-ask="" className="fixed inset-0 z-(--layer-sheet) flex items-start justify-center bg-black/40 pt-[16vh]"
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.14, ease: [0.42, 0, 0.58, 1] as const } }} transition={{ duration: 0.16, ease: [0.42, 0, 0.58, 1] as const }}>
         <motion.div ref={card} role="dialog" aria-modal="true" aria-label={`Before ${name} comes in`}
           initial={{ opacity: 0, transform: shift('translateY(8px) scale(0.98)') }}

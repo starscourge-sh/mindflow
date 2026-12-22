@@ -160,6 +160,18 @@ const before = print()
   // Two books now: the foot's menu shelves both, and still has no “New book…” (made in Settings only).
   const two = await footMenu(c)
   check('two books: the foot\'s menu shelves both, with no “New book…” row', two.menu && two.books.length === 2 && two.books.includes(book) && two.books.includes('default') && !two.newRow, JSON.stringify(two))
+  // The same shelf for someone who has the interface at 150%: the book's name and the line under it each keep a line
+  // tall enough for their letters, whose tops were cut off (its lines were set in pixels and did not grow).
+  await c.v('settings:set', { interfaceSize: 150 }); await c.h.waitForTimeout(600)
+  await c.h.locator('[data-foot-book]').first().click({ timeout: 8000 }).catch(() => {})
+  await c.h.waitForSelector('[role=menu] [data-book-caption]', { timeout: 4000 }).catch(() => {}); await c.h.waitForTimeout(300)
+  const caption = await c.h.evaluate(() => [...document.querySelectorAll('[role=menu] [data-book-caption] > span')].map((one) => {
+    const look = getComputedStyle(one)
+    return { words: one.textContent, letters: parseFloat(look.fontSize), line: parseFloat(look.lineHeight), box: one.clientHeight }
+  }))
+  await c.h.screenshot({ path: `${process.env.QA_SHOTS ?? '/tmp'}/books-caption-150.png` })
+  check('at 150% the turned book\'s name and its line are whole', caption.length === 2 && caption.every((one) => one.line >= one.letters * 1.3 && one.box >= Math.floor(one.line)), JSON.stringify(caption))
+  await c.h.keyboard.press('Escape'); await c.v('settings:set', { interfaceSize: 100 }); await c.h.waitForTimeout(400)
   await c.h.evaluate(() => window.api.captures.create({ body: 'Scratch thought' }))
   await c.h.waitForTimeout(1500)
   check('a backup of the book, in its own place', existsSync(join(root, 'backups', 'books', book, 'database', `haligtree-${day()}.db`)))

@@ -755,7 +755,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
   }
   const shapes: Shape[] = [...(Object.keys(SIZES) as Size[]), ...(page ? ['note' as const] : [])]
   return (
-    <div data-share-card className="fixed inset-0 z-[1000] grid place-items-center bg-black/40 animate-in fade-in-0 duration-150" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div data-share-card className="fixed inset-0 z-(--layer-sheet) grid place-items-center bg-black/40 animate-in fade-in-0 duration-150" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div role="dialog" aria-label="Share as picture" className={`flex max-h-[calc(100vh-48px)] w-[520px] max-w-[calc(100vw-24px)] flex-col gap-4 rounded-xl p-5 ${FLOAT} animate-in zoom-in-95 duration-200`}>
         <h2 className="font-serif text-xl leading-tight font-semibold text-foreground">Share as picture</h2>
         <div className="grid min-h-0 place-items-center">
