@@ -60,8 +60,7 @@ export function ContinueReading({ heading, extra = [] }: { heading: (count: numb
   return (
     // On the page's one left edge, as every other part of Home (px-5, as "Lately"): a wider page gave it 12px more (the owner, 27 Nov: "look at 3 and 4").
     <section className="flex flex-col gap-3 px-5" data-continue-reading>
-      {/* Over the row: a tilted cover drawn past the row's top lay on "Show all" in a narrow pane (13 Dec, test frames). */}
-      <div className="relative z-20">{heading(going.length + extra.length)}</div>
+      {heading(going.length + extra.length)}
       {going.length > 0 && <ReadingRow going={going} />}
       {extra.length > 0 && <div className="continue-reading">{extra}</div>}
     </section>

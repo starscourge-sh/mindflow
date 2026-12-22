@@ -20,6 +20,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, LayoutGrid, List as LayoutList 
 import { DROP_LIT } from './sortable'
 import { Tiles } from './tab-chips'
 import { InkDot } from './dot'
+import { FLOAT_ROOM } from '@/lib/traffic-lights'
 
 /**
  * Display, the way Todoist and Linear do it: one button on a list that holds
@@ -928,7 +929,7 @@ export function Display<T>({ view, onChange, facets, sorts: given, groups: offer
       <PopoverContent
         align="end"
         // Kept 12px clear of the window's edge, rounded corner and all.
-        collisionPadding={{ top: 52, right: 12, bottom: 12, left: 12 }}
+        collisionPadding={FLOAT_ROOM}
         tabIndex={-1}
         // Opened, the panel holds the keys, not its first control: a ring on
         // the first sort before you have pressed anything reads as a mistake.

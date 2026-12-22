@@ -79,11 +79,17 @@ const answer = async (words) => {
   await h.keyboard.press('Enter'); await wait(350)
 }
 const skip = async () => { await h.waitForSelector('[data-ask-skip]', { timeout: 4000 }); await h.click('[data-ask-skip]'); await wait(350) }
+let edge = Infinity
 const cite = async (words, end = true) => {
   if (end) await ed((editor) => editor.commands.focus('end'))
   await type(' /'); await wait(300); await type('cite'); await wait(400)
   const picked = await h.evaluate(() => document.querySelector('.tiptap-slash-menu .is-selected')?.textContent ?? '')
   await h.keyboard.press('Enter'); await wait(400)
+  // How far the sheet stands from the page's own right edge, at its nearest over the run (22 Dec: 4px, at the end of a line).
+  edge = Math.min(edge, await h.evaluate(() => {
+    const [sheet, page] = ['[data-ask]', '[data-pane]'].map((one) => document.querySelector(one)?.getBoundingClientRect())
+    return sheet && page ? Math.round(page.right - sheet.right) : -1
+  }))
   await answer(words)
   return picked
 }
@@ -120,6 +126,7 @@ try {
   // 2. An ISBN, and a second DOI with two authors.
   await cite('9780141439518'); await h.waitForFunction(() => /Austen/.test(document.body.innerText), null, { timeout: 6000 }); await wait(200)
   await cite('https://doi.org/10.1000/pair, pp. 3-5'); await h.waitForFunction(() => /Lee & Park/.test(document.body.innerText), null, { timeout: 6000 }); await wait(200)
+  check('“Cite a source” opened at the end of a line keeps 12px from the page\'s edge', edge >= 12, `${edge}px`)
   const texts = await chipTexts()
   check('an ISBN is looked up in Open Library: "(Austen, 2003)"', texts.includes('(Austen, 2003)'), JSON.stringify(texts))
   check('a doi.org link with pp.: "(Lee & Park, 2021, pp. 3-5)"', texts.includes('(Lee & Park, 2021, pp. 3-5)'), JSON.stringify(texts))

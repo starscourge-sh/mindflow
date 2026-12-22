@@ -251,13 +251,13 @@ export function AllTab({ books, collections, offers, filter, onFilter, query, pi
           </div>
         ) : collection && !query.trim() ? (
           // A collection with nothing in it yet is a place to fill, not a search that missed: the way to fill it.
-          <div className="-ml-5" data-reading-empty-collection>
+          <div className="-mx-5" data-reading-empty-collection>
             <Empty title={`${collection.name} is empty`}
               action={<Button size="sm" className="cursor-pointer" onClick={() => (chime('tap'), onFilter('all'))}>Choose from all books</Button>}>
               Right-click any cover and choose “Add to collection”, add it from the book’s details, or drop a PDF or an EPUB on its name.
             </Empty>
           </div>
-        ) : <div className="-ml-5"><Empty found title="Nothing to show">{nothing}</Empty></div>}
+        ) : <div className="-mx-5"><Empty found title="Nothing to show">{nothing}</Empty></div>}
       </div>
     </div>
   )

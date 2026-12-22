@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn"
 import { openCue } from "@/lib/sound"
 
 import { Popover as PopoverPrimitive } from "radix-ui"
+import { FLOAT_ROOM } from "@/lib/traffic-lights"
 
 function Popover({
   ...props
@@ -26,7 +27,7 @@ function PopoverContent({
   // edge to do it. This is the gap it keeps instead. A panel is as tall as
   // what it holds, and scrolls only when that is more than the room it has.
   // The top gap is the title bar's: a panel never covers the window's own buttons.
-  collisionPadding = { top: 52, right: 8, bottom: 8, left: 8 },
+  collisionPadding = FLOAT_ROOM,
   bare = false,
   ref,
   ...props

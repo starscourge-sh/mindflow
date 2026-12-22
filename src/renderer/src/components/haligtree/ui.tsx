@@ -84,6 +84,7 @@ import { formatBarShown } from '@/components/selection/selection-menu'
 import { NoteQuestions, useQuestionsHere } from './note-questions'
 import '@/lib/carry-cursor'
 import { Rest } from './scenery'
+import { FLOAT_ROOM } from '@/lib/traffic-lights'
 
 /**
  * True from a press in the words that picks some of them until the pick is let
@@ -1629,7 +1630,7 @@ function AskSheet({ at, review, label, onLeave, children, ...rest }: { at: Eleme
   return (
     <Popover open onOpenChange={(open) => !open && onLeave()}>
       <PopoverAnchor virtualRef={anchor} />
-      <PopoverContent side="bottom" align={at ? 'start' : 'center'} sideOffset={8} collisionPadding={{ top: 52, right: 12, bottom: 12, left: 12 }} aria-label={label} data-finish-sheet={review || undefined} {...rest}
+      <PopoverContent side="bottom" align={at ? 'start' : 'center'} sideOffset={8} collisionPadding={FLOAT_ROOM} aria-label={label} data-finish-sheet={review || undefined} {...rest}
         // The field takes the focus, not the sheet; a menu closing never takes it back (quietClose).
         onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('input, [data-sure-yes]')?.focus() }}
         // Only a press outside, Esc or Cancel lets it go: the menu that opened it still moves the focus about as it closes.

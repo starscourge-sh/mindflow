@@ -1890,12 +1890,12 @@ const captureTint = (color: string): React.CSSProperties => ({
   boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${color} var(--cal-edge), transparent)`
 })
 
-const CAUGHT = 'What waits in the Inbox, when it was caught'
+const CAUGHT_LINE = 'What waits in the Inbox, when it was caught'
 /** What Day and Week show besides tasks and events: captures, as marks at their minute. One choice, so a switch on the bar where Month's ⋯ stands; a menu only on a bar with no room, which holds the panels too. */
 function DayShowMenu({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; /** The panels, when the bar has no room for their buttons. */ children?: React.ReactNode }): React.JSX.Element {
   if (!children) return (
-    <Tip label={CAUGHT}>
-      <Button variant="ghost" size="icon-sm" data-day-captures-switch aria-label={CAUGHT} aria-pressed={on} className="aria-pressed:bg-accent" onClick={() => onChange(!on)}><Inbox /></Button>
+    <Tip label={CAUGHT_LINE}>
+      <Button variant="ghost" size="icon-sm" data-day-captures-switch aria-label={CAUGHT_LINE} aria-pressed={on} className="aria-pressed:bg-accent" onClick={() => onChange(!on)}><Inbox /></Button>
     </Tip>
   )
   return (
@@ -1907,7 +1907,7 @@ function DayShowMenu({ on, onChange, children }: { on: boolean; onChange: (on: b
       </Tip>
       <DropdownMenuContent align="end" className="w-56 text-control">
         <DropdownMenuLabel>Show</DropdownMenuLabel>
-        <DropdownMenuCheckboxItem data-day-captures-switch checked={on} onCheckedChange={onChange} onSelect={(event) => event.preventDefault()}>{CAUGHT}</DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem data-day-captures-switch checked={on} onCheckedChange={onChange} onSelect={(event) => event.preventDefault()}>{CAUGHT_LINE}</DropdownMenuCheckboxItem>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

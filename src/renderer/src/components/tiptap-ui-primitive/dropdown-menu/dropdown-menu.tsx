@@ -7,6 +7,7 @@ import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
 import { quietClose } from "@/lib/quiet-focus"
 import { escOneLayer } from "@/lib/menu-keys"
 import { useShieldedOpen, useShutForSearch } from "@/components/ui/context-menu"
+import { FLOAT_ROOM } from "@/lib/traffic-lights"
 
 
 function DropdownMenu({
@@ -31,9 +32,6 @@ function DropdownMenuTrigger({
   )
 }
 
-/** The room a menu and its submenus keep from the window's edges: clear of the title bar's buttons, never touching a side. */
-const ROOM = { top: 52, right: 10, bottom: 10, left: 10 }
-
 function DropdownMenuContent({
   className,
   align = "start",
@@ -44,7 +42,7 @@ function DropdownMenuContent({
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         ref={openChime}
-        collisionPadding={ROOM}
+        collisionPadding={FLOAT_ROOM}
         data-slot="tiptap-dropdown-menu-content"
         sideOffset={sideOffset}
         align={align}
@@ -133,7 +131,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.SubContent
-        collisionPadding={ROOM}
+        collisionPadding={FLOAT_ROOM}
         data-slot="tiptap-dropdown-menu-sub-content"
         onEscapeKeyDown={escOneLayer}
         className={cn("tiptap-dropdown-menu-sub-content", className)}

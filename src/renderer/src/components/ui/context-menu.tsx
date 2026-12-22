@@ -12,12 +12,10 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
 import { withMenuIcon } from "./menu-icon"
 import { ChevronRight as ChevronRightIcon } from '@/components/ui/icons'
+import { FLOAT_ROOM } from "@/lib/traffic-lights"
 
 /** A menu row never shows a tip (one hover, one surface): its extra words go in the row or in its preview card. */
 type NoTip<P> = Omit<P, 'title'> & { title?: never }
-
-/** Clear of the window's edges, and of the title bar at the top, where the window's own buttons sit. */
-const MENU_ROOM = { top: 52, right: 12, bottom: 12, left: 12 }
 
 /**
  * A menu open is modal as before (the page behind takes no hover, press or scroll, and a press outside only closes the
@@ -102,7 +100,7 @@ function ContextMenuContent({
         // Kept clear of the window's edges (sliding off its opening point if it must, so it never
         // covers the window's own buttons), never touching them, and never
         // taller than the room it has: only a menu that cannot fit scrolls.
-        collisionPadding={MENU_ROOM}
+        collisionPadding={FLOAT_ROOM}
         sticky="always"
         className={cn("z-[51] flex max-h-(--radix-context-menu-content-available-height) min-w-32 origin-(--radix-context-menu-content-transform-origin) flex-col overflow-hidden rounded-float", FLOAT, " data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-60", className , "min-w-fit")}
         {...props}
@@ -301,7 +299,7 @@ function ContextMenuSubContent({
     <ContextMenuPrimitive.Portal>
     <ContextMenuPrimitive.SubContent
       ref={markKeyed}
-      collisionPadding={MENU_ROOM}
+      collisionPadding={FLOAT_ROOM}
       sticky="always"
       data-slot="context-menu-sub-content"
         onEscapeKeyDown={escOneLayer}

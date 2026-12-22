@@ -16,6 +16,7 @@ import { TaskRows } from './tasks-view'
 import { POP_ISLANDS, refuse, stage, toast } from './ui'
 import type { RowItem } from './row-menu'
 import { InkDot } from './dot'
+import { FLOAT_ROOM } from '@/lib/traffic-lights'
 
 /** Where something is on the Calendar: a day, or a time on it for a length; `until`, the last day of an event over several days. */
 export type Place = { day: string; minute: number | null; length: number; until?: string }
@@ -47,8 +48,6 @@ let travel: { to: string; rect: DOMRect } | null = null
 /** The page turned to show where the words put the draft: it is simply there, nothing travels. */
 export const stayPut = (): void => void (travel = null)
 
-/** Kept clear of the window's edges, and of the traffic lights (DESIGN.md, The Room to Breathe Rule). */
-const ROOM = { top: 52, right: 12, bottom: 12, left: 12 }
 /** One width, for an event and for a task. */
 const WIDE = 320
 /**
@@ -68,14 +67,14 @@ const TALL = 17.5
 type Side = 'right' | 'left' | 'bottom' | 'top'
 /** Beside the draft where there is room for it, on the right first; with none on either side, under it, or over it: never on top of it. */
 const sideFor = (at: DOMRect): Side => {
-  const need = WIDE + 7 + 6 + ROOM.right
+  const need = WIDE + 7 + 6 + FLOAT_ROOM.right
   if (window.innerWidth - at.right >= need) return 'right'
   if (at.left >= need) return 'left'
   // A short window has no room to grow a card above or under its draft: the form
   // was cut off inside the card’s scroller (24 Nov walk, 560×400 Month). Prefer
   // beside anyway; collision padding keeps the card in the window.
   if (window.innerHeight < 520) return window.innerWidth - at.right >= at.left ? 'right' : 'left'
-  return window.innerHeight - at.bottom >= at.top - ROOM.top ? 'bottom' : 'top'
+  return window.innerHeight - at.bottom >= at.top - FLOAT_ROOM.top ? 'bottom' : 'top'
 }
 
 /**
@@ -359,7 +358,7 @@ function Shell({ kind, label, side, opened, head, children, tied, onEscape, onKe
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
     // Beside its thing: down to the window's edge from just past the thing's middle. Under it: what is left below the
     // popover where it opens (its gap and its point are 13px). Over it: none, it would grow down onto its thing.
-    const under = !at ? 0 : window.innerHeight - ROOM.bottom - (beside ? at.top + at.height / 2 + TIE : at.bottom + 13 + tall)
+    const under = !at ? 0 : window.innerHeight - FLOAT_ROOM.bottom - (beside ? at.top + at.height / 2 + TIE : at.bottom + 13 + tall)
     return Math.max(0, Math.min((opened ? KEPT.open : KEPT.fresh) * rem, under))
   }
   // Whose the point is (see the card below), decided as it opens, with its side.
@@ -379,7 +378,7 @@ function Shell({ kind, label, side, opened, head, children, tied, onEscape, onKe
       data-beside={opened ? '' : undefined}
       // A field in it that lets go of the keys (↵ in the place, a tag kept) hands them to the popover itself, never to the
       // page under it: there, the next ↵ started a new event on the day picked.
-      onBlurCapture={(event) => void (opened && !event.relatedTarget && event.currentTarget.focus({ preventScroll: true }))} side={side} align={beside ? 'start' : 'center'} alignOffset={beside ? -14 : 0} sideOffset={6} arrowPadding={14} collisionPadding={ROOM}
+      onBlurCapture={(event) => void (opened && !event.relatedTarget && event.currentTarget.focus({ preventScroll: true }))} side={side} align={beside ? 'start' : 'center'} alignOffset={beside ? -14 : 0} sideOffset={6} arrowPadding={14} collisionPadding={FLOAT_ROOM}
       // One width when the window has room; on a short narrow window (560×400 Month) neither
       // side fits 320px beside the draft, so Radix's available width caps it — still beside,
       // whole in the window, never over its draft (24 Nov walk).
@@ -502,10 +501,10 @@ export function AddPopover({ add, level, onChange, onClose, onAgain, onGone, lea
       // The card's height: as it opens, the popover's card is put on the page a pass after this (it is a portal), so its
       // usual height stands in, a little over a new event's.
       const tall = document.querySelector('[data-cal-hold] [data-cal-add]')?.getBoundingClientRect().height || 16 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
-      const fit = (top: number): number => Math.max(ROOM.top, Math.min(top, window.innerHeight - ROOM.bottom - tall))
-      const clear = (left: number, top: number): boolean => left >= ROOM.left && left + WIDE <= window.innerWidth - ROOM.right && top >= ROOM.top && top + tall <= window.innerHeight - ROOM.bottom
+      const fit = (top: number): number => Math.max(FLOAT_ROOM.top, Math.min(top, window.innerHeight - FLOAT_ROOM.bottom - tall))
+      const clear = (left: number, top: number): boolean => left >= FLOAT_ROOM.left && left + WIDE <= window.innerWidth - FLOAT_ROOM.right && top >= FLOAT_ROOM.top && top + tall <= window.innerHeight - FLOAT_ROOM.bottom
         && pieces.every((one) => left >= one.right || left + WIDE <= one.left || top >= one.bottom || top + tall <= one.top)
-      const middle = (one: DOMRect): number => Math.max(ROOM.left, Math.min(one.left + one.width / 2 - WIDE / 2, window.innerWidth - ROOM.right - WIDE))
+      const middle = (one: DOMRect): number => Math.max(FLOAT_ROOM.left, Math.min(one.left + one.width / 2 - WIDE / 2, window.innerWidth - FLOAT_ROOM.right - WIDE))
       const ways: [HTMLElement, Side, boolean][] = [
         [end, 'right', clear(last.right + 13, fit(last.top - 14))],
         [start, 'left', clear(first.left - 13 - WIDE, fit(first.top - 14))],

@@ -144,10 +144,11 @@ html:is([data-width='page'], [data-width='wide']) .reading-column,
   font-weight: 650;
   line-height: 1.15;
   letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
+/* A long genre takes a second line: cut, beside an open book, it read “Political philosop…” with “2 books” broken in two. */
+.reading-heading > span { flex: none; white-space: nowrap; }
 /* A book's name over its cover in the details panel. */
 .reading-hero-title {
   margin-top: 1.25rem;

@@ -15,9 +15,8 @@ import {
 } from '@/lib/table'
 import { MenuGlyph } from '@/components/ui/menu-icon'
 import { chime, type Cue } from '@/lib/sound'
+import { FLOAT_ROOM } from "@/lib/traffic-lights"
 
-/** Clear of the window's edges, and of the title bar at the top (context-menu.tsx). */
-const MENU_ROOM = { top: 52, right: 12, bottom: 12, left: 12 }
 /** Where the menu goes when there is no room above: below, then to either side. */
 const AFTER_ABOVE: ('bottom-start' | 'right-start' | 'left-start')[] = ['bottom-start', 'right-start', 'left-start']
 
@@ -35,11 +34,11 @@ const AFTER_ABOVE: ('bottom-start' | 'right-start' | 'left-start')[] = ['bottom-
  */
 const POSITION = {
   placement: 'top-start',
-  flip: { padding: MENU_ROOM, fallbackPlacements: AFTER_ABOVE, fallbackStrategy: 'bestFit' },
-  shift: { padding: MENU_ROOM },
+  flip: { padding: FLOAT_ROOM, fallbackPlacements: AFTER_ABOVE, fallbackStrategy: 'bestFit' },
+  shift: { padding: FLOAT_ROOM },
   offset: 6,
   size: {
-    padding: MENU_ROOM,
+    padding: FLOAT_ROOM,
     apply: ({
       elements,
       availableHeight

@@ -99,6 +99,8 @@ const PIXEL_BUDGET = 4.5e6
 const RISE = 2.1
 /** Room above a top-set row, for the press and the focus ring. */
 const TOP = 6
+/** How far the glass may lift a picture in a top-set row: the room up to the heading over it (its 12px of air and TOP). At the full bend the end cover rose over Home's “Show all” (13 and 22 Dec). */
+const HEADROOM = TOP + 12
 /** What the glass draws past the row, above and below: bent toward an edge, a picture's corners swing out of its height, and a canvas no taller than the row cut them off flat. */
 const BLEED = 40
 /** The row under the pictures for the picked one's title (two lines at most) and its place: the pictures never share it. */
@@ -840,7 +842,7 @@ export default function FlexCarousel({
         lensUniforms.uInner.value = inner
         lensUniforms.uOuter.value = inner * 1.6
         // Never further than the room drawn around the row: wide rows bent past it and were cut off flat.
-        lensUniforms.uFlow.value = Math.min(GLASS.bend * (Math.max(halfW, 1) + Math.max(halfH, 1)) * 0.45, BLEED + TOP - 2)
+        lensUniforms.uFlow.value = Math.min(GLASS.bend * (Math.max(halfW, 1) + Math.max(halfH, 1)) * 0.45, s.direct ? HEADROOM : BLEED + TOP - 2)
         lensUniforms.uDispersion.value = GLASS.dispersion * 0.12
         // Brought close, a picture is shown straight, without the bend.
         // A row that fits whole lies flat: no bend at its edges to cut into the titles under it.
