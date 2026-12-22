@@ -290,6 +290,18 @@ One object to a page, as large as the page, made of one real material. Never a r
   still under it, one large number.
 - **The planner's mark**: two strokes of crayon under a date for a glad day, a ring round it for a tired one.
 
+### Charts and reports
+- What is measured is settled first, in plain words, as a table: the number's name, what counts, what doesn't, and whether
+  the app really keeps it. A chart draws rows of that table and nothing else; a new number is asked for, never slipped in
+  (the owner, 22 Dec: "i want to first lockdown what information we are tracking and what it means").
+- Every chart carries one plain sentence, part of the chart itself, that says what makes something count, in the app's own
+  words (passages, quotes, gems, deck, kind). “Shown” is never called “seen”. One row explained: all of them are.
+- Its sides or parts are something every item has by itself (its kind, where it came from), never tags. A list says by which
+  number it is sorted and never picks a “top”. It reads with two items, with hundreds, and after a year of growing.
+- One mark for how far along one thing is. Only the mark takes a colour for a state, never the words. A dot beside words
+  that wrap stands on their first line. The picked choice in a switch has the thin border its frame has.
+- Nothing to press in a chart but the chart's own parts.
+
 ### The sound of something opening (`lib/sound.ts`)
 
 The panel, menu or sheet that opens plays it, once. What opened it stays silent: both playing was heard as a double.

@@ -466,6 +466,22 @@ At 20:54, on the drawings:
 5. "are these tags, this seems like it owuld fall apart if i keep things and dont tag most of it?" Right: sorted by kind and source, which everything has, never by tag.
 6. "are you sure this was a comprehensive hunt for all the common ways software is badly hard coded?" It was not: a second hunt by a list of the usual kinds is finished. What it found, and what it did not look at, is in `found-22dec.md` (345 on) and `hardcoded-audit.md`.
 
+At 21:57 to 22:01, on the drawings again:
+1. "shouldnt in situations like thise fill the actions humans will reach for the most?" One filled button in each state. In the timer drawing. **Needs their yes** (the timer)
+2. "no, dont color the text, its tacky". Words are never coloured for a state; only the ring is. **standing**
+3. "love all of it, but where is the pill version, surely its not always this large?" The drawing opens on the small pill.
+4. "what have i said about text caeds with associated icons before? and why do you keep ignoring it?" A mark beside words that wrap stands on their first line; drawings are checked against it too. **standing**
+5. "why does it make sense to you to add subtext to one ... 'turned into task' what does this mean exactly?" The whole note. Every row gets its line, or none.
+6. "the active item should also have that subtle gray border". In the drawings. **queued**: the app's own switches and picked days.
+7. "just because somehtingg is a gem does not mean it can be seen in review". The button is gone.
+8. "what does 'seen' mean for a gem. also how does this work at scale ... how are words counted from this app?" “% of a usual day” and “seen” are dropped. The count of words is wrong today (`found-22dec.md`, 355). **waits for the plain report**
+9. "so is 'came back' basicalyy a kind of impression". Yes: two rows now, “Older notes you opened” and “Older notes the app showed you” (356).
+10. "make it a standard that you include an explanation (that will be a part of the graphgic in the app too)". In `docs/DESIGN-LANGUAGE.md`. **standing**
+11. "what if i have more than 6 decks? ... what would be 'top'?" Every deck studied, the most answered first; never a “top”.
+12. "you havnet updated this? the issue was the double progress bar?" The old drawing is off that page.
+Then: "basically i want us to start with the plain report first. lets polish that, and then we can create visuals over that ... i want to first lockdown what information we are tracking and what it means". The plain report (week, month, year) with what each number means: https://claude.ai/artifact/8RZJaGKmi2uNdj7A7dcVnM. **Needs their word on the list**; no chart or digest design before it.
+And: "you can get rid of these" (the arrivals board, the slides, the star chart, the record, the gallery). Gone.
+
 ## 22 Dec, afternoon: two things worth taking from Woday's roadmap
 
 The owner: "add the tag table and daily gem to the work list". Every Woday card with its ruling is in
