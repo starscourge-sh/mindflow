@@ -441,6 +441,20 @@ Pictures 6517 to 6522 in the same folder.
 3. "i dont know if we finished the thought but remember i asked for synergy between tasks, practices and goals, what was the result of that?" Answered: work on a habit or practice now counts (done, not on main); the rest was never settled. My view: no new kind of thing, a checkpoint's lines are tasks and “Every week” is practices. Theirs to decide. 17:26: "How the three fit together was never settled well then seems premature to decide on the goals look and func dont you think?" Yes: the look is on hold and the mock-up is a sketch, no choice is asked for from it. To settle first, in this order: (a) what moves a goal forward, (b) what a missed week does, (c) what may hang under what. Put to them: (a), my view that only a reached checkpoint moves it and work done is shown beside it as effort. In the code today: a practice is already a repeating task with “Practise it” on, and a goal's bar shows only the time gone, so nothing done moves it. **17:45 (the owner): "artifact".** Read as "put that on a page": “What moves a goal” (https://claude.ai/artifact/HWjXziMfkCLK5N9ogxq94k) shows time gone, work done and checkpoints reached on their readiness plan at its first exam, what is agreed and what is left to settle.
 4. "dnt i ask you to update the docs page of the website?" Yes: it had been held back for the app's update. In their site folder since 15:19 (`site-v3` at `5a16d24`), their 18 changed files as they were.
 
+## 22 Dec, afternoon: two things worth taking from Woday's roadmap
+
+The owner: "add the tag table and daily gem to the work list". Every Woday card with its ruling is in
+~/Documents/haligtree/Studio/research/woday-22dec.md. Neither was built or turned down before (searched the lists and the log).
+
+1. **Tag table**: a tag's page read as a table. The properties given to a tag (“Give it to every note tagged”) are its
+   columns; click a column to sort, filter by any of them, and a number column has its total at the foot. A tag can also
+   bring a starting page for its new notes, so there is no separate templates feature. Today a tag's page filters only by
+   “Kind” and “Is” (tag-read.tsx). Reuse the table Goals and Review's cards already have; never a second one. **queued**
+2. **Daily gem**: one gem of your own brought back each day. The owner: "yes, corner first then home, mock it up". It comes
+   to the screen's corner the first time the Mac is opened that day, then stays on Home's large card until midnight.
+   The mock-up, with when it comes, when it leaves and which gem: https://claude.ai/artifact/CXyPtyuzuXRkfGaaw6KVsK.
+   It would take the large card from “A year ago today”. Nothing is built. **waits for the owner's yes on the mock-up**
+
 ## Audit, 14 Dec: the true state of every item not marked done below
 
 Read-only check of docs/product/work-waiting.md items not marked done. Verdicts: FIXED (code evidence), PARTLY, OPEN (with size), OWNER (quoted).
