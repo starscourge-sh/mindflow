@@ -19,6 +19,8 @@ test('a reader opening the Feed: the transcript, the bug, the bare link and the 
   for (const [text, ask] of [
     ['Fear the man who sharpens his axe, for when he cuts the tree it will be swift and glorious.', {}],
     ['“Success is failure over a long time horizon”', { kind: 'quote' }],
+    // The app was once called Vigil: a note about a real one never came back.
+    ['We stood outside the church for the vigil until the candles burned down, and nobody wanted to be first to leave.', {}],
     ['Heliocentrism challenged both the natural philosophy of Aristotle and the traditional ideas of the Catholic Church.', { title: 'Heliocentrism' }],
     ['It must be hard for him to raise two parents. This kid drives his parents to work before going to school.', {}]
   ] as const) assert.equal(notWorth(text, ask), null, text)

@@ -10,14 +10,16 @@
  * folder-gems.ts). No Electron and no database in it, so a unit test runs it as it is (test/worth.test.ts).
  */
 
+import { APP_NAME } from './name.ts'
+
 /** Web addresses, written out or bare ("davrous.com/2013/06/13/..."). */
 const URL = /\b(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|sh|co|uk|za|ai|app|me|edu|gov|ly|tv|gg)(?:\/\S*)?/gi
 /** A transcript's line: "[0:18] Speaker 1: ...", "12:04 Anna: ...". */
 const SPOKEN = /^\s*[[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s*[-–]?\s*\p{L}[\p{L}\p{N} .'-]{0,30}:/u
 /** A line of code, a shell prompt or markup. */
 const CODE = /(?:[;{}]\s*$|=>|^\s*(?:const|let|var|function|def|class|import|from|return|public|private|static|SELECT|INSERT|UPDATE|npm|git|cd|sudo|brew|pip)\s|^\s*<\/?[a-z][\w-]*[\s>/]|^\s*[$>]\s+\w|^\s*\w+(?:\.\w+)*\([^)]*\)\s*;?\s*$)/
-/** The app itself, by any of its names. */
-const APP = /\b(?:hal(?:ig)?\s?tree|vigil|mindflow|hal ai)\b/i
+/** The app itself, by the name it has now, a space typed in it or not: a name it once had is a word a person may write (a candlelight vigil). */
+const APP = new RegExp(`\\b(?:${[...APP_NAME].join('\\s?')}|hal ai)\\b`, 'i')
 /** A bug or a complaint about software, not an idea. */
 const BUG = /\b(?:bugs?|buggy|glitch(?:y|es)?|(?:does ?n[o']?t|doesnt|won'?t|cant|can'?t) work(?:s|ing)?|not working|looks? like (?:dog)?shit|looks? like crap|looks? (?:bad|awful|terrible|off|wrong)|feature request)\b/i
 /** A placeholder, nothing said. */
