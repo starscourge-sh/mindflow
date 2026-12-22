@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { dayKey, dayjs, plural } from './dates.ts'
 import { LINK_ADDRESS } from './link-facts.ts'
+import { OWN_NOTE } from './kept-things.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
@@ -11,7 +12,7 @@ import { LINK_ADDRESS } from './link-facts.ts'
  * - a gem: a note marked to remember (`captures.remembered_at`, kept-things.ts) in the span, not in the Bin or put away;
  *   it is a note too, so it is never added to the notes; a term (a word kept with its meaning) is counted apart, as
  *   `terms`, never as a gem;
- * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away, never a passage
+ * - a page: a note kept in Writing (`captures.status = 'filed'`) caught in the span and not put away, never a passage or a quote
  *   (a line kept out of a note, PDF or page: Passages, not Writing); it is a capture too, so `pages` is a part of
  *   `captures`, never added to it;
  * - a question: a question note (`kind = 'question'`) made in the span, not in the Bin or put away;
@@ -207,7 +208,7 @@ export function countSpan(db: DatabaseSync, asked: string, to: string): Counts {
     inbox: one("select count(*) n from captures where status = 'open' and archived_at is null"),
     gems: marked("and kind != 'word'"),
     terms: one(`select count(*) n from captures where kind = 'word' and ${inSpan}`, from, to),
-    pages: one(`select count(*) n from captures where status = 'filed' and kind != 'passage' and ${inSpan}`, from, to),
+    pages: one(`select count(*) n from captures where status = 'filed' and ${OWN_NOTE} and ${inSpan}`, from, to),
     questions: one(`select count(*) n from captures where kind = 'question' and status != 'discarded' and ${inSpan}`, from, to),
     reviews: review.n, recalled: review.recalled, reviewDays: review.days,
     tasksDone: one("select count(*) n from task_done where done_at >= ? and done_at <= ? and task_id not in (select id from tasks where status = 'dropped')", from, to),

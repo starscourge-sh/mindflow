@@ -11,6 +11,7 @@ import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 import { LINK_ADDRESS } from './link-facts'
 import { clip } from './clip'
+import { ownWords } from './kept-things'
 
 /** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
 const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
@@ -410,11 +411,11 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     where g.author = 'user' and n.remembered_at is not null and n.status != 'discarded' and n.archived_at is null and g.created_at >= ? and g.created_at <= ? order by g.created_at`).all(since, until) as { item: string; body: string; at: string; title: string | null; passage: string | null; attribution: string | null; medium: string | null; private: number }[]
   const days = db.prepare(`select day, body from day_pages where day >= ? and day <= ? and coalesce(body, '') not in ('', 'null', '""') order by day`).all(from, to) as { day: string; body: string }[]
 
-  // Every written thing once, with its own words: a quote's words are someone else's and count nowhere here.
+  // Every written thing once, with its own words: a quote's or a passage's words are someone else's and count nowhere here.
   type Written = { title: string; text: string; at: string; open: boolean; own: boolean }
   const written: Written[] = [
-    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' })),
-    ...gemsOnly.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: one.kind !== 'quote' && one.kind !== 'word' })),
+    ...notes.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: ownWords(one.kind) })),
+    ...gemsOnly.map((one) => ({ title: (one.title ?? '').trim(), text: mine(plain(parse(one.body)), one.title), at: one.at, open: !one.private, own: ownWords(one.kind) })),
     ...glosses.map((one) => ({ title: '', text: mine(one.body), at: one.at, open: !one.private, own: true })),
     ...days.map((one) => ({ title: dayjs(one.day).format('D MMMM'), text: mine(plain(parse(one.body))), at: dayjs(one.day).hour(12).toISOString(), open: true, own: true }))
   ].filter((one) => one.text.trim() || one.title)
@@ -510,7 +511,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
 
   // The same idea written again and again (book-repeats.ts, asked of the reading thread): the span's own notes that say
   // nearly the same as two or more others. The biggest run of the span's own, shown oldest first.
-  const mineNow = notes.filter((one) => !one.private && one.kind !== 'quote' && (one.title ?? '').trim().length >= 12).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80)
+  const mineNow = notes.filter((one) => !one.private && ownWords(one.kind) && (one.title ?? '').trim().length >= 12).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80)
   const inSpan = new Map(mineNow.map((one) => [one.id, one.at]))
   let again: WrapBook['again'] = null
   if (inSpan.size >= 2 && !gate().blackout) {
@@ -568,8 +569,8 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     perDay: written.reduce<Record<string, number>>((all, one) => { const day = dayKey(one.at); if (day >= from && day <= to) all[day] = (all[day] ?? 0) + 1; return all }, {}),
     dayLines,
     hour: total >= 8 && order[0].n > order[1].n ? order[0] : null,
-    // Notes begun in the span and kept in Writing.
-    pages: notes.filter((one) => one.status === 'filed').length,
+    // Notes begun in the span and kept in Writing, as Stats counts them (counts.ts `pages`).
+    pages: notes.filter((one) => one.status === 'filed' && ownWords(one.kind)).length,
     finished: finished.slice(0, 6),
     lines,
     thought: sparked,

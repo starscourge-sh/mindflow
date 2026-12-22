@@ -12,6 +12,7 @@ import { standsAlone } from './gem-worth'
 import { bookNamer } from './find-files'
 import { sinceFresh } from './counts'
 import { STORED_PICTURE } from './media-words'
+import { OWN_NOTE } from './kept-things'
 
 /** Pairs drawn for one Connect before the turn is given up. */
 const CONNECT_DRAWS = 8
@@ -109,7 +110,7 @@ export function bookInsights(db: DatabaseSync) {
       // 'todo', never 'task', so the old test let every one in). A gem is a note marked to remember (kept-things.ts), read
       // here once as the note it is; a question comes back while it is open; a gem corrected comes back as its correction.
       ...db.prepare(`select 'capture' as type, id, kind, ${LABEL} as title, body, captured_at as made, attribution as who, ${VISITED} as visited, surfacing_weight as weight, (imported_at is not null) as archive, edited_at as edited, fields, private,
-          (status = 'filed' and remembered_at is null and kind not in ('passage', 'question')) as page, remembered_at is not null as gem,
+          (status = 'filed' and remembered_at is null and ${OWN_NOTE} and kind != 'question') as page, remembered_at is not null as gem,
           coalesce(origin_id, page_url, nullif(lower(trim(medium)), '')) as origin from captures
         where kind not in ('task', 'todo') and not exists (select 1 from tasks t where t.origin_capture_id = captures.id) ${kept} and status != 'discarded' and archived_at is null and status != 'promoted'
           and superseded_by is null and (kind != 'question' or closed_at is null)`).all(),

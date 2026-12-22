@@ -64,7 +64,7 @@ import { hintedTimes } from './study-ai'
 import { LEECH_AT, balancedDay, bucketOf, withinTagLimits, daysInARow, fitFirstDays, minutesFor, shuffleNew, struggling, siblingsOf, burySiblings, type Bucket } from './study'
 import { lineCardsSoon, syncLineCards } from './line-cards'
 import { keptTagged, readKept, textOf, wordsOf, type SavedWords } from './kept-words'
-import { GEM_NOTE, LIFTED_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
+import { GEM_NOTE, LIFTED_NOTE, OWN_NOTE, QUESTION_NOTE, termCard, termOf } from './kept-things'
 import { askIt, unaskIt } from './questions-apart'
 import { PLACES, saveWords } from './saved-words'
 import { busy } from './busy'
@@ -5111,10 +5111,10 @@ export function registerHaligtree(): void {
     const read = db.prepare('select src from pdf_reading where read_at >= ? and read_at < ? order by page desc limit 1').get(since, until) as { src: string } | undefined
     // Called as the shelf calls it (bookNamer): the name it came under, never a junk title written inside the file.
     const book = read && { src: read.src, title: bookNamer(db)(read.src) }
-    // One line you wrote that month, the longest plain sentence of a note of your own (no quote, no web clip, nothing
+    // One line you wrote that month, the longest plain sentence of a note of your own (no quote or passage, no web clip, nothing
     // private, and never from a note built round a picture, whose lines describe the picture: the 3 Dec run quoted a
     // painting's caption as the person's own words).
-    const lines = (db.prepare("select body from captures where kind not in ('quote', 'link') and coalesce(body, '') not like '%\"type\":\"image\"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?").all(since, until) as { body: string | null }[])
+    const lines = (db.prepare(`select body from captures where ${OWN_NOTE} and kind != 'link' and coalesce(body, '') not like '%"type":"image"%' and private = 0 and status != 'discarded' and archived_at is null and captured_at >= ? and captured_at < ?`).all(since, until) as { body: string | null }[])
       .flatMap((row) => plain(JSON.parse(row.body ?? 'null')).split(/(?<=[.!?])\s+|\n+/)).map((one) => one.trim()).filter((one) => one.length >= 24 && one.length <= 160 && !/[#@[\]]/.test(one))
     return {
       seconds: Math.round(kept.ms / 1000), checked: seen.n, recalled: seen.recalled, newCards, days,

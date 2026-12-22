@@ -12,6 +12,7 @@ import { LEARN_TAG } from './name'
 import { mentionsIn } from './links-in'
 import { plain } from './card-words'
 import { withoutTags } from './tag-words'
+import { OWN_NOTE, ownWords } from './kept-things'
 
 /**
  * What a folder offers out of its own notes, as the plan's 19 Nov sections ask (plan-folders-kinds-groups.md):
@@ -102,7 +103,7 @@ export function registerFolderGems(): void {
       union all select prompt, null from nuggets where tier = 'card' and binned_at is null`).all() as { title: string | null; passage: string | null }[]
     for (const gem of gems) for (const said of [gem.title, gem.passage]) if (said) seen.add(keyOf(said))
     const notes = [
-      ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and kind not in ('quote', 'passage')").all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
+      ...(db.prepare(`select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and ${OWN_NOTE}`).all(folder) as (Omit<GemIdea, 'line'> & { body: string | null })[])
     ]
     const all: GemIdea[] = []
     const ruled: GemIdea[] = []
@@ -214,7 +215,7 @@ export function registerFolderGems(): void {
       if (!note) return []
       const { body, named, ...row } = note
       // Its own words, signed with the name you gave it (a term's meaning, signed with the term); a quote or a passage is its words already.
-      const words = row.kind !== 'quote' && row.kind !== 'passage' ? cut(plain(readBody(body)).replace(/\n{2,}/g, '\n').trim(), 400) : ''
+      const words = ownWords(row.kind) ? cut(plain(readBody(body)).replace(/\n{2,}/g, '\n').trim(), 400) : ''
       return [{ type: 'capture', ...row, label: words || row.label, medium: words && named ? row.label : row.medium }]
     })
     const kept = (db.prepare('select id, body from glosses where item_id = ? order by created_at').all(question.id) as { id: string; body: string }[]).filter((one) => !only || one.id === only)

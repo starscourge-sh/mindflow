@@ -3,6 +3,7 @@ import { database } from './captures'
 import { countSpan, sinceFresh, spanBounds, type SpanName } from './counts'
 import { goalWork } from './goal-work'
 import { dayjs } from './dates'
+import { OWN_NOTE } from './kept-things'
 
 /**
  * Stats read from what the book really keeps, never guessed (the user, 19 Nov: "i dont want fake metrics"). Each
@@ -63,13 +64,13 @@ export function registerStatsMore(): void {
   })
 
   // Writing: its notes started and never changed again after their first day (`captured_at` and `edited_at` on one day,
-  // or never edited), two weeks old or more, not in the Bin or put away. Never a passage: a line kept, not a page written.
+  // or never edited), two weeks old or more, not in the Bin or put away. Never a passage or a quote: a line kept, not a page written.
   ipcMain.handle('haligtree:stats:untouched', () => {
     const before = new Date(Date.now() - 14 * 86_400_000).toISOString()
     const pages = db.prepare(`select id, label(title, body, named) as title, captured_at as at from captures
-      where status = 'filed' and kind != 'passage' and archived_at is null and captured_at < ? and date(coalesce(edited_at, captured_at), 'localtime') = date(captured_at, 'localtime')
+      where status = 'filed' and ${OWN_NOTE} and archived_at is null and captured_at < ? and date(coalesce(edited_at, captured_at), 'localtime') = date(captured_at, 'localtime')
       order by captured_at desc`).all(before) as { id: string; title: string; at: string }[]
-    const all = (db.prepare("select count(*) n from captures where status = 'filed' and kind != 'passage' and archived_at is null and captured_at < ?").get(before) as { n: number }).n
+    const all = (db.prepare(`select count(*) n from captures where status = 'filed' and ${OWN_NOTE} and archived_at is null and captured_at < ?`).get(before) as { n: number }).n
     return { all, untouched: pages.length, pages: pages.slice(0, 6) }
   })
 
