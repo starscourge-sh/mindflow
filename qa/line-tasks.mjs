@@ -478,7 +478,7 @@ check('every goal under way shows some of its line filled, however little', star
   const said = await carry(0, 2, 'goals-table-carried')
   const mine = await order()
   const label = await sortSaid()
-  const undo = h.locator('[data-toast]', { hasText: 'Now in your own order' }).locator('button', { hasText: 'Undo' }).first()
+  const undo = h.locator('[data-toast]', { hasText: 'Moved, into your own order' }).locator('button', { hasText: 'Undo' }).first()
   const offered = await undo.count()
   await undo.click({ timeout: 3000 }).catch(() => {}); await wait(900)
   const back = await order()

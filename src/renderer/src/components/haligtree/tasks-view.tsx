@@ -1945,7 +1945,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         chime('shift')
         void place(order.map((one) => one.id)).then(() => {
           // Said once it switches, so the sort's label never lies; Undo puts both back.
-          if (was.sort !== 'manual') toast('Now in your own order', () => (setView(was), void haligtree.saveTasks(shown.map((one) => ({ id: one.id, patch: { sortOrder: one.sortOrder } })))))
+          if (was.sort !== 'manual') toast('Moved, into your own order', () => (setView(was), void haligtree.saveTasks(shown.map((one) => ({ id: one.id, patch: { sortOrder: one.sortOrder } })))))
         }, () => undefined)
         setCursor(to)
         return
