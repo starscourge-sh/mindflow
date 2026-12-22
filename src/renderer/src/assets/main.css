@@ -4462,12 +4462,14 @@ html:not([data-light]) {
   --notch-gold: #86591d;
   --notch-out: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--foreground);
-  transition: transform 0.34s var(--notch-out);
+  /* A moment on what shows of it before it comes out, so a pointer only passing the edge leaves it in; it goes at once. */
+  transition: transform 0.34s var(--notch-out) 0.12s;
 }
 :root.dark [data-notch] { --notch-gold: #e2b36c; }
 :root[data-glass='light'] [data-notch] { --notch-glass: rgb(239 230 212 / 0.79); --notch-gold: #86591d; --foreground: #40382f; --muted-foreground: #4b4238; --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.75); }
 :root[data-glass='dark'] [data-notch] { --notch-glass: rgb(36 28 23 / 0.77); --notch-gold: #e2b36c; --foreground: #f3ead9; --muted-foreground: #dccfbc; }
 /* An app fills the screen: all but 9 points of it in the edge, until the pointer comes near. */
+[data-notch][data-tucked] { transition-delay: 0s; }
 [data-notch='right'][data-tucked] { transform: translateX(45px); }
 [data-notch='left'][data-tucked] { transform: translateX(-45px); }
 [data-notch-glass] { fill: var(--notch-glass); pointer-events: auto; cursor: grab; }

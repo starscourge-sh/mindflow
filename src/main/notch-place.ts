@@ -5,6 +5,16 @@
 type Box = { x: number; y: number; width: number; height: number }
 export type Side = 'left' | 'right'
 
+/**
+ * How much of it shows once it has stepped into the edge, and how far off the glass the pointer may be before it steps
+ * back in. Tucked, it comes out only for a pointer on what shows, as the Dock does: it came out for one within 90 points,
+ * over the button that pointer was on its way to (a video's own menu; the owner, 22 Dec: "opens too early").
+ */
+export const TUCK = { shows: 9, leave: 16 }
+/** Whether the pointer keeps the notch out of the edge: `inward` from the screen's edge, `off` its distance from the notch's middle. */
+export const holdsOut = (out: boolean, inward: number, off: number, rings: number): boolean =>
+  inward <= (out ? NOTCH.wide + TUCK.leave : TUCK.shows) && off <= notchTall(rings) / 2 + (out ? TUCK.leave : 0)
+
 /** The strip of glass: this wide, its rings 40 points across and 8 apart, 8 from its ends, its flares where it meets the edge 14. */
 export const NOTCH = { wide: 54, ring: 40, gap: 8, pad: 8, flare: 14, card: 336 }
 /**

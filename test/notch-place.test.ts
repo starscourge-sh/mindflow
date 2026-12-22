@@ -3,7 +3,7 @@
 // the edge only for an app that really fills the screen there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-const { fillsEdge, notchMiddle, notchSpan, notchTall } = await import('../src/main/notch-place.ts')
+const { fillsEdge, holdsOut, notchMiddle, notchSpan, notchTall } = await import('../src/main/notch-place.ts')
 
 const area = { x: 0, y: 30, width: 1440, height: 870 }
 
@@ -22,6 +22,15 @@ test('swollen for a card it grows evenly about its rings; at the screen’s top 
   assert.equal(held.top, top + 14)
   assert.equal(held.bottom - held.top, 396)
   assert.ok(held.top <= 400 - notchTall(2) / 2 && held.bottom >= 400 + notchTall(2) / 2)
+})
+
+test('in the edge it comes out only for a pointer on what shows of it, and goes back once the pointer is off its glass', () => {
+  // Twenty points in is another app's button: a video's own menu (22 Dec).
+  assert.equal(holdsOut(false, 20, 0, 6), false)
+  assert.equal(holdsOut(false, 5, notchTall(6) / 2 + 10, 6), false)
+  assert.equal(holdsOut(false, 5, 0, 6), true)
+  assert.equal(holdsOut(true, 60, 0, 6), true)
+  assert.equal(holdsOut(true, 90, 0, 6), false)
 })
 
 test('a full window steps it into the edge, tiled or not; a small one, one on the other half, or one parked off the screen does not', () => {

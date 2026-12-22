@@ -11,7 +11,7 @@ import { GoalCard, GoalsCard } from './goal-beacon'
 import { useToday } from './goals-view'
 import { nameLines, type NotchRing, type NotchState, type RingWords } from '../../../../main/goal-glance'
 import { dayKey } from '../../../../main/dates'
-import { NOTCH, NOTCH_WINDOW, notchSpan, notchTall, STEP } from '../../../../main/notch-place'
+import { holdsOut, NOTCH, NOTCH_WINDOW, notchSpan, notchTall, STEP } from '../../../../main/notch-place'
 
 /** Quick away, settling at its end: the notch's one motion, as it swells, shuts and stretches. */
 const GLIDE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] } as const
@@ -22,8 +22,6 @@ const tallOf = (key: string): number => (key.startsWith('goals:') ? 380 : 396)
 /** A ring's far side from the screen's edge, and its name's, from the ring's own edge side. */
 const RING_IN = (NOTCH.wide - NOTCH.ring) / 2
 const PILL_IN = NOTCH.wide + NOTCH.gap - RING_IN
-/** How near the notch the pointer brings it back out of the edge: in from the screen's side, and above or below it. */
-const NEAR = 90
 /** A name is whole on one line up to this width, then takes a second. */
 const NAME_MAX = 240
 
@@ -97,15 +95,14 @@ export function Notch(): React.JSX.Element | null {
     return () => window.removeEventListener('keydown', key)
   }, [open])
 
-  // The pointer near it: told to the page even while clicks pass through its clear room (lib/clear-room.ts).
-  const reach = notchTall(rings.length) / 2 + NEAR
+  // The pointer on it: told to the page even while clicks pass through its clear room (lib/clear-room.ts).
   useEffect(() => {
-    const move = (event: PointerEvent): void => setNear((right ? innerWidth - event.clientX : event.clientX) <= NEAR && Math.abs(event.clientY - MIDDLE) <= reach)
+    const move = (event: PointerEvent): void => setNear((out) => holdsOut(out, right ? innerWidth - event.clientX : event.clientX, Math.abs(event.clientY - MIDDLE), rings.length))
     const gone = (event: PointerEvent): void => void (event.relatedTarget === null && setNear(false))
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerout', gone)
     return () => (document.removeEventListener('pointermove', move), document.removeEventListener('pointerout', gone))
-  }, [right, reach])
+  }, [right, rings.length])
 
   // Pressed on its glass or a ring and moved a little, the whole notch is carried (main's carryNotch); let go where it was, a ring is clicked.
   const press = useRef<PointerEvent | null>(null)

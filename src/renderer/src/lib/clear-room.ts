@@ -14,10 +14,12 @@ const clear = (at: EventTarget | null): boolean =>
 
 /** How far out from anything drawn the window takes the pointer back: a fast move covers about this much between two moves. */
 const NEAR = 12
-/** Whether anything drawn lies within NEAR points of this point: the eight points round it, read as the page would hit them. */
+/** Whether anything drawn (the notch tucked into the edge apart: what lies beside it is another app's to press) lies within NEAR points of this point: the eight points round it, read as the page would hit them. */
 const nearDrawn = (x: number, y: number): boolean => {
-  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]])
-    if (!clear(document.elementFromPoint(x + dx * NEAR, y + dy * NEAR))) return true
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+    const at = document.elementFromPoint(x + dx * NEAR, y + dy * NEAR)
+    if (!clear(at) && !at?.closest('[data-tucked]')) return true
+  }
   return false
 }
 

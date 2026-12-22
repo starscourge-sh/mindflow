@@ -273,8 +273,13 @@ try {
   const tucked = await read()
   await shot(notch, '7-tucked')
   check('with an app filling the screen, all but 9 points of it slip into the edge', tucked.tucked && Math.abs(tucked.shift - 45) <= 0.5, String(tucked.shift))
-  await notch.mouse.move(rest.win[0] - 60, 400); await wait(600)
-  check('the pointer near the edge brings it back', (await read()).shift === 0)
+  // On its way to a button of the app beside it, 20 points from the edge, it stays in (the owner, 22 Dec: "opens too early").
+  for (const inward of [60, 20]) { await notch.mouse.move(rest.win[0] - inward, 400); await wait(600); check(`the pointer ${inward} points from the edge leaves it in`, Math.abs((await read()).shift - 45) <= 0.5) }
+  await notch.mouse.move(rest.win[0] - 5, 400); await wait(700)
+  check('the pointer on what shows of it brings it out', (await read()).shift === 0)
+  await notch.mouse.move(rest.win[0] - 100, 400); await wait(600)
+  check('off it again, it goes back in', Math.abs((await read()).shift - 45) <= 0.5)
+  await notch.mouse.move(rest.win[0] - 5, 400); await wait(700)
   await notch.click(ringOf(dune.id)); await away(); await wait(800)
   check('open, it stays out', (await read()).shift === 0 && await isOpen())
   await notch.keyboard.press('Escape'); await wait(800)
