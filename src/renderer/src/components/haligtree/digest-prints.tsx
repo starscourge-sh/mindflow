@@ -286,7 +286,7 @@ function YearFilm({ from, to, kept, pictures, at }: { from: string; to: string; 
   const frames = Array.from({ length: 5 }, (_, i) => (own.length ? { one: own[(i + own.length - 1) % own.length], at: own.length > 1 ? undefined : `${12 + i * 19}%` } : { one: paintingFor(`film:${from}:${i}`), at: undefined }))
   const calm = at === undefined || still()
   return (
-    <div role="img" data-year-film aria-label={`${dayjs(from).format('YYYY')} on film`} className="absolute inset-0 overflow-hidden [container-type:size]" style={{ background: '#060505' }}>
+    <div role="img" data-year-film data-wrap-object="#17130f" aria-label={`${dayjs(from).format('YYYY')} on film`} className="absolute inset-0 overflow-hidden [container-type:size]" style={{ background: '#060505' }}>
       <svg aria-hidden width="0" height="0" className="absolute">
         {/* The three colours printed a hair apart, and each frame's edge soft as a gate throws it. */}
         <filter id={`${id}f`} x="-2%" y="0" width="104%" height="100%" colorInterpolationFilters="sRGB">
@@ -338,8 +338,8 @@ export function Cover({ period, from, to, running, kept, pictures, caption, at }
         {period !== 'year' && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: `${TOOTH}, ${GLINT}`, backgroundSize: '170px, 210px', opacity: period === 'week' ? 0.5 : 0.22 }} />}
         {period !== 'year' && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 60% at 25% 22%, rgb(255 246 226 / 0.13), transparent 70%)' }} />}
         {period === 'year' ? <YearFilm from={from} to={to} kept={kept} pictures={pictures} at={at} />
-          : period === 'week' ? <SetDown at={at} className="relative w-[min(80cqw,78cqh)]"><div className="rotate-[-0.8deg]"><IssueStamp period="week" from={from} picture={pictures[0]} kept={kept} /></div></SetDown>
-            : <div className="relative w-[min(88cqw,79cqh)]"><ArchTickets from={from} to={to} running={running} kept={kept} pictures={pictures} at={at} /></div>}
+          : period === 'week' ? <SetDown at={at} className="relative w-[min(80cqw,78cqh)]"><div data-wrap-object="#3a7687" className="rotate-[-0.8deg]"><IssueStamp period="week" from={from} picture={pictures[0]} kept={kept} /></div></SetDown>
+            : <div data-wrap-object="#17130f" className="relative w-[min(88cqw,79cqh)]"><ArchTickets from={from} to={to} running={running} kept={kept} pictures={pictures} at={at} /></div>}
         {caption && period !== 'year' && (
           <p data-print-caption className="relative m-0 mt-[1.3em] max-w-[84%] text-center text-pretty" style={{ color: '#fbf6ea', fontFamily: TYPE.serif, fontSize: '0.86em', lineHeight: 1.35 }}><i>{caption.name}</i>, {caption.said}</p>
         )}

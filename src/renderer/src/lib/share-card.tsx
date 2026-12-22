@@ -744,7 +744,7 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
     if (!canvas.current || !ready) return
     if (!(await window.api.copyPicture(await png()))) return refuse('Could not put the picture on the clipboard', 'error')
     chime('shutter')
-    toast(size === 'note' ? 'Copied the note as a picture' : asked.page ? 'Copied the page as a picture' : 'Copied as a picture')
+    toast(size === 'note' ? 'Copied the note as a picture' : 'Copied as a picture')
     onClose()
   }
   const save = async (): Promise<void> => {
@@ -764,8 +764,8 @@ function CardSheet({ quote: asked, onClose }: { quote: CardQuote; onClose: () =>
           {taken && !drawn && (
             <span data-card-whole={whole === 'failed' ? 'failed' : 'drawing'} className="[grid-area:1/1] flex flex-col items-center gap-2 text-control text-muted-foreground">
               {whole === 'failed'
-                ? `The ${size === 'note' ? 'note' : 'page'} could not be drawn. Pick another shape, or try again.`
-                : <Orb label={size === 'note' ? 'Drawing the whole note…' : `Laying the page out as a ${SIZES[size].label.toLowerCase()}…`} />}
+                ? `The ${size === 'note' ? 'note' : 'picture'} could not be drawn. Pick another shape, or try again.`
+                : <Orb label={size === 'note' ? 'Drawing the whole note…' : `Drawing it as a ${SIZES[size].label.toLowerCase()}…`} />}
             </span>
           )}
         </div>

@@ -263,6 +263,8 @@ reached('code')
  */
 /** The largest picture a link card keeps, in bytes. */
 const PICTURE_CAP = 10_000_000
+/** Run in a hidden page before it is printed or pictured: every picture loaded and decoded, every face in. */
+const PICTURES_IN = "Promise.all([...document.images].map((one) => one.decode().catch(() => 0))).then(() => document.fonts.ready)"
 
 const EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -7218,7 +7220,7 @@ app.whenReady().then(() => {
         await writeFile(page, `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escaped(title)}</title><style>${sheet}</style><body>${html}</body></html>`)
         await printer.loadFile(page)
         // Every picture drawn before the page is printed: one still loading printed as a blank box.
-        await printer.webContents.executeJavaScript('Promise.all([...document.images].map((one) => one.complete ? 0 : new Promise((done) => (one.onload = one.onerror = done)))).then(() => document.fonts.ready).then(() => 0)')
+        await printer.webContents.executeJavaScript(`${PICTURES_IN}.then(() => 0)`)
         const pdf = await printer.webContents.printToPDF({
           printBackground: true,
           preferCSSPageSize: true,
@@ -7372,7 +7374,7 @@ app.whenReady().then(() => {
       await writeFile(page, html)
       await drawer.loadFile(page)
       // Its fonts and pictures in, and two frames painted, before it is taken: a face still loading drew in the fallback.
-      await drawer.webContents.executeJavaScript('Promise.all([...document.images].map((one) => one.complete ? 0 : new Promise((done) => (one.onload = one.onerror = done)))).then(() => document.fonts.ready).then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))))')
+      await drawer.webContents.executeJavaScript(`${PICTURES_IN}.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))))`)
       // Taken at the size asked: the hidden window also draws at the screen's own scale, so on a Retina screen a page
       // asked at twice its size came out at four times (a digest page saved 4,488px wide, not 2,244; digests walk, 18 Dec).
       const taken = await drawer.webContents.capturePage()

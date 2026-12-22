@@ -275,10 +275,11 @@ window, and carrying it moves only that window: never give a ring or its card a 
 
 ### The digest's printed things (`digest-tickets.tsx`, `digest-reel.tsx`, `digest-form.tsx`, `digest-planner.tsx`)
 One object to a page, as large as the page, made of one real material. Never a row of small ones.
-- **The ticket** (the last figures): one for a week, a month or a year. 1000 by 452 with its tear at 838; in a tall
-  page 600 by 1000, torn at 872. Scooped corners, a double rule, a punched hole, a dotted tear with a notch at each
-  end, creases in the paper. Its picture lands first, then the figures print in round it: the leading three with what
-  they count drawn over them, the rest on dotted lines. Nothing is said twice on it.
+- **The keepsake** (the last page): a week's stamp, a month's tall ticket, a year's cassette lying on its inlay. It fills
+  its half of the page and the figures stand beside it, ruled as the cover's contents are. The year's label is printed
+  all over with a picture of its own, and the inlay's two sides list the months you wrote in, each by a line of yours,
+  and the works you kept lines from. “Share as picture” gives the thing itself, cut out on its own ground
+  (`data-wrap-object`), never the page round it; so for every page made round one thing.
 - **The picture reel** (a week's pictures, and who you met): one disc, up to seven windows, the one at the top named in
   the list beside it. A person is their portrait, else a picture kept with them, else a small painting with their
   initial. No circle ever lies over a face.

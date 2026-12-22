@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { motion, useAnimationFrame, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from 'motion/react'
 import { still } from '@/lib/motion'
 import { useDecoded } from '@/lib/decoded'
+import { cutFor } from '@/lib/picture-focus'
 import { DRAWINGS, NOISE, spreadPick } from './grain'
 
 /**
@@ -95,7 +96,24 @@ function Running({ step }: { step: (seconds: number) => void }): null {
   return null
 }
 
-export function Cassette({ title, side = 'A', stamp, day, length, notes = [], seed, fill = 0.5, seconds, turning = false, played, words = true, label, className = '', style }: {
+/** Where a picture lies so that its label shows the part the one rule keeps (lib/picture-focus.ts), in the drawing's units; null until it is known. */
+function usePrint(src: string | undefined): { x: number; y: number; w: number; h: number } | null {
+  const [print, setPrint] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  useEffect(() => {
+    if (!src) return
+    let live = true
+    const image = new Image()
+    image.src = src
+    void image.decode().then(() => cutFor(src, image, 294 / 136)).then((cut) => {
+      const share = 294 / cut.w
+      if (live) setPrint({ x: cut.x * share, y: cut.y * share, w: image.naturalWidth * share, h: image.naturalHeight * share })
+    }, () => undefined)
+    return () => void (live = false)
+  }, [src])
+  return print
+}
+
+export function Cassette({ title, side = 'A', stamp, day, length, notes = [], seed, picture, fill = 0.5, seconds, turning = false, played, words = true, label, className = '', style }: {
   /** Printed on the label, whole. */
   title: string
   /** Its side, the tape's own mark: on the label's tab, and moulded into the shell as its number. */
@@ -110,6 +128,8 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
   notes?: string[]
   /** What its drawing is picked from: the same recording, the same drawing (grain.tsx, spreadPick). */
   seed?: string
+  /** One picture printed in its own colours over the whole label in the drawing's place, cut round the faces in it: its type is then in the paper's cream, its name large (a year's digest). */
+  picture?: string
   /** How much tape it holds, 0 to 1. */
   fill?: number
   /** How long the recording runs, in seconds: how far the tape has to travel. */
@@ -129,6 +149,7 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
   const art = seed ? PRINTS[spreadPick('tape', seed, PRINTS.length)] : null
   // Decoded before it is drawn, as every paper drawing is (grain.tsx, PaperFill).
   useDecoded(art?.url)
+  const print = usePrint(picture)
   const held = Math.min(1, Math.max(0, fill))
   const long = seconds && seconds > 0 ? seconds : 60
   const wound = (FULL * FULL - BARE * BARE) * held
@@ -176,7 +197,7 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
     rightTurn.set(rightTurn.get() - (ran / rightSpool.get()) * DEG)
   }
 
-  const name = setName(title)
+  const name = picture && title.length < 8 ? { size: 44, lines: [title], rows: [47] } : setName(title)
   const key = art?.busy ? [2.5, 1.72] : [2.9, 2.4]
   const row = `${(-0.2126 * key[0]).toFixed(3)} ${(-0.7152 * key[0]).toFixed(3)} ${(-0.0722 * key[0]).toFixed(3)} 0 ${key[1]}`
 
@@ -316,6 +337,16 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
           <stop offset="0" stopColor="black" stopOpacity="0.6" />
           <stop offset="0.2" stopColor="black" stopOpacity="0" />
         </linearGradient>
+        {picture && (
+          <linearGradient id={`${id}-toned`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="black" stopOpacity="0.46" />
+            <stop offset="0.34" stopColor="black" stopOpacity="0.4" />
+            <stop offset="0.42" stopColor="black" stopOpacity="0" />
+            <stop offset="0.76" stopColor="black" stopOpacity="0" />
+            <stop offset="0.86" stopColor="black" stopOpacity="0.5" />
+            <stop offset="1" stopColor="black" stopOpacity="0.5" />
+          </linearGradient>
+        )}
         {art && (
           <>
             {/* The drawing as a printing plate: its lines kept, its paper dropped, so the label's ink prints only the lines. */}
@@ -393,8 +424,11 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
       <path d={RECESS} style={paint('deep')} />
       {/* The label: paper, a band of the accent behind the window, the drawing printed over both in the label's ink. */}
       <path d={LABEL} data-cs-ground="" style={paint('label')} />
-      <g clipPath={`url(#${id}-label)`}>
-        <rect x="13" y="62" width="294" height="64" data-cs-band="" style={paint('band')} />
+      <g clipPath={`url(#${id}-label)`} style={picture ? ({ '--cs-type': 'var(--cs-cream)' } as CSSProperties) : undefined}>
+        {!picture && <rect x="13" y="62" width="294" height="64" data-cs-band="" style={paint('band')} />}
+        {/* The picture over the whole label, its head and foot printed down a tone where the type goes. */}
+        {print && <image data-cs-picture="" href={picture} x={13 - print.x} y={12 - print.y} width={print.w} height={print.h} preserveAspectRatio="none" style={{ filter: 'saturate(1.45) contrast(1.08) brightness(1.18)' }} />}
+        {picture && <rect x="13" y="12" width="294" height="136" fill={`url(#${id}-toned)`} />}
         {art && (
           <g className="cs-detail" mask={`url(#${id}-print)`}>
             <rect x="13" y="12" width="294" height="50" style={paint('print')} opacity="0.22" />
@@ -410,7 +444,7 @@ export function Cassette({ title, side = 'A', stamp, day, length, notes = [], se
         {words ? (
           <>
             <text x="28.6" y="25.4" textAnchor="middle" fontSize="13.5" fontWeight="700" style={{ ...paint('type'), fontFamily: 'var(--mf-mono)' }}>{side}</text>
-            <path d="M46 46.5H299" style={line('type')} strokeOpacity="0.5" strokeWidth="0.45" />
+            {!picture && <path d="M46 46.5H299" style={line('type')} strokeOpacity="0.5" strokeWidth="0.45" />}
             <text data-cs-name="" fontSize={name.size} fontWeight="600" fontStyle="italic" textAnchor="middle" style={{ ...paint('type'), fontFamily: 'var(--mf-display)' }}>
               {name.lines.map((one, at) => (
                 <tspan key={at} x={160} y={name.rows[at]} textLength={one.length * name.size * WIDE > ROOM[at] * 0.92 ? ROOM[at] : undefined} lengthAdjust="spacingAndGlyphs">{at ? ` ${one}` : one}</tspan>

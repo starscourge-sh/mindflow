@@ -16,7 +16,7 @@ const attributes = (element: Element): string => [...element.attributes].map((on
 /**
  * `inner` wrapped in empty copies of `at`'s ancestry, so every rule written for where it lives ("…wrapper .tiptap pre")
  * and every colour set on the way down still finds it. The copies lay nothing out of their own: no size, frame,
- * ground or layers.
+ * ground, layers or centring (a block centres what is in it too, where its grid did).
  */
 export function inItsPlace(at: HTMLElement, inner: HTMLElement): HTMLElement {
   let outer = inner
@@ -24,7 +24,7 @@ export function inItsPlace(at: HTMLElement, inner: HTMLElement): HTMLElement {
     const shell = up.cloneNode(false) as HTMLElement
     shell.removeAttribute('id')
     shell.dataset.pictureShell = ''
-    shell.style.cssText = `${shell.style.cssText};display:block;position:static;width:auto;height:auto;min-height:0;max-height:none;margin:0;padding:0;border:0;overflow:visible;transform:none;background:none;box-shadow:none;opacity:1;filter:none`
+    shell.style.cssText = `${shell.style.cssText};display:block;place-items:normal;place-content:normal;position:static;width:auto;height:auto;min-height:0;max-height:none;margin:0;padding:0;border:0;overflow:visible;transform:none;background:none;box-shadow:none;opacity:1;filter:none`
     shell.append(outer)
     outer = shell
   }
@@ -37,6 +37,11 @@ export function inItsPlace(at: HTMLElement, inner: HTMLElement): HTMLElement {
  */
 export async function drawOffscreen(html: string, width: number, height: number): Promise<Uint8Array> {
   await document.fonts.ready
+  // Every picture painted with its page: one marked to come in after it ("async", as a screen wants) was taken before it
+  // came, a shared stamp with its window blank (22 Dec).
+  const sheet = document.createElement('template')
+  sheet.innerHTML = html
+  for (const one of sheet.content.querySelectorAll('img')) one.decoding = 'sync'
   // The page's own styles, as they are: linked sheets by their address, the rest written out.
   const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((one) =>
     one instanceof HTMLLinkElement ? `<link rel="stylesheet" href="${escape(one.href)}">` : `<style>${one.textContent ?? ''}</style>`).join('')
@@ -45,7 +50,7 @@ export async function drawOffscreen(html: string, width: number, height: number)
   const pieces: Uint8Array[] = []
   for (let top = 0; top < height; top += PIECE) {
     const tall = Math.min(PIECE, height - top)
-    const page = `${head}<div style="position:relative;zoom:${SHARP};width:${width}px;height:${tall}px;overflow:hidden"><div style="position:absolute;left:0;top:${-top}px;width:${width}px">${html}</div></div></body></html>`
+    const page = `${head}<div style="position:relative;zoom:${SHARP};width:${width}px;height:${tall}px;overflow:hidden"><div style="position:absolute;left:0;top:${-top}px;width:${width}px">${sheet.innerHTML}</div></div></body></html>`
     const png = await window.api.pictureOfPage(page, Math.ceil(width * SHARP), Math.ceil(tall * SHARP))
     if (!png) throw new Error('the hidden window gave back no picture')
     pieces.push(png)
@@ -119,4 +124,20 @@ export async function pictureOfElement(element: HTMLElement, leaveOut?: string, 
   const matted = `<div style="box-sizing:border-box;width:${w + pad * 2}px;height:${h + pad * 2}px;padding:${pad}px;background:${ground}">` +
     `<div style="width:${w}px;height:${h}px;border-radius:${radius}px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0 / 0.18),0 ${Math.round(pad / 3)}px ${Math.round(pad * 0.9)}px -${Math.round(pad / 4)}px rgb(0 0 0 / 0.5)">${html}</div></div>`
   return drawOffscreen(matted, w + pad * 2, h + pad * 2)
+}
+
+/**
+ * One thing off a page (a digest's stamp, ticket or cassette), whole and straight, in the middle of a ground of its own
+ * `ratio` wide: the thing fills four fifths of the side it meets first.
+ */
+export async function pictureOfThing(element: HTMLElement, ground: string, ratio: number): Promise<Uint8Array> {
+  const [w, h] = [element.offsetWidth, element.offsetHeight]
+  const tall = Math.max(h, w / ratio) / 0.8
+  const [outerW, outerH] = [Math.round(tall * ratio), Math.round(tall)]
+  const copy = element.cloneNode(true) as HTMLElement
+  // Its sizes are its own: its width as it stands, and the letters it was set in.
+  copy.style.cssText += `;position:relative;inset:auto;margin:0;transform:none;rotate:none;opacity:1;width:${w}px;height:${h}px;font-size:${getComputedStyle(element).fontSize}`
+  canvasesAsPictures(element, copy)
+  // Set in from the top left, as every picture is laid: a box its place on the page measures by its own size has none here, so it cannot be centred by it.
+  return drawOffscreen(`<div style="box-sizing:border-box;width:${outerW}px;height:${outerH}px;padding:${Math.round((outerH - h) / 2)}px 0 0 ${Math.round((outerW - w) / 2)}px;background:${ground}">${inItsPlace(element, copy).outerHTML}</div>`, outerW, outerH)
 }

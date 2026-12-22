@@ -35,7 +35,7 @@ import { issueOf, shareAsCard, SIZES as SHARE_SIZES } from '@/lib/share-card'
 import { ChevronDown, ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { APP_NAME } from '../../../../main/name'
 import { quoted } from '../../../../main/clip'
-import { pictureOfElement } from '@/lib/offscreen-picture'
+import { pictureOfElement, pictureOfThing } from '@/lib/offscreen-picture'
 import { pictureName } from '@/lib/picture-name'
 import { useCornerDock } from '@/lib/layer-watch'
 import { WrapTicket } from './wrap-stamp'
@@ -47,7 +47,7 @@ import type { DaySky } from '../../../../main/sky'
 import { PRESS, PressInk } from './ink'
 import { MonthOnFilm, ThoughtOverDrawing, WeekReel, WhoYouMet, WrapHeld } from './digest-reel'
 import { Cover, COVER_SHARE, IssueStamp, Piled, PileLine, PrintPile, usePrint, type Issue, type TallPrint } from './digest-prints'
-import { TicketChip, Tickets, type TicketFigure } from './digest-tickets'
+import { GROUND, Keepsake, TicketChip, type Track } from './digest-tickets'
 import { MonthOfWeeks, YearOfMonths } from './digest-gathered'
 import { Planner, type PlannerDay } from './digest-planner'
 import { Art, DAY_SMALL, DayMark, freshPaintings, Struck, Held, HourDots, MonoCard, Painting, paintingFor, Receipt, WordBars, CoilStamp, Shelf, ThemeCountdown } from './wrap-series'
@@ -1327,14 +1327,32 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
-  // The page that shows, kept as a picture, to paste or to save: drawn off screen, without the controls round it.
+  // The page that shows, as a picture to paste, save or send, drawn off screen without the controls round it. A page made
+  // round one thing (its stamp, ticket, film, cassette or receipt) gives that thing, cut out on its own ground, never a photograph of
+  // the page round it (the owner, 20 Dec, of the year's ticket small in the middle of its page: "shouldnt we just be
+  // sharing the ticket here?"); every other page is itself, on a mat. The spread is at its own size; a square or a story
+  // lays the same page out again in that shape, its parts finding their places as they would on a screen of that shape.
   const card = useRef<HTMLDivElement>(null)
   const [keeping, setKeeping] = useState(false)
   const kind = kinds[at]
+  const pictured = (page: HTMLElement, shape: keyof typeof SHARE_SIZES): Promise<Uint8Array> => {
+    const leave = '[data-wrap-controls], [data-wrap-song]'
+    const ratio = SHARE_SIZES[shape].width / SHARE_SIZES[shape].height
+    const thing = page.querySelector<HTMLElement>('[data-wrap-object]')
+    if (thing) return pictureOfThing(thing, thing.dataset.wrapObject!, ratio)
+    const [w, h] = [page.offsetWidth, page.offsetHeight]
+    const mat = (pad: number): { pad: number; ground: string; radius: number } => ({ pad, ground: '#17130f', radius: 18 })
+    if (shape === 'spread') return pictureOfElement(page, leave, mat(Math.round(w * 0.07)))
+    // The same room as the page takes on screen, mat included, in the shape asked.
+    const room = (w + w * 0.14) * (h + w * 0.14)
+    const [outerW, outerH] = [Math.sqrt(room * ratio), Math.sqrt(room / ratio)]
+    const pad = Math.round(Math.min(outerW, outerH) * 0.07)
+    return pictureOfElement(page, leave, mat(pad), { width: Math.round(outerW) - pad * 2, height: Math.round(outerH) - pad * 2 })
+  }
   const keep = async (save: boolean): Promise<void> => {
     if (!card.current || !facts || keeping) return
     setKeeping(true)
-    const png = await pictureOfElement(card.current, '[data-wrap-controls], [data-wrap-song]', { pad: Math.round(card.current.offsetWidth * 0.07), ground: '#17130f', radius: 18 }).catch(() => null)
+    const png = await pictured(card.current, 'spread').catch(() => null)
     setKeeping(false)
     if (!png) return refuse('Could not make the picture', 'error')
     const name = pictureName(`${APP_NAME} Digest`, spanSaid(facts), LABEL[kind])
@@ -1343,30 +1361,11 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
     chime('copy')
     toast('Copied as a picture: paste it anywhere')
   }
-
-  // The page to send or post, as it stands (the owner, 18 Dec, of a flat stamp drawn beside these pages: "why so ugly and
-  // out of place"): what you see is what you share. The spread is the page at its own size, on the same mat “Save” uses;
-  // a square or a story lays the same page out again in that shape, its own parts finding their places as they would on
-  // a screen of that shape, and sets it on the mat. The controls round it never go in.
   const share = (): void => {
     const page = card.current
     if (!facts || !page || !kind) return
     const named = `${titleOf(facts)}, ${LABEL[kind]}`
-    const leave = '[data-wrap-controls], [data-wrap-song]'
-    shareAsCard({
-      words: named,
-      title: named,
-      page: (shape) => {
-        const [w, h] = [page.offsetWidth, page.offsetHeight]
-        if (shape === 'spread') return pictureOfElement(page, leave, { pad: Math.round(w * 0.07), ground: '#17130f', radius: 18 })
-        // The same room as the page takes on screen, mat included, in the shape asked.
-        const ratio = SHARE_SIZES[shape].width / SHARE_SIZES[shape].height
-        const room = (w + w * 0.14) * (h + w * 0.14)
-        const [outerW, outerH] = [Math.sqrt(room * ratio), Math.sqrt(room / ratio)]
-        const pad = Math.round(Math.min(outerW, outerH) * 0.07)
-        return pictureOfElement(page, leave, { pad, ground: '#17130f', radius: 18 }, { width: Math.round(outerW) - pad * 2, height: Math.round(outerH) - pad * 2 })
-      }
-    })
+    shareAsCard({ words: named, title: named, page: (shape) => pictured(page, shape) })
   }
 
   const downOnDim = useRef(false)
@@ -2003,6 +2002,26 @@ const focusRows = (f: Facts): { name: string; said: string }[] => {
   if (rest >= 1) rows.push({ name: rows.length ? 'Everything else' : 'Focus, no task named', said: howLong(rest) })
   return rows
 }
+/** How many lines of its inlay each side of the year's cassette has, and how many letters stand on one. */
+const INLAY = { lines: 12, along: 20 }
+const inlayLines = (tracks: Track[]): number => tracks.reduce((sum, one) => sum + Math.ceil(one.name.length / INLAY.along), 0)
+/**
+ * The year's cassette, its two sides: each month you wrote in, by a line of yours from it while there is room for them all
+ * (a fuller year says its months alone), and the works you kept lines from or finished, as many as stand there whole.
+ */
+const sidesOf = (f: Facts): { name: string; tracks: Track[] }[] => {
+  const b = f.book
+  const wrote = [...new Set(b.wroteOn.map((day) => day.slice(0, 7)))].sort().map((month) => {
+    const days = b.wroteOn.filter((day) => day.startsWith(month))
+    // The fullest day's own line, so a month is named by something you said in it.
+    const day = [...days].filter((one) => b.dayLines[one]).sort((x, y) => (b.perDay[y] ?? 0) - (b.perDay[x] ?? 0) || x.localeCompare(y))[0]
+    return { month: dayjs(`${month}-01`), line: day && b.dayLines[day], said: plural(days.length, 'day') }
+  })
+  const lined = wrote.map(({ month, line, said }) => ({ name: line ? `${month.format('MMM')}: ${cut(line, 44)}` : month.format('MMMM'), said }))
+  const months = inlayLines(lined) <= INLAY.lines ? lined : wrote.map(({ month, said }) => ({ name: month.format('MMMM'), said }))
+  const works = [...new Map([...b.sources.map((one) => ({ name: cut(one.title, 44), said: plural(one.n, 'line') })), ...b.finished.map((one) => ({ name: cut(one.title, 44), said: 'finished' }))].map((one) => [one.name, one])).values()]
+  return [{ name: 'What you wrote', tracks: months }, { name: 'What you read', tracks: works.filter((_, i) => inlayLines(works.slice(0, i + 1)) <= INLAY.lines) }].filter((one) => one.tracks.length)
+}
 /** One page of the story. */
 function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind; /** Every page of this digest, in order: the title page lists what is coming. */ contents?: Kind[]; f: Facts; lead: string | null; bookName: string; /** When this page's one accent plays (ACCENT_OF), in seconds after it shows; none, and it is simply there. */ accent?: number }): React.JSX.Element {
   const b = f.book
@@ -2610,7 +2629,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           <Heading title="The tag you kept reaching for" wash={WASH.sap} />
           <div className="my-auto"><Subject word={`#${f.tag!.name}`} alone said={`on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other`} /></div>
         </>,
-        b: <div data-wrap-tag-tile className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
+        b: <div data-wrap-tag-tile data-wrap-object={GROUND.week} className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
       })
     }
     case 'idea': {
@@ -2715,19 +2734,19 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // Each figure appears once in the whole digest (the 3 Dec critique: "most figures repeat earlier pages"): a figure
       // a page already showed is left off this sheet. What is left is said plainly, never "QUOTES LEFT OUT".
       const shown = new Set(contents)
-      const rows: TicketFigure[] = []
-      const add = (kind: TicketFigure['kind'], label: string, value: ReactNode, n?: number): void => void rows.push({ kind, label, value, n })
-      if (b.words) add('Wrote', 'Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />)
-      if (f.captures) add('Kept', 'Things caught', num(f.captures))
-      if (f.counts.reviews) add('Did', 'Cards reviewed', num(f.counts.reviews))
-      if (f.gems) add('Kept', 'Gems kept', num(f.gems))
-      if (f.counts.tasksDone) add('Did', 'Tasks done', num(f.counts.tasksDone))
-      if (b.hour && !shown.has('hours')) add('Wrote', 'Busiest hour', hourSaid(b.hour.hour), b.hour.hour)
-      if (b.wroteOn.length && !shown.has('days')) add('Wrote', 'Days you wrote on', num(b.wroteOn.length), b.wroteOn.length)
-      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Wrote', 'Longest run', `${num(b.streak.n)} days`, b.streak.n)
-      if (b.quotes && !shown.has('lines')) add('Kept', 'Lines kept', num(b.quotes))
-      if (b.pages) add('Wrote', 'Pages begun', num(b.pages))
-      if (f.minutes >= 1 && !shown.has('focus')) add('Did', 'Focus', howLong(f.minutes))
+      const rows: { label: string; value: ReactNode }[] = []
+      const add = (label: string, value: ReactNode): void => void rows.push({ label, value })
+      if (b.words) add('Words you wrote', <Roll key="w" n={b.words} play={accent !== undefined} at={(accent ?? 0) + FIGURES_IN + 0.4} takes={ACCENT * 1.4} />)
+      if (f.captures) add('Things caught', num(f.captures))
+      if (f.counts.reviews) add('Cards reviewed', num(f.counts.reviews))
+      if (f.gems) add('Gems kept', num(f.gems))
+      if (f.counts.tasksDone) add('Tasks done', num(f.counts.tasksDone))
+      if (b.hour && !shown.has('hours')) add('Busiest hour', hourSaid(b.hour.hour))
+      if (b.wroteOn.length && !shown.has('days')) add('Days you wrote on', num(b.wroteOn.length))
+      if (b.streak.n >= 2 && b.streak.n < b.wroteOn.length && !shown.has('days')) add('Longest run', `${num(b.streak.n)} days`)
+      if (b.quotes && !shown.has('lines')) add('Lines kept', num(b.quotes))
+      if (b.pages) add('Pages begun', num(b.pages))
+      if (f.minutes >= 1 && !shown.has('focus')) add('Focus', howLong(f.minutes))
       // A whole sentence or nothing, never one cut mid-word (work list 303).
       // Never a line from a website (the 3 Dec run closed the month on a joke from youtube.com), nor the Lines page's own first.
       const site = /\b[a-z0-9-]+\.(?:com|org|net|io|co|dev|app|tv|me|ai)\b|^[\w.-]+\.[a-z]{2,}$/i
@@ -2736,21 +2755,25 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       const line = first && whole ? { ...first, text: whole } : null
       const own = f.pictures[0]
       const art = own ? { src: own.stored ?? own.src, title: own.title } : paintingFor(`ticket:${f.from}`)
+      // The object of the span, filling its half, and its figures beside it as the cover sets its contents (digest-tickets.tsx).
       return sheet({
         grid: 'quad',
-        ratio: '1fr',
-        a: <>
-          <div className="grid items-start gap-x-[2.4em] gap-y-[0.4em] @xl:grid-cols-[auto_minmax(0,1fr)]">
-            <div>
-              <h2 className="m-0 text-balance" style={ROLE.headLead}>The {f.period} in figures</h2>
-              <p data-wrap-signoff className="m-0 mt-[0.3em] text-balance" style={ROLE.small}>That was {f.period === 'week' ? `the week of ${dayjs(f.from).format('D MMMM')}` : f.name}, kept as you wrote it.</p>
-            </div>
-            {line && <div data-wrap-close className="max-w-[26em] justify-self-end text-right">
-              <Hand text={line.text} className="text-[1.25em] leading-[1.15] text-balance" style={{ color: 'var(--wp-quiet)' }} />
-              <Said who={line.who} from={line.from} />
-            </div>}
-          </div>
-          <Tickets period={f.period} from={f.from} days={f.days} book={bookName} figures={rows} art={art} at={accent} />
+        ratio: `${COVER_SHARE[f.period]}fr 1fr`,
+        a: <Keepsake period={f.period} from={f.from} days={f.days} book={bookName} art={art} sides={f.period === 'year' ? sidesOf(f) : undefined} at={accent} />,
+        b: <>
+          <h2 className="m-0 text-balance" style={ROLE.headLead}>The {f.period} in figures</h2>
+          <p data-wrap-signoff className="m-0 mt-[0.3em] text-balance" style={ROLE.small}>That was {f.period === 'week' ? `the week of ${dayjs(f.from).format('D MMMM')}` : f.name}, kept as you wrote it.</p>
+          <dl data-wrap-figures className="tk-figures mt-[1.4em]">
+            {rows.map((one, i) => (
+              <motion.div key={one.label} data-wrap-figure={one.label} initial={accent === undefined || still() ? false : { opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: EASE, delay: (accent ?? 0) + FIGURES_IN + 0.06 * i }}>
+                <dt style={{ ...ROLE.body, fontFamily: TYPE.display, fontSize: '1.3em' }}>{one.label}</dt><dd style={{ ...ROLE.figure, fontSize: '2em' }}>{one.value}</dd>
+              </motion.div>
+            ))}
+          </dl>
+          {line && <div data-wrap-close className="mt-auto pt-[1.4em]">
+            <Hand text={line.text} className="text-[1.25em] leading-[1.15] text-balance" style={{ color: 'var(--wp-quiet)' }} />
+            <Said who={line.who} from={line.from} />
+          </div>}
         </>
       })
     }

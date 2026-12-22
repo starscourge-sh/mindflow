@@ -639,22 +639,24 @@ const objectPages = async (kind, said) => {
     })
     check(`${said}: the tall pile stands on the page, and a line pointed at brings out its own print alone`, past === 0 && (lit === null || lit === 1), JSON.stringify({ prints: await pile.count(), lit, past }))
   }
-  // The last figures as one whole ticket (the owner, 17 Dec, of a week's three: "i want one full ticket"), every figure whole.
+  // A digest ends on the one thing of its span to keep: a week's stamp, a month's ticket, a year's cassette on its inlay
+  // (the owner, 20 Dec, of the year's small ticket alone in a wide page: "a pretty dry sparse ending to an entire
+  // year"), as tall as its half of the page, its picture there, the figures beside it, nothing cut.
   if (kind === 'figures') {
-    // The ticket is the last page, where “Finish” is (the owner, 17 Dec: "at no point did i notice the page what has a ticket").
-    check(`${said}: the ticket is the last page, with “Finish”`, (await h.locator('[data-wrap-finish]').count()) === 1)
-    const tickets = await h.evaluate(() => {
-      const root = document.querySelector('[data-wrap-room] [data-wrap-tickets]')
-      if (!root) return null
-      const box = root.getBoundingClientRect()
-      const tk = [...root.querySelectorAll('.tk')]
-      const paper = tk[0]?.getBoundingClientRect()
-      return { tickets: tk.length, figures: root.querySelectorAll('[data-ticket-figure]').length, own: tk[0]?.getAttribute('data-cut') === { week: 'strip', month: 'gallery', year: 'chamfer' }[root.getAttribute('data-wrap-tickets')],
-        cut: [...root.querySelectorAll('[data-ticket-figure], .tk-name, .tk-in p, .tk-in small')].filter((one) => one.scrollWidth > one.clientWidth + 2 || (one.matches('[data-ticket-figure]') && one.scrollHeight > one.clientHeight + 4)).map((one) => one.textContent),
-        out: !paper || paper.left < box.left - 2 || paper.right > box.right + 2 || paper.top < box.top - 12 || paper.bottom > box.bottom + 12, share: paper ? +Math.max(paper.width / box.width, paper.height / box.height).toFixed(2) : 0 }
+    check(`${said}: its last page has “Finish”`, (await h.locator('[data-wrap-finish]').count()) === 1)
+    const end = await h.evaluate(() => {
+      const root = document.querySelector('[data-wrap-room] [data-wrap-keepsake]')
+      const thing = root?.querySelector('[data-wrap-object]')
+      if (!thing) return null
+      const [box, r] = [root.getBoundingClientRect(), thing.getBoundingClientRect()]
+      const period = root.getAttribute('data-wrap-keepsake')
+      const figures = [...document.querySelectorAll('[data-wrap-room] [data-wrap-figure]')]
+      return { period, own: !!thing.querySelector({ week: '[data-issue-stamp]', month: '.tk', year: '.yt-tape [data-cs-picture]' }[period]), tracks: thing.querySelectorAll('[data-tape-track]').length,
+        share: +Math.max(r.width / box.width, r.height / box.height).toFixed(2), out: r.left < box.left - 8 || r.right > box.right + 8 || r.top < box.top - 12 || r.bottom > box.bottom + 12,
+        figures: figures.length, beside: figures.every((one) => one.getBoundingClientRect().left >= r.right - 8 || one.getBoundingClientRect().top >= r.bottom - 8),
+        cut: [...root.querySelectorAll('.tk-name, .tk-in p, .yt-inlay h3, [data-tape-track] > span'), ...figures].filter((one) => one.scrollWidth > one.clientWidth + 2).map((one) => one.textContent) }
     })
-    // Each span its own ticket (the owner, 18 Dec: "i wanted a different one per cadence"): a week's strip, a month's gallery ticket, a year's cut-corner one.
-    check(`${said}: its figures are on one ticket of its span's own cut, as large as the page, each whole`, !!tickets && tickets.tickets === 1 && tickets.figures >= 2 && tickets.own && !tickets.cut.length && !tickets.out && tickets.share > 0.85, JSON.stringify(tickets))
+    check(`${said}: it ends on its span's own keepsake, filling its half of the page, its figures beside it, each whole`, !!end && end.own && end.share > 0.9 && !end.out && end.figures >= 2 && end.beside && !end.cut.length && (end.period !== 'year' || end.tracks >= 2), JSON.stringify(end))
   }
   // A month opens on its weeks (the 18 Dec board): its own calendar page, a row a week, each week you kept laid across
   // its row in that week's painting, the picture loaded.
@@ -1048,26 +1050,28 @@ try {
     const before = await h.evaluate(() => ({ close: !!document.querySelector('[data-wrap-foot] [data-wrap-close]') && Number(getComputedStyle(document.querySelector('[data-wrap-foot] [data-wrap-close]')).opacity) > 0.05, share: Math.round(document.querySelector('[data-wrap-share]').getBoundingClientRect().left) }))
     await h.keyboard.press('ArrowRight'); await wait(2400)
     check(`${said}: the last page has one way out, “Finish”, the ✕ only on the pages before, and the foot does not move`, outs.finish && !outs.close && before.close && before.share === outs.share, JSON.stringify({ outs, before }))
-    // Someone shares the page they are on: the picture is that page, at its own size on its mat (what you see is what you
-    // share), and a story lays the same page out again in that shape; the shape is picked in an island, as in every sheet
-    // (the owner, 18 Dec, of a flat stamp: "why so ugly and out of place"). Nothing is copied: Esc leaves the sheet.
+    // Someone shares the last page: the picture is the thing on it, the week's stamp, whole in the middle of a ground of
+    // its own and most of its height, in each shape asked (the owner, 20 Dec, of the page with its ticket small in the
+    // middle: "shouldnt we just be sharing the ticket here?"); the shape is picked in an island, as in every sheet.
+    // Nothing is copied: Esc leaves the sheet.
     if (period === 'week') {
       await h.locator('[data-wrap-share]').click()
       await h.waitForSelector('[data-share-card] [data-card-canvas][data-card-ready]', { timeout: 15000 }).catch(() => {})
       const spread = await h.evaluate(() => {
-        const canvas = document.querySelector('[data-share-card] [data-card-canvas]'), page = document.querySelector('[data-wrap-room]')
-        if (!canvas || !page) return null
-        const w = page.offsetWidth
-        // Where the page sits on its mat, read from the picture's own pixels along its middle row and column: the first
-        // and last that are not the mat's dark ground.
+        const canvas = document.querySelector('[data-share-card] [data-card-canvas]')
+        if (!canvas) return null
+        // Where the stamp sits on its ground, read from the picture's own pixels along its middle row and column.
         const pen = canvas.getContext('2d'), [cw, ch] = [canvas.width, canvas.height]
-        // The page's edge is the first hard step in colour in from each side: the mat's own lamp light changes slowly and
-        // its grain a little, so neither a brightness (a dark page under a ticket read as mat) nor the corner's colour holds.
+        // Its edge is the first hard step in colour in from each side.
         const px = (x, y) => pen.getImageData(x, y, 1, 1).data
         const step = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 36
         const edge = (n, at) => { let a = 1, b = n - 2; while (a < n && !step(at(a), at(a - 1))) a++; while (b > 0 && !step(at(b), at(b + 1))) b--; return [a, n - 1 - b] }
         const [left, right] = edge(cw, (x) => px(x, ch >> 1)), [top, foot] = edge(ch, (y) => px(cw >> 1, y))
-        return { drawn: cw, page: 2 * (w + 2 * Math.round(w * 0.07)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section'), margins: { left, right, top, foot } }
+        // Its picture is printed in its window, never left blank: the light there varies as a picture's does, a paper's does not.
+        const [w, t] = [cw - left - right, ch - top - foot]
+        const lights = Array.from({ length: 400 }, (_, i) => px(Math.round(left + w * (0.2 + 0.03 * (i % 20))), Math.round(top + t * (0.15 + 0.02 * Math.floor(i / 20))))).map((one) => (one[0] + one[1] + one[2]) / 3)
+        const mean = lights.reduce((sum, one) => sum + one, 0) / 400
+        return { fills: +((ch - top - foot) / ch).toFixed(2), printed: Math.round(Math.sqrt(lights.reduce((sum, one) => sum + (one - mean) ** 2, 0) / 400)), island: !!document.querySelector('[data-share-card] [data-card-shapes]')?.closest('section'), margins: { left, right, top, foot } }
       })
       // Shot once the preview has faded fully in and “Copy” is live: taken in its 200 ms fade, it read as a washed-out mat.
       await h.waitForFunction(() => getComputedStyle(document.querySelector('[data-share-card] [data-card-canvas]')).opacity === '1' && !document.querySelector('[data-share-card] button[disabled]'), null, { timeout: 3000 }).catch(() => {})
@@ -1077,7 +1081,7 @@ try {
       const story = await h.evaluate(() => { const one = document.querySelector('[data-share-card] [data-card-canvas]'); return one ? +(one.width / one.height).toFixed(3) : null })
       await h.waitForFunction(() => getComputedStyle(document.querySelector('[data-share-card] [data-card-canvas]')).opacity === '1' && !document.querySelector('[data-share-card] button[disabled]'), null, { timeout: 3000 }).catch(() => {})
       await shot(`${period}-share-story`, h.locator('[data-share-card] [role=dialog]'))
-      check(`${said}: “Share…” shows the page itself in the middle of its mat, a story the same page laid out tall, the shape picked in an island`, !!spread && Math.abs(spread.drawn - spread.page) <= 4 && spread.island && Math.abs(spread.margins.left - spread.margins.right) <= 6 && Math.abs(spread.margins.top - spread.margins.foot) <= 6 && !!story && Math.abs(story - 1080 / 1920) < 0.02, JSON.stringify({ spread, story }))
+      check(`${said}: “Share…” shows the week's stamp itself, its picture printed, whole in the middle of its ground, a story the same stamp on a tall one, the shape picked in an island`, !!spread && spread.fills > 0.7 && spread.fills < 0.9 && spread.printed > 25 && spread.island && Math.abs(spread.margins.left - spread.margins.right) <= 6 && Math.abs(spread.margins.top - spread.margins.foot) <= 6 && !!story && Math.abs(story - 1080 / 1920) < 0.02, JSON.stringify({ spread, story }))
       await h.keyboard.press('Escape'); await wait(700)
     }
     // On the last page the gull is at the end of its line: inside the line, clear of the copy button beside it, and
@@ -1191,7 +1195,7 @@ try {
         return one && { said: one.innerText.replace(chip?.innerText ?? '', '').replace(/\s+/g, ' ').trim(), cut: one.querySelector('[data-ticket-chip]')?.getAttribute('data-ticket-chip') ?? null }
       }, period)
       const want = period === 'week' ? /^Week \d+ is kept December closes in \d+ days?$/ : /^\d{4} is kept$/
-      check(`${said}: read and closed, Home keeps it as “… is kept” with its own small ticket`, !!tile && want.test(tile.said) && tile.cut === { week: 'strip', year: 'chamfer' }[period], JSON.stringify(tile))
+      check(`${said}: read and closed, Home keeps it as “… is kept” with its own small stamp or cassette`, !!tile && want.test(tile.said) && tile.cut === period, JSON.stringify(tile))
     }
   }
   // Someone in a hurry: the digest opened again and → pressed twice as it begins. The page is there at once, its foot
