@@ -1130,10 +1130,9 @@ export function PageTitle({ meta, titled, titling, board = false, onLeave }: { m
   )
 }
 
-/** A capture's head, wherever its page is drawn (the Inbox, a window of its own, over the page): a word's entry, a source. */
-export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'source' | 'word' | 'stage'> => ({
+/** A capture's head, wherever its page is drawn (the Inbox, a window of its own, over the page): its stage and a word's entry. */
+export const captureHead = (meta: CaptureMeta): Pick<React.ComponentProps<typeof NoteHeader>, 'word' | 'stage'> => ({
   stage: stageOf(meta),
-  source: { who: meta.attribution, where: meta.medium, year: fieldOf(meta.fields, 'year') },
   word: wordHead(meta)
 })
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { Search } from "@/components/search"
-import { noteTitle, putInNote } from "@/lib/media-files"
+import { HOLDERS, noteTitle, putInNote } from "@/lib/media-files"
 import { quoted } from "../../../../main/clip"
 import type { Book } from "./book-head"
 import { PUT_BOOK } from "./book-menu"
@@ -20,7 +20,7 @@ export function PutBookPicker(): React.JSX.Element | null {
   if (!asked) return null
   const { one, title } = asked
   return createPortal(
-    <Search menus={false} placeholder={`Put ${quoted(title, 80)} in which note?`}
+    <Search menus={false} takes={HOLDERS} placeholder={`Put ${quoted(title, 80)} in which note?`}
       onClose={() => setAsked(null)}
       onOpen={(type, id) => {
         setAsked(null)

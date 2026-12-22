@@ -251,7 +251,7 @@ const NO_NAMES: Awaited<ReturnType<typeof notes.propNames>> = []
  * they were captured, with the one under the cursor previewed on the right.
  * Arrows move, Enter opens, Escape closes.
  */
-export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClose, onKeep, keeps = ['note', 'task', 'question'], initial = '', actions: everyAction = [], placeholder, menus = true, scope, choose: chooseFirst, inPane, inCard = false }: { /** Drawn over quick capture's card and no further, at the card's own size and corners: the window never grows for it and the chips round the card stay in sight. */ inCard?: boolean;/** Drawn inside a pane of the split (⌘\\) as its page, not over the window: no scrim, not a dialog, and Esc (onClose) closes the pane. What it opens takes the pane's place. */ inPane?: { title: string; lead: ReactNode; /** What Esc does here, said at the foot as the lead says it: over a page it goes back, on a new tab it closes the tab. */ esc?: string }; /** Opened straight on one action's choices, by its label (“Start focus…” from its key anywhere). */ choose?: string; /** Opened about one thing (a task picked on the Calendar): its name before the words, and only its actions until ⌫ leaves it. */ scope?: { label: string; actions: Action[] }; onOpen: (type: string, id: string) => void; /** ⌥↵: open it beside the page, in a pane of its own (the main window's split view). */ onAside?: (type: string, id: string) => void; onTab?: (type: string, id: string) => void; onClose: () => void; /** Words that match nothing, kept as something new (Arc's "search or make"). */ onKeep?: (as: Keep, text: string) => void; keeps?: Keep[]; initial?: string; actions?: Action[]; placeholder?: string; /** A right click on a result offers what its list's would; off where a pick is all a result is for. */ menus?: boolean }): React.JSX.Element {
+export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClose, onKeep, keeps = ['note', 'task', 'question'], initial = '', actions: everyAction = [], placeholder, menus = true, takes, leave, scope, choose: chooseFirst, inPane, inCard = false }: { /** Drawn over quick capture's card and no further, at the card's own size and corners: the window never grows for it and the chips round the card stay in sight. */ inCard?: boolean;/** Drawn inside a pane of the split (⌘\\) as its page, not over the window: no scrim, not a dialog, and Esc (onClose) closes the pane. What it opens takes the pane's place. */ inPane?: { title: string; lead: ReactNode; /** What Esc does here, said at the foot as the lead says it: over a page it goes back, on a new tab it closes the tab. */ esc?: string }; /** Opened straight on one action's choices, by its label (“Start focus…” from its key anywhere). */ choose?: string; /** Opened about one thing (a task picked on the Calendar): its name before the words, and only its actions until ⌫ leaves it. */ scope?: { label: string; actions: Action[] }; onOpen: (type: string, id: string) => void; /** ⌥↵: open it beside the page, in a pane of its own (the main window's split view). */ onAside?: (type: string, id: string) => void; onTab?: (type: string, id: string) => void; onClose: () => void; /** Words that match nothing, kept as something new (Arc's "search or make"). */ onKeep?: (as: Keep, text: string) => void; keeps?: Keep[]; initial?: string; actions?: Action[]; placeholder?: string; /** A right click on a result offers what its list's would; off where a pick is all a result is for. */ menus?: boolean; /** Only these types are looked through: a picker offers what its pick can go in, never a row it would refuse. */ takes?: string[]; /** Left out of the list: the note a block is moved from. */ leave?: (type: string, id: string) => boolean }): React.JSX.Element {
   // A file added to Media with no note has no page of its own: it opens on its tile in Media, from any window. Where a pick is all a result is for, the picker decides.
   // Each pick remembered with the words typed before it (main/picks.ts): what is picked most and most lately, and what
   // was picked after the same words, comes first next time. ⌘K's own picks only, never a picker's.
@@ -299,7 +299,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const words = plainOf(query, narrows)
   const narrowed = words.length < query.trim().split(/\s+/).filter(Boolean).length
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
-  const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') &&
+  const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') && !leave?.(one.type, one.id) &&
     (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
     (!types.length || types.includes(chipOf(one))) &&
     (!kinds.length || kinds.includes(one.kind)))
@@ -512,7 +512,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     let old = false
     const late = setTimeout(() => setSlow(true), 300)
     // Asked at every letter, at once: a reply for words since changed is dropped, so an older one never lands over a newer.
-    void window.api.captures.find(query, undefined, asker).then((list) => {
+    void window.api.captures.find(query, takes, asker).then((list) => {
       if (old) return
       clearTimeout(late)
       setSlow(false)
@@ -769,7 +769,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
                       <AskWho id={capture.id} onDone={() => {
                         setAsking(false)
                         box.current?.focus()
-                        void window.api.captures.find(query).then(setFound)
+                        void window.api.captures.find(query, takes).then(setFound)
                       }} />
                     </div>
                   )}
@@ -911,7 +911,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           {choosing ? <span className="px-2 py-0.5 text-xs text-muted-foreground">⌫ or Esc goes back to every action</span> : picking ? <span className="px-2 py-0.5 text-xs text-muted-foreground">Each one is worn as you pass it</span> : <>
           <Chips options={[{ id: 'name', label: 'Titles only' }]} on={() => titleOnly} pick={() => setTitleOnly(!titleOnly)} />
           <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />
-          <Chips options={[{ id: 'capture', label: 'Captures' }, { id: 'gem', label: 'Gems' }, { id: 'task', label: 'Tasks' }, { id: 'event', label: 'Events' }]} on={(id) => types.includes(id)} pick={(id) => setTypes(flip(types, id))} />
+          <Chips options={[{ id: 'capture', label: 'Captures' }, { id: 'gem', label: 'Gems' }, ...(takes ? [] : [{ id: 'task', label: 'Tasks' }, { id: 'event', label: 'Events' }])]} on={(id) => types.includes(id)} pick={(id) => setTypes(flip(types, id))} />
           <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />
           <Chips options={[{ id: 'kind', label: kinds.length ? `Kind · ${num(kinds.length)}` : 'Kind…', tip: kindsOpen ? undefined : 'Quotes, terms, links and the other kinds of capture' }]} on={() => kindsOpen || kinds.length > 0} pick={() => setKindsOpen(!kindsOpen)} />
           {kindsOpen && <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />}

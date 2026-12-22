@@ -62,7 +62,7 @@ import './reader-select'
 import { plural, num } from '../../../../main/dates'
 import { createPortal } from 'react-dom'
 import { Search as NotePicker } from '@/components/search'
-import { keepInFiles, noteTitle, putInNote } from '@/lib/media-files'
+import { HOLDERS, keepInFiles, noteTitle, putInNote } from '@/lib/media-files'
 import { pictureLines } from '@/lib/picture-actions'
 import { openLook } from '@/components/image/image-look'
 import { quoted } from '../../../../main/clip'
@@ -1193,7 +1193,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
         </ContextMenuContent>
       </ContextMenu>
       {putting && createPortal(
-        <NotePicker menus={false} placeholder={`Put ${quoted(putting.name, 80)} in which note?`}
+        <NotePicker menus={false} takes={HOLDERS} placeholder={`Put ${quoted(putting.name, 80)} in which note?`}
           onClose={() => setPutting(null)}
           onOpen={(type, id) => {
             const one = putting

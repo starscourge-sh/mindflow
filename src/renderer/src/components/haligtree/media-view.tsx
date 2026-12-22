@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { MenuGlyph } from '@/components/ui/menu-icon'
 import { Search } from '@/components/search'
-import { addDropped, addFromPicker, binFiles, binUnlinked, keepInFiles, noteTitle, putInNote, readFiles, takeMediaFile, takeUnlinked } from '@/lib/media-files'
+import { HOLDERS, addDropped, addFromPicker, binFiles, binUnlinked, keepInFiles, noteTitle, putInNote, readFiles, takeMediaFile, takeUnlinked } from '@/lib/media-files'
 import { useSelectAll } from '@/lib/select-all'
 import { usePicking } from '@/lib/pick-range'
 import { useHere } from '@/lib/split'
@@ -515,7 +515,7 @@ export function MediaView({ onOpen }: { onOpen: (type: string, id: string) => vo
       </>)}
     </Page>
     {putting && createPortal(
-      <Search menus={false} placeholder={putting.length === 1 ? `Put ${quoted(nameOf(putting[0]), 80)} in which note?` : `Put ${num(putting.length)} files in which note?`}
+      <Search menus={false} takes={HOLDERS} placeholder={putting.length === 1 ? `Put ${quoted(nameOf(putting[0]), 80)} in which note?` : `Put ${num(putting.length)} files in which note?`}
         onClose={() => setPutting(null)}
         onOpen={(type, id) => {
           const files = putting

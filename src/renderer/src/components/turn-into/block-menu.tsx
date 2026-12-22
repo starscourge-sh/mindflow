@@ -45,7 +45,7 @@ import { isWebPage, openArticle } from "@/components/pdf/web-reader"
 import { canSplit } from "@/lib/split"
 import { cardQuestion, cardSource, openLineCard } from "@/extensions/line-cards"
 import { ClickedRows, type Clicked } from "./clicked"
-import { isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
+import { HOLDERS, isKept, keepInFiles, letGoSaid, noteTitle, putAtEnd } from "@/lib/media-files"
 import { MOVE_TO, MOVES_HEARD, duplicatePicked, pickRun, pickedBlocks } from "@/extensions/picked-blocks"
 import { blocksOf } from "@/extensions/columns"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
@@ -556,7 +556,6 @@ export function BlockMenu({
     setMoving(0)
     const { selection, doc } = editor.state
     if (!(selection instanceof NodeRangeSelection)) return void refuse("Nothing is picked to move: pick the blocks again")
-    if (String(documentId ?? "") === `${type === "capture" || type === "day" ? type : "item"}-${id}`) return void refuse("They are in that note already: pick another note")
     const count = pickedBlocks(selection).length
     const content = blocksOf(doc, selection.from, selection.to)
     const blocks = content.toJSON() as JSONContent[]
@@ -1247,6 +1246,9 @@ export function BlockMenu({
     {moving ? createPortal(
       <Search
         menus={false}
+        takes={HOLDERS}
+        // The note the blocks are in is no place to move them to.
+        leave={(type, id) => String(documentId ?? "") === `${type === "capture" || type === "day" ? type : "item"}-${id}`}
         inCard={!!card}
         placeholder={moving === 1 ? "Move the block to which note?" : `Move ${num(moving)} blocks to which note?`}
         onClose={() => (setMoving(0), editor.commands.focus())}

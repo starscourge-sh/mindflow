@@ -587,6 +587,15 @@ try {
   // Typed once its search field has the keys, as a person types once they see the caret there: typed sooner, the
   // words went nowhere and ↵ sent the line to the list's first note (15 Dec, The Picture of Dorian Gray).
   const typing = await h.waitForFunction(() => document.activeElement?.closest('[role=dialog]') && document.activeElement.matches('input'), null, { timeout: 4000 }).then(() => true, () => false)
+  // It offers only what can take the line (22 Dec: its first row was the note the line was in, which it then refused,
+  // and tasks and events stood in the list to be refused too).
+  await h.waitForFunction(() => document.querySelector('[role=dialog] [data-row-kind]'), null, { timeout: 4000 }).catch(() => {})
+  const offers = await h.evaluate(() => {
+    const box = document.querySelector('[role=dialog]')
+    return { first: box?.querySelector('[data-row-kind]')?.closest('button')?.textContent ?? '', kinds: [...new Set([...(box?.querySelectorAll('[data-row-kind]') ?? [])].map((one) => one.textContent))],
+      chips: [...(box?.querySelectorAll('button') ?? [])].map((one) => one.textContent).filter((one) => ['Captures', 'Gems', 'Tasks', 'Events'].includes(one)) }
+  })
+  check('everyday: "Move to…" offers only what can take the line: not the note it is in, no task and no event', offers.first && !offers.first.startsWith('Alpha line.') && !offers.kinds.some((one) => ['Task', 'Event'].includes(one)) && offers.chips.join() === 'Captures,Gems', JSON.stringify(offers))
   await h.keyboard.type('Why Rome', { delay: 20 }); await wait(800)
   const first = await h.evaluate(() => document.querySelector('[role=dialog] [aria-selected="true"], [role=dialog] [data-active], [role=dialog] [data-selected="true"]')?.textContent?.slice(0, 60) ?? '')
   // A page of Writing is found under "Notes", as every note is since pages became notes (0f2c9ee62, GLOSSARY "Writing"),
