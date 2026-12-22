@@ -52,7 +52,7 @@ Items:
   needs one reading. **queued: ask what was wrong first**
 - **Pick a sound from the running timer** (the owner, 20 Dec, on the timer card "cleanup 43:51 of 45 min, Pause, +10 min,
   Stop": "would be convenient if i could select sounds from here too"): choose the session's background sound in place,
-  without going to Settings. Read first which sounds a focus session already has and where they are chosen. **queued**
+  without going to Settings. Read first which sounds a focus session already has and where they are chosen. **Done 22 Dec** (f52250c7e)
   Then (the owner, "wtf?", screenshot): right-clicking the timer card opens a stock macOS menu, not the app's own, over the
   card's own buttons, holding "Add 10 minutes ⌃⌥⌘=" (the card's "+10 min" again) and "Ticking clock sound" (the one sound
   choice, hidden where no one looks). Fold both into this item: the sound is chosen on the card in the app's own look, the
@@ -69,12 +69,12 @@ Items:
      look tacky as hell”, and its split": what was done to a picture closed a note's split instead.
   2. A picture carried out of Files (its own drag picture, bottom right) was refused with "That capture was already dealt
      with. Put it back in the Inbox first": old words ("dealt with", "capture"), and a picture is not an Inbox item. Belongs
-     to the one carry rule above (Files is one more page that starts a carry). **queued**
+     to the one carry rule above (Files is one more page that starts a carry). **Done 22 Dec** (4b9bae6c3), step in files-walk
   3. (four more screenshots) Carrying a picture: what is in the hand is the title of the note it sits in ("In any value in
      coupling the dictionary search wit…"), not the picture; over the window's sides, two big dashed boxes "Open on the
      left / right" (boxes, against the thin-line rule); over Writing, "Already in no folder" with Writing's line lit; and
      the refusal notice "That capture was already dealt with…" stays up through the whole carry. A picture carried is a
-     picture: it shows itself, and each place says what it would do with a picture (put it in a note, open it beside). **queued**
+     picture: it shows itself, and each place says what it would do with a picture (put it in a note, open it beside). **Done 22 Dec** (4b9bae6c3)
      Seen again (two more screenshots): Writing's line lit and "Already in no folder" offered, then on letting go the
      same refusal. A place that will refuse never lights or offers.
 - **The focus pill's notch switch comes back** (the owner, 20 Dec: "what happened to the switch to notch?" then "i want it
@@ -161,7 +161,7 @@ Items:
   ways, we want uniformity we want sharing". So the hunt covers behaviour and look alike: the same job (picking,
   carrying, confirming, searching, naming, sizing, undo) and the same part drawn by hand (rows, chips, menus, empty
   pages, notices) where ui.tsx or a shared part already has it. Each finding ends in one shared piece and the copies
-  gone, never a third version. **queued**
+  gone, never a third version. **Waiting for the owner's yes** (see the audit above)
 - **Tidy names: tabs, the Inbox, Tasks** (the owner, 20 Dec: "i want a tidy option, similar to arc, where it would clean and
   rename your tabs"; then "im only talking about renaming titles here"; "i think we should have it for the whole (inbox)
   or per item in inbox. as well as the same for the tasks page, things you capture quickly"). Decided: short names, yes;
