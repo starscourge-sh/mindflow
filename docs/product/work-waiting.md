@@ -37,8 +37,9 @@ Items:
 - **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **Better, not done**: the drop is 57 ms on 22 Dec (7fdabf5b7); what is left is the list and the sidebar drawn again together
   Profiled 22 Dec, 15:45 (found-22dec 279, 280): of the first frame, about a third is the list's rows and the sidebar drawn
   again, a quarter the page measured for the room that closes, an eighth the drop's own work. The notice's own check is
-  mended (half of the Bin's drop). Next: keep a list's unchanged rows between draws (note-list.tsx `face`), then draw the
-  closing list a frame after the card lands. After this update is in, with a test round of its own
+  mended (half of the Bin's drop). Tried at 16:28 and left out: keeping a list's unchanged rows between draws. Three drops
+  each way, the slowest frames were 188, 122 and 88 ms without it and 0, 131 and 225 ms with it, so it proved nothing. Next:
+  draw the closing list a frame after the card lands. After this update is in, with a test round of its own
 - **Week digest card's opening** drops frames (up to 133 ms, limit 34). **Mended 22 Dec, not proven** (2f36218d9): its moving
   light was drawn at the whole window's size; one opening on each build dropped nothing over 20 ms, the old build included
 - **Reds from out-q2**: a lit folder shows no line (since 953b689dc); Feed › Liked pill glide; gestures lists card step

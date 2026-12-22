@@ -939,8 +939,10 @@ try {
     // the page nor the switch is ever gone between them (22 Dec: both were, for a frame or more, each way).
     const gone = []
     for (const to of ['notes', 'liked']) {
-      await h.evaluate(() => { const out = window.__feedGone = { frames: 0, page: 0, bar: 0 }, from = performance.now(); const on = (sel) => [...document.querySelectorAll(sel)].some((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })); const look = () => { out.frames++; if (!on('[data-feed], [data-feed-liked]')) out.page++; if (!on('[data-chips="feed"]')) out.bar++; if (performance.now() - from < 900) requestAnimationFrame(look) }; look() })
-      await tab('feed', to); await wait(700)
+      await h.evaluate(() => { const out = window.__feedGone = { frames: 0, page: 0, bar: 0 }, from = performance.now(); const on = (sel) => [...document.querySelectorAll(sel)].some((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })); const look = () => { out.frames++; if (!on('[data-feed], [data-feed-liked]')) out.page++; if (!on('[data-chips="feed"]')) out.bar++; if (performance.now() - from < 900 || (out.frames < 10 && performance.now() - from < 5000)) requestAnimationFrame(look); else out.read = true }; look() })
+      await tab('feed', to)
+      // Until ten frames at least were read: a busy Mac drew 8 in a set wait, and that said nothing about the page (22 Dec).
+      await h.waitForFunction(() => window.__feedGone.read, null, { timeout: 8000 }).catch(() => {})
       gone.push(await h.evaluate(() => window.__feedGone))
     }
     check('Feed: Notes to Liked and back, the page and its switch are there in every frame', gone.every((one) => one.frames >= 10 && !one.page && !one.bar), JSON.stringify(gone))
