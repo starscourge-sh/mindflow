@@ -110,6 +110,14 @@ try {
       await h.waitForTimeout(300)
       return
     }
+    if (what === 'capture (word)') check('⌘K says why the term came up: the line of its meaning', (await row.first().innerText()).includes(words), await row.first().innerText())
+    // The words typed with a small one among them, as a person types a title: the preview lights the ones that say something.
+    if (what === 'note in Writing') {
+      await h.keyboard.press('Meta+a'); await h.keyboard.type(`a ${words}`); await h.waitForTimeout(900)
+      await row.first().hover(); await h.waitForTimeout(700)
+      const lit = await h.evaluate(() => [...document.querySelectorAll('div[aria-label="Search"] [class*="find-and-replace-result"]')].map((one) => one.textContent))
+      check('⌘K\'s preview lights the word looked for, never each small “a” beside it', lit.length > 0 && lit.every((one) => one.length > 2), JSON.stringify(lit))
+    }
     if (preview) {
       await row.first().hover()
       await h.waitForTimeout(700)
@@ -148,7 +156,8 @@ try {
     await h.waitForTimeout(300)
   }
   // A passage's page shows its words, not a name.
-  for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.what === 'passage' ? one.body : one.name)
+  // A term's meaning is one of its Properties, not in its words: found by it, the row says so and the preview shows it.
+  for (const one of made) await viaPalette(one.what, one.body, `${one.type}:${one.id}`, one.what === 'passage' ? one.body : one.name, one.what === 'capture (word)' ? one.body : undefined)
   await viaPalette('journal day', 'Quillonjournalbody', `day:${day}`, 'Quillondaybody', 'What went well today?')
   // The writer who notes beside a line: what they wrote in the margin is found as their other words are. Written
   // through the screen (⌥⌘M beside the line), then looked for by a word only the margin holds (16 Dec: ⌘K read a

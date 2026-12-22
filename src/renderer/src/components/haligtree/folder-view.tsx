@@ -289,7 +289,7 @@ function editedGroups(list: Kept[], home: (one: Kept) => Folder | undefined, men
 /** A made-up folder for the example's rows to name: never saved, its id an example's. */
 const exampleFolder = (id: string, name: string, color: string | null): Folder => ({
   id: `${EXAMPLE}folder-${id}`, name, icon: null, color, parent: null, starred: 0, archived: 0, side: 'writing',
-  pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null
+  notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null
 })
 const hoursAgo = (n: number): string => new Date(Date.now() - n * 3_600_000).toISOString()
 /** Edited with nothing written yet: a week of notes and gems, some kept in folders, as the tab will look. */

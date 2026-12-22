@@ -1,5 +1,5 @@
 // Apple Notes and Obsidian, folder by folder, into Folders (one folder named for where they came from, the source's
-// own folders inside it), every note "not yet sorted" until it is kept, tagged or binned.
+// own folders inside it), every note kept there, none in the Inbox.
 //
 // Real Notes cannot be driven here: a made-up export (50 notes over 3 folders,
 // with pictures, a checklist and a locked note) stands in for it through

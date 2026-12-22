@@ -110,7 +110,7 @@ const itemOf = (key: string): Item | null => {
 /** A group drawn by Writing's folder row: what FolderRow reads of a folder. */
 const asFolder = (group: Group): Folder => ({
   id: group.key, name: group.kind === 'deck' ? `Deck: ${group.name}` : group.name, icon: group.folder?.icon ?? null, color: group.folder?.color ?? null, parent: null, starred: 0, archived: 1,
-  pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null
+  notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null
 } as unknown as Folder)
 
 /** Every folder's key, nested ones too. */

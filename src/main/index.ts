@@ -4625,7 +4625,7 @@ async function importVault(given?: string, picked?: string | null): Promise<void
   }
   const root = given ?? picked ?? (await dialog.showOpenDialog({ title: SANDBOX ? 'Import into the sandbox: an Obsidian vault or a Notion export (unzipped)' : BOOK ? `Import into ${nameOf(here())}: an Obsidian vault or a Notion export (unzipped)` : 'Import an Obsidian vault or a Notion export (unzipped)', properties: ['openDirectory'] })).filePaths[0]
   if (!root) return
-  // An Obsidian vault: which of its folders, first, each then a group in Pages (see importFolders).
+  // An Obsidian vault: which of its folders, first, each then a folder in Writing (see importFolders).
   if (given === undefined && (await stat(join(root, '.obsidian')).then((one) => one.isDirectory(), () => false)))
     return inHome('haligtree:import-folders', { from: 'Obsidian', root, name: basename(root), folders: await vaultFolders(root) })
   // Its notes wait to become documents until their links are in; then every
@@ -4682,7 +4682,7 @@ let stopping: AbortController | null = null
 
 /**
  * The chosen folders of Apple Notes or an Obsidian vault, into Pages: a
- * group for each, every note in it not yet sorted. Stopped from the chip, what
+ * folder for each, every note kept in it. Stopped from the chip, what
  * came in so far stays and is filed the same way.
  */
 async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFolder[], root?: string): Promise<void> {
@@ -4704,7 +4704,7 @@ async function importFolders(from: 'Apple Notes' | 'Obsidian', folders: NotesFol
         writing: got.made.length,
         pictures: got.pictures,
         notes: [
-          filedSaid(groups, got.made.length, 0),
+          filedSaid(groups, got.made.length),
           got.stopped ? 'Stopped before the end: bring the same folders in again to carry on. Notes already here are skipped.' : '',
           got.already ? `${plural(got.already, 'was', 'were')} already here, from an earlier import, and ${got.already === 1 ? 'was' : 'were'} left as ${got.already === 1 ? 'it was' : 'they were'}.` : '',
           got.locked ? `${num(got.locked)} locked ${got.locked === 1 ? 'note was' : 'notes were'} left in Notes: unlock ${got.locked === 1 ? 'it' : 'them'} there to bring ${got.locked === 1 ? 'it' : 'them'} in.` : '',
@@ -5033,8 +5033,7 @@ async function bringVault(root: string, quiet: boolean, pick?: { folders: string
     signal?.aborted ? `Stopped before the end: bring the same ${pick ? 'folders' : 'folder'} in again to carry on. Notes already here are skipped.` : ''
   ].filter(Boolean)
   // Filed into Pages: said in place of the Inbox's line.
-  // None is marked not yet sorted: a note filed is kept, and a gem brought in is a note filed (19 Dec).
-  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox, 0))
+  if (filed.length) report.splice(1, 0, filedSaid(filed, made.length - inbox))
   if (!quiet) importProgress(null)
   if (quiet) {
     if (!only) console.log(`imported ${made.length} new, ${updated} updated, ${already} already here, ${empty} empty, ${kept.length} left out, ${marked} marked private, ${pictures} pictures, ${attached} files, ${linked} links${kept.length ? ` [${kept.join(', ')}]` : ''}`)
@@ -5212,9 +5211,9 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
   let deckFrom = ''
   let decked = 0
   let gems = 0
-  // What came in filed into its kind's folder ("Markdown", "Anki", "Files"), and the last such folder, for the card to open.
-  let inFolders = 0
-  let filedTo: ImportKind | null = null
+  // How many came in to each kind's folder ("Markdown", "Anki", "Files"): files of two kinds go to two.
+  const kept = new Map<ImportKind, number>()
+  const keep = (into: ImportKind, n: number): void => void kept.set(into, (kept.get(into) ?? 0) + n)
   if (stopping || !filePaths.length) return
   const signal = (stopping = new AbortController()).signal
   // A deck stopped part way: nothing of it is kept (anki-apkg.ts); files before it stay, each whole.
@@ -5291,7 +5290,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           }
           total += got.ids.length
           const filedDoc = fileIntoGroups([{ path: got.path, ids: got.ids }], undefined, 'Files')
-          if (filedDoc.length) (filedTo = 'Files'), (inFolders += got.ids.length)
+          if (filedDoc.length) keep('Files', got.ids.length)
           const extra = [got.pictures && plural(got.pictures, 'picture'), got.missing && `${plural(got.missing, 'picture')} left out`].filter(Boolean).join(', ')
           lines.push(`${name}: ${isEpub(name) ? plural(got.ids.length, 'chapter') : 'one page'}${extra ? `, ${extra}` : ''}`)
           continue
@@ -5327,7 +5326,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
         const newIds = (table: 'captures' | 'nuggets'): string[] => (db.prepare(`select id from ${table} where rowid > ?`).all(since[table]) as { id: string }[]).map((one) => one.id)
         const into: ImportKind = anki ? 'Anki' : /\.(md|markdown)$/i.test(name) ? 'Markdown' : 'Files'
         const filedHere = added ? fileIntoGroups([{ path: [], ids: newIds('nuggets'), captures: newIds('captures') }], undefined, into) : []
-        if (filedHere.length) (filedTo = into), (inFolders += added)
+        if (filedHere.length) keep(into, added)
         else if (anki) gems += added
         // Only what waits there: a one-line to-do in it came in as a task (captures.ts `insert`), in Tasks.
         else inbox += added - newIds('captures').filter((id) => db.prepare("select 1 from captures where id = ? and kind = 'todo' and status = 'resolved'").get(id)).length
@@ -5355,9 +5354,12 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
   // Some of them: "1 is", "4 are".
   const some = (n: number): string => (n === total ? (total === 1 ? 'It is' : 'They are') : `${plural(n, 'is', 'are')}`)
   // The folder as the sidebar shows it: under Writing (there is no place called Folders).
-  const went = [inFolders ? `${some(inFolders)} kept in “${filedTo}”, in Writing.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
+  // Each folder by its name, the fullest first, which the card's button opens: two files in two folders were both said to
+  // be in the last one (22 Dec).
+  const folders = [...kept].sort((a, b) => b[1] - a[1])
+  const went = [folders.length ? `${new Intl.ListFormat('en-GB').format(folders.map(([name, n], at) => (at ? `${num(n)} in “${name}”` : `${some(n)} kept in “${name}”`)))}, in Writing.` : '', inbox ? `${some(inbox)} in your Inbox.` : '', gems ? `${some(gems)} in Gems, as cards to review.` : '',
     decked ? `${some(decked)} on Review’s Decks shelf, out of Gems: start a topic when you study it.` : ''].filter(Boolean)
-  if (filePaths.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: filedTo ? importFolder(filedTo) : null, notes: [...went, ...lines] })
+  if (filePaths.length) inHome('haligtree:import-done', { from: deckFrom || (filePaths.length === 1 ? importName(filePaths[0]) : `${num(filePaths.length)} files`), made: total, inbox, gems, decks: decked, folder: folders.length ? importFolder(folders[0][0]) : null, notes: [...went, ...lines] })
 }
 
 /**

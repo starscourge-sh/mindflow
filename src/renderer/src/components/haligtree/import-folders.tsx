@@ -146,7 +146,7 @@ export function ImportFolders(): React.JSX.Element | null {
             <h2 className="font-serif text-2xl leading-tight text-foreground">{title}</h2>
             {step.at === 'choose' && (
               <p className="mt-1.5 text-body text-foreground/85">
-                Each folder you choose becomes a folder in Writing with its name{ask.from === 'Obsidian' ? ', and the folders in it come too' : ''}. Every note starts as <strong className="font-semibold text-foreground">not yet sorted</strong>.
+                Each folder you choose becomes a folder in Writing with its name{ask.from === 'Obsidian' ? ', and the folders in it come too' : ''}. Every note is kept there, not in your Inbox.
               </p>
             )}
           </div>

@@ -201,8 +201,8 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
   // Only a page, or nothing: the line asking for who (for a quote or a gem), and the page, one click, where it has one.
   if (part === 'links') return page ? <SourceLinks page={page} /> : null
   const item = cite && { type: cite.table === 'captures' ? 'capture' : 'card', id: cite.id }
-  const ask = (quote || gem) ? (
-    <p data-chrome data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'page-narrow mx-auto mt-2 w-full px-[4.5rem] text-body text-foreground'}>
+  const line = (quote || gem) ? (
+    <p data-no-source className={part === 'caption' ? 'text-control text-muted-foreground' : 'px-2 text-body text-foreground'}>
       {/* One nudge said one way, for a quote and a gem alike: the gem's ran its reason first, the quote's its ask. */}
       {quote ? 'No source yet: say who said it in the details, so this quote stays with them.' : 'No source yet: say who or where it is from in the details, or it counts as a note of yours.'}
       {/* A quote whose source nobody knows, or that was never a quote, has its way out right here. */}
@@ -212,6 +212,8 @@ export function SourceFoot({ who, where, quote = false, gem = false, cite, body,
       </>}
     </p>
   ) : null
+  // On the words' own edge, as every row under a note is (its 0.5rem in): it stood 8px off to their left (22 Dec).
+  const ask = line && part !== 'caption' ? <div data-chrome className="page-narrow mx-auto mt-2 w-full px-[4.5rem]">{line}</div> : line
   if (!page) return ask
   if (part === 'caption') return <>{ask}<PageChip page={page} /></>
   return <>{ask}<div data-chrome className="page-narrow mx-auto w-full px-[4.5rem]"><SourceLinks page={page} /></div></>

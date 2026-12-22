@@ -52,21 +52,17 @@ export const newFolderHere = (parent: string | null = null): void => void folder
   if (window.dispatchEvent(new CustomEvent('haligtree:folder-made', { cancelable: true, detail }))) window.dispatchEvent(new CustomEvent('haligtree:folder-name-side', { detail }))
 })
 
-/** What one folder holds, its folders' too, in Writing's kinds (pages, notes, gems; tasks stay in Tasks), in sight. */
+/** What one folder holds, its folders' too: notes (tasks stay in Tasks), in sight. */
 export const deepCount = (all: Folder[], id: string): number =>
-  all.reduce((sum, one) => sum + (one.id === id ? one.pages + one.gems + one.notes : one.parent === id ? deepCount(all, one.id) : 0), 0)
+  all.reduce((sum, one) => sum + (one.id === id ? one.notes : one.parent === id ? deepCount(all, one.id) : 0), 0)
 
-/** The kinds a folder holds in Writing, writing first. */
-const KINDS_SAID = [['pages', 'page'], ['notes', 'note'], ['gems', 'gem']] as const
 /**
- * What one folder holds right inside it, as Finder counts a folder: its pages, notes and gems by kind, then its
- * folders, on the quiet line under its name ("3 pages · 1 folder"). "Empty" for none: a blank line read as a count
+ * What one folder holds right inside it, as Finder counts a folder: its notes, then its folders, on the
+ * quiet line under its name ("3 notes · 1 folder"). "Empty" for none: a blank line read as a count
  * gone missing, and a "0" as something to see to.
  */
 export const insideSaid = (all: Folder[], id: string): string => {
-  const one = all.find((folder) => folder.id === id)
-  const kinds = KINDS_SAID.map(([kind, word]) => [one?.[kind] ?? 0, word] as const)
-  const parts = [...kinds, [all.filter((folder) => folder.parent === id).length, 'folder'] as const].filter(([n]) => n > 0)
+  const parts = ([[all.find((folder) => folder.id === id)?.notes ?? 0, 'note'], [all.filter((folder) => folder.parent === id).length, 'folder']] as const).filter(([n]) => n > 0)
   return parts.map(([n, word]) => plural(n, word)).join(' · ') || 'Empty'
 }
 

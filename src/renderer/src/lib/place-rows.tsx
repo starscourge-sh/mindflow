@@ -34,8 +34,8 @@ export const placeFor = (all: Folder[], typed: string): { one: Folder; path: str
 /** A place's chip colour: its own, else one from its name as a tag without a colour has; never grey. */
 export const placeTint = (one: Pick<Folder, 'name' | 'color'>): string => tagHue(one.name, one.color)
 
-/** "3 open" for a project, "12 notes" for a folder (its pages, notes and gems, as the sidebar counts them): quiet at the row's end. */
-const heldSaid = (one: Folder, project: boolean): string => (project ? `${num(one.tasks)} open` : plural(one.pages + one.notes + one.gems, 'note'))
+/** "3 open" for a project, "12 notes" for a folder (as the sidebar counts them): quiet at the row's end. */
+const heldSaid = (one: Folder, project: boolean): string => (project ? `${num(one.tasks)} open` : plural(one.notes, 'note'))
 
 /** The places ">" can name: every project, and in quick capture every folder too. */
 export type Places = { projects: Folder[]; folders?: Folder[] }

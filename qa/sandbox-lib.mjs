@@ -187,6 +187,9 @@ export async function sandbox({ width = 1000, height = 700, seeded = true, at, w
     const now = await win.evaluate((one) => one.getBounds())
     if (Math.abs(now.width - w) > 2 || Math.abs(now.height - hh) > 2) console.log(`(the window did not take ${w}×${hh}: it is ${now.width}×${now.height})`)
   }
+  // The person of the walk is at the Mac: run at night, the real one had been left alone for hours, and a focus session
+  // past its time ended itself in the middle of a walk (22 Dec, focus-overrun).
+  await electron.evaluate(({ ipcMain }) => { ipcMain.removeHandler('idle:seconds'); ipcMain.handle('idle:seconds', () => 0) })
   await size(width, height)
   const send = (type, id, heading) => electron.evaluate(({ BrowserWindow }, [type, id, heading]) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('view=home'))?.webContents.send('home:open', type, id, heading), [type, id, heading])
   // A view, and where in it: go('review', ':today') studies at once (Review itself opens on the decks).

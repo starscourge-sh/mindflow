@@ -403,6 +403,8 @@ try {
   await wait(800)
   const quotes = await until(async () => (await c.v('folders')).find((one) => one.name === 'Quotes to keep'))
   check('one step makes a Writing folder and keeps the gem\'s note in it', await until(async () => quotes?.side === 'writing' && (await c.v('folders:of', 'captures'))[gem] === quotes.id), JSON.stringify(quotes ?? null))
+  // A gem is a note, so its folder holds “1 note”, on its row as on its own page (22 Dec: the row said “1 gem”).
+  check('its folder holds one note, not “1 gem”', (await c.v('folders')).find((one) => one.id === quotes?.id)?.notes === 1)
   check('kept there, the gem is still on Gems', await until(async () => (await h.locator(`[data-page="nuggets"] button[data-row][data-id="${gem}"]`).count()) === 1))
   check('and Gems draws no folder: the new one stands in Writing\'s tree', (await h.locator(`[data-page="nuggets"] [data-folder-open]`).count()) === 0 && await until(async () => (await h.locator(`aside [data-side-folder="${quotes?.id}"]`).count()) > 0))
 
@@ -1747,6 +1749,21 @@ try {
         floats: [...document.querySelectorAll('button[aria-label="More below"], button[aria-label="Back to top"], [data-word-count]')].filter((one) => !one.closest('aside')).map((one) => { const b = one.getBoundingClientRect(); return `${one.getAttribute('aria-label') ?? 'count'} ${Math.round(b.left)}-${Math.round(b.right)}@${Math.round(b.top)} ${getComputedStyle(one).opacity} ${one.closest('[data-pane-card]') === down.closest('[data-pane-card]') ? 'same card' : 'other card'}` }), inside: !!hole && r.left >= hole.left - 1 && r.right <= hole.right + 1 && r.top >= hole.top - 1 && r.bottom <= hole.bottom + 1 }
     })
     check('the list\'s ↓ stands sharp over the pane\'s soft foot, its place left out of the blur', clear.inside === true, JSON.stringify(clear))
+    // Each place left out is its button's own: "Top" beside the ↓ left every word between the two sharp; and a page left
+    // with its ↓ showing left the hole behind, so the Journal's foot had four sharp letters in it ("s bef", 22 Dec).
+    const holes = () => h.evaluate(() => {
+      const card = [...document.querySelectorAll('[data-pane-card]')].find((one) => one.checkVisibility())
+      const foot = card.querySelector(':scope > [data-pane-foot]'), s = getComputedStyle(foot), f = foot.getBoundingClientRect()
+      const cut = ['--mf-hole', '--mf-hole-two'].map((name) => ({ at: s.getPropertyValue(`${name}-at`).split(' ').map(parseFloat), size: s.getPropertyValue(`${name}-size`).split(' ').map(parseFloat) }))
+        .filter((one) => one.size[0] > 0).map((one) => ({ left: Math.round(f.left + one.at[0]), right: Math.round(f.left + one.at[0] + one.size[0]) }))
+      const stands = [...card.querySelectorAll('button[aria-label="More below"], button[aria-label="Back to top"], [data-word-count]')].map((one) => one.getBoundingClientRect()).filter((one) => one.width && one.bottom > f.top)
+      return { cut, stray: cut.filter((one) => !stands.some((b) => Math.abs(b.left - one.left) <= 10 && Math.abs(b.right - one.right) <= 10)) }
+    })
+    const beside = await holes()
+    await c.go('today'); await h.waitForTimeout(1400)
+    const after = await holes()
+    check('the pane\'s foot leaves out each floating button and nothing between them, nor where one stood on the page before',
+      beside.cut.length >= 1 && beside.stray.length === 0 && after.stray.length === 0, JSON.stringify({ beside, after }))
   }
 
   // Gems is a view of every gem (kept things, 19 Dec: "gems is a view of every remembered note"). An everyday user opens
@@ -1943,6 +1960,19 @@ try {
       await h.keyboard.press('Escape'); await wait(300)
       check('a kept note\'s right-click offers no “Kind”', !offered.some((one) => /^Kind/.test(one)), offered.join(' / '))
       await row(written).click(); await wait(1000)
+      // Marked to remember with nobody named, its page asks who it is from: on the words' own edge (it stood 8px to their left, 22 Dec).
+      const edges = await h.evaluate((id) => {
+        const leftOf = (box) => {
+          const words = box && document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+          const first = words?.nextNode()
+          if (!first) return null
+          const range = document.createRange(); range.selectNodeContents(first)
+          return Math.round(range.getClientRects()[0]?.left ?? -1)
+        }
+        const page = document.querySelector(`[data-open="${id}"]`)
+        return { asks: leftOf(page?.querySelector('[data-no-source]')), words: leftOf([...(page?.querySelectorAll('.tiptap.ProseMirror > p') ?? [])].find((one) => one.textContent.trim())) }
+      }, written)
+      check('“No source yet” on a remembered note stands on its words\' left edge', edges.asks !== null && edges.words !== null && Math.abs(edges.asks - edges.words) <= 1, JSON.stringify(edges))
       await h.locator(`[data-open="${written}"] [data-note-head] [aria-label="More"]`).first().click({ timeout: 4000 }).catch(() => {}); await wait(400)
       const kindLine = h.locator('[role="menu"] [data-menu-line="Kind"]').first()
       const task = h.locator('[role="menu"] [role="menuitem"]').filter({ hasText: /^Task$/ }).last()
@@ -2113,6 +2143,8 @@ try {
     })
     const toast = await h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent ?? '').find((text) => text.includes('heron.png')) ?? '')
     check('let go, the Markdown and the text file come in as notes, the import card says where they went, and the picture is said back plainly', !!kept && /in Writing|in your Inbox/.test(card) && /“heron\.png” did not come in\. Writing takes Markdown, text and Word files/.test(toast), JSON.stringify({ kept, card: card.slice(0, 200), toast }))
+    // Two kinds of file, two folders: the card names both, with how many went to each.
+    check('…and names each folder they went to', /1 is kept in “Markdown” and 1 in “Files”, in Writing/.test(card), card)
     await shot('writing-dropped')
     await h.keyboard.press('Escape'); await wait(500)
   }

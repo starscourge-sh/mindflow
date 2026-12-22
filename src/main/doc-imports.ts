@@ -12,7 +12,7 @@ import { cleanTitle } from './clean-title'
 
 /**
  * A Word document (.docx, also .doc, .rtf, .odt), an EPUB book and a BibTeX file (.bib), imported from Import…:
- * a document becomes one page in Writing, a book a page a chapter in a folder named after it, each "not yet sorted",
+ * a document becomes one page in Writing, a book a page a chapter in a folder named after it, each kept there
  * as an Apple Note brought in is; a .bib file's entries become works in Sources, as "Add from DOI or ISBN" keeps one.
  * Word is read by the Mac's own converter (textutil, in every macOS), EPUB with fflate (MIT), BibTeX by the small
  * reader here: nothing licensed against selling the app.

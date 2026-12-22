@@ -36,7 +36,7 @@ import { ask, endReader, forgetWords, startReader } from './reader'
 import { OLDER_CAPTURES } from './name'
 import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
-import { KEPT_COLUMNS, ownTitle, passagesFolder, termCard, termOut } from './kept-things'
+import { KEPT_COLUMNS, ownTitle, passagesFolder, termCard, termOf, termOut } from './kept-things'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -594,7 +594,7 @@ export function registerCaptures(): void {
   ipcMain.handle('captures:peek', (_event, type: unknown, id: unknown, words: unknown) => {
     // A note (a gem and a question too) in captures; a card, deck or goal in nuggets; a day's page by its day.
     const table = type === 'day' ? 'day_pages' : type === 'card' || type === 'deck' || type === 'goal' ? 'nuggets' : 'captures'
-    const row = db.prepare(`select body from ${table} where ${table === 'day_pages' ? 'day' : 'id'} = ?`).get(String(id)) as { body: string | null } | undefined
+    const row = db.prepare(`select ${table === 'captures' ? 'body, kind, fields' : 'body'} from ${table} where ${table === 'day_pages' ? 'day' : 'id'} = ?`).get(String(id)) as { body: string | null; kind?: string; fields?: string | null } | undefined
     let body: unknown
     try {
       body = JSON.parse(row?.body ?? 'null')
@@ -612,6 +612,10 @@ export function registerCaptures(): void {
     const hit = looked.length && Array.isArray(doc?.content) ? doc.content.findIndex((block) => looked.some((one) => wordsOf(block).toLowerCase().includes(one))) : -1
     const from = hit >= 30 ? hit - 5 : 0
     const shown = Array.isArray(doc?.content) && doc.content.length > 30 ? { ...doc, content: doc.content.slice(from, from + 30) } : body
+    // A term's preview is the term and what it means, which is kept beside its words, not in them.
+    const meaning = row?.kind === 'word' ? termOf(row.body, row.fields).meaning : ''
+    const [term, ...rest] = (shown as { content?: unknown[] } | null)?.content ?? []
+    if (meaning && term) return { type: 'doc', content: [term, { type: 'paragraph', content: [{ type: 'text', text: meaning }] }, ...rest] }
     if (type !== 'day') return shown
     // A day is found by its two answers as well as its page: both previewed, each under its question.
     const answers = db.prepare("select question, answer from journal where day = ? and coalesce(answer, '') != ''").all(String(id)) as { question: Question; answer: string }[]

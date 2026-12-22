@@ -23,7 +23,7 @@ type ImportDone = {
   from: string
   made: number
   inbox?: number
-  /** Filed into Pages, in a group for each folder, not yet sorted. */
+  /** Kept in Writing, in a folder for each folder. */
   writing?: number
   /** The import's own folder in Folders named after where it came from ("Obsidian"), which its main button opens. */
   folder?: { id: string; name: string } | null

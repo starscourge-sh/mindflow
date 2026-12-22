@@ -43,7 +43,7 @@ export type Folder = {
   /** Its page: shown in that page's list and sidebar tree only (`settleSides`). */
   side: Side
   /** What it holds itself, by kind, out of the Bin and in sight; and how many of its things are archived. */
-  pages: number; gems: number; notes: number; tasks: number; hidden: number
+  notes: number; tasks: number; hidden: number
   /** How much and how lately things were kept in it: each keep counts 1, less as it ages (a week old: a half). */
   used: number
   /** When something was last kept in it, for the picker's “Used lately”; null if never. */
@@ -108,19 +108,18 @@ export function listFolders(): Folder[] {
   settleSides()
   const rows = db.prepare(`select g.id, g.name, g.icon, g.color, g.parent_id as parent, g.starred, g.archived_at is not null as archived, g.cover, g.front, coalesce(g.side, 'writing') as side,
       coalesce(o.position, 1e12) as at, g.created_at as made from note_groups g left join note_order o on o.list = '${LIST}' and o.id = 'g:' || g.id
-      where g.list = '${LIST}' order by at, made`).all() as (Omit<Folder, 'pages' | 'gems' | 'notes' | 'tasks' | 'hidden'> & { at: number; made: string })[]
-  const counts = new Map<string, { pages: number; gems: number; notes: number; tasks: number; hidden: number }>()
-  const tally = (id: string): { pages: number; gems: number; notes: number; tasks: number; hidden: number } => {
+      where g.list = '${LIST}' order by at, made`).all() as (Omit<Folder, 'notes' | 'tasks' | 'hidden'> & { at: number; made: string })[]
+  const counts = new Map<string, { notes: number; tasks: number; hidden: number }>()
+  const tally = (id: string): { notes: number; tasks: number; hidden: number } => {
     let one = counts.get(id)
-    if (!one) counts.set(id, (one = { pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0 }))
+    if (!one) counts.set(id, (one = { notes: 0, tasks: 0, hidden: 0 }))
     return one
   }
-  // A gem is a note marked to remember, counted as a gem.
-  for (const row of db.prepare(`select folder_id as id, archived_at is not null as archived, remembered_at is not null as gem, count(*) as n from captures
-      where folder_id is not null and status != 'discarded' group by 1, 2, 3`).all() as { id: string; archived: number; gem: number; n: number }[]) {
+  // A gem is a note marked to remember, so it is one of the notes: said apart, a folder was “1 gem” in Writing's list and “1 note” on its own page (22 Dec).
+  for (const row of db.prepare(`select folder_id as id, archived_at is not null as archived, count(*) as n from captures
+      where folder_id is not null and status != 'discarded' group by 1, 2`).all() as { id: string; archived: number; n: number }[]) {
     const one = tally(row.id)
     if (row.archived) one.hidden += row.n
-    else if (row.gem) one.gems += row.n
     else one.notes += row.n
   }
   for (const row of db.prepare("select folder_id as id, count(*) as n from tasks where folder_id is not null and status != 'dropped' group by 1").all() as { id: string; n: number }[])
@@ -132,7 +131,7 @@ export function listFolders(): Folder[] {
   for (const one of db.prepare(`select folder_id as id, max(coalesce(edited_at, captured_at)) as at from captures where folder_id is not null group by 1
       union all select folder_id, max(coalesce(completed_at, created_at)) from tasks where folder_id is not null group by 1`).all() as { id: string; at: string }[])
     if (!edited.has(one.id) || edited.get(one.id)! < one.at) edited.set(one.id, one.at)
-  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, ...(counts.get(row.id) ?? { pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0 }), used: used.get(row.id) ?? 0, lastUsed: last.get(row.id) ?? null, edited: edited.get(row.id) ?? null }))
+  return rows.map(({ at: _at, made: _made, ...row }) => ({ ...row, ...(counts.get(row.id) ?? { notes: 0, tasks: 0, hidden: 0 }), used: used.get(row.id) ?? 0, lastUsed: last.get(row.id) ?? null, edited: edited.get(row.id) ?? null }))
 }
 
 /** What a folder holds itself (not its folders'), newest first: archived ones too, said so, for "Show archived". */
@@ -451,7 +450,7 @@ export function registerFolders(): void {
     const ids = setting<string[]>('archiveOffers', [])
     if (!ids.length) return []
     db.prepare("insert or replace into settings (key, value) values ('archiveOffers', '[]')").run()
-    return listFolders().filter((one) => ids.includes(one.id)).map((one) => ({ id: one.id, name: one.name, n: one.pages + one.gems + one.notes + one.tasks }))
+    return listFolders().filter((one) => ids.includes(one.id)).map((one) => ({ id: one.id, name: one.name, n: one.notes + one.tasks }))
   })
   // Archived instead: what it holds archived, moved up into the folder that held it, and the folder gone. Undo
   // (`folders:unarchive`) puts it all back.

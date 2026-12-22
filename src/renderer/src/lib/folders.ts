@@ -25,7 +25,7 @@ export type Side = 'writing'
 export type Folder = {
   id: string; name: string; icon: string | null; color: string | null; parent: string | null; starred: number; archived: number
   side: Side
-  pages: number; gems: number; notes: number; tasks: number; hidden: number
+  notes: number; tasks: number; hidden: number
   /** Frecency: keeps counted, less as they age (folders.ts `listFolders`). */
   used: number
   /** When something was last kept in it (folders.ts `listFolders`): the picker's “Used lately”. */
@@ -160,7 +160,7 @@ export const passagesItem = ({ id, shown }: { id: string | null; shown: boolean 
 export const useCaptureFolderOf = (): Record<string, string> => useLive(() => folders.of('captures'), {} as Record<string, string>, [], undefined, 'folders:of:captures')
 
 /** What a folder holds itself, every kind, in sight. */
-export const heldIn = (one: Folder): number => one.pages + one.gems + one.notes + one.tasks
+export const heldIn = (one: Folder): number => one.notes + one.tasks
 
 /** A folder's path, outermost first: "Work / Clients / Acme". */
 export function pathOf(all: Folder[], id: string | null): Folder[] {
@@ -217,7 +217,7 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
   }
   // The new folder is drawn with what went into it, at the end of what holds it as main makes it, so nothing leaves its
   // place for a folder not drawn yet.
-  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, side: 'writing', starred: 1, archived: 0, pages: 0, gems: 0, notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null }
+  const made: Folder = { id, name: name.trim() || 'New folder', icon: null, color: null, parent, side: 'writing', starred: 1, archived: 0, notes: 0, tasks: 0, hidden: 0, used: 0, lastUsed: null, edited: null, cover: null, front: null }
   const lands = landsFor(things, id).map(([by, apply]): Landing => (by === 'folders' ? [by, (list: Folder[]) => (apply as (list: Folder[]) => Folder[])(list.some((one) => one.id === id) ? list : [...list, made])] : [by, apply]))
   if (lands.length) leaveFading(things.map((one) => one.id))
   const was = await landing(lands, () => folders.file(things, id))
@@ -263,12 +263,11 @@ export function landsFor(things: Thing[], to: string | null, titles: Record<stri
   const coming = to ? rows : rows.filter(loose)
   if (coming.length) lands.push([`folders:items:${into}`, (list: FolderItem[] | null) => list && [...coming.filter((one) => !list.some((there) => there.id === one.id)), ...list].sort((a, b) => (a.at < b.at ? 1 : -1))])
   // Each folder's count, out of one and into the other.
-  const field = (one: FolderItem): 'gems' | 'notes' => (one.type === 'capture' ? 'notes' : 'gems')
   lands.push(['folders', (list: Folder[]) => list.map((folder) => {
     let next = folder
     for (const one of rows) {
       const by = (folder.id === to ? 1 : 0) - (folder.id === from(one) ? 1 : 0)
-      if (by) next = { ...next, [field(one)]: Math.max(0, next[field(one)] + by) }
+      if (by) next = { ...next, notes: Math.max(0, next.notes + by) }
     }
     return next
   })])
@@ -327,7 +326,7 @@ export const folderNameOf = (tag: string): string => {
 export async function gatherTag(tag: string, folder?: { id: string; name: string } | null, at?: Element | null): Promise<void> {
   const things: Thing[] = (await haligtree.tagRead(tag)).flatMap((one) => (FOLDER_KINDS.includes(one.type as FolderKind) ? [{ type: one.type as FolderKind, id: one.id }] : []))
   if (!things.length) return refuse(`Nothing carries #${tag} now`)
-  if (folder) return keepIn(things, folder)
+  if (folder) return void (await keepIn(things, folder))
   askFolder(things, at, folderNameOf(tag))
 }
 const FOLDER_KINDS: FolderKind[] = ['capture', 'task']

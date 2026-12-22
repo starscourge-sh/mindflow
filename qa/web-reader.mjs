@@ -372,7 +372,7 @@ try {
     await goneRow.click().catch(() => {}); await wait(1500)
     return h.evaluate((id) => {
       const card = document.querySelector(`[data-open="${id}"] [data-link-head] .tiptap-bookmark`)
-      return window.api.captures.get(id).then((one) => ({ failed: card?.getAttribute('data-card-failed') ?? null, says: card?.textContent ?? '', kept: JSON.parse(one?.fields ?? '{}')._card ?? null }))
+      return window.api.captures.get(id).then((one) => ({ failed: card?.getAttribute('data-card-failed') ?? null, says: card?.textContent ?? '', kept: JSON.parse(one?.fields ?? '{}')._card ?? null, site: one?.medium ?? null, named: one?.label ?? null, hint: document.querySelector(`[data-open="${id}"] .tiptap.ProseMirror .is-empty[data-placeholder]`)?.dataset.placeholder ?? null }))
     }, goneId)
   }
   const goneFirst = await goneCard()
@@ -383,6 +383,8 @@ try {
   check('a link to a page that is not there says why on its card, and opening it again does not ask the site again',
     goneFirst.failed === 'missing' && /no page at this address/.test(goneFirst.says) && goneFirst.kept?.none === 'missing' && goneAgain.failed === 'missing' && goneAgain.kept?.at === goneFirst.kept?.at && hitsAgain === hitsFirst,
     JSON.stringify({ goneId, goneFirst, goneAgain, hitsFirst, hitsAgain }))
+  // Its page: the site by its whole number, and its empty title line saying the name the note goes by, not how to write.
+  check('the link with no page: its site is said whole, and its empty title says its name', goneFirst.site === new URL(SITE).hostname && !!goneFirst.hint && goneFirst.hint === goneFirst.named, JSON.stringify(goneFirst))
   await c.boxAway?.()
 
   // Pages the reader cannot read say why, never a blank pane.

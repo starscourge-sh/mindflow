@@ -442,6 +442,21 @@ try {
     check('a sticker among others offers “Bring to front” and “Send to back”, a lone one neither, and never “Bring forward”', /Bring to front/.test(own) === stickers > 1 && /Send to back/.test(own) === stickers > 1 && !/Bring forward|Send back/.test(own), JSON.stringify({ stickers, own }))
     await h.keyboard.press('Escape'); await wait(300); await h.keyboard.press('Escape'); await wait(300)
   }
+  // The same note in a small window (22 Dec): a sticker stuck near the right edge of the wide page is held at the edge of
+  // the narrow one, most of it on the page, never slid out of sight past it; the window wide again, it is back in its place.
+  {
+    const places = () => h.evaluate(() => [...document.querySelector('.hg-sticker').closest('.tiptap').querySelectorAll('.hg-sticker')].map((one) => {
+      const page = one.closest('.tiptap').getBoundingClientRect(); const box = one.getBoundingClientRect(); const line = one.closest('.hg-has-stickers').getBoundingClientRect()
+      return { on: Math.round(100 * (Math.min(box.right, page.right) - Math.max(box.left, page.left)) / box.width), x: Math.round(box.left - line.left) }
+    }))
+    const wide = await places()
+    const was = await h.evaluate(() => [innerWidth, innerHeight])
+    await c.size(620, 760); await wait(900)
+    const narrow = await places()
+    if (shots) await h.screenshot({ path: `${shots}/stickers-narrow.png` })
+    await c.size(...was); await wait(900)
+    check('in a narrow window each sticker stays on the page, at least half of it; wide again, each is where it was stuck', narrow.length > 0 && narrow.every((one) => one.on >= 50) && narrow.some((one, at) => one.x < wide[at].x) && JSON.stringify(await places()) === JSON.stringify(wide), JSON.stringify({ wide, narrow }))
+  }
   // Someone who scrapbooks wants that painting among their stickers (the owner, 16 Dec: "maybe even add option to add
   // image to 'stickers'"): its own menu has “Add to sticker shelf”, a notice says where it went and how to use it, the
   // shelf opened by “/sticker” has it first, and asked again it says it is there already, never a second copy.
@@ -691,8 +706,15 @@ try {
   check('…a click in the margin beside a long line’s third row writes a note tied to that row’s first word, level with it', !!third && level(written) && written.row === 2, JSON.stringify({ third, written }))
   await size(1180, 900); await wait(900)
   const narrow = await tiedNote('row three')
+  // The "+" and grip beside a line go with it as the page narrows: they stayed where the wide page had put them, over the words (22 Dec).
+  const grip = await h.evaluate(() => {
+    const one = [...document.querySelectorAll('[data-page] .tiptap-drag-handle')].find((each) => each.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+    const words = one?.closest('[data-page]').querySelector('.tiptap.ProseMirror > p, .tiptap.ProseMirror > ul')?.getBoundingClientRect()
+    return one && words ? { right: Math.round(one.getBoundingClientRect().right), words: Math.round(words.left) } : null
+  })
   await size(1440, 900); await wait(900)
   check('…the window narrowed, the note stays on its word and level with the row the word wraps to', level(narrow) && narrow.word === written.word, JSON.stringify(narrow))
+  check('…and the “+” and grip beside a line stand left of the words, never on them', !!grip && grip.right <= grip.words, JSON.stringify(grip))
   // Into a quote, then a heading, as a person makes them, the caret in the line: "/" and Quote (the app has no quote key;
   // ⇧⌘B hides the sidebars), then ⌥⌘2. A heading's words stand a few pixels higher in their taller line than the note's
   // smaller words do, which `level` allows.

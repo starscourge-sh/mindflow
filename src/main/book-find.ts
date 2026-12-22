@@ -4,7 +4,7 @@ import { KEPT_SQL, passes, propertyFilters } from './property-words'
 import { RETIRED } from './kinds'
 import { NOTE_KEY } from './name'
 import { mdWords } from './md-words'
-import { LABEL, LIST, like } from './book-words'
+import { LABEL, LIST, MEANING, like } from './book-words'
 import { IN_PICTURE, pictureHolding, type Pictures } from './picture-lines'
 import { articlesToFind, highlightsToFind, mediaToFind, pdfCopiesToFind, worksToFind } from './find-files'
 import { familyOf } from './wordnet'
@@ -71,6 +71,9 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   const SHOWN_WORDS = "(case when tier = 'goal' then coalesce(why, '') || ' ' || words(id, body) else words(id, body) end)"
   // Everything search can find, newest first, each with its words in lower case: read once and
   // kept until the book changes, so a letter typed is a pass over memory, not over the book.
+  // A term's meaning is kept beside its words (its “Meaning or answer”), and is as much what it says as they are: on a
+  // line of its own among them, so the row it is found by shows it, as it would a note's line (22 Dec).
+  const MEANT = `coalesce(char(10) || ${MEANING}, '')`
   let everything: { at: number; rows: Searchable[] } | null = null
   let reads = 0
   const searchable = (stamp: number): Searchable[] => {
@@ -80,7 +83,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     const rows = db.prepare(
       `select * from (
          select 'capture' as type, id, number, kind, status, source, attribution, ${LABEL} as label, captured_at as capturedAt,
-           (${LABEL} || ' ' || words(id, body) || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) as text,
+           (${LABEL} || ' ' || words(id, body) || ${MEANT} || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) as text,
            remembered_at is not null as remembered
            from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all

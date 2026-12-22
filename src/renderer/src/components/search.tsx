@@ -1277,8 +1277,11 @@ function PreviewHead({ capture, named }: { capture: Capture; named: boolean }): 
   )
 }
 
-function NotePreview({ capture, words }: { capture: Capture; /** The words searched for: lit where they stand, the first brought into view (for a close spelling, the words that stood in). */ words: string[] }): React.JSX.Element | null {
+function NotePreview({ capture, words: typed }: { capture: Capture; /** The words searched for: lit where they stand, the first brought into view (for a close spelling, the words that stood in). */ words: string[] }): React.JSX.Element | null {
   const { type, id } = capture
+  // The small words beside longer ones say nothing: “Leonardo kept a commonplace book” lit the “a” of every “and”, and
+  // brought the first “a” of a long note into view (22 Dec, read in a test's frames). Alone, a small word is what is meant.
+  const words = typed.some((word) => word.length > 2) ? typed.filter((word) => word.length > 2) : typed
   // Lit as a note's own find lights them, the first in view: where it matches is shown, never only said (the user, 15 Nov
   // 2026: "why is it lying about occurence?").
   const editor = useRef<Editor | null>(null)
