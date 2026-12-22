@@ -719,7 +719,6 @@ export const haligtree = {
   gemFrom: (text: string, origin: { captureId?: string; attribution?: string | null; medium?: string | null; passage?: string | null; kind?: 'note' | 'quote' | 'word'; remember?: boolean }) => call<string>('gem:from', text, origin),
   study: (itemId: string, text: string, plain?: { from: number; to: number }) => call<Made>('study', itemId, text, plain),
   /** What you have typed in a field before, most used first. */
-  values: (field: 'attribution' | 'medium') => call<string[]>('values', field),
   renameTag: (from: string, to: string) => call<string | null>('tag:rename', from, to),
   /** Puts back exactly what the last rename or merge changed. */
   undoRenameTag: () => call<boolean>('tag:rename:undo'),

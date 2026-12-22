@@ -15,6 +15,11 @@ import { Orb } from './orb'
 import { deckTagOf, deckTitle } from './decks'
 import { CARD_FIELD, CardForm, CardFormFoot } from './card-form'
 import { ChevronLeft, ChevronRight, Circle, Group, ImagePlus, Lasso, Brush, Minus, MousePointer2, Plus, Redo2, ScanText, Square, Undo2, Ungroup } from 'lucide-react'
+import { ShowMore, useShowMore } from './show-more'
+
+/** The pictures offered at first; the rest a press away. */
+const SOURCES_FEW = 60
+const NO_SOURCES: never[] = []
 
 /** Every cover in the theme's ink, solid: letters never show through. Pointed at, a shade lighter. The asked one, in study and in the preview, glows in the accent. */
 const INK = 'color-mix(in oklab, var(--foreground) 88%, var(--background))'
@@ -148,6 +153,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
   const [zoom, setZoom] = useState(1)
   const [seeing, setSeeing] = useState(0)
   const sources = useLive(() => call<{ src: string; title: string; id: string | null }[]>('cards:picture:sources'), null as { src: string; title: string; id: string | null }[] | null)
+  const few = useShowMore(sources ?? NO_SOURCES, SOURCES_FEW)
   const size = useSize(picture?.src ?? '')
   const board = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -669,7 +675,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
               <span className="text-xs text-muted-foreground">Or one you already have: snips from your books, then pictures in your notes</span>
               {/* Comes in whole, its first pictures drawn in its first frame. */}
               <ReadsIn data-picture-sources="" data-lenis-prevent="" className="grid max-h-64 grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2 overflow-y-auto overscroll-contain">
-                {sources.map((one, at) => (
+                {few.shown.map((one, at) => (
                   <button key={one.src} type="button" data-picture-source onClick={() => choose(one.src, one.id ? { id: one.id } : null, one.title)}
                     className="grid cursor-pointer content-start gap-1 rounded-[4px] border border-foreground/10 p-1.5 text-left transition-colors hover:bg-accent/60">
                     <Decoded src={small(one.src)} ahead={at < FIRST_PICTURES} className="aspect-square w-full rounded-[3px] bg-accent/40 object-cover" />
@@ -677,6 +683,7 @@ export function PictureCards({ deck: aimed, onClose, onShow }: { deck?: string |
                   </button>
                 ))}
               </ReadsIn>
+              <ShowMore total={sources.length} shown={few.shown.length} few={SOURCES_FEW} onMore={few.onMore} onFewer={few.onFewer} className="justify-self-start" />
             </span>
           )}
         </div>

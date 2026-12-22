@@ -7,6 +7,10 @@ import type { Settings } from '@/lib/haligtree'
 import { clock } from '@/lib/clock'
 import { sunAgain, type Sun } from '@/lib/sun'
 import { Island, POP_ISLANDS } from './ui'
+import { num } from '../../../../main/dates'
+
+/** The cities drawn at once; the line under them says how many more a word finds. */
+const CITIES = 60
 
 /**
  * Under "Close the day" set to “At sunset”: where the sun is read, the city of
@@ -21,7 +25,7 @@ export function SunPlace({ settings, set }: { settings: Settings; set: (patch: P
   const [open, setOpen] = useState(false)
   useEffect(() => void sunAgain().then(setSun), [settings.sunPlace])
   const term = query.trim().toLowerCase()
-  const shown = (places ?? []).filter((one) => !term || `${one.city} ${one.zone}`.toLowerCase().includes(term)).slice(0, 60)
+  const shown = (places ?? []).filter((one) => !term || `${one.city} ${one.zone}`.toLowerCase().includes(term))
   const said = sun?.polar === 'day' ? 'the sun does not set today' : sun?.polar === 'night' ? 'the sun does not rise today' : sun?.rise && sun.set ? `sunrise ${clock(sun.rise)}, sunset ${clock(sun.set)} today` : ''
   const pick = (zone: string): void => {
     chime('tap')
@@ -46,13 +50,14 @@ export function SunPlace({ settings, set }: { settings: Settings; set: (patch: P
                     <span className="min-w-0 flex-1 truncate">This Mac's time zone</span>
                   </button>
                 )}
-                {shown.map((one) => (
+                {shown.slice(0, CITIES).map((one) => (
                   <button key={one.zone} type="button" role="menuitemradio" aria-checked={settings.sunPlace === one.zone} onClick={() => pick(one.zone)} className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent">
                     <span className="flex size-4 shrink-0 items-center justify-center">{settings.sunPlace === one.zone && <Check className="size-3.5" />}</span>
                     <span className="min-w-0 flex-1 truncate">{one.city}</span>
                     <span className="truncate text-meta text-muted-foreground">{one.zone.split('/')[0]}</span>
                   </button>
                 ))}
+                {shown.length > CITIES && <p className="px-2 py-1.5 text-meta text-muted-foreground">{num(shown.length - CITIES)} more: type a city to find it</p>}
                 {places && !shown.length && <p className="px-2 py-1.5 text-foreground">No city called that: try the nearest big one</p>}
               </div>
               </Island>

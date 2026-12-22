@@ -335,7 +335,7 @@ function RecentList({ lead, onOpen }: { lead?: React.ReactNode; onOpen: (type: s
     const filed = notes.filter((one) => one.status === 'filed').map(fromCapture)
     const ids = new Set(filed.map((one) => one.id))
     return [...filed, ...(gems as Kept[]).filter((one) => !ids.has(one.id))].filter((one) => !one.archivedAt && (!folderOf[one.id] || byId.has(folderOf[one.id])))
-      .sort((a, b) => (touched(a) < touched(b) ? 1 : -1)).slice(0, 500)
+      .sort((a, b) => (touched(a) < touched(b) ? 1 : -1))
   }, [notes, gems, loading, folderOf, byId])
   const groups = useMemo(() => editedGroups(recent, (one) => byId.get(folderOf[one.id] ?? ''),
     (one) => () => menuNow.current('capture', one.id, () => onOpen('capture', one.id, folderOf[one.id])) ?? []), [recent, byId, folderOf]) // eslint-disable-line react-hooks/exhaustive-deps

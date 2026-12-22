@@ -6,9 +6,8 @@ import { mayCarry } from '@/lib/own-press'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { Ban, Bell, CalendarDays, Check, Layers, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Hash, Laptop, Link2, MapPin, Mic, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
-import { FolderIcon as KeptFolderIcon } from './kept-groups'
-import { folders, type Folder } from '@/lib/folders'
+import { Ban, Bell, CalendarDays, Check, Layers, ChevronRight, Clock, Copy, CopyPlus, FileText, Folder as FolderIcon, Globe, Laptop, Link2, MapPin, Mic, Plus, Repeat as RepeatIcon, Scissors, Trash2, Users, Video, X } from 'lucide-react'
+import { folders, pickFolder, type Folder } from '@/lib/folders'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -542,32 +541,24 @@ export const STUDY_INK = 'var(--tt-color-text-purple)'
 
 export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers> }): React.JSX.Element {
   const [editing, setEditing] = useState<string | null>(null)
-  // What a calendar can be tied to: a folder its event notes go to (and whose page shows its events), a tag whose
-  // colour it wears. Each said with an Undo; the same ties are offered on a folder's own menu (side-folder-section.tsx).
+  // What a calendar can be tied to: a folder its event notes go to (and whose page shows its events), said with an
+  // Undo; the same tie is offered on a folder's own menu (side-folder-section.tsx).
   const folderList = useLive(folders.list, [] as Folder[])
   const tagList = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>)
-  const tie = (one: Calendar, patch: { folder?: string | null; tag?: string | null }, said: string): void =>
-    void events.setCalendar({ id: one.id, ...patch }).then((done) => {
+  const tie = (one: Calendar, folder: string | null, said: string): void =>
+    void events.setCalendar({ id: one.id, folder }).then((done) => {
       if (!done) return
       chime('tap')
-      toast(said, () => void events.setCalendar({ id: one.id, folder: done.was?.folder ?? null, tag: done.was?.tag ?? null }).then(() => chime('undo')))
+      toast(said, () => void events.setCalendar({ id: one.id, folder: done.was?.folder ?? null }).then(() => chime('undo')))
     })
-  const tiesOf = (one: Calendar): RowItem[] => {
+  const folderTie = (one: Calendar): RowItem[] => {
     const kept = folderList.find((folder) => folder.id === one.folder)
-    const live = folderList.filter((folder) => !folder.archived)
-    const used = [...tagList].sort((a, b) => b.count - a.count).slice(0, 24)
     return [
-      { label: kept ? `Its notes go to ${kept.name}` : 'Keep its notes in a folder', icon: <FolderIcon />, items: live.length ? [
-        // Each folder in its own icon and colour, as the sidebar draws it, never one generic folder for them all.
-        ...live.slice(0, 40).map((folder) => ({ label: folder.name, icon: <KeptFolderIcon folder={folder} />, trail: folder.id === one.folder ? <Check className="size-3.5" /> : undefined,
-          run: () => folder.id !== one.folder && tie(one, { folder: folder.id }, `A note for an event on ${one.name} now goes to ${folder.name}, and ${folder.name} shows its events`) })),
-        ...(kept ? ['separator' as const, { label: 'Notes stay in the Inbox', icon: <X />, run: () => tie(one, { folder: null }, `Notes for ${one.name}'s events stay in the Inbox`) }] : [])
-      ] : [{ heading: 'Make a folder first, in Writing' }] },
-      { label: one.tag ? `Colour of #${one.tag}` : 'Colour from a tag', icon: <Hash />, items: used.length ? [
-        ...used.map((each) => ({ label: `#${each.tag}`, icon: <InkDot ink={calendarInk({ color: one.color, tag: each.tag }, tagList)} />, trail: each.tag === one.tag ? <Check className="size-3.5" /> : undefined,
-          run: () => each.tag !== one.tag && tie(one, { tag: each.tag }, `${one.name} wears #${each.tag}'s colour`) })),
-        ...(one.tag ? ['separator' as const, { label: 'Its own colour', icon: <X />, run: () => tie(one, { tag: null }, `${one.name} wears its own colour again`) }] : [])
-      ] : [{ heading: 'No tags in use yet' }] }
+      // Picked with the one folder picker, which finds any of them by name: a menu of its own listed the first forty and
+      // said nothing of the rest (22 Dec).
+      { label: kept ? `Its notes go to ${kept.name}…` : 'Keep its notes in a folder…', icon: <FolderIcon />, run: () => pickFolder(`Keep notes for ${one.name}'s events in a folder.`,
+        (folder) => void (folder.id !== one.folder && tie(one, folder.id, `A note for an event on ${one.name} now goes to ${folder.name}, and ${folder.name} shows its events`))) },
+      kept && { label: 'Keep its notes in the Inbox', icon: <X />, run: () => tie(one, null, `Notes for ${one.name}'s events stay in the Inbox`) }
     ]
   }
   // One press, one calendar: a second click while the first is saving, or on a "New calendar" not yet named, opens that one instead of making another.
@@ -637,7 +628,7 @@ export function CalendarLayers({ layers }: { layers: ReturnType<typeof useLayers
               { heading: 'Colour' },
               { swatches: COLORS.map((color) => ({ color: inkOf(color), label: color, on: one.color === color, run: () => void events.setCalendar({ id: one.id, color }).then(() => chime('tap')) })) },
               'separator',
-              ...tiesOf(one).slice(0, 1)
+              ...folderTie(one)
             ]))}
         {!listed.length && <li className="px-2 py-1.5 text-meta leading-snug text-pretty text-muted-foreground">An event in a project shows here, in the project's colour.</li>}
         <li>

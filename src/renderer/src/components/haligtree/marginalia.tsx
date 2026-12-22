@@ -13,6 +13,7 @@ import { personKey } from '../../../../main/names'
 import { ChevronRight } from '@/components/ui/icons'
 import { Avatar } from './avatar'
 import { Island } from './ui'
+import { ShowMore, useShowMore } from './show-more'
 import { num } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
 
@@ -229,6 +230,19 @@ function MarginPerson({ person, onInsert }: { person: Margin['people'][number]; 
   )
 }
 
+/** One kind of the folder's lines to quote, all counted: the first of them, the rest a press away. */
+const QUOTES_FEW = 40
+function QuoteSet<T>({ name, quotes, row }: { name: string; quotes: T[]; row: (quote: T) => React.JSX.Element }): React.JSX.Element {
+  const few = useShowMore(quotes, QUOTES_FEW)
+  return (
+    <div>
+      <p className="pb-1 text-meta font-medium text-muted-foreground">{name} · {num(quotes.length)}</p>
+      <ul className="space-y-1">{few.shown.map(row)}</ul>
+      <ShowMore total={quotes.length} shown={few.shown.length} few={QUOTES_FEW} onMore={few.onMore} onFewer={few.onFewer} className="mt-1" />
+    </div>
+  )
+}
+
 /**
  * A page written from a folder or a question ("Write from this folder", "Write from this question", main/folder-gems.ts):
  * the folder's gems, then the words highlighted in its notes, or the question's clues, in the page's margin to quote
@@ -296,10 +310,7 @@ export function WrittenFrom({ id, editor, beside = false }: { id: string; editor
         <div className="space-y-2 px-2 py-2">
           {from.sets.every((one) => !one.quotes.length) && <p className="text-control text-foreground">{from.none}</p>}
           {from.sets.filter((one) => one.quotes.length).map((one) => (
-            <div key={one.name}>
-              <p className="pb-1 text-meta font-medium text-muted-foreground">{one.name} · {num(one.quotes.length)}</p>
-              <ul className="space-y-1">{one.quotes.map(row)}</ul>
-            </div>
+            <QuoteSet key={one.name} name={one.name} quotes={one.quotes} row={row} />
           ))}
         </div>
       </Island>

@@ -234,7 +234,7 @@ export function registerFolderGems(): void {
       const clues = cluesOf(question, clue)
       const { lines, linked } = linesOf(question.body)
       // Its first line asks it, unless it has a name of its own; a line that links a note is that note's clue above.
-      const own = clue ? [] : lines.slice(question.named ? 0 : 1).filter((line) => !linked.includes(line)).slice(0, 40)
+      const own = clue ? [] : lines.slice(question.named ? 0 : 1).filter((line) => !linked.includes(line))
       return {
         id: question.id, name: `“${question.name}”`, none: 'No clues on this question yet. Write one under it, or link a note there, and it is here to quote.',
         sets: [{ name: clue ? 'The clue' : 'Clues', quotes: clues }, { name: 'Written under it', quotes: own.map((label, n) => ({ type: 'question', id: question.id, kind: `line-${n}`, label, medium: question.name, who: null })) }]
@@ -244,11 +244,11 @@ export function registerFolderGems(): void {
     if (!folder) return null
     const gems = (db.prepare(`select 'capture' as type, id, kind, label(title, body, named) as label, medium, attribution as who from captures
       where remembered_at is not null and status != 'discarded' and archived_at is null and id != ?
-        and (folder_id = ? or origin_id in (select id from captures where folder_id = ?)) order by remembered_at desc limit 40`).all(page, folder.id, folder.id) as FolderQuote[])
+        and (folder_id = ? or origin_id in (select id from captures where folder_id = ?)) order by remembered_at desc`).all(page, folder.id, folder.id) as FolderQuote[])
     const notes = [
       ...(db.prepare("select 'capture' as type, id, label(title, body, named) as title, body from captures where folder_id = ? and status != 'discarded' and archived_at is null and id != ?").all(folder.id, page) as { type: string; id: string; title: string; body: string | null }[])
     ]
-    const highlights: FolderQuote[] = notes.flatMap((note) => linesOf(note.body).marked.map((label, at) => ({ type: note.type, id: note.id, kind: `mark-${at}`, label, medium: note.title, who: null }))).slice(0, 40)
+    const highlights: FolderQuote[] = notes.flatMap((note) => linesOf(note.body).marked.map((label, at) => ({ type: note.type, id: note.id, kind: `mark-${at}`, label, medium: note.title, who: null })))
     return { id: folder.id, name: folder.name, sets: [{ name: 'Gems', quotes: gems }, { name: 'Highlights', quotes: highlights }], none: `No gems or highlights in ${folder.name} yet. Keep a line as a gem there, or highlight one, and it is here to quote.` }
   })
 }

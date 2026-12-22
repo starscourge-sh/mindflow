@@ -15,9 +15,8 @@ import { useFullMenu } from './side-menu'
 import { Example } from './example'
 import { Page } from './ui'
 
-/** How many of the things you opened the page lists, newest first. */
-const MOST = 500
-const opened = (): Promise<Opened[]> => call<Opened[]>('home:recent-opened', MOST)
+/** Everything you opened, newest first: drawn as it is scrolled to (VirtualList), so none is left out. */
+const opened = (): Promise<Opened[]> => call<Opened[]>('home:recent-opened', Infinity)
 
 /** A day's heading, as the history and Recent panels head theirs: "Today", "Yesterday", then "Monday 5 October". */
 const dayHead = (iso: string): string => {

@@ -8,6 +8,10 @@ import { toast } from './ui'
 import { CARD_FIELD, CardForm, CardFormFoot } from './card-form'
 
 import { SEPARATORS, cardsOf, guessSeparator, headingsOf, listLines as lines, type Separator } from '../../../../main/card-lists'
+import { ShowMore, useShowMore } from './show-more'
+
+/** The cards drawn at first; the rest a press away. */
+const CARDS_FEW = 50
 
 /** A deck or tag as a #tag: "Spanish::Verbs" or "spanish verbs" becomes #spanish-verbs. */
 const tagOf = (words: string): string =>
@@ -31,6 +35,7 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
   const [both, setBoth] = useState(false)
   const separator = chosen ?? guessSeparator(text)
   const cards = cardsOf(text, separator)
+  const few = useShowMore(cards, CARDS_FEW)
   const headings = headingsOf(text, separator)
   const threes = cards.filter((card) => card.three).length
   const skipped = lines(text).length - (headings ? 1 : 0) - cards.length
@@ -84,13 +89,14 @@ export function PasteCards({ onClose, deck: aimed, onShow }: { onClose: () => vo
         // cut to two lines could not be (the owner, 16 Dec, of Review's cards: "whats even the point if i canteven
         // read the content"). A row is as tall as its longest card; the list scrolls.
         <div data-paste-preview className="grid max-h-72 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2.5 overflow-auto p-0.5">
-          {cards.slice(0, 50).map((card, at) => (
+          {few.shown.map((card, at) => (
             <div key={at} data-paste-card className="flex min-h-[6.5rem] min-w-0 flex-col gap-1 rounded-[4px] border border-foreground/12 bg-background/40 px-3 pt-2 pb-1.5 text-control [overflow-wrap:anywhere]">
               <span className="font-semibold leading-snug">{card.term}</span>
               <div aria-hidden className="border-t border-dashed border-foreground/15" />
               <span className="text-muted-foreground">{card.meaning.replace(/\n+/g, ' · ')}</span>
             </div>
           ))}
+          <ShowMore total={cards.length} shown={few.shown.length} few={CARDS_FEW} onMore={few.onMore} onFewer={few.onFewer} className="col-span-full" />
         </div>
       )}
     </CardForm>

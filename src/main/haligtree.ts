@@ -2233,29 +2233,6 @@ export function registerHaligtree(): void {
     db.prepare(`update captures set session_id = (select id from sessions where ended_at is null and ${FOCUSED} order by started_at desc limit 1) where id = ?`).run(id)
   })
 
-  // What you have typed before in a field, most used first: the autocomplete
-  // for attribution and medium. Never a preset list: seeding "book, podcast"
-  // would lean you toward medium, the less useful half.
-  // Spellings that differ only in their capitals are one name, counted
-  // together and offered in the spelling used most ("marcus aurelius" once and
-  // "Marcus Aurelius" three times is Marcus Aurelius, used four times).
-  handle('values', (field: 'attribution' | 'medium') => {
-    const rows = db.prepare(`select ${field} as v, count(*) n from captures where ${field} is not null and trim(${field}) != '' group by v`).all() as { v: string; n: number }[]
-    const names = new Map<string, { v: string; best: number; n: number }>()
-    for (const { v, n } of rows) {
-      const key = v.trim().toLowerCase()
-      const one = names.get(key)
-      // On a tie, the spelling with more capitals: a name is usually written with them.
-      const caps = (word: string): number => (word.match(/\p{Lu}/gu) ?? []).length
-      if (!one) names.set(key, { v: v.trim(), best: n, n })
-      else {
-        one.n += n
-        if (n > one.best || (n === one.best && caps(v) > caps(one.v))) Object.assign(one, { v: v.trim(), best: n })
-      }
-    }
-    return [...names.values()].sort((a, b) => b.n - a.n).slice(0, 50).map((one) => one.v)
-  })
-
   // --- the capture exits
   // Remember: the note itself is marked (kept things, 19 Dec: a gem is a note marked to remember). Nothing is copied
   // and nothing moves: remembering and keeping are two actions, so a note in the Inbox stays there until it is kept.
@@ -2817,7 +2794,7 @@ export function registerHaligtree(): void {
         and coalesce((select p.status from tasks p where p.id = tasks.step_of), '') != 'dropped'
       union all
       select tier, id, gem_name(title, body), kind, binned_at, case when trim(coalesce(title, '')) in ('', 'Untitled') then label('', body) end from nuggets where binned_at is not null
-    ) order by at desc limit 1000`).all().concat(eventsInBin(), practicesInBin(), mediaInBin()).sort((a, b) => String((b as { at: string }).at).localeCompare(String((a as { at: string }).at))))
+    ) order by at desc`).all().concat(eventsInBin(), practicesInBin(), mediaInBin()).sort((a, b) => String((b as { at: string }).at).localeCompare(String((a as { at: string }).at))))
   // One thing in the Bin, to look inside before it is restored or deleted:
   // its words whole, its tags, its kind, and when it was made and binned.
   // Read only: nothing here counts as opening it.
@@ -3729,7 +3706,7 @@ export function registerHaligtree(): void {
         from glosses g join tasks t on t.id = g.item_id where t.goal_id = ?1 and t.status != 'dropped'
       union all select 'session', s.id, t.id, t.title, s.ended_at, nullif(trim(coalesce(s.recap, '')), ''), ${sessionMs('s.')}
         from sessions s join tasks t on t.id = s.task_id where t.goal_id = ?1 and t.status != 'dropped' and s.ended_at is not null and s.abandoned_at is null
-    ) order by at desc limit 500`).all(String(id)))
+    ) order by at desc`).all(String(id)))
   // Each goal under way in a span (a digest's "Your goals this week"), with what it got in it, its own logs and its
   // steps' work alike, and when it was last touched at all. Under way: not settled, or reached within the span.
   handle('goals:attention', (from: string, to: string) => db.prepare(`select n.id, n.title, n.goal_at as goalAt, n.created_at as createdAt, n.closed_how as closedHow,
@@ -4331,10 +4308,10 @@ export function registerHaligtree(): void {
   handle('cards:picture:sources', () => {
     const out: { src: string; title: string; id: string | null }[] = []
     const seen = new Set<string>()
-    const add = (src: string | undefined, title: string, id: string | null): void => void (src && !seen.has(src) && out.length < 60 && (seen.add(src), out.push({ src, title, id })))
-    for (const row of db.prepare(`select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, ${LABEL}, medium, passage, body, captured_at from captures where ${LIFTED_NOTE} and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc limit 40`).all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
+    const add = (src: string | undefined, title: string, id: string | null): void => void (src && !seen.has(src) && (seen.add(src), out.push({ src, title, id })))
+    for (const row of db.prepare(`select id, title, medium, passage, body from (select id, title, medium, passage, body, created_at from nuggets where tier = 'card' and binned_at is null union all select id, ${LABEL}, medium, passage, body, captured_at from captures where ${LIFTED_NOTE} and status != 'discarded') where passage like 'p. %' and body like '%![](%' order by created_at desc`).all() as { id: string; title: string; medium: string | null; passage: string; body: string }[])
       add(STORED_PICTURE.exec(row.body)?.[0], row.medium ? `${row.medium}, ${row.passage}` : row.title, row.id)
-    for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc limit 40`).all() as { title: string; body: string }[])
+    for (const row of db.prepare(`select ${LABEL} as title, body from captures where status != 'discarded' and archived_at is null and body like '%\"type\":\"image\"%' order by coalesce(edited_at, captured_at) desc`).all() as { title: string; body: string }[])
       for (const match of withoutStickers(row.body).matchAll(new RegExp(STORED_PICTURE.source, 'gi'))) add(match[0], row.title || 'A note', null)
     return out
   })
@@ -6736,9 +6713,9 @@ export function registerHome(): void {
     if (type === 'web') linkOpened(id)
   })
   // The notes opened most lately, newest first, for the sidebar's Recent group and
-  // the Recent page (up to 500): looked up one by one, never the whole shelf, and only those still there.
+  // the Recent page (every one): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {
-    const want = Math.max(1, Math.min(500, Number(limit) || 6))
+    const want = Math.max(1, Number(limit) || 6)
     const capture = db.prepare(`select id, 'capture' as type, ${LABEL} as title, kind, private from captures where id = ? and status != 'discarded' and archived_at is null`)
     const gem = db.prepare(`select id, tier as type, gem_name(title, body) as title, kind, private from nuggets where id = ? and archived_at is null and superseded_by is null and tier not in ('card')`)
     const found: { id: string; type: string; title: string; kind: string | null; private: number; at?: string }[] = []
@@ -6756,7 +6733,7 @@ export function registerHome(): void {
       try { site = new URL(href).hostname.replace(/^www\./, '') } catch { /* not a link: "Article" */ }
       return { id: href, type: 'web', title: title || site, kind: null, private: 0 }
     }
-    for (const open of db.prepare('select id, type, at from note_opens order by at desc limit ?').all(Math.max(80, want * 2)) as { id: string; type: string; at: string }[]) {
+    for (const open of db.prepare('select id, type, at from note_opens order by at desc').iterate() as Iterable<{ id: string; type: string; at: string }>) {
       const row = open.type === 'pdf' ? pdf(open.id) : open.type === 'web' ? web(open.id) : ((open.type === 'capture' ? capture : gem).get(open.id) as (typeof found)[number] | undefined)
       if (row) found.push({ ...row, at: open.at })
       if (found.length >= want) break

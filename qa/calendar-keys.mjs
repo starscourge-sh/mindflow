@@ -121,6 +121,19 @@ try {
   }
   await size(1300, 860)
 
+  // An everyday user has a project's event notes kept in a folder: its row's right-click asks the one folder picker,
+  // which finds any folder by its name. The menu it had listed the first forty and said nothing of the rest (22 Dec).
+  {
+    const folder = (await c.v('folders')).find((one) => !one.archived)
+    await h.locator('[data-cal-layers] [data-cal-layer]').first().click({ button: 'right' }); await wait(600)
+    await h.locator('[role="menuitem"]', { hasText: /Keep its notes in a folder|Its notes go to/ }).first().click(); await wait(700)
+    await h.keyboard.type(folder?.name ?? '', { delay: 25 }); await wait(500)
+    await shot('project-notes-folder')
+    await h.locator(`[data-folder-picker] [data-folder-pick="${folder?.id}"]`).click({ timeout: 4000 }).catch(() => {}); await wait(900)
+    const said = await h.evaluate(() => document.body.innerText)
+    check('a project on the Calendar keeps its event notes in the folder picked by its name', !!folder && said.includes(`now goes to ${folder.name}`), JSON.stringify({ folder: folder?.name }))
+  }
+
 } finally {
   console.log(c.errors.length ? c.errors.join('\n') : 'no page errors')
   console.log(`${results.filter(Boolean).length}/${results.length}`)

@@ -303,6 +303,9 @@ const tasksStay = (things: Thing[]): string => {
 /** The folder picker asked to move a folder into another (the folder's "Move to…"), beside what asked. */
 export const askFolderFor = (folder: Folder, at?: Element | null): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: [], moving: folder, at } }))
 
+/** One folder asked for, for something that is not a move (a calendar's notes): `what`, said at the picker's foot. */
+export const pickFolder = (what: string, picked: (folder: { id: string; name: string }) => void): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: [], pick: { what, picked } } }))
+
 /** `at`: what it stands beside; left out, what was last pressed (picker-at.tsx `placeFor`). */
 /** `name`: typed in its field to start with, so its last row offers that new folder ("app ideas" for #app-idea). */
 /** `after`: told once they have moved, and once an Undo has put them back (sorting imports turns its pages by it). */
