@@ -631,12 +631,12 @@ try {
   }
 
   // ── A milestone's card, at the foot of the dark sidebar ──
-  // “Preview” on one of the moments: its name reads on its card. It was the page's dark ink on the frame's dark, "100
-  // captures kept" hard to make out (22 Dec), and once before the frame's light ink on paper (2 Dec).
+  // “Try a celebration”: its name reads on its card. It was the page's dark ink on the frame's dark, "100 captures kept"
+  // hard to make out (22 Dec), and once before the frame's light ink on paper (2 Dec).
   await openSettings()
-  await section('Appearance')
-  const preview100 = h.locator('button[aria-label^="Preview "]:not([disabled])').first()
-  await preview100.scrollIntoViewIfNeeded(); await preview100.click()
+  await section('Scenery')
+  const tryOne = h.getByRole('button', { name: 'Try a celebration', exact: true }).first()
+  await tryOne.scrollIntoViewIfNeeded(); await tryOne.click()
   await until(() => shown('[data-celebration] [role="status"]'))
   await wait(400)
   const cardInk = await h.evaluate(() => {
@@ -649,7 +649,7 @@ try {
     const [a, b] = [light(getComputedStyle(head).color, paper), light(paper)].sort((x, y) => y - x)
     return { said: head.textContent.trim(), ratio: Math.round(((a + 0.05) / (b + 0.05)) * 10) / 10 }
   })
-  check('a milestone previewed: its name reads on its card, 4.5 to 1 or better', !!cardInk && cardInk.ratio >= 4.5, JSON.stringify(cardInk))
+  check('a milestone tried: its name reads on its card, 4.5 to 1 or better', !!cardInk && cardInk.ratio >= 4.5, JSON.stringify(cardInk))
   await h.keyboard.press('Escape')
 
   // ── Import and backups: unused files ──
