@@ -97,7 +97,7 @@ import { registerReadTime } from './read-time'
 import { registerStatsMore } from './stats-more'
 import { registerPractices, whenPracticeOffer, type Offer } from './practices'
 import { registerIssues } from './issues'
-import { brief, clock, dayKey, dayMonth, dayName, howLong, num, useTwelveHour, plural } from './dates'
+import { brief, clock, dayKey, dayMonth, dayName, daysAgo, howLong, num, useTwelveHour, plural } from './dates'
 import { macTwelveHour } from './mac-clock'
 import { registerScenery, sceneryDir, startCopies } from './scenery'
 import { celebrationFile, registerCelebrations } from './celebrate'
@@ -5095,7 +5095,7 @@ async function tellRestored(): Promise<void> {
   try {
     const { made } = JSON.parse(kept) as { made: string }
     const at = new Date(made)
-    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000)
+    const days = daysAgo(at)
     const day = days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? at.toLocaleDateString('en-GB', { weekday: 'long' }) : dayName(at)
     inHome('haligtree:restored', `${day}, ${clock(at)}`)
   } catch {

@@ -13,7 +13,7 @@ import { ofTheWriting } from '@/lib/writing-floats'
 import { binItem } from '@/lib/to-bin'
 import type { Node as ProseNode } from '@tiptap/pm/model'
 import { HaligtreeEditor } from './haligtree-editor'
-import { num, plural } from '../../../../main/dates'
+import { daysFromToday, num, plural, startOfDay } from '../../../../main/dates'
 import { Chips, Display, arrange, useView, type Choice, type Density, type Facet } from './display'
 import { IslandBox, useIslands } from './islands'
 import { ListSearch } from './note-list'
@@ -44,7 +44,6 @@ export type BrowsedCard = { id: string; prompt: string; title: string; answer: s
   occlusion?: Occlusion | null }
 
 const DAY = 86400000
-const today = (): number => new Date().setHours(0, 0, 0, 0)
 
 // The words Anki users know, each in the colour the counts above use.
 /** Each stage: its full name for the Stage filter and grouping, where it is explained once, and one short word for a row's cell. */
@@ -56,8 +55,8 @@ const DUES = ['Overdue', 'Today', 'This week', 'Later', 'New', 'Paused']
 function dueBand(card: BrowsedCard): string {
   if (card.paused) return 'Paused'
   if (!card.dueAt) return 'New'
-  const at = Date.parse(card.dueAt)
-  return at < today() ? 'Overdue' : at < today() + DAY ? 'Today' : at < today() + 8 * DAY ? 'This week' : 'Later'
+  const days = daysFromToday(card.dueAt)
+  return days < 0 ? 'Overdue' : days === 0 ? 'Today' : days <= 7 ? 'This week' : 'Later'
 }
 
 // How hard, by FSRS's difficulty (1 to 10).
@@ -164,10 +163,9 @@ const COLUMNS = { name: 'basis-0', answer: 'flex-1 basis-0', decks: 'w-32 text-r
 function dueSaid(card: BrowsedCard): string {
   if (card.paused) return 'paused'
   if (!card.dueAt) return 'new'
-  const at = Date.parse(card.dueAt)
-  if (at <= Date.now()) return 'due now'
+  if (Date.parse(card.dueAt) <= Date.now()) return 'due now'
   // Counted in whole days from today, as the counts above count "due now".
-  const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - today()) / DAY)
+  const days = daysFromToday(card.dueAt)
   return days === 0 ? 'later today' : days === 1 ? 'tomorrow' : `in ${num(days)} days`
 }
 
@@ -218,14 +216,14 @@ function DueAhead({ cards }: { cards: BrowsedCard[] }): React.JSX.Element | null
   const days = Array.from({ length: 30 }, () => 0)
   for (const card of cards) {
     if (card.paused || !card.dueAt) continue
-    const at = Math.max(0, Math.floor((Date.parse(card.dueAt) - today()) / DAY))
+    const at = Math.max(0, daysFromToday(card.dueAt))
     if (at < 30) days[at] += 1
   }
   const total = days.reduce((sum, n) => sum + n, 0)
   if (!total) return null
   const most = Math.max(...days)
   const peak = days.indexOf(most)
-  const when = peak === 0 ? 'today' : peak === 1 ? 'tomorrow' : new Date(today() + peak * DAY).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  const when = peak === 0 ? 'today' : peak === 1 ? 'tomorrow' : new Date(startOfDay(peak)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
   const said = `${num(total)} due in the next 30 days, most ${when} (${num(most)})`
   return (
     <Tip label={said}>

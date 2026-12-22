@@ -51,8 +51,15 @@ export const startOfDay = (offset = 0, from?: ConfigType): number => {
   if (!at) return dayjs(from).startOf('day').add(offset, 'day').valueOf()
   return new Date(at.getFullYear(), at.getMonth(), at.getDate() + offset).getTime()
 }
+/** The day a moment falls on as a number, one more for the day after it, whatever the clocks did between them. */
+const dayNumber = (date?: ConfigType): number => {
+  const at = asDate(date) ?? dayjs(date).toDate()
+  return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86_400_000
+}
+/** Whole calendar days from one moment's day to another's: Sunday 23:00 to Monday 01:00 is 1. Never a difference over 24 hours, which is a day short all summer. */
+export const daysApart = (from: ConfigType, to?: ConfigType): number => dayNumber(to) - dayNumber(from)
 /** Whole calendar days from today to a date: 0 today, 1 tomorrow, -1 yesterday. */
-export const daysFromToday = (date: ConfigType): number => dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day')
+export const daysFromToday = (date: ConfigType): number => daysApart(undefined, date)
 const thisYear = (date: Dayjs): boolean => date.year() === dayjs().year()
 
 /** "13 Oct", with the year once it is not this one: "13 Oct 2025". */

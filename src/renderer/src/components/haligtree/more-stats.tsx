@@ -3,7 +3,7 @@ import { useReading } from '@/lib/reads-in'
 import { chime } from '@/lib/sound'
 import { taskName } from '@/lib/tasks'
 import { Fact, N, Section } from './stats-view'
-import { num, plural } from '../../../../main/dates'
+import { daysFromToday, num, plural } from '../../../../main/dates'
 
 type TaskStats = { done: number; dated: number; onTime: number; late: number; waitedDays: number | null; moved: { id: string; title: string; reschedules: number; rollovers: number }[] }
 
@@ -139,7 +139,7 @@ export function GoalStepsSection(): React.JSX.Element | null {
   if (!stepped.length) return null
   const weeksLeft = (day: string | null): string => {
     if (!day) return 'no day set'
-    const n = Math.ceil((Date.parse(`${day}T12:00`) - Date.now()) / (7 * 86_400_000))
+    const n = Math.floor(daysFromToday(day) / 7)
     return n < 0 ? 'its day has passed' : n === 0 ? 'its day is this week' : `${plural(n, 'week')} to its day`
   }
   return (

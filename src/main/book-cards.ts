@@ -6,7 +6,7 @@ import { cardWords } from './card-words'
 import { LEECH_AT, thingsIn } from './study'
 import { tagsIn } from './tag-words'
 import { EXAMPLE_TAG } from './name'
-import { dayKey, dayjs, startOfDay } from './dates'
+import { dayKey, dayjs, daysApart, daysFromToday, startOfDay } from './dates'
 import { sinceFresh } from './counts'
 
 /**
@@ -179,7 +179,7 @@ function* studyParts(db: DatabaseSync) {
   // Due in each of the next 14 days, today counting what is already overdue (main puts in today's own count).
   const due = Array.from({ length: 14 }, () => 0)
   for (const row of db.prepare(`select due_at as at from nuggets where ${ASKED_CARD} and suspended = 0 and superseded_by is null and due_at is not null and due_at < ?`).all(day(14)) as { at: string }[])
-    due[Math.max(0, Math.floor((Date.parse(row.at) - startOfDay(0)) / 86400000))] += 1
+    due[Math.max(0, daysFromToday(row.at))] += 1
   // Known: remembered at least once across a gap of 15 days or more, the only proof a card has moved past short-term
   // memory. Of every card. Each card's first proof, read once for the count and for the weeks it grew in.
   const knownAt = everyProof(db).map((row) => Date.parse(row.at))
@@ -189,7 +189,7 @@ function* studyParts(db: DatabaseSync) {
   // Seconds a card, each counted as 60 at most, and the share of days since the first review (up to a year) with any.
   const pace = (db.prepare('select avg(min(ms, 60000)) ms from review_log where ms is not null and reviewed_at >= ?').get(day(-29)) as { ms: number | null }).ms
   const first = (db.prepare('select min(reviewed_at) at from review_log').get() as { at: string | null }).at
-  const span = first ? Math.min(365, Math.floor((startOfDay(1) - startOfDay(0, new Date(first))) / 86400000)) : 0
+  const span = first ? Math.min(365, daysApart(first) + 1) : 0
   const reviewedDays = [...perDay.keys()].filter((key) => key >= local(day(1 - span))).length
   // Minutes spent reviewing each of the last 30 days, each review counted as 60 seconds at most.
   const spentOn = new Map<string, number>()
@@ -222,7 +222,7 @@ function* studyParts(db: DatabaseSync) {
   const knownTimes = sorted(knownAt)
   const madeTimes = sorted(live.map((row) => Date.parse(row.at)))
   const weekEnds = Array.from({ length: 12 }, (_, at) => startOfDay((at - 11) * 7 + 1))
-  const growth = weekEnds.map((end) => ({ end: new Date(end - 1).toISOString().slice(0, 10), known: before(knownTimes, end), made: before(madeTimes, end) }))
+  const growth = weekEnds.map((end) => ({ end: dayKey(new Date(end - 1)), known: before(knownTimes, end), made: before(madeTimes, end) }))
   // Notes and gems kept in each of the last six months, oldest first.
   const months = Array.from({ length: 6 }, (_, at) => dayjs().startOf('month').subtract(5 - at, 'month'))
   // Each from “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's months count none. The six months

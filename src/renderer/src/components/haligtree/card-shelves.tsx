@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
-import { num } from '../../../../main/dates'
+import { daysFromToday, num } from '../../../../main/dates'
 import { Flip } from './review-view'
 import { tagTint } from './tag-icon'
 import type { BrowsedCard } from './card-browser'
@@ -59,7 +59,7 @@ function useLean(): { ref: React.RefObject<HTMLDivElement | null>; handlers: Rea
 export function dueShort(card: BrowsedCard): string {
   if (card.paused) return 'paused'
   if (!card.dueAt) return 'new'
-  const days = Math.round((new Date(card.dueAt).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000)
+  const days = daysFromToday(card.dueAt)
   return Date.parse(card.dueAt) <= Date.now() ? 'due now' : days <= 0 ? 'later today' : days === 1 ? 'tomorrow' : `in ${num(days)} days`
 }
 

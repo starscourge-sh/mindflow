@@ -12,7 +12,7 @@ import { useStickyDo } from '@/lib/sticky-do'
 import { rowOnly, useAppearance, useLive, haligtree, type ItemFull } from '@/lib/haligtree'
 import { useMilestones, type Milestone } from '@/lib/milestones'
 import { Journey, NeedBody, goalInk, markOf, openOnes, useToday, warmth } from './goals-view'
-import { dayKey, num } from '../../../../main/dates'
+import { dayKey, num, startOfDay } from '../../../../main/dates'
 import { YEAR, daysBetween, daysLeft, farOff, leftSaid, percent, wayThrough } from '../../../../main/goal-days'
 import { glanceOf, moreSaid } from '../../../../main/goal-glance'
 import { SandboxStamp } from '@/components/haligtree/sandbox'
@@ -272,7 +272,7 @@ export function GoalsCard(): React.JSX.Element {
   // A year ahead at most while any goal is within a year: one far-off dream stretched every lane so thin the near ones were specks.
   // Its lane runs off the right edge instead, fading, its days said in words.
   const last = goals.reduce((most, one) => (one.goalAt! > most ? one.goalAt! : most), today)
-  const end = goals.some((one) => !farOff(one.goalAt!, today)) && farOff(last, today) ? dayKey(new Date(Date.now() + YEAR * 86_400_000)) : last
+  const end = goals.some((one) => !farOff(one.goalAt!, today)) && farOff(last, today) ? dayKey(startOfDay(YEAR)) : last
   const span = Math.max(1, daysBetween(start, end))
   const x = (day: string): number => Math.min(100, Math.max(0, (daysBetween(start, day) / span) * 100))
   const marksOf = (goal: Goal): Milestone[] => marks.filter((one) => markOf(one) === goal.id)
