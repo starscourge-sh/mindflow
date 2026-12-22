@@ -272,6 +272,15 @@ function aboutYou(from: string, to: string): AboutYou | null {
       ;(daysOf.get(stem) ?? daysOf.set(stem, []).get(stem)!).push(one.day)
     }
   }
+  /** A word as you most often write it, its capital kept ("Dorian", never "dorian"); a tie goes to the small one. */
+  const asWritten = (stem: string, among: { text: string }[]): string => {
+    const forms = new Map<string, number>()
+    for (const page of among) for (const word of page.text.match(/\p{L}+/gu) ?? []) {
+      const low = word.toLowerCase()
+      if (low.length > 3 && (low.length > 5 ? stemOf(low) : low) === stem) forms.set(word, (forms.get(word) ?? 0) + 1)
+    }
+    return [...forms].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0], 'en', { caseFirst: 'upper' }))[0]?.[0] ?? stem
+  }
   const nowStems = new Set(inSpan.flatMap((one) => [...stems(one.text)]))
   const returning = [...weeksOf].filter(([stem, weeks]) => weeks.size >= 3 && nowStems.has(stem))
     .sort((a, b) => b[1].size - a[1].size || (daysOf.get(b[0])?.length ?? 0) - (daysOf.get(a[0])?.length ?? 0) || a[0].localeCompare(b[0])).slice(0, 3)
@@ -280,8 +289,7 @@ function aboutYou(from: string, to: string): AboutYou | null {
       // The line is the latest one that holds it, so what you see is what you wrote most recently.
       const day = [...days].reverse().find((one) => lineWith(pages.find((page) => page.day === one)?.text ?? '', stem))
       const line = day ? lineWith(pages.find((page) => page.day === day)!.text, stem) : ''
-      const shown = pages.flatMap((page) => (page.text.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
-      const word = [...new Set(shown)].sort((a, b) => shown.filter((x) => x === b).length - shown.filter((x) => x === a).length)[0] ?? stem
+      const word = asWritten(stem, pages)
       return line && day ? [{ word, weeks: weeks.size, days: days.length, line, day }] : []
     })
 
@@ -300,7 +308,7 @@ function aboutYou(from: string, to: string): AboutYou | null {
     .flatMap(([stem, days]) => {
       const day = [...days].reverse().find((one) => lineWith(inSpan.find((page) => page.day === one)?.text ?? '', stem))
       const line = day ? lineWith(inSpan.find((page) => page.day === day)!.text, stem) : ''
-      const word = (line.toLowerCase().match(/\p{L}+/gu) ?? []).find((one) => one.length > 3 && (one.length > 5 ? stemOf(one) : one) === stem) ?? stem
+      const word = asWritten(stem, inSpan)
       return line && day ? [{ word, wrote: days.length, closed: closedBy.get(stem) ?? 0, open: closedBy.has(stem) ? null : openBy.get(stem) ?? null, line, day }] : []
     })
 

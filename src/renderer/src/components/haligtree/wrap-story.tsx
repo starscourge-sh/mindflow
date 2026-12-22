@@ -1731,6 +1731,21 @@ function Heading({ title, note, lead = false }: { title: ReactNode; note?: React
 }
 
 /**
+ * The answer a heading promises ("One word keeps coming back", "The tag you kept reaching for"): the word itself, the
+ * largest thing on the page, with what it was counted by under it. It was a label over a line, and read as a caption
+ * (the owner, 20 Dec, of “DORIAN”, IN 3 DIFFERENT WEEKS: "what word?"). `alone`: the page has one, so it is set larger
+ * still, down to a headline's size for a long one.
+ */
+function Subject({ word, said, alone = false }: { word: string; said: string; alone?: boolean }): React.JSX.Element {
+  return (
+    <div data-wrap-subject={word}>
+      <p className="m-0 text-balance [overflow-wrap:anywhere]" style={{ ...ROLE.hero, fontSize: alone ? `${Math.max(2.8, Math.min(5.2, 52 / word.length)).toFixed(2)}em` : ROLE.head.fontSize }}>{word}</p>
+      <p className="m-0 mt-[0.2em]" style={ROLE.lead}>{said}</p>
+    </div>
+  )
+}
+
+/**
  * Whether a line's speaker is only its work's name again: a character the work is named for ("Jane Eyre", Jane Eyre).
  * Said once, never "JANE EYRE, Jane Eyre" (the 13 Dec digest walk).
  */
@@ -2394,8 +2409,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           <div data-wrap-about className="my-auto space-y-[0.9em]">
             {a.returning.map((one) => (
               <PileLine key={one.word} id={one.word} data-wrap-returning={one.word}>
-                <Label>“{one.word}”, in {num(one.weeks)} different weeks</Label>
-                <Hand text={cut(one.line, 120)} className="mt-[0.3em] text-[1.45em] leading-[1.22] text-pretty" />
+                <Subject word={one.word} alone={a.returning.length === 1} said={`in ${num(one.weeks)} different weeks`} />
+                <Hand text={cut(one.line, 120)} className="mt-[0.6em] text-[1.45em] leading-[1.22] text-pretty" />
                 <p className="m-0 mt-[0.15em]" style={ROLE.small}>{dayFull(one.day)}, and {plural(one.days, 'day')} in all</p>
               </PileLine>
             ))}
@@ -2592,12 +2607,8 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       return sheet({
         ratio: '1fr 0.8fr',
         a: <>
-          <Heading lead title="The tag you kept reaching for" note={`#${f.tag!.name}, on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other: the figure below.`} wash={WASH.sap} />
-          {/* The count set large in the one accent, plain: no striped panel behind it (the owner, 3 Dec: "too spotify"). */}
-          <div data-wrap-tag-figure className="my-auto">
-            <p className="m-0 tabular-nums" style={{ ...ROLE.hero, fontSize: `${Math.min(8, 22 / num(f.tag!.n).length)}em`, color: 'var(--wp-red)' }}><RollText text={num(f.tag!.n)} at={accent === undefined ? undefined : accent + 0.25} /></p>
-            <p className="m-0 mt-[0.6em]" style={ROLE.label}>{f.tag!.n === 1 ? 'note' : 'notes'}</p>
-          </div>
+          <Heading title="The tag you kept reaching for" wash={WASH.sap} />
+          <div className="my-auto"><Subject word={`#${f.tag!.name}`} alone said={`on ${plural(f.tag!.n, 'note')} ${spanWord(f)}, more than any other`} /></div>
         </>,
         b: <div data-wrap-tag-tile className="my-auto">{tagStamp(f, f.tag!, accent)}</div>
       })

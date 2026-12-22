@@ -524,6 +524,17 @@ const yearDays = () => h.evaluate(() => {
 // thought: your line larger than the passage it answers, over a drawing it never runs into. Who you met: a ring that
 // steps round as a clock does, whoever is at its top named in the middle with a picture of theirs behind.
 const objectPages = async (kind, said) => {
+  // A heading that promises a word ("One word keeps coming back", "The tag you kept reaching for") is answered by the
+  // word itself, the largest thing written on the page (the owner, 20 Dec, of a small label over a line: "what word?").
+  if (kind === 'tag' || (kind === 'about' && await h.locator('[data-wrap-returning]').count())) {
+    const words = await h.evaluate(() => {
+      const sheet = document.querySelector('[data-wrap-room] [data-wrap-page-area]')
+      const size = (one) => parseFloat(getComputedStyle(one).fontSize)
+      const answers = [...sheet.querySelectorAll('[data-wrap-subject] > p:first-child')]
+      return { answers: answers.map((one) => [one.textContent, Math.round(size(one))]), least: Math.min(...answers.map(size)), rest: Math.max(...[...sheet.querySelectorAll('h2, p')].filter((one) => !answers.includes(one) && !one.closest('[data-wrap-object]')).map(size)) }
+    })
+    check(`${said}: "${kind}" answers its heading with the word itself, no smaller than any other words on the page`, !!words.answers.length && words.least >= words.rest, JSON.stringify(words))
+  }
   // The shelf (the owner, 16 Dec: "why only the opened book, looks realistic"): every spine is bound as the turned book
   // is, in cloth with foil, its whole title inside it; and a work named for its speaker says the name once.
   if (kind === 'reading' && await h.locator('[data-wrap-room] [data-series-shelf]').count()) {
