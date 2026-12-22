@@ -1227,17 +1227,17 @@ export function Answers({ item, small = false, onPick }: { item: { id: string; g
       <button type="button" onClick={(event) => (event.stopPropagation(), pick('made it'))}
         // On a goal's own page it is the page's one filled button; small, on a card or a row, the page's main button is
         // elsewhere, so it is the quiet box.
-        className={`flex items-center gap-1.5 rounded-full border font-medium transition-transform duration-150 motion-safe:hover:scale-[1.03] active:scale-[0.97] ${small ? 'border-foreground/15 text-foreground hover:bg-foreground/[0.07]' : 'border-transparent bg-primary text-primary-foreground'} ${size}`}>
+        className={`flex items-center gap-1.5 border font-medium transition-transform duration-150 motion-safe:hover:scale-[1.03] active:scale-[0.97] ${small ? 'border-foreground/15 text-foreground hover:bg-foreground/[0.07]' : 'border-transparent bg-primary text-primary-foreground'} ${size}`}>
         <Check className="size-3.5" /> Made it
       </button>
       {(['missed', 'let go'] as const).map((how) => (
         <button key={how} type="button" onClick={(event) => (event.stopPropagation(), pick(how))}
-          className={`rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`}>
+          className={`text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`}>
           {how === 'missed' ? ACT.missed : ACT.giveUp}
         </button>
       ))}
       <button type="button" data-goal-more title="Not yet: give it seven more days" onClick={(event) => (event.stopPropagation(), more())}
-        className={`rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`}>
+        className={`text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`}>
         A week more
       </button>
     </span>
