@@ -29,6 +29,7 @@ import { lookAtSelected } from "@/components/image/image-look"
 import { lookUpPicture } from "@/lib/picture-look-up"
 import { monoAt, paintAt } from "@/components/image/image-menu"
 import { startCaption } from "@/extensions/caption"
+import { canKeep, keepPicture } from "@/extensions/image-drop"
 import { marginTarget, startMarginNote, takesMarginNotes } from "@/extensions/margin-notes"
 import { isAudio, showTimes, spokenOf, transcribe } from "@/lib/transcribe"
 import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
@@ -491,7 +492,9 @@ export function BlockMenu({
   /** The picture itself on the clipboard, not a link to it. */
   const copyImage = async () => {
     if (!shownSrc) return
-    const done = !!(await host().copyImage?.(shownSrc))
+    const kept = await keepPicture(editor, shownSrc).catch((error: Error) => void said(`Could not copy the picture: ${error.message}`, false))
+    if (!kept) return
+    const done = !!(await host().copyImage?.(kept))
     said(done ? "Picture copied" : "Could not copy the picture", done)
   }
 
@@ -622,7 +625,7 @@ export function BlockMenu({
     </DropdownMenuItem>
   ) : null
   const posOf = (): number | undefined => resolve()?.pos
-  const ownPicture = !!imageSrc?.startsWith("haligtree://assets/")
+  const ownPicture = canKeep(imageSrc)
   const effectRows: React.ReactNode[] = !imageSrc || !editor.isEditable ? [] : [
     // Painted, as the picture's brush has it: on or off, with a plain edge (lib/painted.ts; no tear choices, cut list #44).
     ownPicture && toggleRow("Painted", "data-painted-line", !!thing?.attrs.paintedOn, () => { const at = posOf(); if (at != null) void paintAt(editor, at, thing?.attrs.paintedOn ? null : "none") }),
@@ -1161,17 +1164,17 @@ export function BlockMenu({
               </button>
             </DropdownMenuItem>
           ) : null}
-          {imageSrc?.startsWith("haligtree://assets/") && host().saveFileAs && matches("Save a copy") ? (
+          {canKeep(imageSrc) && host().saveFileAs && matches("Save a copy") ? (
             <DropdownMenuItem asChild>
               {/* One name with a file's and the picture toolbar's: "Save a copy", never "Download" in one place and that in another. */}
-              <button type="button" data-save-copy onClick={() => { const file = shownSrc ?? imageSrc; void host().saveFileAs?.(file, thing?.attrs.alt ? `${thing.attrs.alt}.${file.split(".").pop()}` : file.split("/").pop() ?? "Picture") }}>
+              <button type="button" data-save-copy onClick={() => void keepPicture(editor, shownSrc ?? "").then((file) => host().saveFileAs?.(file, thing?.attrs.alt ? `${thing.attrs.alt}.${file.split(".").pop()}` : file.split("/").pop() ?? "Picture"), (error: Error) => said(`Could not save a copy: ${error.message}`, false))}>
                 <MenuGlyph label="Download" />
                 <span className="tiptap-slash-menu-title">Save a copy</span>
               </button>
             </DropdownMenuItem>
           ) : null}
           {/* Onto the book's sticker shelf, to stick on any note (extensions/stickers.tsx): the words a sticker's own menu uses. */}
-          {imageSrc?.startsWith("haligtree://assets/") && thing?.type.name === "image" && editor.isEditable && matches("Add to sticker shelf") ? (
+          {canKeep(imageSrc) && thing?.type.name === "image" && editor.isEditable && matches("Add to sticker shelf") ? (
             <DropdownMenuItem asChild>
               <button type="button" data-shelve-picture onClick={() => { const pos = resolve()?.pos; if (pos != null) void shelvePicture(editor, pos) }}>
                 <MenuGlyph label="Add to sticker shelf" />

@@ -154,8 +154,8 @@ const api = {
   /** Store any file and get back the URL that reads it again. */
   saveFile: (name: string, bytes: Uint8Array): Promise<string> =>
     ipcRenderer.invoke('save-file', name, bytes),
-  /** A PDF on the web, kept in the book's files once: where it is kept now, and its name. Null when it is not a PDF or cannot be fetched. */
-  fetchPdf: (href: string): Promise<{ src: string; name: string } | null> => ipcRenderer.invoke('pdf-fetch', href),
+  /** A PDF on the web, kept in the book's files once: where it is kept now, and its name. Or why there is none. */
+  fetchPdf: (href: string): Promise<{ src: string; name: string } | { why: string } | null> => ipcRenderer.invoke('pdf-fetch', href),
   fetchArticle: (href: string, again?: boolean): Promise<{ article: { id: string; href: string; title: string; byline: string; site: string; published: string; html: string; savedAt: string }; reading?: string; error?: string; stale?: true } | { error: string } | { stopped: true }> => ipcRenderer.invoke('article-fetch', href, again),
 
   /** Write text to a file the user picks. */
@@ -244,7 +244,7 @@ const api = {
   },
 
   /** Read a linked image, which the renderer's own content policy forbids. */
-  fetchImage: (href: string): Promise<{ mime: string; bytes: Uint8Array } | null> =>
+  fetchImage: (href: string): Promise<{ mime: string; bytes: Uint8Array } | { why: string } | null> =>
     ipcRenderer.invoke('fetch-image', href),
 
   /** Find pictures a note from Obsidian points at in the vaults Obsidian knows, and store them. */

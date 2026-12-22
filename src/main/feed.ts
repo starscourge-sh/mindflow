@@ -11,6 +11,7 @@ import { tagsKept } from './property-tags'
 import { dayKey, dayjs } from './dates'
 import { LESS, bookFeed, fadedSteps, likedSteps, tableOf, type Row, type Table, type Takes } from './book-feed'
 import { ask } from './reader'
+import { QUIET, fetchOutside } from './outside'
 import { named } from './stalls'
 import type { Insight } from './insights'
 import { checkBackOf, holdNext, localDay, type CheckBack } from './insight-checks'
@@ -299,10 +300,10 @@ export function registerFeed(): void {
     await writeFile(filePath, pngOf(data))
     return true
   })
-  // A picture of the app's own (haligtree://) as a data address, so a card drawn in a window can carry it.
+  // A picture of the app's own (haligtree://), or one still at a web address, as a data address, so a card drawn in a window can carry it.
   ipcMain.handle('haligtree:feed:picture', async (_event, url: string): Promise<string | null> => {
     try {
-      const answer = await net.fetch(String(url))
+      const answer = await (/^https?:/i.test(String(url)) ? fetchOutside(String(url), { quiet: QUIET }) : net.fetch(String(url)))
       if (!answer.ok) return null
       const type = answer.headers.get('content-type') || 'image/png'
       return `data:${type};base64,${Buffer.from(await answer.arrayBuffer()).toString('base64')}`

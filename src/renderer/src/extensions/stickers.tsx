@@ -9,6 +9,7 @@ import { flushSync } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
 
 import { BLOCK_TYPES } from "@/extensions/block-ids"
+import { keepPicture, keptPicture } from "@/extensions/image-drop"
 import { RowMenu, type RowItem } from "@/components/haligtree/row-menu"
 import { Island, Tip, refuse, toast } from "@/components/haligtree/ui"
 import { ImagePlus, RotateCw, X } from "lucide-react"
@@ -332,7 +333,8 @@ export async function shelvePicture(editor: Editor, at: number): Promise<void> {
   const node = editor.state.doc.nodeAt(at)
   if (node?.type.name !== "image") return
   if (node.attrs.cutout) return shelve(String(node.attrs.cutout))
-  const src = String(node.attrs.src ?? "")
+  const src = await keepPicture(editor, String(node.attrs.src ?? "")).catch((error: Error) => void refuse(`Not added to your sticker shelf: ${error.message}`, "error"))
+  if (!src) return
   // Read through fetch, as a sticker's paper is: a picture kept in the book is another origin, which a canvas may not read.
   const local = await fetch(src).then((one) => one.blob()).then((blob) => URL.createObjectURL(blob)).catch(() => null)
   const look = await seeThrough(local ?? src).catch(() => ({ clear: false, ratio: 1 })).finally(() => local && URL.revokeObjectURL(local))
@@ -429,7 +431,7 @@ function spread(mask: Uint8Array, w: number, h: number, r: number, grow: boolean
 async function readPaper(src: string): Promise<void> {
   const image = new Image()
   // Read through fetch: a picture kept in the book is another origin, which a canvas may not read straight.
-  const local = await fetch(src).then((one) => one.blob()).then((blob) => URL.createObjectURL(blob)).catch(() => null)
+  const local = await keptPicture(src).then(fetch).then((one) => one.blob()).then((blob) => URL.createObjectURL(blob)).catch(() => null)
   image.src = local ?? src
   await image.decode().catch(() => undefined)
   if (local) URL.revokeObjectURL(local)

@@ -8,6 +8,7 @@ import { Switch } from '@/components/haligtree/mono-card'
 import { Orb } from '@/components/haligtree/orb'
 import { FLOAT } from '@/lib/float'
 import { chime } from '@/lib/sound'
+import { keptPicture } from '@/extensions/image-drop'
 import { UNATTRIBUTED } from '@/lib/sources'
 import { APP_NAME } from '../../../main/name'
 import { pictureName } from './picture-name'
@@ -101,11 +102,11 @@ function coloursOf(picture: ImageBitmap): Colours {
   return { desk, paper: mix(CREAM, average, 0.06), mark }
 }
 
-/** The stored picture as the canvas draws it, read by its address (never through an element, so the canvas stays copyable). */
+/** The picture as the canvas draws it, kept in the book first if it is not yet, and read by its address (never through an element, so the canvas stays copyable). */
 async function bitmapOf(src: string | null | undefined): Promise<ImageBitmap | null> {
   if (!src) return null
   try {
-    const answer = await fetch(src)
+    const answer = await fetch(await keptPicture(src))
     return answer.ok ? await createImageBitmap(await answer.blob()) : null
   } catch {
     return null

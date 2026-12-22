@@ -46,22 +46,23 @@ const OURS = /^(commons\.wikimedia\.org|api\.crossref\.org|openlibrary\.org|api\
 const isOurs = (url: URL): boolean => url.protocol === 'https:' && (FREE_HOSTS.test(url.hostname) || OURS.test(url.hostname))
 
 /**
- * Whether an address is out on the internet: by its name, and by every address that name leads to. One whose address
- * cannot be looked up here is not known to be, so it is refused, proxy or not.
+ * Where an address is: out on the internet, by its name and by every address that name leads to, or inside. One whose
+ * address cannot be looked up here is not known to be out, so it is refused as one inside is, proxy or not.
  */
-export async function isOutside(url: URL): Promise<boolean> {
-  if (!['http:', 'https:'].includes(url.protocol)) return false
-  if (standIn(url) || isOurs(url)) return true
+async function placeOf(url: URL): Promise<'outside' | 'inside' | 'unknown'> {
+  if (!['http:', 'https:'].includes(url.protocol)) return 'inside'
+  if (standIn(url) || isOurs(url)) return 'outside'
   const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (/^localhost$|\.localhost$|\.local$/i.test(host)) return false
-  if (isIP(host)) return !isInside(host)
+  if (/^localhost$|\.localhost$|\.local$/i.test(host)) return 'inside'
+  if (isIP(host)) return isInside(host) ? 'inside' : 'outside'
   try {
     const found = await lookup(host, { all: true })
-    return found.length > 0 && found.every((one) => !isInside(one.address))
+    return !found.length ? 'unknown' : found.every((one) => !isInside(one.address)) ? 'outside' : 'inside'
   } catch {
-    return false
+    return 'unknown'
   }
 }
+export const isOutside = async (url: URL): Promise<boolean> => (await placeOf(url)) === 'outside'
 
 /**
  * Who the app says it is when it asks a site, set once at start (index.ts: the browser line it uses for pages). Sent
@@ -72,6 +73,16 @@ export const setOutsideAgent = (name: string): void => void (agent = name)
 
 /** A site that did not answer, said truly: offline only when this Mac is (net.isOnline()); otherwise it did not answer. */
 export const unreached = (): { offline: true } | { failed: true } => (net.isOnline() ? { failed: true } : { offline: true })
+
+/**
+ * Why an ask came to nothing, in Chromium's own names, for the window to say in words (renderer lib/pictures.ts `webWhy`,
+ * which says a web picture's the same): offline only when this Mac is.
+ */
+export const whyNot = (error: unknown): string =>
+  !net.isOnline() ? 'INTERNET_DISCONNECTED' : (error as Error)?.name === 'TimeoutError' ? 'STALLED' : String((error as Error)?.message ?? error)
+
+/** How long a file a link names may send nothing before it is given up on, however long the whole of it takes. */
+export const QUIET = 20_000
 
 /**
  * One ask, sent the way a window's own are, so it goes through the proxy the Mac is set to: Node's `fetch` knows of none,
@@ -139,7 +150,8 @@ export async function fetchOutside(url: string | URL, { headers: own, signal, qu
   try {
     let at = new URL(url)
     for (let hop = 0; hop < 6; hop++) {
-      if (!(await isOutside(at))) throw new Error(`Refused ${at.host}: not on the internet`)
+      const place = await placeOf(at)
+      if (place !== 'outside') throw new Error(`Refused ${at.host}: ${place === 'unknown' ? 'NAME_NOT_RESOLVED' : 'not on the internet'}`)
       const got = await send(at, headers, stop, heard, over)
       heard()
       if (got instanceof Response) return got
