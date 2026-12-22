@@ -13,6 +13,10 @@ import { dirname, join } from 'node:path'
 import { checks } from './harness.mjs'
 import { sandbox, CALM_HOUR } from './sandbox-lib.mjs'
 process.env.QA_ARGS = ''
+// Hal AI slow, as on a busy Mac: the digest opens without waiting for it, and its summary comes in after (22 Dec: the
+// pages stood on "Gathering your pages…" until it had written).
+process.env.HALIGTREE_QA_CAPS = 'ai'
+process.env.HALIGTREE_QA_AI_DELAY = '20000'
 const fresh = mkdtempSync(join(process.env.QA_DATA ? dirname(process.env.QA_DATA) : tmpdir(), 'first-week-'))
 process.env.QA_DATA = fresh
 const shots = process.env.QA_SHOTS
@@ -98,8 +102,8 @@ try {
   for (let i = 0; i < 50 && !/Your week’s digest/.test(first); i++) { await wait(200); first = (await h.locator('[data-search-at]').first().innerText().catch(() => '')).trim() }
   check('⌘K lists "Your week’s digest" first for its name, even in a week with nothing to tell', /Your week’s digest/.test(first), `first row: "${first.replace(/\s+/g, ' ')}"`)
   await h.keyboard.press('Enter')
-  const opened = await h.waitForSelector('[data-wrap-card]:not([data-wrap-card="loading"])', { timeout: 20000 }).then(() => true, () => false)
-  check('↵ opens the week\'s digest', opened, `first row was "${first.replace(/\s+/g, ' ')}"; story: ${await h.locator('[data-wrap-story]').count()}, card: ${await h.locator('[data-wrap-card]').getAttribute('data-wrap-card').catch(() => 'none')}`)
+  const opened = await h.waitForSelector('[data-wrap-card]:not([data-wrap-card="loading"])', { timeout: 12000 }).then(() => true, () => false)
+  check('↵ opens the week\'s digest, with Hal AI still writing', opened && (await h.locator('[data-wrap-draft]').count()) === 0, `first row was "${first.replace(/\s+/g, ' ')}"; story: ${await h.locator('[data-wrap-story]').count()}, card: ${await h.locator('[data-wrap-card]').getAttribute('data-wrap-card').catch(() => 'none')}`)
   if (!opened) throw new Error('the week\'s digest did not open from ⌘K')
   await wait(1500)
   const kind = await h.getAttribute('[data-wrap-card]', 'data-wrap-card')
@@ -114,6 +118,9 @@ try {
   await h.keyboard.press('ArrowRight')
   await wait(500)
   check('→ stays on the one card', (await h.getAttribute('[data-wrap-card]', 'data-wrap-card')) === 'quiet')
+  const draft = await h.waitForSelector('[data-wrap-quiet-drafts] [data-wrap-draft]', { timeout: 25000 }).then(() => true, () => false)
+  check('Hal AI\'s summary comes in at the foot of the page once it is written', draft)
+  await wait(700)
   await shot('wrap-quiet')
   await h.keyboard.press('Escape')
   await h.waitForSelector('[data-wrap-story]', { state: 'detached', timeout: 5000 })

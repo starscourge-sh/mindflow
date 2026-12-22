@@ -309,15 +309,18 @@ const mondaysOf = ({ period, from, to }: Span): string[] => {
   if (period !== 'year') for (let monday = dayjs(from).startOf('week'); dayKey(monday) <= to; monday = monday.add(1, 'week')) mondays.push(dayKey(monday))
   return mondays
 }
-/** A digest out and not yet opened has Hal AI's reads written in the background, so it opens on them with no wait. */
-const warmDrafts = (id: string): void => {
+/**
+ * Hal AI's reads for the weeks of a digest that lack a summary. Asked for beside its facts, never waited on: written one
+ * week after another, up to half a minute each on a busy Mac, they held the digest on "Gathering your pages…" (22 Dec).
+ * A digest out and not yet opened has them written in the background, so they are usually there as it opens.
+ */
+const draftsFor = async (id: string): Promise<Draft[]> => {
   const mondays = mondaysOf(spanOf(id))
-  void Promise.all(mondays.map((monday) => haligtree.period(`week:${monday}`)))
-    .then((pages) => draftsOf(mondays, pages.map((page) => page.fields.summary)), () => undefined)
+  const pages = await Promise.all(mondays.map((monday) => haligtree.period(`week:${monday}`)))
+  return draftsOf(mondays, pages.map((page) => page.fields.summary))
 }
 
-/** `drafts`: Hal AI's reads written for the weeks that lack them (draftsOf); only as the digest opens, never for Home's question. */
-async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false } = {}): Promise<Omit<Facts, 'pictures' | 'thin'>> {
+async function factsOf({ period, from, to }: Span): Promise<Omit<Facts, 'pictures' | 'thin'>> {
   const [since, until] = [dayjs(from).startOf('day').toISOString(), dayjs(to).endOf('day').toISOString()]
   const prior = spanBefore(period, from, to, dayKey())
   const mondays = mondaysOf({ period, from, to })
@@ -353,7 +356,6 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
   const linesOf = (texts: (string | undefined)[]): string[] => texts.flatMap((text) => (text ?? '').split('\n')).map((line) => line.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
   const well = linesOf(pages.map((page) => page.fields.summary))
   const learned = linesOf(pages.map((page) => page.fields.learned))
-  const drafts = withDrafts ? await draftsOf(mondays, pages.map((page) => page.fields.summary)) : []
   const inSpan = read.rows.filter((one) => one.lastAt <= until)
   const end = lastOf({ to })
   return {
@@ -369,7 +371,7 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
     tag: book.themes[0] ?? recap.tags[0] ?? null,
     well: [...new Set(well)],
     learned: [...new Set(learned)],
-    drafts,
+    drafts: [],
     sites: bySite(sent, since, until),
     reads: { total: inSpan.length, finished: inSpan.filter((one) => one.finished).length, left: inSpan.filter((one) => !one.finished).map((one) => ({ title: one.title, minutes: one.minutes, needs: one.needs })) },
     days: Math.max(1, dayjs(end).diff(dayjs(from), 'day') + 1),
@@ -1041,7 +1043,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const span = spanOf(id)
   const [read, setRead] = useState<Omit<Facts, 'pictures' | 'thin'> | null>(null)
   // Read fresh each time it opens: what was kept since Home read its hero is in it.
-  useEffect(() => (keptFromDigest.clear(), void factsOf(span, { drafts: true }).then(setRead)), [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (keptFromDigest.clear(), void factsOf(span).then(setRead)), [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const all = usePicturesFrom(dayjs(span.from).startOf('day').toISOString(), dayjs(span.to).endOf('day').toISOString())
   const [pictures, setPictures] = useState<Picture[] | null>(null)
   useEffect(() => {
@@ -1078,7 +1080,14 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [lead, setLead] = useState<string | null>(null)
   const leftIntro = useRef(false)
 
-  const kinds = useMemo(() => (facts ? kindsOf(facts) : []), [facts])
+  // Hal AI's reads come in when they are written (`drafts`), and join the pages (`joined`) only where nobody sees one
+  // slip in: before the title page is up, or between two pages while their own place is still ahead. A quiet digest has
+  // them at the foot of its one page, where they open by themselves.
+  const [drafts, setDrafts] = useState<Draft[]>([])
+  const [joined, setJoined] = useState<Draft[]>([])
+  useEffect(() => void draftsFor(id).then(setDrafts, () => undefined), [id])
+  const paged = useMemo(() => (facts && joined.length ? { ...facts, drafts: joined } : facts), [facts, joined])
+  const kinds = useMemo(() => (paged ? kindsOf(paged) : []), [paged])
   const [at, setAt] = useState(0)
   // Until the title page is turned past, its line may still be said again in the story's voice; after, it stays.
   useEffect(() => {
@@ -1205,6 +1214,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const [skipped, setSkipped] = useState(false)
   // The page is up: the arrival (full, short or skipped) has ended. With Reduce motion, at once.
   const [arrived, setArrived] = useState(() => still())
+  useEffect(() => {
+    if (!facts || !drafts.length) return
+    if (facts.thin || !arrived || (at > 0 && at < kindsOf({ ...facts, drafts }).indexOf('drafts'))) setJoined(drafts)
+  }, [facts, drafts, at, arrived])
   const arriving = useRef(!still())
   // A late page cuts the short arrival out; the full one plays on its own clock whatever (the page then comes up at its
   // end, or the moment its facts are read if they come after).
@@ -1542,7 +1555,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
           <WrapRest.Provider value={restAt}><WrapHeld.Provider value={holding}><WrapWriting.Provider value={say}>
           {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
-              <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} />
+              <PageOf kind={kind} contents={kinds} f={paged!} lead={lead} bookName={shelf?.name ?? APP_NAME} />
             </div>
           )}
           {play && <AnimatePresence key={turn.run} initial={false} custom={turn.dir} onExitComplete={() => void (fading.current = false)}>
@@ -1551,7 +1564,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 initial={{ opacity: 0, x: turn.dir * TURN.drift }} animate={{ opacity: 1, x: 0 }} custom={turn.dir}
                 variants={{ gone: (dir: number) => ({ opacity: 0, x: -dir * TURN.drift, transition: { duration: TURN.out, ease: [0.2, 0, 0, 1] as const } }) }} exit="gone"
                 transition={{ duration: TURN.in, ease: EASE, delay: TURN.after }}>
-                <PageOf key={skipped ? 'skipped' : 'arriving'} kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} accent={accentKind ? accentAt : undefined} />
+                <PageOf key={skipped ? 'skipped' : 'arriving'} kind={kind} contents={kinds} f={paged!} lead={lead} bookName={shelf?.name ?? APP_NAME} accent={accentKind ? accentAt : undefined} />
               </motion.div>
             )}
           </AnimatePresence>}
@@ -2056,7 +2069,9 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
           <div className="mt-[0.6em]"><Note>{now ? `${f.period === 'week' ? 'This week' : f.name} is still running.` : 'Kept as it was.'}</Note></div>
           <div className="mt-[1.2em]"><Note>Once a few more things are caught, kept or written in the journal, these pages fill with your own lines.</Note></div>
           {/* A first week with little in it still has Hal AI's read of what there was, set apart as Hal AI's. */}
-          {f.drafts.length > 0 && <div data-wrap-quiet-drafts className="mt-[1.6em]"><DraftWeeks f={f} /></div>}
+          {f.drafts.length > 0 && <motion.div data-wrap-quiet-drafts className="overflow-hidden" initial={still() ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} transition={{ duration: 0.4, ease: MOVE }}>
+            <div className="pt-[1.6em]"><DraftWeeks f={f} /></div>
+          </motion.div>}
         </>,
         // The issue's own stamp, small (digest-prints.tsx, as the cover's is), never a plain field with type on it (the
         // owner, 16 Dec: "this is ugly, i gave you better examples"): the issue still came, there was little in it.
@@ -3044,7 +3059,7 @@ const tellOut = (due: string[]): Promise<Ready[]> => {
       const week = f.period === 'week' ? await window.api.haligtree<{ kept: number; pages?: number; lifted?: { passages: number } }>('digest:week', id.slice(5)).catch(() => null) : null
       told.push({ id, title: titleOf(f as Facts), headline: headlineOf(f, week), period: f.period, seen: false })
     }
-    for (const one of told) if (!(lastWrapSettings?.seen ?? []).includes(one.id)) warmDrafts(one.id)
+    for (const one of told) if (!(lastWrapSettings?.seen ?? []).includes(one.id)) void draftsFor(one.id).catch(() => undefined)
     toldNow.set(key, told)
     return told
   })())
