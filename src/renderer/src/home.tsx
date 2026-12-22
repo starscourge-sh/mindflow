@@ -2731,7 +2731,7 @@ export function Home(): React.JSX.Element {
       <WordNetSheet />
       <PutBookPicker />
       <TagAsker />
-      <FolderPicker onFolders={() => setView({ id: 'articles' })} onProjects={() => setView({ id: 'projects' })} />
+      <FolderPicker open={noteNow} onFolders={() => setView({ id: 'articles' })} onProjects={() => setView({ id: 'projects' })} />
       <SubtaskPicker />
       <TaskDateAt />
       <PracticeAsked onHome={split.panes.some((one) => onShow(one).id === 'home')} />

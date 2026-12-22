@@ -314,6 +314,21 @@ try {
   await wait(700)
   check('⌘Z takes it out again', await until(async () => !(await c.v('folders:of', 'captures'))[page]), JSON.stringify((await c.v('folders:of', 'captures'))[page] ?? null))
   // Again, from its own row (in Pages, not necessarily first).
+  // The same from inside the note: written in, ⇧⌘M moves the note itself (its own menu names the key for it, and with the
+  // caret in its words it did nothing, 22 Dec). Undo puts it back.
+  {
+    const own = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
+    await own.click(); await wait(900)
+    await h.locator(`[data-open="${page}"] .tiptap.ProseMirror`).last().click(); await wait(300)
+    const inside = await h.evaluate(() => !!document.activeElement?.closest('.note-pane[data-open] .tiptap'))
+    await h.keyboard.press('Shift+Meta+m'); await wait(500)
+    const up = await h.locator('[data-folder-picker]').isVisible()
+    await h.keyboard.type('thes'); await wait(200); await h.keyboard.press('Enter'); await wait(700)
+    check('⇧⌘M with the caret in an open note: the folder picker opens, and the folder picked takes that note', inside && up && await until(async () => (await c.v('folders:of', 'captures'))[page] === thesis.id), JSON.stringify({ inside, up, at: (await c.v('folders:of', 'captures'))[page] ?? null }))
+    await h.locator('[data-toast]').getByRole('button', { name: /Undo/ }).first().click(); await wait(700)
+    check('…and Undo puts it back at Writing\'s top', await until(async () => !(await c.v('folders:of', 'captures'))[page]))
+    await c.go('articles'); await wait(700)
+  }
   await menu(await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`), /^Move to…/)
   await h.keyboard.type('Thesis')
   await h.keyboard.press('Enter')

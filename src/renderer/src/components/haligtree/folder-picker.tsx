@@ -29,7 +29,7 @@ const RECENT = 3
 /** The most folders the tree draws before saying how many more a search finds. */
 const TREE_MAX = 150
 
-export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the move's notice: the Folders page. */ onFolders: () => void; /** "Show me" on the tasks' move into projects: Tasks. */ onProjects: () => void }): React.JSX.Element | null {
+export function FolderPicker({ open, onFolders, onProjects }: { /** The note or task open in the pane in front: what ⇧⌘M moves with the caret in it. */ open?: { type: string; id: string } | null; /** "Show me" on the move's notice: the Folders page. */ onFolders: () => void; /** "Show me" on the tasks' move into projects: Tasks. */ onProjects: () => void }): React.JSX.Element | null {
   // `moving`: a folder's own "Move to…": the same picker, each row a folder it may go into.
   const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project; merging?: Project } | null>(null)
   const things = asked?.things ?? null
@@ -48,6 +48,8 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
   const before = useRef<HTMLElement | null>(null)
   const allFolders = useFolders()
   const allProjects = useProjects()
+  const opened = useRef(open)
+  opened.current = open
   useEffect(() => {
     const ask = (event: Event): void => {
       const { things: these, at, moving, movingProject, merging, name } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project; merging?: Project; name?: string }>).detail
@@ -60,17 +62,23 @@ export function FolderPicker({ onFolders, onProjects }: { /** "Show me" on the m
       setAsked({ things: these, at: placeFor(at), moving, movingProject, merging })
     }
     // ⇧⌘M in any list the lists of Writing and Gems have not taken (items-view.tsx): the Inbox's, Tasks', a folder's.
-    // The rows picked, or the one the cursor is on, each by what its row says it is.
+    // The rows picked, or the one the cursor is on, each by what its row says it is. Written in, or with no list beside
+    // it, the open note or task is the one moved: ⌘K and its own menu name the key for it, and it did nothing (22 Dec).
     const key = (event: KeyboardEvent): void => {
       // Taken already by a list that knows its picked rows whole (Tasks, task-pick.tsx): nothing more here.
-      if (!(event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') || typing() || event.defaultPrevented) return
+      if (!(event.shiftKey && event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'KeyM') || event.defaultPrevented) return
+      const page = document.activeElement?.closest<HTMLElement>('.note-pane[data-open]')
+      if (typing() && !page) return
       const picked = [...document.querySelectorAll<HTMLElement>('[data-row][data-picked]')]
-      const rows = picked.length ? picked : [...document.querySelectorAll<HTMLElement>('[data-cursor]')].slice(0, 1)
+      const rows = page ? [] : picked.length ? picked : [...document.querySelectorAll<HTMLElement>('[data-cursor]')].slice(0, 1)
       const kinds = ['capture', 'task']
-      const these = rows.flatMap((row) => {
-        const type = row.closest('[data-task-row]') ? 'task' : row.dataset.type
-        return row.dataset.id && type && kinds.includes(type) ? [{ type: type as Thing['type'], id: row.dataset.id }] : []
-      })
+      const now = rows.length ? null : opened.current
+      const these = now
+        ? kinds.includes(now.type) ? [{ type: now.type as Thing['type'], id: now.id }] : []
+        : rows.flatMap((row) => {
+            const type = row.closest('[data-task-row]') ? 'task' : row.dataset.type
+            return row.dataset.id && type && kinds.includes(type) ? [{ type: type as Thing['type'], id: row.dataset.id }] : []
+          })
       if (!these.length) return
       event.preventDefault()
       window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things: these, at: rows[0] } }))
