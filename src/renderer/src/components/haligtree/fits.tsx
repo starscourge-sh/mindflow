@@ -40,18 +40,6 @@ export const openFits = (minutes?: number): void => void window.dispatchEvent(ne
 const without = (items: RowItem[], gone: (label: string) => boolean): RowItem[] => items.flatMap((item): RowItem[] =>
   !item || item === 'separator' ? [item] : 'island' in item ? [{ ...item, rows: without(item.rows, gone) }] : 'label' in item && gone(item.label) ? [] : [item])
 
-/**
- * Words typed in ⌘K that ask for it: “i have 20”, “20 min”, “I’ve got 45
- * minutes”. A bare number is left to search, which it more likely means.
- */
-export function fitsHeard(typed: string): number | null {
-  const said = typed.trim().toLowerCase().replace(/[’']/g, "'")
-  const match = /^(?:(i\s*(?:have|'ve got|'ve|got)|have)\s+(?:about\s+|only\s+)?)?(\d{1,3})\s*(m|min|mins|minute|minutes)?\.?(?:\s+(?:free|spare|to spare|left))?$/.exec(said)
-  if (!match || (!match[1] && !match[3])) return null
-  const minutes = Number(match[2])
-  return minutes >= 1 && minutes <= 240 ? minutes : null
-}
-
 /** What can be done now: open, not waiting on anyone, and no routine before its day. */
 const doable = (task: Task): boolean =>
   task.status === 'open' && !task.waitingOn && (!task.recurrence || (placed(task) ?? Infinity) < startOfDay(1))

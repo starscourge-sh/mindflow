@@ -2,6 +2,7 @@ import { refuse, toast } from '@/components/haligtree/ui'
 import { abandoned, chime } from '@/lib/sound'
 import { isSession, useLive, haligtree, type Focus, type Settings } from '@/lib/haligtree'
 import type { Choice } from '@/components/search'
+import { focusHeard } from './timer'
 
 /**
  * Abandon the session running now, from ⌘K or anywhere without the pill in
@@ -56,15 +57,6 @@ const FOCUS_LENGTHS = [25, 45, 60]
 /** A bare session, no task: as long as asked, with the bubble up. Named while it runs, or after. */
 const startBareFocus = (ms: number): void =>
   void haligtree.startFocus(ms).then(() => (chime('slide'), window.api.showFocus(true)))
-/** A typed length as minutes: “40”, “40 min”, “1h30”, “1:30”, between 1 minute and 8 hours. */
-const minutesTyped = (typed: string): number | null => {
-  const words = typed.trim().toLowerCase().replace(/^(start\s+)?focus\s*(for\s*)?/, '')
-  if (!words) return null
-  const clock = words.match(/^(\d+):(\d{2})$/)
-  const parts = words.match(/^(?:(\d+(?:\.\d+)?)\s*h\w*)?\s*(?:(\d+)\s*m?\w*)?$/)
-  const minutes = clock ? Number(clock[1]) * 60 + Number(clock[2]) : parts && (parts[1] || parts[2]) ? Number(parts[1] ?? 0) * 60 + Number(parts[2] ?? 0) : 0
-  return minutes >= 1 && minutes <= 480 ? Math.round(minutes) : null
-}
 const minutesSaid = (minutes: number): string => (minutes % 60 ? (minutes > 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`) : `${minutes / 60} h`)
 /**
  * ⌘K's “Start focus”, Raycast's way: no task to make first. Picked, it asks
@@ -77,12 +69,12 @@ function startFocusAction(running: boolean): SessionAction {
     label: START_FOCUS, hint: running ? 'A new focus session with no task; the one running ends, kept' : 'A focus session with no task: pick how long', keys: '⌃⌥⌘S', cue: null, run: () => {},
     choices: () => FOCUS_LENGTHS.map(pick),
     typedChoice: (typed) => {
-      const minutes = minutesTyped(typed)
+      const minutes = focusHeard(typed)
       return minutes && !FOCUS_LENGTHS.includes(minutes) ? { ...pick(minutes), note: 'typed' } : null
     },
     heard: (typed) => {
       if (!/^(start\s+)?focus\b/i.test(typed.trim())) return null
-      const minutes = minutesTyped(typed)
+      const minutes = focusHeard(typed)
       return minutes ? { label: `Start focus, ${minutesSaid(minutes)}`, hint: 'No task needed', cue: null, run: () => startBareFocus(minutes * 60_000) } : null
     }
   }

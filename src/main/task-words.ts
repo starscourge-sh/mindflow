@@ -2,6 +2,7 @@ import * as chrono from 'chrono-node'
 import type { ParsedComponents } from 'chrono-node'
 import dayjs from 'dayjs'
 import { plural } from './dates.ts'
+import { lengthFirst, minutesRead } from './length-words.ts'
 
 // What a #tag is, as in tag-words.ts (test/tag-words.test.ts keeps the two the same):
 // written out here because node's test runner loads this file on its own.
@@ -310,19 +311,13 @@ export type ReadTask = {
 }
 
 /**
- * "~30m", "~1h", "~1h30m", "~1.5h", "~90 min", "~2p" (pomodoros): how long a task should take,
+ * "~30m", "~1h", "~1h30", "~1h30m", "~1.5h", "~90 min", "~2p" (pomodoros): how long a task should take,
  * in minutes. The tilde is what says it, so "read 20 min" stays in the name.
  */
-const LENGTH_SAID = /(?:^|\s)(~\s?(\d+(?:\.\d+)?)\s*(pomodoros?|poms?|p|h|hrs?|hours?|m|mins?|minutes?)(?:\s*(\d+)\s*(?:m|mins?|minutes?))?)(?=\s|$|[,.;!])/i
-/** One pomodoro: 25 minutes, so "~2p" or "~3 pomodoros" is a length like any other. */
-const POMODORO = 25
-export function minutesOf(said: string): number | null {
-  const match = LENGTH_SAID.exec(` ${said.trim()}`)
-  if (!match) return null
-  const n = Number(match[2])
-  const minutes = Math.round(/^p/i.test(match[3]) ? n * POMODORO : /^h/i.test(match[3]) ? n * 60 + Number(match[4] ?? 0) : n)
-  return minutes >= 1 && minutes <= 24 * 60 ? minutes : null
-}
+const LENGTH_SAID = /(?:^|\s)(~\s?\d+(?:\.\d+)?\s*(?:pomodoros?|poms?|p|h|hrs?|hours?|m|mins?|minutes?)(?:\s*\d+\s*(?:m|mins?|minutes?)|\d{1,2})?)(?=\s|$|[,.;!])/i
+/** A task's length in whole minutes, a minute to a day, or null. */
+const wholeMinutes = (minutes: number | null | undefined): number | null => (minutes && minutes >= 1 && minutes <= 24 * 60 ? Math.round(minutes) : null)
+const minutesOf = (said: string): number | null => wholeMinutes(minutesRead(said.replace(/^\s*~/, '')))
 
 /** A subtask's words with its length taken out: "Prep for interview ~30min" is "Prep for interview", 30 minutes. */
 export function lengthApart(text: string): { text: string; minutes: number | null } {
@@ -844,6 +839,17 @@ function landing(said: { due: string; timed: boolean }, task: Placed): { due: st
   return { due: dayjs(said.due).hour(own.hour()).minute(own.minute()).toISOString(), allDay: false }
 }
 
+/** Words that are a length said with its unit and nothing more, in minutes: "3" and "3:30" are a day and a time here. */
+const lengthIn = (words: string): number | null => {
+  const read = lengthFirst(words)
+  return read && read.size === words.length ? read.minutes : null
+}
+/** How far a task is moved, in minutes: "2d", "1 week", "1h30". */
+const awayBy = (words: string): number | null => {
+  const days = /^(\d+(?:\.\d+)?) ?(d|days?|w|weeks?)$/.exec(words)
+  const minutes = days ? Number(days[1]) * unitOf(days[2]) : lengthIn(words)
+  return minutes && minutes >= 1 ? Math.round(minutes) : null
+}
 /** What the words ask of the picked task, or null when they ask nothing of it. */
 export function commandFor(text: string, task: Placed, at = new Date()): Command | null {
   const words = text.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/\s+/g, ' ')
@@ -853,9 +859,10 @@ export function commandFor(text: string, task: Placed, at = new Date()): Command
   if (/^(?:no repeat|don'?t repeat|stop repeating|never repeat)$/.test(words)) return { kind: 'repeat', rule: null, due: null }
 
   // "+1h", "-30m", "+2d", "push 1 hour", "1h later", "30 min earlier": the same day and time, moved by that much.
-  const by = /^(?:(?:push|move|shift)(?: (?:it|this))?(?: by)? )?([+-])? ?(\d+(?:\.\d+)?) ?(m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?)( later| earlier)?$/.exec(words)
-  if (by && (by[1] || by[4] || /^(?:push|move|shift)/.test(words)) && task.dueAt) {
-    const minutes = Math.round(Number(by[2]) * unitOf(by[3])) * (by[1] === '-' || by[4] === ' earlier' ? -1 : 1)
+  const by = /^((?:push|move|shift)(?: (?:it|this))?(?: by)? )?([+-])? ?(\S.*?)( later| earlier)?$/.exec(words)
+  const far = by && (by[1] || by[2] || by[4]) && task.dueAt ? awayBy(by[3]) : null
+  if (by && far && task.dueAt) {
+    const minutes = far * (by[2] === '-' || by[4] === ' earlier' ? -1 : 1)
     const due = dayjs(task.dueAt).add(minutes, 'minute')
     // Hours on a task with no time give it one: nine, moved by that much.
     const timedNow = !task.allDay || Math.abs(minutes) % (24 * 60) !== 0
@@ -863,12 +870,9 @@ export function commandFor(text: string, task: Placed, at = new Date()): Command
   }
 
   // "make it 45 minutes", "45 min", "takes 1h30", "1.5 hours long".
-  const long = /^(?:make it |takes? |length |for |make it take )?(\d+(?:\.\d+)? ?(?:m|mins?|minutes?|h|hrs?|hours?|p|poms?|pomodoros?)(?: ?\d+ ?(?:m|mins?|minutes?)?)?)(?: long)?$/.exec(words)
-  if (long) {
-    // "1h30" is an hour and thirty minutes.
-    const minutes = minutesOf(`~${long[1].replace(/ /g, '').replace(/(h|hrs?|hours?)(\d+)$/, '$1$2m')}`)
-    if (minutes) return { kind: 'length', minutes }
-  }
+  const long = /^(?:make it take |make it |takes? |length |for )?(.+?)(?: long)?$/.exec(words)![1]
+  const length = wholeMinutes(lengthIn(long))
+  if (length) return { kind: 'length', minutes: length }
 
   // "every last friday", "repeat every week", "daily".
   const again = /^(?:repeat |make it repeat )?(.+)$/.exec(words)![1]

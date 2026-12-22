@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { lengthAsked, lengthFirst } from './length-words.ts'
 import type { Repeat } from './event-repeat'
 import { dateReader, possessive, stampSpans } from './task-words.ts'
 
@@ -26,7 +27,15 @@ const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 // "every …" as task-words.ts reads it (written out here so node's test runner loads this file on its own).
 const DAY = '(?:mon(?!th)|tue|wed|thu|fri|sat|sun)[a-z]*'
 const RECURRENCE = new RegExp(`\\bevery\\s+(day|weekday|week|month|year|(?:\\d+|other)\\s+(?:days?|weeks?|months?)|(?:last|other)\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
-const LENGTH = /\bfor\s+(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?|h|hr|hrs|hours?)\b/i
+/** "for 1h30", "for 45 min", "for an hour": where it is said, and how long. "for 4 people" says none. */
+function lasts(text: string): { index: number; size: number; minutes: number } | null {
+  for (const at of text.matchAll(/\bfor\s+/gi)) {
+    const rest = text.slice(at.index + at[0].length)
+    const read = /^\d/.test(rest) ? lengthFirst(rest) : lengthAsked(rest)
+    if (read && read.minutes >= 1) return { index: at.index, size: at[0].length + read.size, minutes: Math.round(read.minutes) }
+  }
+  return null
+}
 const ALL_DAY = /\ball[ -]day\b/i
 const PLACE = /(?:^|\s)@\s*(\S.*)$/
 /** "with Sam", "with Sam and Jo", "with Ann, Bo & Cy": names start with a capital, or are names you already have. */
@@ -57,12 +66,8 @@ export function readEvent(words: string, now = new Date(), known: string[] = [])
   const every = RECURRENCE.exec(text)
   if (every) (repeat = repeatOf(every[1])), (text = without(text, every.index, every[0].length))
   let minutes: number | null = null
-  const length = LENGTH.exec(text)
-  if (length) {
-    const n = Number(length[1])
-    minutes = Math.round(/^h/i.test(length[2]) ? n * 60 : n)
-    text = without(text, length.index, length[0].length)
-  }
+  const length = lasts(text)
+  if (length) (minutes = length.minutes), (text = without(text, length.index, length.size))
   let allDay = false
   const whole = ALL_DAY.exec(text)
   if (whole) (allDay = true), (text = without(text, whole.index, whole[0].length))
