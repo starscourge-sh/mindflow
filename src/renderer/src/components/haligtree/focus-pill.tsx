@@ -970,7 +970,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
       </Tip>
       <Tip label={bare ? "Open today's page" : 'Open the task'}>
         <button type="button" data-session-open aria-label={bare ? "Open today's page" : 'Open the task'} onClick={openSession}
-          className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100">
+          // Shut, nothing can be pointed at: unseen, it still took its room, and the task's name was cut to make it.
+          className={`${open ? 'grid' : 'hidden'} size-5 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-150 ease-in-out group-hover/goal:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100`}>
           <ArrowUpRight className="size-3" />
         </button>
       </Tip>
@@ -1471,7 +1472,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
             {/* At rest: the time, in figures that do not jiggle as they count.
                 Open, it steps aside for the large one below, and gives its room
                 to the goal, so a goal cut short at rest reads whole once open. */}
-            {/* Nearly up, or up: the answer most wanted sits right on the pill, no need to open it.
+            {/* Nearly up, or up: the answer most wanted sits right on the pill, no need to open it. Both kept narrow: with
+                “Time's up” larger and the chip wider, a goal of three words was cut to “Hang the washi…”.
                 A break over offers to go again; a session or a timer, ten more minutes. */}
             {chipShown && (over && held ? (
               <Tip label="Start the next round"><button type="button" data-rounds-on-chip onClick={roundOn} className={CHIP_KEY}>Go again</button></Tip>
@@ -1486,7 +1488,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
               className={`flex shrink-0 items-center gap-1.5 overflow-hidden text-[0.7647rem] whitespace-nowrap font-semibold transition-[opacity,max-width,padding] duration-150 ease-[var(--mf-ease)] motion-reduce:transition-none ${open ? 'max-w-0 pr-0 opacity-0' : 'max-w-40 pr-1 opacity-100'} ${over || last ? 'text-[var(--tt-brand-color-400)]' : paused ? 'text-muted-foreground' : ''}`}
             >
               {/* The time on a clock's dot grid, the one figure in the app that ticks. */}
-              {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? !onBreak && <span data-text={upSaid} className={`${DUE} text-[0.9412rem]`}>{upSaid}</span> : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}
+              {count !== null ? <span data-count-in className="flex items-center gap-1.5"><span className="font-medium text-muted-foreground">Starting in</span><DotMatrix text={String(Math.max(1, count))} className="h-[13px]" /></span> : over ? !onBreak && <span data-text={upSaid} className={`${DUE} text-[0.8235rem]`}>{upSaid}</span> : <>{paused && 'Paused ·'}<DotMatrix text={clock(leftShown ?? done)} className="h-[13px]" /></>}
             </span>
           </div>}
 
@@ -1626,7 +1628,7 @@ const SLEPT_BAND = 92
 const KEY = 'flex shrink-0 cursor-pointer items-center rounded-full text-[0.7059rem] font-semibold whitespace-nowrap text-foreground tabular-nums outline-none transition-[background-color] duration-150 mf-pill-key'
 const PRIMARY = `${KEY} h-7 px-3`
 /** The same on the pill at rest: “+10 min”, “Go again”. */
-const CHIP_KEY = `${KEY} h-6 px-2.5`
+const CHIP_KEY = `${KEY} h-6 px-2`
 const ICON_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
 const WORD_BUTTON = 'flex h-7 shrink-0 items-center rounded-full px-3 text-[0.7059rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent focus-visible:text-foreground'
 /** A second answer that must read as a button, never as words: outlined (Keep going). */
