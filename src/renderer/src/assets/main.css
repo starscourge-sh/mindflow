@@ -1904,6 +1904,11 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']),
 textarea {
   cursor: text;
 }
+/* Words longer than their field end in "…", as every name in the app does: cut mid-letter, nothing said there was more
+   ("Send the Los Alamos budg", 22 Dec). While they are being written the browser shows them running on. */
+input {
+  text-overflow: ellipsis;
+}
 
 /* The same setting for the app's own pages: with Full width off, a list or a
    page sits in a centred column the way Notion's do, and the space either

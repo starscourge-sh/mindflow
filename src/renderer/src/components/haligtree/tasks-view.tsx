@@ -4243,9 +4243,11 @@ function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMo
             field.focus()
             field.setSelectionRange(field.value.length, field.value.length)
           }}>
-        <span className="flex min-h-9 min-w-0 items-center gap-2">
-        {/* Its words written straight into, as a new line in Today's list is; ⌥↑ ⌥↓ move it. A press here writes, never carries. */}
-        <TaskInput fits value={words} onChange={setWords} kept={kept} label={`Step: ${item.text}`}
+        <span className="flex min-h-9 min-w-0 items-start gap-2">
+        {/* Its words written straight into, as a new line in Today's list is; ⌥↑ ⌥↓ move it. A press here writes, never carries.
+            A long name takes a second line, as its row in the list does: on one line it was cut at its length chip ("Send
+            the Los Alamos budg"). */}
+        <TaskInput fits grows value={words} onChange={setWords} kept={kept} label={`Step: ${item.text}`}
           // Struck as its row in the list is: the words are drawn by the mirror under the field, which a line-through on the row never reached (the owner, 13 Dec: plain grey here, struck there).
           className={item.done ? 'text-muted-foreground [&_[data-mirror]]:line-through [&_[data-mirror]]:decoration-foreground/40' : ''}
           attrs={{ 'data-subtask': index, 'data-subtask-done': item.done ? '' : undefined, 'data-own-press': '', title: item.text }}
@@ -4276,7 +4278,8 @@ function Step({ item, index, count, length, meta, priority, menuOf, onTick, onMo
             onMove(index + (event.key === 'ArrowUp' ? -1 : 1), true)
           }}
           onBlur={save} />
-        {length}
+        {/* On its first line, whatever its height. */}
+        <span className="flex h-9 shrink-0 items-center empty:hidden">{length}</span>
         </span>
         {meta}
         </div>

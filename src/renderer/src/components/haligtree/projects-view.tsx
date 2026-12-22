@@ -233,10 +233,10 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
           </PopoverContent>
         </Popover>
         {/* A project holds sub-projects; a sub-project holds none (PROJECT_DEPTH), so it has no such button. In a narrow
-            column (a task open beside its list) they stand on a line of their own: beside the name they left it no room at
-            all, and the last was cut at the column's edge. */}
+            column (a task open beside its list) they stand on a line of their own, on the page's left edge and wrapping
+            when even that is too narrow: beside the name they left it no room, and the last was cut at the column's edge. */}
         {!project.archived && (
-          <span data-project-adds="" className="-mr-2 flex items-center gap-1 @max-[30rem]/head:order-last @max-[30rem]/head:mt-1 @max-[30rem]/head:ml-6">
+          <span data-project-adds="" className="-mr-2 flex items-center gap-1 @max-[30rem]/head:order-last @max-[30rem]/head:mt-1 @max-[30rem]/head:-ml-2 @max-[30rem]/head:flex-wrap">
             <Button variant="ghost" size="sm" data-section-new="" className="text-muted-foreground" onClick={() => void addSection(id)}>
               <Plus className="size-3.5" />Add section
             </Button>

@@ -142,7 +142,7 @@ export function KeptPanel({ onOpen, open, inFront }: { onOpen: (type: string, id
       {tier !== 'questions' && <div className="px-1 pb-3 empty:hidden">{chips}</div>}
       {items.length ? (
         <NoteList
-          groups={groups.map(([name, list]) => [name, list.map((item) => (tier === 'questions' ? questionEntry(item, pinned.has(item.id), menuFor(item)) : withThought(itemEntry(item, menuFor(item)))))] as [string, Entry[]])}
+          groups={groups.map(([name, list]) => [name, list.map((item) => (tier === 'questions' ? questionEntry(item, pinned.has(item.id), () => menuFor(item)) : withThought(itemEntry(item, () => menuFor(item)))))] as [string, Entry[]])}
           density={tier === 'questions' ? 'list' : density}
           table="captures"
           cursor={cursor}

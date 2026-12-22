@@ -10,7 +10,6 @@ import { tickRing, tickSaid } from './task-input'
 import { SessionDot, TaskSpentWords, type TaskTime } from './task-time'
 import type { Choice } from './display'
 import type { Entry } from './note-list'
-import type { RowItem } from './row-menu'
 import { Count, Rolling, Tip, toast, quietly } from './ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { deadlineLoud, deadlineSaid, loudOf } from '@/lib/loud'
@@ -318,7 +317,7 @@ export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }
     dim: finished,
     // Struck as it leaves, as Tasks strikes it.
     done: finished || tick.ticking(task.id),
-    menu: taskMenu(task, { open, now, complete: done ?? (() => tick.tickOff(task)) }) as RowItem[]
+    menu: () => taskMenu(task, { open, now, complete: done ?? (() => tick.tickOff(task)) })
   }
 }
 

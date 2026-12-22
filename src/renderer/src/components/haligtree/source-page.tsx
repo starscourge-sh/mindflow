@@ -918,7 +918,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
         {page && (
           <div data-source-islands className="mx-3 mt-8">
             {box('words', said.words, <QuoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: QuoteKind.tint }} />,
-              <NoteList groups={byPage(theirs, (item) => ({ ...quoteEntry(field, page, item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
+              <NoteList groups={byPage(theirs, (item) => ({ ...quoteEntry(field, page, item), menu: () => menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(theirs)} />, theirs.length)}
             {/* Their books on your shelf, each opening where you left off. */}
             {box('shelf', said.shelf, <BookOpen aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               <NoteList groups={[['', onShelf.map((one) => ({ id: one.book.src, type: 'book', title: one.title, tags: [], icon: BookOpen, sub: one.status === 'finished' ? 'Finished' : one.status === 'want' ? 'Want to read' : one.fresh ? 'Not opened yet' : 'Reading', menu: fullMenu('pdf', one.book.src, () => (chime('open'), openBook(one))) ?? undefined }))]]}
@@ -931,7 +931,7 @@ export function SourcePageView({ focus, onOpen, onSources }: { focus?: string; o
               <NoteList groups={[['', citing.map((one) => ({ id: one.id, type: one.type, title: itemName(one.type, one.title).text, tags: itemName(one.type, one.title).tags, icon: signOf(one.type, one.kind, one.id), tint: kindOf(one.kind).tint, menu: [...openItems(one.type, one.id), 'separator', copyLinkItem(one.type === 'capture' ? one.id : `${one.type}:${one.id}`, one.title)] }))]]}
                 density="list" table="nuggets" cursor={-1} onPick={(id) => { const one = citing.find((each) => each.id === id); if (one) (chime('open'), onOpen(one.type, one.id)) }} />, citing.length)}
             {box('yours', said.yours, <NoteKind.icon aria-hidden className="size-4 shrink-0" style={{ color: NoteKind.tint }} />,
-              <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
+              <NoteList groups={byPage(mine, (item) => ({ ...entryOf(item), menu: () => menu(item) }))} density="list" table="nuggets" cursor={-1} onPick={pick(mine)} />, mine.length)}
             {box('thoughts', said.thoughts, <PenLine aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
               <Thoughts key={`t:${field}:${name}`} field={field} name={name} page={page} />, 1, true)}
             {box('connects', said.connects, <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />,

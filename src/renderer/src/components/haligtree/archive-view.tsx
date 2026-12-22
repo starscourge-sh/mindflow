@@ -301,12 +301,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       id: one.id, type: OPENS[one.type], title: text || 'New note', tags, icon: ICON[one.type] ?? signOf(OPENS[one.type], one.kind, one.id),
       tint: one.type === 'gem' || one.type === 'note' ? kindOf(one.kind ?? 'note').tint : undefined,
       sub: when === 'now' ? 'Archived just now' : `Archived ${when} ago`,
-      // Built as the menu opens, never as the row is drawn (note-list.tsx menuOf): ⌘A redraws every row on show.
-      get menu() {
-        return menuFor(key, [
-          { label: 'Bring back', hint: one.folder ? 'Into the folder it came from' : 'Back where it was', run: () => back([key]) }
-        ])
-      }
+      menu: () => menuFor(key, [
+        { label: 'Bring back', hint: one.folder ? 'Into the folder it came from' : 'Back where it was', run: () => back([key]) }
+      ])
     }
     return (
       <div key={key} data-archive-row={one.type} data-id={one.id} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}
@@ -331,11 +328,9 @@ export function ArchiveView({ onOpen, focus }: { onOpen: (type: string, id: stri
       id: key, type: 'source', title: one.name, tags: [], icon: one.field === 'attribution' ? User : BookOpen,
       face: one.field === 'attribution' ? <Avatar name={one.name} size={36} /> : undefined,
       sub: `${plural(n, 'note')} archived`,
-      get menu() {
-        return menuFor(key, [
-          { label: 'Bring back', hint: n === 1 ? 'Their note, and them on Sources again' : `All ${num(n)} notes, and them on Sources again`, run: () => back([key]) }
-        ])
-      }
+      menu: () => menuFor(key, [
+        { label: 'Bring back', hint: n === 1 ? 'Their note, and them on Sources again' : `All ${num(n)} notes, and them on Sources again`, run: () => back([key]) }
+      ])
     }
     return (
       <div key={key} data-archive-person={one.name} data-field={one.field} data-picked={isChosen(key) || undefined} data-run={runOfKey(index)} data-cursor={index === cursor || undefined}

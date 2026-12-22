@@ -377,7 +377,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
     // session's dot at the head of its small line, with the day after it.
     const day = item.type === 'task' ? (task?.dueAt ? dayMonth(task.dueAt) : undefined) : age(item.at)
     const dotHere = item.type === 'task' && taskTime.running?.taskId === item.id
-    const entry: NoteEntry = {
+    return {
       id: item.id,
       type: item.type,
       title: itemName(item.type, item.title || item.label).text,
@@ -396,10 +396,9 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
         {taskTime.of(item.id) && <TaskSpentWords task={{ id: item.id, estimate: task?.estimate ?? null, status: task?.status ?? (item.status === 'done' ? 'done' : 'open') }} time={taskTime} lead={sub || (dotHere && day) ? ' · ' : ''} />}
       </> : sub || undefined,
       private: item.private,
-      done: item.later
+      done: item.later,
+      menu: () => several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]
     }
-    let made: RowItem[] | undefined
-    return Object.defineProperty(entry, 'menu', { get: () => (made ??= several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]), enumerable: true })
   }
   // Under the day each was written, or changed; in A to Z, one run without days.
   const days: [string, TagRead[]][] = []
@@ -480,7 +479,7 @@ export function TagStream({ tag, color, onOpen, onTag, onStudy }: {
               {day && <h2 className="sticky top-(--tag-band) z-10 bg-background pt-4 pb-1.5 text-control font-semibold text-foreground">{named(day)}</h2>}
               {/* The same menu, picking and picked look as the List view: what ⌘A picks is seen picked here too. */}
               {list.map((item) => <Entry key={`${item.type}-${item.id}`} tag={tag} item={item} ahead={shown.indexOf(item) < FIRST_READ} onOpen={onOpen} picked={several.picked(item)} onPick={(event) => several.click(event, item)}
-                menu={several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]} differs={differs} />)}
+                menu={() => several.menu(item) ?? [...rowMenu(item), ...several.rowItems(item)]} differs={differs} />)}
             </section>
           ))}
           <div ref={end} className="h-px" />
@@ -644,7 +643,7 @@ const FIRST_READ = 8
  * when it has one, then its own words (a few lines, clean), then its picture
  * at a reading size. Beside it, only what sets it apart from the rest.
  */
-export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: RowItem[]; differs: Differs }): React.JSX.Element {
+export function Entry({ tag, item, ahead, onOpen, picked, onPick, menu, differs }: { /** The page's tag: a note that carries it on some of its blocks shows those blocks. */ tag: string; item: TagRead; /** One of the first few: its picture is drawn in the page's first frame; one further down loads as it nears the screen. */ ahead: boolean; onOpen: (type: string, id: string) => void; picked: boolean; /** ⌘ or ⇧ held: picked as Finder picks, and true. */ onPick: (event: React.MouseEvent | React.KeyboardEvent) => boolean; menu: () => RowItem[]; differs: Differs }): React.JSX.Element {
   const kind = CAPTURE_TYPES.find((one) => one.id === item.kind)
   const Icon = ICON[item.type as keyof typeof ICON] ?? signOf(item.type, item.kind, item.id)
   // ⌥⌘-click: in a window of its own, as in every list; ⌘-click and ⇧-click pick it.

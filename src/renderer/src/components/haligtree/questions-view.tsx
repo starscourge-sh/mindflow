@@ -312,7 +312,7 @@ export const comesBack = (item: KeptNote, on = true): string | null => {
  * A question as any list draws it: the question in its own words, its answer (or that it has none yet) on a line of
  * its own under it, then how long it has been held, its clues and when it may come back.
  */
-export const questionEntry = (item: KeptNote, inView = false, menu?: MenuItem[], backOn = true, oneLine = false): Entry => ({
+export const questionEntry = (item: KeptNote, inView = false, menu?: Entry['menu'], backOn = true, oneLine = false): Entry => ({
   id: item.id,
   type: 'capture',
   // The question in its own words, its tags left out (a card said "#work" in its question).

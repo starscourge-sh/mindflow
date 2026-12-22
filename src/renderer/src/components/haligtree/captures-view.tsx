@@ -907,10 +907,10 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             onPick={pickRow}
             picking={picking} entryOf={entryOf}
             // Writing's groups as panels, each row the note's own, with its own menu (items-view.tsx `useFolding` `folds`).
-            folds={folding.rows ? { ...folding.folds((item) => (rowById.get(item.id) ? rowMenu(rowById.get(item.id) as CaptureMeta) : []), (item) => {
+            folds={folding.rows ? { ...folding.folds((item) => {
               const row = rowById.get(item.id) as CaptureMeta
               const entry = entryOf?.(row) ?? captureEntry(row)
-              return { ...entry, menu: rowMenu(row) }
+              return { ...entry, menu: () => rowMenu(row) }
             }), onNewNote: pickRow } : undefined}
             // One builder for one note and for several picked (capture-list.tsx `captureMenu`): right-clicked among several
             // picked, the same islands and lines speak for all of them. Tasks among them: done together, with their day,

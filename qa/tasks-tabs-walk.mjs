@@ -237,10 +237,10 @@ try {
   await s.v('task:save', oxy.id, { title: `${oxy.title.replace(/\s*#dev\b/, '')} #dev` })
   await h.waitForTimeout(900)
   const rowOf = (where) => h.evaluate(([where, id, title]) => {
-    const row = where === 'list' ? document.querySelector(`[data-task-row][data-id="${id}"]`) : [...document.querySelectorAll('[data-open] [data-subtask-row]')].find((one) => one.querySelector('input')?.value.startsWith(title))
+    const row = where === 'list' ? document.querySelector(`[data-task-row][data-id="${id}"]`) : [...document.querySelectorAll('[data-open] [data-subtask-row]')].find((one) => one.querySelector('[data-subtask]')?.value.startsWith(title))
     if (!row) return null
     const tick = row.querySelector('[data-task-tick]')
-    const name = where === 'list' ? row.querySelector('[data-title]') : row.querySelector('input')
+    const name = where === 'list' ? row.querySelector('[data-title]') : row.querySelector('[data-subtask]')
     const chip = row.querySelector('[data-length-chip]')
     const spent = row.querySelector('[data-task-spent]')
     return {
@@ -268,6 +268,19 @@ try {
   check('…and in the narrow list beside it, the subtask\'s name keeps at least 60% of its row beside its length chip', (squeezed.share >= 60 || squeezed.oneLine) && !!squeezed.chip, JSON.stringify(squeezed))
   check('a subtask on its task\'s page has its row\'s parts: the High ring in the same colour, the length chip right after its name, its time spent under it',
     !!inList && !!onPage && onPage.priority === '2' && onPage.ring === inList.ring && onPage.gap !== null && onPage.gap < 24 && !!onPage.spent && onPage.spent === inList.spent, JSON.stringify({ inList, onPage }))
+  // A name too long for its line takes a second one: it was cut at its length chip ("Send the Los Alamos budg"), and the
+  // days over the narrow list beside it broke onto two lines and ran into each other ("Sat 26Sun 27", 22 Dec).
+  const whole = await h.evaluate(() => ({
+    cut: [...document.querySelectorAll('[data-open] [data-subtask]')].filter((one) => one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1).map((one) => one.value),
+    rows: document.querySelectorAll('[data-open] [data-subtask]').length,
+    days: [...document.querySelectorAll('[data-span-strip="week"] [data-span-day]')].map((one) => {
+      const words = document.createRange()
+      words.selectNodeContents(one)
+      return { lines: new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size, over: Math.round(words.getBoundingClientRect().width - one.getBoundingClientRect().width) }
+    })
+  }))
+  check('…every subtask\'s name on the page is whole, and the days over the narrow list all stand alike, each inside its own column',
+    whole.rows >= 5 && !whole.cut.length && whole.days.length === 7 && new Set(whole.days.map((one) => one.lines)).size === 1 && whole.days.every((one) => one.over <= -2), JSON.stringify(whole))
   // Its task's tag is said once, on the task (the owner, 13 Dec: "dev" on every one of six subtasks under a "dev" task).
   check('…and neither row repeats its task\'s "#dev" under the subtask', !!inList && !!onPage && !inList.tags.includes('dev') && !onPage.tags.includes('dev'), JSON.stringify({ list: inList?.tags, page: onPage?.tags }))
   check('…and its row says the plan once: "~30 min" on the chip, the time spent with no "of 30 min" beside it', !!inList?.spent && !/ of /.test(inList.spent), JSON.stringify(inList))
@@ -296,7 +309,7 @@ try {
     await h.keyboard.press('Escape'); await h.waitForTimeout(300)
     return rows
   }
-  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`input[value^="${oxy.title.slice(0, 12)}"]`) }).locator('input').first())).filter((one) => !/^Move (up|down)/.test(one))
+  const pageMenu = (await menuOf(h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`[data-subtask][title^="${oxy.title.slice(0, 12)}"]`) }).locator('[data-subtask]').first())).filter((one) => !/^Move (up|down)/.test(one))
   const listMenu = await menuOf(h.locator(`[data-task-row][data-id="${oxy.id}"] [data-title]`).first())
   // The field's own "Paste" (its words are written in) is the page's only extra.
   const onlyPage = pageMenu.filter((one) => !listMenu.includes(one) && !/^Paste/.test(one)), onlyList = listMenu.filter((one) => !pageMenu.includes(one))
@@ -308,7 +321,7 @@ try {
   check('…and ticking a subtask leaves its task\'s "Carried 6×" on its row', carriedNow === '6', String(carriedNow))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
   // The same tick from the task's page, where the owner ticked it: the count stays on the task's row there too.
-  await h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`input[value^="${oxy.title.slice(0, 12)}"]`) }).locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
+  await h.locator('[data-open] [data-subtask-row]').filter({ has: h.locator(`[data-subtask][title^="${oxy.title.slice(0, 12)}"]`) }).locator('[data-task-tick]').first().click(); await h.waitForTimeout(1200)
   const carriedPage = await h.locator(`[data-task-row][data-id="${parent.id}"] [data-carried]`).first().getAttribute('data-carried').catch(() => null)
   check('…ticked on its task\'s page, its task\'s "Carried 6×" stays on the row too', carriedPage === '6', String(carriedPage))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(900)
@@ -709,6 +722,10 @@ try {
     before.parts.length >= 2 && before.parts.every((one) => one.open) && before.rows >= 2 && before.fold === 'fold' && before.label === 'Fold all'
       && shut.parts.length === before.parts.length && shut.parts.every((one) => !one.open) && shut.rows === 0 && shut.kids === 0 && shut.fold === 'unfold', JSON.stringify({ before, shut }))
   check('…pressed again: every week of Done opens, its rows back', opened.parts.length === before.parts.length && opened.parts.every((one) => one.open) && opened.rows >= before.rows && opened.fold === 'fold', JSON.stringify(opened))
+
+  // One more task typed into the project, open as it goes away: every other one here is done or in Maybe by now.
+  await h.locator('form.list-box input').first().click()
+  await h.keyboard.type('Count the spare suits tomorrow'); await h.keyboard.press('Enter'); await h.waitForTimeout(1200)
 
   // A subtask put in Maybe, its project archived and brought back from Projects' “Archived” (the owner, 18 Dec: "maybe
   // says 3 but when i click and collapse, nothing shows. context: ive unarchived this project"): Maybe's count is the

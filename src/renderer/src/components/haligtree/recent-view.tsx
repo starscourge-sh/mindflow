@@ -34,19 +34,18 @@ const iconOf = (one: Opened): Entry['icon'] =>
   one.type === 'pdf' ? (one.id.startsWith(EXAMPLE) ? FileText : pdfDrawing(one.id)) : one.type === 'web' ? BookOpen : openedIcon(one)
 
 /** One opened thing as its row: its name, its drawing, what it is and when it was opened. */
-const rowOf = (one: Opened, menu?: () => Entry['menu']): Entry => {
+const rowOf = (one: Opened, menu?: Entry['menu']): Entry => {
   // Its #tags as tags, never in its name, as the history panel and every list show them (a raw "#book" stood in a row).
   const name = itemName(one.type, one.title ?? '')
   return {
     id: one.id, type: one.type, title: name.text || 'New note', tags: name.tags, icon: iconOf(one), private: !!one.private,
     sub: one.at ? `${kindSaid(one)} · opened ${clock(one.at)}` : kindSaid(one),
-    // Made as the menu opens, never as the row is drawn (note-list.tsx menuOf).
-    ...(menu ? { get menu() { return menu() } } : {})
+    menu
   }
 }
 
 /** Under each day's heading, newest first. */
-const byDay = (list: Opened[], menu?: (one: Opened) => () => Entry['menu']): [string, Entry[]][] => {
+const byDay = (list: Opened[], menu?: (one: Opened) => Entry['menu']): [string, Entry[]][] => {
   const out: [string, Entry[]][] = []
   for (const one of list) {
     const part = one.at ? dayHead(one.at) : 'Earlier'

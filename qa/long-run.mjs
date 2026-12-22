@@ -671,7 +671,7 @@ chapters.tasks = async () => {
     see('its subtasks are listed in it', await h.locator('[data-subtasks] [data-subtask-row]').count() === 4, String(await h.locator('[data-subtasks] [data-subtask-row]').count()))
   }, { types: false })
   await step('⌫ on an emptied subtask, then Undo', async () => {
-    const field = h.locator('[data-subtasks] [data-subtask-row]', { has: h.locator(`input[value="${kids[0]}"], textarea`) }).first().locator('input, textarea').first()
+    const field = h.locator('[data-subtasks] [data-subtask-row]', { has: h.locator(`[data-subtask][title="${kids[0]}"]`) }).first().locator('[data-subtask]').first()
     await field.click(); await keys('Meta+a', 'Backspace', 'Backspace'); await settle(900)
     see('⌫ on the emptied line closes it', (await taskBy(kids[0]))?.status === 'dropped', JSON.stringify(await taskBy(kids[0])))
     await undoNotice()

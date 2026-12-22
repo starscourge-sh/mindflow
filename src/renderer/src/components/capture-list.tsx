@@ -475,7 +475,7 @@ export const captureEntry = (capture: CaptureMeta): Entry => {
     private: !!capture.private,
     // A Lookup, as a dictionary sets it: the word, then its meaning (lib/headword.ts; the title itself is never changed).
     head: capture.kind === 'word' ? { ...headword(text, capture.meaning), asked: capture.lookup === 'asked', where: capture.medium || undefined } : undefined,
-    menu: captureMenu(capture)
+    menu: () => captureMenu(capture)
   }
 }
 
@@ -501,7 +501,7 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
   /** Drawn under a row: a thought being written under it. */
   after?: (entry: { id: string }) => ReactNode
   /** A row's right-click menu in place of the usual one: the list's own, when rows are picked. */
-  menu?: (capture: CaptureMeta, usual: RowItem[]) => RowItem[]
+  menu?: (capture: CaptureMeta) => RowItem[]
   /** A row drawn its own way, where the list holds more than captures (a task in Everything). */
   entryOf?: (capture: CaptureMeta) => Entry | undefined
   /** Newspaper columns of one-line rows (note-list's `columns`). */
@@ -514,7 +514,7 @@ export function CaptureList({ groups, density = 'list', selected, cursor, onCurs
     <NoteList
       groups={groups.map(([name, list]) => [name, list.map((one) => {
         const entry = entryOf?.(one) ?? captureEntry(one)
-        return menu ? { ...entry, menu: menu(one, entry.menu ?? []) } : entry
+        return menu ? { ...entry, menu: () => menu(one) } : entry
       })])}
       density={density}
       table="captures"

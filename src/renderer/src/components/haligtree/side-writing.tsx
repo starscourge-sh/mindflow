@@ -54,7 +54,7 @@ export function WritingList({ pages, lit, onOpen, under, made = [], room = [] }:
   const entryOf = (one: (typeof loose)[number]): Entry => round.entry(one, () => onOpen('capture', one.id))
   const rows = round.top?.rows ? round.top.rows.flatMap((one) => byId.get(one.id) ?? []) : loose
   const groups: [string, Entry[]][] = [['', rows.map(entryOf)]]
-  const folds = round.top?.rows ? { ...round.top.folds((item) => (byId.has(item.id) ? entryOf(byId.get(item.id)!).menu ?? [] : []), (item) => entryOf(byId.get(item.id)!)), onNewNote: (id: string) => onOpen('capture', id) } : undefined
+  const folds = round.top?.rows ? { ...round.top.folds((item) => entryOf(byId.get(item.id)!)), onNewNote: (id: string) => onOpen('capture', id) } : undefined
   const picking: Picking = {
     click: (event, id) => round.click(event as React.MouseEvent, byId.get(id)!),
     extend: (from, to) => round.extend?.(from, to),

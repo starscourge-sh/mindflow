@@ -254,7 +254,7 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   value: string
   /** False where the task has its project already (a project's board): no ">project to file it" after the placeholder. */
   teach?: boolean
-  /** As wide as its words, not the row: what follows (a subtask's length chip) stands right after the name, as on its row in the list. */
+  /** With `grows`: as wide as its words, not the row. What follows (a subtask's length chip) stands right after the name, as on its row in the list. */
   fits?: boolean
   /** A name field that grows to a second line rather than cut the name (`NAME_FIELD`): ↵ still sends its form. */
   grows?: boolean
@@ -399,12 +399,12 @@ export function TaskInput({ value, onChange, inputRef, placeholder, className = 
   }
   return (
     <span className={`flex min-w-0 items-center gap-2 ${fits ? 'flex-initial' : 'flex-1'} ${className}`}>
-      <span className={`relative min-w-0 ${fits ? 'flex-initial' : 'flex-1'}`}>
+      <span className={`group/field relative min-w-0 ${fits ? 'flex-initial' : 'flex-1'}`}>
         {/* The words drawn under the field, lit where they were read; wrapped as the field wraps them when it grows. */}
-        <div ref={mirror} aria-hidden data-mirror className={`pointer-events-none absolute inset-0 overflow-hidden ${grows ? 'py-2 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre'}`}>{pieces}</div>
+        <div ref={mirror} aria-hidden data-mirror className={`pointer-events-none absolute inset-0 overflow-hidden ${grows ? 'py-2 whitespace-pre-wrap [overflow-wrap:anywhere]' : 'text-ellipsis whitespace-pre group-focus-within/field:text-clip'}`}>{pieces}</div>
         {grows
-          ? <textarea {...(field as unknown as React.TextareaHTMLAttributes<HTMLTextAreaElement>)} rows={1} className={`${NAME_FIELD} relative text-transparent caret-foreground`} />
-          : <input {...field} className={`relative ${fits ? 'field-sizing-content max-w-full min-w-8' : 'w-full'} bg-transparent text-transparent caret-foreground outline-none placeholder:text-muted-foreground placeholder-shown:text-ellipsis`} />}
+          ? <textarea {...(field as unknown as React.TextareaHTMLAttributes<HTMLTextAreaElement>)} rows={1} className={`${NAME_FIELD} relative text-transparent caret-foreground`} style={fits ? { width: 'auto', minWidth: '2rem', maxWidth: '100%' } : undefined} />
+          : <input {...field} className="relative w-full bg-transparent text-transparent caret-foreground outline-none placeholder:text-muted-foreground" />}
         {pointed && (
           // The tip points from the lit name itself (an empty mark there, never taking the field's clicks), beside it on its
           // own row: under it, it covered the next subtask (13 Dec frames).

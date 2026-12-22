@@ -110,7 +110,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             <span key={day} className={`border-l border-border/60 first:border-l-0 ${day === today ? 'bg-(--tt-brand-color-400)/6' : ''}`} />
           ))}
         </div>
-        {at(today) >= 0 && <span aria-hidden data-span-today className="pointer-events-none absolute top-5 bottom-0 w-px -translate-x-1/2 bg-(--tt-brand-color-400)" style={{ left: middle(at(today)) }} />}
+        {at(today) >= 0 && <span aria-hidden data-span-today className={`pointer-events-none absolute bottom-0 w-px -translate-x-1/2 bg-(--tt-brand-color-400) ${weeks === 1 ? 'top-10 @[19rem]/strip:top-5' : 'top-5'}`} style={{ left: middle(at(today)) }} />}
         {/* Several weeks: each week named over its seven columns, the days under it by number alone. */}
         {weeks > 1 && (
           <div className="relative grid" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
@@ -126,9 +126,11 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             // Four weeks in a narrow list (beside an open task): a column is some 11px, and "2122232425" ran together. There
             // only each Monday and today keep their number; the rest come back once each column has room for two digits.
             const quiet = weeks > 1 && !lit && date.day() !== 1 ? 'invisible @[34rem]/strip:visible' : ''
+            // One week in a narrow list: every day's name stands over its number. Side by side where only some of them fit,
+            // "Mon 21" broke onto two lines and "Sat 26" ran into "Sun 27" (22 Dec).
             return (
               <span key={day} data-span-day={day} className={`pb-2 text-center text-[0.6471rem] tabular-nums leading-5 ${quiet} ${lit ? 'font-semibold text-(--tt-brand-color-400)' : 'text-muted-foreground'}`}>
-                {weeks === 1 ? `${date.format('ddd')} ${date.format('D')}` : date.format('D')}
+                {weeks === 1 && <span className="block @[19rem]/strip:inline">{date.format('ddd')} </span>}{date.format('D')}
               </span>
             )
           })}

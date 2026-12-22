@@ -493,7 +493,7 @@ function FirstCapture({ setup, text, onText, kept, onKept, onMade, onNext }: { s
   }
   return (
     <span className="flex w-full min-w-0 flex-col gap-3">
-      <input data-welcome-first aria-label="What's on your mind?" autoFocus className={`${BIG_FIELD} text-ellipsis`} placeholder="A thought, a worry, a reminder" value={text} maxLength={400}
+      <input data-welcome-first aria-label="What's on your mind?" autoFocus className={BIG_FIELD} placeholder="A thought, a worry, a reminder" value={text} maxLength={400}
         onChange={(event) => onText(event.target.value)} onBlur={() => void keep()}
         onKeyDown={(event) => void (event.key === 'Enter' && (event.preventDefault(), event.stopPropagation(), void keep(), onNext()))} />
       {/* Its room kept whether it shows, so nothing moves as it is kept. */}

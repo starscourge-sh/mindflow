@@ -94,11 +94,10 @@ export function noteMenu(these: Kept[], { onOpen, keep = [], pick, after = () =>
   return these.every((one) => one.kind === 'question') ? questionRowMenu(these, shown, { onOpen, keep, copy, pick, after }) : gemMenu(these, { keep, copy, pick, after, page })
 }
 
-/** A note of any kind as its own list draws it, its menu made the first time it is asked for. */
+/** A note of any kind as its own list draws it. */
 export function keptEntry(one: Kept, menu: () => RowItem[], shown = false, at?: string): Entry {
   if (!one.capture && one.kind !== 'question') return itemEntry(one, menu, at)
-  let made: RowItem[] | undefined
-  return Object.defineProperty({ ...(one.capture ? captureEntry(one.capture) : questionEntry(one, shown)) }, 'menu', { get: () => (made ??= menu()), enumerable: true, configurable: true }) as Entry
+  return { ...(one.capture ? captureEntry(one.capture) : questionEntry(one, shown)), menu }
 }
 
 /** The list the folders' rows stand in: what hangs in an unfolded folder is in its order, its search, its picks and its menus. */

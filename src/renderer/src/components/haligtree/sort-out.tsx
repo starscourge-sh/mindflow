@@ -267,8 +267,8 @@ function Sheet({ text, origin, dump = false, onClose }: { text: string; origin: 
                         </DropdownMenuContent>
                       </DropdownMenu>
                       {/* A task's words lit as every task line lights them (task-input.tsx `LitWords`): the day, the #tag it will be made with. */}
-                      <span className="relative min-w-0 flex-1 rounded-md focus-within:bg-accent/50">
-                        {row.kind === 'task' && <span aria-hidden data-mirror className="pointer-events-none absolute inset-0 overflow-hidden px-1.5 py-0.5 text-body whitespace-pre text-foreground"><LitWords value={row.text} plain={NONE_KEPT} /></span>}
+                      <span className="group/field relative min-w-0 flex-1 rounded-md focus-within:bg-accent/50">
+                        {row.kind === 'task' && <span aria-hidden data-mirror className="pointer-events-none absolute inset-0 overflow-hidden px-1.5 py-0.5 text-body text-ellipsis whitespace-pre text-foreground group-focus-within/field:text-clip"><LitWords value={row.text} plain={NONE_KEPT} /></span>}
                         <input value={row.text}
                           // ⌥↑ ⌥↓ change what it is kept as from the words themselves.
                           onKeyDown={(event) => {

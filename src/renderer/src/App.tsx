@@ -3326,7 +3326,7 @@ function ReadFrom({ tip, children }: { tip: string; children: React.ReactElement
   )
 }
 
-const FIELD = 'field-sizing-content min-w-28 max-w-60 shrink-0 text-ellipsis rounded-full border border-foreground/10 px-2 py-0.5 text-meta placeholder:text-muted-foreground hover:border-foreground/20 focus:border-foreground/20'
+const FIELD = 'field-sizing-content min-w-28 max-w-60 shrink-0 rounded-full border border-foreground/10 px-2 py-0.5 text-meta placeholder:text-muted-foreground hover:border-foreground/20 focus:border-foreground/20'
 
 /**
  * The Inbox's Display with no button of its own, for when the side panel is

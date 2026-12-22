@@ -76,7 +76,7 @@ async function surface(name, w, root, open, { click = true, rows: only, emptied,
   const clickFocus = (await read(w, root)).focus
   // A row opened beside the list: a done subtask in it shows its own words, never the struck-through offer "Make it a
   // task, due …" in their place (13 Dec: the sandbox's "Music cue: one minute before" on Plan the kick).
-  const done = await w.evaluate(() => [...document.querySelectorAll('[data-subtask-row]')].filter((row) => row.querySelector('[role=checkbox][aria-checked=true]')).map((row) => ({ offer: !!row.querySelector('[data-subtask-offer]'), words: row.querySelector('input')?.value ?? '' })))
+  const done = await w.evaluate(() => [...document.querySelectorAll('[data-subtask-row]')].filter((row) => row.querySelector('[role=checkbox][aria-checked=true]')).map((row) => ({ offer: !!row.querySelector('[data-subtask-offer]'), words: row.querySelector('[data-subtask]')?.value ?? '' })))
   if (done.length) check(`${name}: a done subtask shows its own words, offering nothing in their place`, done.every((one) => !one.offer), JSON.stringify(done))
   // The note a click opened may take the keys: a person clicks the list again.
   if (clickFocus === 'editor') await w.evaluate(() => document.activeElement?.blur?.())

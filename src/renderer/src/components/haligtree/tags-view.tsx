@@ -285,7 +285,7 @@ export function TagsView({ onOpen, focus }: { onOpen: (type: string, id: string)
             <Example acts={[{ label: 'New recording', run: () => void recordMeeting(), attrs: { 'data-meeting-first': '' } }]} tryIt={<><strong>record a call or a lecture, in an app, the browser or the room.</strong> The words land here as they are said, with who said what. It stays on this Mac. <Kbd>⌃⌥⌘M</Kbd> from anywhere.</>}>
               <div className="px-[var(--list-ink)]">
                 <div className="list-edge list-ink">
-                  {exampleCalls().map((item) => <Entry key={item.id} tag="meeting" item={item} ahead onOpen={() => undefined} picked={false} onPick={() => false} menu={[]} differs={{ tags: [], kind: false }} />)}
+                  {exampleCalls().map((item) => <Entry key={item.id} tag="meeting" item={item} ahead onOpen={() => undefined} picked={false} onPick={() => false} menu={() => []} differs={{ tags: [], kind: false }} />)}
                 </div>
               </div>
             </Example>

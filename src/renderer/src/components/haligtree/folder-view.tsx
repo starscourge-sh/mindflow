@@ -279,7 +279,7 @@ function editedGroups(list: Kept[], home: (one: Kept) => Folder | undefined, men
     // Each by its own list's row (inside-folders.tsx `keptEntry`): a note as the Inbox draws it, a gem as Gems does.
     const row = keptEntry(one, menu?.(one) ?? (() => []))
     // Where it is kept, first on its meta line, before the line Pages and Gems give it.
-    const entry: Entry = kept ? { ...row, menu: row.menu, sub: <><FolderCue home={kept} />{row.sub ? <> · {row.sub}</> : null}</> } : row
+    const entry: Entry = kept ? { ...row, sub: <><FolderCue home={kept} />{row.sub ? <> · {row.sub}</> : null}</> } : row
     if (out.at(-1)?.[0] !== part) out.push([part, []])
     out.at(-1)![1].push(entry)
   }

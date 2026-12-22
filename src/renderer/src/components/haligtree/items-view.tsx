@@ -110,14 +110,11 @@ import { ArchiveRestore, BookOpen, Brain, Download, Eye, EyeOff, Gem, History, P
 // Each item's row, worked out once a minute (its age is said to the minute): picking
 // all 10,000 gems otherwise worked out every row again for each key.
 const ROWS = new WeakMap<KeptNote, { minute: number; at: string; entry: Entry }>()
-export const itemEntry = (item: KeptNote, menu?: RowItem[] | (() => RowItem[]), at: string = item.createdAt): Entry => {
+export const itemEntry = (item: KeptNote, menu?: Entry['menu'], at: string = item.createdAt): Entry => {
   const minute = Math.floor(Date.now() / 60_000)
   let kept = ROWS.get(item)
   if (!kept || kept.minute !== minute || kept.at !== at) ROWS.set(item, (kept = { minute, at, entry: { ...rowOf(item), age: age(at) } }))
-  if (typeof menu !== 'function') return menu ? { ...kept.entry, menu } : kept.entry
-  // Made the first time it is read, by a row drawn: 2,500 rows each building a menu on every draw took 50 ms.
-  let made: RowItem[] | undefined
-  return Object.defineProperty({ ...kept.entry }, 'menu', { get: () => (made ??= menu()), enumerable: true })
+  return menu ? { ...kept.entry, menu } : kept.entry
 }
 /** Under this many questions (or words) on show, Questions lists them as rows, whatever Display says: columns need a long list. */
 const FEW_FOR_COLUMNS = 12
@@ -786,7 +783,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     const from = sourceSaid(one)
     return from ? { ...entry, sub: <span className="flex min-w-0 items-center gap-1.5"><span data-row-source className="min-w-0 max-w-[50%] shrink truncate">{from}</span>{entry.sub ? <><span aria-hidden>·</span><span className="min-w-0 truncate">{entry.sub}</span></> : null}</span> } : entry
   }
-  const entryOf = (one: KeptNote): Entry => placed(one.kind === 'question' ? questionEntry(one, inView.has(one.id), menuFor(one) as MenuItem[], backOn, questionsOnly && density === 'compact') : sourced(itemEntry(one, () => menuFor(one), dateOf(one)), one), one)
+  const entryOf = (one: KeptNote): Entry => placed(one.kind === 'question' ? questionEntry(one, inView.has(one.id), () => menuFor(one), backOn, questionsOnly && density === 'compact') : sourced(itemEntry(one, () => menuFor(one), dateOf(one)), one), one)
   const entries: [string, Entry[]][] = !listShown && !(open && (pane === 'rail' || boarded)) ? [] : tiles || folder
     ? items.reduce<[string, Entry[]][]>((sections, one) => {
         const card = folders.get(one.id)
@@ -928,7 +925,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           <NoteList groups={entries} density={density} table="captures" selected={spread ? peek ?? undefined : coming ?? open?.id} cursor={cursor} onCursor={setCursor} chosen={chosen}
             onPick={pickRow}
             picking={picking} onMove={view.sort === 'manual' ? onMove : undefined} after={glossAfter} columns={questionsOnly && density === 'compact'} className="list-edge mb-2"
-            folds={folding.rows ? { ...folding.folds(menuFor, entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
+            folds={folding.rows ? { ...folding.folds(entryOf), onNewNote: pick, onSort: setSorting, onSorted: markSorted, onOpenFolder: onFolder ?? undefined, parts: underHeads,
               // Already in your own order, under headings: a row moves among the rows under its own.
               ...(view.sort === 'manual' && heads ? { hint: { name: 'grouped-drag', said: 'Drag a row to move it among the rows under its heading. Hold it on another row to make a group.' } } : {}) } : undefined} />
           </div>
@@ -2068,7 +2065,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   /** A new group of these, named at once. */
   gatherNew: (ids: string[]) => void
   /** The rows drawn by `entryOf` where given (a question as a question), else as a note. */
-  folds: (menuFor: (item: T) => RowItem[], entryOf?: (item: T) => Entry) => Omit<Folds, 'onNewNote'>
+  folds: (entryOf: (item: T) => Entry) => Omit<Folds, 'onNewNote'>
   reveal: (id: string) => boolean
   /** These notes carried onto a folder in the sidebar: into that group, at its end. */
   moveInto: (group: string, ids: string[]) => boolean
@@ -2439,7 +2436,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     born,
     noun: kind ? kind.noun[0] : tier === GEM_LIST ? 'gem' : 'question',
   }
-  const folds = (menuFor: (item: T) => RowItem[], entryOf: (item: T) => Entry = (item) => itemEntry(item as unknown as KeptNote, () => menuFor(item))): Omit<Folds, 'onNewNote'> => ({
+  const folds = (entryOf: (item: T) => Entry): Omit<Folds, 'onNewNote'> => ({
     bundles: now.map((one, at): Bundle => {
       return {
         head: headOf(one, at),

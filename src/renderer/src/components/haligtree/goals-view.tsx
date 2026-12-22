@@ -432,7 +432,7 @@ export function GoalAsker(): React.JSX.Element | null {
 }
 
 /** A goal as any list draws it: its name, then its days left, how far along, and its logs. */
-const goalEntry = (item: Item, today: string, menu?: RowItem[], onLog?: (id: string) => void): Entry => {
+const goalEntry = (item: Item, today: string, menu?: Entry['menu'], onLog?: (id: string) => void): Entry => {
   // Paused: its mark, "On ice since 1 Nov" said plainly, and its name in a cool, faded ink. A someday one keeps its telescope.
   if (onIce(item)) return {
     id: item.id,
@@ -1061,7 +1061,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
     pick(id)
     wantGoalLog(id)
   }
-  const entryOf = (one: Item): Entry => goalEntry(one, today, menuFor(one), logOn)
+  const entryOf = (one: Item): Entry => goalEntry(one, today, () => menuFor(one), logOn)
   // In Table, L logs progress on the keyboard's row, as its row's “+ Log” does.
   const logKey = useRef<() => boolean>(() => false)
   logKey.current = () => {
@@ -1145,7 +1145,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
           {listed.length > 0 && <>
           {needs.length > 0 && <h3 data-goals-rest className={`list-edge mt-6 ${GOALS_HEAD}`}>Your other goals</h3>}
           <NoteList groups={[['', entries]]} density="list" table="nuggets" selected={coming ?? open?.id} cursor={cursor} onCursor={setCursor} onPick={pick} chosen={several.chosen} picking={several.picking} className="list-edge mb-2"
-            folds={folding.rows ? { ...islandFolds(folding.folds(menuFor, entryOf)), picked: several.chosen, days: false, onNewNote: pick,
+            folds={folding.rows ? { ...islandFolds(folding.folds(entryOf)), picked: several.chosen, days: false, onNewNote: pick,
               parts: { of: partOf, take: takes, drop: toDay }, places: { said: (place, id) => tabMove(id, place)?.label ?? null, drop: (id, place) => tabMove(id, place)?.run() },
               } : undefined} />
           {/* What carrying a goal does, said once at the list's foot in the app's quiet line, never over the goals. */}
