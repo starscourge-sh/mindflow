@@ -34,16 +34,19 @@ export type Edge = {
  */
 export function edgeProps(edge: Edge): React.HTMLAttributes<HTMLElement> {
   const way = edge.fromRight ? -1 : 1
+  const stepOf = (grip: HTMLElement): number => edge.step ?? 16 / (edge.unit?.(grip) ?? 1)
   const fit = (width: number, [least, most]: readonly [number, number]): number => Math.max(least, Math.min(Math.max(least, most), width))
   return {
     role: 'separator',
     tabIndex: 0,
     'aria-orientation': 'vertical',
     'aria-label': edge.label,
-    // No room to move (a list already at its least beside an open page): it offers no drag, neither its arrow nor its line.
+    // No room to move, not even one arrow key's step (a list already at its least beside an open page): it offers no
+    // drag, neither its arrow nor its line.
     onPointerEnter: (event) => {
-      const [least, most] = edge.range(event.currentTarget)
-      event.currentTarget.toggleAttribute('data-fixed', most - least < 1)
+      const grip = event.currentTarget
+      const [least, most] = edge.range(grip)
+      grip.toggleAttribute('data-fixed', most - least < stepOf(grip))
     },
     // The caret stays in the note being written: an edge pressed is not a place to be.
     onMouseDown: (event) => event.preventDefault(),
@@ -59,7 +62,7 @@ export function edgeProps(edge: Edge): React.HTMLAttributes<HTMLElement> {
       event.preventDefault()
       const grip = event.currentTarget
       const was = edge.now(grip)
-      const next = fit(was + (event.key === 'ArrowRight' ? way : -way) * (edge.step ?? 16 / (edge.unit?.(grip) ?? 1)), edge.range(grip))
+      const next = fit(was + (event.key === 'ArrowRight' ? way : -way) * stepOf(grip), edge.range(grip))
       if (next === was) return
       chime('tap')
       edge.onMove(next, grip)

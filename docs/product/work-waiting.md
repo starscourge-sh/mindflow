@@ -427,6 +427,12 @@ Pictures 6517 to 6522 in the same folder.
 3. (picture 6538, goal rings at the screen's edge) "what was your answer here?": “Goals on screen” is “Always” in their book, so every new goal goes there. That setting is gone in W; a goal shows only when put there.
 4. "and why the dotted lines under words in my notes suddenly?": “Mark mistakes as I write” is on, and since 18 Dec (2471890a7) it marks notes kept in Writing as well as pages. In W a marked word says why when pointed at.
 
+**22 Dec, 15:06 to 15:20 (the owner), on the redrawn “Planning 2027” mock-up:**
+1. "much better¡ now i would like also (like some of the refs i gave you) a nice minial way of incormporating an image. e.g pretend that when i reached 1000subs on yt i took a picture and logged that / im not quite sure how to dicded when to show an image though, is it simplay if iu add a log with an image, or at a milestone? and while we are on it, how are logs shown here? and how now does a person add a new goal, and list them out?" In the mock-up: the year shows a picture only where its log reached a checkpoint; the month and the goal's page show every one. Being discussed, nothing built in the app.
+2. "one more goal i fort to mention was 8 books for the year (read)" In the mock-up.
+3. "i dont know if we finished the thought but remember i asked for synergy between tasks, practices and goals, what was the result of that?" Answered: work on a habit or practice now counts (done, not on main); the rest was never settled. My view: no new kind of thing, a checkpoint's lines are tasks and “Every week” is practices. Theirs to decide.
+4. "dnt i ask you to update the docs page of the website?" Yes: it had been held back for the app's update. In their site folder since 15:19 (`site-v3` at `5a16d24`), their 18 changed files as they were.
+
 ## Audit, 14 Dec: the true state of every item not marked done below
 
 Read-only check of docs/product/work-waiting.md items not marked done. Verdicts: FIXED (code evidence), PARTLY, OPEN (with size), OWNER (quoted).
