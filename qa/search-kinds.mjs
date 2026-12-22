@@ -325,8 +325,8 @@ try {
   const unclosed = []
   for (const [name, id, row] of [['Writing', 'articles', 'button[data-row][data-type]'], ['Gems', 'nuggets', 'button[data-row][data-type]'], ['Questions', 'questions', 'button[data-row][data-type]'], ['Goals', 'goals', 'button[data-row]'], ['Tasks', 'alltasks', '[data-task-row][data-id] [data-title]']]) {
     await go(id); await h.waitForTimeout(600)
-    await h.locator(`[data-pane-front] ${row}`).first().click(); await h.waitForTimeout(1200)
-    const head = h.locator('[data-pane-front] [data-note-head]:visible')
+    await h.locator(`[data-pane] ${row}`).first().click(); await h.waitForTimeout(1200)
+    const head = h.locator('[data-pane] [data-note-head]:visible')
     const last = head.locator('button:visible').last()
     if ((await last.getAttribute('data-close-beside').catch(() => null)) === null) { unclosed.push(`${name}: no ✕ at the end of its head`); continue }
     await last.click(); await h.waitForTimeout(700)

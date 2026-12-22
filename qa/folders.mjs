@@ -339,8 +339,9 @@ try {
   {
     const own = await reveal(`[data-page="articles"] button[data-row][data-id="${page}"]`)
     await own.click(); await wait(900)
-    await h.locator(`[data-open="${page}"] .tiptap.ProseMirror`).last().click(); await wait(300)
-    const inside = await h.evaluate(() => !!document.activeElement?.closest('.note-pane[data-open] .tiptap'))
+    // Its own words, the first box in its page: the last is “A thought for later…”.
+    await h.locator(`[data-open="${page}"] .tiptap.ProseMirror`).first().click(); await wait(300)
+    const inside = await h.evaluate(() => !!document.activeElement?.closest('.note-pane[data-open] .tiptap') && !document.activeElement.closest('[data-composer]'))
     await h.keyboard.press('Shift+Meta+m'); await wait(500)
     const up = await h.locator('[data-folder-picker]').isVisible()
     await h.keyboard.type('thes'); await wait(200); await h.keyboard.press('Enter'); await wait(700)
