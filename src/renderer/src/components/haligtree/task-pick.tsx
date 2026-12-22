@@ -6,7 +6,7 @@ import { haligtree, whenInLine, type Task } from '@/lib/haligtree'
 import { escapeLetsGo, useSelectAll } from '@/lib/select-all'
 import { usePicking, type Picking } from '@/lib/pick-range'
 import { moveToBin } from '@/lib/to-bin'
-import { kidsSaid } from '@/lib/tasks'
+import { dayWas, kidsSaid } from '@/lib/tasks'
 import { askProject, groupTasks, ungroupTasks } from '@/lib/projects'
 import { num } from '../../../../main/dates'
 import { Button } from '@/components/ui/button'
@@ -86,7 +86,7 @@ export function useTaskPick(shown: Task[], cursor: number, { here, off = false, 
   const done = (): Promise<void> => all((task) => haligtree.doneTask(task.id), (task, was) => haligtree.undoneTask(task.id, was), (n) => (n === 1 ? 'Done' : `${num(n)} done`), 'done')
   const move = (days: number): Promise<void> =>
     all(
-      (task) => haligtree.saveTask(task.id, { due: shiftTo(days, task.dueAt) }).then((before) => ({ due: task.dueAt, plan: task.planFor, ...(before === true ? {} : before) })),
+      (task) => haligtree.saveTask(task.id, { due: shiftTo(days, task.dueAt) }).then((before) => ({ ...dayWas(task), ...(before === true ? {} : before) })),
       (task, was) => haligtree.saveTask(task.id, was),
       (n, was) => kidsSaid(`${n === 1 ? 'Moved' : `Moved ${num(n)}`} to ${whenInLine(shiftTo(days), true)}`, ...was),
       'move'

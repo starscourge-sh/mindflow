@@ -881,7 +881,7 @@ export function Board({ editor, id, tools }: { editor: Editor; id: string; /** W
   const dated = async (lane: number, at: number, day: Date): Promise<void> => {
     const text = shape.lanes[lane].cards[at].node.firstChild?.textContent.trim()
     if (!text) return void (chime('nope'), toast('Write something on the card first', undefined, 'info'))
-    const due = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12).toISOString()
+    const due = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9).toISOString()
     // Said with why when it cannot be made; a task made here is taken back out by Undo, one already on the list is left.
     const made = await haligtree.addTask(text, id).then(async (one) => (one.existed || (await haligtree.saveTask(one.id, { due })), one))
       .catch((error: unknown) => (refuse(`The task couldn't be added: ${whyFailed(error)}.`, 'error'), null))

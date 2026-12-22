@@ -12,7 +12,7 @@ import { Chips } from './display'
 import { RowMenu, copy, type RowItem } from './row-menu'
 import { forMany } from './late-tasks'
 import { Kbd, Rolling, Tags, Tip, listEnd, pickStep, toast } from './ui'
-import { LengthChip, completeTask, startOn, taskMenu, useTaskNow } from './tasks-view'
+import { LengthChip, pressTask, startOn, taskMenu, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, SpentTip, useTaskTime } from './task-time'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
@@ -112,7 +112,7 @@ function Fits({ start, onClose }: { start: number; onClose: () => void }): React
   const doneThem = (): void => {
     const tasks = chosen()
     setPicked([])
-    if (tasks.length === 1) return void completeTask(tasks[0])
+    if (tasks.length === 1) return pressTask(tasks[0])
     chime('done')
     void haligtree.doneTasks(tasks.map((task) => task.id)).then((was) =>
       toast(`${num(tasks.length)} done`, () => void haligtree.undoneTasks(tasks.map((task, index) => ({ id: task.id, was: was[index] })))))

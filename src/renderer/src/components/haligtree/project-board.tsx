@@ -23,7 +23,7 @@ import { Island, Page, refuse, sayNow, toast, whyFailed } from './ui'
 import { RowMenu, copyLinkItem, type RowItem } from './row-menu'
 import { openItems } from '@/lib/open-ways'
 import { TaskInput, keptIn, useKept } from './task-input'
-import { TaskDetail, TaskLine, completeTask, taskMenu, useTaskNow } from './tasks-view'
+import { TaskDetail, TaskLine, completeTask, pressTask, taskMenu, useTaskNow } from './tasks-view'
 import { useTaskTime } from './task-time'
 import { openNote, sectionMenu, useFolderNotes, useSectionNaming } from '@/lib/sections'
 import { num } from '../../../../main/dates'
@@ -121,10 +121,6 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   // --- a task open beside the board, as beside Tasks' list
   const [opened, setOpened] = useState<TaskFull | null>(null)
   const pick = (task: string): void => void haligtree.task(task).then((got) => got && (chime('open'), setOpened(got)))
-  const tick = (task: Task): void => {
-    if (task.status === 'done') return void haligtree.saveTask(task.id, { status: 'open' }).then(() => (chime('unshelve'), toast('Not done after all', () => void haligtree.doneTask(task.id))))
-    void completeTask(task)
-  }
 
   // --- dragging cards between columns, and columns along
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 5 } }))
@@ -248,7 +244,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
     put.catch((error: unknown) => (setPlacing(null), refuse(`Not moved: ${whyFailed(error)}.`, 'error')))
     chime(lane === home ? 'shift' : 'move')
     const where = lane === home ? `Moved “${title}”` : task.status === 'done' ? `Not done; in ${target.title}` : section ? `Moved “${title}” to ${target.title}` : `Moved “${title}” out of its section`
-    sayNow(put, where, () => void put.then((was) => projects.unputSection(was)).then(() => void (task.status === 'done' && haligtree.doneTask(from))))
+    sayNow(put, where, () => void put.then((was) => projects.unputSection(was)).then(() => void (task.status === 'done' && haligtree.saveTask(from, { status: 'done', completedAt: task.completedAt }))))
   }
 
   // --- a task typed in at a column's foot lands in that section, last
@@ -307,7 +303,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
       const note = cursor && cursor.card >= 0 ? noteRef.current.get(order[cursor.lane]?.[cursor.card] ?? '') : undefined
       if (key === 'Enter' && note) return void (take(), openNote(note.type, note.id, onOpen))
       if (key === 'Enter' && task) return void (take(), pick(task.id))
-      if (key === ' ' && task) return void (take(), tick(task))
+      if (key === ' ' && task) return void (take(), pressTask(task))
       if (key === 'Escape' && cursor) return void (take(), chime('fold'), setCursor(null))
     }
     window.addEventListener('keydown', onKey, true)
@@ -320,7 +316,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
   const strip = useRef<HTMLDivElement>(null)
   const { ends, style: fade } = useSideEnds(strip)
   const cardItems = (task: Task, lane: number): RowItem[] => [
-    ...taskMenu(task, { open: () => pick(task.id), complete: () => tick(task), now }),
+    ...taskMenu(task, { open: () => pick(task.id), now }),
     sections.length > 0 && task.status === 'open' && 'separator',
     sections.length > 0 && task.status === 'open' && {
       label: 'Move to section',
@@ -391,7 +387,7 @@ export function ProjectBoard({ id, name, folder, lead, said, actions, onOpen }: 
                         return task ? (
                           <TaskCard key={one} task={task} lane={at} home={homeOf(one)} here={!!cursor && cursor.lane === at && cursor.card === n}
                             menu={() => cardItems(task, at)}>
-                            <TaskLine task={task} time={time} project compact onTick={() => tick(task)} onRow={() => (setCursor({ lane: at, card: n }), pick(task.id))} {...kidsLine(task)} />
+                            <TaskLine task={task} time={time} project compact onTick={() => pressTask(task)} onRow={() => (setCursor({ lane: at, card: n }), pick(task.id))} {...kidsLine(task)} />
                           </TaskCard>
                         ) : null
                       })}

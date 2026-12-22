@@ -13,7 +13,7 @@ import { BUCKETS, bucket, isNewTask, kidCounts, makeListTasks, makeTask, nestSub
 import { readLines, tasksOf } from '../../../../main/day-lines'
 import { Count, Empty, Tags, typing, useListKeys, Strip, VirtualList } from './ui'
 import { Chips, Display, arrange, useView } from './display'
-import { PartOf, TaskPriority, TaskRename, TaskWhen, landed, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
+import { PartOf, TaskPriority, TaskRename, TaskWhen, TouchedDot, landed, pressSaid, useTickOff, moveTo, openUnlessRenamed, taskFacets, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { DOT_IN_LINE, SessionDot, TaskSpent, useTaskTime, type TaskTime } from './task-time'
 import { frogOn } from '@/lib/day-plan'
 import { TaskInput, keptIn, setPriority, tickRing, tickSaid, useKept } from './task-input'
@@ -113,7 +113,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
   const tasks = example ? examples : real
   const [draft, setDraft] = useState('')
   const kept = useKept()
-  const { ticking, tickOff: tick } = useTickOff(260, real)
+  const { ticking, tickOff: tick, press } = useTickOff(260, real)
   // The row a thought is being written under, without opening the task.
   const [glossing, setGlossing] = useState<string | null>(null)
   // Every task list, not only today's: the same cuts as the main window.
@@ -176,7 +176,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
       if (/^[0-4]$/.test(event.key)) setPriority(task, Number(event.key))
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
       else if (event.key === ';' && !open) (event.preventDefault(), chime('tap'), setGlossing(task.id))
-      else if (event.key === 'e') tick(task)
+      else if (event.key === 'e') press(task)
       else if (days !== undefined) move(task, days)
     }
     window.addEventListener('keydown', onKey)
@@ -188,7 +188,7 @@ export function TodayPanel({ onOpen, open }: { onOpen: (id: string) => void; ope
   // its own task or marks change, so opening one redraws two rows, not all of
   // them (a long No date list took a fifth of a second to draw over on a click).
   const act = useRef<RowActs>(null as unknown as RowActs)
-  act.current = { onOpen, tick, move, frog, now, several, gloss: setGlossing, endGloss: () => setGlossing(null), foldKids }
+  act.current = { onOpen, tick, press, move, frog, now, several, gloss: setGlossing, endGloss: () => setGlossing(null), foldKids }
   // Today's three, numbered as on Today's page: a column for the numbers only when one of them is here.
   const three = todayOrder?.three ?? []
   const ranked = due.some((task) => three.includes(task.id))
@@ -374,7 +374,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
     >
       {/* A focus session running on it: the dot stands in the number's column while it runs, as in Tasks, and nothing in the row moves. */}
       {rank !== undefined && <span data-rank-column className="mt-px flex w-2.5 shrink-0 justify-center">{time.running?.taskId === task.id ? <SessionDot id={task.id} time={time} className="relative flex h-[1.125rem] items-center" /> : rank > 0 && <ThreeMark n={rank} />}</span>}
-      <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
+      <Tip label={pressSaid(task)}>
       <button
         type="button"
         data-task-tick
@@ -383,7 +383,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
         role="checkbox"
         aria-checked={done}
         aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)}
-        onClick={() => (done ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : act.current.tick(task))}
+        onClick={() => act.current.press(task)}
         // The tick shows only over the circle itself: the row opens the
         // task, and a tick there read as if a click would complete it.
         className="group/tick relative after:absolute after:-inset-1 after:rounded-full mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors"
@@ -391,6 +391,7 @@ const TaskRow = memo(function TaskRow({ task, act, rank, open, cursor, picked, r
         style={{ borderColor: 'var(--muted-foreground)', ...tickRing(task.priority), ...(ticking || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}
       >
         <Check className={`size-2.5 transition-opacity ${ticking || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+        <TouchedDot task={task} going={ticking} />
       </button>
       </Tip>
       {/* The row opens the task where its notes and sessions are. */}

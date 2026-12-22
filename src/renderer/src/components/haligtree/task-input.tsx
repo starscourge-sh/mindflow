@@ -18,7 +18,7 @@ import { CalendarDays, Timer, X } from 'lucide-react'
 
 import { chime, step } from '@/lib/sound'
 import { useLive, haligtree, type Task } from '@/lib/haligtree'
-import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey, spanWords } from '@/lib/tasks'
+import { BUCKETS, PRIORITY_TINT, bucket, levelSaid, planKey, putDayBack, spanWords } from '@/lib/tasks'
 import { hoursSaid } from '@/lib/day-plan'
 import { useFocusRefWhenShown } from '@/lib/reads-in'
 import { PRIORITY_NAMES, TAG_HERE, bucketOf, readTask, readySaid, type ReadTask, type Span } from '../../../../main/task-words'
@@ -78,13 +78,12 @@ export function setPriority(task: Pick<Task, 'id' | 'priority'>, level: number):
 }
 
 /** Put a task in a later list, without a day, and say so: undo gives the day back. */
-export function planFor(task: Pick<Task, 'id' | 'dueAt' | 'deadline' | 'planFor'> & { heldAt?: string | null }, which: keyof typeof BUCKETS): void {
+export function planFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'deadline' | 'planFor'> & { heldAt?: string | null }, which: keyof typeof BUCKETS): void {
   // Maybe is a hold, never a later list (main: "someday is maybe"): already held is already there.
   if (which === 'someday' ? !!task.heldAt : bucket(task) === which) return chime('nope')
-  const was = { due: task.dueAt, plan: task.planFor }
   void haligtree.saveTask(task.id, { plan: planKey(which) }).then((before) => {
     chime('later')
-    toast(`Moved to ${BUCKETS[which]}`, () => void haligtree.saveTask(task.id, { ...(was.due ? { due: was.due } : { plan: was.plan }), ...(before === true ? {} : before) }))
+    toast(`Moved to ${BUCKETS[which]}`, () => void putDayBack(task, before === true ? {} : before))
   })
 }
 

@@ -11,7 +11,7 @@ import TriangleAlertIcon from '@/components/ui/triangle-alert-icon'
 import '@/assets/styles/_variables.scss'
 import { chime } from '@/lib/sound'
 import { call, useAppearance, haligtree, type TaskFull } from '@/lib/haligtree'
-import { taskName } from '@/lib/tasks'
+import { taskName, touchedDays, touches } from '@/lib/tasks'
 import { clock, useMinute } from '@/lib/clock'
 import { ISLAND } from '@/lib/float'
 import { Tip, whyFailed } from './ui'
@@ -25,6 +25,7 @@ import { usePatience } from '@/lib/patience'
 import type { Nudge } from '../../../../main/nudge'
 import { sleptSaid } from '@/lib/slept'
 import { still } from '@/lib/motion'
+import { dayKey } from '../../../../main/dates'
 import { offerUndo, takeBack } from '@/lib/float-undo'
 import { OFFER_LENGTH, answerOffer, offerLead, offerSaid, practices, startPractice, suggestSaid, timeSaid } from '@/lib/practices'
 import CheckIcon from '@/components/ui/checked-icon'
@@ -237,6 +238,13 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
   const tick = (event: React.MouseEvent): void => {
     event.stopPropagation()
     if (ticked) return
+    // One that runs over days is touched for today, as its circle does in every list (lib/tasks.ts `touches`): done is for its last day.
+    if (task && touches(task)) {
+      const was = task.touched ?? null
+      chime('tick')
+      return void haligtree.saveTask(nudge.id, { touched: JSON.stringify([...new Set([...touchedDays(task), dayKey()])].sort()) }).then(() => haligtree.alertSeen(nudge.id))
+        .then(() => onSaid({ words: `Touched today: ${name}`, undo: () => haligtree.saveTask(nudge.id, { touched: was }) }), refused)
+    }
     chime('done')
     setTicked(true)
     // The check is seen landing in the ring before the card says “Done” with Undo.
@@ -246,7 +254,7 @@ function TaskDue({ nudge, wait, act, onSaid, refused, failed }: {
   return (
     <div {...wait} data-nudge-task role="group" aria-label={`${name}, ${lead}`} onClick={open} className={`${SHEET} group/card cursor-pointer px-3.5 pt-3 pb-3`}>
       <div className="flex items-start gap-3">
-        <Tip label={tickSaid('Complete', task?.priority)}>
+        <Tip label={task && touches(task) ? 'Touched it today: a dot on its day. Done is for its last day' : tickSaid('Complete', task?.priority)}>
           <button type="button" data-nudge-done data-task-tick data-priority={task?.priority || undefined} role="checkbox" aria-checked={ticked} aria-label={tickSaid(name, task?.priority)} onClick={tick}
             className="group/tick relative mt-px flex size-[1.0588rem] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors after:absolute after:-inset-[5px] after:rounded-full hover:bg-accent"
             style={ticked ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : tickRing(task?.priority)}>

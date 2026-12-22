@@ -40,7 +40,7 @@ import { BesideContext, useShowInList, useShowLine } from '@/lib/show-in-list'
 import { readAhead, readFresh, readNow, useAfterFirstPaint } from '@/lib/early-read'
 import { NoteComing } from './note-coming'
 import { SpanStrip } from './span-strip'
-import { isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
+import { dayWas, giveDay, putDayBack, touchedNow, touches, isNewTask, newestFirst, fromBefore, gotDone, running, setSpan, spanOf, spanSaid, spanWords, touchToday, touchedDays, BUCKETS, READY_LEADS, bucket, closeTask, homeOf, nestSubtasks, noDate, onTab, standsIn, threeOf, todayParts, TASK_ORDERS, waitsOnTask, kidsSaid, type TaskTab, gettingReady, makeTask, renameTask, onToday, placed, readySaid, snooze, snoozeDays, snoozeItems, snoozed, taskName, taskToNote, toNoteItem, toFolderItem , topCount, topName, topSaid, topWord , kidCounts, typeName, useKidFolds, useTypedName } from '@/lib/tasks'
 import { dateIn, PRIORITY_NAMES, type ReadTask } from '../../../../main/task-words'
 import { arrayMove } from '@dnd-kit/sortable'
 import { openRows, placeOf, ROWS_MOVING, shutRows } from '@/lib/row-folds'
@@ -485,14 +485,8 @@ export function spanFor(task: Pick<Task, 'id' | 'dueAt' | 'allDay'> & Partial<Pi
  * time set gives it its hour on the calendar (no longer all day).
  */
 export function setDue(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & Partial<Pick<Task, 'spanEnd'>>, due: string | null, timed = false): void {
-  const was = { due: task.dueAt, plan: task.planFor, allDay: task.allDay }
   // A task that runs over days keeps its length when its first day moves, and its subtasks go with it (main, saveTask).
-  // A day given to a task with none, no time set: all day, as the picker says. Saved with no word on it, the task kept
-  // its 9:00 and the notice said "Sunday 9:00" over a picker that said "All day" (the owner, 18 Dec).
-  const allDay = timed ? false : !task.dueAt || !!task.allDay
-  void haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : due && !task.dueAt ? { allDay: 1 } : {}) }).then((before) => {
-    toast(due ? kidsSaid(`Moved to ${whenInLine(due, allDay)}`, before) : 'No date now', guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
-  })
+  void giveDay(task, due, timed)
 }
 
 /** A task's must-be-done-by day, pressable where it shows, as its date is: changed or taken off, with an Undo. */
@@ -514,15 +508,8 @@ function setDeadline(task: Pick<Task, 'id' | 'deadline' | 'deadlineTimed'>, dead
 }
 
 /** Move a task to a day from now, and say where: one wording for keys, menus and buttons. */
-export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, days: number): Promise<unknown> => {
-  const due = shiftTo(days, task.dueAt)
-  const was = { due: task.dueAt, plan: task.planFor }
-  // Undone, the reschedule it counted and the reminder it reset go back too.
-  return haligtree.saveTask(task.id, { due }).then((before) => {
-    chime('tap')
-    toast(kidsSaid(`Moved to ${whenInLine(due, !task.dueAt || !!task.allDay)}`, before), guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
-  })
-}
+export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, days: number): Promise<unknown> =>
+  giveDay(task, shiftTo(days, task.dueAt)).then(() => chime('tap'))
 
 /**
  * Done, heard and seen first, then undoable from the notice: a routine goes
@@ -543,7 +530,9 @@ export const moveTo = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, 
 // Only a row that will be gone once done leaves: today's three keep a done task in its slot, ticked, so a row there that
 // faded out came back a moment later as if it were brought back (the owner, 1 Dec). It fills and strikes, and stays.
 export const TICK_LEAVE_MS = 640
-export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt' | 'stepOf'>[]): { ticking: (id: string) => boolean; tickOff: (task: Task) => void } {
+/** `tickOff` finishes a task (its menu's “Mark it done”); `press` is its circle and E (`pressTask`). */
+export type TickOff = { ticking: (id: string) => boolean; tickOff: (task: Task) => void; press: (task: Task) => void }
+export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status' | 'dueAt' | 'stepOf'>[]): TickOff {
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
   // Saved as done, waiting for the list to say so: each with the day it had when ticked.
   const saved = useRef(new Map<string, string | null>())
@@ -568,7 +557,7 @@ export function useTickOff(ms: number, tasks: readonly Pick<Task, 'id' | 'status
     // The read may have come back before the save's answer: settled at once then.
     setTimeout(() => void completeTask(task, true).then(() => (going.forEach((one) => saved.current.set(one.id, one.dueAt)), settle()), () => drop(...going.map((one) => one.id))), still() ? 0 : Math.max(ms, TICK_LEAVE_MS))
   }
-  return { ticking: (id) => ids.has(id), tickOff }
+  return { ticking: (id) => ids.has(id), tickOff, press: (task) => pressTask(task, tickOff) }
 }
 
 /**
@@ -627,10 +616,32 @@ const tryFive = (task: Pick<Task, 'id' | 'title'>): void =>
     window.api.showFocus(true)
   })
 
-/** Not done after all: a done task opened again, as its tick was taken back, with Undo. */
+/**
+ * A task's circle pressed, or E, wherever the task is drawn: one that is done opens again, one that runs over days is
+ * touched for today until its last day, any other is done. `finish` is how this list ticks one off, `reopen` how it
+ * opens one. Only Tasks asked whether a task runs over days: the same press on Home, the Calendar, the Matrix or a
+ * project's board finished on Monday what was planned to Friday (22 Dec). A menu's “Mark it done” finishes the lot.
+ */
+export function pressTask(task: Task, finish: (task: Task) => void = (one) => void completeTask(one), reopen: (task: Task) => void = notDone): void {
+  if (task.status === 'done') return reopen(task)
+  if (touches(task)) return touchToday(task)
+  finish(task)
+}
+/** What a press on its circle will do, for its tip: `plain` for a task of one day. */
+export const pressSaid = (task: Task, plain = 'Complete'): string =>
+  task.status === 'done' ? 'Not done after all'
+    : touches(task) ? (touchedNow(task) ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day')
+      : tickSaid(plain, task.priority)
+/** The green dot in the circle of a task touched today, while it runs over days (item 307): one mark in every list. */
+export const TouchedDot = ({ task, going = false }: { task: Task; going?: boolean }): React.JSX.Element => {
+  const on = touchedNow(task) && !going
+  return <span aria-hidden data-touched-dot={on || undefined} className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${on ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
+}
+
+/** Not done after all: a done task opened again, as its tick was taken back, with Undo putting it back as it was ticked. */
 export const notDone = (task: Pick<Task, 'id' | 'dueAt' | 'deadline' | 'completedAt'>): void =>
   void haligtree.undoneTask(task.id, { dueAt: task.dueAt, doneAt: task.completedAt ?? new Date().toISOString(), notifiedAt: new Date().toISOString(), deadlineAt: task.deadline })
-    .then(() => (chime('back'), quietly(() => void haligtree.doneTask(task.id))))
+    .then(() => (chime('back'), quietly(() => void haligtree.saveTask(task.id, { status: 'done', completedAt: task.completedAt }))))
 
 /**
  * "Pick a date…" from a menu: the task opens, its Scheduled date picker open
@@ -777,10 +788,9 @@ async function turnIntoGoal(task: Task): Promise<void> {
 
 /** The way into Maybe (a task planned for someday goes there, main's someday_is_maybe), with no count left over to ask again; Undo puts the day and the counts back. */
 const toSomeday = (task: Task): void => {
-  const was = { due: task.dueAt, plan: task.planFor, rollovers: task.rollovers ?? 0, reschedules: task.reschedules }
   void haligtree.saveTask(task.id, { plan: 'someday', rollovers: 0, reschedules: 0 }).then(() => {
     chime('later')
-    toast('Moved to Maybe', () => void call('task:back', task.id).then(() => haligtree.saveTask(task.id, { due: was.due, plan: was.plan, rollovers: was.rollovers, reschedules: was.reschedules })))
+    toast('Moved to Maybe', () => void putDayBack(task, { rollovers: task.rollovers ?? 0, reschedules: task.reschedules }))
   })
 }
 
@@ -827,10 +837,7 @@ function TaskAsk({ task, ask, onPick, onClose, className = '' }: { task: Task; a
             a "Tomorrow" button beside it was a second way to do the same. */}
         <Button variant="ghost" size="sm" onClick={() => void freshCount(task).then(() => (chime('settled'), toast('Kept for today: the count starts again')))}>Do it today</Button>
         <DatePicker chip quick time allDay={!!task.allDay} value={task.dueAt ?? null} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'm-0')}
-          onChange={(due) => {
-            const was = { due: task.dueAt ?? null, plan: task.planFor ?? null }
-            void freshCount(task).then(() => haligtree.saveTask(task.id, { due })).then((before) => (chime('tap'), toast(due ? kidsSaid(`Moved to ${whenInLine(due, !!task.allDay)}`, before) : 'No date', () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) }))))
-          }}>Another day…</DatePicker>
+          onChange={(due, timed) => void freshCount(task).then(() => giveDay(task, due, timed)).then(() => chime('tap'))}>Another day…</DatePicker>
         <Button variant="ghost" size="sm" onClick={() => toSomeday(task)}>Maybe</Button>
         {/* The older answer, kept: smaller, by a new name. The name is selected to write over, wherever the task is open. */}
         <Button variant="ghost" size="sm" onClick={() => void freshCount(task).then(() => {
@@ -1145,12 +1152,12 @@ const DONE = 'Done'
 /** The parts of a list a dropped task is put on the day of: how many days from today. */
 const DAY_PARTS: Record<string, number> = { Today: 0, Tomorrow: 1 }
 /** A task put on a day by a drop: its day, and a deadline already gone by moved to that day too; with what it was, for Undo. */
-const onDay = (task: Task, days: number): { was: Partial<Record<'due' | 'plan' | 'deadline', string | null>>; patch: Partial<Task>; save: { due: string; deadline?: string } } => {
+const onDay = (task: Task, days: number): { was: TaskPatch; patch: Partial<Task>; save: { due: string; deadline?: string } } => {
   const due = shiftTo(days, task.dueAt)
   const late = !!task.deadline && Date.parse(task.deadline) < Date.parse(due)
   const deadline = late ? shiftTo(days, task.deadline) : undefined
   return {
-    was: { due: task.dueAt ?? null, plan: task.planFor ?? null, ...(late ? { deadline: task.deadline ?? null } : {}) },
+    was: { ...dayWas(task), ...(late ? { deadline: task.deadline ?? null } : {}) },
     patch: { dueAt: due, ...(deadline ? { deadline } : {}) },
     save: { due, ...(deadline ? { deadline } : {}) }
   }
@@ -1944,7 +1951,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
       // ; a thought on the row, into the task's log; with the task open, its log takes the key.
       if (event.key === ';' && !open) return (event.preventDefault(), chime('tap'), setGlossing(task.id))
       // e completes, as in Todoist.
-      if (event.key === 'e') return complete(task)
+      if (event.key === 'e') return pressTask(task, complete)
       const days = { t: 0, m: 1, w: 7 }[event.key]
       if (days === undefined) return
       moveTo(task, days)
@@ -1955,10 +1962,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
 
   // Ticking the task open beside the list opens the next one, as the stepper's ↓ would: the done one never stays open
   // in front of you (the user, 25 Nov). The last one left closes it.
-  const complete = (task: Task, whole = false): void => {
-    // A task that runs over days, ticked before its last day: touched today, a dot on its bar; done is for its last day,
-    // or its menu's “Done” (item 307).
-    if (!whole && task.status === 'open' && running(task) && dayKey() < (task.spanEnd ?? '')) return touchToday(task)
+  const complete = (task: Task): void => {
     if (task.id === open?.id && task.status === 'open') {
       const at = shown.findIndex((one) => one.id === task.id)
       const next = shown.slice(at + 1).find((one) => one.status === 'open') ?? shown.slice(0, Math.max(0, at)).reverse().find((one) => one.status === 'open')
@@ -2291,9 +2295,8 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
     if (!task) return
     // The Upcoming tab and the "For tomorrow" box under the list (tomorrow-lines.tsx) both mean tomorrow; only Later is someday.
     if (place === 'upcoming' || place === 'tomorrow') return void moveTo(task, 1)
-    const was = { due: task.dueAt ?? null, plan: task.planFor ?? null }
     chime('later')
-    sayNow(haligtree.saveTask(id, { due: null, plan: 'someday' }), 'Moved to Maybe', () => void call('task:back', id).then(() => haligtree.saveTask(id, was)))
+    sayNow(haligtree.saveTask(id, { due: null, plan: 'someday' }), 'Moved to Maybe', () => void putDayBack(task))
   }
 
   // --- writing in Today's list ---------------------------------------------
@@ -2825,7 +2828,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                       <SortableRow key={task.id} id={task.id}>
                       <RowMenu items={() => several.menu(task) ?? [
                         // On every tab, a subtask written in place under it; in a project with sections, into another: each in its island.
-                        ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task, true), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
+                        ...taskMenu(task, { open: () => pick(task.id), complete: () => complete(task), frog: frogOn(settings), now, thought: () => setGlossing(task.id),
                           step: example ? undefined : () => addSubtaskHere(task.id),
                           moreMoves: sectionsHere.length && task.status === 'open' ? [{ label: 'A section', alone: 'Move to', items: [{ id: '', name: 'No section' }, ...sectionsHere].filter((one) => one.id !== (task.taskSection ?? '')).map((one) => ({ label: one.name, run: () => dropInPart(task.id, `tsection:${one.id}`) })) }] : [] }),
                         ...several.rowItems(task.id)
@@ -2868,7 +2871,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
                           // Nor the tags its task wears already: "#dev" said once, on the task.
                           shared={nested.has(task.id) ? taskName(every.find((one) => one.id === task.stepOf)?.title ?? '').tags : undefined}
                           picked={several.chosen.includes(task.id)}
-                          onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : complete(task))}
+                          onTick={() => pressTask(task, complete)}
                           onRow={(event) => several.click(event, task.id) || (setCursor(index), pick(task.id))}
                           more={!!(later || kids.all > 0 || (carried(task) > 0 && !task.heldAt))}
                           extra={<>
@@ -3160,8 +3163,6 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
   const sought = useContext(Sought)
   const hit = !sought || task.title.toLowerCase().includes(sought)
   const faded = !!sought && !hit ? 'opacity-45 transition-opacity duration-200' : 'transition-opacity duration-200'
-  // Touched today, while it runs over days: a light mark, the circle ringed green with a dot in it (item 307).
-  const touched = !done && running(task) && touchedDays(task).includes(dayKey())
   return (
     <>
       {/* The circle's own column. One of the day's three wears its number in the margin left of it, level with the name,
@@ -3171,13 +3172,13 @@ export function TaskLine({ task, rank = 0, going = false, frog = false, time, pr
           moves into the title or the row (23 Nov). */}
       <span className={`relative flex shrink-0 flex-col items-center gap-1 ${faded}`}>
         {rank > 0 && <ThreeMark n={rank} done={done} className="absolute top-0 right-full mr-[calc(var(--list-ink)-var(--list-edge)+0.5rem)] flex h-[22px] items-center leading-none" />}
-        <Tip label={done ? 'Not done after all' : running(task) && dayKey() < (task.spanEnd ?? '') ? (touched ? 'Touched today: press again to take it back' : 'Touched it today: a dot on its day. Done is for its last day') : tickSaid('Complete', task.priority)}>
-          <button type="button" onClick={onTick} data-task-tick data-touched={touched || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
+        <Tip label={pressSaid(task)}>
+          <button type="button" onClick={onTick} data-task-tick data-touched={touchedNow(task) || undefined} data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(name.text, done ? 0 : task.priority)}
             // The tick shows only over the circle, never the row.
             className={`group/tick relative flex shrink-0 cursor-pointer after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent ${small ? 'mt-1 size-3.5' : 'mt-0.5 size-[1.0588rem]'}`}
             style={{ ...tickRing(task.priority), ...(going || done ? { borderColor: 'var(--tt-color-text-green)', background: 'var(--tt-color-text-green)' } : {}) }}>
             <Check className={`${small ? 'size-2.5' : 'size-3'} transition-opacity ${going || done ? 'opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
-            <span aria-hidden className={`absolute size-1.5 rounded-full bg-(--tt-color-text-green) transition-[opacity,scale] duration-200 ${touched && !going ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} />
+            <TouchedDot task={task} going={going} />
           </button>
         </Tip>
         {/* A focus session running on it: its dot under the circle, and nothing in the row moves (task-time.tsx). One of the
@@ -4004,14 +4005,14 @@ function Checklist({ task, onOpen }: { task: TaskFull; onOpen?: (type: string, i
   const tick = (index: number): void => {
     const kid = kids[index]
     if (kid.status === 'open') {
+      if (touches(kid)) return touchToday(kid)
       chime('done')
       void haligtree.doneTask(kid.id).then((was) => quietly(() => void haligtree.undoneTask(kid.id, was)))
       // The last one ticked: finishing the task is offered, never done for you.
       if (task.status === 'open' && kids.every((one) => one.id === kid.id || one.status === 'done'))
         toast('All done: finish the task too?', undefined, 'info', { label: 'Finish it', key: 'F', run: () => void completeTask(task) })
     } else {
-      chime('off')
-      void haligtree.saveTask(kid.id, { status: 'open' }).then(() => quietly(() => void haligtree.saveTask(kid.id, { status: 'done', completedAt: kid.completedAt })))
+      notDone(kid)
     }
   }
   const place = at === null ? kids.length : Math.min(at, kids.length)

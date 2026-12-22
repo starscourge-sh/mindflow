@@ -1055,5 +1055,66 @@ try {
     gaps: [...document.querySelectorAll('[data-matrix-list] [data-task-title]')].filter((one) => one.offsetHeight > one.querySelector('[data-title]').offsetHeight + 8 && !one.querySelector('[data-length-pick]:not([data-length-pick=""])')).map((one) => one.textContent)
   }))
   check('…its boxes\' heads break no words over two lines, and no name has an empty line under it', !tidy.broken.length && !tidy.gaps.length, JSON.stringify(tidy))
+  {
+    // One press, one meaning, wherever a task is drawn (22 Dec: a task running to Friday was only touched for the day on
+    // Tasks, and the same press on Home, the Calendar and the matrix finished it): its circle touches today, pressed again
+    // it takes that back, and the task is open all the while.
+    await h.keyboard.press('Escape'); await h.waitForTimeout(500)
+    const side = async (name) => { await h.locator('aside [data-side-row]', { hasText: new RegExp(`^${name}`) }).first().click(); await h.waitForTimeout(1500) }
+    const day = await h.evaluate(() => { const at = new Date(); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}` })
+    const named = async (title) => (await s.v('tasks')).find((t) => t.title.startsWith(title))
+    const examIs = async () => { const one = await named('Revise for the astrophysics exam'); return `${one?.status}${JSON.parse(one?.touched ?? '[]').includes(day) ? ', touched' : ''}` }
+    const examId = (await named('Revise for the astrophysics exam'))?.id
+    const places = {
+      matrix: [() => null, h.locator('[data-matrix-list] [data-card]', { hasText: 'Revise for the astrophysics exam' }).first().locator('[data-task-tick]')],
+      Home: [() => side('Home'), h.locator('[data-page] [data-index]', { hasText: 'Revise for the astrophysics exam' }).first().locator('[data-task-tick]')],
+      Calendar: [() => side('Calendar'), h.locator(`[data-cal-task-bar="${examId}"] [data-cal-tick]`).first()]
+    }
+    const pressed = {}
+    for (const [where, [go, circle]] of Object.entries(places)) {
+      await go()
+      await circle.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
+      await circle.click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1200)
+      const once = await examIs()
+      await circle.click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1200)
+      pressed[where] = [once, await examIs()]
+    }
+    check('a task running over days: its circle on the matrix, Home and the Calendar touches today and never finishes it; pressed again, that is taken back',
+      Object.values(pressed).every(([once, again]) => once === 'open, touched' && again === 'open'), JSON.stringify(pressed))
+    // Ticked by mistake on Home and its circle pressed again: open, and nothing counted for the day (its page, Stats and
+    // the week's digest read the same ticks). Only Undo took the count back before.
+    await s.v('task:add', 'Oil the bike chain', null, true)
+    await side('Home')
+    const chain = h.locator('[data-page] [data-index]', { hasText: 'Oil the bike chain' }).first().locator('[data-task-tick]')
+    const countedToday = async () => { const id = (await named('Oil the bike chain'))?.id; return (await s.v('notes:day', day)).done.some((one) => one.id === id) }
+    await chain.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
+    await chain.click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1600)
+    const countedOnce = await countedToday()
+    // Gone from Home once done, or struck there: opened again from Tasks' “Done”, by its circle, as a person looks for it.
+    await side('Tasks'); await h.getByRole('tab', { name: 'Today' }).first().click(); await h.waitForTimeout(900)
+    const doneRow = h.locator('[data-task-row][data-done-today]', { hasText: 'Oil the bike chain' }).first()
+    await doneRow.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
+    await doneRow.locator('[data-task-tick]').click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1200)
+    check('a task ticked by mistake, its circle pressed again: open, and no longer counted as done that day', countedOnce && (await named('Oil the bike chain'))?.status === 'open' && !(await countedToday()),
+      JSON.stringify({ countedOnce, status: (await named('Oil the bike chain'))?.status, counted: await countedToday() }))
+    // Put in Maybe from its row's menu, then Undo: a task with a time has it again (22 Dec: it came back all day), and one
+    // with no day is out of Maybe again (it stayed there).
+    const maybeAndBack = async (words, tab) => {
+      const { id } = await s.v('task:add', words, null)
+      await h.getByRole('tab', { name: tab }).first().click(); await h.waitForTimeout(1200)
+      const read = async () => { const one = (await s.v('tasks')).find((t) => t.id === id); return one ? [one.dueAt, one.dueAt ? !!one.allDay : null] : 'in Maybe' }
+      const was = await read()
+      const row = h.locator(`[data-task-row][data-id="${id}"] [data-title]`).first()
+      await row.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => null)
+      await row.click({ button: 'right', timeout: 4000 }).catch(() => null); await h.waitForTimeout(400)
+      await h.getByRole('menuitemradio', { name: 'Maybe' }).first().click({ timeout: 4000 }).catch(() => null); await h.waitForTimeout(1200)
+      const away = await read()
+      await h.locator('[data-toast] button', { hasText: 'Undo' }).first().click({ timeout: 3000 }).catch(() => null); await h.waitForTimeout(1200)
+      return { was, away, back: await read() }
+    }
+    const kept = [await maybeAndBack('Ring the dentist today 11:58pm', 'Today'), await maybeAndBack('Learn the banjo', 'Later')]
+    check('put in Maybe and undone, a task with a time has its time again and one with no day is out of Maybe again',
+      kept.every((one) => one.away === 'in Maybe' && JSON.stringify(one.back) === JSON.stringify(one.was)) && kept[0].was[1] === false, JSON.stringify(kept))
+  }
 } catch (error) { if (!error.skip) check('ran', false, error.stack) } finally { await close() }
 done()

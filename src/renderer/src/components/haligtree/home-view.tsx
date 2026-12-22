@@ -29,7 +29,7 @@ import { tagColour } from './tag-read'
 import { Avatar } from './avatar'
 import { SiteIcon } from './site-block-field'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
-import { TaskPriority, TaskWhen, taskMenu, useTaskNow, useTickOff } from './tasks-view'
+import { TaskPriority, TaskWhen, TouchedDot, pressSaid, taskMenu, useTaskNow, useTickOff } from './tasks-view'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
 import { KidsFold, useKidsTurn } from './kids-fold'
 import { Branches } from './branches'
@@ -449,12 +449,13 @@ function TaskRow({ row, tick, actions, time, onTurn, goes }: { row: TreeRow; tic
     <ListRow card={card} actions={actions} place={twigs(row)} className={`${goes ? 'mf-tick-leave' : ''} ${under ? 'ml-7' : ''}`} lead={<>
       {/* A focus session running on it: the dot in the margin, as Today's rows have it. */}
       {time && <SessionDot id={task.id} time={time} className="absolute right-full mr-1 flex w-3 items-center justify-end top-2 h-5" />}
-      <Tip label={was ? 'Not done after all' : tickSaid('Mark it done', task.priority)}>
+      <Tip label={pressSaid(task, 'Mark it done')}>
         <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} aria-label={was ? 'Not done after all' : tickSaid('Complete', task.priority)}
-          onClick={() => (was ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : tick.tickOff(task))}
+          onClick={() => tick.press(task)}
           className={`group/tick relative flex ${under ? 'mt-1 size-3.5' : 'mt-0.5 size-[1.0588rem]'} shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent`}
           style={done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
           <Check className={`${under ? 'size-2.5' : 'size-3'} transition-opacity ${done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+          <TouchedDot task={task} going={done} />
         </button>
       </Tip>
     </>

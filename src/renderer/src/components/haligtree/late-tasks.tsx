@@ -10,7 +10,7 @@ import type { RowItem } from './row-menu'
 import { DatePicker } from './date-picker'
 import { quietly, toast } from './ui'
 import { askTag } from '@/lib/ask-tag'
-import { BUCKETS, isLate, lateDay, planKey, readySaid, spanOf, spanPatch, spanWords, taskName, kidsSaid } from '@/lib/tasks'
+import { BUCKETS, dayWas, isLate, lateDay, planKey, putDayBack, readySaid, spanOf, spanPatch, spanWords, taskName, kidsSaid } from '@/lib/tasks'
 import { PRIORITY_NAMES } from '../../../../main/task-words'
 import { dayjs, dayKey, num } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
@@ -35,7 +35,7 @@ const dayFor = (where: Where, nth: number): dayjs.Dayjs =>
 /** `noun`: how the notice names them, one and many. */
 async function rescheduleAll(list: Task[], where: Where, noun: [string, string] = ['the late task', 'late tasks']): Promise<void> {
   if (!list.length) return chime('nope')
-  const was = list.map((task) => ({ id: task.id, due: task.dueAt, plan: task.planFor }))
+  const was = list.map((task) => ({ id: task.id, day: dayWas(task) }))
   const before = await Promise.all(list.map((task, nth) => {
     const time = dayjs(task.dueAt)
     const day = dayFor(where, nth)
@@ -46,7 +46,7 @@ async function rescheduleAll(list: Task[], where: Where, noun: [string, string] 
   chime('move')
   const said = typeof where === 'object' ? dayjs(where.day).format('dddd D MMMM') : SAID[where]
   toast(kidsSaid(`Moved ${list.length === 1 ? noun[0] : `${num(list.length)} ${noun[1]}`} to ${said}`, ...before), () =>
-    void haligtree.saveTasks(was.map((one, at) => ({ id: one.id, patch: { due: one.due, plan: one.plan, ...(before[at] === true ? {} : before[at]) } }))).then(() => chime('undo')))
+    void haligtree.saveTasks(was.map((one, at) => ({ id: one.id, patch: { ...one.day, ...(before[at] === true ? {} : before[at]) } }))).then(() => chime('undo')))
 }
 
 /** The late tasks the Calendar's pill lists by name; past this, the rest are counted. */
@@ -193,7 +193,7 @@ async function hold<K extends 'recurrence' | 'estimate' | 'goal' | 'getReady'>(w
   return together(tasks, (task) => haligtree.saveTask(task.id, { [field]: value } as TaskPatch), (task) => haligtree.saveTask(task.id, { [field]: task[field] ?? null } as TaskPatch), said, cue)
 }
 const putBack = (task: Task, before: TaskWas | true): Promise<unknown> =>
-  haligtree.saveTask(task.id, { ...(task.dueAt ? { due: task.dueAt } : { due: null, plan: task.planFor }), ...(before === true ? {} : before) })
+  putDayBack(task, before === true ? {} : before)
 
 /**
  * What can be done to several picked tasks at once: each acts on every open one with one sound, one notice and one

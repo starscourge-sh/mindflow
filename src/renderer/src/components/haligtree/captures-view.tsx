@@ -554,7 +554,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
       }
       // E marks the task under the cursor done, as it does in Today.
       const doing = shown[cursor]?.task ?? (cursor < 0 ? taskOf(task?.id) : undefined)
-      if (event.key === 'e' && !event.shiftKey && doing) return void (doing.status === 'open' ? tick.tickOff(doing) : chime('nope'))
+      if (event.key === 'e' && !event.shiftKey && doing) return void (doing.status === 'open' ? tick.press(doing) : chime('nope'))
       if (event.key !== 'x') return
       const capture = shown[cursor]
       if (capture) picking.toggle(capture.id)

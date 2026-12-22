@@ -12,7 +12,7 @@ import { chime } from '@/lib/sound'
 import { detent, slotTicker } from '@/lib/proximity'
 import { EASING, byKeys, glideWay, still } from '@/lib/motion'
 import { mayCarry } from '@/lib/own-press'
-import { PRIORITY_TINT, kidCounts, running, setSpan, spanOf, spanWords, standsIn, taskName, topsOf } from '@/lib/tasks'
+import { PRIORITY_TINT, kidCounts, running, setSpan, spanOf, spanWords, standsIn, taskName, topsOf, touches } from '@/lib/tasks'
 import { edgeScroll } from '@/lib/edge-scroll'
 import { moveToBin } from '@/lib/to-bin'
 import { useHere } from '@/lib/split'
@@ -40,7 +40,7 @@ import { PlanDid, PlannedTotal, useFocusOn } from './planned-did'
 import { calendarHere } from '@/lib/calendar-scope'
 import { useLayers, useEvents, events as eventsApi, zoneShort } from '@/lib/events'
 import { CalendarLayers, EventBlock, EventChip, EventLine, HOUR, ZoneHeads, ZoneHours, allDayOn, changeOne, colorFor, copyEvent, cutEvent, duplicateEvent, eventSpans, gutterOf, holding, hm, macShown, pasteEvent, span as timeSpan, useSecondZone, type Shown } from './calendar-events'
-import { TaskLine, completeTask } from './tasks-view'
+import { TaskLine, TouchedDot, pressSaid, pressTask } from './tasks-view'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
 import { KidsCount, KidsFold, useKidsTurn } from './kids-fold'
 import { Branches } from './branches'
@@ -974,11 +974,12 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
                         onPointerDown={(event) => { if ((event.target as Element).closest('[data-task-tick], [data-task-site], [data-kids-fold]')) return; const at = event.currentTarget; start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }), () => openTask(task.id, at)) }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') (event.preventDefault(), openTask(task.id, event.currentTarget))
+                          if (event.key === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey && task.status === 'open') (event.preventDefault(), pressTask(task))
                           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
                         }}
                         className={`group relative flex w-full touch-none items-start gap-2.5 rounded-md px-2 py-1.5 text-body text-foreground ${row.under ? 'ml-6 w-[calc(100%-1.5rem)]' : ''} ${task.id === picked ? 'bg-accent' : ''} ${carry?.kind === 'move' && carry.task.id === task.id ? 'opacity-40' : ''}`}>
                         <TaskLine task={task} time={taskTime} under={!!row.under} onRow={(event) => event.preventDefault()}
-                          onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : void completeTask(task))}
+                          onTick={() => pressTask(task)}
                           project={!!row.under && row.under.projectId === task.projectId} shared={row.under ? taskName(row.under.title).tags : undefined}
                           more={row.kids.all > 0} extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => looseTurn(task.id, !row.open)} />} />
                       </div>
@@ -1982,6 +1983,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') (event.preventDefault(), onPick(task.id, event.currentTarget))
+          if (event.key === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey && task.status === 'open') (event.preventDefault(), pressTask(task))
           if (event.key === 'Backspace' || event.key === 'Delete') (event.preventDefault(), void moveToBin([{ type: 'task', id: task.id, status: task.status }]))
         }}
         className={`group/block @container absolute z-[1] flex cursor-grab touch-none overflow-hidden rounded-[6px] text-left text-control leading-snug outline-none focus-visible:ring-2 focus-visible:ring-ring ${finished ? 'text-muted-foreground' : 'text-foreground'} transition-[translate,box-shadow] duration-150 ease-in-out motion-reduce:transition-none ${lifted || busy ? 'z-30 translate-x-1.5 -translate-y-1 cursor-grabbing shadow-(--mf-shadow-lift)' : 'hover:shadow-sm'}`}
@@ -1990,13 +1992,14 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
           background: 'var(--background)', border: `1.5px ${finished ? 'dashed' : 'solid'} color-mix(in oklab, ${color} ${finished ? 45 : 75}%, transparent)`
         }}>
         {/* A task is an outline with its round tick, tinted by priority, that marks it done; an event is a soft filled block (calendar-events.tsx). */}
-        <Tip label={finished ? 'Done' : 'Mark it done (E)'}>
+        <Tip label={finished ? 'Done' : touches(task) ? pressSaid(task) : 'Mark it done (E)'}>
           <button type="button" data-cal-tick aria-label={finished ? 'Done' : `Mark ${quoted(name, 80)} done`} disabled={finished}
             onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}
-            onClick={(event) => (event.stopPropagation(), void completeTask(task))}
+            onClick={(event) => (event.stopPropagation(), pressTask(task))}
             className={`group/tick mf-hit relative ml-1.5 hidden size-3.5 @[4.5rem]:flex shrink-0 items-center justify-center rounded-full border-[1.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${length < 30 ? 'self-center' : 'mt-[0.2353rem]'}`}
             style={{ borderColor: tickOf(task), background: finished ? tickOf(task) : `color-mix(in oklab, ${tickOf(task)} 10%, transparent)` }}>
             <Check aria-hidden strokeWidth={3.5} className={`size-2.5 ${finished ? 'text-background' : 'opacity-0 group-hover/tick:opacity-100'}`} style={finished ? undefined : { color: tickOf(task) }} />
+            <TouchedDot task={task} />
           </button>
         </Tip>
         <span className={`flex min-w-0 flex-1 px-1.5 ${length < 30 ? 'items-center gap-1.5' : short ? 'items-start gap-1.5 pt-[0.1765rem]' : 'flex-col gap-px pt-[0.1765rem]'}`}>
@@ -2071,11 +2074,12 @@ function TaskBar({ one, day, ends, named, month = false, span: across, onOpen, o
         className={`group/rule relative flex ${month ? 'mt-0.5 h-[calc(1.25rem-2px)]' : 'h-6'} min-w-0 shrink-0 cursor-grab touch-none items-center gap-1.5 bg-foreground/[0.08] text-left text-control text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.13] focus-visible:bg-foreground/[0.13] ${ends.start ? 'rounded-l-[5px] pl-1' : 'rounded-l-none pl-1.5'} ${ends.end ? 'rounded-r-[5px]' : 'rounded-r-none'}`}
         style={across}>
         {ends.start && (
-          <span role="button" tabIndex={-1} data-cal-tick aria-label={`Mark ${quoted(one.title, 80)} done`}
-            onPointerDown={(event) => event.stopPropagation()} onClick={(event) => (event.stopPropagation(), void completeTask(task))}
-            className="group/tick flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] bg-background"
+          <span role="button" tabIndex={-1} data-cal-tick aria-label={touches(task) ? pressSaid(task) : `Mark ${quoted(one.title, 80)} done`}
+            onPointerDown={(event) => event.stopPropagation()} onClick={(event) => (event.stopPropagation(), pressTask(task))}
+            className="group/tick relative flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] bg-background"
             style={{ borderColor: tickOf(task) }}>
             <Check aria-hidden strokeWidth={3.5} className="size-2.5 opacity-0 group-hover/tick:opacity-100" style={{ color: tickOf(task) }} />
+            <TouchedDot task={task} />
           </span>
         )}
         {named && <span dir="auto" data-text={one.title} data-cal-task-bar-name className={`min-w-0 flex-1 truncate font-medium ${ends.start ? '' : 'text-muted-foreground'} ${running(task) ? 'mf-shimmer' : ''}`}>{one.title}</span>}

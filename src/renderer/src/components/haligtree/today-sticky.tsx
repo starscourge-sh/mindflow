@@ -25,7 +25,7 @@ import { ThreeMark, useTodayHeard } from './day-list'
 import { Branches } from './branches'
 import { KidsFold } from './kids-fold'
 import { stickyMenu } from './row-menu'
-import { TaskRename, openUnlessRenamed, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
+import { TaskRename, TouchedDot, openUnlessRenamed, pressSaid, pressTask, taskMenu, useTaskNaming, useTaskNow } from './tasks-view'
 import { SessionDot, SpentTip, useTaskTime } from './task-time'
 import { loud } from '@/lib/loud'
 import { Check } from '@/components/ui/icons'
@@ -207,8 +207,8 @@ export function TodaySticky(): React.JSX.Element {
                     <SessionDot id={task.id} time={time} className="absolute top-1 right-full mr-[0.2rem] flex h-[calc(0.4em+0.875rem)] w-1.5 items-center" />
                     {/* One of the day's three wears its number under its circle, as on Tasks and the Journal (TaskLine). */}
                     <span className="flex shrink-0 flex-col items-center">
-                    <Tip label={done ? 'Not done after all' : tickSaid('Complete', task.priority)}>
-                    <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)} onClick={() => tick(task)}
+                    <Tip label={done ? 'Not done after all' : pressSaid(task)}>
+                    <button type="button" data-task-tick data-twig-anchor="" data-priority={task.priority || undefined} role="checkbox" aria-checked={done} aria-label={tickSaid(taskName(task.title).text, done ? 0 : task.priority)} onClick={() => pressTask(task, tick, tick)}
                       className="relative after:absolute after:-inset-[5px] after:rounded-full mt-[0.2em] grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-150 ease-in-out outline-none active:scale-90 focus-visible:ring-2 focus-visible:ring-ring/40"
                       style={{
                         borderColor: 'color-mix(in oklab, var(--muted-foreground) 70%, transparent)',
@@ -217,6 +217,7 @@ export function TodaySticky(): React.JSX.Element {
                       }}>
                       <Check className={`mf-unmarked size-2 text-white transition-[opacity,scale] duration-150 ease-in-out ${done ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`} strokeWidth={3} />
                       {done && <Tick seed={task.id} draw={pen} className="size-2.5 text-white" />}
+                      <TouchedDot task={task} going={done} />
                     </button>
                     </Tip>
                     {rank > 0 && <ThreeMark n={rank} done={done} className="mt-0.5 text-[0.6875rem] leading-none" />}

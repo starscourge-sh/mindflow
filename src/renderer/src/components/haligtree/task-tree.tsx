@@ -58,7 +58,7 @@ export function TaskTree({ rows, every, time, onOpen, menu, click, picked, run }
 }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null)
   const turn = useKidsTurn(box)
-  const { ticking, tickOff } = useTickOff(260, every)
+  const { ticking, press } = useTickOff(260, every)
   const open = (task: Task): void => void (onOpen && (chime('open'), onOpen('task', task.id)))
   return (
     <div ref={box}>
@@ -76,7 +76,7 @@ export function TaskTree({ rows, every, time, onOpen, menu, click, picked, run }
                     <TaskLine task={task} time={time} under={!!under} going={ticking(task.id)} picked={picked?.(task)}
                       // Its task's project and tags are said once, on its task.
                       project={!!under && under.projectId === task.projectId} shared={under ? taskName(under.title).tags : undefined}
-                      onTick={() => (task.status === 'done' ? void haligtree.saveTask(task.id, { status: 'open' }).then(() => chime('unshelve')) : tickOff(task))}
+                      onTick={() => press(task)}
                       onRow={(event) => click?.(event, task) || open(task)}
                       more={row.kids.all > 0}
                       extra={row.kids.all > 0 && <KidsFold id={task.id} kids={row.kids} open={row.open} onTurn={() => turn(task.id, !row.open)} />} />

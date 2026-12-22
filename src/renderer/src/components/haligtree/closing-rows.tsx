@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react'
 import { haligtree, unloaded, when, type Task, type TaskPatch } from '@/lib/haligtree'
 import { chime } from '@/lib/sound'
 import { realMove } from '@/lib/real-move'
-import { treeRows, type TreeRow } from '@/lib/tasks'
+import { dayWas, treeRows, type TreeRow } from '@/lib/tasks'
 import { Branches } from './branches'
 import { KidsFold, useKidsTurn } from './kids-fold'
 import { ParentLine, twigs, useTaskRows } from './task-tree'
@@ -54,7 +54,7 @@ export function useClosing<C extends string>(tasks: Task[], asked: (tasks: Task[
       const to = next[task.id]
       return [
         // Back to how it was first, then the new choice: changing your mind is free.
-        ...(was[task.id] ? [{ id: task.id, patch: { status: 'open' as const, due: task.dueAt, plan: task.planFor } }] : []),
+        ...(was[task.id] ? [{ id: task.id, patch: { status: 'open' as const, ...dayWas(task) } }] : []),
         ...(to ? [{ id: task.id, patch: sent(task, to) }] : [])
       ]
     }))

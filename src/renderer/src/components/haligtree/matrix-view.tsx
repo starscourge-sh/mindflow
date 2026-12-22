@@ -10,7 +10,7 @@ import { RowSensor } from '@/lib/own-press'
 import { chime } from '@/lib/sound'
 import { useVim } from '@/lib/vim'
 import { slotTicker } from '@/lib/proximity'
-import { kidCounts, placed, standsIn, taskName } from '@/lib/tasks'
+import { dayWas, kidCounts, placed, standsIn, taskName } from '@/lib/tasks'
 import { unloaded, useLastAsked, useLive, haligtree, whenInLine, type Task, type TaskFull } from '@/lib/haligtree'
 import { exampleTasks } from '@/lib/examples'
 import { Example } from './example'
@@ -19,7 +19,7 @@ import { readFresh, readNow } from '@/lib/early-read'
 import { isUrgent, quadrantOf, type Quadrant } from '../../../../main/task-words'
 import { dayjs } from '../../../../main/dates'
 import { Page, Pressed, Rolling, Tip, listEnd, pickStep, toast, typing } from './ui'
-import { TaskDetail, TaskLine, carried as carriedTimes, completeTask, taskMenu, useTaskNow } from './tasks-view'
+import { TaskDetail, TaskLine, carried as carriedTimes, pressTask, taskMenu, useTaskNow } from './tasks-view'
 import { RotateCw } from 'lucide-react'
 import { KidsCount } from './kids-fold'
 import { num } from '../../../../main/dates'
@@ -153,7 +153,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
 
   /** Saved with one notice, whose undo puts back its importance, its dates and what the move reset. */
   const save = (task: Task, patch: { important?: number; due?: string; deadline?: string }, said: string): void => {
-    const was = { priority: task.priority, due: task.dueAt, deadline: task.deadline, plan: task.planFor }
+    const was = { priority: task.priority, deadline: task.deadline, ...dayWas(task) }
     void haligtree.saveTask(task.id, patch).then((before) => {
       chime('shift')
       const back = (): void => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })
@@ -265,7 +265,7 @@ export function MatrixView({ focus, onOpen, today, all }: { focus?: string; onOp
       if (!chosen) return
       if (/^[1-4]$/.test(key)) return take(() => send(chosen, QUADS[Number(key) - 1].id))
       if (key === 'Enter') return take(() => pick(chosen.id))
-      if (key === 'e') return take(() => void completeTask(chosen))
+      if (key === 'e') return take(() => pressTask(chosen))
       // ⌫ as in every list: closed without doing, into the Bin, with Undo.
       if (key === 'Backspace' || key === 'Delete') return take(() => void moveToBin([{ type: 'task', id: chosen.id, status: chosen.status }]))
     }
@@ -449,7 +449,7 @@ function Card({ task, kids, at, open, picked, time, onClick }: { task: Task; kid
   return (
     <div data-card data-cursor={at || undefined}
       className={`relative flex w-full touch-none items-start gap-2.5 rounded-md border bg-background px-2 py-1.5 text-left text-control transition-colors data-[fluid-hover-active]:bg-accent/60 ${at ? 'border-ring bg-accent/50' : ''} ${open ? 'bg-accent' : ''} ${picked ? PICKED : ''}`}>
-      <TaskLine task={task} time={time} compact picked={picked} onTick={() => void completeTask(task)} onRow={onClick}
+      <TaskLine task={task} time={time} compact picked={picked} onTick={() => pressTask(task)} onRow={onClick}
         more={times > 0 || kids.all > 0}
         extra={<>
           {times > 0 && !task.recurrence && (

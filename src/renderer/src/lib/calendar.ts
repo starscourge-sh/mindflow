@@ -1,6 +1,6 @@
 import { guarded, refuse, toast } from '@/components/haligtree/ui'
 import { chime } from './sound'
-import { atOn, makeTask, repeatAlone, standsIn, timeAlone, kidsSaid, topsOf } from './tasks'
+import { atOn, giveDay, makeTask, repeatAlone, standsIn, timeAlone, kidsSaid, topsOf } from './tasks'
 import { landing, useLive, haligtree, whenInLine, type Task } from './haligtree'
 import { dayjs, dayKey } from '../../../main/dates'
 
@@ -45,11 +45,7 @@ export function moveToDay(task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'
     void haligtree.saveTask(task.id, { deadline: to }).then(() => (chime('tap'), toast(`Due by ${whenInLine(to)}`, () => void haligtree.saveTask(task.id, { deadline: was }))))
     return
   }
-  const was = { due: task.dueAt, plan: task.planFor }
-  void haligtree.saveTask(task.id, { due: to }).then((before) => {
-    chime('tap')
-    toast(kidsSaid(`Moved to ${whenInLine(to, !task.dueAt || !!task.allDay)}`, before), guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
-  })
+  void giveDay(task, to).then(() => chime('tap'))
 }
 
 /** A new task for a day: made from the words, then given that day, with one Undo for both. */

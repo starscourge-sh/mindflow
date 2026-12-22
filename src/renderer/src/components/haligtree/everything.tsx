@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import type { CaptureMeta } from '../capture-list'
 import { shownName, unloaded, useLive, haligtree, when, whenInLine, type Settings, type Task } from '@/lib/haligtree'
-import { BUCKETS, bucket, placed, spanSaid, taskName } from '@/lib/tasks'
+import { BUCKETS, bucket, placed, spanSaid, taskName, touches } from '@/lib/tasks'
 import { chime } from '@/lib/sound'
 import { num, startOfDay, plural } from '../../../../main/dates'
-import { TaskDate, TaskLength, TaskPriority, dayTone, notDone, taskMenu, type TaskNow } from './tasks-view'
+import { TaskDate, TaskLength, TaskPriority, TouchedDot, dayTone, pressSaid, taskMenu, type TaskNow, type TickOff } from './tasks-view'
 import { tickRing, tickSaid } from './task-input'
 import { SessionDot, TaskSpentWords, type TaskTime } from './task-time'
 import type { Choice } from './display'
@@ -248,30 +248,27 @@ export function TaskStateMenu({ state, onState }: { state: TaskState; onState: (
  * Tasks' one motion (useTickOff, main.css .mf-tick-leave on its row): filled and struck, held, then faded as its room
  * closes, saved after; with Motion off it simply goes.
  */
-function TaskTick({ task, tick }: { task: Task; tick: Tick }): React.JSX.Element {
+function TaskTick({ task, tick }: { task: Task; tick: TickOff }): React.JSX.Element {
   const done = task.status === 'done'
   const going = tick.ticking(task.id)
   return (
-    <Tip label={done ? 'Not done after all: back on your list' : `${tickSaid('Mark it done', task.priority)}  E`}>
+    <Tip label={done ? 'Not done after all: back on your list' : `${pressSaid(task, 'Mark it done')}${touches(task) ? '' : '  E'}`}>
       <button type="button" data-task-tick data-priority={task.priority || undefined} aria-label={done ? 'Not done' : tickSaid('Complete', task.priority)}
         onClick={(event) => {
           event.stopPropagation()
-          if (done) return notDone(task)
-          tick.tickOff(task)
+          tick.press(task)
         }}
         className="group/tick relative flex size-[1.0588rem] shrink-0 after:absolute after:-inset-[3px] after:rounded-full items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 transition-colors hover:bg-accent"
         style={going || done ? { background: 'var(--tt-color-text-green)', borderColor: 'var(--tt-color-text-green)' } : tickRing(task.priority)}>
         <Check className={`size-3 transition-opacity ${going || done ? 'text-background opacity-100' : 'opacity-0 group-hover/tick:opacity-60'}`} />
+        <TouchedDot task={task} going={going} />
       </button>
     </Tip>
   )
 }
 
-/** The list's one ticking-off (useTickOff in tasks-view.tsx), shared by its task rows and its E key. */
-export type Tick = { ticking: (id: string) => boolean; tickOff: (task: Task) => void }
-
 /** A task as the list draws it: its tick, its words and tags, when, its priority and its subtasks counted, and its usual menu. */
-export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }: { open: () => void; now: TaskNow; done?: () => void; tick: Tick; /** Its subtasks, light and full (item 286), for its count. */ kids?: Task[]; /** The time on the list's tasks and the session running on one (task-time.tsx). */ time?: TaskTime }): Entry {
+export function taskEntry(task: Task, { open, now, done, time, tick, kids = [] }: { open: () => void; now: TaskNow; done?: () => void; tick: TickOff; /** Its subtasks, light and full (item 286), for its count. */ kids?: Task[]; /** The time on the list's tasks and the session running on one (task-time.tsx). */ time?: TaskTime }): Entry {
   const { text, tags } = taskName(task.title)
   const later = bucket(task)
   const finished = task.status === 'done'

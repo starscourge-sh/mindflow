@@ -7,7 +7,7 @@ import { binFlight } from './fly-home'
 import { expectBack } from './room'
 import { askTaskLinks, call, markIn, splitTags, taskSaid, haligtree, type Made, type Task, type TaskPatch, type TaskWas } from './haligtree'
 import { flying } from './capture-links'
-import { ask, refuse, toast } from '@/components/haligtree/ui'
+import { ask, guarded, refuse, toast } from '@/components/haligtree/ui'
 import { PRIORITY_NAMES, bucketOf, monthKey, readTask, readySaid } from '../../../main/task-words'
 import { ago, dated, dayjs, dayKey, daysSince, num, spelled, startOfDay, whenInLine, plural } from '../../../main/dates'
 import { tasksSaid, type ListTask } from '../../../main/day-lines'
@@ -548,6 +548,10 @@ export const touchedDays = (task: Spanning): string[] => {
     return []
   }
 }
+/** Its circle, or E, touches the day instead of finishing it: a task that runs over days, before its last one. */
+export const touches = (task: Spanning & Pick<Task, 'status'>): boolean => task.status === 'open' && running(task) && dayKey() < (task.spanEnd ?? '')
+/** Touched today already, while it runs: its circle wears the green dot. */
+export const touchedNow = (task: Spanning & Pick<Task, 'status'>): boolean => task.status === 'open' && running(task) && touchedDays(task).includes(dayKey())
 /**
  * Touched today, or not: the light tick of a task that runs over days, a dot on its bar for the day. Done stays done
  * for the whole task (its menu's “Done”, or the tick on its last day). Sound and Undo as every tick has.
@@ -572,6 +576,34 @@ export function touchToday(task: Pick<Task, 'id'> & Spanning, then?: () => void)
 export const kidsSaid = (said: string, ...was: (Pick<TaskWas, 'kids'> | true | undefined)[]): string => {
   const n = was.reduce((sum: number, one) => sum + (one && one !== true ? (one.kids?.length ?? 0) : 0), 0)
   return n ? `${said}, with ${plural(n, 'subtask')}` : said
+}
+/**
+ * A task's day as it stands, for the Undo of anything that moves it: its day with its time (or all day), else its later
+ * list. The time is always said: a 15:00 task sent to Maybe and undone came back with no time, main taking a day given
+ * to a task with none, and no word on its time, as all day (`saveTaskOne`; found 22 Dec).
+ */
+export const dayWas = (task: Pick<Task, 'dueAt' | 'allDay' | 'planFor'>): TaskPatch =>
+  task.dueAt ? { due: task.dueAt, allDay: task.allDay } : { due: null, plan: task.planFor ?? null }
+/**
+ * The Undo of a task sent to Maybe or a later list, or its day cleared: its day as it was, and in Maybe or out of it as
+ * it was. A task with no day, sent to Maybe, stayed there after Undo: only a day given took it out (found 22 Dec).
+ */
+export const putDayBack = async (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'> & { heldAt?: string | null }, more: TaskPatch = {}): Promise<void> => {
+  if (!task.heldAt) await call('task:back', task.id)
+  await haligtree.saveTask(task.id, { ...dayWas(task), ...more })
+  if (task.heldAt) await call('task:hold', task.id, task.heldAt)
+}
+/**
+ * A task given a day, or none, wherever that is done: a picker, T M W on its row, a drop on a day, a list picked over.
+ * Saved, said and undoable the one way. A day with no time is all day for a task that had none: main decides that
+ * (`saveTaskOne`), and the words here say the same. Undone, the reschedule it counted and its reminder go back too.
+ */
+export const giveDay = (task: Pick<Task, 'id' | 'dueAt' | 'allDay' | 'planFor'>, due: string | null, timed = false): Promise<void> => {
+  const was = dayWas(task)
+  return haligtree.saveTask(task.id, { due, ...(timed ? { allDay: 0 } : {}) }).then((before) => {
+    toast(due ? kidsSaid(`Moved to ${whenInLine(due, !timed && (!task.dueAt || !!task.allDay))}`, before) : 'No date now',
+      guarded([{ type: 'task', id: task.id }], () => void haligtree.saveTask(task.id, { ...was, ...(before === true ? {} : before) })))
+  })
 }
 /** What a task saves to run to `last` (null: one day again), from `first` or its own day (today when it has none), and what puts it back. */
 export function spanPatch(task: Pick<Task, 'dueAt'> & Partial<Pick<Task, 'allDay' | 'planFor'>> & Spanning, last: string | null, first?: string): { to: TaskPatch; back: TaskPatch } {
