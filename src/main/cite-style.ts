@@ -37,7 +37,9 @@ function who(one: Cited, style: CiteStyle): string {
   const all = names(one.authors ?? '')
   if (!all.length) return ''
   if (style === 'apa') {
-    const each = all.slice(0, 20).map((name) => [surname(name), initials(name)].filter(Boolean).join(', '))
+    const each = all.map((name) => [surname(name), initials(name)].filter(Boolean).join(', '))
+    // Twenty-one or more: the first nineteen, three dots, and the last, with no “&” (Publication Manual, 9.8).
+    if (each.length > 20) return `${each.slice(0, 19).join(', ')}, . . . ${each.at(-1)}`
     return each.length === 1 ? each[0] : `${each.slice(0, -1).join(', ')}, & ${each.at(-1)}`
   }
   if (style === 'mla') return all.length === 1 ? inverted(all[0]) : all.length === 2 ? `${inverted(all[0])}, and ${straight(all[1])}` : `${inverted(all[0])}, et al.`

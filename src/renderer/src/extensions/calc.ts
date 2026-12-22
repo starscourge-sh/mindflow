@@ -204,12 +204,17 @@ function show(result: unknown): string | null {
 const nameIn = (word: string, scope: Map<string, unknown>): string | undefined =>
   scope.has(word) ? word : [...scope.keys()].find((name) => name.toLowerCase() === word.toLowerCase())
 
+/** A letter a name may hold, as the sums themselves read one (math.js): Latin with its accents, and Greek. Not × or ÷, which lie among them. */
+const LETTER = "A-Za-z_\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u02af\\u0370-\\u03ff"
+const NAME = `[${LETTER}][${LETTER}\\d]*`
+const ONE_NAME = new RegExp(`^${NAME}$`)
+const EACH_NAME = new RegExp(NAME, "g")
 /** One word on its own that names nothing in the note: `g =` is not asking what a gram is. */
-const bare = (text: string, scope: Map<string, unknown>): boolean => /^[A-Za-z_]\w*$/.test(text.trim()) && !nameIn(text.trim(), scope)
+const bare = (text: string, scope: Map<string, unknown>): boolean => ONE_NAME.test(text.trim()) && !nameIn(text.trim(), scope)
 
 function evaluate(text: string, scope: Map<string, unknown>): string | null {
   if (!math || !text.trim() || bare(text, scope)) return null
-  text = text.replace(/[A-Za-z_]\w*/g, (word) => nameIn(word, scope) ?? word)
+  text = text.replace(EACH_NAME, (word) => nameIn(word, scope) ?? word)
   try {
     return show(math.evaluate(prepare(text), scope))
   } catch {
@@ -225,7 +230,7 @@ function evaluate(text: string, scope: Map<string, unknown>): string | null {
 }
 
 /** A name being given a value, at the start of a line: `lunch = 25`. */
-const NAMING = /^\s*[A-Za-z_]\w*\s*=[^=]/
+const NAMING = new RegExp(`^\\s*${NAME}\\s*=[^=]`)
 
 // Whether a top-level block has an `=` in it outside code. Kept per node: a
 // block an edit did not touch is the same object after it, so a long note

@@ -231,7 +231,7 @@ export function kindOf(line: string): string | null {
   // there are words enough to be said, not a label like "Shopping list: eggs", and only when
   // the words carry no aside of your own: "Vigil: for everything you capture (is this a good
   // tag line)" asks you something, so it is your note, not Vigil's words.
-  const named = /^[A-Z][\w.'-]*(?: [A-Z][\w.'-]*){0,2}( \([^)]*\))?: ((?:\S+\s+){4,}\S.*)$/.exec(text)
+  const named = /^\p{Lu}[\p{L}\p{M}\p{N}_.'-]*(?: \p{Lu}[\p{L}\p{M}\p{N}_.'-]*){0,2}( \([^)]*\))?: ((?:\S+\s+){4,}\S.*)$/u.exec(text)
   const aside = !!named && (/\?/.test(named[2]) || /\([^)]*\)/.test(named[2]))
   if (/^["“].+["”]/.test(text) || (/["“].+["”]/.test(text) && saidBy(text).said) || (named && !aside) || /^["“'].+["”']\s*[-—]\s*\w/.test(text)) return 'quote'
   if (/^[\p{L}\p{N}_'-]+$/u.test(text) || /\bmeaning$/i.test(text) || /^(define|what does .+ mean)/i.test(text) || SHORT_WHAT.test(text)) return 'word'

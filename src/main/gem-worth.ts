@@ -49,9 +49,9 @@ export function sentencesOf(paragraph: string): string[] {
   if (!text) return []
   const out: string[] = []
   let start = 0
-  for (const end of text.matchAll(/[.!?]+["”’)]*\s+(?=["“‘(]?[A-Z0-9])/g)) {
+  for (const end of text.matchAll(/[.!?]+["”’)]*\s+(?=["“‘(]?[\p{Lu}\p{Lo}\p{N}])/gu)) {
     const before = text.slice(start, end.index + 1)
-    if (/\b(?:Mr|Mrs|Ms|Dr|St|Mt|vs|etc|e\.g|i\.e|cf|ca|p|pp|vol|no|[A-Z])\.$/.test(before.trim())) continue
+    if (/\b(?:Mr|Mrs|Ms|Dr|St|Mt|vs|etc|e\.g|i\.e|cf|ca|p|pp|vol|no|[A-Z])\.$|(?<!\p{L})\p{Lu}\.$/u.test(before.trim())) continue
     out.push(text.slice(start, end.index + end[0].trimEnd().length).trim())
     start = end.index + end[0].length
   }

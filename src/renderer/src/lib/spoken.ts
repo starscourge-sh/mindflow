@@ -28,11 +28,11 @@ export function spoken(heard: string, before = ''): string {
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/^[ \t]+/, '')
   // A capital at the start of each sentence and each line.
-  text = text.replace(/([.?!]\s+|\n)([a-z])/g, (_all, gap: string, letter: string) => gap + letter.toUpperCase())
+  text = text.replace(/([.?!]\s+|\n)(\p{Ll})/gu, (_all, gap: string, letter: string) => gap + letter.toUpperCase())
   const start = /(^|[.?!]\s*|\n\s*)$/.test(before)
-  if (start) text = text.replace(/^[a-z]/, (letter) => letter.toUpperCase())
+  if (start) text = text.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
   // Mid-sentence, Apple's capital for a new utterance comes off (but never "I").
-  else text = text.replace(/^([A-Z])(?=[a-z])/, (letter) => letter.toLowerCase())
+  else text = text.replace(/^(\p{Lu})(?=\p{Ll})/u, (letter) => letter.toLowerCase())
   if (text && before && !/\s$/.test(before) && !/^[.,?!:;\n]/.test(text)) text = ` ${text}`
   return text
 }

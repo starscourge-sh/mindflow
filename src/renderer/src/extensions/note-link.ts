@@ -17,7 +17,7 @@ import { linesIn, nameBlock, BLOCK_TYPES } from "@/extensions/block-ids"
 import { typedOnly } from "@/lib/typed-suggestion"
 import { changedSpan } from "@/lib/text-edit"
 import { iconMarkup } from "@/lib/icon-markup"
-import { nameWithoutTags } from "../../../main/tag-words"
+import { goesOn, nameWithoutTags } from "../../../main/tag-words"
 import { num } from "../../../main/dates"
 import { keepClick } from "@/lib/split"
 import { ghosts, haunt, letGo } from "@/lib/ghosts"
@@ -982,7 +982,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         shouldShow: typedOnly(),
         // Only at the end of a tag being typed: with the caret inside one
         // already written, offering to replace half of it splits it in two.
-        allow: ({ state, range }) => !/[\w-]/.test(state.doc.textBetween(range.to, Math.min(range.to + 1, state.doc.content.size), "", "")),
+        allow: ({ state, range }) => !goesOn(state.doc.textBetween(range.to, Math.min(range.to + 2, state.doc.content.size), "", "")),
         items: async ({ query }) => {
           if (!query) tags = tagSource()
           const word = query.toLowerCase()

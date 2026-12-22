@@ -22,9 +22,8 @@ export const LETTERS_UNDER = 200_000
 export const VERSIONS = 100
 /**
  * Which version goes when one more is kept than a note holds: the one whose going leaves the smallest hole for its age,
- * so all of the last day's stay, then fewer the older they
- * are. Never the first draft, nor the one just kept. Only the oldest went before, so a page written on every day for
- * a month had lost its first draft, and nothing said so (22 Dec).
+ * so all of the last day's stay, then fewer the older they are. Never the first draft, nor the one just kept. Only the
+ * oldest went before, so a page written on every day for a month had lost its first draft, and nothing said so (22 Dec).
  */
 const thinned = (key: string): string => `
         delete from versions where id = (
