@@ -1107,6 +1107,21 @@ try {
         await wait(900)
         return last
       }
+      // Come to by going on, as the digest plays itself: while the caret is in the note, or it holds words not yet sent, the
+      // page never turns away (the owner, 20 Dec: "the page navigates while im still typing"); left empty, it plays on.
+      if (writing) {
+        const clock = () => h.locator('[data-wrap-clock]').first().getAttribute('data-wrap-clock').catch(() => null)
+        await h.keyboard.press('ArrowLeft'); await wait(900)
+        await h.keyboard.press('ArrowRight'); await wait(900)
+        await h.mouse.move(3, 3)
+        await h.keyboard.type('Dear'); await wait(1600)
+        const typing = await clock()
+        await h.keyboard.press('Tab'); await wait(300)
+        const unsent = await clock()
+        await h.keyboard.press('Shift+Tab'); await h.keyboard.press('Meta+a'); await h.keyboard.press('Backspace'); await h.keyboard.press('Tab'); await wait(300)
+        const empty = await clock()
+        check(`${said}: the page waits while the note is being written or holds unsent words, and plays on once it is left empty`, typing === 'held' && unsent === 'held' && empty === 'running', JSON.stringify({ typing, unsent, empty }))
+      }
       let into = null
       if (writing) {
         await field.click()

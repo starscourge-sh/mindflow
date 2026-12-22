@@ -29,7 +29,7 @@ import './digest-reel.css'
  * by the span so an issue always looks the same; the dark look is a second printing on dark stock, never an inversion.
  */
 
-/** Whether the digest is held (P, a press, the pointer on its foot): what turns or drifts by itself waits too. */
+/** Whether the digest is held (P, the pointer on it, words being written): what turns or drifts by itself waits too. */
 export const WrapHeld = createContext(false)
 
 const svgUrl = (svg: string): string => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`

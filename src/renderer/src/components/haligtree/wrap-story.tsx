@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { chime } from '@/lib/sound'
@@ -659,6 +659,9 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
   // evening (the 18 Dec board, "Close the week" leading into the digest).
   const said = useLive(() => (week ? haligtree.period(`week:${next.start}`) : Promise.resolve(null)), null, [next.start])?.fields.theme?.trim()
   useEffect(() => void (said && setTitle((now) => now || said)), [said])
+  // Being written on, or holding words of yours not yet kept: the page waits (what the week's close put there is not yours to lose).
+  const [caret, setCaret] = useState(false)
+  useWriting(!kept && (caret || (!!title.trim() && title.trim() !== said)))
   // A week's answer is a task, so the page never calls it a goal (the coordinator, 6 Dec).
   const ask = week ? 'thing' : 'goal'
   const keepTask = async (name: string): Promise<void> => {
@@ -693,7 +696,7 @@ function NextGoal({ f }: { f: Facts }): React.JSX.Element {
         <form className="mt-[1.5em]" onSubmit={(event) => (event.preventDefault(), void keep())}>
           <Slip data-wrap-next={kept ? undefined : ''} data-wrap-next-kept={kept ? '' : undefined} head={`One ${ask}`} side={week ? span : `${next.name} ${dayjs(next.start).isSame(dayjs(next.end), 'month') ? dayjs(next.end).format('YYYY') : ''}`.trim()}
             line={kept ? <p data-wrap-hand className="text-pretty">{kept.name}</p>
-              : <input ref={field} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`} style={{ fontFamily: 'inherit' }} />}
+              : <input ref={field} value={title} onChange={(event) => setTitle(event.target.value)} onFocus={() => setCaret(true)} onBlur={() => setCaret(false)} placeholder={example} aria-label={`Your one ${ask} for ${next.name}`} style={{ fontFamily: 'inherit' }} />}
             foot={[
               ['Goes to', week ? 'Tasks' : 'Goals'], [week ? 'Across' : 'Due', week ? 'next week' : due],
               ...(kept?.part ? [['A step on', cut(kept.part, 40)] as [string, ReactNode]] : !kept && open.length > 0 ? [['Part of', <PartOf key="part" goals={open} part={partOf} onPick={setPart} />] as [string, ReactNode]] : [])
@@ -806,6 +809,18 @@ function LetterPin({ day, at, nudge = 0, still: calm }: { day: string; at: strin
 /** One side of a postcard holds this much; the card on the page is no bigger (main/future-notes.ts MOST_WORDS). */
 const CARD_MOST = 280
 
+/** Told by a page while it is being written on (`useWriting`): the digest never turns it away under the person's words. */
+const WrapWriting = createContext<(by: 1 | -1) => void>(() => {})
+/** `on`: the page's field has the caret, or holds words not yet sent. Its turn waits for as long as that is true. */
+function useWriting(on: boolean): void {
+  const say = useContext(WrapWriting)
+  useEffect(() => {
+    if (!on) return
+    say(1)
+    return () => say(-1)
+  }, [on, say])
+}
+
 /**
  * The last page (work list 71, the owner, 8 Dec: "a message to future you, by paper plane"): a postcard to write to the
  * next digest's you. Sent, it folds where it lies, the leaf of the day it will arrive comes up where it was, and the plane
@@ -823,7 +838,9 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
   const lands = dayjs(arrives).format(dayjs(arrives).isSame(dayjs(), 'year') ? 'dddd D MMMM' : 'dddd D MMMM YYYY')
   const today = dayKey()
   const [text, setText] = useState('')
+  const [caret, setCaret] = useState(false)
   const [sent, setSent] = useState(() => sentFrom.get(key) ?? null)
+  useWriting(!sent && (caret || !!text.trim()))
   const [run, setRun] = useState<Run | null>(null)
   const [landed, setLanded] = useState(() => sentFrom.has(key))
   const [posted, setPosted] = useState<Sent[]>(() => postedFrom.get(key) ?? [])
@@ -898,7 +915,7 @@ function FutureLetter({ f }: { f: Facts }): React.JSX.Element {
           {!sent && (
             <div className="absolute inset-0" style={CARD_SHADOW}>
               {paper(
-                <textarea ref={field} data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)}
+                <textarea ref={field} data-letter-field value={text} autoFocus maxLength={CARD_MOST} onChange={(event) => setText(event.target.value)} onFocus={() => setCaret(true)} onBlur={() => setCaret(false)}
                   onKeyDown={(event) => (event.metaKey || event.ctrlKey) && event.key === 'Enter' && (event.preventDefault(), void send())}
                   placeholder={`Dear ${whose},`} aria-label={`A postcard to ${whose}`}
                   className="block h-full w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none" style={{ font: 'inherit', lineHeight: 'inherit', color: 'inherit' }} />
@@ -1081,7 +1098,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   const firstShow = useRef(true)
   // A key pressed before the pages are read is kept, and taken the moment they are.
   const early = useRef<number | null>(null)
-  const [held, setHeld] = useState({ press: false, foot: false, key: false, pile: false, back: false })
+  const [held, setHeld] = useState({ over: false, foot: false, key: false, pile: false, back: false })
+  // Pages being written on: one, or for the moment of a turn between two of them, both.
+  const [writing, setWriting] = useState(0)
+  const say = useRef((by: 1 | -1) => setWriting((was) => was + by)).current
   const go = (to: number): void => {
     // A turn asked for while the arrival still plays skips to its end: the card comes to its place and the page up at once.
     if (arriving.current) return void ((arriving.current = false), setSkipped(true))
@@ -1226,10 +1246,10 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
   }, [shownKind, skipped]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = onClose
   // It plays itself (AUTO, work list 147): how long this page holds, read from the words on it once it is laid down.
-  // Held while the pointer is pressed on the page or rests on the foot's
-  // controls, by P, or once you have gone back a page (`back`); → and the side arrow still step and start the clock again. Reduce motion: no turning by itself.
+  // Held while the pointer is on the page or on the foot's controls, while the page is being written on (the owner, 20 Dec:
+  // "the page navigates while im still typing"), by P, or once you have gone back a page (`back`); → and the side arrow still step and start the clock again. Reduce motion: no turning by itself.
   const auto = !still()
-  const holding = held.press || held.foot || held.key || held.pile || held.back
+  const holding = writing > 0 || held.over || held.foot || held.key || held.pile || held.back
   const [clock, setClock] = useState<{ at: number; total: number } | null>(null)
   const left = useRef({ at: -1, ms: 0 })
   useEffect(() => {
@@ -1511,11 +1531,12 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
         <div data-wrap-page-area className="relative z-[2] min-h-0 flex-1 overflow-hidden" style={{ background: ink.page }}
           // Gone through by hand, the pile of photographs holds its page open.
           onFocus={(event) => event.target.closest('[data-wrap-own-keys]') && setHeld((was) => ({ ...was, pile: true }))} onBlur={() => setHeld((was) => (was.pile ? { ...was, pile: false } : was))}
-          // Pressed and held, the page holds still (as a story does under a thumb); let go, it goes on.
-          onPointerDown={() => setHeld((was) => ({ ...was, press: true }))} onPointerUp={() => setHeld((was) => ({ ...was, press: false }))} onPointerLeave={() => setHeld((was) => (was.press ? { ...was, press: false } : was))}>
+          // Pointed at, the page holds still, until the pointer leaves it. Counted from a move of yours: a pointer left where
+          // the page came up under it is nobody pointing, and the digest plays itself.
+          onPointerMove={() => setHeld((was) => (was.over ? was : { ...was, over: true }))} onPointerLeave={() => setHeld((was) => (was.over ? { ...was, over: false } : was))}>
           {/* A turn is a hand-off (TURN): the old page's words go, then the new page comes whole, each drifting 5 px the
               way you are going; the paper under them stays. With Reduce motion a page simply replaces the last. */}
-          <WrapRest.Provider value={restAt}><WrapHeld.Provider value={holding}>
+          <WrapRest.Provider value={restAt}><WrapHeld.Provider value={holding}><WrapWriting.Provider value={say}>
           {facts && kind && rise && !play && (
             <div key={`at${at}`} className="absolute inset-0" style={{ background: ink.page }}>
               <PageOf kind={kind} contents={kinds} f={facts} lead={lead} bookName={shelf?.name ?? APP_NAME} />
@@ -1531,7 +1552,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               </motion.div>
             )}
           </AnimatePresence>}
-          </WrapHeld.Provider></WrapRest.Provider>
+          </WrapWriting.Provider></WrapHeld.Provider></WrapRest.Provider>
         </div>
         {/* The music, and its one switch: a round button at the page's top right, the piece's name running beside it when
             pointed at (wrap-song.tsx). Mounted with the pages, so the music lives exactly as long as they are open; on the

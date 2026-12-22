@@ -30,7 +30,8 @@ const TILES: { id: string; name: string; line: string; ms: number }[] = [
 
 /**
  * The tiles, playing in turn: the one playing is ringed in gold with a line filling along its foot for as long as
- * its demo runs, then the next one plays, scrolled to if it is out of sight. A click plays a tile from its start.
+ * its demo runs, then the next one plays, scrolled to if it is out of sight; never while the pointer is on them, so
+ * none is scrolled out from under a person reading it. A click plays a tile from its start.
  * The first waits for the step's words to be read; until then, and still (Motion off, Reduce motion), none plays and
  * each holds its last step, which shows what it gives you.
  */
@@ -46,16 +47,17 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
   // The round each tile last started on: its demo is drawn afresh only as it starts, so one that stops settles in place, gliding to its last step.
   const started = useRef<Record<number, number>>({})
   const grid = useRef<HTMLDivElement>(null)
+  const [over, setOver] = useState(false)
   useEffect(() => {
-    if (on < 0) return
+    if (on < 0 || over) return
     // Still, a tile plays only when clicked, and only once.
     const timer = setTimeout(() => (setOn(still ? -1 : (on + 1) % TILES.length), setRound((n) => n + 1)), TILES[on].ms)
     // Out of sight in a short window: brought into view, gliding (at once with Reduce motion).
     grid.current?.querySelector<HTMLElement>(`[data-tile="${TILES[on].id}"]`)?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : glideWay() })
     return () => clearTimeout(timer)
-  }, [on, round, still])
+  }, [on, round, still, over])
   return (
-    <div ref={grid} data-tiles className="mf-more -m-1 grid max-h-[calc(100%+0.5rem)] w-[calc(100%+0.5rem)] grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-3 overflow-y-auto overscroll-contain p-1">
+    <div ref={grid} data-tiles onPointerMove={() => setOver(true)} onPointerLeave={() => setOver(false)} className="mf-more -m-1 grid max-h-[calc(100%+0.5rem)] w-[calc(100%+0.5rem)] grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] gap-3 overflow-y-auto overscroll-contain p-1">
       {TILES.map((tile, i) => {
         const Demo = DEMOS[tile.id]
         const live = i === on
