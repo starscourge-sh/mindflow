@@ -155,7 +155,7 @@ Items:
   (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
   should stay, sorted by how often a person meets it. Read-only beside the hardcoded audit, in
   docs/product/second-copies-audit.md; nothing changed without the owner's yes. **Done 22 Dec**: 40 rows, 8 of them bugs
-  (four are in the other audit too: 13 bugs in all, and one that starts on 4 January). Waiting for the owner's yes.
+  (three are in the other audit too: 13 bugs in all, and one that starts on 4 January). Waiting for the owner's yes.
   The owner's goal for it (20 Dec): "we need to hunt down areas of the app with the same functionality done in custom
   ways, we want uniformity we want sharing". So the hunt covers behaviour and look alike: the same job (picking,
   carrying, confirming, searching, naming, sizing, undo) and the same part drawn by hand (rows, chips, menus, empty
