@@ -12,7 +12,7 @@ worktree agent-a0a81ccc1270e2fc6, uncommitted, unreviewed: read before reuse).
 
 The approach, the owner's words: "i want the best practice and efficeitn approach, that also works at scale".
 - One rule, not per-page fixes: a thing's real kind and status × a place → an action with its words, or a refusal. One pure
-  function, one unit test over every pair. **queued**
+  function, one unit test over every pair. **Done 22 Dec** (4b9bae6c3), on `train-22dec`, waiting for the one full test run
 - Measure before fixing speed: profile the drop with readable code locations (qa/zz-drop-profile, ZZ_PLAIN=1) on a copy
   of the owner's ~1,000-note book (+owner), then fix only what it names. **queued**
 - Look before saying done: every shape or look change gets a real picture (QA_SHOTS) read by the lead first. **standing**
@@ -23,7 +23,7 @@ Items:
   the browser's own drag picture ("Upgrade to Pro"); an Inbox item said "Already in no folder"; a task from Home said
   "Already in no folder"; Tasks refused ("tasks go in projects") yet drew the landing line, and Today's three kept a hole;
   "Move to the top of Writing" offered for a note already there; Home's "Your newest in Writing" showed Passages' app-made
-  "About this folder". Fix with the one rule above; a refusal draws no line; carry.tsx only. **queued**
+  "About this folder". Fix with the one rule above; a refusal draws no line; carry.tsx only. **Done 22 Dec** (4b9bae6c3), on `train-22dec`, waiting for the one full test run
   Seen again (20 Dec, screenshot, Tasks › Goals › Ended): an ended goal, "1,000 subscribers on YouTube", carried over the
   sidebar's notes folder "agentic-work" offers "Move into “agentic-work”"; a goal is not a note and has no place in a
   notes folder, so the folder must not light or offer. The goal's own row leaves an empty dark slot in the list while
@@ -102,7 +102,7 @@ Items:
   typed, "Tiny Experiments: How to Live Freely in a Goal-Obsessed World #book", shows #book as plain words, while the
   quick box lights tags as they are typed. Read how the quick box reads a task line (lib/box-tokens.ts) and have the
   task row use the same reader, not a second one: #tags, dates, times, priority and >project lit as typed, and kept as
-  a tag on save. Sweep every place a task is typed (“Add a task”, subtasks, Today's three, a task's name on its page). **queued**
+  a tag on save. Sweep every place a task is typed (“Add a task”, subtasks, Today's three, a task's name on its page). **Done 22 Dec** (9fd5c25e0), on `train-22dec`, waiting for the one full test run
 - **Names only from Apple, never from code** (the owner, 20 Dec: "+ Proven Method" / "+ Digital Life" offered as people
   from a book title in a task; then "i dont want the app guessing names"; then, made clear: "dont do it in code. either
   have apple intelligence do it or dont do it at all"). The rule: no hand-written name finding anywhere (capital
@@ -120,7 +120,7 @@ Items:
     saved, not on each key. Where the Mac has no Apple Intelligence (off, older Mac, Linux), no credit is read. The
     credit it found shows on the quote, so a wrong one is fixed in one click. Check first: how long one ask takes on the
     owner's Mac, and how often it is right on their ~1,000-note book's quotes.
-  **queued: owner decided**
+  **Done 22 Dec** (8f7c850ab), on `train-22dec`, waiting for the one full test run
 - **A dropped picture is not full width though Settings says it is** (the owner, 20 Dec: "bug / despite settings saying
   full width is the default / when i drop an image its not", screenshots: a tall book cover dropped in a task's page
   sits at about 60% of the column, its size menu lights nothing; picking L makes it full width). Cause read: a picture
@@ -147,7 +147,7 @@ Items:
   put it beside the folder picker in a picture before calling it done.
   Its caret (the owner, 20 Dec: "dont like the thick cursor there", screenshot of the "#tag" field with a wide block
   caret): a field you type a name into has the thin caret every other field has; find what draws the block there (Vim
-  mode's block caret reaching past the editor, or the app's own caret) and keep it to where it belongs. **queued**
+  mode's block caret reaching past the editor, or the app's own caret) and keep it to where it belongs. **Done 22 Dec** (9661d3943), on `train-22dec`, waiting for the one full test run
 - **Audit: second copies** (same message). Today alone found four things done twice: drags, name finding, task line
   reading (Tasks' row vs the quick box), and tag pickers. Read all of src/ for every job done in two or more places
   (pickers, menus, readers of typed text, lists, date pickers, confirm boxes), list each with its copies and which one
@@ -180,13 +180,13 @@ Items:
   open tasks made in the last two days, newest first: a view of All, not a place. Cut the tab; All gets it as a filter
   in its own controls ("New" beside its search and Sort: made in the last two days, newest first), kept in the step so
   Back returns to it. Check every link that opens 'newtasks' (quick box after a task is taken, Home, ⌘K) and send it
-  to All with the filter on. Sweep the other tab rows for a tab that is only another tab filtered. **queued**
+  to All with the filter on. Sweep the other tab rows for a tab that is only another tab filtered. **Done 22 Dec** (62a305b6e), on `train-22dec`, waiting for the one full test run
 - **"How long it takes" for many tasks at once** (the owner, 20 Dec: "id like a short cut to bulk", screenshots: the
   right-click menu of 7 picked subtasks has When, Priority, done, tag, move, private, Bin, but not "How long it takes",
   which one task's menu has, with its In one go / Spread over days list). Add it to the many menu, the same list,
   setting all picked at once, one Undo. At the cause: the many menu is its own copy of the one-task menu, so rows go
   missing; build both from one list of rows, each marked whether it works on many (part of the second-copies audit).
-  Then check what else the one-task menu has that the many menu lacks (Repeat, project, goal, reminder) and list it. **queued**
+  Then check what else the one-task menu has that the many menu lacks (Repeat, project, goal, reminder) and list it. **Done 22 Dec** (db376d9fd), on `train-22dec`, waiting for the one full test run
 - **The timer's "Time's up" card and pill, and the "New note +" edge tab, read as a first-draft mockup** (the owner, 20 Dec:
   "hard to explain it but this reads as your usual a.i generated taste ui / so did the stickies and goals notch before
   you improved it massively / im not saying the problem is the pill or notch version, its just the styling that reads
@@ -196,13 +196,13 @@ Items:
   The bar is the stickies and the goals notch after their rework, which the owner liked: real material, light and
   depth, type set with care, one quiet accent, motion that arrives (realism, never more decoration). Draw it while
   looking at those two and the Studio's ui references, put old and new side by side in a picture, and sweep the other
-  small windows (focus pill while running, break, quick box) for the same first-draft look. **queued**
+  small windows (focus pill while running, break, quick box) for the same first-draft look. **Done 22 Dec** (27617ff49, bfdcd2077), on `train-22dec`, waiting for the one full test run
 - **A goal's day is hard to find** (the owner, 20 Dec: "how do i update the date of a goal?", screenshot of a goal's
   right-click menu and page). The only way is the side panel's "For 31 Dec 2026" row (goals-view.tsx, a DatePicker that
   looks like a plain fact). The right-click menu has no day row, and the page's own "For 31 Dec 2026 · set 13 Jun" line
   under the title does nothing. Add "Change its day…" to the goal's right-click menu (the same picker), make the page's
   date line open it too, and let the side panel's row look pressable. Sweep: tasks, projects and events, can each one's
-  day be changed from every place it shows? **queued**
+  day be changed from every place it shows? **Done 22 Dec** (d3635cad1), on `train-22dec`, waiting for the one full test run
 - **A goal's page is not clear** (the owner, 20 Dec: "this page is not clear / now how do i update the name of the goal?",
   screenshot of "1,000 subscribers on YouTube" moved to 20 Dec 2027). Read from the picture:
   - the name is changed by clicking the big title and typing, but nothing says so (no cursor cue, no "Rename" in the
@@ -214,12 +214,12 @@ Items:
   - the panel mixes facts ("Started"), actions ("Make it someday", "Made it") and a setting ("Keep this goal on screen").
   Ask the owner which of these is what reads unclear, then redo the page from docs/DESIGN-LANGUAGE.md beside a note's
   and a task's page (one title that reads as editable, each fact once, a chart a newcomer reads in 3 seconds). Also add
-  "Rename" to the goal's right-click menu. **queued**
+  "Rename" to the goal's right-click menu. **Done 22 Dec** (d3635cad1), on `train-22dec`, waiting for the one full test run
 - **Someday goals: the lit row stands off the list's edge** (the owner, 20 Dec: "notice the gap", two screenshots of Tasks ›
   Goals › Someday): the pointed or picked row's lighter fill stops a few pixels inside the list's rounded box on the
   left, right and top, so a thin band of the box shows round it, while the rows' dividers run to the edge. The lit fill
   fills its row edge to edge and takes the box's corners on the first and last row, as every other list's rows do.
-  Sweep every grouped list (Goals' tabs, Projects, Routines, Inbox, Sources) for the same inset. **queued**
+  Sweep every grouped list (Goals' tabs, Projects, Routines, Inbox, Sources) for the same inset. **Done 22 Dec** (bf92dedea), on `train-22dec`, waiting for the one full test run
 - **A goal has no page to write on** (the owner, 20 Dec: "is there a reason goals have no note section?", screenshots: the
   goal "70k/pm salary" beside a recruiter's email about an R70k a month role they want to keep with it). A goal's page
   has only a one-line "Why it matters…" and dated logs; a task has its own page body, a note is all body. No reason
@@ -281,17 +281,17 @@ Items:
 - **Goals' tab row cut at its right edge** (the owner, 20 Dec, screenshot: a goal open in a narrow window, "Goals 2,
   Someday 4, On ice 5, Ended 2", then a grey pill sliced by the edge before "…"). A row of tabs that doesn't fit never
   slices one: the ones that don't fit move into the "…" menu, or the row scrolls with a fade. Check every page's tab
-  row at its narrowest. **queued**
+  row at its narrowest. **Done 22 Dec** (28fcd4f44), on `train-22dec`, waiting for the one full test run
 - **A goal open beside Goals has no close ×** (the owner, 20 Dec: "does not have an x for close like" a task, two
   screenshots: a task open beside Tasks shows "1 / 9 ↓ ↑ … ×" over it; a goal open beside Goals shows "2 / 2 ↓ ↑ …"
   and no ×). One header for every page opened beside its list: the same steps, "…" and ×, from one shared part, so
-  Goals, Tasks, notes, people and the rest cannot differ. **queued**
+  Goals, Tasks, notes, people and the rest cannot differ. **Done 22 Dec** (f5dfa334a), on `train-22dec`, waiting for the one full test run
 - **Goals shows two rows of tabs** (the owner, 20 Dec, screenshot without words: Goals open as Tasks' "Goals" tab shows
   Goals' own row, "Goals 3, Someday 4, On ice 5, Ended 2, Find…", and under it Tasks' row, "Upcoming, Later, Routines,
   All, New, Projects, Goals", scrolled so "Upcoming" is cut to "oming"). One tab bar per page (the continuity rule):
   Goals inside Tasks keeps Tasks' one row and its own views become chips or a filter in it, never a second bar; and a
   scrolled tab row never cuts a tab's word. Also in the shot: each goal card's progress line is a near-empty hairline
-  with a small sparkle at its start, which reads as broken at 0%. **queued**
+  with a small sparkle at its start, which reads as broken at 0%. **Done 22 Dec** (28fcd4f44), on `train-22dec`, waiting for the one full test run
 - **"New goal" at the foot of the list when a goal is open** (the owner, 20 Dec: "i think at this view, we need to move
   'new goal' to here … at the bottom", screenshots: a goal open beside the Goals list, the floating pill at the window's
   bottom right says "New note", and the list's foot under the tip is empty). With a goal open beside the list, the
@@ -299,7 +299,7 @@ Items:
   on a page of goals. Check the same for every list shown beside an open page (Tasks, People, Projects).
   It must not collide with the list's "more below" arrow (the owner: "must not colide with this though. we've solved
   that issue before", screenshot: the round ↓ under the Goals tip). Use the way already solved, MoreBelow's own room
-  for a button at the foot (ui.tsx, its `overSwitch` and `foot`), not a new offset. **queued**
+  for a button at the foot (ui.tsx, its `overSwitch` and `foot`), not a new offset. **Done 22 Dec** (28fcd4f44), on `train-22dec`, waiting for the one full test run
 - **A goal's log takes no pictures; a task's does** (the owner, 20 Dec: "how come logs on tasks support images but
   goals dont?"). Two log boxes doing one job: a task's "Add a thought…" (the shared thought box, which takes pictures)
   and the goal's own plain one-line field (goals-view.tsx, "A log: what you did, where it stands, what you think").
@@ -337,7 +337,7 @@ Items:
   screenshots of "70k/pm salary": a pasted email screenshot sits to the right, then centred, while the align menu shows
   "Left" chosen; the picture menu floats up over the dashed rule under "Why it matters…"). The goal notes editor
   (`kind="description"`) likely lacks the note pane's align rules for pictures; check every small editor (goal notes,
-  log docs, card faces) against a note, and keep the menu inside the editor's box. **queued**
+  log docs, card faces) against a note, and keep the menu inside the editor's box. **Done 22 Dec** (143797e18), on `train-22dec`, waiting for the one full test run
 - **Goals: a Table view and colour from the list** (the owner, 20 Dec: "similar to how review has a table view of
   cards/decks, that is more compact and easier to work with at scale. i want that for the goals page too", then
   "made to look more premium dia/arc like", and "why do i have to open the goal to see its color setting"). Mockup:
@@ -355,21 +355,21 @@ Items:
   every part names where it is from. To build: count lines that came back in a span from `hint_events` and `surfaced_at`
   (today's digest never says it). **mock-ups with the owner**
 - **A super minimal digest, tried beside the one we have** (the owner, 20 Dec): "give me a super minimal version of the digest. i feel focusing on the look has resulted with a digest the slightely better than terrible in ui and and comprehension. it just feels like lukewarm ui and walls of text. so i want to try out something akin to a plane report . almost like a reciept (but please dont then run with this and show me some shitty recipt because i sad reciept)... then also try" a newspaper page: seven references kept in ~/Documents/haligtree/Studio/research/digest-newspaper-refs-20dec (a broadsheet "Rapid Report" front page and inner pages; a "special edition" boxed grid; Sea Harvest's ruled grid of engraved pictures and mono type; a magazine home page with a ranked ticker strip; a sepia "Wonderlusted" grid; a ruled two-poster programme with a fingerprint mark; "World Agenda", a dated timeline strip over a big grotesk head, columns and a side almanac). Two tries to compare: (1) a report read top to bottom, few words, the numbers carrying it, no walls of text, not a literal receipt; (2) a newspaper page, ruled grid, one big head, the week's pictures as the photographs. Mock both first, then the owner picks. Helpers read ~/Documents/haligtree/Studio/research/digest-newspaper-refs-20dec/OWNER-WORDS.md whole (the owner's message verbatim, every picture named) and every picture in that folder before planning: "when the helper begin , they should have access to all of it. not summaries". **queued**
-- **The week page's two look-alike writing boxes** (the owner, 20 Dec, three screenshots kept in ~/Documents/haligtree/Studio/research/week-boxes-20dec: "Summary / How did the week go, in a sentence or two?", "The week, as Hal AI read it … Keep it as the summary", "This week in notes / How one thing led to another this week…"; the owner: "which is which?", then "add to queue"). Claude's answer: "Summary" is one or two sentences, low on the page with People, Theme and Projects, the line the digest uses; Hal AI's read is a suggested Summary, kept only by "Keep it as the summary"; "This week in notes" is the week's own writing at the top, any length, as the Day page's box. "Boxes 1 and 3 look the same and both ask 'how was the week?'. The only difference is length, and the page doesn't show that." Make each one's purpose plain at a glance (periods-view.tsx, ai-offers.tsx WeekParagraph); sweep the Month and Year pages for the same pair. **queued**
-- **The week page's tasks keep their tree** (the owner, 20 Dec, screenshot ~/Documents/haligtree/Studio/research/week-boxes-20dec/4-week-tasks-flat.png: the week page's tasks under "Sunday 20 December" as one flat list, "design gurus", "typescript", "neetcode algorithms", "neetcode practice", "golang theory", "sql theory", "databases theory", "bretheren", each "Today"): "should also respect hierarchy and subtask relationships". A subtask sits under its parent, drawn as a tree with lines and a fold chevron, as Tasks draws it (one shared tree part, never a second); a parent due another day still shows as the subtask's quiet parent line. Sweep every other dated task list (Day page, Month, Calendar's day list, Home's today) for the same flattening. periods-view.tsx WeekTasks. **queued**
+- **The week page's two look-alike writing boxes** (the owner, 20 Dec, three screenshots kept in ~/Documents/haligtree/Studio/research/week-boxes-20dec: "Summary / How did the week go, in a sentence or two?", "The week, as Hal AI read it … Keep it as the summary", "This week in notes / How one thing led to another this week…"; the owner: "which is which?", then "add to queue"). Claude's answer: "Summary" is one or two sentences, low on the page with People, Theme and Projects, the line the digest uses; Hal AI's read is a suggested Summary, kept only by "Keep it as the summary"; "This week in notes" is the week's own writing at the top, any length, as the Day page's box. "Boxes 1 and 3 look the same and both ask 'how was the week?'. The only difference is length, and the page doesn't show that." Make each one's purpose plain at a glance (periods-view.tsx, ai-offers.tsx WeekParagraph); sweep the Month and Year pages for the same pair. **Done 22 Dec** (d29e3264d), on `train-22dec`, waiting for the one full test run
+- **The week page's tasks keep their tree** (the owner, 20 Dec, screenshot ~/Documents/haligtree/Studio/research/week-boxes-20dec/4-week-tasks-flat.png: the week page's tasks under "Sunday 20 December" as one flat list, "design gurus", "typescript", "neetcode algorithms", "neetcode practice", "golang theory", "sql theory", "databases theory", "bretheren", each "Today"): "should also respect hierarchy and subtask relationships". A subtask sits under its parent, drawn as a tree with lines and a fold chevron, as Tasks draws it (one shared tree part, never a second); a parent due another day still shows as the subtask's quiet parent line. Sweep every other dated task list (Day page, Month, Calendar's day list, Home's today) for the same flattening. periods-view.tsx WeekTasks. **Done 22 Dec** (56e1fb07a), on `train-22dec`, waiting for the one full test run
 - **A real docs page for Haligtree, on the site** (the owner, 20 Dec, verbatim: "also please queue a documentation page for haligtree, you know how we have the haligtree site? i want an actual docs page not the nonsense youve done there which feels more like a list of features. i want an actual docs page that telss you not only what is there but how eactly it works. because more and more im realising i barely know how a lot of this works e.g the se shortcuts to makeing recurring tasks, or the shorrtcuts to making different things in the capture /quick capture window etc. nothing actually documents how this app works and how it it decides things e.g what to resurface and how etc. i want a comprehensive doc. maybe even inspired by the settings page"). Every part of the app: what it is, how exactly it works, what you can type (task words such as "every monday", "every! 3 days", "until", priorities, ~30m, !alert; quick capture's shapes and keys), and how the app decides (what resurfaces and when, review scheduling, the Feed, Home's "Start here", digests). Read from the code, never from memory; each rule checked against its source. Laid out like Settings: a contents rail on the left, sections with plain headings, examples shown in the app's own look. Replaces the features list on the site, not beside it. **queued**
-- **From the owner, 21 Dec (eleven asks, their message word for word and every picture named in ~/Documents/haligtree/Studio/research/queue-21dec/OWNER-WORDS.md; "add to queue dont do now", then 22 Dec "begin all the work")**. **queued**
-  1. Goals' "View as" popover: "does this tell you which one is activated in a way consistent with the app...?" The chosen view is not marked; the yellow ring is only keyboard focus (a ring round a shaped object, against "no outlines"). Mark the chosen one the way every other picker does.
-  2. Where content starts: "can you please make sure that pages are consistent with where the content starts. just look at how close your content is to the top edge on the goals page ... is that consistent with the other pages". Goals' "Needs you now" starts right under the bar; Questions, Books and Tasks start lower. One top gap for every page, measured.
-  3. Goals grouping: "what exactly decides needs you now and your other goals, also why didnt you make that an option one this screen because it feels like a grouping you chose for me and id really like an option to just have a flat, sortable list". Add a grouping choice (as Tasks' Sort and View) with a flat list sortable by its columns.
-  4. The main button on Goals: "what is the CTA on this page and have you stayed consistent with other pages?" (6489.png: Goals with a row pointed at, "+ Log" on the row, "New goal" outlined in the bar.) "What the Pictures Check" kind 46 (18 Dec) already says every page has exactly one filled main button, the same fill everywhere; Goals, Questions ("New question") and Books ("Add") are outlined and Gems has none. One rule for every page, checked by a walk.
+- **From the owner, 21 Dec (eleven asks, their message word for word and every picture named in ~/Documents/haligtree/Studio/research/queue-21dec/OWNER-WORDS.md; "add to queue dont do now", then 22 Dec "begin all the work")**. **all eleven built 22 Dec**, on `train-22dec`, waiting for the one full test run
+  1. Goals' "View as" popover: "does this tell you which one is activated in a way consistent with the app...?" The chosen view is not marked; the yellow ring is only keyboard focus (a ring round a shaped object, against "no outlines"). Mark the chosen one the way every other picker does. **Done 22 Dec** (0528b04a2): a raised pill marks it.
+  2. Where content starts: "can you please make sure that pages are consistent with where the content starts. just look at how close your content is to the top edge on the goals page ... is that consistent with the other pages". Goals' "Needs you now" starts right under the bar; Questions, Books and Tasks start lower. One top gap for every page, measured. **Done 22 Dec** (0e8b98d81): every page starts 16 to 18px under its bar.
+  3. Goals grouping: "what exactly decides needs you now and your other goals, also why didnt you make that an option one this screen because it feels like a grouping you chose for me and id really like an option to just have a flat, sortable list". Add a grouping choice (as Tasks' Sort and View) with a flat list sortable by its columns. **Done 22 Dec** (4378a7484): the Table is one flat list you sort by its column heads; “Needs you now” is a grouping you can choose.
+  4. The main button on Goals: "what is the CTA on this page and have you stayed consistent with other pages?" (6489.png: Goals with a row pointed at, "+ Log" on the row, "New goal" outlined in the bar.) "What the Pictures Check" kind 46 (18 Dec) already says every page has exactly one filled main button, the same fill everywhere; Goals, Questions ("New question") and Books ("Add") are outlined and Gems has none. One rule for every page, checked by a walk. **Done 22 Dec** (050d738d7): one filled button on each page, and Gems has “New gem”.
   5. ⌘T: "i know we can set certain subapps e.g journal as home pages thus allowing for cmd+t to open the journal, we should also allow it to just open/start a new page under writing". A Home/new-tab choice that starts a new note in Writing. **Done 22 Dec** (07d4e1c21): Settings, “New tabs open”, “New note”; write-day-keys checks it.
-  6. The notice right after a new goal: "what is this toast that appears very breifly right after creating a new goal" ("Your nearest three goals each stand at the screen's edge; one more waits together under them...", home.tsx onGoalsGathered). Decide whether it belongs at that moment, and if it stays, it stays long enough to read.
-  7. Colour circles: "can you make all color circles show using these fancy circles. e.g changin this". The fancy ones are the Goals list's dots with a soft halo (6491.png); the plain ones to change are the goal panel's "Its colour" (6492.png), and every other colour circle in the app (projects, decks, tags, folders, highlights, themes). One shared part.
-  8. Goals beside an open goal: "what in the actual fuck...?" Squeezed beside the goal, the list's names cut to "l...", "$..", "g.."; its "…" menu has "View as" as a submenu of two, and "Display..." opens a whole side sheet holding only "View as" (Table, Cards). One plain place for the view choice, and names that read.
+  6. The notice right after a new goal: "what is this toast that appears very breifly right after creating a new goal" ("Your nearest three goals each stand at the screen's edge; one more waits together under them...", home.tsx onGoalsGathered). Decide whether it belongs at that moment, and if it stays, it stays long enough to read. **Done 22 Dec** (90d346b46): the notice is gone; “Always” says it where you choose it.
+  7. Colour circles: "can you make all color circles show using these fancy circles. e.g changin this". The fancy ones are the Goals list's dots with a soft halo (6491.png); the plain ones to change are the goal panel's "Its colour" (6492.png), and every other colour circle in the app (projects, decks, tags, folders, highlights, themes). One shared part. **Done 22 Dec** (a177c5d63): one shared part.
+  8. Goals beside an open goal: "what in the actual fuck...?" Squeezed beside the goal, the list's names cut to "l...", "$..", "g.."; its "…" menu has "View as" as a submenu of two, and "Display..." opens a whole side sheet holding only "View as" (Table, Cards). One plain place for the view choice, and names that read. **Done 22 Dec** (0528b04a2, a9e35ef27): one “View as”; other columns step aside before a name is cut.
   9. Graph: "obsidians graph view, can we make ours closer?" (their Obsidian graph: one round cloud of small dots coloured by kind, hubs bigger, thin grey lines). **Done 22 Dec**: one round cloud, dots coloured by folder or tag, the most joined bigger, thin straight grey lines, a name only where there is room. Gone with it: the drawn islands and their grain, curved lines, arrows (a switch still turns them on), rings and shading on the hubs.
   10. A crash in the owner's app (6497.png, the dev log, no words): "Window error (view=home&arrived=1&bars=saber) Uncaught Error: Cannot read properties of undefined (reading 'some')". **Done 22 Dec**: the dev app was started before 516a829b5 (20 Dec 22:55), which changed the preload and the pages together; the pages reloaded by themselves, the preload did not, so every save with a note open threw. Beta 238 has both. The dev server now builds the preload again on a change and reloads the windows with it.
-  11. Gems and the sidebar: "notice how it seems every othe rpage leaves the sidebar to writing except for gems which tries to immitate writing's folder system, im thinking we keep it consistent. wrting owns the sidebar and gems and their folders etc show up in the actual page. the way they techcally already do".
+  11. Gems and the sidebar: "notice how it seems every othe rpage leaves the sidebar to writing except for gems which tries to immitate writing's folder system, im thinking we keep it consistent. wrting owns the sidebar and gems and their folders etc show up in the actual page. the way they techcally already do". **Done 22 Dec** (2184ddc4c): Writing owns the sidebar on every page.
 - **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
