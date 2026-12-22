@@ -53,6 +53,7 @@ test('"every month" is monthly, not every Monday', () => {
 
 test('a repeat of nothing still moves on', () => {
   assert.equal(day(advance(new Date(2026, 9, 5, 9), 'every 0 days').toISOString()), 'Tue Oct 06 2026')
+  assert.equal(day(advance(new Date(2026, 9, 5, 9), 'every other day').toISOString()), 'Wed Oct 07 2026')
 })
 
 test('a monthly series on the 31st keeps its day after a short month', () => {

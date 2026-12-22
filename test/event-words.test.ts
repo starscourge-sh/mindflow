@@ -45,5 +45,6 @@ test('a length, all day, and no day at all', () => {
 test('repeats said in the words', () => {
   assert.deepEqual(readEvent('gym every mon, wed 7am', NOW).repeat, { freq: 'weekly', days: [1, 3] })
   assert.deepEqual(readEvent('review every weekday 5pm', NOW).repeat, { freq: 'weekly', days: [1, 2, 3, 4, 5] })
+  assert.deepEqual(readEvent('review every other week 5pm', NOW).repeat, { freq: 'weekly', every: 2 })
   assert.equal(readEvent('rent every month 1 nov', NOW).repeat?.freq, 'monthly')
 })

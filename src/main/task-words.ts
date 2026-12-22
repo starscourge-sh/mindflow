@@ -184,7 +184,7 @@ export function datesIn(text: string, at = new Date()): DateFound[] {
 // Named days, alone or listed: "every mon, wed", "every tuesday and friday".
 // Not "month", which starts like Monday.
 const DAY = '(?:mon(?!th)|tue|wed|thu|fri|sat|sun)[a-z]*'
-export const RECURRENCE = new RegExp(`\\bevery(!)?\\s+(day|weekday|week|month|year|\\d+\\s+(?:days?|weeks?|months?)|last\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
+export const RECURRENCE = new RegExp(`\\bevery(!)?\\s+(day|weekday|week|month|year|(?:\\d+|other)\\s+(?:days?|weeks?|months?)|last\\s+${DAY}|${DAY}(?:\\s*(?:,|and|&)\\s*${DAY})*)\\b`, 'i')
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 /** The days of the week a "every mon, wed" rule falls on, or none. */
 /** "every last friday": the weekday a month's last-of rule falls on, or -1. */
@@ -202,15 +202,15 @@ const namedDays = (unit: string): number[] =>
   /^(?:mon(?!th)|tue|wed|thu|fri|sat|sun)/i.test(unit) ? [...unit.toLowerCase().matchAll(/(mon|tue|wed|thu|fri|sat|sun)/g)].map((m) => DAYS.indexOf(m[1])) : []
 
 /**
- * The next date in a series, from `from`. `every 3 days`, `every weekday`, `every mon, wed`.
+ * The next date in a series, from `from`. `every 3 days`, `every other day`, `every weekday`, `every mon, wed`.
  * `day` is the day of the month a monthly series began on: the 31st falls on
  * the 28th in February and is back on the 31st in March.
  */
 export function advance(from: Date, rule: string, day?: number): Date {
   let next = dayjs(from)
   const [, , unit] = RECURRENCE.exec(rule) ?? []
-  // "every 0 days" is every day: never a series that stays where it is.
-  const count = Math.max(1, Number(/\d+/.exec(unit ?? '')?.[0] ?? 1))
+  // "every other day" is every 2; "every 0 days" is every day: never a series that stays where it is.
+  const count = /^other/i.test(unit ?? '') ? 2 : Math.max(1, Number(/\d+/.exec(unit ?? '')?.[0] ?? 1))
   const named = namedDays(unit ?? '')
   const last = lastDay(unit ?? '')
   if (last >= 0) {

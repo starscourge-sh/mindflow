@@ -364,6 +364,7 @@ const IN_LINE: [string, string, string][] = [
   ['book flights in a fortnight', 'book flights', 'due Wed 4 Nov'],
   ['renew passport end of next month', 'renew passport', 'due Mon 30 Nov'],
   ['water plants every 3 days', 'water plants', 'due Wed 21 Oct'],
+  ['floss every other day', 'floss', 'due Wed 21 Oct'],
   ['standup every weekday at 9am', 'standup', 'due Thu 22 Oct 09:00'],
   // Found while trying to break it.
   ['gym mon wed fri', 'gym', 'due Wed 21 Oct ?'],
