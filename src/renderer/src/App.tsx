@@ -1,4 +1,5 @@
 import { themeActions } from '@/lib/theme'
+import { isKey, keySaid, wayOf } from '@/lib/keys'
 import { askFolder, keepIn, useFolders } from '@/lib/folders'
 import { asFolders, useProjects } from '@/lib/projects'
 import { deskAwayAction, useDeskAway } from '@/lib/desk-away'
@@ -434,8 +435,7 @@ const Header = ({ panel, drawn, onPanel, onNew, onBrowse, onAutoSize, onExpanded
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // Quick capture's own expander: a small window sizes itself (Auto-size) or by its edges.
-      if (SMALL || event.key.toLowerCase() !== 'f') return
-      if (!event.ctrlKey || !event.shiftKey || event.metaKey || event.altKey) return
+      if (SMALL || !isKey(event, '⌃⇧F')) return
       event.preventDefault()
       toggle()
     }
@@ -649,7 +649,7 @@ export default function App(): React.JSX.Element {
   // ⇧⌘D: the open capture's details, in the prompt (⌘I stays italic).
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.key.toLowerCase() !== 'd') return
+      if (!isKey(event, '⇧⌘D')) return
       event.preventDefault()
       // A note not yet sent has no details to show: say so, rather than nothing.
       if (!latestEditing.current) return chime('nope')
@@ -740,7 +740,7 @@ export default function App(): React.JSX.Element {
   // ⌥⌘, from anywhere in the box, writing or not. Read by its key's place: ⌥ turns "," into "≤".
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.code !== 'Comma' || !event.metaKey || !event.altKey || event.ctrlKey || event.shiftKey) return
+      if (!isKey(event, '⌥⌘,')) return
       event.preventDefault()
       setHideButtons(!hideNow.current, true)
     }
@@ -1287,7 +1287,7 @@ export default function App(): React.JSX.Element {
       // Nothing holding the keys (a palette just closed) counts as the note: ⌃J still leaves for the list.
       const active = document.activeElement as HTMLElement | null
       const inNote = !!active?.closest?.('.ProseMirror') || !active || active === document.body
-      const key = event.key.toLowerCase()
+      const key = keySaid(event).toLowerCase()
       // ⌃K in the writing is the Mac's own "delete to the end of the line", as in every text field; it goes to the
       // list only from outside the writing.
       const inWriting = !!active?.closest?.('.ProseMirror')
@@ -1322,7 +1322,7 @@ export default function App(): React.JSX.Element {
         land()
         return
       }
-      if (!event.ctrlKey && event.key === 'i' && !inNote && panel && !typing()) {
+      if (isKey(event, 'I') && !inNote && panel && !typing()) {
         event.preventDefault()
         document.querySelector<HTMLElement>('.tiptap.ProseMirror')?.focus()
       }
@@ -1334,7 +1334,7 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // ⇧⌘Y: Recent in the panel, or the panel away again from there.
-      if (event.metaKey && event.shiftKey && event.key.toLowerCase() === 'y') {
+      if (isKey(event, '⇧⌘Y')) {
         event.preventDefault()
         if (panel && tab === 'recent') return setPanel(false)
         if (tab !== 'recent') chime('tap')
@@ -1343,17 +1343,17 @@ export default function App(): React.JSX.Element {
         return
       }
       // ⌃⌘C: the box to the middle of its screen.
-      if (event.metaKey && event.ctrlKey && !event.altKey && !event.shiftKey && event.code === 'KeyC') {
+      if (isKey(event, '⌃⌘C')) {
         event.preventDefault()
         return window.api.centreBox()
       }
-      if (event.metaKey && !event.ctrlKey && event.key === '\\') {
+      if (isKey(event, '⌘\\')) {
         event.preventDefault()
         // The panel as last asked for: a second press before the first has landed turns the move round.
         return setPanel(!panelWanted.current)
       }
       // ⌃ and a number: the side panel's list in that place, on the pill as in the box.
-      const to = event.ctrlKey && !event.metaKey && !event.altKey ? TABS[Number(event.key) - 1] : undefined
+      const to = event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey ? TABS[Number(keySaid(event)) - 1] : undefined
       if (!to) return
       event.preventDefault()
       if (to !== tab || !panel) chime('tap')
@@ -1386,14 +1386,14 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // ⌘K with the caret in a web link edits the link, and on words picked gives them one, as in any editor.
-      if (!event.metaKey || (event.key !== 'k' && event.key !== 'p') || (event.key === 'k' && kMeansLink())) return
+      if (!isKey(event, '⌘K', '⌘P') || (isKey(event, '⌘K') && kMeansLink())) return
       event.preventDefault()
       event.stopPropagation()
       // In quick capture too, inside the card: any note found opens here, in the small window, without the big one (the
       // owner, 7 Dec: "i should be able to quickly reopen it, add to it and close, without having to move to the big
       // app"). The one-line pill grows into the box while it is out (pillOtherwise), so it is never a flat bar.
       menuAway()
-      setSearching(event.key === 'k' || 'notes')
+      setSearching(isKey(event, '⌘K') || 'notes')
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -1501,12 +1501,13 @@ export default function App(): React.JSX.Element {
   }, [meaningWaits]) // eslint-disable-line react-hooks/exhaustive-deps
   // The meaning gone (the word changed, or put away): the next one grows the pill afresh.
   useEffect(() => void (!meaningFound && setRoomFor(null)), [meaningFound])
-  // ⌘[ and ⌘] step back and on.
+  // ⌘[ and ⌘] step back and on (⌘← and ⌘→ too, off the writing).
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.shiftKey || event.altKey || event.ctrlKey || (event.key !== '[' && event.key !== ']')) return
+      const way = wayOf(event)
+      if (!way) return
       event.preventDefault()
-      travel(trail.at + (event.key === '[' ? -1 : 1))
+      travel(trail.at + way)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -1586,7 +1587,7 @@ export default function App(): React.JSX.Element {
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.altKey || event.ctrlKey || event.key.toLowerCase() !== 'c') return
+      if (!isKey(event, '⇧⌘C')) return
       event.preventDefault()
       copyMarkdown()
     }
@@ -1672,7 +1673,7 @@ export default function App(): React.JSX.Element {
   }), [])
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || !event.shiftKey || event.altKey || event.ctrlKey || event.code !== 'Digit2' || event.repeat) return
+      if (!isKey(event, '⇧⌘2') || event.repeat) return
       event.preventDefault()
       event.stopPropagation()
       void attachScreenshot()
@@ -1759,7 +1760,7 @@ export default function App(): React.JSX.Element {
   // ⌘N, from anywhere in the window: a fresh box.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!event.metaKey || event.key !== 'n') return
+      if (!isKey(event, '⌘N')) return
       event.preventDefault()
       chime('tap')
       latestFresh.current()
@@ -1834,7 +1835,7 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     if (SMALL) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.code !== 'KeyO' || !event.metaKey || !event.altKey || event.ctrlKey || event.shiftKey || event.repeat) return
+      if (!isKey(event, '⌥⌘O') || event.repeat) return
       event.preventDefault()
       event.stopPropagation()
       void latestPromote.current('small')
@@ -2178,7 +2179,7 @@ export default function App(): React.JSX.Element {
       }
       // ⌘1 to ⌘9: a kind you already know, without opening the picker.
       // Not while a task is being read here: its note is out of sight.
-      const picked = event.metaKey && !event.shiftKey && !event.altKey && !latestOver.current.reading ? CAPTURE_TYPES[Number(event.key) - 1] : undefined
+      const picked = event.metaKey && !event.shiftKey && !event.altKey && !latestOver.current.reading ? CAPTURE_TYPES[Number(keySaid(event)) - 1] : undefined
       if (picked) {
         event.preventDefault()
         latestPick.current(picked.id)
@@ -3524,14 +3525,14 @@ function SidePanel({ captures, editing, onOpen, onOpenAny, reading, tab, setTab 
       // An open menu takes the keys its own lines show: the list under it stands down.
       if (menuOpen()) return
       const row = shownNow.current[cursor]
-      const one = EXITS.find((e) => e.key === event.key)
+      const one = EXITS.find((e) => e.key === keySaid(event))
       // With rows picked, the key is the selection's, never the cursor's row, as in the main window's Inbox. D is ⌫.
       if (one && chosen.length) {
         event.preventDefault()
         return one.status === 'discarded' ? toBin(chosen) : exitPicked(one.status)
       }
       if (!row) return
-      if (event.key === 'x') return picking.toggle(row.id)
+      if (isKey(event, 'X')) return picking.toggle(row.id)
       if (one && row.status === 'open') void exit(row.id, one.status)
     }
     window.addEventListener('keydown', onKey, true)

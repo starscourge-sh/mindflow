@@ -51,6 +51,8 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Getting around', keys: '⌘/', does: 'This list of shortcuts, even while writing', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘[', does: 'Back', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘]', does: 'Forward', where: 'Both windows' },
+  { group: 'Getting around', keys: '⌘←', does: 'Back too, on every keyboard (with the caret in words it goes to the start of the line)', where: 'Both windows' },
+  { group: 'Getting around', keys: '⌘→', does: 'Forward too (with the caret in words, the end of the line)', where: 'Both windows' },
   { group: 'Getting around', keys: '⌘B', does: 'Show or hide the sidebar (with the caret in a note, Bold)', where: 'Main window' },
   { group: 'Getting around', keys: '⌘\\', does: 'Split: the page again, to its right', where: 'Main window' },
   { group: 'Getting around', keys: '⌘\\', does: 'Show or hide the side panel', where: 'Quick capture' },
