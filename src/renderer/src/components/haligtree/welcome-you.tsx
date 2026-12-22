@@ -295,16 +295,18 @@ function useTypedHint(words: string[], still: boolean, rest: string): string {
 }
 
 // The chips at the size of the step's one question: large enough to be the page, as Name it's field is.
-const CHIP = 'flex h-11 cursor-pointer items-center gap-2 rounded-full border px-4.5 text-[1.0625rem] transition-[background-color,border-color,color,transform,scale] duration-150 active:scale-[0.97]'
+const CHIP = 'flex h-11 cursor-pointer items-center gap-2 rounded-full border px-6 text-[1.0625rem] transition-[background-color,border-color,color,transform,scale] duration-150 active:scale-[0.97]'
 export const FIELD = 'h-10 min-w-0 rounded-lg border border-foreground/15 bg-popover px-3 text-[0.9375rem] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground/30'
 /** A written answer's field, as Name it's: tall, at the size of what is said in it. */
 const BIG_FIELD = `${FIELD} h-14 w-full text-[1.25rem]`
 
+/** One width ticked or not: the tick has its room, and the words slide over for it. Grown by it, “Apple Notes” dropped to the next line under the pointer (22 Dec). */
 function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }): React.JSX.Element {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={`${CHIP} ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/15 text-foreground hover:bg-foreground/[0.05]'}`}>
-      {on && <Check className="size-4" strokeWidth={2.6} />}{children}
+      className={`${CHIP} relative ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-foreground/15 text-foreground hover:bg-foreground/[0.05]'}`}>
+      <Check aria-hidden className={`absolute left-3.5 size-4 transition-opacity duration-150 ${on ? '' : 'opacity-0'}`} strokeWidth={2.6} />
+      <span className={`transition-transform duration-150 ${on ? 'translate-x-2.5' : ''}`}>{children}</span>
     </button>
   )
 }

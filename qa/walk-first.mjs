@@ -17,6 +17,8 @@ mkdirSync(SHOTS, { recursive: true })
 const root = mkdtempSync(join(tmpdir(), 'walk-first-src-'))
 // A vault: the copy given, or a small made-up one.
 let vault = process.env.VAULT
+/** The welcome's page on bringing notes in, as read before “Choose your vault…” was pressed. */
+let promised = ''
 if (!vault) {
   vault = join(root, 'Garden')
   mkdirSync(join(vault, '.obsidian'), { recursive: true })
@@ -81,9 +83,14 @@ try {
     await h.getByRole('button', { name: 'Study', exact: true }).click()
     await nextQuestion()
     check('→ goes on to question 3', (await on()) === '3', await on())
+    // Ticked, no answer moves: “Apple Notes” grew by its tick and dropped to the next line under the pointer (22 Dec).
+    const answersAt = () => h.evaluate(() => [...document.querySelectorAll('[role="dialog"] button[aria-pressed]')].filter((one) => one.checkVisibility()).map((one) => { const r = one.getBoundingClientRect(); return [one.textContent, Math.round(r.left), Math.round(r.top), Math.round(r.width)].join(' ') }))
+    const answersWere = await answersAt()
     await h.getByRole('button', { name: 'Obsidian', exact: true }).click()
     await h.getByRole('button', { name: 'Apple Notes', exact: true }).click()
     await wait(400)
+    const answersAre = await answersAt()
+    check('ticking two answers moves none of them', answersWere.length > 4 && answersAre.join() === answersWere.join(), JSON.stringify({ answersWere, answersAre }))
     await shot('02-you-filled')
     await nextQuestion()
     await nextQuestion()
@@ -119,6 +126,10 @@ try {
     await waitFor(async () => (await welcome()).includes('Now you: press'), 20000)
     await shot('03-catch')
     // A first thought written on You is not quick capture tried: the turn still waits.
+    // Chrome draws a moved thing's letters twice inside words lit by a passing light: the ⌘ stood over the “N” of “Now you” (22 Dec).
+    const movedInLight = await h.evaluate(() => [...document.querySelectorAll('.mf-sheen *')].filter((one) => { const s = getComputedStyle(one); return s.translate !== 'none' || s.transform !== 'none' }).map((one) => one.outerHTML.slice(0, 90)))
+    const litKeys = await h.locator('.mf-sheen kbd').count()
+    check('no key inside the lit line is drawn a second time over its words', litKeys > 0 && movedInLight.length === 0, JSON.stringify({ litKeys, movedInLight }))
     check('Catch ends on “Now you: press …”, even after a first thought on You', (await welcome()).includes('Now you: press'), (await welcome()).slice(-200))
     await h.keyboard.press('Enter')
     await waitFor(() => box.evaluate(() => document.hasFocus()), 5000)
@@ -183,6 +194,7 @@ try {
     check('turning back, one page\'s words show at a time', (await twoPages) <= 1, `${await twoPages} pages showing at once`)
     await wait(1200)
     await shot('07-ready-import')
+    promised = await welcome()
     check('Your notes offers the app named before, with what each thing becomes', (await chapter()).includes('Your notes') && (await welcome()).includes('Choose your vault'), `${await chapter()} / ${(await welcome()).slice(-300)}`)
     await h.getByRole('button', { name: 'Choose your vault…' }).click()
   })
@@ -212,10 +224,12 @@ try {
 
   await step('obsidian report adds up', async () => {
     const done = await h.textContent('[data-import-done]')
-    // A folder of one note is no group: the line says where that one went, so the count adds up.
+    // What the welcome's page promised a moment before (`promised`): each folder a folder in Writing, each note kept in
+    // it, none in the Inbox. It said “A group” and “not yet sorted” for days after neither was true (22 Dec).
     const made = Number(/(\d+) notes? (are|is) in/.exec(done)?.[1] ?? 0)
-    const said = /marked not yet sorted: (\d+) in .*?, (\d+) on (its|their) own/.exec(done)
-    check('the import says where every note went, lone ones too', !said || Number(said[1]) + Number(said[2]) === made, done)
+    const kept = (await h.evaluate(() => window.api.captures.list())).filter((one) => one.importedAt && one.status === 'filed').length
+    check('the import does what the welcome said: every note kept in a folder of Writing',
+      /A folder in “Writing”/.test(promised) && /A note, kept in its folder/.test(promised) && !/yet sorted|A group/.test(promised) && made > 0 && kept === made, JSON.stringify({ made, kept, promised: promised.slice(-260) }))
     await h.getByRole('button', { name: 'Done' }).click()
     await wait(600)
   })

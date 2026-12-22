@@ -35,7 +35,7 @@ const BURST = Array.from({ length: 28 }, (_, at) => {
 /** The sticker: the screen's one accent, tilted a few degrees, straightening as you point at it. */
 export function Sticker({ label, onClick, small = false, words, ...marks }: { label: string; onClick: () => void; /** A postcard's size, not the morning card's. */ small?: boolean; /** Its own words, for a sticker that says what it does (Close the day's “Carry the rest to tomorrow”); a wider burst holds them. */ words?: ReactNode } & Record<`data-${string}`, string | boolean>): React.JSX.Element {
   return (
-    <button type="button" data-brief-go={small || words ? undefined : ''} {...marks} aria-label={label} onClick={onClick}
+    <button type="button" data-own-focus="" data-brief-go={small || words ? undefined : ''} {...marks} aria-label={label} onClick={onClick}
       className={`group/burst relative grid ${words ? 'size-[7rem]' : small ? 'size-[4.25rem]' : 'size-[5.5rem]'} shrink-0 cursor-pointer place-items-center text-primary-foreground outline-none transition-transform duration-300 ease-(--mf-ease) [transform:rotate(-9deg)] hover:[transform:rotate(-2deg)_scale(1.04)] focus-visible:[transform:rotate(-2deg)_scale(1.04)] active:[transform:rotate(-2deg)_scale(0.97)]`}>
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full drop-shadow-[0_6px_14px_color-mix(in_oklab,var(--mf-shadow-ink)_35%,transparent)]">
         {/* The theme's accent, richer: its own chroma raised (the owner, 27 Nov: "the dia yellow is richer"), so a pale accent still reads as a sticker's ink. */}
@@ -97,8 +97,8 @@ export function HomeBrief({ onView, inbox, more, digest }: { onView: (id: string
     <section data-home-brief aria-label="Today" className="page-column relative w-full px-3 pt-3 pb-6">
       {/* The day's one thing, with its sticker: the page's one accent. */}
       {/* While a digest has the card, nothing here hides it: it stays until it is opened, so neither offer is made. */}
-      {/* Clipped only past the section's own padding: the ticket's tilt and shadow stay whole. */}
-      <Grows className="[overflow-clip-margin:12px]">
+      {/* Clipped only past the art’s shadow: at 12px the sticker’s, which hangs over the card’s foot, was cut off flat (22 Dec). */}
+      <Grows className="[overflow-clip-margin:64px]">
       <MenuUnless off={!!digest} items={() => [{ label: 'Hide until tomorrow', run: hideToday }, { label: 'Don’t show “Start here”', hint: 'Turn it on again in Settings', run: never }]}>
       {/* Wide, the heading and its sticker take only their own width and the day's lines the rest: two fifths for them
           left about 400px of bare card between the sticker and the words (3 Dec pass). */}

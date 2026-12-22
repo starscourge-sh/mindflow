@@ -20,17 +20,17 @@ type What = 'vault' | 'files' | 'apple-notes'
 const MAPS: Record<Source, { pick: string; what: What; rows: [string, string][]; note: string }> = {
   'Apple Notes': {
     pick: 'Choose folders…', what: 'apple-notes',
-    rows: [['Each folder you choose', 'A group in “Writing”, named for it'], ['Each note', 'A page, not yet sorted'], ['Lists, checklists and links', 'Kept as they are'], ['Pictures', `Copied into ${APP_NAME}`], ['When it was made and changed', 'Kept with the note']],
+    rows: [['Each folder you choose', 'A folder in “Writing”, with its name'], ['Each note', 'A note, kept in its folder'], ['Lists, checklists and links', 'Kept as they are'], ['Pictures', `Copied into ${APP_NAME}`], ['When it was made and changed', 'Kept with the note']],
     note: `macOS asks once whether ${APP_NAME} may read Notes. Nothing in Notes is changed. Locked notes stay behind.`
   },
   Obsidian: {
     pick: 'Choose your vault…', what: 'vault',
-    rows: [['Each folder you choose', 'A group in “Writing”, named for it, its folders inside it'], ['Each note', 'A page, not yet sorted'], ['Tags in its properties', '#tags'], ['Its other properties and date', 'Kept with the note'], ['[[Links]]', 'Links to what those notes became here'], ['Pictures and files', `Copied into ${APP_NAME}`]],
+    rows: [['Each folder you choose', 'A folder in “Writing”, its own folders inside it'], ['Each note', 'A note, kept in its folder'], ['Tags in its properties', '#tags'], ['Its other properties and date', 'Kept with the note'], ['[[Links]]', 'Links to what those notes became here'], ['Pictures and files', `Copied into ${APP_NAME}`]],
     note: 'Your vault is only read, never written to. Its settings and trash are left out.'
   },
   Notion: {
     pick: 'Choose the unzipped export…', what: 'vault',
-    rows: [['Each page', 'A note in your Inbox'], ['Callouts', 'Callouts'], ['Pictures', `Copied into ${APP_NAME}, at their width`]],
+    rows: [['Each page', 'A note in “Writing”, in the same folders'], ['Callouts', 'Callouts'], ['Pictures', `Copied into ${APP_NAME}, at their width`]],
     note: 'In Notion: “Settings”, then “Export all workspace content”, as Markdown. Unzip it, then choose the folder.'
   },
   Anki: {
@@ -40,7 +40,7 @@ const MAPS: Record<Source, { pick: string; what: What; rows: [string, string][];
   },
   'Other files': {
     pick: 'Choose files…', what: 'files',
-    rows: [['Markdown', 'A capture for each line, with the lines indented under it'], ['Readwise or Kindle highlights', 'Quotes, signed with the author and the book'], ['Bookmarks', 'Links, with their title and site']],
+    rows: [['Markdown', 'A note for each line, with the lines indented under it'], ['Readwise or Kindle highlights', 'Quotes, signed with the author and the book'], ['Bookmarks', 'Links, with their title and site']],
     note: 'Markdown, HTML bookmarks, Readwise CSV or a Kindle clippings file.'
   }
 }

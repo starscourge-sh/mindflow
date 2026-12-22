@@ -57,6 +57,17 @@ try {
   await c.go('home'); await wait(1200)
   const onHome = await h.locator('[aria-label="Getting started"]:visible').count()
   check('Getting started is on Home and not again on the Journal\'s day', onHome >= 1 && onDay === 0, `Home ${onHome}, day ${onDay}`)
+  // The sticker hangs over its card's foot, its shadow with it: cut off flat 12px under the card (22 Dec).
+  const seal = await h.evaluate(() => {
+    const art = document.querySelector('[data-brief-go] svg')
+    if (!art) return null
+    let box = art.parentElement
+    while (box && getComputedStyle(box).overflowY !== 'clip') box = box.parentElement
+    if (!box) return { room: 999, needs: 0 }
+    const [, down, soft] = getComputedStyle(art).filter.match(/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/)?.slice(1).map(Number) ?? []
+    return { room: Math.round(box.getBoundingClientRect().bottom + parseFloat(getComputedStyle(box).overflowClipMargin) - art.getBoundingClientRect().bottom), needs: down + soft * 2 }
+  })
+  check('the “Let’s go” sticker’s shadow is whole, not cut off under its card', !!seal && seal.needs > 0 && seal.room >= seal.needs, JSON.stringify(seal))
   // Nothing was updated on a first day: Home says nothing about "What's new" (13 Dec, shown to a first-timer).
   check('a first-timer\'s Home shows no "What\'s new"', (await h.locator('[data-whats-new-card]').count()) === 0)
   for (const width of [900, 1500]) {

@@ -2352,9 +2352,9 @@ const LINE_KEY = 'h-[1.3em] min-w-[1.3em] rounded-[0.3em] px-[0.3em] text-[0.62e
 /** A way past a page, beside the one accent button: quiet until pointed at. */
 const QUIET_BUTTON = 'flex h-[clamp(2rem,4.2vmin,2.5rem)] items-center gap-2 rounded-[0.6rem] px-3 text-[clamp(0.8125rem,1.8vmin,1rem)] text-(--mf-wl-quiet) transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97]'
 
-/** Keys written in a sentence, as small caps. */
+/** Keys written in a sentence, as small caps. Raised by room under them, never by a move: inside words a light passes over (.mf-sheen), Chrome draws a moved key's letter a second time, over the line's first (22 Dec). */
 function InlineKeys({ keys }: { keys: string }): React.JSX.Element {
-  return <span className="inline-flex translate-y-[-0.08em] gap-[0.12em] align-middle">{capsOf(keys).map((key, i) => <Kbd key={i} className={LINE_KEY}>{glyph(key, i === capsOf(keys).length - 1)}</Kbd>)}</span>
+  return <span className="mb-[0.16em] inline-flex gap-[0.12em] align-middle">{capsOf(keys).map((key, i) => <Kbd key={i} className={LINE_KEY}>{glyph(key, i === capsOf(keys).length - 1)}</Kbd>)}</span>
 }
 
 /**
