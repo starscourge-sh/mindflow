@@ -3675,6 +3675,10 @@ html:is([data-dragging], [data-split-drag]) :is([data-peek-card], [data-slash-pe
 @media (prefers-reduced-motion: reduce) { .mf-sticky-tidy { animation: none; } }
 :root[data-motion='off'] .mf-sticky-tidy { animation: none; }
 
+/* A theme being put on (lib/theme.ts): no colour eases on its own after the page has turned. Its length, never
+   `transition: none`, which would cut short what is already moving. */
+:root[data-theme-paint] *, :root[data-theme-paint] *::before, :root[data-theme-paint] *::after { transition-duration: 0s !important; transition-delay: 0s !important; }
+
 /* A theme tried on under the pointer (lib/theme.ts): the same crossing as a
    chosen one, quicker and without the blur, so sweeping across the swatches
    reads as the colours gliding. One picture over another, never a transition
@@ -5385,7 +5389,7 @@ aside:has(> .mf-orbit) { isolation: isolate; }
    open one stands, in its shape, its fill strongest at the top and fading out before it meets the page, so nothing
    pill-shaped sits against the page's edge (the owner, 1 Dec: "the pills touching the page looks amateur"). */
 [data-tab-look='faded'] [data-tab]:not([data-tab-on]) { height: auto; align-self: stretch; margin-top: 0.25rem; padding-block: 3px; }
-[data-tab-look='faded'] [data-tab]:not([data-tab-on]) [role='tab'] { background: transparent; box-shadow: none; border-radius: 9px 9px 0 0; }
+[data-tab-look='faded'] [data-tab]:not([data-tab-on]) [role='tab']:not(:focus-visible) { background: transparent; box-shadow: none; border-radius: 9px 9px 0 0; }
 [data-tab-look='faded'] [data-tab-ghost] {
   display: block;
   background: linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 7%, transparent), transparent 92%);

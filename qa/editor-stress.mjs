@@ -779,7 +779,20 @@ try {
     console.log('MORE', JSON.stringify(top.map((one) => one.name)))
     for (const { name, nest } of top) {
       if (name === 'Version history') continue
-      if (!nest) { await doRow([name]); continue }
+      if (!nest) {
+        await doRow([name])
+        // A locked note takes no words, so it is unlocked from the same menu, or every line after it is tried on a note
+        // nobody can write in (it was, and the last check blamed “Version history” for it).
+        if (name === 'Lock this note') {
+          await intoNote(); await type(' Typed while locked.'); await wait(300)
+          const held = !(await snap()).includes('Typed while locked.')
+          await putAway(); await via(['Unlock this note']); await wait(400)
+          await intoNote(); await type(' Typed once unlocked.'); await wait(300)
+          const takes = (await snap()).includes('Typed once unlocked.')
+          check('5. "…" › “Lock this note”: locked it takes no words, unlocked from the same menu it does', held && takes, JSON.stringify({ held, takes }))
+        }
+        continue
+      }
       let inner = []
       try { await openMore(); await h.locator(`${OPEN} [data-menu-line="${name}"]`).last().hover(); await wait(350); inner = (await lines(OPEN)).filter((one) => !one.nest).map((one) => one.name) } catch {}
       await putAway()

@@ -93,7 +93,7 @@ import { Marked } from './shortcut-sheet'
 import { detent } from '@/lib/haptics'
 import { Hourglass as HourglassMark } from 'lucide-react'
 import { EASE, EASING, glideWay, shift, still } from '@/lib/motion'
-import { ROOM_MS } from '@/lib/room'
+import { opens } from '@/lib/room'
 import { notes, privateMany, useOpenOver, type Day } from '@/lib/notes'
 import { ISLANDS, privateLine } from '@/lib/one-or-many'
 import { ProgressBar } from './progress-bar'
@@ -2634,17 +2634,16 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         {/* How far through the day: "2 of 5 done" and a thin bar, which reaches its end on the last one. It opens and
             shuts as a list row's place does (lib/room.ts), as the week's strip above it does: the day's first task ticked,
             or its tick taken back, the whole list under it moved a line in one frame. */}
-        <AnimatePresence initial={false}>
+        {!unloaded(real) && <AnimatePresence initial={false}>
         {mode === 'today' && hints && !example && !reading && dayDone > 0 && (
-          <motion.div key="day-progress" initial={{ height: still() ? 'auto' : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }} exit={{ height: still() ? 'auto' : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }}
-            animate={{ height: 'auto', opacity: 1, marginTop: '0.75rem', transitionEnd: { overflow: 'visible' } }} transition={{ duration: still() ? 0 : ROOM_MS / 1000, ease: EASE }}>
+          <motion.div key="day-progress" {...opens('0.75rem')}>
           <div data-day-progress data-said={daySaid} className="list-words flex items-center gap-3">
             <span className="shrink-0 text-[0.9375rem] font-medium tabular-nums text-foreground"><Rolling text={daySaid} by="word" /></span>
             <ProgressBar value={dayDone / (dayDone + leftToday)} label="Today's tasks done" thick={3} className="min-w-16 flex-1" />
           </div>
           </motion.div>
         )}
-        </AnimatePresence>
+        </AnimatePresence>}
         {/* Words toward the day's target (Settings › Writing), filling as you write: the day's progress line's own look. */}
         {mode === 'today' && !example && !reading && target > 0 && (
           <div data-write-target data-said={writtenSaid} className="list-words mt-3 flex items-center gap-3">
@@ -2654,17 +2653,19 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
         )}
         {/* The day as a budget: what today's tasks are planned to take, and the time left before the day ends. */}
         {/* Nothing left to plan once the list is done: the ending below says the rest. */}
+        {/* Once the tasks are read, so a page opening is drawn whole and only what changes on it glides. */}
+        {!unloaded(real) && <AnimatePresence initial={false}>
         {mode === 'today' && hints && !example && !reading && !(dayDone > 0 && !leftToday) && (() => {
           const planned = plannedMinutes(base)
           const left = Math.max(0, minutesLeft(settings?.dayEnd) - meetingsLeft)
           const over = planned > left
           return (
-            <p data-day-budget data-said={budgetSaid(planned, left)} className="list-words mt-3 text-[0.9375rem] font-medium tabular-nums" style={{ color: over ? 'var(--tt-color-text-orange)' : 'var(--foreground)' }}>
+            <motion.p key="day-budget" {...opens('0.75rem')} data-day-budget data-said={budgetSaid(planned, left)} className="list-words text-[0.9375rem] font-medium tabular-nums" style={{ color: over ? 'var(--tt-color-text-orange)' : 'var(--foreground)' }}>
               <Rolling text={budgetSaid(planned, left)} by="word" />
               {meetingsLeft > 0 && <span className="font-normal text-muted-foreground"> after {hoursSaid(meetingsLeft)} of meetings</span>}
               {over && <span className="font-normal text-muted-foreground"> · {hoursSaid(planned - left)} more than is left of today</span>}
               {!planned && <span className="font-normal text-muted-foreground"> · write ~30m on a task to give it a length</span>}
-            </p>
+            </motion.p>
           )
         })()}
 
@@ -2674,21 +2675,22 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
           const over = base.length - (more + 1)
           if (over <= 0) return null
           return (
-            <p data-today-cap className="list-words mt-2 text-[0.9375rem] font-medium text-pretty" style={{ color: 'var(--tt-color-text-orange)' }}>
+            <motion.p key="today-cap" {...opens('0.5rem')} data-today-cap className="list-words text-[0.9375rem] font-medium text-pretty" style={{ color: 'var(--tt-color-text-orange)' }}>
               {num(base.length)} on Today: {over === 1 ? 'one more' : `${num(over)} more`} than a short day holds (one big thing and {num(more)} others).{' '}
               <span className="text-foreground">A short day gets done; the rest can wait for tomorrow or Later.</span>
-            </p>
+            </motion.p>
           )
         })()}
 
         {/* What is late, said once on every tab but Today, where it is dealt with: in the ink, as a key fact is. */}
         {lateHere.length > 0 && !example && (
-          <p data-late-line className="list-words mt-3 text-[0.9375rem] text-foreground">
+          <motion.p key="late-line" {...opens('0.75rem')} data-late-line className="list-words text-[0.9375rem] text-foreground">
             <button type="button" onClick={() => (chime('page'), onOpen?.('view', 'today'))} className="mf-hit relative cursor-pointer rounded-sm underline decoration-foreground/30 underline-offset-[3px] outline-none hover:decoration-foreground/60 focus-visible:ring-2 focus-visible:ring-ring">
               {num(lateHere.length)} late, on Today
             </button>
-          </p>
+          </motion.p>
         )}
+        </AnimatePresence>}
         {/* What is hidden until a later day, on the tabs that leave it out: a box to tick, never one more tab (the same as the notes' list has). */}
         {!listsHidden && !example && !reading && <div data-snoozed-row className="list-words mt-3 empty:hidden"><SnoozedChip /></div>}
         {!listShown ? null : rows.length ? (

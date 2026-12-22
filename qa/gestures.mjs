@@ -370,6 +370,18 @@ try {
     await h.waitForTimeout(1500)
     const shown = await h.evaluate(() => [...document.querySelectorAll('[data-page]')].filter((one) => one.checkVisibility()).map((one) => one.getAttribute('data-page')).join(', '))
     check('Home: from Books with a book open, beside a Home tab, one press on Home shows Home and it stays', cover && onBooks && shown.split(', ').includes('home') && !shown.includes('reading'), `cover picked: ${cover}; back on Books (tab ${booksTab}): ${onBooks}, tabs ${tabs}; pressed Home (${way}); on show: ${shown}`)
+    // On keys: ← → walk the tabs, and the one they are on fills. The open tab, a shape that runs into the page, wore a
+    // brown box closed across its foot (22 Dec pictures; the owner: never an outline round a shaped object).
+    await h.locator('[data-tab-row] [data-tab][data-tab-on] [role="tab"]').first().click(); await h.waitForTimeout(200)
+    const walked = []
+    for (let i = 0; i < 2; i++) {
+      await h.keyboard.press('ArrowRight'); await h.waitForTimeout(250)
+      walked.push(await h.evaluate(() => {
+        const one = document.activeElement, look = getComputedStyle(one)
+        return { tab: one.closest('[data-tab]')?.getAttribute('data-tab') ?? null, open: !!one.closest('[data-tab-on]'), boxed: look.outlineStyle !== 'none' || / 1\.5px/.test(look.boxShadow), filled: !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(look.backgroundColor) }
+      }))
+    }
+    check('← → on the tabs: the one the keys are on fills, the open one too, and none wears a box', new Set(walked.map((one) => one.tab)).size === 2 && walked.some((one) => one.open) && walked.every((one) => one.tab && one.filled && !one.boxed), JSON.stringify(walked))
   }
   // The same in the dark look and a small window, as a person on a laptop has it: one gem to the Bin, its notice at
   // the foot under the page's words, never on the tab bar.
@@ -385,6 +397,21 @@ try {
   })
   check('Dark look, small window: the notice stands at the foot, not on the tab bar', !!darkLane && darkLane.top > darkLane.bar && darkLane.bottom > darkLane.height / 2, JSON.stringify(darkLane))
   await h.keyboard.press('Meta+z'); await h.waitForTimeout(600)
+  // Back to light: every word turns with the page, none left easing out of the old theme's ink after it (white on cream).
+  const lagging = await h.evaluate(async () => {
+    const root = document.documentElement, frame = () => new Promise((go) => requestAnimationFrame(go))
+    const words = [...document.querySelectorAll('button, a, [data-row], [data-row] *, [data-tab] *')].filter((one) => one.checkVisibility()).slice(0, 600)
+    const inks = () => words.map((one) => getComputedStyle(one).color)
+    localStorage.setItem('theme', 'paper'); window.dispatchEvent(new StorageEvent('storage', { key: 'theme' }))
+    for (let i = 0; i < 90 && !root.hasAttribute('data-light'); i++) await frame()
+    await frame()
+    const first = inks()
+    await new Promise((go) => setTimeout(go, 600))
+    const last = inks()
+    const late = words.filter((one, i) => first[i] !== last[i])
+    return { words: words.length, light: root.hasAttribute('data-light'), late: late.length, such: late.slice(0, 3).map((one) => one.textContent.trim().slice(0, 24)) }
+  })
+  check('Dark to light: every word on the page turns with it, none still in the old ink a frame later', lagging.light && lagging.words > 50 && !lagging.late, JSON.stringify(lagging))
   await c.look('light'); await c.size(1300, 900)
   // A daily ten-minute task's time is every day's together, never "4 h 50 min of 10 min" (13 Dec, "Chip at the wall").
   await main('today')

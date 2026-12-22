@@ -23,7 +23,7 @@
  * Animations only: no style or node of the list's is written, so React, the
  * virtual list and the drag helper never see it.
  */
-import { still } from './motion'
+import { EASE, still } from './motion'
 import { scrollerOf } from './note-place'
 import { ROWS_MOVING } from './row-folds'
 import { holdOut } from '@/lib/held-out'
@@ -31,6 +31,16 @@ import { holdOut } from '@/lib/held-out'
 /** The rows' slide in carry.tsx (SLIDE): its length and curve. Kept the same by test/room-clock.test.ts. */
 export const ROOM_MS = 220
 export const ROOM_EASE = 'cubic-bezier(0.42, 0, 0.58, 1)'
+/**
+ * What a line or block over a list (the day's progress, the week's strip, one bar in it) wears to open and shut on a
+ * row's clock, so everything under it moves as one: drawn or taken away at once, the whole list jumped by its height in
+ * a single frame. For a `motion` element inside an `AnimatePresence`. `gap` is the room over it, `height` its height
+ * where its own words do not give it one.
+ */
+export const opens = (gap = '0rem', height = 'auto') => {
+  const shut = { height: still() ? height : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }
+  return { initial: shut, exit: shut, animate: { height, opacity: 1, marginTop: gap, transitionEnd: { overflow: 'visible' } }, transition: { duration: still() ? 0 : ROOM_MS / 1000, ease: EASE } }
+}
 /**
  * How long a room is held with no word from its paper, and how long rows told
  * of are waited for. Nothing here waits on the paper for ever: a flight that

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { dayjs, dayKey } from '../../../../main/dates'
 import { setSpan, spanOf, spanSaid, spanWords, taskName, touchToday, touchedDays } from '@/lib/tasks'
 import { AnimatePresence, motion } from 'motion/react'
-import { EASE, still } from '@/lib/motion'
-import { ROOM_MS } from '@/lib/room'
+import { still } from '@/lib/motion'
+import { opens } from '@/lib/room'
 import { chime } from '@/lib/sound'
 import { detent } from '@/lib/haptics'
 import { mayCarry } from '@/lib/own-press'
@@ -97,11 +97,10 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
     },
     onPointerCancel: () => setDragging(null)
   })
-  const hide = { height: still() ? 'auto' : 0, opacity: 0, marginTop: '0rem', overflow: 'hidden' }
   return (
     <AnimatePresence initial={false}>
     {running.length > 0 && (
-    <motion.div key="span-strip" initial={hide} exit={hide} animate={{ height: 'auto', opacity: 1, marginTop: '1rem', transitionEnd: { overflow: 'visible' } }} transition={{ duration: still() ? 0 : ROOM_MS / 1000, ease: EASE }}>
+    <motion.div key="span-strip" {...opens('1rem')}>
     <section data-span-strip={weeks === 1 ? 'week' : 'weeks'} aria-label={weeks === 1 ? 'This week' : 'The weeks ahead'} className="@container/strip list-words select-none">
       <div ref={strip} className="relative">
         {/* The days: ruled columns, today's lit, its fine line down through every rule. */}
@@ -110,12 +109,15 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             <span key={day} className={`border-l border-border/60 first:border-l-0 ${day === today ? 'bg-(--tt-brand-color-400)/6' : ''}`} />
           ))}
         </div>
-        {at(today) >= 0 && <span aria-hidden data-span-today className={`pointer-events-none absolute bottom-0 w-px -translate-x-1/2 bg-(--tt-brand-color-400) ${weeks === 1 ? 'top-10 @[19rem]/strip:top-5' : 'top-5'}`} style={{ left: middle(at(today)) }} />}
-        {/* Several weeks: each week named over its seven columns, the days under it by number alone. */}
+        {at(today) >= 0 && <span aria-hidden data-span-today className={`pointer-events-none absolute bottom-0 w-px -translate-x-1/2 bg-(--tt-brand-color-400) top-10 ${weeks === 1 ? '@[19rem]/strip:top-5' : ''}`} style={{ left: middle(at(today)) }} />}
+        {/* Several weeks: each week named over its seven columns, the days under it by number alone. In a narrow list by
+            its first day alone, "28 Dec": four of them read "Week o..." there. */}
         {weeks > 1 && (
           <div className="relative grid" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
             {Array.from({ length: weeks }, (_, n) => (
-              <span key={n} className="truncate pl-1.5 text-xs font-medium leading-5 text-foreground">{n === 0 ? 'This week' : `Week of ${monday.add(n * 7, 'day').format('D MMM')}`}</span>
+              <span key={n} className="truncate pl-1.5 text-xs font-medium leading-5 text-foreground">
+                <span className="hidden @[34rem]/strip:inline">{n === 0 ? 'This week' : 'Week of '}</span><span className={n === 0 ? '@[34rem]/strip:hidden' : ''}>{monday.add(n * 7, 'day').format('D MMM')}</span>
+              </span>
             ))}
           </div>
         )}
@@ -124,8 +126,8 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             const date = dayjs(day)
             const lit = day === today
             // Four weeks in a narrow list (beside an open task): a column is some 11px, and "2122232425" ran together. There
-            // only each Monday and today keep their number; the rest come back once each column has room for two digits.
-            const quiet = weeks > 1 && !lit && date.day() !== 1 ? 'invisible @[34rem]/strip:visible' : ''
+            // only today keeps its number (beside Monday's own, "21" ran into "22"); the week's name says its first day.
+            const quiet = weeks > 1 && !lit ? 'invisible @[34rem]/strip:visible' : ''
             // One week in a narrow list: every day's name stands over its number. Side by side where only some of them fit,
             // "Mon 21" broke onto two lines and "Sat 26" ran into "Sun 27" (22 Dec).
             return (
@@ -135,7 +137,10 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             )
           })}
         </div>
-        <ul className="relative flex flex-col gap-1.5 pb-2">
+        {/* Each bar's place opens and shuts as the strip's own does: one more bar beside the first moved the list under it
+            45px in a frame. Its room holds the gap to the next one too, so the last closes to nothing. */}
+        <ul className="relative flex flex-col pb-0.5">
+          <AnimatePresence initial={false}>
           {shown.map(({ task, span }) => {
             const held = dragging?.id === task.id ? dragging : null
             const place = held ?? landed(task)
@@ -151,7 +156,7 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
             const said = spanSaid(task)
             const name = taskName(task.title).text || task.title
             return (
-              <li key={task.id} data-span-task={task.id} data-span-first={begin} data-span-last={end} className="group/rule relative h-9">
+              <motion.li key={task.id} {...opens('0rem', '2.625rem')} data-span-task={task.id} data-span-first={begin} data-span-last={end} className="group/rule relative">
                 {/* The rule, its dots: an end dot at each end in view, a filled dot on each day it was touched. Under the
                     pointer it thickens into a bar to take hold of, and moves whole when dragged. */}
                 <span aria-hidden className={`absolute top-1.5 h-px -translate-y-1/2 rounded-full bg-foreground/70 transition-[height,background-color] duration-150 group-hover/rule:h-[5px] group-hover/rule:bg-foreground/35 ${held ? 'h-[5px] bg-foreground/35' : ''} ${glide}`} style={{ left, width }} />
@@ -210,11 +215,14 @@ export function SpanStrip({ tasks, weeks = 1, onPick, most = 5 }: { tasks: Task[
                       : said ?? (span.first > today ? `from ${dayjs(span.first).format('ddd D')}` : `${span.days} days`)}
                   </span>
                 </button>
-              </li>
+              </motion.li>
             )
           })}
+          </AnimatePresence>
         </ul>
-        {more > 0 && <p data-span-more className="pb-1 text-xs text-muted-foreground">and {more} more running {weeks === 1 ? 'this week' : 'in these weeks'}</p>}
+        <AnimatePresence initial={false}>
+        {more > 0 && <motion.p key="more" {...opens()} data-span-more className="pb-1 text-xs text-muted-foreground">and {more} more running {weeks === 1 ? 'this week' : 'in these weeks'}</motion.p>}
+        </AnimatePresence>
       </div>
     </section>
     </motion.div>

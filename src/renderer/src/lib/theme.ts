@@ -159,6 +159,10 @@ let told: string | null = null
 export function applyTheme(theme: Theme, remember = true, crossfade = true): void {
   const paint = (): void => {
     const { classList } = document.documentElement
+    // Every colour turns with the page. A button or a row that eases its own colour (a hover's 120 ms) was still in the
+    // old theme's ink on the new page: white words on cream (22 Dec). The welcome's dial does without: it turns a theme
+    // a detent, and this is one more restyle.
+    if (crossfade) document.documentElement.dataset.themePaint = ""
     classList.add("dark")
     paintCustom()
     for (const other of allThemes()) if (other !== "dark") classList.toggle(other, theme === other)
@@ -186,6 +190,9 @@ export function applyTheme(theme: Theme, remember = true, crossfade = true): voi
     const appearance = `${isLight(theme) ? "light" : "dark"}${solidColour() ? " solid" : ""}`
     if (!sticky && appearance !== told) window.api?.setAppearance?.(isLight(theme) ? "light" : "dark", !!solidColour())
     if (!sticky) told = appearance
+    // Read, so the new colours are worked out while no ease has a length.
+    if (crossfade) void getComputedStyle(document.documentElement).color
+    delete document.documentElement.dataset.themePaint
   }
   // Chosen with the pointer, the whole window turns over as one picture,
   // through a breath of blur (main.css): the page, its words and its lines

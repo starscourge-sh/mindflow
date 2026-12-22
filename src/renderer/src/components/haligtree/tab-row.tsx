@@ -239,9 +239,9 @@ function OneTab({ tab, group, actions, lifted, shift, width }: { tab: TabShown; 
         {/* Always there, so switching tabs cross-fades it with the open one's shape instead of one popping in for the other. */}
         <span aria-hidden data-tab-ghost data-tab-ghost-on={on ? '' : undefined} className="pointer-events-none absolute inset-0 hidden rounded-t-[9px]" />
         <Tip label={pinned ? tab.label : cut ? tab.label : ''}>
-          <button type="button" role="tab" aria-selected={on} aria-label={pinned ? `${tab.label}, pinned` : undefined} onClick={() => actions.select(group.pane, tab.key)}
+          <button type="button" role="tab" data-own-focus="" aria-selected={on} aria-label={pinned ? `${tab.label}, pinned` : undefined} onClick={() => actions.select(group.pane, tab.key)}
             onPointerEnter={(event) => { const name = event.currentTarget.querySelector('span'); setCut(!!name && name.scrollWidth > name.clientWidth) }}
-            className={`relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-lg text-control transition-[color,background-color,scale] duration-[120ms] outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring/70 active:scale-[0.97] ${pinned ? 'justify-center' : 'pl-2'} ${
+            className={`relative flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 overflow-hidden rounded-lg text-control transition-[color,background-color,scale] duration-[120ms] outline-none focus-visible:bg-foreground/[0.09] active:scale-[0.97] ${pinned ? 'justify-center' : 'pl-2'} ${
               on ? (strong ? 'font-medium text-foreground' : 'text-muted-foreground') : 'text-muted-foreground hover:text-foreground'}`}>
             <Icon className="size-3.5 shrink-0" style={{ color: tab.tint }} />
             {/* Its end fades out before the ✕, with clear air; nothing moves when the ✕ shows (split.css). */}

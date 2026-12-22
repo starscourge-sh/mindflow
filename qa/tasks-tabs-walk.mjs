@@ -928,6 +928,24 @@ try {
     const onPage = oil ? await h.locator(`[data-task-row][data-id="${oil.id}"]`).count() : 0
     const told = await h.evaluate(() => document.body.innerText.includes('Added for tomorrow'))
     check('Upcoming: a task typed with no day gets tomorrow and stands on Upcoming, said “Added for tomorrow”', !!oil?.dueAt && new Date(oil.dueAt).toDateString() === tomorrow && onPage > 0 && told, JSON.stringify({ due: oil?.dueAt, onPage, told }))
+    // The strip of four weeks over the list, wide and then in the narrow list beside an open task: no two day numbers
+    // touch, today's line starts under its number, and each week's name is whole ("21" ran into "22", the line went
+    // through the "22", and three weeks read "Week o...": 22 Dec pictures).
+    const weeksStrip = () => h.evaluate(() => {
+      const strip = document.querySelector('[data-span-strip="weeks"]')
+      if (!strip) return null
+      const words = (one) => { const range = document.createRange(); range.selectNodeContents(one); return range.getBoundingClientRect() }
+      const days = [...strip.querySelectorAll('[data-span-day]')].filter((one) => getComputedStyle(one).visibility === 'visible').map(words)
+      const line = strip.querySelector('[data-span-today]')?.getBoundingClientRect()
+      const names = [...strip.querySelectorAll('.truncate.pl-1\\.5')]
+      return { wide: Math.round(strip.getBoundingClientRect().width), numbers: days.length, touching: days.filter((one, i) => i && one.left < days[i - 1].right + 1).length, line: line ? Math.round(line.top - Math.max(...days.map((one) => one.bottom))) : null, names: names.map((one) => one.innerText), cut: names.filter((one) => one.scrollWidth > one.clientWidth).length }
+    })
+    const strips = [await weeksStrip()]
+    await h.locator(`[data-task-row][data-id="${oil?.id}"] [data-task-title]`).first().click(); await h.waitForTimeout(900)
+    strips.push(await weeksStrip())
+    await h.keyboard.press('Escape'); await h.waitForTimeout(700)
+    check('Upcoming: the strip of weeks reads clean wide and narrow: no day number touches the next, today\'s line starts under its number, every week named whole',
+      strips.every((one) => one && one.numbers > 0 && !one.touching && one.line >= -2 && one.names.length === 4 && !one.cut) && strips[1].wide < strips[0].wide, JSON.stringify(strips))
 
     // A day from the row itself (the owner, 18 Dec: "we need a date short cut instead of context menu to find it"): a
     // task with no day, pointed at, shows “+ date” beside “+ time”; Tomorrow there gives it tomorrow, all day, said with no
