@@ -119,6 +119,8 @@ try {
   const held = await h.waitForSelector('[data-wrap-held]', { timeout: 3000 }).then(() => true, () => false)
   const draft = await h.waitForSelector('[data-wrap-card="quiet"] [data-wrap-draft]', { timeout: 25000 }).then(() => true, () => false)
   check('P holds the page, and Hal AI\'s summary comes in at its foot once it is written', held && draft, `held ${held}, on ${await h.getAttribute('[data-wrap-card]', 'data-wrap-card').catch(() => 'none')}`)
+  // A page begun and never written in was read out to it as a note called “”.
+  check('and it names a thing they wrote, never an empty page', /“[^”]+”/.test(await h.locator('[data-wrap-draft]').innerText().catch(() => '')), await h.locator('[data-wrap-draft]').innerText().catch(() => 'none'))
   await wait(700)
   await shot('wrap-quiet')
   // The arrows beside the card turn its two pages, there and back.
@@ -157,6 +159,8 @@ try {
   await h.locator('[data-folder-picker] [data-folder-pick]').first().click(); await wait(1200)
   const left = await h.evaluate(() => ({ folders: document.querySelectorAll('[data-page="articles"] [data-folder-name="Ideas"]').length, rows: document.querySelectorAll('[data-page="articles"] button[data-row][data-type="capture"]').length, cards: document.querySelectorAll('[data-page="articles"] [data-empty], [data-page="articles"] [data-example-line]').length }))
   check('its only page moved into a folder: Writing shows the folder, with no "Nothing here yet" or example under it', left.folders >= 1 && left.rows === 0 && left.cards === 0, JSON.stringify(left))
+  const counted = await h.evaluate(() => document.querySelector('[data-page="articles"] [data-list-count]')?.textContent.trim())
+  check('and the line over it still says what is there', counted === '1 folder', String(counted))
   await shot('writing-folder-only')
 } catch (error) {
   check('ran', false, error.stack)

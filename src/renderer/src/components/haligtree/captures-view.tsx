@@ -796,7 +796,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
         ) : undefined)}
         // The Inbox is a place to set things down, never a queue with a number on it.
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
-        count={chosen.length || (title === 'Inbox' ? undefined : counted)}
+        count={chosen.length || (title === 'Inbox' ? undefined : counted || (writingGroups ? folders : 0))}
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${title}`} />}
         main={inboxPage && toSort.length > 0 && !chosen.length ? (
           // Imported notes still to sort wait here, in the Inbox, with the one pass through them (one-at-a-time.tsx `sorting`).
@@ -823,7 +823,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
             )}
           </>
         )}
-        unit={chosen.length ? ['selected', 'selected'] : writingGroups ? (['note', 'notes'].map((word) => (folders ? `${word}, ${plural(folders, 'folder')}` : word)) as [string, string]) : undefined}
+        unit={chosen.length ? ['selected', 'selected'] : writingGroups ? (counted ? (['note', 'notes'].map((word) => (folders ? `${word}, ${plural(folders, 'folder')}` : word)) as [string, string]) : ['folder', 'folders']) : undefined}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-1">

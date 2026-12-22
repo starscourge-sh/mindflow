@@ -100,9 +100,11 @@ export function registerWrite(): void {
     const rows = db.prepare(
       // Gems and questions are notes too (kept-things.ts): each read once, as the note it is.
       `select label(title, body, named) as title, words(id, body) as text from captures where status != 'discarded' and archived_at is null and superseded_by is null and private = 0 and captured_at >= ? and captured_at < ?`
-    ).all(from, to) as { title: string; text: string }[]
-    if (!rows.length) return { error: 'Nothing was written this week to sum up' }
-    const notes = rows.map((row) => `- ${row.title}: ${(row.text ?? '').replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')
+    ).all(from, to) as { title: string | null; text: string | null }[]
+    // A page begun and never written in holds nothing to sum up: it was read out as a note called “” (22 Dec).
+    const held = rows.map((row) => [row.title?.trim(), (row.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)].filter(Boolean).join(': ')).filter(Boolean)
+    if (!held.length) return { error: 'Nothing was written this week to sum up' }
+    const notes = held.map((one) => `- ${one}`).join('\n')
     // Written once a week and kept, apart from the person's own page (never one of its fields, so it is never taken for
     // their words): written again only when the week's notes changed since (the owner, 27 Nov: "do this automatically").
     db.exec('create table if not exists week_paragraphs (monday text primary key, sign text not null, text text not null, at text not null)')
@@ -120,7 +122,7 @@ export function registerWrite(): void {
     const said = await write(ask, notes,
       // No count of its own: the quiet page said "4 things caught" beside "A week of 5 notes" (pages and gems are
       // counted apart there), so the read names what the week held and leaves the counting to the page (13 Dec walk).
-      `A week of notes, among them “${rows[0].title.replace(/[.!?]+$/, '')}”. (Written by a stand-in for Hal AI, for a test.)`)
+      `A week of notes, among them “${held[0].split(': ')[0].replace(/[.!?]+$/, '')}”. (Written by a stand-in for Hal AI, for a test.)`)
     if ('text' in said && said.text.trim()) db.prepare(`insert into week_paragraphs (monday, sign, text, at) values (?, ?, ?, ?)
       on conflict (monday) do update set sign = excluded.sign, text = excluded.text, at = excluded.at`).run(String(monday), sign, said.text.trim(), new Date().toISOString())
     return 'text' in said ? { text: said.text, kept: taken === said.text.trim() } : said

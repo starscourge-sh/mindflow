@@ -799,6 +799,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     : groups.map(([name, list]) => [name, list.map(entryOf)] as [string, Entry[]])
   // Until the notes, your groups and your own order are read, the list and where a note sits in it are not known.
   const listUnread = unloaded(all) || unloaded(noteGroups) || unloaded(order) || (questionsOnly && unloaded(pinnedQuestions))
+  const shown = groups.reduce((sum, [, list]) => sum + list.length, 0)
   return (
     // The list and the note open beside it come in together, once both are read (lib/reads-in.tsx); sent here for a note, the note never waits for the list.
     <ReadsIn className="contents">
@@ -818,7 +819,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         // empty and pushed the count right behind a hairline with nothing before it (3 Dec). The count opens the line, as in Gems.
         lead={givenLead}
         // Every note on show, a folded group's too.
-        count={chosen.length || groups.reduce((sum, [, list]) => sum + list.length, 0)}
+        count={chosen.length || shown || inFolder?.folders || 0}
         search={!chosen.length && <ListSearch fold="always" value={query} onChange={(words) => (setQuery(words), setCursor(-1))} onDone={() => setCursor(0)} placeholder={`Search in ${inFolder?.name ?? (gems ? 'Gems' : 'Questions')}`} />}
         // One toolbar in every state (qa/list-toolbar-steady.mjs): the page's main action on the line, and its tools
         // (Sort, View as, Display) always behind the one ⋯, never moved onto the line or off it.
@@ -835,7 +836,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         )}
         // What is picked always shows: the buttons may fold into ⋯ in a narrow window, the count never does.
         // In a folder holding folders, they are said too: "2 pages" over a list led by a folder of 3 read as a miscount (25 Nov).
-        unit={chosen.length ? ['selected', 'selected'] : (gems ? ['gem', 'gems'] : ['question', 'questions']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
+        unit={chosen.length ? ['selected', 'selected'] : !shown && inFolder?.folders ? ['folder', 'folders'] : (gems ? ['gem', 'gems'] : ['question', 'questions']).map((word) => (inFolder?.folders ? `${word}, ${plural(inFolder.folders, 'folder')}` : word)) as [string, string]}
         actions={
           chosen.length ? (
             <span className="flex items-center gap-2 text-muted-foreground">
