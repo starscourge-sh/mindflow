@@ -4,7 +4,7 @@ import { personKey } from '../../../main/names.ts'
 /**
  * The Map's own settings, behind the gear in its corner (as Obsidian's graph
  * view has): what it shows, its colour groups, how it looks and how it lays
- * out. Kept per library in its settings, as `mapLook`.
+ * out. Kept per library in its settings, as `mapKept`: only what was changed from the defaults (`keptOf`).
  */
 export type MapGroup = { query: string; colour: string }
 export type MapLook = {
@@ -24,7 +24,7 @@ export type MapLook = {
   search: string
   /** Null until edited: then the automatic tag colours are used. */
   groups: MapGroup[] | null
-  /** How big a dot must be on the screen, in pixels, before its name shows. */
+  /** How far zoomed in the map must be before a plain note's name shows (a busier one's a little sooner). */
   names: number
   dotSize: number
   lineSize: number
@@ -38,22 +38,25 @@ export type MapLook = {
 }
 
 export const MAP_LOOK: MapLook = {
-  tags: false, files: true, pictures: false, sources: true, hideLonely: true, inbox: false, search: '', groups: null,
+  tags: false, files: true, pictures: false, sources: true, hideLonely: false, inbox: false, search: '', groups: null,
+  // As Obsidian's graph opens: every note on it, linked or not, and no names or arrows until asked for (the owner, 21 Dec).
   // Line thickness 31% and pull to the middle 15% of their sliders, the owner's picks (27 Nov).
-  names: 12.3, dotSize: 0.5, lineSize: 1.3, arrows: true,
-  centre: 0.09, push: 1, linkPull: 0.3, linkLength: 35,
+  names: 1.5, dotSize: 1, lineSize: 1.3, arrows: false,
+  centre: 0.09, push: 1, linkPull: 1, linkLength: 30,
   open: { filters: true, groups: true, look: true, layout: false }
 }
 
 /** The settings as saved, filled out with the defaults for anything not set. */
 export const lookOf = (saved: Partial<MapLook> | null | undefined): MapLook => ({ ...MAP_LOOK, ...(saved ?? {}), open: { ...MAP_LOOK.open, ...(saved?.open ?? {}) } })
 
+/** What to save of a look: only what differs from the defaults, so a default made better later reaches every map. */
+export const keptOf = (look: MapLook): Partial<MapLook> =>
+  Object.fromEntries(Object.entries(look).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(MAP_LOOK[key as keyof MapLook])))
+
 /** The theme's colours a group can take, as named on the page's tokens. */
 export const MAP_HUES = ['purple', 'green', 'blue', 'orange', 'pink', 'red', 'yellow', 'brown', 'gray'] as const
-/** A colour as a dot wears it: pulled toward the page's quiet ink so a map of hundreds stays calm. */
-export const quietTint = (colour: string): string => `color-mix(in oklab, ${colour} 62%, var(--muted-foreground))`
-/** A hue, by its name on the page's tokens, as a dot wears it. */
-export const hueTint = (hue: string): string => quietTint(`var(--tt-color-text-${hue})`)
+/** A hue, by its name on the page's tokens, as a dot wears it: a clear pastel on a dark page, a shade deeper on a light one. */
+export const hueTint = (hue: string): string => `color-mix(in oklab, var(--tt-color-text-${hue}) 78%, var(--foreground))`
 
 /** The groups the automatic colours make: one a tag, then one a folder (a note with no tag wears its folder's), the
  *  commonest first. What the panel starts from, so it lists the colours the map already wears. */
@@ -116,29 +119,21 @@ const fileName = (url: string): string => url.slice(url.lastIndexOf('/') + 1)
 
 /**
  * The map as the settings show it: tags and pictures added as dots, files and lonely notes left off or on, narrowed by
- * the search. With "Inbox only", only the notes in `inbox` (the Inbox's ids), with or without links.
+ * the search. With "Inbox only", only the notes `caught` (the Inbox's ids), with or without links.
  */
-export function shownMap(map: NoteMap, look: MapLook, inbox?: ReadonlySet<string>): NoteMap {
+export function shownMap(map: NoteMap, look: MapLook, caught?: ReadonlySet<string>): NoteMap {
   // A note with no link to another but from someone or something (a quote and who said it) is joined to them, so it is
   // on the map with them even while notes with no links are left off.
   const sourced = (node: MapNode): boolean => !!(node.people?.length || node.works?.length)
-  let nodes: MapNode[] = [...map.nodes, ...(look.hideLonely ? look.sources ? (map.lonely ?? []).filter(sourced) : [] : map.lonely ?? [])]
-  let edges: MapEdge[] = [...map.edges]
-  if (look.inbox && inbox) {
-    nodes = [...map.nodes, ...(map.lonely ?? [])].filter((node) => inbox.has(node.id))
-    edges = edges.filter(([a, b]) => inbox.has(a) && inbox.has(b))
-  }
-  if (!look.files) {
-    const files = new Set(nodes.filter((node) => node.type === 'pdf' || node.type === 'web').map((node) => node.id))
-    nodes = nodes.filter((node) => !files.has(node.id))
-    edges = edges.filter(([a, b]) => !files.has(a) && !files.has(b))
-  }
   const words = look.search.trim().toLowerCase()
-  if (words) {
-    nodes = nodes.filter((node) => node.title.toLowerCase().includes(words))
-    const kept = new Set(nodes.map((node) => node.id))
-    edges = edges.filter(([a, b]) => kept.has(a) && kept.has(b))
-  }
+  const inbox = look.inbox ? caught : undefined
+  // The notes this map is of, whether or not each is drawn.
+  const all = [...map.nodes, ...(map.lonely ?? [])].filter((node) => (!inbox || inbox.has(node.id)) &&
+    (look.files || (node.type !== 'pdf' && node.type !== 'web')) && (!words || node.title.toLowerCase().includes(words)))
+  const has = new Set(all.map((node) => node.id))
+  const loose = new Set(look.hideLonely && !inbox ? map.lonely?.filter((node) => !look.sources || !sourced(node)).map((node) => node.id) : [])
+  let nodes: MapNode[] = all.filter((node) => !loose.has(node.id))
+  const edges: MapEdge[] = map.edges.filter(([a, b]) => has.has(a) && has.has(b))
   const extra: MapNode[] = []
   if (look.tags) {
     const tints = new Map(map.nodes.filter((node) => node.tag).map((node) => [node.tag!, node.tint]))
@@ -182,5 +177,8 @@ export function shownMap(map: NoteMap, look: MapLook, inbox?: ReadonlySet<string
   // Each dot's links counted again, so its size says what is shown.
   const links = new Map<string, number>()
   for (const [a, b] of edges) (links.set(a, (links.get(a) ?? 0) + 1), links.set(b, (links.get(b) ?? 0) + 1))
-  return { ...map, nodes: nodes.map((node) => (node.links === (links.get(node.id) ?? 0) ? node : { ...node, links: links.get(node.id) ?? 0 })), edges }
+  // On their own: joined to nothing here. Counted off the whole book, a note drawn on its source's line was among them,
+  // and a map read "274 notes" beside "274 on their own" with a third of them joined (22 Dec).
+  const lonely = all.filter((node) => !links.has(node.id))
+  return { nodes: nodes.map((node) => (node.links === (links.get(node.id) ?? 0) ? node : { ...node, links: links.get(node.id) ?? 0 })), edges, alone: lonely.length, lonely }
 }

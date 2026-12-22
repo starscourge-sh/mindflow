@@ -1445,7 +1445,10 @@ try {
     await keys('g', 'x')
     check('G X opens the Map', (await page()) === 'map', await said())
     const drawn = await waitFor(() => h.evaluate(() => !!document.querySelector('[data-page="map"] canvas, [data-page="map"] svg circle')), 8000)
-    check('the Map draws your notes', drawn, await said())
+    // Every note, as Obsidian's graph shows them: one linked to nothing sits at the rim, not left off (the owner, 21 Dec).
+    const alone = (await v('notes:graph:all')).lonely.map((one) => one.id)
+    const onMap = await h.evaluate(() => document.querySelector('[data-page="map"] canvas')?.mapDots?.().map((one) => one.id))
+    check('the Map draws your notes, the ones with no links too', drawn && alone.length > 0 && alone.every((id) => onMap?.includes(id)), JSON.stringify({ alone: alone.length, onMap: onMap?.length }))
     // A note with no tag wears its folder's colour, and the key names the folder (the owner, 16 Dec, a book kept in
     // folders and never tagged: "why is there no color here?").
     await h.locator('[data-map-key-button]').first().click(); await wait(500)
@@ -1480,6 +1483,29 @@ try {
     await h.keyboard.press('Enter'); await wait(1200)
     check('↵ picks the note found: the list closes, the Map stays', (await h.locator('[data-page="map"] ul li button').count()) === 0 && (await page()) === 'map', await said())
     await h.keyboard.press('Escape'); await wait(600)
+    // Zoomed in, the names come, and none lies over another note's dot; the same on a note's own map, in its Details.
+    const overDots = (canvas) => h.evaluate((canvas) => {
+      const el = document.querySelector(canvas)
+      const dots = el?.mapDots?.() ?? [], names = el?.mapNames?.() ?? []
+      const over = names.flatMap(({ id, box }) => dots.filter((dot) => dot.id !== id && Math.hypot(Math.max(box[0], Math.min(dot.screen[0], box[2])) - dot.screen[0], Math.max(box[1], Math.min(dot.screen[1], box[3])) - dot.screen[1]) < dot.screen[2]).map((dot) => `${dots.find((one) => one.id === id)?.title} over ${dot.title}`))
+      return { names: names.length, over }
+    }, canvas)
+    const map = '[data-page="map"] canvas'
+    const at = await h.locator(map).boundingBox()
+    for (let n = 0; n < 4; n++) { await h.evaluate(([x, y, map]) => document.querySelector(map).dispatchEvent(new WheelEvent('wheel', { deltaY: -30, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })), [at.x + at.width / 2, at.y + at.height / 2, map]); await wait(250) }
+    await wait(900)
+    const close = await overDots(map)
+    check('zoomed in, the Map names its notes, and no name lies over another dot', close.names > 5 && !close.over.length, JSON.stringify(close).slice(0, 400))
+    // The busiest note in sight, clicked: it opens, and its Details hold its own map.
+    const busiest = await h.evaluate((map) => { const el = document.querySelector(map), r = el.getBoundingClientRect(); const one = el.mapDots().filter((dot) => dot.type === 'capture' && dot.screen[0] > 60 && dot.screen[0] < r.width - 60 && dot.screen[1] > 60 && dot.screen[1] < r.height - 90).sort((a, b) => b.r - a.r)[0]; return one && [r.left + one.screen[0], r.top + one.screen[1]] }, map)
+    if (busiest) await h.mouse.click(...busiest)
+    await wait(1200)
+    const shut = !(await h.locator('[data-local-graph]').count())
+    if (shut) { await h.locator('button', { hasText: /^Details$/ }).first().click(); await wait(600) }
+    await h.locator('[data-local-graph]').first().scrollIntoViewIfNeeded(); await wait(1500)
+    const own = await overDots('[data-local-graph] canvas')
+    check("a click on a dot opens its note, and no name on the note's own map lies over a dot", own.names > 0 && !own.over.length, JSON.stringify(own).slice(0, 400))
+    if (shut) await h.locator('button', { hasText: /^Details$/ }).first().click()
     reached.add('map')
   })
 

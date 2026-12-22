@@ -436,7 +436,7 @@ const PAGE_LINES: Record<string, string> = {
   tags: 'Every tag, and what some of them do.',
   sources: 'The people and works your notes come from.',
   stats: `How you have been using ${APP_NAME}.`,
-  map: 'Your linked notes as dots and lines.',
+  map: 'Your notes as dots, and their links as lines.',
   media: 'Every picture, video, PDF and recording in your book, on shelves; pinch the pictures to see more.',
   discarded: 'What you moved to the Bin, still there to bring back.',
   archived: 'Kept, out of sight. Find it again here.'

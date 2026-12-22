@@ -6,7 +6,7 @@ import { realMove } from '@/lib/real-move'
 import { useCaptures } from '@/components/capture-list'
 import { GraphCanvas, NOTE_TINT, REPLAY_FADE, kindOf, replayOrder, tintOf } from './graph-canvas'
 import { haligtree, useLive, type Settings } from '@/lib/haligtree'
-import { autoGroups, groupHue, hueTint, lookOf, shownMap, type MapLook } from '@/lib/map-look'
+import { autoGroups, groupHue, hueTint, keptOf, lookOf, shownMap, type MapLook } from '@/lib/map-look'
 import { MapPanel } from './map-panel'
 import { EXAMPLE, exampleMap } from '@/lib/examples'
 import { Example } from './example'
@@ -82,7 +82,7 @@ function SourceMap({ onOpen, modes }: { onOpen: (type: string, id: string) => vo
       </header>
       {graph ? (
         <Example on={example} flush className="min-h-0 flex-1" tryIt="give a quote or a note a who or a where. The person or the source shows up here as a dot, joined to everything from them.">
-          <GraphCanvas map={example ? examples : graph} fit={fit} calm className="flex-1" onOpen={(type, id) => {
+          <GraphCanvas map={example ? examples : graph} fit={fit} className="flex-1" onOpen={(type, id) => {
             const node = graph.nodes.find((one) => one.id === id)
             if (type === 'source' && node) return openSource(id.startsWith('who:') ? 'attribution' : 'medium', node.title)
             onOpen(type, id)
@@ -98,7 +98,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   // The Map's own settings (the gear): kept in the library's settings, followed here at once as they change.
   const settings = useLive(haligtree.settings, null as Settings | null)
   const [look, setLook] = useState<MapLook | null>(null)
-  const saved = settings ? lookOf(settings.mapLook as Partial<MapLook> | undefined) : null
+  const saved = settings ? lookOf(settings.mapKept as Partial<MapLook> | undefined) : null
   const now = look ?? saved ?? lookOf(null)
   // No links yet (nor anyone or anything a note is from, while those show): a made-up map of a few books shows what it
   // draws, dimmed and out of reach.
@@ -108,7 +108,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
   const change = (patch: Partial<MapLook>, save = true): void => {
     const next = { ...now, ...patch }
     setLook(next)
-    if (save) void haligtree.setSettings({ mapLook: next })
+    if (save) void haligtree.setSettings({ mapKept: keptOf(next) })
   }
   // What is still in the Inbox, for "Inbox only" (the Inbox's own test, captures-view.tsx keepInbox).
   const captures = useCaptures()
@@ -216,9 +216,9 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
       </header> : null}
       {count ? (
         <Example on={example} flush className="min-h-0 flex-1" tryIt={<>type <TypedMark>@</TypedMark> in any note and pick another one. The two show up here as dots, joined by a line.</>}>
-        {dots ? <GraphCanvas map={map!} onOpen={open} fit={fit} fly={fly} replay={replay} calm look={example ? undefined : canvasLook} paint={example ? undefined : paint} className="flex-1">
+        {dots ? <GraphCanvas map={map!} onOpen={open} fit={fit} fly={fly} replay={replay} look={example ? undefined : canvasLook} paint={example ? undefined : paint} className="flex-1">
           {/* The map's foot, as Obsidian keeps its graph bare: the key on the left (what the colours and icons mean,
-              opened on a click) and the notes left off beside it, the replay's timeline in the middle while it plays. */}
+              opened on a click) and the notes with no links beside it, the replay's timeline in the middle while it plays. */}
           <BlurEdge foot data-map-foot-blur />
           <div data-map-foot className="@container/foot pointer-events-none absolute inset-x-4 bottom-3 grid grid-cols-[1fr_minmax(0,30rem)_1fr] items-end gap-3" style={panel && !example ? { right: 'calc(18rem + 1.5rem)' } : undefined}>
             <div className="flex items-end gap-2">
@@ -233,8 +233,7 @@ function LinkMap({ onOpen, modes }: { onOpen: (type: string, id: string) => void
               {map!.alone && !example ? <Lonely count={map!.alone} notes={map!.lonely ?? []} onOpen={onOpen} /> : null}
             </div>
             <div className="min-w-0">{replaying && !example && <Replay nodes={map!.nodes} show={replay} onClose={() => (chime('off'), setReplaying(false))} />}</div>
-            {/* The notes left off, one click away: each opens, ready for an @ to put it on the map. */}
-            {/* The bottom right is New's (it floats there on every page): the notes left off sit beside the key instead. */}
+            {/* The bottom right is New's (it floats there on every page): the notes with no links sit beside the key instead. */}
             <div />
           </div>
           {panel && !example && <MapPanel look={now} groups={groups} nodes={real?.nodes ?? []} onChange={change} onClose={() => (chime('fold'), setPanel(false))} />}
@@ -554,9 +553,8 @@ function FindOnMap({ nodes, onPick }: { nodes: NoteMap['nodes']; onPick: (id: st
 }
 
 /**
- * The notes with no links, which the map leaves off: a button in the map's
- * corner that says how many, and opens the list of them. One clicked opens,
- * to be linked with an @.
+ * The notes with no links, round the map's rim: a button in the map's corner that says how many, and opens the list of
+ * them. One clicked opens, to be linked with an @.
  */
 function Lonely({ count, notes: list, onOpen }: { count: number; notes: NonNullable<NoteMap['lonely']>; onOpen: (type: string, id: string) => void }): React.JSX.Element {
   return (
@@ -571,7 +569,7 @@ function Lonely({ count, notes: list, onOpen }: { count: number; notes: NonNulla
       {/* A plain list: the islanded popovers' heading and frame (display.tsx), what to do with them its first row. */}
       <PopoverContent align="start" side="top" className={`w-80 gap-0 p-2 text-control ${POP_ISLANDS}`}>
         <Island compact title={`${num(count)} on ${count === 1 ? 'its' : 'their'} own`}>
-        <p className="px-2 py-1.5 text-foreground"><span className="font-semibold">Find them company.</span> Open one and type <TypedMark>@</TypedMark> to link it to another note. Linked, it joins the map.</p>
+        <p className="px-2 py-1.5 text-foreground"><span className="font-semibold">Find them company.</span> Open one and type <TypedMark>@</TypedMark> to link it to another note.</p>
         <ul className="max-h-72 overflow-y-auto p-1">
           {list.slice(0, 300).map((one) => {
             const kind = kindOf(one.kind) ?? CAPTURE_TYPES[0]

@@ -107,8 +107,8 @@ export function MapPanel({ look, groups, nodes, onChange, onClose }: {
           </div>
         </Section>
         <Section id="look" title="Look" open={look.open.look} onFold={fold}>
-          <Range id="names" label="Names show" value={(20 - look.names) / 17} min={0} max={1} step={0.01} ends={['Close up', 'From far off']}
-            set={(value, save) => onChange({ names: Math.round((20 - value * 17) * 10) / 10 }, save)} />
+          <Range id="names" label="Names show" value={(3 - look.names) / 2.6} min={0} max={1} step={0.01} ends={['Close up', 'From far off']}
+            set={(value, save) => onChange({ names: Math.round((3 - value * 2.6) * 100) / 100 }, save)} />
           <Range id="dots" label="Dot size" value={look.dotSize} min={0.2} max={2.5} step={0.05} percent={MAP_LOOK.dotSize} set={(value, save) => onChange({ dotSize: value }, save)} />
           <Range id="lines" label="Line thickness" value={look.lineSize} min={0.1} max={4} step={0.05} percent={MAP_LOOK.lineSize} set={(value, save) => onChange({ lineSize: value }, save)} />
           <Toggle id="arrows" label="Arrows on links" on={look.arrows} set={(on) => onChange({ arrows: on })} />
@@ -116,7 +116,7 @@ export function MapPanel({ look, groups, nodes, onChange, onClose }: {
         <Section id="layout" title="Layout" open={look.open.layout} onFold={fold}>
           <Range id="centre" label="Pull to the middle" value={look.centre} min={0} max={0.6} step={0.01} percent={MAP_LOOK.centre} set={(value, save) => onChange({ centre: value }, save)} />
           <Range id="push" label="Push apart" value={look.push} min={0.1} max={4} step={0.05} percent={MAP_LOOK.push} set={(value, save) => onChange({ push: value }, save)} />
-          <Range id="pull" label="Links pull together" value={look.linkPull} min={0} max={1} step={0.01} percent={MAP_LOOK.linkPull} set={(value, save) => onChange({ linkPull: value }, save)} />
+          <Range id="pull" label="Links pull together" value={look.linkPull} min={0} max={4} step={0.05} percent={MAP_LOOK.linkPull} set={(value, save) => onChange({ linkPull: value }, save)} />
           <Range id="length" label="Link length" value={look.linkLength} min={2} max={120} step={1} percent={MAP_LOOK.linkLength} set={(value, save) => onChange({ linkLength: value }, save)} />
         </Section>
       </div>

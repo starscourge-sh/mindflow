@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { autoGroups, groupHue, lookOf, shownMap } from '../src/renderer/src/lib/map-look.ts'
+import { autoGroups, groupHue, keptOf, lookOf, shownMap } from '../src/renderer/src/lib/map-look.ts'
 
 const node = (id: string, title: string, more: object = {}) => ({ type: 'capture', id, title, kind: 'note', links: 1, ...more })
 const map = {
@@ -10,17 +10,31 @@ const map = {
   lonely: [node('c', 'On its own', { links: 0, pictures: ['haligtree://assets/x.png'] })]
 }
 
-test('the defaults show the map as it was', () => {
+test('the Map opens on every note, with or without links', () => {
   const shown = shownMap(map, lookOf(null))
-  assert.deepEqual(shown.nodes.map((one) => one.id), ['a', 'b', 'p'])
+  assert.deepEqual(shown.nodes.map((one) => one.id), ['a', 'b', 'p', 'c'])
   assert.equal(shown.edges.length, 2)
 })
 
+test('a note joined only to where it is from is on the map with it, and is not counted among those on their own', () => {
+  const kept = { ...map, alone: 2, lonely: [...map.lonely, node('d', 'A talk worth keeping', { links: 0, works: ['youtube.com'] })] }
+  const shown = shownMap(kept, lookOf(null))
+  assert.deepEqual([shown.alone, shown.lonely!.map((one) => one.id)], [1, ['c']])
+  // With sources not drawn, it is on its own; and only the Inbox's are counted while only the Inbox is shown.
+  assert.equal(shownMap(kept, lookOf({ sources: false })).alone, 2)
+  assert.equal(shownMap(kept, lookOf({ inbox: true }), new Set(['b', 'c'])).alone, 2)
+})
+
+test('a setting changed is all that is saved, so everything else follows the defaults', () => {
+  assert.deepEqual(keptOf(lookOf(null)), {})
+  assert.deepEqual(keptOf({ ...lookOf({ dotSize: 2 }), arrows: true }), { dotSize: 2, arrows: true })
+})
+
 test('each filter adds or takes away dots', () => {
-  assert.equal(shownMap(map, lookOf({ tags: true })).nodes.length, 5)
-  assert.equal(shownMap(map, lookOf({ files: false })).nodes.length, 2)
-  assert.equal(shownMap(map, lookOf({ hideLonely: false })).nodes.length, 4)
-  assert.equal(shownMap(map, lookOf({ hideLonely: false, pictures: true })).nodes.length, 5)
+  assert.equal(shownMap(map, lookOf({ tags: true })).nodes.length, 6)
+  assert.equal(shownMap(map, lookOf({ files: false })).nodes.length, 3)
+  assert.equal(shownMap(map, lookOf({ hideLonely: true })).nodes.length, 3)
+  assert.equal(shownMap(map, lookOf({ pictures: true })).nodes.length, 5)
   assert.deepEqual(shownMap(map, lookOf({ search: 'waits' })).nodes.map((one) => one.id), ['b'])
   // Inbox only (the Inbox's "See on the Map"): what is still in the Inbox, a note with no links too, and the lines between them.
   const inbox = shownMap(map, lookOf({ inbox: true }), new Set(['b', 'c']))

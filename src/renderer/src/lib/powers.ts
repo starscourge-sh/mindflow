@@ -148,7 +148,7 @@ export const POWERS: Power[] = [
     show: { view: 'media', focus: shelf('picture'), at: '[data-media="picture"]', text: 'Right-click a picture and choose “Translate the text”.' } },
   { id: 'book', group: 'Reading and questions', name: '#book: stars and a takeaway', tryIt: 'Tag a note #book, then give it stars under “Details” at the top right.', line: 'Tag a note #book to give it a reading status, a rating out of five and what you will keep from it.',
     show: { view: 'tags', find: '#book', at: ROW, text: 'Notes tagged #book get a status, stars and a takeaway.' }, used: (s) => s.rated },
-  { id: 'map', group: 'Reading and questions', name: 'A map of what links to what', tryIt: 'Open the map and click a dot.', line: 'Every note you have linked, drawn as dots and lines.', keys: ['G X'],
+  { id: 'map', group: 'Reading and questions', name: 'A map of what links to what', tryIt: 'Open the map and click a dot.', line: 'Every note as a dot, and every link as a line.', keys: ['G X'],
     show: { view: 'map', text: 'Drag to move around. Click a dot to open it.' } },
 
   // Remembering

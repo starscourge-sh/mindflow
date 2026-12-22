@@ -115,7 +115,7 @@ Books and the questions you are holding open.
 | Your pace through a book `pace` | After two days with a PDF, it says the day you will finish at the pages a day you read. | Read a PDF on two different days, then look under it on Home. |  |  | wired |
 | Translate on this Mac `translate` | Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere. | Pick some words in a PDF, right-click them and choose “Translate”. |  | macOS 26 and later | wired |
 | #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
-| A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
+| A map of what links to what `map` | Every note as a dot, and every link as a line. | Open the map and click a dot. | G X |  | wired |
 
 ### Remembering (26)
 
