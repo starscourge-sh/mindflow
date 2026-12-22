@@ -405,9 +405,10 @@ The owner: "add the tag table and daily gem to the work list". Every Woday card 
    columns; click a column to sort, filter by any of them, and a number column has its total at the foot. A tag can also
    bring a starting page for its new notes, so there is no separate templates feature. Today a tag's page filters only by
    “Kind” and “Is” (tag-read.tsx). Reuse the table Goals and Review's cards already have; never a second one. **queued**
-2. **Daily gem**: one gem of your own brought back each day. Where it shows is being decided; the owner asks: "where would
-   we display the daily gem? like a celebration? as a component on the home page? like the way dia does morning briefs?
-   (which is very similar to my celebration but appears in the corner whether im in the app or not)". **ask first**
+2. **Daily gem**: one gem of your own brought back each day. The owner: "yes, corner first then home, mock it up". It comes
+   to the screen's corner the first time the Mac is opened that day, then stays on Home's large card until midnight.
+   The mock-up, with when it comes, when it leaves and which gem: https://claude.ai/artifact/CXyPtyuzuXRkfGaaw6KVsK.
+   It would take the large card from “A year ago today”. Nothing is built. **waits for the owner's yes on the mock-up**
 
 ## Audit, 14 Dec: the true state of every item not marked done below
 
