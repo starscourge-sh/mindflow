@@ -9,6 +9,7 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
+import { keepShown, makeShownDays } from './shown-days'
 import { ADDED_NOTE, NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
@@ -2497,7 +2498,6 @@ export function registerHaligtree(): void {
       // and a card for it would only say the same thing twice.
       .all(ago(1), ago(3))
       .map(body)
-    for (const row of rot) db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), row.id as string)
     return rot
   })
 
@@ -2544,14 +2544,24 @@ export function registerHaligtree(): void {
       )
       .get(ago(3), keptKind) as Record<string, string> | undefined)
     if (!hint) return null
-    // That it was shown is kept quietly (captures.ts): no list, search or kept answer reads it, and moving the book's
-    // stamp for it read every list again after each hint (a big book's Inbox, files and focus totals, on every page).
-    // A note's one "last seen" is `surfaced_at`, the Feed's too (kept things).
-    if (!old) quietly(() => db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), hint.id))
-    // A capture's id goes in the same column: either way, what was shown.
-    const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(hint.id, now()))
     // Both are notes, so the card is told which it is: a gem (pushed, or drawn from the gems), or a note still in the Inbox.
-    return { ...body(hint), gem: !old, event: Number(lastInsertRowid) }
+    return { ...body(hint), gem: !old }
+  })
+  // Older notes the app has put on your screen (lib/shown.ts), told once they are really there, never as they are picked:
+  // a hint is picked while quick capture is still away. `rests`: a hint, or one of Home's to tidy, not to come up again
+  // for a few days; a note's one "last seen" is `surfaced_at`, the Feed's too (kept things).
+  // Kept quietly (captures.ts): no list, search or kept answer reads it, and moving the book's stamp for it read every
+  // list again after each hint (a big book's Inbox, files and focus totals, on every page).
+  makeShownDays(db)
+  const shown = (ids: string[], rests: boolean): void => quietly(() => {
+    keepShown(db, dayKey(), ids)
+    if (rests) for (const id of ids) db.prepare('update captures set surfaced_at = ? where id = ?').run(now(), id)
+  })
+  handle('shown', (ids: string[], rests?: boolean) => void (Array.isArray(ids) && shown(ids.map(String), rests === true)))
+  // A hint on the screen: its line in the record of hints, for how long it stayed and what you made of it.
+  handle('hints:shown', (id: string): number => {
+    shown([String(id)], true)
+    return Number(quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(String(id), now())).lastInsertRowid)
   })
   // Dwell: how long the hint was in front of you before the window went. The
   // signal every hint produces, where a vote is the rare one.
@@ -3620,9 +3630,8 @@ export function registerHaligtree(): void {
       where ${QUESTION_NOTE} and closed_at is null and archived_at is null and private = 0 and id not in (select nugget_id from hint_events where shown_at >= ?)
       order by random() limit 1`).get(ago(14)) as { id: string; title: string; createdAt: string; body: string | null; named: number } | undefined
     if (!row || nudgedToday('question')) return null
-    const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(row.id, now()))
     const kept = (db.prepare('select count(*) as n from glosses where item_id = ?').get(row.id) as { n: number }).n
-    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: clueCount(row.body, !!row.named) + kept, event: Number(lastInsertRowid) }
+    return { id: row.id, title: row.title, createdAt: row.createdAt, clues: clueCount(row.body, !!row.named) + kept }
   })
 
   // --- goals: a day you are working toward, and the road to it. A goal
@@ -4970,8 +4979,7 @@ export function registerHaligtree(): void {
       const found = kind()
       if (!found) continue
       delete found.weight
-      const { lastInsertRowid } = quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(String(found.id), now()))
-      return { ...body(found), gem: !!found.gem, event: Number(lastInsertRowid) }
+      return { ...body(found), gem: !!found.gem }
     }
     return null
   })
@@ -6727,10 +6735,7 @@ export function registerHome(): void {
     const { blackout, held } = gate()
     if (blackout || held) return null
     const shown = new Set((db.prepare('select nugget_id as id from hint_events where shown_at >= ?').all(new Date(startOfDay()).toISOString()) as { id: string }[]).map((row) => row.id))
-    const one = returning().find((row) => !row.private && !shown.has(row.id))
-    if (!one) return null
-    quietly(() => db.prepare('insert into hint_events (nugget_id, shown_at) values (?, ?)').run(one.id, now()))
-    return one
+    return returning().find((row) => !row.private && !shown.has(row.id)) ?? null
   })
 
   ipcMain.handle('haligtree:home', () => {

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { lastShown, timesShown } from './shown-days'
 import { LABEL } from './book-words'
 import { cardWords, plain } from './card-words'
 import { noteTags } from './book-tags'
@@ -63,7 +64,11 @@ export const keyIds = (key: string): string[] => {
     return []
   }
 }
-/** Every note shown in the Feed or used in an insight from this day on, by id: they rest (REST_DAYS). `before` leaves a day out. */
+/**
+ * Every note picked for the Feed or used in an insight from this day on, by id: they rest (REST_DAYS), read or not, so a
+ * post you scrolled past or never reached does not head tomorrow's Feed again. `before` leaves a day out. Never a count of
+ * what you were shown: that is shown-days.ts.
+ */
 export const shownSince = (db: DatabaseSync, from: string, before?: string): Set<string> => {
   const out = new Set<string>()
   for (const row of db.prepare(`select keys from feed_days where day >= ?${before ? ' and day < ?' : ''}`).all(...(before ? [from, before] : [from])) as { keys: string }[])
@@ -116,21 +121,14 @@ export function bookFeed(db: DatabaseSync) {
     return undefined
   }
 
-  /** When each was last in front of you: an open, a hint, or an earlier day's Feed. */
+  /** When each was last in front of you before today: an open, a hint, or shown by the app (shown-days.ts), and on how many days it was shown. */
   const seenOf = (): { seen: Map<string, string>; times: Map<string, number> } => {
     const seen = new Map<string, string>()
-    const times = new Map<string, number>()
-    const count = (id: string, n = 1): void => void times.set(id, (times.get(id) ?? 0) + n)
-    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events group by nugget_id').all() as { id: string; n: number }[]) count(row.id, row.n)
     const note = (id: string, at: string | null): void => void (at && at > (seen.get(id) ?? '') && seen.set(id, at))
     for (const row of db.prepare('select id, at from note_opens').all() as { id: string; at: string }[]) note(row.id, row.at)
     for (const row of db.prepare('select nugget_id as id, max(shown_at) as at from hint_events group by nugget_id').all() as { id: string; at: string }[]) note(row.id, row.at)
-    for (const row of db.prepare('select day, keys from feed_days where day < ?').all(dayKey()) as { day: string; keys: string }[])
-      for (const key of JSON.parse(row.keys) as string[]) for (const id of keyIds(key)) {
-        note(id, dayjs(row.day).toISOString())
-        count(id)
-      }
-    return { seen, times }
+    for (const [id, day] of lastShown(db, dayKey(), keyIds)) note(id, dayjs(day).toISOString())
+    return { seen, times: timesShown(db) }
   }
 
 

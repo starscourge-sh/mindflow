@@ -526,7 +526,7 @@ export const haligtree = {
   /** A goal's colour, one of GOAL_COLORS (lib/goal-colors). */
   setGoalColor: (id: string, color: string) => call<boolean>('goal:color:set', id, color),
   /** A question still open, come back as a hint; null most of the time. */
-  questionBack: () => call<{ id: string; title: string; createdAt: string; clues: number; event: number } | null>('question:back'),
+  questionBack: () => call<{ id: string; title: string; createdAt: string; clues: number } | null>('question:back'),
   item: (id: string) => call<KeptWhole | null>('item', id),
   saveItem: (id: string, patch: Partial<{ body: unknown; base: unknown; /** An editor's save: the words as they are kept, and the words they were made from (lib/same-words.ts). */ words: Uint8Array; wordsBase: Uint8Array; title: string; prompt: string | null; kind: string; suspended: boolean; attribution: string | null; medium: string | null; context: string | null; mode: string; why: string | null; answer: string | null }>) =>
     call('item:save', id, patch),

@@ -2,6 +2,7 @@ import { FloatingSwitch } from './tab-chips'
 import { useMinute } from '@/lib/clock'
 import { PlainField, type PlainHandle } from './presets'
 import { tellTyped } from '@/lib/same-words'
+import { useShown } from '@/lib/shown'
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react'
 import { useStepped } from '@/lib/nav'
 import { heroAround, heroOpen } from '@/lib/hero'
@@ -379,6 +380,8 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
   useEffect(() => void (ready && call('feed:insights:make')), [ready])
   const day = ready && !unloaded(feed) ? woven(feed.posts, unloaded(insights) ? [] : insights.cards) : feed.posts
   const root = useRef<HTMLDivElement>(null)
+  // A post counts as shown to you once it has stood on the screen, never because the day's Feed holds it.
+  useShown(root, ready)
   const [thread, setThread] = useState<string | null>(null)
   // Where the post opened sat on screen, so back puts it there again.
   const place = useRef<{ key: string; top: number } | null>(null)
@@ -570,7 +573,7 @@ function FeedNotes({ onOpen, tabs, extra, pages, privateToo }: { onOpen: (type: 
           <Empty title="Nothing to show yet">Write a note, keep a quote or highlight a line in a PDF, and it comes back to you here.</Empty>
         ) : (
           <>
-            {moment && <ReadyMoment said="Your Feed is ready" more="Each day it brings back about twenty of your own things, new and old together, and more often what you liked, answered or went back to. Each rests two weeks once shown, one week if you liked it. A decision near its check-back date comes first, in your own words. A new set comes every morning." />}
+            {moment && <ReadyMoment said="Your Feed is ready" more="Each day it brings back about twenty of your own things, new and old together, and more often what you liked, answered or went back to. Each rests two weeks after its day here, one week if you liked it. A decision near its check-back date comes first, in your own words. A new set comes every morning." />}
             {searching && !posts.length && (
               <p data-feed-none className="py-10 text-body text-foreground">
                 <strong className="font-semibold">Nothing in today's Feed has “{query.trim()}”.</strong>{' '}
@@ -770,7 +773,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     likedLine ?? (chosen && chosen !== 'less' && REACTIONS.find((one) => one.value === chosen)?.said),
     // Its likes over time, never anyone else's: today's counts at once.
     Math.max(post.liked, chosen === 'like' ? 1 : 0) >= 2 && `liked ${num(Math.max(post.liked, chosen === 'like' ? 1 : 0))} times`,
-    post.seenTimes >= 2 && `came back to you ${timesSaid(post.seenTimes)}`
+    post.seenTimes >= 2 && `shown to you ${timesSaid(post.seenTimes)}`
   ].filter(Boolean) as string[]
   const replies = repliesSaid(post)
   // The newest thought on it, hung under the post (not on its own page, where the thread is).
@@ -784,7 +787,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
   const likeItem: MenuItem = { id: 'like', label: chosen === 'like' ? 'Unlike' : 'Like', icon: <Heart className="size-4" />, run: () => choose('like') }
   const row = (
     // Carried to the window's side, it opens beside the Feed (split-drop.tsx).
-    <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-gem={post.gem ? '' : undefined} data-feed-id={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
+    <li ref={self} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-drag-open={preview ? undefined : `${post.type}:${post.id}`} data-drag-title={title} data-look-group data-feed-post={post.type} data-feed-gem={post.gem ? '' : undefined} data-feed-id={post.id} data-shows={post.id} data-feed-archive={post.archive || undefined} data-feed-kind={post.kind} data-feed-react={chosen ?? undefined} data-private={post.private || undefined}
       className={cn('relative isolate flex flex-col gap-1 py-4 first:pt-0', !alone && 'border-b last:border-b-0', alone && joined && 'pb-3')} data-set-aside={chosen === 'less' ? '' : undefined}>
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
@@ -1147,7 +1150,7 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
   const near = dayjs(back.back)
   const when = near.isSame(dayjs(), 'day') ? 'today' : near.isBefore(dayjs(), 'day') ? `since ${dayMonth(back.back)}` : `on ${dayMonth(back.back)}`
   return (
-    <li data-feed-post="checkback" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
+    <li data-feed-post="checkback" data-feed-id={post.id} data-shows={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       {/* Laid out as every post: the avatar beside one header line (who, what it is, when), then the decision as a
           one-line link, its lines, and the actions (the owner, 2 Dec: an avatar alone, the icon on a line of its own). */}
@@ -1224,7 +1227,7 @@ function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: st
   }
   const done = said === 'kept' ? 'Kept on your life list. Asked again in a while.' : said === 'real' ? 'Opened to give it a day.' : said === 'let go' ? 'Let go.' : null
   return (
-    <li data-feed-post="someday" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
+    <li data-feed-post="someday" data-feed-id={post.id} data-shows={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark icon={Flag} /></div>
@@ -1276,7 +1279,7 @@ function PairPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: strin
   const { notes, why } = post.pair!
   const tags = notes.map((note) => note.tags[0]).filter(Boolean)
   return (
-    <li data-feed-post="pair" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
+    <li data-feed-post="pair" data-feed-id={post.id} data-shows={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       <p data-feed-context className="pl-12 text-control text-muted-foreground">Two subjects, one thread</p>
       <div className="flex gap-3">
@@ -1317,7 +1320,7 @@ function PollPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
   }
   const total = answers.yes + answers.mixed + answers.no
   return (
-    <li data-feed-post="poll" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-answer={answer ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
+    <li data-feed-post="poll" data-feed-id={post.id} data-shows={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-answer={answer ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       <div className="flex gap-3">
         <div className="flex w-9 shrink-0 flex-col items-center"><OwnMark {...ASKING} /></div>
@@ -1394,7 +1397,7 @@ function QuizPost({ post, onOpen, mark }: { post: FeedPost; onOpen: () => void; 
     })
   }
   return (
-    <li data-feed-post="quiz" data-feed-id={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-graded={graded?.grade ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
+    <li data-feed-post="quiz" data-feed-id={post.id} data-shows={post.id} data-feed-at={mark?.at} onPointerDown={mark?.onPoint} data-feed-graded={graded?.grade ?? undefined} className="relative isolate flex flex-col gap-1 border-b py-4 first:pt-0 last:border-b-0">
       <CursorRing on={!!mark?.cursor} />
       {/* Unmistakably a review, never a post of your words: "Review" over it as an insight names its kind, a card's
           mark in the avatar's place, and the card itself, its question on the face, turned over to its answer. */}

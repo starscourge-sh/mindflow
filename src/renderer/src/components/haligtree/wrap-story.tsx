@@ -2681,7 +2681,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // The note put in front of you most, by the app or by you opening it: a count of returns, never a verdict.
       const c = b.back!
       const total = c.shown + c.opened
-      const parts = [c.shown ? `it came up on its own ${times(c.shown)}` : '', c.opened ? `you opened it on ${plural(c.opened, 'day')}` : ''].filter(Boolean).join(', and ')
+      const parts = [c.shown ? `it was shown to you on ${plural(c.shown, 'day')}` : '', c.opened ? `you opened it on ${plural(c.opened, 'day')}` : ''].filter(Boolean).join(', and ')
       return sheet({
         ratio: '1fr 0.9fr',
         a: <>

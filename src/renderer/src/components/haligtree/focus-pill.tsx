@@ -7,7 +7,7 @@ import { Coffee, Pause, Paperclip, Square, Volume2, VolumeX, X as XSmall } from 
 // The theme's colours: this window has no editor, which is what usually brings them.
 import '@/assets/styles/_variables.scss'
 import { TICKS, abandoned, alarm, chime, sessionClock, tickSample } from '@/lib/sound'
-import { bareSession, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
+import { bareSession, call, isSession, useAppearance, useLive, haligtree, type Elsewhere, type Focus, type LogEntry, type Settings } from '@/lib/haligtree'
 import { useAlive, useSurface } from '@/lib/use-alive'
 import './beam.css'
 import { Kbd, Tip, TipPlace, Typed } from './ui'
@@ -691,6 +691,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   // skipped with its ×; never in the work part, and gone as the break ends.
   const momentFor = useRef<string | null>(null)
   const momentAt = useRef(0)
+  const momentEvent = useRef<Promise<number> | null>(null)
   const restKey = `${focus.id}:${rounds ? `${rounds.round}${rounds.phase}` : ''}`
   // Asked once a break, and kept only if that break is still on when it comes
   // (read from a ref, not a cleanup, so a page run twice by React asks once).
@@ -702,6 +703,7 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
     void breakMoment().then((one) => {
       if (!one || restingNow.current !== restKey) return
       momentAt.current = Date.now()
+      momentEvent.current = one.open ? call<number>('hints:shown', one.open.id) : null
       setMoment(one)
       setShowing(true)
     })
@@ -713,7 +715,8 @@ function Pill({ focus, settings, now, notch, notchWidth, onEnded, onAbandoned, o
   }, [showing])
   // How long it stayed, kept as a hint's is: what tells the hints what stops you.
   const letMomentGo = (): void => {
-    if (moment?.event) void window.api.hints.dwell(moment.event, Date.now() - momentAt.current)
+    const ms = Date.now() - momentAt.current
+    if (moment) void momentEvent.current?.then((one) => window.api.hints.dwell(one, ms))
     setMoment(null)
     setShowing(false)
   }

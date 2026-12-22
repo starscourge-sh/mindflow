@@ -16,8 +16,6 @@ export type BreakMoment = {
   text: string
   /** Where a click on it opens it in the main window, if anywhere. */
   open?: { type: string; id: string }
-  /** The hint event it was logged as, so how long it stayed is kept as a hint's is. */
-  event?: number
 }
 type BreakSource = () => Promise<BreakMoment | null>
 
@@ -34,7 +32,7 @@ const wordsOf = (title: string | undefined, body: unknown): string => {
 const memory: BreakSource = async () => {
   const one = await haligtree.memory().catch(() => null)
   const text = one ? wordsOf(one.title, one.body) : ''
-  return one && text ? { label: one.memory, text, open: { type: 'capture', id: one.id }, event: one.event } : null
+  return one && text ? { label: one.memory, text, open: { type: 'capture', id: one.id } } : null
 }
 
 /** A gem to recall: one kept thing, the way the box's hints pick it. */
@@ -43,7 +41,7 @@ const gem: BreakSource = async () => {
   if (!one) return null
   const text = wordsOf(one.title as string | undefined, one.body)
   // A gem, or a note still in the Inbox: either way a note, opened as one.
-  return text ? { label: one.gem ? 'A gem' : 'From a while back', text, open: { type: 'capture', id: one.id }, event: one.event } : null
+  return text ? { label: one.gem ? 'A gem' : 'From a while back', text, open: { type: 'capture', id: one.id } } : null
 }
 
 const sources: BreakSource[] = [memory, gem]

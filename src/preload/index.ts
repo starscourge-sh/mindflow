@@ -677,7 +677,7 @@ focusMenu: (x: number, y: number, finish: boolean, endBreak: boolean): Promise<'
 
   /** Hints: one gem at a time, with up and down. */
   hints: {
-    next: (): Promise<{ id: string; captureId: string | null; kind: string; title: string; body: unknown; /** A gem; else a note still in the Inbox. */ gem: boolean; event: number } | null> =>
+    next: (): Promise<{ id: string; captureId: string | null; kind: string; title: string; body: unknown; /** A gem; else a note still in the Inbox. */ gem: boolean } | null> =>
       ipcRenderer.invoke('hints:next'),
     react: (event: number, id: string, reaction: 'up' | 'down'): Promise<void> =>
       ipcRenderer.invoke('hints:react', event, id, reaction),

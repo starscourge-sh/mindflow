@@ -6,7 +6,7 @@ import { tagsIn, withoutTags } from './tag-words'
 import { tagsBeside } from './property-tags'
 import { gate, plain } from './haligtree'
 import { ask } from './reader'
-import { keyIds } from './book-feed'
+import { timesShown } from './shown-days'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 import { LINK_ADDRESS } from './link-facts'
@@ -332,13 +332,12 @@ const linksIn = (body: unknown): string[] => {
 
 const hasTable = (name: string): boolean => !!database().prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name)
 
-/** How many times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it. */
+/** How many times a note was put in front of you again in all its life: a day the app showed it (shown-days.ts), a day you opened it. */
 function backCounter(db: ReturnType<typeof database>): (id: string) => number {
   const times = new Map<string, number>()
   const add = (id: string, n = 1): void => void times.set(id, (times.get(id) ?? 0) + n)
   try {
-    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events group by nugget_id').all() as { id: string; n: number }[]) add(row.id, row.n)
-    for (const row of db.prepare('select keys from feed_days').all() as { keys: string }[]) for (const key of (parse(row.keys) as string[] | null) ?? []) for (const id of keyIds(key)) add(id)
+    for (const [id, n] of timesShown(db)) add(id, n)
     if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days group by id').all() as { id: string; n: number }[]) add(row.id, row.n)
   } catch { /* an older book without them: no one went back to anything */ }
   return (id) => times.get(id) ?? 0
@@ -433,7 +432,6 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const total = hours.reduce((sum, n) => sum + n, 0)
 
   // Lines: quotes kept, never private. One with a thought of yours first, then the most quotable length.
-  // Times a note was put in front of you again in all its life: a hint, a day of the Feed, a day you opened it.
   const backOf = backCounter(db)
   const thoughtOf = new Map(glosses.filter((one) => !one.private).map((one) => [one.item, one.body.trim()]))
   const said = gems.filter((one) => !one.private && (one.kind === 'quote' || one.attribution))
@@ -520,12 +518,11 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     if (best) again = { n: best.here.length, notes: best.here.map((note) => ({ id: note.id, title: note.title, at: inSpan.get(note.id)! })).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 4) }
   }
 
-  // The note put in front of you most in the span, by the app (a hint, a day of the Feed) or by you opening it.
+  // The note put in front of you most in the span: the days the app showed it (on your screen, read or not: shown-days.ts) and the days you opened it.
   const came = new Map<string, { shown: number; opened: number }>()
   const comes = (id: string, key: 'shown' | 'opened', n = 1): void => void came.set(id, { shown: 0, opened: 0, ...came.get(id), [key]: (came.get(id)?.[key] ?? 0) + n })
   try {
-    for (const row of db.prepare('select nugget_id as id, count(*) as n from hint_events where shown_at >= ? and shown_at <= ? group by nugget_id').all(since, until) as { id: string; n: number }[]) comes(row.id, 'shown', row.n)
-    for (const row of db.prepare('select keys from feed_days where day >= ? and day <= ?').all(from, to) as { keys: string }[]) for (const key of (parse(row.keys) as string[] | null) ?? []) for (const id of keyIds(key)) comes(id, 'shown')
+    for (const [id, n] of timesShown(db, from, to)) comes(id, 'shown', n)
     if (hasTable('note_open_days')) for (const row of db.prepare('select id, count(*) as n from note_open_days where day >= ? and day <= ? group by id').all(from, to) as { id: string; n: number }[]) comes(row.id, 'opened', row.n)
   } catch { /* an older book: nothing came back */ }
   let back: WrapBook['back'] = null

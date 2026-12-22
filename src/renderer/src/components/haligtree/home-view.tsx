@@ -10,6 +10,7 @@ import { kindOf as kindById, signOf } from '@/components/capture-kinds/capture-k
 import { inInboxWindow, useCaptures } from '@/components/capture-list'
 import { textOf } from '@/components/rot-cards'
 import { chime } from '@/lib/sound'
+import { useShown } from '@/lib/shown'
 import { issues, type Repeat } from '@/lib/issues'
 import { smallPicture, thumbsRead, useThumb } from '@/lib/notes'
 import { useDecoded } from '@/lib/decoded'
@@ -399,10 +400,10 @@ function List({ chip, title, onAll, children }: { chip: string; title: ReactNode
 }
 
 /** A list's row: the same height, padding and hover as Inbox's and Today's. */
-function ListRow({ card, actions, lead, children, aside, className = '', place }: { card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode; className?: string; /** Where a task stands in its tree (task-tree.tsx twigs). */ place?: Record<string, string | undefined> }): React.JSX.Element {
+function ListRow({ card, actions, lead, children, aside, className = '', place, shows }: { /** An older note brought back here; “rests” when it should not come again for a few days. */ shows?: 'once' | 'rests'; card: Card; actions: Actions; lead: ReactNode; children: ReactNode; aside?: ReactNode; className?: string; /** Where a task stands in its tree (task-tree.tsx twigs). */ place?: Record<string, string | undefined> }): React.JSX.Element {
   return (
     <RowMenu items={() => menuFor(card, actions)}>
-      <div {...place} className={`${className} group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50`}>
+      <div {...place} data-shows={shows && card.id} data-rests={shows === 'rests' || undefined} className={`${className} group/row relative flex items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/50 has-[[data-nav]:focus-visible]:bg-accent/50`}>
         {lead}
         <button type="button" data-nav data-private={card.private ? '' : undefined} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
           className="-my-2 flex min-w-0 flex-1 flex-col items-start gap-0.5 py-2 text-left outline-none [&>*]:max-w-full">
@@ -474,7 +475,7 @@ function TaskRow({ row, tick, actions, time, onTurn, goes }: { row: TreeRow; tic
 }
 
 /** One thing that comes back today, set large: its picture blurred behind it, what it is, and what to do. */
-function Feature({ card, line, actions }: { card: Card; line: string; actions: Actions }): React.JSX.Element {
+function Feature({ card, line, actions, shows }: { card: Card; line: string; actions: Actions; /** An older note brought back, not your newest. */ shows: boolean }): React.JSX.Element {
   const src = usePicture(card)
   const [broken, setBroken] = useState(false)
   const real = !!src && !broken
@@ -493,7 +494,7 @@ function Feature({ card, line, actions }: { card: Card; line: string; actions: A
   useBeforePaint(() => [words.current], () => setSide((now) => { const tall = Math.max(80, Math.round(words.current!.getBoundingClientRect().height)); return Math.abs(tall - now) > 1 ? tall : now }), [])
   return (
     <RowMenu items={() => menuFor(card, actions)}>
-      <div data-home-feature className="relative list-edge overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
+      <div data-home-feature data-shows={shows ? card.id : undefined} className="relative list-edge overflow-hidden rounded-xl" data-private={card.private ? '' : undefined}>
         <div aria-hidden className="absolute inset-0" style={{ background: `color-mix(in oklab, ${tint} 12%, var(--background))` }} />
         {picture && <img aria-hidden src={backdrop} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl saturate-150" />}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-background/70 via-background/45 to-background/10" />
@@ -639,7 +640,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
   const [lead, ...rest] = cards
   const feature = (
     <RowMenu items={() => menuFor(lead, actions)}>
-      <div data-coming-feature className="group/card relative flex h-full w-full min-w-0" data-private={lead.private ? '' : undefined}>
+      <div data-coming-feature data-shows={lead.id} className="group/card relative flex h-full w-full min-w-0" data-private={lead.private ? '' : undefined}>
         {/* The tiles' own inset (ComingTile, p-1.5): its cover lines up with theirs, and its name gets the room, three lines of it. */}
         <div className="relative flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden rounded-lg p-1.5 transition-colors duration-150 hover:bg-foreground/[0.05]">
           {/* The whole card opens it; the round buttons sit over it. */}
@@ -680,7 +681,7 @@ function Quotes({ title, onAll, onReview, cards, actions }: { title: ReactNode; 
 function ComingTile({ card, actions }: { card: Card; actions: Actions }): React.JSX.Element {
   return (
     <RowMenu items={() => menuFor(card, actions)}>
-      <div className="group/card relative flex w-(--card) shrink-0 snap-start">
+      <div data-shows={card.id} className="group/card relative flex w-(--card) shrink-0 snap-start">
         <div className="relative flex w-full">
           <button type="button" data-nav data-private={card.private ? '' : undefined} data-picked={actions.picked?.(card) || undefined} data-drag-open={`${card.type}:${card.id}`} onClick={(event) => actions.open(card, event)}
             className="flex w-full flex-col gap-2 rounded-lg p-1.5 text-left outline-none transition-[background-color,scale] duration-200 ease-(--mf-ease) hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.985]">
@@ -930,6 +931,8 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
   // Arrows move to the nearest card that way, ↵ opens: each card is a button.
   const root = useRef<HTMLDivElement>(null)
+  // What Home brings back counts as shown to you once it has stood on the screen, not because the page holds it.
+  useShown(root)
   // G and g g: the foot of Home and its top, as on every page.
   useScrollEnds(root)
   // Split, only the pane in front answers keys.
@@ -1064,7 +1067,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
               ))}
             </div>
             {/* What comes back to you today, first under the chips, as the page's own line says; the shelves of what you kept under it. */}
-            {feature && <Feature card={feature.card} line={feature.line} actions={actions} />}
+            {feature && <Feature card={feature.card} line={feature.line} actions={actions} shows={feature.card !== data.article} />}
           </div>
           <div className="flex flex-col gap-4 empty:hidden">
             {/* What the tiles are, said once: a newcomer should not have to guess. Under the
@@ -1123,7 +1126,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
               {tidy.length > 0 && (
                 <List chip="Inbox" title="Picked for today's tidy" onAll={() => onView('inbox')}>
                   {tidy.map((card) => (
-                    <ListRow key={card.id} card={card} actions={actions} lead={<KindMark card={card} grain={false} className="mt-px size-5 shrink-0 rounded-[5px] [&_svg]:size-3" />}
+                    <ListRow key={card.id} card={card} actions={actions} shows="rests" lead={<KindMark card={card} grain={false} className="mt-px size-5 shrink-0 rounded-[5px] [&_svg]:size-3" />}
                       aside={<span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{whenInLine(card.at)}</span>}>
                       <span className="private-text line-clamp-2 hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
                     </ListRow>
@@ -1133,7 +1136,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
               {again.length > 0 && (
                 <List chip="Revisited" title="You keep coming back to this">
                   {again.map((card) => (
-                    <ListRow key={card.id} card={card} actions={actions} lead={<Repeat2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                    <ListRow key={card.id} card={card} actions={actions} shows="once" lead={<Repeat2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                       aside={<span className="mt-0.5 shrink-0 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-xs text-muted-foreground tabular-nums">{card.count}×</span>}>
                       <span className="private-text line-clamp-2 hyphens-auto [overflow-wrap:break-word] text-foreground">{nameOf(card)}</span>
                       {card.sub && <span className="text-xs text-muted-foreground">{card.sub}</span>}
