@@ -31,7 +31,7 @@ const TREE_MAX = 150
 
 export function FolderPicker({ open, onFolders, onProjects }: { /** The note or task open in the pane in front: what ⇧⌘M moves with the caret in it. */ open?: { type: string; id: string } | null; /** "Show me" on the move's notice: the Folders page. */ onFolders: () => void; /** "Show me" on the tasks' move into projects: Tasks. */ onProjects: () => void }): React.JSX.Element | null {
   // `moving`: a folder's own "Move to…": the same picker, each row a folder it may go into.
-  const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project; merging?: Project } | null>(null)
+  const [asked, setAsked] = useState<{ things: Thing[]; at: DOMRect; moving?: Folder; movingProject?: Project; merging?: Project; after?: { moved: () => void; undone: () => void } } | null>(null)
   const things = asked?.things ?? null
   const [typed, setTyped] = useState('')
   // Folders folded shut in the tree, by id, for this opening.
@@ -52,14 +52,14 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
   opened.current = open
   useEffect(() => {
     const ask = (event: Event): void => {
-      const { things: these, at, moving, movingProject, merging, name } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project; merging?: Project; name?: string }>).detail
+      const { things: these, at, moving, movingProject, merging, name, after } = (event as CustomEvent<{ things: Thing[]; at?: Element | null; moving?: Folder; movingProject?: Project; merging?: Project; name?: string; after?: { moved: () => void; undone: () => void } }>).detail
       if (!these.length && !moving && !movingProject && !merging) return
       chime('open')
       setTyped(name ?? '')
       setFoldedIds(new Set())
       // Given back on closing, so the list (and ⌘Z for the move) has the keys again, as before it opened.
       before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      setAsked({ things: these, at: placeFor(at), moving, movingProject, merging })
+      setAsked({ things: these, at: placeFor(at), moving, movingProject, merging, after })
     }
     // ⇧⌘M in any list the lists of Writing and Gems have not taken (items-view.tsx): the Inbox's, Tasks', a folder's.
     // The rows picked, or the one the cursor is on, each by what its row says it is. Written in, or with no list beside
@@ -127,6 +127,9 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
   const all = forProjects ? asFolders(allProjects) : allFolders
   const moving = (asked.moving ?? asked.movingProject) as Folder | undefined
   const word = forProjects ? 'project' : 'folder'
+  // Notes put where the row says, and whoever asked told once they are there.
+  const putAway = (move: Promise<unknown>): void => (close(), void move.then((went) => went && asked.after?.moved()))
+  const onUndo = asked.after?.undone
   // Moving a folder: never into itself or a folder inside it, nor where it already is.
   const inside = (id: string | null): boolean => { for (let at = id; at; at = all.find((one) => one.id === at)?.parent ?? null) if (at === moving?.id) return true; return false }
   // A project goes into a top-level project only: projects nest one level (main/project-shapes.ts PROJECT_DEPTH).
@@ -167,7 +170,7 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
   // Drawn rows counted, so a book of a thousand folders draws the first TREE_MAX and says how many more are a search away.
   let drawn = 0
   const pickRow = (one: Folder, extra: Record<string, string> = {}, fold?: React.ReactNode): React.JSX.Element => (
-    <CommandItem key={`${Object.keys(extra)[0] ?? 'tree'}-${one.id}`} value={`${Object.keys(extra)[0] ?? 'tree'}-${one.id}`} keywords={[one.name]} {...extra} onSelect={() => (close(), void keepIn(things, one))}>
+    <CommandItem key={`${Object.keys(extra)[0] ?? 'tree'}-${one.id}`} value={`${Object.keys(extra)[0] ?? 'tree'}-${one.id}`} keywords={[one.name]} {...extra} onSelect={() => putAway(keepIn(things, one, { onUndo }))}>
       {fold}
       <FolderIcon folder={one} />
       <span className="min-w-0 flex-1 truncate text-foreground">{one.name}</span>
@@ -206,7 +209,7 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
             {browsing && (
               <>
                 <PickIsland title="Writing" said={false}>
-                  <CommandItem data-folder-top="" value="writing-top" onSelect={() => (close(), void toWriting(notes, null))}>
+                  <CommandItem data-folder-top="" value="writing-top" onSelect={() => putAway(toWriting(notes, null, onUndo))}>
                     <Quill aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate text-foreground">Writing, at the top</span>
                   </CommandItem>
@@ -229,7 +232,7 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
             )}
             {!browsing && found.slice(0, 100).map(({ one, path }) => {
               return (
-                <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => (close(), void (asked.merging ? mergeInto(one) : moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one)))}>
+                <CommandItem key={one.id} data-folder-pick={one.id} value={one.id} keywords={[one.name, path]} onSelect={() => putAway(asked.merging ? mergeInto(one) : moving ? moveInto(one) : forProjects ? moveToProject(ids, one) : keepIn(things, one, { onUndo }))}>
                   {/* A project's own mark and colour, as the sidebar draws it: drawn as a folder, every project in the list looked
                       the same (26 Nov, "project icons"). */}
                   {forProjects ? <ProjectMark project={one} /> : <FolderIcon folder={one} />}
@@ -243,7 +246,7 @@ export function FolderPicker({ open, onFolders, onProjects }: { /** The note or 
             })}
             {/* Always last, whatever the filter: the folder made and filled in one step. */}
             {name && !exact && !asked.merging && (
-              <CommandItem forceMount data-folder-new-pick="" value="new-folder" keywords={[name]} onSelect={() => (close(), void (moving ? (forProjects ? projects.make(name) : folders.make(name, null)).then((id) => moveInto({ ...moving, id, name, parent: null })) : forProjects ? moveToNewProject(ids, name) : keepInNew(things, name)))}>
+              <CommandItem forceMount data-folder-new-pick="" value="new-folder" keywords={[name]} onSelect={() => putAway(moving ? (forProjects ? projects.make(name) : folders.make(name, null)).then((id) => moveInto({ ...moving, id, name, parent: null })) : forProjects ? moveToNewProject(ids, name) : keepInNew(things, name, null, onUndo))}>
                 <FolderPlus className="size-3.5" />
                 <span className="min-w-0 flex-1 truncate">New {word} “{name}”</span>
               </CommandItem>

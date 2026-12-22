@@ -1,5 +1,6 @@
 import { voiceOf } from '@/lib/sources'
 import { askFolder } from '@/lib/folders'
+import { whereFrom } from '@/lib/note-facts'
 import { addToQuestion } from '@/components/haligtree/questions-view'
 import type { Picking } from '@/lib/pick-range'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -106,20 +107,6 @@ export function useCaptures(archived = false, on = true): CaptureMeta[] {
   }, [archived, on])
   // With every move in flight made: a note dropped in a folder leaves the Inbox in the frame it is let go.
   return useLanded(CAPTURES, captures)
-}
-
-/**
- * Where a capture came from, short: an imported note's folder ("c++", not
- * "Unisa/old-modules/…/c++/Header Files.md", and without a Notion export's
- * id), or the file its jottings came from. Nothing for a note at a vault's
- * top, whose name already says it, or one typed here.
- */
-export function whereFrom(source: string, label = ''): string {
-  const strip = (name: string): string => name.replace(/\.(md|html?|csv|json|txt)$/i, '').replace(/\s+[0-9a-f]{32}$/i, '')
-  // A folder named for the note in it ("S3/S3.md") says nothing new: the one above it does.
-  const folders = source.split('/').slice(0, -1).map(strip).filter((name) => name !== label)
-  if (source.includes('/')) return folders.at(-1) ?? ''
-  return strip(source) === label ? '' : strip(source)
 }
 
 /** How long ago, the way Linear writes it: 5m, 3h, 26d, 4mo, 2y. */

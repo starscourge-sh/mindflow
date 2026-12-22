@@ -240,6 +240,14 @@ try {
   const undone = await field()
   check('7. ⌘Z empties the meaning again', !!undone?.empty, JSON.stringify(undone))
   const second7 = await offerFor(hiraeth)
+  // A note that is only its title: the numbers of the empty lines under it begin under the strip, where the next line
+  // would be, never beside the properties.
+  const numbered = await h.evaluate(() => {
+    const strip = document.querySelector('[data-open] .mf-property-holder')?.getBoundingClientRect()
+    const tops = [...document.querySelectorAll('[data-open] .mf-lines > .mf-line')].map((one) => Math.round(one.getBoundingClientRect().top))
+    return { strip: Math.round(strip?.bottom ?? 0), tops }
+  })
+  check('7. the empty lines under a lone title are numbered from under its properties', numbered.tops.length === 5 && numbered.tops[1] >= numbered.strip, JSON.stringify(numbered))
   check('7. another word shows its own offer', /homesickness/.test(second7?.offer ?? ''), JSON.stringify(second7))
   await h.evaluate(() => [...document.querySelectorAll('[data-property="definition"]')].find((one) => one.offsetParent !== null)?.focus())
   await h.keyboard.press('Escape')

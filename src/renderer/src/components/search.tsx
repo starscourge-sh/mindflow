@@ -18,7 +18,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { FindAndReplacePluginKey } from '@tiptap/extension-find-and-replace'
 
 import { CAPTURE_TYPES, kindOf, signOf } from './capture-kinds/capture-kind-picker'
-import { whereFrom } from './capture-list'
+import { whereFrom } from '@/lib/note-facts'
 import { HaligtreeEditor } from './haligtree'
 import { AskWho, Kbd, Rolling, Tags, Typed, Pressed } from './haligtree/ui'
 import { Marked } from './haligtree/shortcut-sheet'

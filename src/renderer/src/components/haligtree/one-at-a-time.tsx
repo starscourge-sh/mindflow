@@ -27,10 +27,10 @@ import { QueuePanel } from './queue-panel'
 import { TAG, tagsIn } from '../../../../main/tag-words'
 import { tagsBeside } from '../../../../main/property-tags'
 import { ArrowDown, ArrowUp, X as ReadDone } from '@/components/ui/icons'
-import { ChevronDown, Link2, ListVideo, Lock, LockOpen } from 'lucide-react'
+import { Link2, ListVideo, Lock, LockOpen } from 'lucide-react'
 import { EmbeddedNote } from '@/components/note-link/note-embed-view'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { useGroups, type NoteGroup as Group } from '@/lib/groups'
+import { askFolder } from '@/lib/folders'
+import { isTitled, whereFrom } from '@/lib/note-facts'
 import { moveToBin } from '@/lib/to-bin'
 import { toast } from './ui'
 import { useNoteLocked } from './page-looks'
@@ -112,7 +112,7 @@ const tagsOf = (body: unknown, fields?: unknown): string[] => {
 const metaOf = (kind: string | undefined, at: string | null | undefined, from: (string | null | undefined)[]): string[] => {
   const name = kind && (CAPTURE_TYPES.find((one) => one.id === kind)?.label ?? kind[0].toUpperCase() + kind.slice(1))
   const source = from.find((one) => one && one.trim())
-  return [name, at ? when(at) : '', source ? source.split('/').pop()! : ''].filter((one): one is string => !!one)
+  return [name, at ? when(at) : '', source].filter((one): one is string => !!one)
 }
 
 /** A quote's name, signed under its words rather than said in the meta line. */
@@ -238,8 +238,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   const [binned, setBinned] = useState<string[]>([])
   // Sorting: the ones dealt with, stepped over the same way until an Undo brings one back.
   const [sortedHere, setSortedHere] = useState<string[]>([])
-  const [moving, setMoving] = useState(false)
-  const groups = useGroups('writing')
   /** The next page that way not in the Bin, or -1 at the end. */
   const stepFrom = (from: number, by: 1 | -1, skip = [...binned, ...sortedHere]): number => {
     for (let n = from + by; n >= 0 && n < items.length; n += by) if (!skip.includes(items[n].id)) return n
@@ -364,15 +362,17 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       openLink(row, () => setAt((now) => (now === at && now < items.length - 1 ? now + 1 : now)))
     }
   }
+  /** An Undo of what was done to this page: to sort again, and in front again. */
+  const backTo = (id: string, here = at) => (): void => (setSortedHere((all) => all.filter((one) => one !== id)), setAt(here))
   /**
    * Dealt with, so on to the next one still to sort (or back, at the end);
    * the last one ends the reading. Undo brings it back to this page, to sort again.
    */
   const settled = (id: string, said: string | null, undo?: () => Promise<unknown>): void => {
     const here = at
+    const back = backTo(id)
     const skip = [...binned, ...sortedHere, id]
     setSortedHere((all) => [...all, id])
-    const back = (): void => (setSortedHere((all) => all.filter((one) => one !== id)), setAt(here))
     if (said && undo) toast(said, () => void undo().then(() => (chime('undo'), back())))
     const to = stepFrom(here, 1, skip) >= 0 ? stepFrom(here, 1, skip) : stepFrom(here, -1, skip)
     if (to >= 0) return void (pageTurn(true), setAt(to))
@@ -406,21 +406,14 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
         settled(id, `Tagged ${kept.map((name) => `#${name}`).join(' ')}, and sorted`, () => Promise.all([kept.reduce((last, name) => last.then(() => haligtree.passTag(id, name, false)), Promise.resolve(null as unknown)), sorted(id, false)]))
       })
     },
-    move: (group: string | null, name: string): void => {
-      if (!item) return
-      const id = item.id
-      setMoving(false)
-      void window.api.haligtree<unknown>('imports:move', id, group).then((was) => {
-        if (!was) return void chime('nope')
-        chime('move')
-        settled(id, group ? `Moved to ${name}` : 'Moved out of the group', () => window.api.haligtree('imports:unmove', was))
-      })
+    // The one folder picker (folder-picker.tsx), as every note's “Move to…” opens it: moved, it is sorted; its Undo comes back to it here.
+    move: (at: Element): void => {
+      if (item) askFolder([{ type: 'capture', id: item.id }], at, undefined, { moved: () => settled(item.id, null), undone: backTo(item.id) })
     },
     bin: (): void => {
       if (!item) return
       const id = item.id
-      const here = at
-      void moveToBin([{ type: item.type, id }], () => (setSortedHere((all) => all.filter((one) => one !== id)), setAt(here))).then((n) => n && settled(id, null))
+      void moveToBin([{ type: item.type, id }], backTo(id)).then((n) => n && settled(id, null))
     }
   }
   // Writing in place: the same page, the same quiet, the words now editable.
@@ -472,7 +465,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
     setPage(null)
     if (item.body !== undefined) return setPage({ id: item.id, title: item.title, body: item.body })
     const load: Promise<Omit<Page, 'id'> | null> = item.type === 'capture'
-      ? window.api.captures.get(item.id).then((found) => found && { body: found.body as JSONContent, private: !!found.private, ...said(found.kind, found.attribution), where: found.medium, meta: metaOf(found.kind, found.capturedAt, [said(found.kind, found.attribution).who ? null : found.attribution, found.medium, found.source]), kind: found.kind, fields: found.fields, label: found.label, created: found.capturedAt, updated: found.editedAt })
+      ? window.api.captures.get(item.id).then((found) => found && { title: isTitled(found) ? found.title : undefined, body: found.body as JSONContent, private: !!found.private, ...said(found.kind, found.attribution), where: found.medium, meta: metaOf(found.kind, found.capturedAt, [said(found.kind, found.attribution).who ? null : found.attribution, found.medium, whereFrom(found.source, found.label)]), kind: found.kind, fields: found.fields, label: found.label, created: found.capturedAt, updated: found.editedAt })
       : haligtree.item(item.id).then((found) => found && { title: found.kind === 'question' ? found.title : undefined, body: found.body as JSONContent, private: !!found.private, ...said(found.kind, found.attribution), where: found.medium, meta: metaOf(found.kind, found.createdAt, [said(found.kind, found.attribution).who ? null : found.attribution, wordsOf(behindOf(found))]), pictures: picturesIn(behindOf(found)), kind: found.kind, fields: found.fields, label: found.title, created: found.createdAt, updated: found.updatedAt, captureId: found.captureId ?? undefined, attribution: found.attribution })
     let current = true
     void load.then((next) => current && setPage({ id: item.id, ...(next ?? { body: null }) }))
@@ -539,7 +532,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
         return togglePanel()
       }
       // ⌘L: the lock at the top right, either way.
-      if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && event.code === 'KeyL' && item && item.body === undefined && !document.querySelector('.tiptap-suggestion-popup, [role="menu"]')) {
+      if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey && event.code === 'KeyL' && item && item.body === undefined && !document.querySelector('.tiptap-suggestion-popup, [role="menu"], [role="dialog"]:not([aria-label="Reading"])')) {
         event.preventDefault()
         event.stopPropagation()
         return toggleLock()
@@ -556,7 +549,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
         // With Vim, Escape is first Vim's, out of insert or visual to normal; from normal it stops writing.
         const vimNow = (document.activeElement as HTMLElement | null)?.closest('[data-vim-mode]')?.getAttribute('data-vim-mode')
         if (event.key === 'Escape' && vimNow && !/normal/i.test(vimNow)) return
-        if (event.key === 'Escape' && !document.querySelector('.tiptap-suggestion-popup, [role="menu"]')) {
+        if (event.key === 'Escape' && !document.querySelector('.tiptap-suggestion-popup, [role="menu"], [role="dialog"]:not([aria-label="Reading"])')) {
           event.preventDefault()
           event.stopPropagation()
           ;(document.activeElement as HTMLElement | null)?.blur()
@@ -569,8 +562,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       }
       // A thought being written on the page has the keys, Escape too; so does a tag being written to sort it.
       if (document.activeElement?.closest('[data-gloss], [data-sort-tag], [data-feed-composer]')) return
-      // The Move menu, open, has the keys.
-      if (moving) return
       // ⌘; as well as ;: the composer under the page.
       if (event.key === ';' && event.metaKey && !event.ctrlKey && !event.altKey && composerFor) {
         event.preventDefault()
@@ -655,7 +646,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
     // Taken first, so the lists and the editor underneath never see the keys.
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [items.length, item, at, onClose, writing, queue, ended, leaving, sortedHere, binned, moving, panel, inPlace]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items.length, item, at, onClose, writing, queue, ended, leaving, sortedHere, binned, panel, inPlace]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The focus comes here while reading, and goes back where it was after.
   const box = useRef<HTMLDivElement>(null)
@@ -671,7 +662,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
   }, [])
 
   if (!item) return null
-  const group = sorting ? groups.find((one) => one.members.includes(item.id)) : undefined
   // Its own words can be written in, and thought about; a clue is read only.
   const own = item.body === undefined
   const shown = page && page.id === item.id ? page : null
@@ -800,8 +790,6 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
             // note's thoughts sit at its foot, as on the note's own page; a long one pushes them on after its words.
             className="mx-auto flex min-h-full w-full max-w-[calc(36em+3rem)] flex-col px-6 pt-[clamp(4rem,15vh,8.5rem)] pb-16 text-[length:calc(1.1875rem*var(--mf-text-scale,1))] sm:max-w-[calc(36em+8rem)] sm:px-16"
           >
-            {/* Sorting: the group it came in with, quietly over the page. */}
-            {sorting && group && <p data-sort-group="" className="mb-3 truncate text-meta text-muted-foreground">{group.name}</p>}
             {shown?.title && <h1 data-private={hidden} className="private-text font-heading text-[2.25rem] leading-[1.15] font-semibold tracking-[-0.022em] text-balance"><Tagged text={shown.title} onTag={openTag} /></h1>}
             {/* What it is, when, from where, its tags: under the title. With no
                 title and no short first line to stand as one, above the words. */}
@@ -894,8 +882,7 @@ export function OneAtATime({ items: given, start = 0, onClose, queue: started, s
       {composerFor && !sorting && (clueMode || thoughtBar) && <div className="relative shrink-0 px-6 pt-1 pb-2 sm:px-16"><ThoughtBar key={composerFor} id={composerFor} clue={clueMode} /></div>}
       {queue && <UpNext queue={queue} at={at} read={read} onSkip={upNext.skip} onDone={upNext.done} onOpen={upNext.open} />}
       {sorting && item && (
-        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} moving={moving} groups={groups} own={group}
-          onMoving={setMoving} onKeep={sort.keep} onTag={sort.tag} onMove={sort.move} onBin={sort.bin} />
+        <SortBar left={items.filter((one) => !sortedHere.includes(one.id) && !binned.includes(one.id)).length} onKeep={sort.keep} onTag={sort.tag} onMove={sort.move} onBin={sort.bin} />
       )}
       {/* The only furniture: where you are, and the way to the next. Quiet until the pointer moves. */}
       <footer className="mf-fade relative flex shrink-0 items-center justify-center gap-4 pt-2 pb-3 text-meta text-muted-foreground">
@@ -1015,18 +1002,13 @@ function UpNext({ queue, at, read, onSkip, onDone, onOpen }: { queue: QueueRow[]
  * tags you use most as chips, a click giving it that tag (+ to type another).
  * Each one sorts it and turns to the next; Undo brings it back.
  */
-function SortBar({ left, moving, groups, own, onMoving, onKeep, onTag, onMove, onBin }: {
+function SortBar({ left, onKeep, onTag, onMove, onBin }: {
   left: number
-  moving: boolean
-  groups: Group[]
-  own: Group | undefined
-  onMoving: (on: boolean) => void
   onKeep: () => void
   onTag: (names: string[]) => void
-  onMove: (group: string | null, name: string) => void
+  onMove: (at: Element) => void
   onBin: () => void
 }): React.JSX.Element {
-  const others = groups.filter((one) => one.id !== own?.id && one.members.length > 1)
   const tags = useLive(haligtree.tags, [] as Awaited<ReturnType<typeof haligtree.tags>>).slice(0, 5)
   const button = 'flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-control text-foreground transition-colors hover:bg-accent'
   return (
@@ -1047,21 +1029,8 @@ function SortBar({ left, moving, groups, own, onMoving, onKeep, onTag, onMove, o
         </span>
         <span aria-hidden className="mx-1.5 h-4 w-px shrink-0 bg-border" />
         <button type="button" data-sort-keep="" onClick={onKeep} className={cn(button, 'bg-foreground text-background hover:bg-foreground/85 hover:text-background')}>Keep</button>
-        <DropdownMenu open={moving} onOpenChange={onMoving}>
-          <DropdownMenuTrigger asChild>
-            <button type="button" data-sort-move="" className={button}>Move<ChevronDown className="size-3.5 text-muted-foreground" /></button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="center" side="top" className="max-h-72 w-60 overflow-y-auto">
-            {others.map((one) => (
-              <DropdownMenuItem key={one.id} data-move-to={one.name} onSelect={() => onMove(one.id, one.name)}>
-                <span className="truncate">{one.name}</span>
-              </DropdownMenuItem>
-            ))}
-            {own && others.length > 0 && <DropdownMenuSeparator />}
-            {own && <DropdownMenuItem data-move-out="" onSelect={() => onMove(null, 'Writing')}>No group</DropdownMenuItem>}
-            {!own && !others.length && <DropdownMenuItem disabled>No other groups in Writing</DropdownMenuItem>}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* The caret stays in the note as it is pressed, so the picker shut unused gives the note its keys back. */}
+        <button type="button" data-sort-move="" onMouseDown={(event) => event.preventDefault()} onClick={(event) => onMove(event.currentTarget)} className={button}>Move…</button>
         <button type="button" data-sort-bin="" onClick={onBin} className={button}>Bin</button>
       </div>
     </div>

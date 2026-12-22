@@ -6,6 +6,7 @@ import type {
 import { ReactRenderer } from "@tiptap/react"
 import { shift, size } from "@floating-ui/react"
 import { dockRoom } from "@/lib/dock-room"
+import { FLOAT_ROOM } from "@/lib/traffic-lights"
 import { chime, click } from "@/lib/sound"
 import { listDirection } from "@/lib/menu-keys"
 import type { PluginKey } from "@tiptap/pm/state"
@@ -23,7 +24,7 @@ import {
  * page, the "/" menu ran 8px past the window's foot, its last rows out of reach; now it stops 8px short and its list
  * scrolls inside it. Quick capture's window (data-overhang) is left to grow round its menus instead (fit-box.ts).
  */
-const edges = (): { top: number; right: number; bottom: number; left: number } => ({ top: 8, right: 8, bottom: dockRoom(), left: 8 })
+const edges = (): { top: number; right: number; bottom: number; left: number } => ({ ...FLOAT_ROOM, top: 8, bottom: dockRoom() })
 export const IN_WINDOW: SuggestionOptions["floatingUi"] = {
   // The "Add a thought…" bar's top is the window's foot here (dock-room.ts): with no room under the line, the menu
   // goes above it. Each menu turns `flip: false` on the plugin, so this, which knows the bar, is the only turn.
@@ -151,7 +152,10 @@ export function createSuggestionRenderer<I>(
         renderer.element.addEventListener("mousedown", (event) => {
           if (!(event.target as Element | null)?.closest?.("input, textarea")) event.preventDefault()
         })
-        unmount = props.mount(renderer.element)
+        // Kept on its line through every move of the page, asked each frame while it is up: a #tag taken into the note's
+        // Properties makes that strip taller, the line goes down with no scroll and no change of size to hear of, and
+        // the list stood where the line had been, over the words (22 Dec).
+        unmount = props.mount(renderer.element, { autoUpdate: { animationFrame: true } })
         caret = props.clientRect
         // Opened by a key (the "/" itself): the glide that follows it is the page following the caret.
         keyed = performance.now()

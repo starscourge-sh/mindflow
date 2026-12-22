@@ -284,20 +284,26 @@ export function downIntoRoom(view: EditorView, steps: number): boolean {
 
 /**
  * The numbers for the lines a short note has no words in yet: as many as it lacks to reach `LEAST_LINES`, the first
- * where the next line would begin and each a paragraph's step under the last. Nothing is added to the note for them;
+ * where the next line would begin (under the Properties strip, in a note that is only its title) and each a plain line
+ * under the last. Nothing is added to the note for them;
  * a press in that room begins a line there (lib/press-under.ts). A note with a page of its own under the title
  * (`mf-canvas`), a long note and one numbered in part have none.
  */
-function emptyRoom(view: EditorView, rows: HTMLElement[], numbers: number[], band: [number, number] | null): { lines: number; from: number; step: number; gap: number; line: Line } {
-  const none = { lines: 0, from: 0, step: 0, gap: 0, line: { size: "", height: "", font: "" } }
+function emptyRoom(view: EditorView, rows: HTMLElement[], numbers: number[], band: [number, number] | null): { lines: number; from: number; line: Line } {
+  const none = { lines: 0, from: 0, line: { size: "", height: "", font: "" } }
   const last = rows.at(-1)
   if (!last || band || view.dom.classList.contains("mf-canvas") || view.dom.hasAttribute("data-long")) return none
   const lines = Math.max(0, LEAST_LINES - (numbers.at(-1) ?? 0))
   if (!lines) return none
-  const style = getComputedStyle(last)
-  const gap = parseFloat(style.marginBottom) || 0
-  const high = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5
-  return { lines, from: laidAt(last).top + last.offsetHeight - laidAt(view.dom).top + gap, step: high + gap, gap, line: { size: style.fontSize, height: style.lineHeight, font: style.fontFamily } }
+  // The strip is no line, so it is in no row: numbered from the title's own foot, “2” to “5” ran down beside the
+  // properties as if they were the note's lines, each a title's height apart (22 Dec).
+  const after = last.nextElementSibling
+  const strip = after instanceof HTMLElement && after.classList.contains("mf-property-holder") && after.offsetHeight ? after : null
+  const above = strip ?? last
+  const gap = parseFloat(getComputedStyle(strip?.firstElementChild ?? last).marginBottom) || 0
+  // A line begun there is a plain one (paragraph-node.scss: 1.6 of the note's own size), whatever the last one is.
+  const { fontSize, fontFamily } = getComputedStyle(view.dom)
+  return { lines, from: laidAt(above).top + above.offsetHeight - laidAt(view.dom).top + gap, line: { size: fontSize, height: `${parseFloat(fontSize) * 1.6}px`, font: fontFamily } }
 }
 
 /** One number's element, as the column of numbers holds it. */
@@ -453,8 +459,7 @@ function gutter(view: EditorView): { update: (view: EditorView, previous: Editor
     for (let k = 0; k < room.lines; k++) {
       const mark = marks[rows.length + k]
       const line = kinds.get("P") ?? room.line
-      const step = (parseFloat(line.height) || room.step - room.gap) + room.gap
-      mark.style.top = `${Math.round((room.from + k * step) * 100) / 100}px`
+      mark.style.top = `${Math.round((room.from + k * parseFloat(line.height)) * 100) / 100}px`
       mark.style.fontSize = line.size
       mark.style.lineHeight = line.height
       mark.style.fontFamily = line.font

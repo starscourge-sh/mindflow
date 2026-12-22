@@ -24,7 +24,8 @@ import { writerMenu } from './writer-tools'
 import { RoomFoot, useWritingRoom } from './writing-room'
 import { useWritingSound } from './writing-sound'
 import { WrittenFrom, Marginalia, namesIn } from './marginalia'
-import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, whereFrom, type CaptureMeta } from '../capture-list'
+import { CaptureList, fieldOf, captureEntry, highlightsToGems, captureMenu, captureWays, inInboxWindow, tagCaptures, useCaptures, type CaptureMeta } from '../capture-list'
+import { cameFrom, isTitled, whereFrom } from '@/lib/note-facts'
 import { tagTint } from './tag-icon'
 import { AGES, CHIP_QUIET, Display, inAge, FilterChips, arrange, islandsOn, period, useView, type Choice, type Density, type Facet, type View } from './display'
 import { useIslands, useShowOpen, type IslandState } from './islands'
@@ -1104,9 +1105,6 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   )
 }
 
-/** A note kept in Writing with a title of its own: shown over its words, as a page of Writing always was. */
-export const isTitled = (meta: CaptureMeta): boolean => meta.status === 'filed' && !!meta.named && !!meta.title.trim() && meta.title.trim() !== 'Untitled'
-
 /**
  * Its own title, as a page of Writing showed it, in its page and in a window of its own: wraps as a heading does, so a
  * long title is never cut off at the edge; Enter ends it. Over a board, on the board's own left edge, not the reading
@@ -1423,7 +1421,7 @@ export function CaptureProps({ capture, onOpen, className, fold, onBack, margin 
         {capture.weather && <Prop icon={CloudSun}><Lead>Weather then</Lead>{capture.weather}</Prop>}
         {/* Time to write it: here and in the quick capture, one line; a note written in one go keeps its "Took". */}
         <WritingSpent id={capture.id} took={capture.elapsedMs ?? 0} fallback={capture.elapsedMs ? <Prop icon={Timer}><Lead>Took</Lead>{capture.elapsedMs < 60000 ? `${Math.round(capture.elapsedMs / 1000)} sec` : hoursSaid(capture.elapsedMs / 60000)} to write</Prop> : null} />
-        {capture.source && <Prop icon={FileText}><Lead>Came from</Lead>{capture.source.replace(/\.md$/, '')}{capture.windowTitle ? `: ${quoted(capture.windowTitle, 60)}` : ''}</Prop>}
+        {capture.source && <Prop icon={FileText}><Lead>Came from</Lead>{cameFrom(capture.source)}{capture.windowTitle ? `: ${quoted(capture.windowTitle, 60)}` : ''}</Prop>}
         {/* The page quick capture was opened over, its address opened in the browser. */}
         {capture.pageUrl && <Prop icon={Link} onClick={() => (chime('page'), void window.open(capture.pageUrl!))}><Lead>Page</Lead><span className="truncate">{readable(capture.pageUrl)}</span></Prop>}
         {/* The words you had picked there, with Settings' “Keep the words you had picked” on; whole in its tip. */}

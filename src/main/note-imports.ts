@@ -143,21 +143,4 @@ export function registerNoteImports(): void {
     changed()
     return true
   })
-  // Moved, which sorts it: into another of Writing's groups, or out of every group (null). Only a note is moved here.
-  // What it was comes back, for Undo to put it where it was, and back in the Inbox when it was there.
-  type Was = { id: string; group: string | null; order: number | null; status: string }
-  ipcMain.handle('haligtree:imports:move', (_event, id: unknown, group: unknown) => {
-    const was = db.prepare('select id, group_id as "group", group_order as "order", status from captures where id = ?').get(String(id)) as Was | undefined
-    if (!was) return null
-    const into = typeof group === 'string' ? group : null
-    const end = into ? ((db.prepare('select max(group_order) as at from captures where group_id = ?').get(into) as { at: number | null }).at ?? -1) + 1 : null
-    db.prepare("update captures set group_id = ?, group_order = ?, status = case when status = 'open' then 'filed' else status end where id = ?").run(into, end, was.id)
-    changed()
-    return was
-  })
-  ipcMain.handle('haligtree:imports:unmove', (_event, was: Was) => {
-    db.prepare('update captures set group_id = ?, group_order = ?, status = ? where id = ?').run(was.group, was.order, was.status, was.id)
-    changed()
-    return true
-  })
 }

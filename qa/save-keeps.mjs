@@ -110,6 +110,13 @@ try {
   await h.keyboard.press('Meta+ArrowDown')
   await h.keyboard.type(' #bit', { delay: 30 })
   await wait(1600)
+  // The tag, kept, makes the Properties strip taller and the line goes down with it: the open list goes too, never left
+  // where the line had been, over its words, nor against the page's edge.
+  const list = await h.evaluate(() => {
+    const at = document.querySelector('[data-tag-menu]')?.getBoundingClientRect(), mark = getSelection()?.getRangeAt(0).getBoundingClientRect()
+    return at && mark ? { under: Math.round(at.top - mark.bottom), edge: Math.round(innerWidth - at.right) } : null
+  })
+  check('the tag list stays under the line as the page moves it down, clear of the edge', !!list && list.under >= 0 && list.under < 24 && list.edge >= 20, JSON.stringify(list))
   check('#bit typed in makes the note private', secret() === 1 && kept(id).includes('#bit'), String(secret()))
   await v('private', 'captures', id, false)
   await h.keyboard.type(' and more', { delay: 30 })

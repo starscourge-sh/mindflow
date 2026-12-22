@@ -5232,7 +5232,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
         if (/\.(apkg|colpkg)$/i.test(name)) {
           // A whole collection (.colpkg) is your own: its reviews are yours. A shared deck's are a stranger's: fresh by default, as Anki does.
           const own = /\.colpkg$/i.test(name)
-          // Filed in Folders under "Anki" too, as every import lands in its kind's folder: a folder a deck, its
+          // Filed in Writing under "Anki" too, as every import lands in its kind's folder: a folder a deck, its
           // sub-decks inside it (Biology::Cells is Anki › Biology › Cells). The cards stay on Review's Decks shelf. Each
           // card is put in its folder as it is written: filed after, 30,000 cards were a second pass that held the app.
           const inFolder = folderFinder('Anki')
@@ -5248,7 +5248,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           total += got.cards
           decked += got.cards
           // Said under the counts; the card's button still opens Decks, where a deck is studied.
-          if (filedDecks.size && !lines.some((line) => line.startsWith('Filed in Folders'))) lines.push('Filed in Folders › Anki too, one folder for each deck, beside your other imports.')
+          if (filedDecks.size && !lines.some((line) => line.startsWith('Filed in Writing'))) lines.push('Filed in Writing › Anki too, one folder for each deck, beside your other imports.')
           const parts = [`${plural(got.cards, 'card')}`,
             got.pictures && `${plural(got.pictures, 'picture')}`, got.sounds && `${plural(got.sounds, 'sound')}`].filter(Boolean)
           // Named as the deck calls itself, not by its file: "Great Works of Art: Artists, Titles".

@@ -182,12 +182,12 @@ const said = (things: Thing[]): string => {
  * These things kept in a folder (null: in none), with the notice, sound and Undo every move has. A note from the Inbox
  * leaves it ("out of the Inbox"); taken out of every folder, it stays in Writing, at its top (one kind of note, 18 Dec).
  */
-export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false, titles, box = false }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean; /** What each is called, by id, as the drop that moves it shows it: its row is drawn in the folder at once. */ titles?: Record<string, string>
+export async function keepIn(things: Thing[], folder: { id: string; name: string } | null, { away = false, titles, box = false, onUndo }: { /** Kept from quick capture as it goes: said in the main window too, where it can be read, with the same Undo. */ away?: boolean; /** Once its Undo has put them back. */ onUndo?: () => void; /** What each is called, by id, as the drop that moves it shows it: its row is drawn in the folder at once. */ titles?: Record<string, string>
   /** Sent from quick capture, whose sound as it sent was this one: one sound, not two. */
-  box?: boolean } = {}): Promise<void> {
-  if (!things.length) return
+  box?: boolean } = {}): Promise<boolean> {
+  if (!things.length) return false
   // Tasks live in projects, never in folders (main/folders.ts `fileThings` refuses them): said, not silently dropped.
-  if (folder && things.every((one) => one.type === 'task')) return refuse('Tasks live in projects: use “Move to project…”')
+  if (folder && things.every((one) => one.type === 'task')) return (refuse('Tasks live in projects: use “Move to project…”'), false)
   // Drawn where it goes in this very frame, every list at once; the book catches up behind it (haligtree.ts `landing`).
   // Where it leaves, its row fades as the rows after it close up (room.ts `leaveFading`).
   const lands = landsFor(things, folder?.id ?? null, titles)
@@ -196,18 +196,19 @@ export async function keepIn(things: Thing[], folder: { id: string; name: string
     refuse(`Not moved: ${error instanceof Error ? error.message : String(error)}`)
     return null
   })
-  if (!was) return
+  if (!was) return false
   const moved = was.filter((one) => one.folder !== (folder?.id ?? null))
-  if (!moved.length) return refuse(folder ? `Already in “${folder.name}”` : 'Already in no folder')
+  if (!moved.length) return (refuse(folder ? `Already in “${folder.name}”` : 'Already in no folder'), false)
   const fromInbox = folder && was.some((one) => one.type === 'capture' && one.status === 'open')
   if (!box) chime(folder ? 'gather' : 'separate')
   const text = folder ? `Moved ${said(moved)} into “${folder.name}”${fromInbox ? ', out of the Inbox' : ''}${tasksStay(things)}` : `Took ${said(moved)} out of its folder, to the top of Writing`
-  toast(text, () => void folders.unfile(was).then(() => chime(folder ? 'separate' : 'gather')))
+  toast(text, () => void folders.unfile(was).then(() => (chime(folder ? 'separate' : 'gather'), onUndo?.())))
   if (away) window.api.sayInHome({ text, unfile: was, undo: [], open: null })
+  return true
 }
 
 /** A new folder named `name` (in `parent`), and these things kept in it: one step, one notice, one Undo for both. */
-export async function keepInNew(things: Thing[], name: string, parent: string | null = null): Promise<string> {
+export async function keepInNew(things: Thing[], name: string, parent: string | null = null, onUndo?: () => void): Promise<string> {
   const id = await folders.make(name, parent)
   chime('promote')
   if (!things.length) {
@@ -220,7 +221,7 @@ export async function keepInNew(things: Thing[], name: string, parent: string | 
   const lands = landsFor(things, id).map(([by, apply]): Landing => (by === 'folders' ? [by, (list: Folder[]) => (apply as (list: Folder[]) => Folder[])(list.some((one) => one.id === id) ? list : [...list, made])] : [by, apply]))
   if (lands.length) leaveFading(things.map((one) => one.id))
   const was = await landing(lands, () => folders.file(things, id))
-  toast(`Moved ${said(was)} into the new folder “${name}”${tasksStay(things)}`, () => void folders.unfile(was).then(() => folders.remove(id)))
+  toast(`Moved ${said(was)} into the new folder “${name}”${tasksStay(things)}`, () => void folders.unfile(was).then(() => folders.remove(id)).then(() => onUndo?.()))
   return id
 }
 
@@ -305,7 +306,8 @@ export const askFolderFor = (folder: Folder, at?: Element | null): void => void 
 
 /** `at`: what it stands beside; left out, what was last pressed (picker-at.tsx `placeFor`). */
 /** `name`: typed in its field to start with, so its last row offers that new folder ("app ideas" for #app-idea). */
-export const askFolder = (things: Thing[], at?: Element | null, name?: string): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things, at, name } }))
+/** `after`: told once they have moved, and once an Undo has put them back (sorting imports turns its pages by it). */
+export const askFolder = (things: Thing[], at?: Element | null, name?: string, after?: { moved: () => void; undone: () => void }): void => void window.dispatchEvent(new CustomEvent('haligtree:keep-in-folder', { detail: { things, at, name, after } }))
 
 /**
  * A tag's name as a folder's, in words: #app-idea is “app ideas”, a name of things made many. One word stays as it is
