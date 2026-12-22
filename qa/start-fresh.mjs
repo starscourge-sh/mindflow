@@ -168,6 +168,12 @@ try {
   walk('feed', await v('feed'), '')
   walk('home', await v('home'), '')
   await check('the Feed and Home show nothing put away', found.length === 0, found.slice(0, 6).join('; '))
+  // And as drawn: Home opened again on its last answer, so what a person sees is read off the page, not asked of the app.
+  await c.go('home'); await wait(1500)
+  const homeWords = await h.evaluate(() => [...document.querySelectorAll('[data-page="home"]')].find((one) => one.checkVisibility())?.innerText ?? '')
+  const homeSays = JSON.stringify(await v('home'))
+  const drawn = (await v('archive:list')).things.map((one) => (one.title ?? one.name ?? '').trim()).filter((one) => one.length > 8 && homeWords.includes(one) && !homeSays.includes(one))
+  await check('Home, as drawn, names nothing put away', homeWords.length > 40 && drawn.length === 0, JSON.stringify({ words: homeWords.length, drawn: drawn.slice(0, 6) }))
   // Tags: the held task's tag is gone from the list and its page, as the task is gone from Tasks.
   {
     const listed = (await v('tags')).find((one) => one.tag === 'framing-shop')
