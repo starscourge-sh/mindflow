@@ -593,6 +593,28 @@ try {
   await h.locator('[data-setting]', { hasText: 'Go to Inbox' }).locator('button', { hasText: /^Reset$/ }).first().click(); await wait(600)
   await goKeys(['g', 'i'])
   check('…Reset, and G I goes to the Inbox again', (await pageId()) === 'inbox', await pageId())
+  // Keys already taken (the owner, 19 Dec: a page "where users have customize this"): a power user finds the page from
+  // the “?” list, puts Go to Inbox on Tasks' own G T, is told whose keys they are, and swaps the two.
+  await h.evaluate(() => document.activeElement?.blur?.())
+  await h.keyboard.press('Shift+Slash'); await wait(900)
+  await h.locator('[data-change-keys]').first().click({ timeout: 4000 }).catch(() => {}); await wait(1200)
+  const inboxKeys = h.locator('[data-setting]', { hasText: 'Go to Inbox' }).filter({ has: h.locator('[aria-label="Change the keys for Go to Inbox"]') }).first()
+  check('the “?” list\'s “Change keys…” opens Settings on Keys', (await pageId()) === 'settings' && await inboxKeys.isVisible().catch(() => false), await pageId())
+  await inboxKeys.scrollIntoViewIfNeeded(); await inboxKeys.locator('[aria-label="Change the keys for Go to Inbox"]').click(); await wait(400)
+  await h.keyboard.press('g'); await wait(150); await h.keyboard.press('t'); await wait(900)
+  const told = (await inboxKeys.innerText().catch(() => '')).replace(/\s+/g, ' ')
+  check('keys already taken: the row names what has them and offers to swap', /Same keys as Go to Tasks/.test(told) && /Swap their keys/.test(told), told)
+  await inboxKeys.locator('[data-key-swap]').click({ timeout: 4000 }).catch(() => {}); await wait(700)
+  check('…swapped, neither says it clashes', !/Same keys as/.test(await inboxKeys.innerText().catch(() => 'Same keys as')), await inboxKeys.innerText().catch(() => ''))
+  await goKeys(['g', 't'])
+  const onT = await pageId()
+  await goKeys(['g', 'i'])
+  const onI = await pageId()
+  check('…G T goes to the Inbox and G I to Tasks', onT === 'inbox' && /^(today|tasks)$/.test(onI ?? ''), JSON.stringify({ onT, onI }))
+  await openSettings(); await section('Keys')
+  await h.getByRole('button', { name: 'Reset all' }).first().click({ timeout: 4000 }).catch(() => {}); await wait(700)
+  await goKeys(['g', 'i'])
+  check('“Reset all” puts every key back', (await pageId()) === 'inbox', await pageId())
 
   // ── Appearance: the sidebar's look, both ways, with Writing hidden first (the owner, 16 Dec: "ive switched to the
   // haligtree sidebar. where did my notes and writing go?"). Writing hidden from its row's right-click in the Haligtree

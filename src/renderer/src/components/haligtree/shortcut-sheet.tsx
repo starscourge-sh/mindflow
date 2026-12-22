@@ -4,7 +4,7 @@ import { CirclePlus, Keyboard } from 'lucide-react'
 import { chime, click } from '@/lib/sound'
 import { capsNow, meets } from '@/lib/needs'
 import { SHORTCUTS, findShortcuts, grouped, whereSaid, type Shortcut } from '@/lib/shortcuts'
-import { clashes, comboOf, fixed, keyFor, listen, saveKeys, useKeyChanges } from '@/lib/keys'
+import { clashes, comboOf, fixed, keyFor, listen, saveKeys, swapped, useKeyChanges } from '@/lib/keys'
 import { Button } from '@/components/ui/button'
 import { Kbd, Tip, Typed, toast, typing } from './ui'
 import { Lock, Search as SearchIcon, X } from '@/components/ui/icons'
@@ -223,12 +223,26 @@ export function KeysEditor({ search = '' }: { search?: string }): React.JSX.Elem
             const now = keyFor(one.keys)
             const tone = toneOf(one)
             const others = tone ? SHORTCUTS.filter((other) => other.keys !== one.keys && keyFor(other.keys) === now) : []
+            const swap = others.length === 1 ? swapped(one.keys, others[0].keys, changes) : null
             const record = (): void => (chime('open'), setRecording(one))
             return (
               <div key={one.keys + one.does} data-setting className="group/key flex min-h-9 items-center gap-3 rounded-md px-1 py-1 text-control">
                 <span className="min-w-0 flex-1">
                   <span className="text-foreground"><Marked text={one.does} query={query} /></span>
-                  {tone && <span className="block text-meta" style={{ color: TONE[tone] }}>Same keys as {others.map((other) => `${other.does} (${other.where})`).join(', ')}</span>}
+                  {tone && (
+                    <span className="block text-meta" style={{ color: TONE[tone] }}>
+                      Same keys as {others.map((other) => `${other.does} (${other.where})`).join(', ')}
+                      {/* The way out of it, where it is said: the other one takes the keys this one left. */}
+                      {swap && (
+                        <button type="button" data-key-swap onClick={() => {
+                          const was = changes
+                          saveKeys(swap)
+                          chime('settled')
+                          toast('Swapped their keys', () => saveKeys(was))
+                        }} className="ml-1.5 rounded px-1 font-medium text-foreground underline-offset-2 hover:underline">Swap their keys</button>
+                      )}
+                    </span>
+                  )}
                 </span>
                 {/* Where it works, only when the heading above has not said it already. */}
                 {whereSaid(one) && <span className="hidden text-meta text-muted-foreground @min-[30rem]:inline">{whereSaid(one)}</span>}
@@ -367,6 +381,9 @@ export function ShortcutSheet(): React.JSX.Element | null {
             }
           }}
         />
+        {/* Each can be changed, in Settings: said here, where every key is read (the owner, 19 Dec, asked for a page that
+            was already there). */}
+        <Button data-change-keys variant="ghost" size="sm" className="mr-2 shrink-0" onClick={() => (close(), window.dispatchEvent(new CustomEvent('haligtree:settings-at', { detail: 'keys' })))}>Change keys…</Button>
         <Tip label="Close  Esc"><button type="button" onClick={close} className="shrink-0"><Kbd>Esc</Kbd></button></Tip>
         </div>
         {/* Faded at an edge while there is more past it (mf-more). */}

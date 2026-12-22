@@ -663,9 +663,9 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
     return [
       { island: 'This card', rows: [
         one && { label: 'Edit', keys: 'E', run: () => setEditing(card.id) },
-        one && { label: 'Open', keys: '↩', run: () => onOpen('card', card.id) },
+        one && { label: 'Open', keys: '↵', run: () => onOpen('card', card.id) },
         one && canSplit() && { label: 'Open to the side', run: () => openAside('card', card.id) },
-        one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'space', run: () => turn(card.id) }
+        one && density === 'grid' && { label: isOver(card.id) ? 'Turn face up' : 'Turn over', keys: 'Space', run: () => turn(card.id) }
       ] },
       { island: 'Fix it', rows: [
         one && { label: 'Ask another way', run: () => fix(card, 'another') },

@@ -79,6 +79,17 @@ export function clashes(list: KeyChanges = changes): Map<string, string[]> {
   return new Map([...by].filter(([, all]) => all.length > 1))
 }
 
+/**
+ * Two shortcuts on the same keys, set right by a swap: the one still on its own keys takes the ones the moved one left.
+ * Null when that would only make another clash, or nothing was left to take (both moved there and their own are in use).
+ */
+export function swapped(one: string, other: string, list: KeyChanges = changes): KeyChanges | null {
+  const [moved, stays] = one in list ? [one, other] : [other, one]
+  if (!(moved in list) || fixed(stays)) return null
+  const next = { ...list, [stays]: moved }
+  return (clashes(next).get(moved)?.length ?? 0) > 1 ? null : next
+}
+
 // --- reading a key press ------------------------------------------------------
 
 const NAMED: Record<string, string> = {

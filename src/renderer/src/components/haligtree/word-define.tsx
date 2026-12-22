@@ -307,7 +307,7 @@ export function DefineGhost({ definition, onKeep, onHide, onFix, picked = false,
   const { found, kept } = definition
   const mac = found.source === 'mac'
   const items = [
-    { label: kept ? 'Leave the meaning out' : 'Save the meaning', hint: 'With the word', keys: 'Tab', run: () => (onKeep(), backToWriting()) },
+    { label: kept ? 'Leave the meaning out' : 'Save the meaning', hint: 'With the word', keys: '⇥', run: () => (onKeep(), backToWriting()) },
     { label: 'Copy the meaning', run: () => void navigator.clipboard.writeText(`${found.word}: ${found.definition}`).then(() => (chime('copy'), toast('Meaning copied'), backToWriting()), () => (refuse('Could not copy it', 'error'), backToWriting())) },
     mac && { label: 'Open in Dictionary', run: () => void window.api.haligtree('define:open', found.word) },
     'separator' as const,
