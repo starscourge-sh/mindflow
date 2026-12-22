@@ -1,4 +1,4 @@
-import type { Box, Mood, Scene } from '../../../main/scenery'
+import type { Box, Framing, Mood, Scene } from '../../../main/scenery'
 
 /**
  * The owner's open art, used properly (item 306): a picture chosen by what it is (a portrait, or a scene without
@@ -24,19 +24,23 @@ const union = (boxes: Box[]): Box => {
   const y = Math.min(...boxes.map((one) => one.y))
   return { x, y, w: Math.max(...boxes.map((one) => one.x + one.w)) - x, h: Math.max(...boxes.map((one) => one.y + one.h)) - y }
 }
+/** What a cut is placed by: a picture's framing and its size. */
+export type Framed = Pick<Scene, 'frame' | 'width' | 'height'>
+/** A face this small is a speck, or a pattern Vision took for one. */
+const SPECK = 0.0006
 /** The faces that make it a portrait: any as big as a figure's, else none. */
-const faces = (scene: Scene): Box[] => (scene.frame?.faces ?? []).filter((one) => area(one) >= FIGURE)
+const faces = (one: Framed): Box[] => (one.frame?.faces ?? []).filter((face) => area(face) >= FIGURE)
 
-/** What the crop must keep whole: the faces with room round them, else the subject, else nothing (centred). */
-export function keep(scene: Scene): Box | null {
-  const people = faces(scene)
-  if (people.length) {
-    const all = union(people)
-    const pad = Math.max(all.w, all.h) * AROUND
-    // More room above than below: the top of a head sits above the box Vision draws round a face.
-    return clip({ x: all.x - pad, y: all.y - pad * 1.4, w: all.w + pad * 2, h: all.h + pad * 2.4 })
-  }
-  return scene.frame?.subject ?? null
+/** One box round every face in a picture, small ones too (a painting's figures are often a fortieth of its width); null with none. */
+export const facesIn = (frame: Framing): Box | null => {
+  const people = frame.faces.filter((face) => area(face) >= SPECK)
+  return people.length ? union(people) : null
+}
+
+/** Room round what a cut keeps; more above than below: the top of a head sits above the box Vision draws round a face. */
+const roomy = (box: Box): Box => {
+  const pad = Math.max(box.w, box.h) * AROUND
+  return clip({ x: box.x - pad, y: box.y - pad * 1.4, w: box.w + pad * 2, h: box.h + pad * 2.4 })
 }
 const clip = (box: Box): Box => {
   const x = Math.max(0, box.x)
@@ -45,21 +49,29 @@ const clip = (box: Box): Box => {
 }
 
 /**
- * Where a picture sits when it covers a box `aspect` wide (width over height), as CSS's object-position: the part the
- * crop must keep centred as nearly as the picture allows. Null when there is nothing to centre on (no framing yet).
+ * The part of a picture that shows once it covers a box `aspect` wide (width over height), as shares of the picture:
+ * the one rule for every picture cut to a shape, whatever draws it. Its faces with room round them; faces too spread
+ * for the box, the largest whole; no face, what the eye goes to first; nothing known, a picture taller than its box
+ * from where a head would be (a portrait in a wide frame was all shoulders), else its middle.
  */
-export function framedAt(scene: Scene, aspect: number): string | null {
-  const roomy = keep(scene)
-  if (!roomy || !scene.width || !scene.height) return null
-  const own = scene.width / scene.height
-  // The share of the picture's width and height that shows once it covers the box.
-  const seenW = Math.min(1, aspect / own)
-  const seenH = Math.min(1, own / aspect)
-  // A strip too narrow for the room round a face is centred on the faces themselves, so they at least stay whole.
-  const people = faces(scene)
-  const box = people.length && (roomy.w > seenW || roomy.h > seenH) ? union(people) : roomy
-  const along = (centre: number, seen: number): number => (seen >= 1 ? 50 : (Math.min(1 - seen, Math.max(0, centre - seen / 2)) / (1 - seen)) * 100)
-  return `${along(box.x + box.w / 2, seenW).toFixed(1)}% ${along(box.y + box.h / 2, seenH).toFixed(1)}%`
+export function cutOf(one: Framed, aspect: number): Box {
+  const own = one.width / one.height
+  const [w, h] = [Math.min(1, aspect / own), Math.min(1, own / aspect)]
+  const fits = (box: Box): boolean => box.w <= w && box.h <= h
+  const people = faces(one).length ? faces(one) : (one.frame?.faces ?? []).filter((face) => area(face) >= SPECK)
+  const largest = [...people].sort((a, b) => area(b) - area(a))[0]
+  const kept = largest ? [roomy(union(people)), union(people), roomy(largest), largest].find(fits) ?? largest : one.frame?.subject
+  const from = (centre: number, seen: number): number => Math.min(1 - seen, Math.max(0, centre - seen / 2))
+  return { x: from(kept ? kept.x + kept.w / 2 : 0.5, w), y: from(kept ? kept.y + kept.h / 2 : h < 1 ? HEAD : 0.5, h), w, h }
+}
+/** Where a person's head is in a picture taller than it is wide, as a rule: this far down it. */
+const HEAD = 0.18
+
+/** That cut as CSS's object-position. */
+export function framedAt(one: Framed, aspect: number): string {
+  const { x, y, w, h } = cutOf(one, aspect)
+  const share = (from: number, seen: number): string => `${(seen >= 1 ? 50 : (from / (1 - seen)) * 100).toFixed(1)}%`
+  return `${share(x, w)} ${share(y, h)}`
 }
 
 /** Whether a box `aspect` wide shows every face whole (a picture with none always fits). */
@@ -107,5 +119,5 @@ export function pictureFor(scenes: Scene[], wanted: Wanted): { scene: Scene; pos
     pool = [...pool].sort((a, b) => near(a) - near(b)).slice(0, Math.max(1, Math.ceil(pool.length / 3)))
   }
   const scene = pool.reduce<Scene | null>((top, one) => (!top || hash(`${wanted.seed}:${one.id}`) > hash(`${wanted.seed}:${top.id}`) ? one : top), null)
-  return scene && { scene, position: framedAt(scene, wanted.aspect ?? scene.width / scene.height) ?? 'center' }
+  return scene && { scene, position: framedAt(scene, wanted.aspect ?? scene.width / scene.height) }
 }

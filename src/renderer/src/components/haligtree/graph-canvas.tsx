@@ -10,6 +10,7 @@ import { spread } from '@/extensions/tokens'
 import { withoutTags } from '../../../../main/tag-words'
 import { clip } from '../../../../main/clip'
 import { still } from '@/lib/motion'
+import { cutFor } from '@/lib/picture-focus'
 
 /** The app's own Motion switch is off: everything is instant (Reduce motion alone still fades). */
 const off = (): boolean => document.documentElement.dataset.motion === 'off'
@@ -68,7 +69,7 @@ const iconId = (kind: string): string => (kind === 'person' || kind === 'source'
 const iconOf = (kind: string): Path2D => (paths ??= Object.fromEntries(Object.entries(ICONS).map(([id, d]) => [id, new Path2D(d)])))[iconId(kind)] ?? paths.note
 
 // Pictures for the busiest notes that have one, kept across visits: a data address, so the canvas stays readable.
-const pictures = new Map<string, HTMLImageElement | null>()
+const pictures = new Map<string, { image: HTMLImageElement; cut: { x: number; y: number; w: number; h: number } } | null>()
 /** How long a map left panned or zoomed away from its dots waits, with no input, before it eases back to fit. */
 const HOME_AFTER = 2000
 /** How long the glide back to fit takes, by itself or from the Fit button: one motion for both. */
@@ -337,11 +338,11 @@ export function GraphCanvas({ map, onOpen, centre, you, about, fit: fitRef, fly,
       if (!picture && share <= 0) return
       context.save()
       if (picture) {
-        // Cut to the circle and filled edge to edge, the middle kept.
+        // Cut to the circle and filled edge to edge, round the face in it (lib/picture-focus.ts).
         round(r - px)
         context.clip()
-        const side = Math.min(picture.naturalWidth, picture.naturalHeight)
-        context.drawImage(picture, (picture.naturalWidth - side) / 2, (picture.naturalHeight - side) / 2, side, side, dot.px - r, dot.py - r, r * 2, r * 2)
+        const { image, cut } = picture
+        context.drawImage(image, cut.x, cut.y, cut.w, cut.h, dot.px - r, dot.py - r, r * 2, r * 2)
       } else {
         // Cut out of the dot in the page's own colour: there to be found, not to be read first.
         const size = r * 0.9
@@ -365,10 +366,10 @@ export function GraphCanvas({ map, onOpen, centre, you, about, fit: fitRef, fly,
       void notes.thumb(src, 96).then((data) => {
         if (!data?.startsWith('data:')) return
         const image = new Image()
-        image.onload = () => {
-          pictures.set(src, image)
+        image.onload = () => void cutFor(src, image, 1).then((cut) => {
+          pictures.set(src, { image, cut })
           if (!gone) (layerVersion++, redraw())
-        }
+        })
         image.src = data
       }).catch(() => undefined)
     }

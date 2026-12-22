@@ -460,7 +460,8 @@ function FolderFront({ folder, part, onLeave }: { folder: Folder; /** The cover 
       {part === 'cover' && folder.cover && (
         <div className="mf-over-host relative mb-3">
           <CoverBlur url={folder.cover} y={y} rounded="rounded-xl" />
-          <img data-folder-cover="" src={folder.cover} alt="" draggable={false} className="relative h-36 w-full rounded-xl object-cover" style={{ objectPosition: `center ${y ?? 50}%` }} />
+          {/* Where “Reposition” left it, else cut round its faces as every picture is (lib/picture-focus.ts). */}
+          <img key={y === undefined ? 'cut' : 'kept'} data-folder-cover="" src={folder.cover} alt="" draggable={false} className="relative h-36 w-full rounded-xl object-cover" style={y === undefined ? undefined : { objectPosition: `center ${y}%` }} />
           {/* The one cover menu every banner has (scenery.tsx): a painting or your own picture, "Reposition", "Remove cover". */}
           <span className="mf-over absolute right-2 bottom-2 flex rounded-lg bg-popover p-0.5 shadow-sm">
             <CoverMenu page={coverPage} kept={{ cover: folder.cover, set: (src) => setCover(folder, src) }} />

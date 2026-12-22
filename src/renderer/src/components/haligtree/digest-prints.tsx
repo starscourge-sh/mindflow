@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type CSS
 import { motion } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { paper as paperSound, stamp as stampSound } from '@/lib/sound'
-import { useFaceDetail, useFaceFocus, useFramed } from '@/lib/face-focus'
+import { useFramed } from '@/lib/picture-focus'
 import { useSurface } from '@/lib/use-alive'
 import { issueOf, SPAN_INK } from '@/lib/share-card'
 import { dayjs } from '../../../../main/dates'
@@ -124,26 +124,10 @@ const useShapes = (srcs: string[]): boolean => {
   return done
 }
 
-/** Where a person's head is in a picture taller than it is wide, as a rule: this far down it. */
-const HEAD = 0.18
-/**
- * A picture filling a window of another shape. Cropped round its faces where the Mac has found any; with none found, a
- * picture taller than its window is shown round where a head would be, near its top, never round its middle: a
- * portrait in a wide frame was all shoulders. Unseen until its crop is known, so it never moves after.
- */
-function Print({ one, aspect, at, style }: { one: Shown; aspect: number; /** Which part across it, of a picture shown more than once. */ at?: string; style?: CSSProperties }): React.JSX.Element {
-  const focus = useFaceFocus(one.src, aspect)
-  const faces = useFaceDetail(one.src)
+/** A picture filling a window of another shape, cut by the one rule (lib/picture-focus.ts). Unseen until that cut is known, so it never moves after. */
+function Print({ one, at, style }: { one: Shown; /** Which part across it, of a picture shown more than once. */ at?: string; style?: CSSProperties }): React.JSX.Element {
   const framed = useFramed(one.src)
-  const [shape, setShape] = useState(() => shapes.get(one.src))
-  // The share of its height that shows, and how far down its spare height the window sits.
-  const seen = Math.min(1, (shape ?? 1) / aspect)
-  const down = seen < 1 ? (Math.min(1 - seen, Math.max(0, HEAD - seen / 2)) / (1 - seen)) * 100 : 50
-  const place = faces && !at ? focus : `${at ?? focus?.split(' ')[0] ?? '50%'} ${faces && focus ? focus.split(' ')[1] : `${down.toFixed(1)}%`}`
-  return (
-    <img src={one.src} alt={one.title} draggable={false} decoding="async" onLoad={({ currentTarget: own }) => { shapes.set(one.src, own.naturalWidth / own.naturalHeight); setShape(own.naturalWidth / own.naturalHeight) }}
-      className="block size-full object-cover transition-opacity duration-300" style={{ objectPosition: place, opacity: framed && shape ? 1 : 0, ...style }} />
-  )
+  return <img src={one.src} alt={one.title} draggable={false} decoding="async" data-focus-x={at} className="block size-full object-cover transition-opacity duration-300" style={{ opacity: framed ? 1 : 0, ...style }} />
 }
 
 /** Set down on the page with the stamp's own thud: 300 ms, from a little above. No `at`: simply there. */
@@ -213,7 +197,7 @@ export function IssueStamp({ period, from, picture, kept }: { period: Period; fr
         </filter>
       </svg>
       <div aria-hidden className="absolute inset-0" style={{ clipPath: `url(#${id}w)` }}>
-        <div className="absolute" style={{ left: '4.8%', top: '5.4%', width: '90.4%', height: '67.6%' }}><Print one={art} aspect={1.34} style={{ filter: `url(#${id}p)` }} /></div>
+        <div className="absolute" style={{ left: '4.8%', top: '5.4%', width: '90.4%', height: '67.6%' }}><Print one={art} style={{ filter: `url(#${id}p)` }} /></div>
       </div>
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full" style={{ fill: ink }}>
         <text x="5" y="82.4" textLength="90" lengthAdjust="spacingAndGlyphs" style={{ fontFamily: HEAVY, fontSize: size }}>{name}</text>
@@ -244,7 +228,7 @@ function ArchTicket({ tall = false, art, crop, glyph, name, line: said, below, y
     <div className="relative w-full [container-type:inline-size]" style={{ aspectRatio: `${w} / ${h}` }}>
       <Sheet d={d} w={w} h={h} paper={paper[0]} under={paper[1]} lift={tall ? 1 : 1.2} />
       <div className="absolute overflow-hidden" style={{ left: `${inset}%`, right: `${inset}%`, top: `${(inset * w) / h}%`, height: `${foot - (inset * w) / h}%`, borderRadius: '50cqw 50cqw 0 0', cornerShape: 'round' } as CSSProperties}>
-        <Print one={art} aspect={0.5} at={crop} style={{ filter: 'saturate(0.82) contrast(1.04) sepia(0.14)' }} />
+        <Print one={art} at={crop} style={{ filter: 'saturate(0.82) contrast(1.04) sepia(0.14)' }} />
       </div>
       <p className="absolute m-0 tabular-nums" style={{ left: `${inset - 1}%`, bottom: tall ? '10%' : '9.6%', fontFamily: TYPE.serif, fontWeight: 900, fontSize: glyph.length > 1 ? (tall ? '46cqw' : '40cqw') : '62cqw', lineHeight: 0.74, letterSpacing: '-0.07em', color: plum, fontVariantNumeric: 'lining-nums' }}>{glyph}</p>
       <div className="absolute" style={{ left: tall ? '60%' : '58%', right: '3%', top: `${foot + 2.2}%`, color: ink }}>
@@ -317,7 +301,7 @@ function YearFilm({ from, to, kept, pictures, at }: { from: string; to: string; 
         <div className="absolute inset-x-0" style={{ top: '-32cqh', height: '164cqh', background: '#060505', filter: `url(#${id}f)` }}>
           {frames.map((frame, i) => (
             <span key={i} className="absolute block overflow-hidden" style={{ left: '17%', right: '2%', top: `${3 + i * 32}cqh`, height: '30.6cqh', borderRadius: '4.6cqh', cornerShape: 'round', background: '#1b120c' } as CSSProperties}>
-              {known && <Print key={frame.one.src} one={frame.one} aspect={2.1} at={frame.at} style={{ filter: `${i === 3 ? 'brightness(0.52) ' : 'brightness(0.94) '}contrast(1.12) saturate(0.92) sepia(0.24)` }} />}
+              {known && <Print key={frame.one.src} one={frame.one} at={frame.at} style={{ filter: `${i === 3 ? 'brightness(0.52) ' : 'brightness(0.94) '}contrast(1.12) saturate(0.92) sepia(0.24)` }} />}
               <span className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 75% 78% at 52% 48%, transparent 45%, rgb(12 8 6 / 0.6))' }} />
               {i === 2 && <span className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 13% 62% at 0% 50%, rgb(255 232 208 / 0.78), rgb(255 214 180 / 0.3) 52%, transparent)' }} />}
             </span>

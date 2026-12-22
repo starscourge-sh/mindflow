@@ -3,7 +3,7 @@ import { animate, motion, useMotionValue } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { useSurface } from '@/lib/use-alive'
-import { useFaceFocus } from '@/lib/face-focus'
+import { cutFor } from '@/lib/picture-focus'
 import { useAvatar } from '@/lib/people'
 import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs, dayKey, num, plural } from '../../../../main/dates'
@@ -58,11 +58,11 @@ const seen = new Map<string, Promise<boolean>>()
 const hasLight = (src: string, aspect: number): Promise<boolean> => {
   const key = `${aspect.toFixed(2)} ${src}`
   // Read as bytes, not through an <img>: a picture in the book's store is another origin, and its canvas could not be read back.
-  if (!seen.has(key)) seen.set(key, fetch(smallCopy(src)).then((one) => one.blob()).then((blob) => createImageBitmap(blob)).then((image) => {
+  if (!seen.has(key)) seen.set(key, fetch(smallCopy(src)).then((one) => one.blob()).then((blob) => createImageBitmap(blob)).then(async (image) => {
     const [w, h] = [32, Math.round(32 / aspect)]
     const draw = new OffscreenCanvas(w, h).getContext('2d')!
-    const wide = Math.min(image.width, image.height * aspect)
-    draw.drawImage(image, (image.width - wide) / 2, (image.height - wide / aspect) / 2, wide, wide / aspect, 0, 0, w, h)
+    const cut = await cutFor(src, image, aspect)
+    draw.drawImage(image, cut.x, cut.y, cut.w, cut.h, 0, 0, w, h)
     const { data } = draw.getImageData(0, 0, w, h)
     const tones = Array.from({ length: w * h }, (_, i) => (data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11) / 255)
     const middle = tones.reduce((sum, one) => sum + one, 0) / tones.length
@@ -90,10 +90,7 @@ function useDayPictures(written: string[], own: Map<string, Picture>, aspect: nu
   }))
 }
 /** It, cut to its frame round the faces in it. */
-function DayPicture({ src, title, aspect }: Picture & { aspect: number }): React.JSX.Element {
-  const focus = useFaceFocus(src, aspect)
-  return <img data-day-picture src={smallCopy(src)} alt={title} draggable={false} decoding="async" style={{ objectPosition: focus }} />
-}
+const DayPicture = ({ src, title }: Picture): React.JSX.Element => <img data-day-picture src={smallCopy(src)} alt={title} draggable={false} decoding="async" />
 
 /* ------------------------------------------------------------------ The week's reel */
 
@@ -247,7 +244,7 @@ export function WeekReel({ from, to, book, pictures, issue, heading, note, accen
       </>}
       stops={days.map((one) => ({
         key: one.day, name: dayjs(one.day).format('ddd D'), ahead: one.ahead, aria: `${dayjs(one.day).format('dddd D MMMM')}: ${plural(one.n, 'thing')} kept`,
-        view: one.written && <DayPicture {...shown.get(one.day)!} aspect={RING.w / RING.h} />,
+        view: one.written && <DayPicture {...shown.get(one.day)!} />,
         row: (up) => <>
           <span className="tabular-nums whitespace-nowrap" style={label('0.7em', { letterSpacing: '0.06em', color: up ? 'var(--wp-red)' : 'var(--wp-quiet)' })}>{dayjs(one.day).format('ddd D')}</span>
           <span className="dr-day-line" style={one.written ? undefined : { color: 'var(--wp-quiet)', fontStyle: 'normal' }}>{one.line ?? (one.picture ? one.picture.title : one.written ? '' : one.ahead ? 'Still to come' : 'Nothing written')}</span>
@@ -340,7 +337,7 @@ export function MonthOnFilm({ written, pictures, heading, words, accent }: { wri
                     const picture = day && shown.get(day)
                     return (
                       <span key={n} data-film-day={again ? undefined : day ?? undefined} data-written={picture ? '' : undefined} className="dr-gate" title={picture ? `${dayjs(day).format('D MMMM')}: ${picture.title}` : undefined}>
-                        {picture && <DayPicture {...picture} aspect={FRAME} />}
+                        {picture && <DayPicture {...picture} />}
                         {picture && <span className="dr-film-date">{dayjs(day).format('D MMM')}</span>}
                       </span>
                     )
@@ -446,8 +443,8 @@ export type Met = { name: string; /** "New to your book on 3 December", "Came ba
 function MetView({ one }: { one: Met }): React.JSX.Element {
   const face = useAvatar(one.face ? one.name : null)
   const src = face ?? one.picture?.src
-  if (src) return <DayPicture src={src} title={one.name} aspect={RING.w / RING.h} />
-  return <span data-met-initial className="dr-initial" style={{ fontFamily: TYPE.display }}><DayPicture {...sceneFor(`met:${one.name}`)} aspect={RING.w / RING.h} /><b>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</b></span>
+  if (src) return <DayPicture src={src} title={one.name} />
+  return <span data-met-initial className="dr-initial" style={{ fontFamily: TYPE.display }}><DayPicture {...sceneFor(`met:${one.name}`)} /><b>{[...one.name.replace(/^(the|a|an)\s+/i, '')][0]?.toUpperCase()}</b></span>
 }
 /** A name as it fits under a window: whole while it is short, else the last of it. */
 const printedName = (name: string): string => (name.length <= 13 ? name : clip(name.split(/\s+/).at(-1)!, 13))

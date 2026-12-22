@@ -129,16 +129,18 @@ export const hueOf = (name: string): number => {
 }
 
 /**
- * A picture made small and square for a face in a circle: the middle of it,
- * 256 pixels across, kept in the app's store. Null if it is not a picture.
+ * A picture made small for a face in a circle: whole, its short side 256 pixels, kept in the app's store; each circle
+ * cuts it round the face (lib/picture-focus.ts), where its middle was kept and the head could be gone for good. Null
+ * if it is not a picture.
  */
 async function shrink(blob: Blob): Promise<string | null> {
   const bitmap = await createImageBitmap(blob).catch(() => null)
   if (!bitmap) return null
-  const side = Math.min(bitmap.width, bitmap.height)
+  const share = 256 / Math.min(bitmap.width, bitmap.height)
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
-  canvas.getContext('2d')!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256)
+  canvas.width = Math.round(bitmap.width * share)
+  canvas.height = Math.round(bitmap.height * share)
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9))
   if (!small) return null

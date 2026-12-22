@@ -13,9 +13,6 @@
 //                             again with its words laid invisibly over the picture, where they stand, so a PDF
 //                             reader finds, picks and highlights them. A line a page as it goes, then the whole:
 //                             {"page":3,"of":120,"lines":31}   {"done":{"pages":120,"lines":3800}}
-//   labels --focus <picture>  where a crop should centre: the largest face, else what the eye goes to first
-//                             (Vision's saliency), as a share of the picture from the top left:
-//                             {"focus":{"x":0.48,"y":0.31,"face":true}}
 //   labels --sight <picture>  what a picture shows and its likeness (Vision's classification and feature print):
 //                             {"sight":{"labels":[{"name":"dog","confidence":0.91}],"print":[..]}}
 //   labels --lines <picture>  the words in a picture with where each lies, for selecting them in place (Live Text),
@@ -54,7 +51,6 @@ func unreadable(_ path: String, _ what: String = "picture") -> String {
 
 var args = CommandLine.arguments
 if args.count > 3 && args[1] == "--pdf" { readPDF(args[2], args[3]) }
-if args.count > 2 && args[1] == "--focus" { focus(args[2]) }
 if args.count > 2 && args[1] == "--lines" { lines(args[2]) }
 if args.count > 2 && args[1] == "--doc" { readDocument(args[2]) }
 if args.count > 2 && args[1] == "--sight" { sight(args[2]) }
@@ -244,29 +240,6 @@ func cutout(_ path: String, _ out: String) -> Never {
   CGImageDestinationAddImage(file, made, nil)
   guard CGImageDestinationFinalize(file) else { fail("failed", "The cut-out could not be written") }
   say(["cutout": ["width": made.width, "height": made.height]])
-  exit(0)
-}
-
-/** Where a round photo or a cover cut from this picture should centre. */
-func focus(_ path: String) -> Never {
-  guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("unreadable", unreadable(path)) }
-  let handler = VNImageRequestHandler(cgImage: image, orientation: orientationOf(source), options: [:])
-  let faces = VNDetectFaceRectanglesRequest()
-  let salient = VNGenerateAttentionBasedSaliencyImageRequest()
-  try? handler.perform([faces, salient])
-  // Vision measures from the bottom left; a crop is placed from the top left.
-  if let face = (faces.results ?? []).max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }) {
-    let box = face.boundingBox
-    say(["focus": ["x": Double(box.midX), "y": Double(1 - box.midY), "face": true]])
-    exit(0)
-  }
-  let boxes = ((salient.results?.first as? VNSaliencyImageObservation)?.salientObjects ?? []).map { $0.boundingBox }
-  if let first = boxes.first {
-    let all = boxes.dropFirst().reduce(first) { $0.union($1) }
-    say(["focus": ["x": Double(all.midX), "y": Double(1 - all.midY), "face": false]])
-  } else {
-    say(["focus": ["x": 0.5, "y": 0.5, "face": false]])
-  }
   exit(0)
 }
 

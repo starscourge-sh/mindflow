@@ -8,6 +8,7 @@ import { ipcMain } from 'electron'
 import helper from '../../resources/labels?asset&asarUnpack'
 import { assetsDir } from './pictures'
 import { database } from './captures'
+import { frameOf, type Framing } from './scenery'
 
 /**
  * The labels on a picture (a diagram's names for its parts), found on this Mac
@@ -52,31 +53,26 @@ export function findLabels(src: string): Promise<Labels> {
 }
 
 /**
- * Where a picture cut to a shape should centre: its largest face, else what
- * the eye goes to first (native/labels.swift --focus), kept per picture.
+ * How a picture is framed: every face in it and what the eye goes to first (native/labels.swift --frame), so that
+ * wherever it is cut to a shape the cut keeps them (the renderer's lib/picture-focus.ts). Read once and kept, and one
+ * at a time: a page of forty pictures never starts forty helpers.
  */
-const focused = new Map<string, { x: number; y: number } | null>()
-function pictureFocus(src: string): Promise<{ x: number; y: number } | null> {
-  const stored = STORED.exec(src)
-  if (!stored || process.platform !== 'darwin') return Promise.resolve(null)
-  if (focused.has(stored[1])) return Promise.resolve(focused.get(stored[1])!)
+const framed = new Map<string, Promise<Framing | null>>()
+let reading: Promise<unknown> = Promise.resolve()
+function pictureFrame(name: string): Promise<Framing | null> {
+  if (!/^[a-f0-9]{64}\.[a-z0-9]+$/i.test(name) || process.platform !== 'darwin') return Promise.resolve(null)
+  const had = framed.get(name)
+  if (had) return had
   const db = database()
-  db.exec('create table if not exists picture_focus (name text primary key, x real, y real)')
-  const kept = db.prepare('select x, y from picture_focus where name = ?').get(stored[1]) as { x: number | null; y: number | null } | undefined
-  if (kept) return Promise.resolve(kept.x === null || kept.y === null ? null : { x: kept.x, y: kept.y })
-  return new Promise((resolve) => {
-    execFile(helper, ['--focus', join(assetsDir(), basename(stored[1]))], { timeout: 30_000 }, (error, out) => {
-      let at: { x: number; y: number } | null = null
-      try {
-        if (!error) at = (JSON.parse(String(out).trim()) as { focus: { x: number; y: number } }).focus
-      } catch {
-        // Not read: the cut stays in the middle.
-      }
-      focused.set(stored[1], at)
-      db.prepare('insert or replace into picture_focus (name, x, y) values (?, ?, ?)').run(stored[1], at?.x ?? null, at?.y ?? null)
-      resolve(at)
-    })
+  db.exec('create table if not exists picture_frame (name text primary key, frame text)')
+  const kept = db.prepare('select frame from picture_frame where name = ?').get(name) as { frame: string } | undefined
+  const one = kept ? Promise.resolve(JSON.parse(kept.frame) as Framing) : reading.then(() => frameOf(join(assetsDir(), basename(name)))).then((frame) => {
+    if (frame) db.prepare('insert or replace into picture_frame (name, frame) values (?, ?)').run(name, JSON.stringify(frame))
+    return frame ?? null
   })
+  if (!kept) reading = one
+  framed.set(name, one)
+  return one
 }
 
 /**
@@ -105,6 +101,6 @@ function cutOut(src: string): Promise<{ bytes: Uint8Array } | { error: string }>
 
 export function registerLabels(): void {
   ipcMain.handle('haligtree:picture:cutout', (_event, src: unknown) => cutOut(String(src ?? '')))
-  ipcMain.handle('haligtree:picture:focus', (_event, src: unknown) => pictureFocus(String(src ?? '')))
+  ipcMain.handle('haligtree:picture:frame', (_event, name: unknown) => pictureFrame(String(name ?? '')))
   ipcMain.handle('haligtree:labels', (_event, src: unknown) => findLabels(String(src ?? '')))
 }

@@ -199,7 +199,7 @@ export function DimPreview({ dim, on, folders, grain = true, height = 'h-28', wo
     <div data-dim-preview className={`relative mt-3 ${height} overflow-hidden rounded-lg border transition-opacity ${on ? '' : 'opacity-50'}`} style={{ background: scene?.color }}>
       {scene ? (
         <>
-          <img src={scene.url} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: 'center 42%' }} />
+          <img src={scene.url} alt="" decoding="async" draggable={false} className="absolute inset-0 size-full object-cover" />
           {grain && <FilmGrain />}
           <div className="absolute inset-0" style={{ background: words ? `linear-gradient(to bottom, ${veil(dim)} 0%, ${veil(dim)} 30%, ${veil(strong)} 68%, ${veil(strong)} 100%)` : veil(dim) }} />
           {words && <p className="absolute right-4 bottom-3 left-4 text-body text-foreground"><strong className="font-medium">Inbox empty.</strong> <span className="text-muted-foreground">Nothing waiting; go and look at the sky.</span></p>}

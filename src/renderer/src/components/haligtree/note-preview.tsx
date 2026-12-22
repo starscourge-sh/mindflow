@@ -388,7 +388,7 @@ export function NotePreview(): React.JSX.Element | null {
   // A face round, any other picture with soft corners: small, beside the title, as a contact card shows one.
   const picture = shown.picture ? (
     <img data-preview-image src={small(shown.picture)} alt="" draggable={false} onError={(event) => (event.currentTarget.style.display = 'none')}
-      className={`size-10 shrink-0 border object-cover ${shown.type === 'person' ? 'rounded-full' : 'rounded-md'}`} style={{ objectPosition: 'center 22%' }} />
+      className={`size-10 shrink-0 border object-cover ${shown.type === 'person' ? 'rounded-full' : 'rounded-md'}`} />
   ) : null
   return (
     <div

@@ -2,7 +2,6 @@ import { type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { barsOf, issueOf } from '@/lib/share-card'
 import { useSurface } from '@/lib/use-alive'
-import { useFaceFocus } from '@/lib/face-focus'
 import { EASE, still } from '@/lib/motion'
 import { dayjs, plural } from '../../../../main/dates'
 import { FIBRE, seeded, STAIN, TOOTH } from './digest-prints'
@@ -52,7 +51,6 @@ function Bars({ of, lying = false }: { of: string; lying?: boolean }): React.JSX
 
 export function Tickets({ period, from, days, book, figures, art, at }: TicketProps): React.JSX.Element {
   const dark = useSurface() === 'dark' || undefined
-  const focus = useFaceFocus(art.src, 0.94)
   const [first, last] = [dayjs(from), dayjs(from).add(days - 1, 'day')]
   const whole = days >= (period === 'week' ? 7 : first.endOf(period).diff(first, 'day') + 1)
   const issue = issueOf(period, from)
@@ -70,7 +68,7 @@ export function Tickets({ period, from, days, book, figures, art, at }: TicketPr
   const picture = (): ReactNode => (
     <figure className="tk-picture">
       <div data-ticket-picture className="tk-print">
-        <img src={art.src} alt={art.title} draggable={false} style={{ objectPosition: focus }} />
+        <img src={art.src} alt={art.title} draggable={false} />
         <span aria-hidden className="tk-worn" style={{ backgroundImage: worn(from) }} />
       </div>
     </figure>

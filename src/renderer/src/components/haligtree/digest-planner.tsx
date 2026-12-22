@@ -1,7 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { EASE, still } from '@/lib/motion'
-import { useFaceFocus } from '@/lib/face-focus'
 import { useSurface } from '@/lib/use-alive'
 import { small as smallCopy } from '@/lib/small-picture'
 import { dayjs, dayKey } from '../../../../main/dates'
@@ -51,11 +50,10 @@ const Lean = ({ lean, at, ink }: { lean: keyof typeof LEANS; at?: number; /** Ov
 </>
 
 /** A picture printed across a square in one ink, as the church calendar's are: its darks the ink, its lights a pale tint of that ink, never bare white. */
-function Printed({ src, title, ink, aspect }: { src: string; title: string; ink: string; aspect: number }): React.JSX.Element {
-  const focus = useFaceFocus(src, aspect)
+function Printed({ src, title, ink }: { src: string; title: string; ink: string }): React.JSX.Element {
   return (
     <span data-planner-picture className="mf-planner-print" style={{ '--ink': ink } as CSSProperties}>
-      <img src={smallCopy(src)} alt={title} title={title} draggable={false} decoding="async" style={{ objectPosition: focus }} />
+      <img src={smallCopy(src)} alt={title} title={title} draggable={false} decoding="async" />
       <span aria-hidden style={{ background: 'var(--ink)', mixBlendMode: 'screen' }} />
       <span aria-hidden style={{ background: 'var(--tint)', mixBlendMode: 'multiply' }} />
       <span aria-hidden style={{ backgroundImage: TOOTH, backgroundSize: '120px', opacity: 0.5 }} />
@@ -129,7 +127,7 @@ export function Planner({ period, from, days: read, at, note, beside }: {
           const line = week ? (!picture && one.written && note?.day !== day ? one.line : null) : noted.has(i) ? brief(one.line) : null
           return (
             <span key={day} data-day={day} data-mood-day={day} data-mood-lean={lean && lean !== 'neither' ? lean : undefined} data-held={one.written || picture ? '' : undefined} data-printed={picture ? '' : undefined} data-day-when={when}>
-              {picture && <motion.span className="absolute inset-0" initial={step === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, ease: EASE, delay: step ?? 0 }}><Printed {...picture} ink={inkOf.get(day)!} aspect={week ? 0.62 : 1.6} /></motion.span>}
+              {picture && <motion.span className="absolute inset-0" initial={step === undefined || still() ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, ease: EASE, delay: step ?? 0 }}><Printed {...picture} ink={inkOf.get(day)!} /></motion.span>}
               {empty(one) && <span aria-hidden className="absolute inset-[14%]"><svg viewBox="0 0 100 100" preserveAspectRatio="none" className="size-full overflow-visible"><path d="M2 97C30 70 64 34 98 4" fill="none" stroke="var(--wp-ink)" strokeOpacity="0.42" strokeWidth="1.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg></span>}
               <span data-day-date className="mf-planner-date tabular-nums" style={{ fontFamily: HEAVY }}>{dayjs(day).date()}</span>
               {lean && lean !== 'neither' && <span aria-hidden title={LEANS[lean]} className="mf-planner-lean"><Lean lean={lean} ink={picture ? '#1d120a' : undefined} at={step === undefined ? undefined : step + 0.4} /></span>}

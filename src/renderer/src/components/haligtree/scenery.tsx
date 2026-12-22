@@ -303,7 +303,7 @@ export function Scenery({ place, seed, mood, text = 'none', fade = false, wide =
   const melt = fade ? 'linear-gradient(to bottom, black 0%, black 40%, transparent 96%)' : undefined
   // Where the picture sits in its box: the painting and its stand-in cropped alike.
   // Unmoved, centred on what Vision found (lib/picture-for.ts): its faces whole, else what the eye goes to first.
-  const at = (one: Scene): string => (y !== undefined ? `center ${y}%` : (framedAt(one, ASPECT[place]) ?? (one.height > one.width ? 'center 30%' : 'center 42%')))
+  const at = (one: Scene): string => (y !== undefined ? `center ${y}%` : framedAt(one, ASPECT[place]))
   // The painting's own colours stand in for it until it is decoded (the owner, 25 Nov: a bare cream box under the
   // Report's title). Decoded this session already, it is drawn straight away and the stand-in is never seen. A blur of
   // the painting itself reads as the painting coming into focus, never as a different picture or a broken one.

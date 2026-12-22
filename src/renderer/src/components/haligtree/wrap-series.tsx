@@ -11,7 +11,7 @@ import { CancelMark, PRESS } from './ink'
 import { BOOK_CORNERS, grooveOn, jointOn, LABEL_EDGE, TURNED_OVER } from './book-box'
 import { paintingCredit } from './scenery'
 import { useTilt } from './tilt'
-import { useFaceDetail } from '@/lib/face-focus'
+import { useFaceDetail } from '@/lib/picture-focus'
 import { useDecoded } from '@/lib/decoded'
 import { sameName } from '@/lib/clean-title'
 import { coverTitle } from '@/lib/cover-title'
@@ -312,7 +312,7 @@ export function CoilStamp({ name, count, unit, picture, at, className, postDay }
 
 /** A detail of one of your pictures, never the whole image (MUMO's crops, "Sometimes we are too sad"). */
 export function Detail({ src, title, focus: asked = '50% 32%', zoom: near = 2.1, className = '' }: { src: string; title: string; focus?: string; zoom?: number; className?: string }): React.JSX.Element {
-  // Leaned in on the faces the Mac finds (lib/face-focus.ts), never through them; a picture with none is shown less
+  // Leaned in on the faces the Mac finds (lib/picture-focus.ts), never through them; a picture with none is shown less
   // close, from its middle, so a figure too small to be found is not sliced either.
   const faces = useFaceDetail(src)
   const focus = faces ? faces.focus : faces === null ? '50% 45%' : asked
