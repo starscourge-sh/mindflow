@@ -6,7 +6,7 @@ import { chime } from '@/lib/sound'
 import { still } from '@/lib/motion'
 import { call, useLive, haligtree, type Settings } from '@/lib/haligtree'
 import { ALWAYS_BLOCKED, COLLECTIONS, SUGGESTED, collectionOf, hostOf, siteSaid, sitesIn, withSite } from '../../../../main/site-hosts'
-/** One name for a site wherever one is shown (x.com is Twitter), kept in site-hosts.ts, which main reads too. */
+/** One name for a site wherever one is shown (x.com is twitter.com), kept in site-hosts.ts, which main reads too. */
 export { siteSaid }
 import { Tip, toast, untoast } from './ui'
 import { RowMenu, copy, type RowItem } from './row-menu'
@@ -74,7 +74,7 @@ export function SiteBlockField({ settings, compact = false, allow = false }: { s
   if (typed) {
     const word = typed.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '')
     // Part of a name, no dot yet: the known sites it starts first, so “you” is youtube.com, never you.com. A site the
-    // app calls by a name of its own that starts so comes before any address that does: “twi” means Twitter
+    // app calls by a name of its own that starts so comes before any address that does: “twi” means twitter.com
     // (x.com), the likelier, before twitch.tv.
     const rank = (site: string): number => (siteSaid(site) !== site && siteSaid(site).toLowerCase().startsWith(word) ? 0 : site.startsWith(word) ? 1 : 2)
     const known = /^[a-z0-9-]+$/.test(word)

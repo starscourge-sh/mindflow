@@ -82,7 +82,7 @@ import { tagLine } from './tags-off-name'
 import { linkOpened } from './link-opens'
 import { clueCount, mentionsIn } from './notes'
 import { cut, fittedTitle, quoted } from './clip'
-import { onlyList, withAlways } from './site-hosts'
+import { onlyList, siteAt, withAlways } from './site-hosts'
 import { endFocus } from './session-log'
 import { PASSING, PLAIN, allRunning, dueAt, onTop, type Running } from './running'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
@@ -1762,6 +1762,12 @@ export function registerHaligtree(): void {
       if (apart.minutes !== null) give.run(apart.text, apart.minutes, one.id)
     }
     db.exec('pragma user_version = 7')
+  }
+  // Notes kept while a page of x.com was named by that address, or by what it calls itself: Twitter, as everywhere
+  // (site-hosts.ts siteSaid; the owner, 22 Dec: "global rule, x.com is twitter").
+  if (version < 8) {
+    const old = "set medium = case lower(trim(medium)) when 'x.com' then 'twitter.com' else 'Twitter' end where lower(trim(medium)) in ('x.com', 'x (formerly twitter)')"
+    db.exec(`update captures ${old}; update nuggets ${old}; pragma user_version = 8`)
   }
   // Properties on any note (properties.ts): fields a change of kind hid come
   // back, decisions, experiments and Check backs are notes with a reminder and its question, and a goal is made from
@@ -6712,9 +6718,7 @@ export function registerHome(): void {
     // A web page opened in the reader, by its link: named by the article kept of it, else its site.
     const web = (href: string): (typeof found)[number] => {
       const title = (db.prepare('select title from web_articles where href = ?').get(href) as { title: string } | undefined)?.title
-      let site = 'Article'
-      try { site = new URL(href).hostname.replace(/^www\./, '') } catch { /* not a link: "Article" */ }
-      return { id: href, type: 'web', title: title || site, kind: null, private: 0 }
+      return { id: href, type: 'web', title: title || siteAt(href) || 'Article', kind: null, private: 0 }
     }
     for (const open of db.prepare('select id, type, at from note_opens order by at desc').iterate() as Iterable<{ id: string; type: string; at: string }>) {
       const row = open.type === 'pdf' ? pdf(open.id) : open.type === 'web' ? web(open.id) : ((open.type === 'capture' ? capture : gem).get(open.id) as (typeof found)[number] | undefined)

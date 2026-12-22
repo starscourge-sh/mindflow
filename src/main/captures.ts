@@ -38,6 +38,7 @@ import { LINK_OPENS } from './link-opens'
 import { keepLinkFacts, linkOut, oneAddress, withLinkFacts } from './link-facts'
 import { KEPT_COLUMNS, ownTitle, passagesFolder, termCard, termOf, termOut } from './kept-things'
 import { PICTURE_END } from './media-words'
+import { siteAt } from './site-hosts'
 
 export { KEPT_IN, LABEL, LIST, like } from './book-words'
 
@@ -1123,7 +1124,7 @@ export function importBookmarks(name: string, html: string): number {
     }
     const title = plain(raw)
     // An address that does not parse ("http://[bad") is skipped, not the rest of the file.
-    const host = URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : null
+    const host = siteAt(url)
     if (!host || !/^https?:/.test(url)) continue
     const quotes = [...after.matchAll(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi)].map(([, text]) => quote(text)).filter((one): one is Block => !!one)
     const was = seen.get(name, `%${url}%`) as { id: string; number: number; body: string } | undefined
@@ -1292,7 +1293,7 @@ export function captureSent(text: string, from: { app?: string; url?: string; ti
  */
 export function captureShared(from: { url?: string; title?: string; text?: string }): string {
   const url = from.url && /^https?:\/\//.test(from.url) && URL.canParse(from.url) ? from.url : ''
-  const host = url ? new URL(url).hostname.replace(/^www\./, '') : ''
+  const host = siteAt(url)
   if (from.text?.trim()) return captureSent(from.text, { app: host || 'Share menu', url, title: from.title?.trim() })
   if (!url) return ''
   const { id } = insert({ title: from.title?.trim() || url, kind: 'link', body: url }, new Date().toISOString())

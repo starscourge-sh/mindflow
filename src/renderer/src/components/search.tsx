@@ -70,6 +70,7 @@ import { forgives, rank } from '@/lib/slash-rank'
 import { goalLook } from '@/lib/goal-kind'
 import { quoted } from '../../../main/clip'
 import { frecency, typedKey, type Frecency, type Pick } from '../../../main/picks'
+import { siteAt } from '../../../main/site-hosts'
 import { Star } from 'lucide-react'
 
 type Capture = Awaited<ReturnType<typeof window.api.captures.find>>[number]
@@ -357,7 +358,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // Its sound is the reader's own page turn, as it opens.
   const address = !scoped && isReadable(typed) ? typed : null
   const acting: Action[] = pre ? [] : [
-    ...(address ? [{ label: 'Open in the reader', hint: `${URL.parse(address)?.hostname.replace(/^www\./, '') || 'The page'}, ${isWebPdf(address) ? 'its PDF read here' : 'read here as an article'}, kept with your notes`, cue: null, run: () => openArticle(address), aside: canSplit() ? () => openArticle(address, undefined, 'aside') : undefined }] : []),
+    ...(address ? [{ label: 'Open in the reader', hint: `${siteAt(address) || 'The page'}, ${isWebPdf(address) ? 'its PDF read here' : 'read here as an article'}, kept with your notes`, cue: null, run: () => openArticle(address), aside: canSplit() ? () => openArticle(address, undefined, 'aside') : undefined }] : []),
     ...(asked ? [{ label: `What ${APP_NAME} means by ${asked.forms[0]}`, hint: asked.line, cue: null, run: () => openWord(asked.id) }] : []),
     ...heard,
     ...[...actions, { label: `${APP_NAME}’s words`, hint: 'What its own names mean', typed: true, cue: null, run: () => openWord(ALL_WORDS) }]

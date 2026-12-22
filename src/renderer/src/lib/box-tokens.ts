@@ -22,6 +22,7 @@ import { matchFolders, type Folder } from './folders'
 import { clip, cut } from '../../../main/clip'
 import { quoted } from '../../../main/clip'
 import { namesInTask, type Known, type NamedIn } from '../../../main/task-people'
+import { siteSaid } from '../../../main/site-hosts'
 
 /**
  * The box reads plain words as commands: "5m tea" is a timer, "+name:" a clue,
@@ -411,7 +412,7 @@ function planBox(doc: ProseMirrorNode, ctx: BoxContext, kept: Kept[] = [], now =
     if (!isKept('link', from, to)) {
       try {
         url = new URL(full)
-        tokens.push(token('link', from, to, `Save as a link from ${url.hostname.replace(/^www\./, '')}`))
+        tokens.push(token('link', from, to, `Save as a link from ${siteSaid(url.hostname)}`))
       } catch {
         url = null
       }

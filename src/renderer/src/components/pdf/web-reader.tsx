@@ -68,6 +68,7 @@ import { HOLDERS, keepInFiles, noteTitle, putInNote } from '@/lib/media-files'
 import { pictureLines } from '@/lib/picture-actions'
 import { openLook } from '@/components/image/image-look'
 import { clip, quoted } from '../../../../main/clip'
+import { siteAt, siteSaid } from '../../../../main/site-hosts'
 
 /** A web page kept as an article: its words and pictures, read offline. */
 export type Article = {
@@ -93,7 +94,7 @@ export const isWebPage = (href: string | null | undefined): boolean => isReadabl
 /** Titles of articles read in this window, by link: what a pane's tab calls it. */
 const titles = new Map<string, string>()
 export const articleName = (href: string): string =>
-  titles.get(href) ?? (URL.parse(href)?.hostname.replace(/^www\./, '') || 'Article')
+  titles.get(href) ?? (siteAt(href) || 'Article')
 
 /**
  * A web page full size, in a pane of its own, as the PDF reader shows a PDF:
@@ -741,7 +742,7 @@ export function WebReader({ href }: { href: string }): React.JSX.Element {
   const minutes = useMemo(() => (article ? minutesOf(article.html) : 0), [article])
   // The time it is really read, told to main for Stats and Wrapped (lib/read-time.ts): finished or left part way.
   useReadTime(href, scroller, useMemo(() => (article ? wordsOf(article.html) : 0), [article]))
-  const kicker = article ? `${article.site || URL.parse(href)?.hostname || ''} · ${minutes} min read` : ''
+  const kicker = article ? `${siteSaid(article.site) || siteAt(href)} · ${minutes} min read` : ''
   const meta = [
     article?.byline,
     when && !Number.isNaN(when.getTime()) ? whole(dayOf(article!.published)) : '',

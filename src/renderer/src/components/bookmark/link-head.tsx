@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { drawnCard, type CardFacts, type CardFailure } from "@/components/bookmark/bookmark-node-view"
 import { askLinkPage } from "@/lib/link-card"
+import { siteAt } from '../../../../main/site-hosts'
 
 const FAILURES: CardFailure[] = ["offline", "unreachable", "missing", "none"]
 
@@ -18,12 +19,9 @@ export function LinkHead({ id, fields }: { id: string; fields?: string | null })
   try { facts = (JSON.parse(fields ?? "null") as LinkProps | null) ?? {} } catch { /* none readable */ }
   const said = (value: unknown): string => (typeof value === "string" ? value : "")
   const href = said(facts.url)
-  // Its site said on the card as its address names it: kept nowhere but the address.
-  let host = ""
-  try { host = new URL(href).hostname.replace(/^www\./, "") } catch { /* not an address */ }
   const none = facts._card?.none
   const card: CardFacts = {
-    href, title: said(facts.title), site: said(facts.site) || host, description: said(facts._card?.description), image: said(facts._card?.image), icon: said(facts._card?.icon),
+    href, title: said(facts.title), site: said(facts.site) || siteAt(href), description: said(facts._card?.description), image: said(facts._card?.image), icon: said(facts._card?.icon),
     ...(typeof none === "string" && FAILURES.includes(none as CardFailure) ? { failed: none as CardFailure } : {}),
   }
   const key = JSON.stringify(card)

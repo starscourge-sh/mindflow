@@ -37,7 +37,7 @@ export function TaskSites({ task, settings }: { task: Task; settings: Settings }
       })
   }
   // The sites a session blocks are the only ones worth letting through: offered as chips, the typed words narrowing
-  // them (by the site or the name it goes by, "twi" is Twitter), the task's own link left to its line above.
+  // them (by the site or the name it goes by, "twi" is twitter.com), the task's own link left to its line above.
   const words = typed.trim().toLowerCase()
   // Only while typing, and a few: all of them at once was a wall of sites under a field (the owner, 7 Dec: "we dont
   // need to show all of that at once").

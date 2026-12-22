@@ -10,7 +10,7 @@ import { canSplit } from '@/lib/split'
 import { RowMenu, type RowItem } from './row-menu'
 import { Tip, refuse, toast } from './ui'
 import { addressesIn, linkShown } from '../../../../main/task-links'
-import { siteSaid } from '../../../../main/site-hosts'
+import { siteAt } from '../../../../main/site-hosts'
 
 type Linked = { link?: string | null; linkIcon?: string | null; linkTitle?: string | null; title?: string; noteLinks?: string | null }
 type Found = { href: string; title: string; icon: string | null; image: string | null; own: boolean }
@@ -36,7 +36,7 @@ const stillOf = (href: string): string | null => {
 }
 
 /** A linked page's name on its chip: its own title once asked, else the site's name; never the raw address. */
-export const siteName = (href: string): string => siteSaid(URL.parse(href)?.hostname ?? '') || href
+export const siteName = (href: string): string => siteAt(href) || href
 const same = (a: string): string => a.toLowerCase().replace(/\s+/g, ' ').trim()
 /** Where the task is named by the page's own title, the chip says the site instead: "Harry Potter" never twice in a row. */
 export const pageName = (task: Linked): string => {

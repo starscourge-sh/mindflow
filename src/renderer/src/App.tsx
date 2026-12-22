@@ -320,13 +320,11 @@ const leftoverName = (doc: JSONContent): string => {
 /** youtube.com is YouTube, x.com is Twitter (site-hosts.ts `siteSaid`); anything else, its name with a capital. */
 const SITES: Record<string, string> = { youtube: 'YouTube', youtu: 'YouTube', github: 'GitHub', linkedin: 'LinkedIn' }
 const siteName = (host: string): string => {
-  // A site with a name of its own in site-hosts.ts (x.com is Twitter) is said by it: a said name has no dot.
   const said = siteSaid(host)
-  if (!said.includes('.')) return said
   // A site given by number (a machine at home) is said whole: cut like a name, 93.184.216.34 was “216”.
   if (/^[\d.]+$/.test(host)) return host
   // The name before the domain's ending: en.wikipedia.org is Wikipedia.
-  const parts = host.split('.')
+  const parts = said.split('.')
   const name = (['co', 'com', 'org', 'ac', 'gov'].includes(parts.at(-2) ?? '') ? parts.at(-3) : parts.at(-2)) ?? parts[0]
   // example-university is Example University: words, each with a capital.
   return SITES[name] ?? name.split(/[-_]+/).filter(Boolean).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')

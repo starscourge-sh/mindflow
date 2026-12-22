@@ -189,6 +189,7 @@ import { APP_NAME } from '../../main/name'
 import { countUse, takeWay, via, type Via } from '@/lib/usage'
 import { edgeProps } from '@/lib/edge'
 import { quoted } from '../../main/clip'
+import { siteAt } from '../../main/site-hosts'
 
 // A nonce makes asking again a fresh visit: the recap reopens each time.
 type View = Step
@@ -2907,7 +2908,7 @@ export function Home(): React.JSX.Element {
             // Not in safe mode: the notes it would bring are meant to be put away then.
             // Writing's folders: the open note kept in one, or a new one.
             // The page open in the reader: its link, as the reader's own link button and ⇧⌘C copy it (web-reader.tsx copyLink).
-            ...(view.id === 'web' && view.focus ? [{ label: 'Copy link', hint: `The link to ${URL.parse(view.focus)?.hostname.replace(/^www\./, '') || 'this page'}, to paste anywhere`, words: 'url address share reader web page', keys: '⇧⌘C', first: true, cue: null, run: () => {
+            ...(view.id === 'web' && view.focus ? [{ label: 'Copy link', hint: `The link to ${siteAt(view.focus) || 'this page'}, to paste anywhere`, words: 'url address share reader web page', keys: '⇧⌘C', first: true, cue: null, run: () => {
               const href = view.focus!
               void navigator.clipboard.writeText(href).then(() => (chime('copy'), toast('Link copied')), () => refuse('Could not copy the link'))
             } }] : []),
@@ -2916,7 +2917,7 @@ export function Home(): React.JSX.Element {
             ...(view.id === 'web' && view.focus && articlePlaces.get(view.focus) ? [(() => {
               const href = view.focus!
               const section = articlePlaces.get(href)!
-              return { label: 'Copy link to this place', hint: `“${section}” on ${URL.parse(href)?.hostname.replace(/^www\./, '') || 'this page'}, opening on that section, to paste in any note`, words: 'copy link url address share reader web page wiki wikipedia article section place', first: true, cue: null, run: () => {
+              return { label: 'Copy link to this place', hint: `“${section}” on ${siteAt(href) || 'this page'}, opening on that section, to paste in any note`, words: 'copy link url address share reader web page wiki wikipedia article section place', first: true, cue: null, run: () => {
                 void navigator.clipboard.writeText(articlePlaceLink(href, section)).then(() => (chime('copy'), toast(`Link to “${section}” copied: paste it in any note`)), () => refuse('Could not copy the link'))
               } }
             })()] : []),

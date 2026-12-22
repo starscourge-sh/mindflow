@@ -8,6 +8,7 @@ import { NameChips } from '@/lib/task-people'
 import { Tip } from './ui'
 import { loud } from '@/lib/loud'
 import { quoted } from '../../../../main/clip'
+import { siteSaid } from '../../../../main/site-hosts'
 import { InkDot } from './dot'
 
 type Item = { key: string; effect: string; color: string; tokens: BoxToken[]; notTask?: true; card?: true; info?: true }
@@ -113,7 +114,7 @@ export function WillDo({ plan, when, source, joins, list, onSort, onKeep, onNotT
     // Someone's words, as the Mac's model read them: pressed, it stays a note.
     else if (plan.readBy && plan.kind === 'quote') items.unshift({ key: 'quote', effect: 'Keep as a quote', color: 'purple', tokens: [], notTask: true })
     // A link that already made its card: kept as that link, or pressed for the plain address.
-    if (plan.card && plan.url) items.push({ key: 'card', effect: `Save as a link from ${plan.url.hostname.replace(/^www\./, '')}`, color: 'blue', tokens: [], card: true })
+    if (plan.card && plan.url) items.push({ key: 'card', effect: `Save as a link from ${siteSaid(plan.url.hostname)}`, color: 'blue', tokens: [], card: true })
   }
   const miss = plan?.tokens.find((one) => one.kind === 'clue-miss')
   // "!milestone" that marks nothing: said in grey, with what it needs.

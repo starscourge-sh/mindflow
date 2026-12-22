@@ -59,13 +59,18 @@ export function hostOf(text: string): string | null {
 
 /**
  * A site as a person says it, the one name for it wherever the app shows one (the blocked list, Stats, the digest,
- * the notice under the pill, the page a blocked tab lands on, a link's site): no "www.", and x.com as Twitter (the
- * owner, 27 Nov: "something about x.com feels nsfw"). The entry kept in the list stays "x.com".
+ * the notice under the pill, the page a blocked tab lands on, a link's site): no "www.", and x.com as twitter.com (the
+ * owner, 27 Nov: "something about x.com feels nsfw"; 22 Dec: "global rule, x.com is twitter"). An address stays an
+ * address, small letters and all, so it reads like the youtube.com beside it; only a page that gives its own name,
+ * "X (formerly Twitter)", is Twitter. The entry kept in the list stays "x.com".
  */
 export const siteSaid = (site: string): string => {
   const bare = site.trim().replace(/^www\d*\./i, '')
-  return /^(?:[a-z0-9-]+\.)*(?:x|twitter)\.com$|^x(?: \(formerly twitter\))?$/i.test(bare) ? 'Twitter' : bare
+  return /^(?:[a-z0-9-]+\.)*(?:x|twitter)\.com$/i.test(bare) ? 'twitter.com' : /^x(?: \(formerly twitter\))?$/i.test(bare) ? 'Twitter' : bare
 }
+
+/** The site an address is on, as a person says it (x.com is twitter.com); '' when it is no web address. */
+export const siteAt = (href: string): string => siteSaid(URL.parse(href)?.hostname ?? '')
 
 /** A collection's entry ("@social"), or null for a site. */
 export const collectionOf = (entry: string): string | null => (entry.startsWith('@') && COLLECTIONS[entry.slice(1)] ? entry.slice(1) : null)

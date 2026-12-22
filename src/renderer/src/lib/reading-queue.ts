@@ -6,6 +6,7 @@ import type { MenuItem } from '@/components/haligtree/row-menu'
 import { num } from '../../../main/dates'
 import { clip } from '../../../main/clip'
 import type { QueueRow } from '../../../main/reading-queue'
+import { siteAt } from '../../../main/site-hosts'
 import { kindOf as kindById } from '@/components/capture-kinds/capture-kind-picker'
 import { Gem, Orbit } from '@/components/ui/icons'
 export type { QueueRow }
@@ -154,13 +155,6 @@ const QUESTION_MARK = { icon: Orbit, tint: 'var(--tt-color-text-gray)' }
 export const kindOf = (row: QueueRow): { icon: ComponentType<{ className?: string; style?: CSSProperties }>; tint: string } | undefined =>
   row.type !== 'capture' ? undefined : row.kind === 'question' ? QUESTION_MARK : row.gem ? GEM_MARK : kindById(row.kind)
 /** What it is, in a word: its kind for a note ("Gem" when marked to remember), its tier for a card or goal. */
-export const saidOf = (row: QueueRow): string => (row.bare && row.url ? hostOf(row.url) : row.type !== 'capture' ? TIER[row.type] ?? 'Note'
+export const saidOf = (row: QueueRow): string => (row.bare && row.url ? siteAt(row.url) || 'A link' : row.type !== 'capture' ? TIER[row.type] ?? 'Note'
   : row.kind === 'question' ? 'Question' : row.gem ? 'Gem' : kindById(row.kind).label)
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return 'A link'
-  }
-}
 

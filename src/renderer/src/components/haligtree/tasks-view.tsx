@@ -84,7 +84,7 @@ import { LiveDot, SessionDot, TaskSpent, heldStill, useTaskTime, type TaskTime }
 import { SiteBlockField } from './site-block-field'
 import { TaskSites } from './task-sites'
 import { FileText, Globe } from 'lucide-react'
-import { siteSaid as siteName, throughOf } from '../../../../main/site-hosts'
+import { siteAt, siteSaid as siteName, throughOf } from '../../../../main/site-hosts'
 import { RoutineNumbers, TaskFocusNumbers } from './focus-stats'
 import { GlossButton, GlossLine } from './gloss-line'
 import { dated, dayjs, dayKey, num, plural, spelled, startOfDay } from '../../../../main/dates'
@@ -2542,7 +2542,7 @@ export function TasksView({ mode, focus, onOpen, keep, lead: givenLead, said, pr
               event.preventDefault()
               const href = hrefFor(pasted)
               chime('tap')
-              setExtra((now) => (now.links.some((one) => one.href === href) ? now : { ...now, links: [...now.links, { href, title: URL.parse(href)?.hostname.replace(/^www\./, '') ?? href, icon: null }] }))
+              setExtra((now) => (now.links.some((one) => one.href === href) ? now : { ...now, links: [...now.links, { href, title: siteAt(href) || href, icon: null }] }))
               void window.api.fetchLinkMetadata(href).then((meta) => setExtra((now) => ({ ...now, links: now.links.map((one) => (one.href === href ? { ...one, title: meta.title || one.title, icon: meta.icon || null } : one)) })), () => undefined)
               return
             }

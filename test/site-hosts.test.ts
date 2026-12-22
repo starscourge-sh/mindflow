@@ -3,7 +3,8 @@
 // in a browser is matched to it, subdomains and all, but never a lookalike.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockedSite, hostOf, letThrough, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
+import { blockedSite, hostOf, letThrough, siteAt, siteSaid, sitesIn, throughOf, withSite, withThrough } from '../src/main/site-hosts.ts'
+import { linkName } from '../src/main/task-links.ts'
 
 test('a typed site becomes its host', () => {
   assert.equal(hostOf('https://www.YouTube.com/watch?v=1'), 'youtube.com')
@@ -53,9 +54,14 @@ test('adding a site keeps the list tidy', () => {
   assert.deepEqual(withSite([], 'cnn.com'), ['cnn.com'])
 })
 
-test('x.com is said as Twitter wherever a site is named, and a lookalike is not', () => {
-  for (const one of ['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'X (formerly Twitter)']) assert.equal(siteSaid(one), 'Twitter', one)
+test('x.com is said as twitter.com wherever a site is named, and a lookalike is not', () => {
+  for (const one of ['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com']) assert.equal(siteSaid(one), 'twitter.com', one)
+  // A name a page gives itself is a name, with its capital.
+  assert.equal(siteSaid('X (formerly Twitter)'), 'Twitter')
   for (const [one, said] of [['netflix.com', 'netflix.com'], ['www.youtube.com', 'youtube.com'], ['box.com', 'box.com'], ['x.company.com', 'x.company.com']]) assert.equal(siteSaid(one), said, one)
+  // By its address too: a link's name, a page's site, a feed post's source.
+  for (const [href, said] of [['https://x.com/i/bookmarks', 'twitter.com'], ['https://www.nature.com/articles/1', 'nature.com'], ['not an address', '']]) assert.equal(siteAt(href), said, href)
+  assert.equal(linkName('https://x.com/visakanv/status/1'), 'twitter.com · visakanv/status/1')
 })
 
 // The owner, 7 Dec: a task that needs Twitter (studying their bookmarks) while Twitter is blocked. Its session lets its

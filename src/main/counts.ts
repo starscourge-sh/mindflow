@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { dayKey, dayjs, plural } from './dates.ts'
 import { LINK_ADDRESS } from './link-facts.ts'
+import { siteSaid } from './site-hosts.ts'
 
 /**
  * The one place a span of the book is counted (work list 303, owner 1 Dec: "150 vs 19", "623 vs 45", the year page
@@ -91,7 +92,7 @@ export function keptFrom(gems: KeptGem[]): KeptFrom {
   const siteOf = (url: string | null): string | null => {
     let host = ''
     try { host = url && /^https?:\/\//.test(url) ? new URL(url).hostname.replace(/^(www|m)\./, '') : '' } catch { host = '' }
-    return !host ? null : /^(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : host === 'vimeo.com' ? 'Vimeo' : host
+    return !host ? null : /^(youtube\.com|youtu\.be)$/.test(host) ? 'YouTube' : host === 'vimeo.com' ? 'Vimeo' : siteSaid(host)
   }
   return {
     who: tally(quotes.map((one) => (one.attribution?.trim() && !/^unattributed$/i.test(one.attribution.trim()) ? one.attribution.trim() : null))),

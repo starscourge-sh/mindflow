@@ -30,6 +30,7 @@ import { queueMenu } from '@/lib/reading-queue'
 import { moveToBookItem } from '@/lib/books'
 import { bringBackLine } from '@/lib/archive'
 import { age, dayjs, dayKey, daysSince, num, plural, whenInLine } from '../../../main/dates'
+import { siteSaid } from '../../../main/site-hosts'
 import { Check, EyeOff, Bookmark as Pin } from '@/components/ui/icons'
 import type { IslandState } from './haligtree/islands'
 import { cardItem } from '@/lib/share-card'
@@ -450,7 +451,7 @@ export const captureEntry = (capture: CaptureMeta): Entry => {
     // A dimmed one says why: which exit it took. One hidden until a day, or back from it today, says so.
     // A Word still waiting for its meaning says so on its meaning's own line (`head`), never twice.
     sub: [capture.snoozedUntil && capture.status !== 'discarded' && (capture.snoozedUntil > dayKey() ? `Hidden until ${whenInLine(capture.snoozedUntil)}` : capture.snoozedUntil === dayKey() && backSaid(capture)),
-      capture.status !== 'open' && statusSaid(capture.status, capture.keptIn), capture.attribution, capture.kind === 'word' && capture.medium, capture.kind === 'link' && capture.medium ? capture.medium : whereFrom(capture.source, capture.label)].filter(Boolean).join(' · ') || undefined,
+      capture.status !== 'open' && statusSaid(capture.status, capture.keptIn), capture.attribution, capture.kind === 'word' && capture.medium, capture.kind === 'link' && capture.medium ? siteSaid(capture.medium) : whereFrom(capture.source, capture.label)].filter(Boolean).join(' · ') || undefined,
     marks: (
       <>
         {capture.pinnedAt && (

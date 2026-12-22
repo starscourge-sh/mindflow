@@ -184,6 +184,7 @@ import { pasteboard } from './pasteboard'
 import { clip, cut, quoted } from './clip'
 import { APP_NAME } from './name'
 import { registerSpelling, wakeSpelling } from './spell-check'
+import { siteSaid } from './site-hosts'
 
 // Every module above has run: main's code is read (start-times.ts).
 reached('code')
@@ -7465,7 +7466,7 @@ app.whenReady().then(() => {
       href: target.href,
       title: target.href,
       icon: new URL('/favicon.ico', target.origin).href,
-      site: target.hostname
+      site: siteSaid(target.hostname)
     }
 
     // YouTube builds its page in the browser, so the HTML that arrives holds
@@ -7569,7 +7570,7 @@ app.whenReady().then(() => {
             )
           ) ||
           new URL('/favicon.ico', base).href,
-        site: meta('og:site_name') || base.hostname
+        site: siteSaid(meta('og:site_name') || base.hostname)
       }
 
       // Only where the page left a gap, so a site that does answer properly

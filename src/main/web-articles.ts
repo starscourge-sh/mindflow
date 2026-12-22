@@ -14,6 +14,7 @@ import { assetsDir } from './pictures'
 import { stat } from 'fs/promises'
 import { shell } from 'electron'
 import { namesInUse } from './unused'
+import { siteAt } from './site-hosts'
 
 /** An article kept from the web: its words and pictures, read offline in the reader. */
 export type Article = { id: string; href: string; title: string; byline: string; site: string; published: string; html: string; savedAt: string }
@@ -115,7 +116,7 @@ export function registerWebArticles(keep: (src: string, stop: AbortSignal) => Pr
     // One wait for the whole page, its name looked up and its last bytes too: the site's 15 seconds, or Stop.
     const wait = AbortSignal.any([AbortSignal.timeout(PAGE_WAIT * 1000), stop])
     const slow = (error: unknown): { error: string } | { stopped: true } | null =>
-      stop.aborted ? { stopped: true } : (error as Error)?.name === 'TimeoutError' ? { error: WHY.slow(URL.parse(href)?.hostname ?? 'The site') } : null
+      stop.aborted ? { stopped: true } : (error as Error)?.name === 'TimeoutError' ? { error: WHY.slow(siteAt(href) || 'The site') } : null
     let response: Response
     try {
       response = await until(fetchOutside(href, { headers: { 'user-agent': app.userAgentFallback }, signal: wait }), wait)
@@ -129,7 +130,7 @@ export function registerWebArticles(keep: (src: string, stop: AbortSignal) => Pr
     if (response.status === 402) return { error: WHY.paid }
     if (response.status === 404 || response.status === 410) return { error: WHY.missing }
     if (response.status >= 500) return { error: WHY.fault(response.status) }
-    const host = URL.parse(href)?.hostname ?? 'The site'
+    const host = siteAt(href) || 'The site'
     if (response.status === 429) return { error: WHY.resting(host, Number(response.headers.get('retry-after')) || null) }
     if (!response.ok) return { error: WHY.refused(host, response.status) }
     if (!/text\/html|application\/xhtml/i.test(response.headers.get('content-type') ?? '')) return { error: WHY.notPage }

@@ -7,6 +7,7 @@ import type { Decoration, NodeView } from "@tiptap/pm/view"
 import type { BookmarkAttributes } from "@/extensions/bookmark"
 import { Orb } from "@/components/haligtree/orb"
 import { idThumbs, isYouTube, videoId, wideThumb } from "../../../../main/video-thumbs"
+import { siteSaid } from '../../../../main/site-hosts'
 import { EASING, still } from "@/lib/motion"
 import { lookOf, paintWhileLoading, withoutBands } from "@/lib/pictures"
 import { forget, keptOf, remember } from "@/lib/card-pictures"
@@ -131,7 +132,9 @@ export function drawnCard(first: CardFacts, { keeps, selected = () => false }: {
     const iconFrom = attrs.icon ?? ""
     const icon = keptOf(iconFrom)
     // Cards kept before entities were decoded on fetching ("What&#x27;s new") read right too.
-    const [title, description, site] = [attrs.title, attrs.description, attrs.site].map((text) => decodeHTML(text ?? ""))
+    const [title, description, named] = [attrs.title, attrs.description, attrs.site].map((text) => decodeHTML(text ?? ""))
+    // A page that calls itself “X (formerly Twitter)” is Twitter here, as everywhere (site-hosts.ts).
+    const site = siteSaid(named)
     // A card made before thumbnails were taken in 16:9 still points at YouTube's
     // banded 4:3 one: shown as the 16:9 one instead, which has no black bands.
     const image = (saved && wideThumb(saved)) || saved

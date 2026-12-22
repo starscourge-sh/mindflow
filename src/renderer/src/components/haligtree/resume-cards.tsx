@@ -11,6 +11,7 @@ import { GrainFill, onPaper, useNoteCover } from './grain'
 import { SECTIONS } from './places'
 import type { Shelf } from './deck-shelf'
 import { clip } from '../../../../main/clip'
+import { siteAt } from '../../../../main/site-hosts'
 
 /** Each card's kind: its colour and icon from the app's own sets (Review's place, a note, a link). */
 const REVIEW = SECTIONS.find((one) => one.id === 'review')!
@@ -123,7 +124,7 @@ export function useResumeCards(onView: (id: string, focus?: string) => void): Re
     ),
     ...articles.map((one) => (
       <Card key={one.href} data="article" cover={<ArticleCover href={one.href} picture={one.picture} />} title={one.title}
-        where={`${Math.round(one.share * 100)}% read · ${URL.parse(one.href)?.hostname.replace(/^www\./, '') ?? 'Article'}`} share={one.share} onOpen={() => openArticle(one.href)} />
+        where={`${Math.round(one.share * 100)}% read · ${siteAt(one.href) || 'Article'}`} share={one.share} onOpen={() => openArticle(one.href)} />
     ))
   ].filter(Boolean) as React.ReactNode[]
 }

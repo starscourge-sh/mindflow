@@ -14,6 +14,7 @@ import { REST_DAYS, pickPassages } from './insight-pick'
 import { urlOf } from './link-facts'
 import type { FeedPost, FeedSide, Reaction } from './feed'
 import { PICTURE_ENDS, anyOf } from './media-words'
+import { siteAt } from './site-hosts'
 
 /** Words with a picture in them, in a document or written as a link to it. */
 const PICTURED = new RegExp(`\\]\\([^)]*${anyOf(PICTURE_ENDS)}\\)|"type":"image"`, 'i')
@@ -165,9 +166,6 @@ export function bookFeed(db: DatabaseSync) {
   } }
 
   /** Where a quote came from: the first link back into a kept PDF (at its page) or a kept web page, as the readers write it. */
-  const hostOf = (href: string | null): string => {
-    try { return href ? new URL(href).hostname.replace(/^www\./, '') : '' } catch { return '' }
-  }
   const fromOf = (body: string | null): FeedPost['from'] => {
     const raw = body ?? ''
     const href = /(?:haligtree|mindflow):\/\/(?:assets\/[^"#?)\s\\]+\.pdf(?:#[^"\s)\\]*)?|article\?[^"\s)\\]+)/i.exec(raw)?.[0]
@@ -176,7 +174,7 @@ export function bookFeed(db: DatabaseSync) {
     const label = new RegExp(`\\[([^\\]]+)\\]\\(${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`).exec(raw)?.[1]
     const hash = new URLSearchParams(href.includes('#') ? href.slice(href.indexOf('#') + 1) : href.slice(href.indexOf('?') + 1))
     const page = Number(hash.get('page')) || null
-    const name = (label ?? hash.get('name') ?? hostOf(hash.get('href'))).replace(/, p\. \d+$/, '').replace(/\.pdf$/i, '').trim()
+    const name = (label ?? hash.get('name') ?? siteAt(hash.get('href') ?? '')).replace(/, p\. \d+$/, '').replace(/\.pdf$/i, '').trim()
     return name ? { name, page, href } : undefined
   }
 
