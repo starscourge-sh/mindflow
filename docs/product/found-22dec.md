@@ -281,3 +281,4 @@ Every problem found while working through the queue, why, and where it stands. N
 | 275 | Open Tasks the first time and its tabs stood on the tip line for a third of a second | The tip took its room at once and the tabs glided after it | The tabs follow the page's foot, as “New note” does; only a lift over a bar glides. A step in `qa/tasks-tabs-walk.mjs` |
 | 276 | In Writing, the Note and Quote chips stood tight under the last folder | No gap of their own | A line's room above them. Read by eye |
 | 277 | A quote with no source was told “or it counts as a note of yours”, which is not true | Words from before kinds were kept as they are | Cut |
+| 278 | On Home, “Tasks” opened with a shelf of books, and ended with sources; so did “Notes”, “Gems” and “Questions” | The two shelves never asked which chip was picked | Under “All” alone. A step in `qa/tasks-tabs-walk.mjs` |

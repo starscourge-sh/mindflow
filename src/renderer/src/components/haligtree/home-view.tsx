@@ -1079,8 +1079,9 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
             )}
           </div>
 
-          {/* The books part way through: each opens at the page you left it. */}
-          <ContinueReading extra={resume} heading={() => <Heading chip="Part way" title="Continue reading" onAll={() => onView('reading')} />} />
+          {/* The books part way through: each opens at the page you left it. Books and sources are none of the chips' kinds, so
+              they stand under “All” alone: “Tasks” opened with a shelf of books above the tasks (22 Dec). */}
+          {chip === 'all' && <ContinueReading extra={resume} heading={() => <Heading chip="Part way" title="Continue reading" onAll={() => onView('reading')} />} />}
 
           {(nextUp.length > 0 || questions.length > 0) && (
             // Side by side only when both are there: one list alone took half the band, two small rows beside a wide
@@ -1113,7 +1114,7 @@ export function HomeView({ onOpen, onView }: { onOpen: (type: string, id: string
 
           {back.length > 0 && <Quotes title="Coming back" onAll={() => onView('review', ':cards')} onReview={() => onView('review', ':today')} cards={back} actions={actions} />}
 
-          <SourcesRow onAll={() => onView('sources')} />
+          {chip === 'all' && <SourcesRow onAll={() => onView('sources')} />}
 
           {(tidy.length > 0 || again.length > 0) && (
             // Side by side only when both are there: one list alone took half the band, two small rows beside a wide

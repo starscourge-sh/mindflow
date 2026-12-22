@@ -1096,6 +1096,12 @@ try {
     // Home's “Next up” is five of the day's under “All” and twelve under “Tasks”: a person after one task presses “Tasks”.
     const homeTasks = async () => { await side('Home'); await h.locator('[role=tablist][aria-label="Show"] [role=tab]', { hasText: 'Tasks' }).first().click(); await h.waitForTimeout(900) }
     const onHome = () => h.locator('[data-page] [data-index] [data-task-title]').allInnerTexts()
+    // “Tasks” there shows tasks: it opened with a shelf of books above them (22 Dec).
+    const shelves = () => h.evaluate(() => ['Continue reading', 'Next up', 'Sources lately'].filter((one) => document.querySelector('[data-page="home"]')?.textContent?.includes(one)))
+    await side('Home')
+    const underAll = await shelves()
+    await homeTasks()
+    check('Home: “All” has the books and the sources, “Tasks” only the tasks', underAll.length === 3 && (await shelves()).join() === 'Next up', JSON.stringify({ underAll, underTasks: await shelves() }))
     const places = {
       matrix: [() => null, h.locator('[data-matrix-list] [data-card]', { hasText: 'Revise for the astrophysics exam' }).first().locator('[data-task-tick]')],
       Home: [homeTasks, h.locator('[data-page] [data-index]', { hasText: 'Revise for the astrophysics exam' }).first().locator('[data-task-tick]')],
