@@ -2135,7 +2135,8 @@ try {
         const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top), x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
         if (y > 4 && x > 4) over.push(`${name(a.el)} (${how(a.el)}) / ${name(b.el)} (${how(b.el)})`)
       }
-      const covered = rows.filter(({ el, box }) => { const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return !!top && !el.contains(top) && !top.contains(el) }).map(({ el, box }) => { const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return `${name(el)} under ${top.tagName.toLowerCase()}${[...top.attributes].filter((one) => one.name.startsWith('data-')).map((one) => `[${one.name}]`).join('')}` })
+      // The ↓ stands over the list's last, faded row by design (a milestone's card in the sidebar makes the list that short).
+      const covered = rows.filter(({ el, box }) => { const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return !!top && !el.contains(top) && !top.contains(el) && !top.closest('[data-more-below]') }).map(({ el, box }) => { const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return `${name(el)} under ${top.tagName.toLowerCase()}${[...top.attributes].filter((one) => one.name.startsWith('data-')).map((one) => `[${one.name}]`).join('')}` })
       return { rows: rows.length, over, covered }
     })
     const sideNow = await sideRows()
