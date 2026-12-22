@@ -80,8 +80,15 @@ try {
     await h.keyboard.press('Enter')
     await wait(900)
     check('Enter in “What’s on your mind?” goes on to question 2, still on You', (await chapter()).includes('You') && (await on()) === '2', `${await chapter()} / ${await on()}`)
-    await h.getByRole('button', { name: 'Study', exact: true }).click()
+    // Every question has the same room, whatever its example beside it says: the long one for “Study” squeezed the
+    // question to three short lines beside empty paper (22 Dec).
+    const room = () => h.evaluate(() => Math.round(document.querySelector('[data-you-answer]')?.getBoundingClientRect().width ?? 0))
+    const roomAt2 = await room()
+    await h.getByRole('button', { name: 'Study', exact: true }).click(); await wait(400)
+    const roomPicked = await room()
     await nextQuestion()
+    const rooms = [roomAt2, roomPicked, await room()]
+    check('questions 2 and 3 have a wide column of their own, the same before and after an answer', rooms[0] >= 400 && new Set(rooms).size === 1, JSON.stringify(rooms))
     check('→ goes on to question 3', (await on()) === '3', await on())
     // Ticked, no answer moves: “Apple Notes” grew by its tick and dropped to the next line under the pointer (22 Dec).
     const answersAt = () => h.evaluate(() => [...document.querySelectorAll('[role="dialog"] button[aria-pressed]')].filter((one) => one.checkVisibility()).map((one) => { const r = one.getBoundingClientRect(); return [one.textContent, Math.round(r.left), Math.round(r.top), Math.round(r.width)].join(' ') }))

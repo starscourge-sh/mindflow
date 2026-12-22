@@ -58,3 +58,10 @@ test('an assistant searching the book gets notes that say the word, never one th
   assert.deepEqual(ids('wall', ['capture', 'goal'], true), ['best'])
   assert.deepEqual(ids('paragraph', ['capture', 'goal'], true), [], 'a word of how a note is stored, in none of them')
 })
+
+test('a long line kept from a book ends in “…” where its row cuts it, never in half a word with a closing mark (22 Dec)', () => {
+  const said = 'And this is to be a collection without order, taken from many papers which I have copied here, hoping to arrange them later each in its place, according to the subjects of which they may treat. But I believe that before I am at the end of this I shall have to repeat the same things several times; for which, O reader, blame me not.'
+  note('long', said, {}, 400)
+  const { name } = db.prepare("select label('', body) as name from captures where id = 'long'").get() as { name: string }
+  assert.ok(said.length > 300 && name.length <= 300 && name.endsWith('…') && said.startsWith(name.slice(0, -1)), name)
+})

@@ -723,6 +723,8 @@ try {
   const asQuote = await tiedNote('row three')
   await h.keyboard.press('Meta+Alt+2'); await wait(600)
   const headed = await tiedNote('row three')
+  const room = await h.evaluate(() => { const one = document.querySelector('[data-page] blockquote > h2'); return one ? Math.round(one.getBoundingClientRect().top - one.parentElement.getBoundingClientRect().top) : null })
+  check('…and a quote that opens with a heading starts at its first words, so its “+” and grip stand beside them', room !== null && room <= 6, JSON.stringify({ room }))
   check('…the line made a quote, then a heading, the note stays on its word, level with it', asQuote.inQuote && level(asQuote) && headed.kind === 'h2' && level(headed) && headed.word === written.word, JSON.stringify({ asQuote, headed }))
   // Its word picked by a double click and deleted: on to the next word, never lost; ⌘Z puts word and note back.
   const wordBox = await h.evaluate(() => {
@@ -859,6 +861,10 @@ try {
   // Under a quote on a person's page, a where that names its year is not given it again; one that does not, is.
   await c.send('view', 'sources')
   await wait(600)
+  // Every face says its whole name: “Ralph Waldo Emers…” was cut to one line under room for two (22 Dec).
+  const cutNames = await h.evaluate(() => [...document.querySelectorAll('[data-face]')].flatMap((one) => [...one.querySelectorAll(':scope > span')].filter((words) => words.textContent && (words.scrollWidth > words.clientWidth + 1 || words.scrollHeight > words.clientHeight + 2)).map((words) => words.textContent)))
+  const faces = await h.locator('[data-face]').count()
+  check('Sources: every face says its name and its work whole', faces > 5 && cutNames.length === 0, JSON.stringify({ faces, cutNames }))
   const fromLines = async (who) => {
     await h.evaluate((who) => window.dispatchEvent(new CustomEvent('haligtree:source', { detail: `attribution:${who}` })), who)
     await wait(900)

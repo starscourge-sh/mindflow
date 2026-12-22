@@ -450,7 +450,7 @@ function Chips({ children }: { children: ReactNode }): React.JSX.Element {
  */
 function Slip({ head, said, caption, example, still }: { head: string; said: ReactNode; caption: string; example: boolean; still: boolean }): React.JSX.Element {
   return (
-    <motion.figure data-you-side data-you-example={example || undefined} className="flex w-[min(20rem,100%)] flex-col items-start gap-4"
+    <motion.figure data-you-side data-you-example={example || undefined} className="flex w-80 max-w-full flex-col items-start gap-4"
       initial={still ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={still ? { duration: 0 } : { duration: 0.5, ease: [0.42, 0, 0.58, 1] as const, delay: 0.1 }}>
       <Float hold={false}>
         <div className="w-full -rotate-1 rounded-[8px] bg-popover px-5 py-4 shadow-(--mf-panel-shadow) transition-opacity duration-300" style={{ opacity: example ? 0.62 : 1 }}>

@@ -80,7 +80,7 @@ export function Tiles({ still, wait }: { still: boolean; /** How long the step's
             <span className="flex items-start gap-2 px-3 pt-2.5 pb-3">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[0.9375rem] leading-snug font-semibold text-foreground">{tile.name}</span>
-                <span className="text-[0.875rem] leading-snug text-(--mf-wl-body)">{tile.line}</span>
+                <span className="text-[0.875rem] leading-snug text-pretty text-(--mf-wl-body)">{tile.line}</span>
               </span>
               {/* Play, on a tile waiting its turn; gone while it plays, the line along its foot saying so instead. */}
               <motion.span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground group-hover:text-foreground"

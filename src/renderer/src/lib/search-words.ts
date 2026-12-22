@@ -26,9 +26,12 @@ const OWN: Record<string, [example: string, says: string, values?: string[]]> = 
   site: ['site:nytimes.com', 'Links kept from that site']
 }
 
+/** Where one stands in the list: the app's own in the order above, author and rating first; then the person's own. */
+const known = (name: string): number => (Object.keys(OWN).indexOf(name.toLowerCase()) + 1) || Infinity
+
 /** Every word this book's search answers: `kind:` first, then each property in use (two words are joined with a dash: `pages-read:`). */
 export const searchWords = (kinds: string[], inUse: { name: string; options?: string[] }[]): SearchWord[] =>
-  [{ name: 'kind', options: kinds }, ...inUse].map(({ name, options = [] }) => {
+  [{ name: 'kind', options: kinds }, ...[...inUse].sort((a, b) => known(a.name) - known(b.name))].map(({ name, options = [] }) => {
     const word = name.toLowerCase().replace(/\s+/g, '-')
     const [example, says, own = []] = OWN[word] ?? [`${word}:${options[0]?.toLowerCase() ?? ''}`, `Notes with ${name} filled in, or with the words you type after it`]
     return { word, example, says, values: options.length ? options.map((one) => one.toLowerCase()) : own }

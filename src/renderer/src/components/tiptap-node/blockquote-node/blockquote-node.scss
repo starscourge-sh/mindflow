@@ -29,7 +29,10 @@
     text-wrap: pretty;
   }
 
-  > p {
+  // What a quote opens with starts at its top, a heading too: with a heading's own room over it, the quote's mark and
+  // its grip stood a line above its first words.
+  > p,
+  > :first-child {
     margin-top: 0;
   }
 

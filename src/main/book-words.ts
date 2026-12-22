@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { transcriptLines, type MeetingLine } from './meeting-doc'
 import { emojiReady } from './lazy/emoji'
 import { fileNamed, firstLine } from './import'
-import { cut } from './clip'
+import { clip } from './clip'
 import { startOf } from './kept-words'
 import { tagLine } from './tags-off-name'
 import { unfinished } from './card-words'
@@ -89,7 +89,7 @@ export function bookFunctions(db: DatabaseSync, pictureWords: (src: unknown) => 
       } catch {
         name = String(title ?? '')
       }
-      name = cut(name, 300)
+      name = clip(name, 300)
       const near = (at: number): boolean => at >= 0 && at < HEAD / 2
       if (long && !(name && near(raw.indexOf(JSON.stringify(name.split(/\s/)[0].slice(0, 12)).slice(1, -1))))) return name
       if (names.size > 20000 || kept > 8_000_000) (names.clear(), (kept = 0))

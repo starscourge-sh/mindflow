@@ -109,11 +109,11 @@ try {
   const asQuote = await kindNow()
   check('1b. pressed and “Someone\'s words” picked: the note is a Quote, its chip another colour', (await saved()) === 'quote' && asQuote.says === 'Quote' && asQuote.own !== asNote.own, JSON.stringify({ saved: await saved(), asQuote }))
   // A power user, in the middle of a line: ⌃L, 1, and on typing where they were.
-  await h.locator('[data-open] .tiptap.ProseMirror > p').filter({ visible: true }).last().click(); await h.keyboard.press('End')
+  await h.locator('.tiptap.ProseMirror:has(.mf-property-strip) > p').filter({ visible: true }).last().click(); await h.keyboard.press('End')
   await h.keyboard.press('Control+l'); await h.waitForTimeout(400)
   const list = await h.locator('[cmdk-item]').filter({ visible: true }).count()
   await h.keyboard.press('1'); await h.waitForTimeout(600)
-  const inLine = await h.evaluate(() => !!document.activeElement?.closest('[data-open] .tiptap'))
+  const inLine = await h.evaluate(() => !!document.activeElement?.closest('.tiptap:has(.mf-property-strip)'))
   check('1b. ⌃L in the middle of a line opens the same list, 1 makes it a Note again, and the caret is back in the line', list === 6 && (await saved()) === 'note' && inLine, JSON.stringify({ list, saved: await saved(), inLine }))
   await h.locator('[data-note-head] [aria-label="Details"]').filter({ visible: true }).first().click(); await h.waitForTimeout(900)
   const beside = await kindNow()

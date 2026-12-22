@@ -304,9 +304,9 @@ try {
   await h.mouse.down()
   await h.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
   await h.mouse.up()
-  await wait(200)
-  if (SHOTS) await h.screenshot({ path: `${SHOTS}/selection.png` }).catch(() => {})
   const bar = h.locator('[data-selection-bar]')
+  await bar.first().waitFor({ timeout: 3000 }).catch(() => {})
+  if (SHOTS) await h.screenshot({ path: `${SHOTS}/selection.png` }).catch(() => {})
   check('selecting words shows the selection bar', (await bar.count()) > 0)
   const bold = h.locator('[data-selection-bar] [aria-label="Bold"]')
   if (await bold.count()) await bold.click()
@@ -347,7 +347,7 @@ try {
   // reword them first: the owner, 17 Dec, "Cut it") as one note of kind quote in Passages, marked to remember, linked
   // back to this note, the words still in the note; and the switch is still on the next time the menu opens.
   {
-    const isPaint = (one) => /^Paint/.test(one.title ?? '') && one.id !== paintNote
+    const isPaint = (one) => /^Paint/.test(one.label ?? '') && one.id !== paintNote // by its words: a kept line has no title of its own
     const before = new Set((await h.evaluate(() => window.api.captures.list())).filter(isPaint).map((one) => one.id))
     await h.mouse.move(box.x + 2, box.y + box.height / 2)
     await h.mouse.down()

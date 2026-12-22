@@ -946,7 +946,11 @@ try {
   const said = () => h.evaluate(() => [...document.querySelectorAll('[data-toast]')].map((one) => one.textContent.trim()).join(' | '))
   const removeIt = async () => { await rightClickPicture(); await h.locator('.tiptap-block-menu[data-state="open"] [data-remove-from-note]').first().click(); await wait(1200) }
   const bustSrc = await srcOf()
-  await removeIt()
+  // Its block's “+” and grip leave with the picture: they stood a second more beside the empty place (22 Dec).
+  await rightClickPicture(); await h.locator('.tiptap-block-menu[data-state="open"] [data-remove-from-note]').first().click(); await wait(350)
+  const gripLeft = await h.evaluate((sel) => !!document.querySelector(sel).parentElement.querySelector('.tiptap-drag-handle.is-shown'), sel)
+  check('a picture taken out of the note takes its “+” and grip with it at once', (await srcOf()) === null && !gripLeft, JSON.stringify({ gripLeft }))
+  await wait(850)
   const alone = { said: await said(), left: (await srcOf()) === null, binned: await inBin(bustSrc) }
   await shot('picture-to-bin')
   await h.locator('[data-sonner-toast] button, [data-toast] button', { hasText: /^Undo/ }).first().click().catch(() => {}); await wait(1200)

@@ -70,7 +70,7 @@ import { DragOut } from "@/extensions/drag-out"
 import { ImagePlaceholder } from "@/extensions/image-placeholder"
 import { ObsidianEmbeds, readInLine } from "@/extensions/obsidian-embeds"
 import { ObsidianComment } from "@/extensions/obsidian-comment"
-import { GripLetsGo } from "@/extensions/grip-lets-go"
+import { BLOCK_GONE, GripLetsGo } from "@/extensions/grip-lets-go"
 import { BlockColor } from "@/extensions/block-color"
 import { JoinLists } from "@/extensions/join-lists"
 import { OutdentLists } from "@/extensions/outdent-lists"
@@ -2278,7 +2278,8 @@ function Surface({
   // The grip's kept record (rememberBlock) follows its block through every change, and goes when the block goes.
   useEffect(() => {
     if (!editor) return
-    const followBlock = ({ transaction }: { transaction: Transaction }): void => {
+    const followBlock = ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }): void => {
+      if (appendedTransactions.some((one) => one.getMeta(BLOCK_GONE))) gripOf.get(editor)?.classList.remove("is-shown")
       // The first word typed on a bare note brings the grip; the last one taken away sends it.
       if (transaction.docChanged) gripOf.get(editor)?.classList.toggle("is-bare", bareDoc(transaction.doc))
       const kept = blockTarget.current
@@ -2457,6 +2458,7 @@ function Surface({
       if (!node) return
       event.preventDefault()
       blockTarget.current = { pos, name: node.type.name, level: headingRank(node) ?? undefined }
+      blockDoc.current = editor.state.doc
       // At the pointer, as every right-click menu opens, a whole block too (a picture, a recording): over the block
       // where it fits, kept inside the window. Under or over the block it opened far from the pointer (17 Nov: "this
       // is clumsy, why not just open the right click context menu next to the cursor but within the image").

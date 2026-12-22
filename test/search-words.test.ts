@@ -20,3 +20,8 @@ test('“Titles only” looks for the words, never for the filter beside them', 
   assert.deepEqual(plainOf('Dune rating:5', words), ['dune'])
   assert.deepEqual(plainOf('herbert kind:quote status:want to read', words), ['herbert'])
 })
+
+test('the list starts with the words most people want: “options-weighed:” stood above “author:” (22 Dec)', () => {
+  const inUse = ['Options weighed', 'ask', 'definition', 'Rating', 'Author', 'pages'].map((name) => ({ name }))
+  assert.deepEqual(searchWords(['quote'], inUse).map((one) => one.word), ['kind', 'author', 'rating', 'definition', 'options-weighed', 'ask', 'pages'])
+})

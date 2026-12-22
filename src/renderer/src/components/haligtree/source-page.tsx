@@ -1036,9 +1036,9 @@ function FaceGrid({ people, title = 'People' }: { people: SourceSummary[]; title
             <button type="button" data-face={one.name} onClick={(event) => (chime('page'), heroOpen(event, () => openSource('attribution', one.name)))}
               className="group flex min-w-0 flex-col items-center gap-2 rounded-xl p-3 text-center transition-colors duration-100 hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
               <Avatar name={one.name} size={quiet ? 64 : 128} className="transition-transform duration-200 ease-(--mf-ease) motion-safe:group-hover:scale-[1.03]" />
-              <span {...hoverNote('person', one.name)} className={cn('w-full truncate text-body', quiet ? 'text-(--mf-muted-strong)' : 'font-semibold text-foreground')}>{one.name}</span>
+              <span {...hoverNote('person', one.name)} className={cn('line-clamp-2 w-full text-balance wrap-anywhere text-body', quiet ? 'text-(--mf-muted-strong)' : 'font-semibold text-foreground')}>{one.name}</span>
               {/* A character says the work they are in; a person, how much is from them (the group's name says it for the quiet ones). */}
-              {!quiet && <span className="-mt-1.5 w-full truncate text-control text-(--mf-muted-strong)">{one.work ? `in ${one.work}` : tally(one)}</span>}
+              {!quiet && <span className="-mt-1.5 line-clamp-2 w-full text-balance wrap-anywhere text-control text-(--mf-muted-strong)">{one.work ? `in ${one.work}` : tally(one)}</span>}
             </button>
           </PersonMenu>
         ))}

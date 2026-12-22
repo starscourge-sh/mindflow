@@ -1538,9 +1538,10 @@ body > :not(#root, [data-paper-stage]),
   background-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 /* A task's row is the whole line (its circle, mark and words): the focus fills that, rounded as its hover and cursor
-   are, never a square box over the words alone (the user, 25 Nov: "distinctly different to the others"). */
-[data-task-row] [data-row]:focus-visible { background-color: transparent; }
-[data-task-row]:not([data-open]):has([data-row]:focus-visible:not([data-picked])) { background-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+   are, never a square box over the words alone (the user, 25 Nov: "distinctly different to the others"). A card
+   is filled whole the same way: the open one in the four boxes wore that square inside its ring (22 Dec). */
+:is([data-task-row], [data-card], [data-task-card]) [data-row]:focus-visible { background-color: transparent; }
+:is([data-task-row]:not([data-open]), [data-card], [data-task-card]):has([data-row]:focus-visible:not([data-picked])) { background-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 /* Menu and list lines already fill where the keys are. */
 :is([data-row], [role='option'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) :focus-visible,
 :is([role='option'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus-visible { outline: none; }

@@ -1414,7 +1414,7 @@ function KindList({ still }: { still: boolean }): React.JSX.Element {
                   <Icon className="mt-0.5 size-3.5 shrink-0" style={{ color: type.tint }} />
                   <span className="min-w-0 leading-tight">
                     <span className="block text-[0.9375rem] font-medium text-foreground">{type.label}</span>
-                    <span className="block text-[0.875rem] text-muted-foreground">{WHAT[type.id]}</span>
+                    <span className="block text-[0.875rem] text-pretty text-muted-foreground">{WHAT[type.id]}</span>
                   </span>
                 </motion.li>
               )

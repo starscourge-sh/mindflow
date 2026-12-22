@@ -860,7 +860,7 @@ try {
       // Its "…" there is the goal's own, as on Goals: never a note's rows a goal has no use for (the review, 17 Dec,
       // rows 14 to 16: "Stick on the desktop" made a sticky called "Gem"; Archive, Read, Up next and Save as showed).
       if (win) {
-        await win.locator('[data-goal-body] [data-note-head] [data-row-menu-button]').first().click({ timeout: 4000 }).catch(() => {}); await win.waitForTimeout(600)
+        await win.locator('[data-open] [data-note-head] [data-row-menu-button]').first().click({ timeout: 4000 }).catch(() => {}); await win.waitForTimeout(600)
         const rows = await win.evaluate(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((one) => one.textContent.replace(/\s+/g, ' ').trim()))
         await win.keyboard.press('Escape')
         check(`…its "…" in ${small ? 'the small window' : 'the new window'} is the goal's own: a link to copy and the Bin, none of a note's rows (Stick on the desktop, Archive, Read, Up next, Save as, Publish)`,

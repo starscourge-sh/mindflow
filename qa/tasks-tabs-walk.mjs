@@ -1058,6 +1058,9 @@ try {
   check('a weekly task ticked comes back with its ticked subtask to do again, and Undo ticks it as it was', fernWas === 'done' && fernNext === 'open' && (await fernIs()) === 'done', JSON.stringify({ fernWas, fernNext, after: await fernIs() }))
   await h.locator('[data-matrix-list] [data-card]').first().click(); await h.waitForTimeout(1500)
   const boxes = await h.evaluate(() => [...document.querySelectorAll('[data-matrix-list]')].map((one) => Math.round(one.getBoundingClientRect().width)))
+  // The card just opened, still holding the focus: one fill over the whole card, never a square over its words (22 Dec).
+  const filled = await h.evaluate(() => { const row = document.activeElement?.closest('[data-card] [data-row]'); return row && { row: getComputedStyle(row).backgroundColor, card: getComputedStyle(row.closest('[data-card]')).backgroundColor } })
+  check('the opened card is one shape: nothing drawn over its words alone', !filled || /, 0\)$|transparent/.test(filled.row), JSON.stringify(filled))
   check('the matrix beside an open task: every box at least 200px wide, none squeezed to a sliver', boxes.length === 4 && boxes.every((w) => w >= 200), JSON.stringify(boxes))
   // There "Hand off or batch" and its "Send it here" broke over two lines each, and a name that filled its line had an
   // empty line under it, where the unseen "+ time" had gone (22 Dec).
