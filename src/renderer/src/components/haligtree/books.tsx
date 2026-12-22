@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSideEnds } from '@/lib/side-ends'
 import { animate, motion, useMotionValue, useFollowValue, useTransform, useVelocity, type MotionValue } from 'motion/react'
 import { still } from '@/lib/motion'
-import { onlyRealLeaves, realMove } from '@/lib/real-move'
+import { realMove } from '@/lib/real-move'
 import { BookBox, clothOf } from './book-box'
 import { OtherCover, ShelfCover, cardInks, cardOf, seedOf } from './reader-card'
 import { Book as BookIcon, Plus } from 'lucide-react'
@@ -486,7 +486,7 @@ function ShelfBook({ book, said, up: pointedAt, ownSeed, at, keyed, lit, onPick,
   const seed = book.current ? (ownSeed ?? seedOf(book.name)) : (card?.seed ?? seedOf(book.name))
   return (
     <DropdownMenuItem asChild data-book={book.id} data-shelf-book={book.id} data-carried={carried || undefined} aria-current={book.current || undefined} aria-label={`${book.name}, ${said.toLowerCase()}`}
-      onContextMenu={onMenu} onSelect={onPick} onPointerLeave={onlyRealLeaves}
+      onContextMenu={onMenu} onSelect={onPick}
       onKeyDown={(event) => {
         if (!event.altKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
         event.preventDefault()

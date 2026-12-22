@@ -36,24 +36,26 @@ export function realMove(event: Event | { nativeEvent: Event }): boolean {
   return seen?.event === native ? seen.moved : true
 }
 
-/**
- * For a Radix menu row's `onPointerLeave`: a pointer at rest has not left it, the page only moved under it (a shelf
- * book turning out beside it). Radix gives the menu itself the focus on a leave, and then the arrow keys start again
- * from the top; prevented, the row keeps it.
- */
-export function onlyRealLeaves(event: { clientX: number; clientY: number; preventDefault: () => void }): void {
-  const seen = last.pointermove
-  if (seen && seen.x === event.clientX && seen.y === event.clientY) event.preventDefault()
-}
+type Pointer = { nativeEvent: Event; clientX: number; clientY: number; preventDefault: () => void }
 
 /**
- * For a Radix menu row's `onPointerMove`: Radix leaves the highlight alone
- * once the event is prevented, so a pointer at rest does not take it.
+ * For every Radix menu row, its pointer handlers: `{...onlyRealPointer(props)}` after its props. Radix leaves the
+ * highlight and the focus alone once the event is prevented, so a pointer at rest neither takes a row nor leaves one.
+ * Nothing left it: the page changed under it. A shelf book turned out beside it; or, by keys, a menu opened from
+ * "Look" › "Pictures' palette" over the resting pointer, and Radix answered the leave by taking the focus back to the
+ * first menu, which shut the two after it (22 Dec).
  */
-export function onlyRealMoves<E extends { nativeEvent: Event; preventDefault: () => void }>(own?: (event: E) => void): (event: E) => void {
-  return (event) => {
-    own?.(event)
-    if (!realMove(event)) event.preventDefault()
+export function onlyRealPointer<Move extends Pointer, Leave extends Pointer>(own: { onPointerMove?: (event: Move) => void; onPointerLeave?: (event: Leave) => void }): { onPointerMove: (event: Move) => void; onPointerLeave: (event: Leave) => void } {
+  return {
+    onPointerMove: (event) => {
+      own.onPointerMove?.(event)
+      if (!realMove(event)) event.preventDefault()
+    },
+    onPointerLeave: (event) => {
+      own.onPointerLeave?.(event)
+      const seen = last.pointermove
+      if (seen && seen.x === event.clientX && seen.y === event.clientY) event.preventDefault()
+    }
   }
 }
 

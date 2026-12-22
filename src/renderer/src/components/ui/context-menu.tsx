@@ -9,7 +9,7 @@ import { byKeys, markKeyed } from "@/lib/motion"
 import { escOneLayer } from "@/lib/menu-keys"
 import { Highlight, makeLight, spotOf } from "@/components/haligtree/glide"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
-import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
+import { notTheOpeningRelease, onlyRealPointer } from "@/lib/real-move"
 import { withMenuIcon } from "./menu-icon"
 import { ChevronRight as ChevronRightIcon } from '@/components/ui/icons'
 import { FLOAT_ROOM } from "@/lib/traffic-lights"
@@ -255,7 +255,7 @@ function ContextMenuItem({
       )}
       {...props}
       onClickCapture={props.asChild ? holdForBlink(props.onClickCapture) : props.onClickCapture}
-      onPointerMove={onlyRealMoves(props.onPointerMove)}
+      {...onlyRealPointer(props)}
       onPointerUp={notTheOpeningRelease(props.onPointerUp)}
     >
       {props.asChild ? children : withMenuIcon(children)}
@@ -280,7 +280,7 @@ function ContextMenuSubTrigger({
         className
       )}
       {...props}
-      onPointerMove={onlyRealMoves(props.onPointerMove)}
+      {...onlyRealPointer(props)}
     >
       {withMenuIcon(children)}
       {/* After a trail (what it holds now, Kind's “Note”), the arrow sits beside it, never halfway. */}

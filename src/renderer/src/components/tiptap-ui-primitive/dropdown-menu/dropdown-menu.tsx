@@ -3,7 +3,7 @@ import { cn } from "@/lib/tiptap-utils"
 
 import "@/components/tiptap-ui-primitive/dropdown-menu/dropdown-menu.scss"
 import { openChime } from "@/lib/sound"
-import { notTheOpeningRelease, onlyRealMoves } from "@/lib/real-move"
+import { notTheOpeningRelease, onlyRealPointer } from "@/lib/real-move"
 import { quietClose } from "@/lib/quiet-focus"
 import { escOneLayer } from "@/lib/menu-keys"
 import { useShieldedOpen, useShutForSearch } from "@/components/ui/context-menu"
@@ -84,7 +84,7 @@ function DropdownMenuItem({
       data-variant={variant}
       className={cn("tiptap-dropdown-menu-item", className)}
       {...props}
-      onPointerMove={onlyRealMoves(props.onPointerMove)}
+      {...onlyRealPointer(props)}
       onPointerUp={notTheOpeningRelease(props.onPointerUp)}
     />
   )
@@ -115,7 +115,7 @@ function DropdownMenuSubTrigger({
       data-inset={inset}
       className={cn("tiptap-dropdown-menu-sub-trigger", className)}
       {...props}
-      onPointerMove={onlyRealMoves(props.onPointerMove)}
+      {...onlyRealPointer(props)}
     >
       {children}
     </DropdownMenuPrimitive.SubTrigger>
