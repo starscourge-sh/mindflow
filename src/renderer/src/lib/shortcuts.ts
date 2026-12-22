@@ -459,7 +459,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: READS, keys: 'snooze\u00a0until\u00a0monday', does: 'In a task: out of sight until then (“show again friday” too)', where: READS },
   { group: READS, keys: 'end\u00a0of\u00a0month', does: 'In a task: a day said as you say it (“eod”, “end of next week”, “day after tomorrow”)', where: READS },
   // What ⌘K does with words typed in it, each its first row as you type it.
-  { group: ASKS, keys: 'kind:quote', does: 'Only one kind: quote, word, link, todo, question or note', where: ASKS },
+  { group: ASKS, keys: 'kind:quote', does: 'Only one kind: quote, term, link, task, question or note', where: ASKS },
   { group: ASKS, keys: 'rating:5', does: 'Only notes with that property: author:le guin, status:reading, year:1965, or any your notes have; rating: alone finds every one with a rating. Works in a list’s own search too', where: ASKS },
   { group: ASKS, keys: 'christmas', does: 'A day (“fri”, “3 nov”, “in 2 weeks”): goes to it on the Calendar', where: ASKS },
   { group: ASKS, keys: '20\u00a0min', does: 'The time you have (“i have 45”): the tasks that fit it', where: ASKS },

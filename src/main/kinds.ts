@@ -16,6 +16,9 @@ export const RETIRED: Record<string, { kind: string; tag?: string }> = {
   book: { kind: 'note', tag: 'book' }
 }
 
+/** The kinds called something else on the screen than in the book: a person types the word they see (`kind:task`). */
+export const KIND_SHOWN: Record<string, string> = { task: 'todo', term: 'word' }
+
 /** Another note's name inside a link to it: a link in a document, or one written out in plain words. */
 const LINK_NAME = /"label":"(?:[^"\\]|\\.)*"|\[\[[^\]\n]*\]\]/g
 /** Stored words without the names of the notes they link to: a link's name is the other note's words, never this one's. */

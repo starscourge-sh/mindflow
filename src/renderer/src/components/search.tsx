@@ -295,7 +295,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const flip = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id])
   // The words that narrow a search (`rating:5`, `kind:quote`): this book's own, so none is offered that finds nothing.
   const inUse = useLive(() => (menus ? notes.propNames() : Promise.resolve([])), NO_NAMES, [menus])
-  const narrows = useMemo(() => searchWords(CAPTURE_TYPES.map((one) => one.id), inUse), [inUse])
+  const narrows = useMemo(() => searchWords(CAPTURE_TYPES.map((one) => one.label), inUse), [inUse])
   const words = plainOf(query, narrows)
   const narrowed = words.length < query.trim().split(/\s+/).filter(Boolean).length
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { forgiven, wordsOf } from './near'
 import { KEPT_SQL, passes, propertyFilters } from './property-words'
-import { RETIRED } from './kinds'
+import { KIND_SHOWN, RETIRED } from './kinds'
 import { NOTE_KEY } from './name'
 import { mdWords } from './md-words'
 import { LABEL, LIST, MEANING, like } from './book-words'
@@ -137,7 +137,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     // The kinds that went: kind:excerpt is a quote, kind:bit and kind:book their tags.
     const asked = words.find((word) => word.startsWith('kind:'))?.slice(5)
     const retired = asked ? RETIRED[asked] : undefined
-    const kind = retired ? (retired.tag ? undefined : retired.kind) : asked
+    const kind = retired ? (retired.tag ? undefined : retired.kind) : asked && (KIND_SHOWN[asked] ?? asked)
     const terms = [...words.filter((word) => !word.startsWith('kind:')), ...(retired?.tag ? [`#${retired.tag}`] : [])].map((word) => word.toLowerCase())
     const fits = filters.length ? filtering(db, filters) : null
     const rows = searchable(stamp).filter((one) => (!kind || one.kind === kind) && (!types || types.has(one.type)) && !(forOthers && one.private) && (!fits || fits(one)))

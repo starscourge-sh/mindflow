@@ -4,6 +4,7 @@ import { defineConfig } from 'electron-vite'
 import { searchForWorkspaceRoot, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { oneReload } from './scripts/one-reload'
 
 // Excalidraw loads its hand-drawn fonts at runtime and falls back to a CDN
 // when it cannot find them locally, which an offline app has no business
@@ -134,7 +135,7 @@ export default defineConfig({
         '@': resolve('src/renderer/src')
       }
     },
-    plugins: [react(), tailwindcss(), shims(), named()],
+    plugins: [oneReload(), react(), tailwindcss(), shims(), named()],
     // Harper (grammar and spelling fixes) finds its WebAssembly beside its own file. Bundled ahead of time under the
     // dev server it moved to node_modules/.vite/deps without it, the dev server answered with the app's page, and
     // the editor's spelling fixes failed ("expected magic word 00 61 73 6d"). Left as it ships, it finds the file.

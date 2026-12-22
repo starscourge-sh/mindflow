@@ -35,6 +35,8 @@ const note = (id: string, words: string, fields: Record<string, unknown>, at: nu
 note('best', 'The Dispossessed, and why the wall matters', { author: 'Ursula Le Guin', rating: 5, reread: true }, 0)
 for (let at = 1; at <= 200; at++) note(`other${at}`, `Book ${at}, read on page 5 of the list`, { author: 'Someone Else', rating: 3 }, at)
 note('secret', 'What the wall means to me', { rating: 1 }, 300, 1)
+db.prepare("insert into captures (id, body, kind, status, source, fields, captured_at, private) values ('sfumato', 'Sfumato', 'word', 'filed', '', '{}', '2025-06-01', 0)").run()
+db.prepare("insert into tasks (id, number, status, title, notes, created_at) values ('post', 1, 'open', 'Post the letter', '', '2025-06-01')").run()
 const finder = bookFinder(db, { wordsOf: () => '', known: () => new Map() } as unknown as Parameters<typeof bookFinder>[1])
 const ids = (typed: string, ...more: unknown[]): string[] => finder.find(1, typed, ...(more as [])).map((one: { id: string }) => one.id)
 
@@ -44,6 +46,11 @@ test('a reader finds the book they rated 5, however long ago they read it', () =
   assert.deepEqual(ids('wall author:le guin rating:5'), ['best'], 'words first, then two filters')
   assert.deepEqual(ids('reread:yes'), ['best'], 'a yes or no, whose word stands nowhere in the note')
   assert.deepEqual(ids('rating:4'), [], 'none rated 4: nothing, never near ones')
+})
+
+test('a kind is asked for by the name it has on the screen, and by the older one', () => {
+  for (const typed of ['kind:task', 'kind:todo']) assert.deepEqual(ids(typed), ['post'], typed)
+  for (const typed of ['kind:term', 'kind:word']) assert.deepEqual(ids(typed), ['sfumato'], typed)
 })
 
 test('an assistant searching the book gets notes that say the word, never one that is private', () => {
