@@ -12,8 +12,8 @@
 export type Layout = {
   top: string[]
   groups: Record<string, string[]>
-  /** A group (or, with `folder`, a folder) this change makes. */
-  make?: { id: string; name: string; folder?: boolean }
+  /** A group this change makes. */
+  make?: { id: string; name: string }
   /** Groups to bring back as they were, for an Undo of what took them apart. */
   revive?: { id: string; name: string; icon: string | null; color: string | null; folded: number; folder?: number }[]
 }
@@ -337,15 +337,14 @@ export function dropMany(layout: Layout, ids: string[], target: string, how: How
 }
 
 /**
- * A group (not a folder: `folders`) left with one note, or none, comes apart, as
- * it always did: what was in it stays where it was, in whatever held it. A
- * folder is a place and stays, empty or not; only Delete takes one away.
+ * A group left with one note, or none, comes apart, as it always did: what was in
+ * it stays where it was, in whatever held it. `keep`: the ones that stay as they are.
  */
-export function tidy(layout: Layout, folders: Set<string> = new Set()): { layout: Layout; dissolved: string[] } {
+export function tidy(layout: Layout, keep: Set<string> = new Set()): { layout: Layout; dissolved: string[] } {
   const dissolved: string[] = []
   let now = layout
   for (let pass = 0; pass < 3; pass++) {
-    const gone = Object.keys(now.groups).filter((group) => !folders.has(group) && now.groups[group].length < 2)
+    const gone = Object.keys(now.groups).filter((group) => !keep.has(group) && now.groups[group].length < 2)
     if (!gone.length) break
     dissolved.push(...gone)
     const was = now

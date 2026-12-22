@@ -16,7 +16,7 @@ type Separated = { group: Record<string, string | number | null>; ids: string[];
 export const groups = {
   list: (list: string) => call<NoteGroup[]>('groups', list),
   arrange: (list: string, layout: Layout) => call<boolean>('groups:arrange', list, layout),
-  set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; folded?: boolean; folder?: boolean; ifName?: string }) => call<boolean>('groups:set', id, patch),
+  set: (id: string, patch: { name?: string; icon?: string | null; color?: string | null; folded?: boolean; ifName?: string }) => call<boolean>('groups:set', id, patch),
   separate: (id: string) => call<Separated | null>('groups:separate', id),
   restore: (was: Separated) => call<boolean>('groups:restore', was),
   holds: (id: string) => call<{ notes: { type: string; id: string }[]; groups: string[] }>('groups:holds', id),
@@ -24,7 +24,6 @@ export const groups = {
   clone: (list: string, ids: string[]) => call<string[]>('groups:clone', list, ids),
   unclone: (ids: string[]) => call<boolean>('groups:unclone', ids),
   note: (id: string | null) => call<string | null>('groups:note', id),
-  make: (list: string, name: string, parent: string | null = null, folder = true) => call<string>('groups:make', list, name, parent, folder),
   remove: (id: string) => call<boolean>('groups:delete', id),
   /** `list`: whose group a note leaves when taken out of every one (`group` null): Writing's, or Gems' ('nugget'). */
   place: (moves: { id: string; group: string | null; order?: number | null }[], list?: string) => call<{ id: string; group: string | null; order: number | null }[]>('groups:place', moves, list),
@@ -63,8 +62,6 @@ export function useKept<T>(name: string, read: () => Promise<T>, initial: T, dep
 }
 /** Kept by name, so a page opened again starts on its groups, not on a plain list that sorts itself a beat later. */
 export const useGroups = (list: string): NoteGroup[] => useKept('groups', () => groups.list(list), [] as NoteGroup[], [list])
-/** A folder, not a group: older kept copies (before the column) count as folders. */
-export const isFolder = (group: Pick<NoteGroup, 'folder'> | undefined): boolean => !!group && group.folder !== 0
 
 /** The colours a group can take: the editor's own, light and dark. */
 export const GROUP_COLORS = ['gray', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const

@@ -59,7 +59,7 @@ import { num } from '../../../../main/dates'
  * small label by the pointer says it in words.
  */
 
-export type GroupView = { id: string; name: string; /** A folder: a place that opens, never a panel that folds. */ folder: boolean; icon: string | null; color: string | null; open: boolean; members: string[]; /** Coming apart (left with one note): drawn going. */ parting?: boolean; /** Its imported notes not yet sorted. */ unsorted?: string[] }
+export type GroupView = { id: string; name: string; icon: string | null; color: string | null; open: boolean; members: string[]; /** Coming apart (left with one note): drawn going. */ parting?: boolean; /** Its imported notes not yet sorted. */ unsorted?: string[] }
 /** A part of a group: one of its notes, or a subgroup and its notes. */
 export type Part = { entry: Entry } | { group: GroupView; entries: Entry[]; /** Its own notes and subgroups, three levels deep. */ parts?: Part[] }
 /** The rows a part shows: one for a note, and an open subgroup's own on show, folded ones inside it left out. */
@@ -102,8 +102,8 @@ export type Folds = {
   /** In your own order: false while sorted some other way, when only joining or leaving a group means anything. */
   ordered: boolean
   /** What a drop would leave, worked out as the drop itself is: the layout before and after, and the rows on show after, in order. Null when nothing would change. */
-  /** `root`: the folder open as the page, if any: being in it is being loose in this list. `folders`: which groups are folders, the open one too. */
-  preview: (ids: string[], target: string, how: How) => { before: Layout; after: Layout; shown: string[]; root: string | null; folders: Set<string> } | null
+  /** `root`: the group open as the page, if any: being in it is being loose in this list. */
+  preview: (ids: string[], target: string, how: How) => { before: Layout; after: Layout; shown: string[]; root: string | null } | null
   /** A drop, for the list to work out and save: `ids` is everything carried, in the order it is read. */
   onDrop: (ids: string[], target: string, how: How) => void
   /** The rows picked (⌘-click, ⇧-click, x): carrying one of them carries them all. */
@@ -113,7 +113,7 @@ export type Folds = {
   onFold: (group: GroupView, open: boolean) => void
   /** A note just made in a group, to open. */
   onNewNote: (id: string) => void
-  /** A folder opened, as Finder opens one: the list shows only what it holds. */
+  /** A group opened as a page: the list shows only what it holds. */
   onOpenFolder?: (id: string) => void
   /** The group whose name is being written, as one just made is. */
   renaming: string | null
@@ -435,14 +435,9 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
       const n = ids.length
       const some = n > 1 ? `${num(n)} ` : ''
       const outer = make ? groupOf(land.after, KEY + into) ?? null : null
-      // Inside a folder a new group is simply a group there; inside a group it is a subgroup, as the old list said. The
-      // folder open as the page counts: a new group loose on a folder's own page is a group, never "New subgroup" (22-2).
-      const sub = !!outer && !land.folders.has(outer)
-      // Into a folder the notes leave the list for the folder's own page, as the sidebar's folders say: moved, not added.
-      const away = !!into && land.folders.has(into)
       const words =
-        make ? (sub ? (n > 1 ? `New subgroup of ${num(n + 1)}` : `New subgroup in ${name(outer)}`) : n > 1 ? `New group of ${num(n + 1)}` : 'New group')
-        : into !== own ? (into ? (isGroup(lead) ? `Put inside ${name(into)}` : away ? `Move ${some}into ${name(into)}` : own ? `Move ${some}to ${name(into)}` : `Add ${some}to ${name(into)}`) : isGroup(lead) ? `Move out of ${name(own)}` : `Remove ${some}from ${name(own)}`)
+        make ? (outer ? (n > 1 ? `New subgroup of ${num(n + 1)}` : `New subgroup in ${name(outer)}`) : n > 1 ? `New group of ${num(n + 1)}` : 'New group')
+        : into !== own ? (into ? (isGroup(lead) ? `Put inside ${name(into)}` : own ? `Move ${some}to ${name(into)}` : `Add ${some}to ${name(into)}`) : isGroup(lead) ? `Move out of ${name(own)}` : `Remove ${some}from ${name(own)}`)
         : `${n > 1 ? `Move ${num(n)} here` : 'Move here'}${ordered || ownSort ? '' : ' · Custom order'}`
       // In the gap row's own group (or first in the group whose row it is), the room sits close under it.
       const gapRow = gap !== null && gap >= 0 ? keys[gap] : undefined
@@ -516,8 +511,8 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
     if (!one.group || one.group.open) index += shownIn(one)
     return { one, start }
   })
-  // A group drawn as a panel (a folder is a plain row) stands 12px clear of whatever is next to it, as the islands do.
-  const panel = (n: number): boolean => !!lines[n]?.one.group && !lines[n].one.group?.folder
+  // A group, drawn as a panel, stands 12px clear of whatever is next to it, as the islands do.
+  const panel = (n: number): boolean => !!lines[n]?.one.group
   const airAbove = (n: number): string => (n > 0 && !lines[n].one.head && (panel(n) || panel(n - 1)) ? 'pt-2.5' : '')
   const line = lines.findIndex(({ one, start }) => cursor >= start && cursor < start + ((!one.group || one.group.open) ? shownIn(one) : 0))
   const row = (entry: Entry, at: number, inner?: CSSProperties, indent?: number): React.JSX.Element => (
@@ -546,7 +541,6 @@ export function GroupedList({ bundles, ordered, preview, onDrop, picked, onLetGo
             sizeOf={({ one }) => (one.group?.open ? estimate * (1 + shownIn(one)) : estimate)}>
             {({ one, start }, n) =>
               one.group ? (
-                // A folder row keeps the rows' own rhythm, as Finder's list does: no air of its own above or below.
                 <div className={airAbove(n)}>
                 {block(one.group, one.entries, one.parts, start)}
                 </div>
@@ -807,8 +801,6 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
   const [pointing, setPointing] = useState(false)
   const [parted, setParting] = useState(false)
   const parting = parted || !!group.parting
-  // A folder is a place: one row that opens it. A group is the panel it always was, its notes inside it in the list.
-  const place = group.folder
   // Just made: its row unfolds above the two notes, a moment after it is drawn.
   const [arrived, setArrived] = useState(!born || still() || byKeys())
   useEffect(() => {
@@ -845,8 +837,8 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
     setParting(true)
     setTimeout(async () => {
       const was = await groups.separate(group.id)
-      if (!was) return (setParting(false), refuse(place ? 'That folder is already gone' : 'That group is already gone'))
-      toast(place ? `Deleted ${group.name}: ${count === 1 ? 'its note moved up' : count ? `its ${num(count)} notes moved up` : 'it was empty'}` : `Separated: ${count === 1 ? 'the note stays' : `all ${num(count)} notes stay`}`,
+      if (!was) return (setParting(false), refuse('That group is already gone'))
+      toast(`Separated: ${count === 1 ? 'the note stays' : `all ${num(count)} notes stay`}`,
         () => void groups.restore(was).then(() => chime('gather')))
     }, still() ? 0 : 140 + count * 40)
   }
@@ -874,10 +866,9 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
       data-landing={landing ? '' : undefined}
       onPointerOver={(event) => setOver(!(event.target as Element).closest('[data-group-block]') || (event.target as Element).closest('[data-group-block]') === event.currentTarget)}
       onPointerLeave={() => setOver(false)}
-      // At the top level its panel is the rows' own box: folded, it is one row's box, and what is in it starts and ends where every other row does.
-      data-folder-row={place ? '' : undefined}
       // A group inside a group stands in from its parent's sides, its panel inside the parent's, never edge to edge (16 Nov).
-      className={cn('group/fold relative isolate', inner && !place && 'mx-3 px-1 py-0.5')}
+      // At the top level its panel is the rows' own box: folded, it is one row's box, and what is in it starts and ends where every other row does.
+      className={cn('group/fold relative isolate', inner && 'mx-3 px-1 py-0.5')}
       style={{ '--group-tint': tint ?? 'var(--foreground)' } as CSSProperties}
     >
       {/* The panel: always there, faint, with a hairline round it; deeper while pointed at, or while something is about to happen to it. */}
@@ -887,8 +878,6 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
         className={cn(
           'pointer-events-none absolute inset-0 -z-10 origin-top transition-[opacity,scale] duration-200 motion-reduce:transition-none',
           carried && 'opacity-0!',
-          // A folder has no box of its own: its panel shows only to light where a drop would land. A group's is always there.
-          place && !landing && 'opacity-0',
           parting && 'scale-[0.98] opacity-0!',
           !arrived && 'scale-[0.97] opacity-0'
         )}
@@ -912,40 +901,17 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
               <ContextMenu onOpenChange={setMenu}>
                 <ContextMenuTrigger asChild data-row-menu>
                   {renaming ? (
-                    <div className={cn(ROW_SHAPE, place ? ROW_PAD : HEAD, 'data-[state=open]:bg-transparent!')}>
-                      <PopoverAnchor asChild>{place ? <GroupTile group={group} empty={count === 0} /> : <PanelTile group={group} onIcon={() => setPicking(true)} />}</PopoverAnchor>
+                    <div className={cn(ROW_SHAPE, HEAD, 'data-[state=open]:bg-transparent!')}>
+                      <PopoverAnchor asChild><PanelTile group={group} onIcon={() => setPicking(true)} /></PopoverAnchor>
                       <NameInPlace
                         initial={group.name}
                         suggested={suggested}
-                        label={place ? 'Folder name' : 'Group name'}
+                        label="Group name"
                         onDone={(words) => (words === null ? onRenaming(false) : rename(words))}
-                        className={cn('min-w-0 flex-1 rounded-sm bg-transparent outline-none placeholder:text-muted-foreground', place ? 'text-control font-medium' : 'text-xs font-semibold')}
-                        placeholder={place ? 'Name the folder' : 'Name the group'}
+                        className={"min-w-0 flex-1 rounded-sm bg-transparent text-xs font-semibold outline-none placeholder:text-muted-foreground"}
+                        placeholder="Name the group"
                       />
                     </div>
-                  ) : place ? (
-                    <button
-                      type="button"
-                      data-group-row={group.id}
-                      aria-label={name}
-                      // A folder is a place, as in Finder: a click or Enter opens it, and nothing unfolds in the list.
-                      onClick={() => onOpenFolder && (chime('open'), onOpenFolder(group.id))}
-                      onKeyDown={(event) => {
-                        if ((event.key === 'Enter' || event.key === ' ') && onOpenFolder) return (event.preventDefault(), event.stopPropagation(), chime('open'), onOpenFolder(group.id))
-                        if (event.key === 'F2') (event.preventDefault(), onRenaming(true))
-                      }}
-                      // A row as tall as a page's, its folder in the thumbnail's own box, its name on the titles' line, its count on the right.
-                      className={cn(ROW_SHAPE, ROW_PAD, 'cursor-pointer hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent/60')}
-                      style={{ paddingRight: sortPill ? '19rem' : undefined }}
-                    >
-                      <PopoverAnchor asChild><GroupTile group={group} empty={count === 0} /></PopoverAnchor>
-                      {/* A page's two lines: its name, and under it the quiet line saying what it holds, in this list's own
-                          word ("Empty" for none, never "0 pages"), as a page's says its age (note-list.tsx ListRow). */}
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span data-folder-row-name="" className="min-w-0 truncate text-foreground"><AppNamed id={group.id} text={name} /></span>
-                        <span data-folder-held="" className="truncate text-xs text-muted-foreground tabular-nums">{count ? <><Count n={count} /> {count === 1 ? noun : `${noun}s`}</> : 'Empty'}</span>
-                      </span>
-                    </button>
                   ) : (
                     <button
                       type="button"
@@ -988,7 +954,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
                   onClick={() => onSort(group.unsorted!)}
                   onPointerDown={(event) => event.stopPropagation()}
                   className="absolute top-1/2 flex h-6 -translate-y-1/2 cursor-pointer! items-center gap-1.5 rounded-full px-2.5 text-control font-medium text-foreground transition-[filter] hover:brightness-95 dark:hover:brightness-125"
-                  style={{ right: place ? '6rem' : '2rem', background: `color-mix(in srgb, var(--tt-color-text-orange) 14%, var(--background))` }}
+                  style={{ right: '2rem', background: `color-mix(in srgb, var(--tt-color-text-orange) 14%, var(--background))` }}
                 >
                   <span aria-hidden className="size-1.5 rounded-full shrink-0 bg-[var(--tt-color-text-orange)]" />
                   <span className="tabular-nums"><Rolling text={group.unsorted.length} /> to sort</span>
@@ -998,7 +964,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
               </Tip>
             )}
             {/* A group's ×, shown while it is pointed at: Separate, its notes staying where they are. */}
-            {!place && !renaming && (
+            {!renaming && (
               <Tip label={`Separate: keeps ${count === 1 ? 'the note' : `all ${num(count)} notes`}`}>
                 <button
                   type="button"
@@ -1018,7 +984,7 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
           </CarryRow>
         </div>
       </div>
-      <Fold open={!place && group.open && !carried}>
+      <Fold open={group.open && !carried}>
         {(() => {
           const one = ({ part, at }: (typeof placed)[number], index: number): React.JSX.Element =>
             'entry' in part
@@ -1038,14 +1004,14 @@ export function GroupBlock({ group, entries, parts, start, cursor, estimate, row
             // Inside its panel, as a group always showed them: the panel round them is what holds them.
             <div className="flex flex-col gap-px pb-1">{placed.map(one)}</div>
           ) : (
-            // A folder made empty, or emptied: it stays, as a row of its own in the list's shape (a dashed tile,
+            // A group with nothing in it: a row of its own in the list's shape (a dashed tile,
             // a line and a quiet line under it, on the page titles' edge), and a click starts its first note.
             <div className="pb-1">
               <button type="button" data-group-empty onClick={() => (chime('open'), onNewNote(group.id))} className={cn(ROW_SHAPE, ROW_PAD, 'hover:bg-accent/60')}>
                 <span className={cn(ROW_TILE, 'border border-dashed border-foreground/20 text-muted-foreground')}><Plus className="size-4" /></span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-control text-foreground">{group.folder ? 'Nothing in it yet' : 'Nothing in this group yet'}</span>
-                  <span className="text-meta text-muted-foreground">{group.folder ? 'Drag notes in, or click to start one' : 'Drag a note onto it, or click to start one'}</span>
+                  <span className="text-control text-foreground">Nothing in this group yet</span>
+                  <span className="text-meta text-muted-foreground">Drag a note onto it, or click to start one</span>
                 </span>
               </button>
             </div>
@@ -1110,18 +1076,16 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
 }): React.JSX.Element {
   const later = (run: () => void) => () => void setTimeout(run, 0)
   const left = group.unsorted ?? []
-  // A folder's menu says folder; a group's says group, as its menu always did.
-  const word = group.folder ? 'folder' : 'group'
   // Read as the menu opens (it is drawn only while open): its notes' web links, for "Copy all links".
   const [links, setLinks] = useState<string[]>([])
   useEffect(() => void groups.links(group.id).then(setLinks), [group.id])
   return (
     <ContextMenuContent className="w-56" onCloseAutoFocus={(event) => event.preventDefault()}>
       <MenuIsland title="Open">
-      {onOpenFolder && <ContextMenuItem data-group-open onSelect={later(onOpenFolder)}>{group.folder ? 'Open folder' : 'Open as a page'}</ContextMenuItem>}
+      {onOpenFolder && <ContextMenuItem data-group-open onSelect={later(onOpenFolder)}>Open as a page</ContextMenuItem>}
       {left.length > 0 && onSort && <ContextMenuItem onSelect={later(() => onSort(left))}>Sort these ({num(left.length)})</ContextMenuItem>}
       {left.length > 0 && onSorted && <ContextMenuItem onSelect={() => onSorted(left, true)}>Mark all as sorted</ContextMenuItem>}
-      <ContextMenuItem onSelect={() => void groups.note(group.id).then((id) => id && (chime('promote'), onNewNote(id)))}>New {noun} in {word}</ContextMenuItem>
+      <ContextMenuItem onSelect={() => void groups.note(group.id).then((id) => id && (chime('promote'), onNewNote(id)))}>New {noun} in group</ContextMenuItem>
       {/* No "Duplicate": a group gathers notes, and a copy of each note is the duplicate content the book avoids. */}
       {/* Only when its notes hold a web link: a line that would say "no links" is not offered. */}
       {links.length > 0 && (
@@ -1158,12 +1122,12 @@ export function GroupMenu({ group, members, holdsGroups = false, onOpenFolder, o
       {noun !== 'goal' && <ContextMenuItem data-group-kind onSelect={() => askFolder(members.map((id) => ({ type: 'capture' as const, id })))}>
         <Hinted label={`Keep its ${noun}s in folder…`} hint="The group stays as it is" />
       </ContextMenuItem>}
-      <ContextMenuItem onSelect={() => void archive(noun === 'goal' ? 'nuggets' : 'captures', members, true)}>Archive {word}</ContextMenuItem>
-      {/* Deleting a folder or group takes what is in it to the Bin, as Finder
+      <ContextMenuItem onSelect={() => void archive(noun === 'goal' ? 'nuggets' : 'captures', members, true)}>Archive group</ContextMenuItem>
+      {/* Deleting a group takes what is in it to the Bin, as Finder
           and Notion do; keeping the notes is the other choice. Drawn as the
           sidebar's folder menu draws them: a hint under each, the delete last, in red. */}
-      {members.length > 0 && <ContextMenuItem data-folder-delete data-group-separate-item onSelect={onSeparate}>{group.folder ? <Hinted label={`Delete folder, keep its ${noun}s`} hint="They move up a level" /> : <Hinted label="Separate" hint={holdsGroups ? `Its ${noun}s and the groups in it stay in the list` : `Its ${noun}s stay in the list`} />}</ContextMenuItem>}
-      <ContextMenuItem data-group-bin variant="destructive" onSelect={() => (members.length ? void binGroup(group.id) : onSeparate())}>{members.length ? <Hinted label={group.folder ? 'Delete folder' : 'Delete group'} hint={`Its ${noun}s go to the Bin too`} /> : group.folder ? 'Delete folder' : 'Delete group'}</ContextMenuItem>
+      {members.length > 0 && <ContextMenuItem data-folder-delete data-group-separate-item onSelect={onSeparate}><Hinted label="Separate" hint={holdsGroups ? `Its ${noun}s and the groups in it stay in the list` : `Its ${noun}s stay in the list`} /></ContextMenuItem>}
+      <ContextMenuItem data-group-bin variant="destructive" onSelect={() => (members.length ? void binGroup(group.id) : onSeparate())}>{members.length ? <Hinted label="Delete group" hint={`Its ${noun}s go to the Bin too`} /> : 'Delete group'}</ContextMenuItem>
       </MenuIsland>
     </ContextMenuContent>
   )

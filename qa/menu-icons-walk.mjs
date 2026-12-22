@@ -148,7 +148,7 @@ const triggers = () => h.evaluate(() => {
 })
 // The first of each kind of thing listed on the page in front, marked to be right-clicked.
 const KINDS = [['task', '[data-task-row] [data-title]'], ['board card', '[data-task-card]'], ['project', '[data-project-row]'], ['deck', '[data-deck-row]'],
-  ['event', '[data-cal-event]'], ['book', '[data-reading-book]'], ['folder', '[data-folder-row]'], ['feed item', '[data-feed-words], [data-feed-quote], [data-feed-title]'],
+  ['event', '[data-cal-event]'], ['book', '[data-reading-book]'], ['folder', '[data-folder-open]'], ['feed item', '[data-feed-words], [data-feed-quote], [data-feed-title]'],
   ['queue item', '[data-queue-row]'], ['row', '[data-row][data-id]']]
 const kinds = () => h.evaluate((KINDS) => {
   for (const el of document.querySelectorAll('[data-mi-row]')) el.removeAttribute('data-mi-row')

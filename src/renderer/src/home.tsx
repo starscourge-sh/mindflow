@@ -653,11 +653,8 @@ const PanePage = memo(function PanePage({ does, pane: key, tab, view, recentOpen
         // Gems is a view of every note marked to remember, wherever it is kept, grouped by kind or in your own groups,
         // never foldered (the owner, 19 Dec: "the gems page is more of a view"). Terms: opened on its Term filter.
         <ItemsView of={view.id === 'nuggets' ? 'gems' : 'questions'} focus={view.focus} terms={view.id === 'nuggets' && view.tab === TERMS}
-          // Gone into to show the note open there (`reveal`), a group is the place you are already at, not a step: the
-          // note stays open and Back is as it was. Asked for (“Open as a page” in its menu), it is a step of its own.
-          folder={view.id === 'nuggets' ? view.folder : undefined} onFolder={(id, reveal) => reveal
-            ? does.setTrail(key, (trail) => ({ ...trail, views: trail.views.map((one, at) => (at === trail.at ? { ...one, folder: id ?? undefined } : one)) }))
-            : does.setView({ id: view.id, folder: id ?? undefined })} onOpen={go} />
+          // “Open as a page” in a group's menu: a step of its own.
+          folder={view.id === 'nuggets' ? view.folder : undefined} onFolder={(id) => does.setView({ id: view.id, folder: id ?? undefined })} onOpen={go} />
       ) : view.id === 'goals' ? (
         <GoalsView focus={view.focus} onOpen={go} />
       ) : view.id === 'taskgoals' ? (

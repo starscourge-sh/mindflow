@@ -299,7 +299,7 @@ export function CapturesView({ title, keep: given, focus, onOpen, archived = fal
   const grouping = !!writingGroups && (density === 'list' || density === 'compact') && !query.trim() && !olderShown
   const shownKept = useMemo(() => (grouping ? asKept(narrowed.flatMap(([, list]) => list)) : null), [grouping, narrowed]) // eslint-disable-line react-hooks/exhaustive-deps
   const folding = useFolding(WRITING_LIST, keptAll, (a, b) => ownWriting.compare(a.id, b.id) || b.createdAt.localeCompare(a.createdAt), ownWriting.order, shownKept,
-    view.sort === 'manual', () => setChosen([]), chosen, () => undefined, undefined, undefined, undefined, undefined, !!writingGroups?.folder)
+    view.sort === 'manual', () => setChosen([]), chosen, () => undefined, undefined)
   const rowById = new Map(kept.map((one) => [one.id, one]))
   const groups: [string, Row[]][] = folding.rows ? [['', folding.rows.flatMap((one) => rowById.get(one.id) ?? [])]] : islanded
   // Counted whole, islands or not: a folded island still holds its notes.

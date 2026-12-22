@@ -87,7 +87,7 @@ import { ThoughtDock } from './thought-bar'
 import { dayjs, num, plural } from '../../../../main/dates'
 import { moment, when } from '@/lib/clock'
 import { Signed } from './signature'
-import { GEM_LIST, groups as noteGroupsApi, isFolder, useGroups, type NoteGroup } from '@/lib/groups'
+import { GEM_LIST, groups as noteGroupsApi, useGroups, type NoteGroup } from '@/lib/groups'
 import { useReveal } from './islands'
 import { cleanName, namesOf, sharedWords } from '@/lib/group-name'
 import { DEPTH, dropMany, flatten, gather, groupId, groupOf, isGroup, KEY, layoutOf, moveMany, reorderAs, sameLayout, step as stepLayout, tidy, type Layout } from '@/lib/group-layout'
@@ -121,7 +121,6 @@ export const itemEntry = (item: KeptNote, menu?: RowItem[] | (() => RowItem[]), 
 }
 /** Under this many questions (or words) on show, Questions lists them as rows, whatever Display says: columns need a long list. */
 const FEW_FOR_COLUMNS = 12
-/** What an empty folder's card is drawn from in a grid: a folder emptied stays, with no note of its own to show. */
 const NO_GROUPS: NoteGroup[] = []
 
 /**
@@ -135,7 +134,6 @@ export function FolderCue({ home }: { home: Folder }): React.JSX.Element {
     </span>
   )
 }
-const EMPTY = (): KeptNote => ({ type: 'capture', kind: 'note', title: '', createdAt: new Date().toISOString() }) as KeptNote
 const rowOf = (item: KeptNote): Entry => {
   // A gem with no source is a note of yours: drawn as one, until it says who or where from.
   const unsourced = !!item.rememberedAt && !item.attribution?.trim() && !item.medium?.trim()
@@ -297,7 +295,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   /** One of your groups opened as a page (its menu's “Open as a page”): the list narrowed to what it holds, a path back out through `onFolder`. */
   folder?: string
   /** `reveal`: gone into to show the note open there, not asked for: the place you are at, never a step of its own. */
-  onFolder?: (id: string | null, reveal?: boolean) => void
+  onFolder?: (id: string | null) => void
   onOpen?: (type: string, id: string) => void
 }): React.JSX.Element {
   // The name its groups, its Display and what arrived are kept under: Gems' stored list name, or Questions'.
@@ -375,11 +373,11 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   // Questions is a view by kind, not a place: every question is a plain row there, and a folder (Writing's or Gems')
   // shows only in the section that owns it. A question in one says so on its row (`inFolder`, qa/questions-no-folders.mjs).
   const folding = useFolding(tier, all, ownOrder, order, ownGroups && (density === 'list' || density === 'compact') && !query.trim() ? everyShown : null,
-    view.sort === 'manual' && plain, () => setChosen([]), chosen, mine, heads, opened?.id, undefined, heads ? (id) => heads.get(id) : undefined, !!inFolder && inFolder.id !== 'unfiled')
+    view.sort === 'manual' && plain, () => setChosen([]), chosen, mine, heads, opened?.id, undefined, heads ? (id) => heads.get(id) : undefined)
   // Under headings (by kind, by date) the list's own rule says which heading a row stands under: carried over another
   // heading's rows nothing opens and nothing is said, for nothing would come of it (carry.tsx's useTargets).
   const underHeads = heads ? { of: (id: string) => heads.get(id), take: () => null, drop: () => undefined } : undefined
-  // As tiles, each group is one folder card; opened, the grid shows only its notes, under a chip back.
+  // As tiles, each group is one card; opened, the grid shows only its notes, under a chip back.
   const noteGroups = ownGroups ? filed : NO_GROUPS
   const tiled = (density === 'grid' || density === 'small') && !query.trim()
   const [inGroup, setInGroup] = useState<string | null>(null)
@@ -389,7 +387,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   const folders = new Map(tiles?.flatMap((one) => ('group' in one ? [[KEY + one.group.id, one] as const] : [])))
   const items = folding.rows
     ?? (folder ? flat.filter((one) => folder.members.includes(one.id))
-      : tiles ? tiles.map((one) => ('group' in one ? ({ ...(one.items[0] ?? EMPTY()), id: KEY + one.group.id, title: one.group.name } as KeptNote) : one.item))
+      : tiles ? tiles.map((one) => ('group' in one ? ({ ...one.items[0], id: KEY + one.group.id, title: one.group.name } as KeptNote) : one.item))
       : flat)
   // A page opened from under a folder unfolded over the list, left where it is (folder-view.tsx): not one of the list's
   // own rows, so ↓↑ and "1 / 2" walk the rows as they stand on the page, the folders' pages among them.
@@ -410,18 +408,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
   const [coming, setComing] = useState<string | null>(() => (focus && !open ? focus : null))
   // However it was opened, the open one's row shows: its group opened, or its folder card gone into, quietly.
   const showing = spread ? peek : coming ?? open?.id
-  // A note in a folder shows only inside it (folders isolate): opened from anywhere (a link in another note, search,
-  // Recent), the list goes into its folder, where the sidebar already shows it. Left at the top, the list had no row
-  // for it while the sidebar named it under its folder (the user, 14 Nov: "notice the sidebar loses its way").
-  const intoItsFolder = (id: string): boolean => {
-    const home = onFolder && !questionsOnly ? folding.home(id) : null
-    if (!home || home.id === sideFolder) return false
-    onFolder?.(home.id, true)
-    return true
-  }
   useReveal(showing, items.some((one) => one.id === showing), () => {
     if (!showing) return false
-    if (intoItsFolder(showing)) return true
     if (folding.rows) return folding.reveal(showing)
     if (!tiled || questionsOnly) return false
     const card = folding.tiles(flat).find((one) => 'group' in one && one.items.some((item) => item.id === showing))
@@ -493,10 +481,10 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [folder])
-  // The open folder's path, as Finder's path bar shows it: the list itself, then each folder down to this one.
+  // The open group's path, as Finder's path bar shows a folder's: the list itself, then each group down to this one.
   const path: NoteGroup[] = []
   for (let at = opened; at && !path.includes(at); at = shelf.find((one) => one.id === at!.parent)) path.unshift(at)
-  // ⌘↑ goes to the folder that holds this one, as in Finder. Writing and Gems make no folders (Folders does).
+  // ⌘↑ goes to the group that holds this one, as in Finder.
   const keysRef = useRef({ up: (): void => undefined })
   keysRef.current = {
     up: () => opened && (chime('tuck'), onFolder?.(opened.parent && shelf.some((one) => one.id === opened.parent) ? opened.parent : null))
@@ -513,7 +501,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
-  // An open folder with nothing in it: no notes and no folders.
+  // An open group with nothing in it: no notes and no groups.
   const folderEmpty = !!opened && !listed.length && !shelf.some((one) => one.parent === opened.id)
   // ; on the row under the cursor, with nothing open: a thought written under it.
   const glossAfter = useRowGloss(items[cursor]?.id, !open)
@@ -529,7 +517,6 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
     setListOut(false)
     if (query) setQuery('')
     if (hidden) toast('Filters cleared to show it in the list', () => setView(was))
-    if (intoItsFolder(id)) return
     if (folding.rows) folding.reveal(id)
     else if (folder && !folder.members.includes(id)) setInGroup(null)
   })
@@ -886,7 +873,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
           {questionsOnly && <QuestionsSaid />}
           {opened && !folder && (
             // Finder's path bar: each part a way up to it (and a place to drop notes into), the last one where you are.
-            <nav data-path-bar="" data-folder-open={opened.id} aria-label="Folder path" className="mb-2 flex min-w-0 items-center gap-0.5 text-body">
+            <nav data-path-bar="" data-folder-open={opened.id} aria-label="Group path" className="mb-2 flex min-w-0 items-center gap-0.5 text-body">
               {[null, ...path].map((one, at) => {
                 const here = at === path.length
                 return (
@@ -909,7 +896,7 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
             </nav>
           )}
           {folder && (
-            <Tip label="Back out of the folder  ⌘[">
+            <Tip label="Back out of the group  ⌘[">
             <button type="button" data-folder-back="" onClick={() => (chime('tuck'), setInGroup(null))}
               className="list-out mb-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
               <ArrowLeft className="size-3.5" />
@@ -925,8 +912,8 @@ export function ItemsView({ of, focus, folder: sideFolder, onFolder, onOpen, inF
         {/* A folded group shows as its heading even when nothing loose is left, so the list is not empty then.
             Until your groups are read too, nothing: the notes alone would flash as a plain list first. */}
         {unloaded(noteGroups) || !listShown ? null : folderEmpty && !query.trim() ? (
-          // An empty folder, opened: the page's own quiet state under its path bar, on the same left edge as it
-          // and as every other page's empty block; the folder's own icon for its picture, the button named as the toolbar's.
+          // An empty group, opened: the page's own quiet state under its path bar, on the same left edge as it
+          // and as every other page's empty block; the group's own icon for its picture, the button named as the toolbar's.
           <Empty title={`Nothing in ${opened!.name} yet`} arrow={false}
               art={<div data-empty-art="" aria-hidden className="mb-3 flex size-14 items-center">{opened!.icon && !opened!.icon.startsWith('kind:') ? <span className="text-[3.25rem] leading-none">{opened!.icon}</span> : <GroupIcon icon={opened!.icon} color={opened!.color} className="size-14" />}</div>}
               action={<Button variant="secondary" size="sm" data-folder-new-note="" onClick={() => void noteGroupsApi.note(opened!.id).then((id) => id && (chime('promote'), pick(id)))}><Plus className="size-3.5" />{gems ? 'New gem' : 'New question'}</Button>}>
@@ -2059,7 +2046,7 @@ const ORDER = new WeakMap<Layout, Map<string, number>>()
  * back the same, so nothing jumps back while the save is on its way. Every
  * change says so with a way back.
  */
-/** The list itself, as a drop place in the path bar: no folder. */
+/** The list itself, as a drop place in the path bar: in no group. */
 const TOP = ':top'
 
 export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrder: (a: T, b: T) => number, order: string[], shown: T[] | null, ordered: boolean, done: () => void, chosen: string[], toOwn: () => (() => void) | undefined, heads?: Map<string, string>, within?: string,
@@ -2070,11 +2057,9 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
    * under its heading): a drop never puts a row among another part's rows. In a list of another kind, the rows of
    * one part stand in your own order.
    */
-  part?: (id: string) => string | undefined,
-  /** A folder's page: only groups holding something of the folder's stand (Writing's empty ones are Writing's). */
-  onlyFilled = false): {
+  part?: (id: string) => string | undefined): {
   rows: T[] | null
-  /** The list as tiles: each group as one folder, at the top, then the loose notes. */
+  /** The list as tiles: each group as one card, at the top, then the loose notes. */
   tiles: (list: T[]) => ({ group: NoteGroup; items: T[] } | { item: T })[]
   step: (id: string, by: number) => number | null
   /** The group lines of a row's menu: for that row, or every row picked. */
@@ -2090,8 +2075,6 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   /** These rows of an unfolded folder in the groups they are in, each group where the first of its rows here stands. */
   grouped: (ids: string[]) => Grouped[]
   marks: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'>
-  /** The folder a note lives in (through any group it is in there), or null for one loose in the list. */
-  home: (id: string) => NoteGroup | null
   /** The picked notes (or one) gathered into a new group in place, Figma's ⌘G. */
   groupNew: (ids: string[]) => void
   /** The groups these notes (or groups) are in taken apart, their notes staying where they are: Figma's ⇧⌘G. */
@@ -2146,17 +2129,12 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     walk(side.top)
     return rank
   }, [order, list, held])
-  // Folders first, then groups, each in that order; one just made (not saved yet) after the rest of its kind, so
-  // it never shows above the folders for a frame and then jumps down.
-  const bySide = (a?: string, b?: string): number => {
-    const kind = Number(isFolder(info.get(b ?? '') ?? (list.find((one) => one.id === b)))) - Number(isFolder(info.get(a ?? '') ?? (list.find((one) => one.id === a))))
-    return kind || (sideRank.get(a ?? '') ?? Number.MAX_SAFE_INTEGER) - (sideRank.get(b ?? '') ?? Number.MAX_SAFE_INTEGER)
-  }
+  // The groups in that order; one just made (not saved yet) after the rest, so it never shows above them for a frame
+  // and then jumps down.
+  const bySide = (a?: string, b?: string): number => (sideRank.get(a ?? '') ?? Number.MAX_SAFE_INTEGER) - (sideRank.get(b ?? '') ?? Number.MAX_SAFE_INTEGER)
   const info = new Map([...known.current].filter(([id]) => list.some((one) => one.id === id) || parting.includes(id)))
-  // A folder is a place: it never unfolds in the list, and what it holds shows only on its own page (folders isolate).
-  // A group is a panel in the list, open unless you folded it, as it always was.
-  const folders = new Set(list.filter(isFolder).map((one) => one.id))
-  const isOpen = (id: string): boolean => !folders.has(id) && (opened[id] ?? !info.get(id)?.folded)
+  // A group is a panel in the list, open unless you folded it (a folder is a place of its own, in Folders: never a row here).
+  const isOpen = (id: string): boolean => opened[id] ?? !info.get(id)?.folded
   const shut = new Set(list.filter((one) => !isOpen(one.id)).map((one) => one.id))
   // In your own order, as you laid it out. In any other sort, the groups stay
   // together at the top in your own order, and the sort orders the notes in
@@ -2165,7 +2143,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   // A subgroup's `items` are every note in it, its own subgroups' too; `parts` how they show.
   type Part = { item: T } | { sub: string; items: T[]; parts: Part[] }
   type Block = { group?: string; items: T[]; parts?: Part[] }
-  // A group opened as a page shows what it holds: its subfolders as the groups, its own notes loose.
+  // A group opened as a page shows what it holds: its subgroups as the groups, its own notes loose.
   // `own`: drawn in your own order, as it will be once a drop in a sorted list has switched it to “Custom order”.
   const blocks = (from: Layout, list = shown ?? every, root: string | null | undefined = within, own = ordered): Block[] => {
     const visible = new Map(list.map((one) => [one.id, one]))
@@ -2175,7 +2153,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     // sort decides between parts. Rows never placed stand first in their part, as `ownOrder` has them.
     const spot = kind && part ? new Map(flatten(from).map((key, at) => [key, at])) : null
     const bySort = (a: T, b: T): number => (spot && part!(a.id) !== undefined && part!(a.id) === part!(b.id) ? (spot.get(a.id) ?? -1) - (spot.get(b.id) ?? -1) : 0) || (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)
-    // A group's parts, its subgroups' within them, three levels deep; an empty group stands, as a folder does.
+    // A group's parts, its subgroups' within them, three levels deep; an empty group inside it stands.
     const partsIn = (group: string, depth: number): Part[] => {
       const parts = (from.groups[group] ?? []).flatMap((id): Part[] => {
         if (!isGroup(id)) return visible.has(id) ? [{ item: visible.get(id)! }] : []
@@ -2192,20 +2170,19 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       const items = sorted.flatMap((one) => ('item' in one ? [one.item] : one.items))
       return [{ group: groupId(key), items, parts: sorted }]
     })
-    // Folders first, in your order, as Finder keeps them on top. In your own order a group is a panel among the notes,
-    // where you put it (a drop's line showed it there, and the list drew every group above the loose notes: 58); sorted
-    // some other way the groups stay together under the folders, and the sort orders the loose notes under them.
-    const first = laid.filter((one) => one.group && (!own || folders.has(one.group)))
-    const rest = laid.filter((one) => !first.includes(one))
-    return [...first.sort((a, b) => bySide(a.group, b.group)), ...(own ? rest : rest.sort((a, b) => bySort(a.items[0], b.items[0])))]
+    // In your own order a group is a panel among the notes, where you put it (a drop's line showed it there, and the list
+    // drew every group above the loose notes: 58); sorted some other way the groups stay together on top, and the sort
+    // orders the loose notes under them.
+    if (own) return laid
+    return [...laid.filter((one) => one.group).sort((a, b) => bySide(a.group, b.group)), ...laid.filter((one) => !one.group).sort((a, b) => bySort(a.items[0], b.items[0]))]
   }
   // What a group shows open: its notes, and each subgroup's while that is open too.
   const onShow = (one: { parts?: Part[] }): T[] => (one.parts ?? []).flatMap((part) => ('item' in part ? [part.item] : isOpen(part.sub) ? onShow(part) : []))
   // A hand-made group folded shows its heading alone: its notes are not rows until it is unfolded.
   // A list of another kind (Goals' tabs) shows a group only where it holds some of what is on show.
-  // A group (a panel, not a folder) stands only where some of its notes are: one whose notes all live in a folder shows
-  // on that folder's page, never as an empty box at the top of Writing (25 Nov, groups the folders' move lifted out).
-  const stands = (one: Block): boolean => (one.group ? (!kind && !onlyFilled && folders.has(one.group)) || one.items.length > 0 : true)
+  // A group stands only where some of its notes are: one whose notes all live in a folder shows on that folder's page,
+  // never as an empty box at the top of Writing (25 Nov, groups the folders' move lifted out).
+  const stands = (one: Block): boolean => !one.group || one.items.length > 0
   const level = (from: Layout, own = ordered): Block[] => blocks(from, undefined, undefined, own).filter(stands)
   const rowsOf = (from: Layout): T[] => level(from).flatMap((one) => (!one.group ? one.items : isOpen(one.group) ? onShow(one) : []))
   // The rows on show, in order, groups' own rows too: what the list draws, and what a drop's preview says it will draw.
@@ -2224,12 +2201,12 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   // if it has it. Asked from its open name field (`loud`), it is offered there, as before. Groups still called "Group 3"
   // when the list opens are named for good, quietly: before, a group clicked away from, or made earlier, stayed
   // "Group 1" (10 Nov).
-  const AUTO = /^(Group|Folder) \d+$/
+  const AUTO = /^Group \d+$/
   const namedNow = useRef<{ id: string; name: string; was: string }[]>([])
   const namedSay = useRef<ReturnType<typeof setTimeout>>(undefined)
   const live = useRef({ list, renaming })
   live.current = { list, renaming }
-  const offerName = (group: { id: string; name: string; folder?: boolean }, members: string[], loud = true): void => {
+  const offerName = (group: { id: string; name: string }, members: string[], loud = true): void => {
     if (!AUTO.test(group.name)) return
     const apply = (name: string): void => {
       // A group made a moment ago may not be in the list yet (a name found at once, with no model to wait on): it still
@@ -2256,7 +2233,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
         })
       }, 400)
     }
-    const local = naming(members, !!group.folder)
+    const local = naming(members)
     if (!AUTO.test(local)) return apply(local)
     const titles = members.flatMap((id) => (byId.has(id) ? [titleOf(byId.get(id)!)] : [])).filter((one) => one.trim() && one !== 'Untitled')
     if (titles.length < 2) return
@@ -2278,10 +2255,10 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     for (const group of list) {
       if (!AUTO.test(group.name) || autoTried.has(group.id) || !(layout.groups[group.id]?.length)) continue
       triedNaming(group.id)
-      offerName({ id: group.id, name: group.name, folder: isFolder(group) }, layout.groups[group.id] ?? [], false)
+      offerName({ id: group.id, name: group.name }, layout.groups[group.id] ?? [], false)
     }
   }, [list, layout]) // eslint-disable-line react-hooks/exhaustive-deps
-  const naming = (ids: string[], folder = false): string => {
+  const naming = (ids: string[]): string => {
     const notes = ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
     const taken = new Set(list.map((one) => one.name.toLowerCase()))
     const tags = notes.map((one) => splitTags(one.title).tags)
@@ -2291,19 +2268,18 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     if (said && !taken.has(said.toLowerCase())) return said
     const shared = sharedWords(notes.map(titleOf))
     if (shared && !taken.has(shared.toLowerCase())) return shared
-    const word = folder ? 'Folder' : 'Group'
-    let n = list.filter((one) => isFolder(one) === folder).length + 1
-    while (taken.has(`${word.toLowerCase()} ${n}`)) n++
-    return `${word} ${n}`
+    let n = list.length + 1
+    while (taken.has(`group ${n}`)) n++
+    return `Group ${n}`
   }
-  // A drop on a note's middle, or ⌘G, makes a group; ⌃⌘N and "New folder" make a folder.
-  const make = (ids: string[] = [], folder = false) => (): { id: string; name: string; folder: boolean } => { const id = crypto.randomUUID(); triedNaming(id); return { id, name: naming(ids, folder), folder } }
+  // A drop on a note's middle, or ⌘G, makes a group.
+  const make = (ids: string[] = []) => (): { id: string; name: string } => { const id = crypto.randomUUID(); triedNaming(id); return { id, name: naming(ids) } }
   const commit = (raw: Layout, cue: Cue, said?: string, unsort?: () => void, loud = false): void => {
     const was = layout
     // A group this change leaves with one note comes apart, in the same step, and the same Undo. One that already stood
     // with one or none stays: taken apart by a drop somewhere else, the rows under it jumped up as the drop landed.
     const short = Object.keys(was.groups).filter((id) => was.groups[id].length < 2)
-    const { layout: next, dissolved } = tidy(raw, new Set([...folders, ...short, ...(raw.make?.folder ? [raw.make.id] : [])]))
+    const { layout: next, dissolved } = tidy(raw, new Set(short))
     chime(dissolved.length ? 'separate' : cue)
     if (dissolved.length && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'off') {
       setHeld(raw)
@@ -2319,20 +2295,17 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       // Drawn back at once, as the change itself was.
       setHeld({ top: was.top, groups: was.groups })
       unsort?.()
-      // A group this made goes again: emptied, it would stay, as a folder does.
+      // A group this made goes again: emptied, it would stay.
       const made = Object.keys(next.groups).filter((id) => !(id in was.groups))
       void noteGroupsApi.arrange(tier, { top: was.top, groups: was.groups, revive }).then(() => made.forEach((id) => void noteGroupsApi.separate(id)))
     }
     // A new group is drawn in front of you with its name open for typing: no toast, ⌘Z still takes it back. One a drop
     // made (`loud`) says so, with its Undo: a drag can make one you did not mean to.
-    // A group gone from the list's shape (taken apart, or left with one note) goes from the book too; a folder stays, as a place.
-    // Undo brings it back as it was (`revive`).
-    const ended = gone.filter((id) => !folders.has(id))
-    void noteGroupsApi.arrange(tier, next).then(() => Promise.all(ended.map((id) => noteGroupsApi.remove(id)))).then(() => said && (next.make && !apart.length && !loud ? quietly(back) : toast(apart.length ? `${said}: ${apart.join(', ')} came apart` : said, back)))
+    // A group gone from the list's shape (taken apart, or left with one note) goes from the book too. Undo brings it
+    // back as it was (`revive`).
+    void noteGroupsApi.arrange(tier, next).then(() => Promise.all(gone.map((id) => noteGroupsApi.remove(id)))).then(() => said && (next.make && !apart.length && !loud ? quietly(back) : toast(apart.length ? `${said}: ${apart.join(', ')} came apart` : said, back)))
   }
-  // A folder never goes inside a group: a group is a panel in a list, a folder a place.
-  const folderInGroup = (from: Layout): boolean => Object.entries(from.groups).some(([group, keys]) => !folders.has(group) && keys.some((key) => isGroup(key) && folders.has(groupId(key))))
-  // In an open folder, every move keeps what it moves inside that folder.
+  // In a group opened as a page, every move keeps what it moves inside that group.
   const inside = (from: Layout, key: string): boolean => {
     if (!within) return true
     for (let group = groupOf(from, key); group; group = groupOf(from, KEY + group)) if (group === within) return true
@@ -2366,15 +2339,15 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     const own = groupOf(layout, these[0])
     // Inside a group already, they make a group inside it (three levels at most); else one where the first note is.
     const next = gather(layout, these[0], these, make(these)(), own ?? null)
-    if (!inside(next, these[0])) return refuse(`Pick ${kind?.noun[1] ?? 'notes'} in this folder to group them`)
+    if (!inside(next, these[0])) return refuse(`Pick ${kind?.noun[1] ?? 'notes'} in this group to group them`)
     commit(next, 'gather', `Grouped ${notes(these.length)}`)
   }
   // Figma's ⇧⌘G: each group the picks are in (or a group's own row) comes apart; its notes stay where it was. One Undo.
   const ungroup = (ids: string[]): void => {
     const apart = new Set<string>()
     for (const id of ids) {
-      if (isGroup(id) && !folders.has(groupId(id))) { apart.add(groupId(id)); continue }
-      for (let at = groupOf(layout, id); at; at = groupOf(layout, KEY + at)) if (!folders.has(at)) { apart.add(at); break }
+      const at = isGroup(id) ? groupId(id) : groupOf(layout, id)
+      if (at) apart.add(at)
     }
     if (!apart.size) return refuse(ids.length > 1 ? 'None of these is in a group' : 'Not in a group')
     const open = (key: string): string[] => (isGroup(key) && apart.has(groupId(key)) ? (layout.groups[groupId(key)] ?? []).flatMap(open) : [key])
@@ -2386,14 +2359,14 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   const menu = (ids: string[], groupsOnly = false): RowItem[] => {
     const these = inOrder(ids)
     const n = these.length
-    const inGroups = these.some((one) => { const at = groupOf(layout, one); return !!at && !folders.has(at) })
+    const inGroups = these.some((one) => !!groupOf(layout, one))
     // All in one pass, at the group's end: one at a time went over the whole list for each, and 2,500 took seconds.
     const picked = new Set(these)
     // Groups on show where these notes are (the list, or the open folder), not the one they are all in already.
     const here = groupOf(layout, these[0]) ?? null
     // Only those kept where these notes are: a group in a folder is no place for a note outside it.
     const homeOf = (id?: string): string => (id && folderOf[id]) || ''
-    const groupsHere = list.filter((one) => !isFolder(one) && layout.groups[one.id] && (!one.members.length || homeOf(one.members[0]) === homeOf(these[0])) && inside(layout, KEY + one.id) && !these.every((id) => groupOf(layout, id) === one.id) && (groupOf(layout, KEY + one.id) ?? null) === (here && !folders.has(here) ? groupOf(layout, KEY + here) ?? null : here))
+    const groupsHere = list.filter((one) => layout.groups[one.id] && (!one.members.length || homeOf(one.members[0]) === homeOf(these[0])) && inside(layout, KEY + one.id) && !these.every((id) => groupOf(layout, id) === one.id) && (groupOf(layout, KEY + one.id) ?? null) === (here && (groupOf(layout, KEY + here) ?? null)))
     const groupLines: RowItem[] = [
       n > 1 && { label: `Group ${notes(n)}`, keys: '⌘G', run: () => groupNew(these) },
       // The groups in this list (or folder) to put them in, as the old "Move to group" did.
@@ -2409,7 +2382,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
         label: 'Remove from group',
         // Out of each group, just after it, in whatever holds it, in their order: the group stays if two are left.
         run: () => {
-          const groupsOf = new Set(these.map((one) => groupOf(layout, one)).filter((one): one is string => !!one && !folders.has(one)))
+          const groupsOf = new Set(these.map((one) => groupOf(layout, one)).filter((one): one is string => !!one))
           commit([...groupsOf].reduce<Layout>((next, own) => moveMany(next, these.filter((one) => groupOf(layout, one) === own), { group: groupOf(next, KEY + own) ?? null, after: KEY + own }), layout), 'separate', `Removed ${notes(n)} from ${groupsOf.size === 1 ? info.get([...groupsOf][0])?.name ?? 'the group' : 'their groups'}`)
         }
       },
@@ -2441,13 +2414,11 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
   const reorders = (next: Layout, ids: string[]): boolean => !next.make && groupOf(base, ids[0]) === groupOf(next, ids[0])
   const viewOf = (id: string, members: string[]): GroupView => {
     const group = info.get(id)
-    const folder = group ? isFolder(group) : !!layout.make?.folder
-    return { id, name: group?.name ?? layout.make?.name ?? (folder ? 'Folder' : 'Group'), folder, icon: group?.icon ?? null, color: group?.color ?? null, open: isOpen(id), members, parting: parting.includes(id), unsorted: members.filter((one) => { const item = byId.get(one); return item?.unsorted && !item.archivedAt }) }
+    return { id, name: group?.name ?? layout.make?.name ?? 'Group', icon: group?.icon ?? null, color: group?.color ?? null, open: isOpen(id), members, parting: parting.includes(id), unsorted: members.filter((one) => { const item = byId.get(one); return item?.unsorted && !item.archivedAt }) }
   }
   // What a group's heading answers to, wherever it is drawn: the list, or under an unfolded folder.
   const marks: Pick<Folds, 'renaming' | 'suggested' | 'onRenaming' | 'born' | 'onFold' | 'noun'> = {
     onFold: (group, open) => {
-      if (group.folder) return
       setOpened((was) => ({ ...was, [group.id]: open }))
       void noteGroupsApi.set(group.id, { folded: !open })
     },
@@ -2482,11 +2453,11 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       const next = dropMany(base, ids, target, how, shut, () => ({ id: 'new', name: '' }))
       // Where the list's own rule places a row, a drop joins, leaves or makes a group, or moves it among the rows of its own part.
       if (next && !next.make && ids.every((id) => groupOf(base, id) === groupOf(next, id)) && !amongOwn(ids, target)) return null
-      return next && !sameLayout(next, base) && ids.every((id) => inside(next, id)) && !folderInGroup(next) ? { before: base, after: next, shown: keysOf(level(next, ordered || (!kind && reorders(next, ids)))), root: within ?? null, folders: new Set([...info].filter(([, one]) => isFolder(one)).map(([id]) => id)) } : null
+      return next && !sameLayout(next, base) && ids.every((id) => inside(next, id)) ? { before: base, after: next, shown: keysOf(level(next, ordered || (!kind && reorders(next, ids)))), root: within ?? null } : null
     },
     onDrop: (ids, target, how) => {
       const seen = dropMany(base, ids, target, how, shut, make([target, ...ids]))
-      if (!seen || sameLayout(seen, base) || !ids.every((id) => inside(seen, id)) || folderInGroup(seen) || (!seen.make && ids.every((id) => groupOf(base, id) === groupOf(seen, id)) && !amongOwn(ids, target))) return chime('stay')
+      if (!seen || sameLayout(seen, base) || !ids.every((id) => inside(seen, id)) || (!seen.make && ids.every((id) => groupOf(base, id) === groupOf(seen, id)) && !amongOwn(ids, target))) return chime('stay')
       // Only a move within where it already is needs your own order, laid out as you saw it. Joining or leaving a
       // group keeps the sort, and your own order as it was: the row takes its sorted place in its new group.
       const reorder = !ordered && reorders(seen, ids)
@@ -2498,11 +2469,8 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       const name = (id?: string): string => (id && (info.get(id)?.name ?? next.make?.name)) || 'the group'
       const n = ids.length > 1 ? ` ${num(ids.length)}` : ''
       // A group made by a drop shows in front of you with its name open for typing, as it always did: no toast, ⌘Z takes it back.
-      // Into a folder they leave the list for its page, as the card said: moved, not added, in the words its menu's
-      // “Move to” and a drop on the sidebar's folder say it.
-      const away = !!lands && isFolder(info.get(lands))
       commit(next, next.make || (lands && lands !== was) ? 'gather' : was && !lands ? 'separate' : 'shift',
-        next.make ? 'Grouped' : lands && lands !== was ? (away ? `Moved ${notes(ids.length)} to ${name(lands)}` : `Added${n} to ${name(lands)}`) : was && !lands ? `Removed${n} from ${name(was)}` : `Moved${n}`, unsort)
+        next.make ? 'Grouped' : lands && lands !== was ? `Added${n} to ${name(lands)}` : was && !lands ? `Removed${n} from ${name(was)}` : `Moved${n}`, unsort)
     },
     picked: chosen,
     onLetGo: () => done(),
@@ -2532,11 +2500,11 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     return true
   }
   const moveInto = (group: string, ids: string[]): boolean => {
-    // Onto the list's own name in the path bar: out of every folder, to the list itself.
+    // Onto the list's own name in the path bar: out of every group, to the list itself.
     if (group === TOP) {
       const these = inOrder(ids.filter((id) => groupOf(layout, id)))
-      if (!these.length) return (refuse('Already in no folder'), true)
-      commit(moveMany(layout, these, { group: null, after: layout.top.filter((one) => !these.includes(one)).at(-1) ?? null }), 'separate', `Moved ${notes(these.length)} out of its folder`)
+      if (!these.length) return (refuse('Already in no group'), true)
+      commit(moveMany(layout, these, { group: null, after: layout.top.filter((one) => !these.includes(one)).at(-1) ?? null }), 'separate', `Moved ${notes(these.length)} out of ${these.length === 1 ? 'its group' : 'their groups'}`)
       return true
     }
     const target = list.find((one) => one.id === group)
@@ -2546,10 +2514,6 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     const picked = new Set(these)
     commit(moveMany(layout, these, { group, after: (layout.groups[group] ?? []).filter((one) => !picked.has(one)).at(-1) ?? null }), 'gather', `Moved ${notes(these.length)} to ${target.name}`)
     return true
-  }
-  const home = (id: string): NoteGroup | null => {
-    for (let at = groupOf(layout, id), up = 0; at && up < 8; at = groupOf(layout, KEY + at), up++) if (folders.has(at)) return info.get(at) ?? null
-    return null
   }
   const grouped = (ids: string[]): Grouped[] => {
     const here = new Set(ids)
@@ -2561,7 +2525,7 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
     const drawn = new Set<string>()
     return ids.flatMap((id): Grouped[] => {
       let outer: string | undefined
-      for (let at = groupOf(layout, id); at && !folders.has(at); at = groupOf(layout, KEY + at)) outer = at
+      for (let at = groupOf(layout, id); at; at = groupOf(layout, KEY + at)) outer = at
       if (!outer) return [id]
       if (drawn.has(outer)) return []
       drawn.add(outer)
@@ -2569,6 +2533,6 @@ export function useFolding<T extends ItemBase>(tier: string, every: T[], ownOrde
       return [{ group: viewOf(outer, parts.flatMap(idsIn)), parts }]
     })
   }
-  return { rows: shown ? rowsOf(layout) : null, grouped, marks, tiles, step, menu, gatherNew, groupNew, ungroup, folds, reveal, moveInto, home }
+  return { rows: shown ? rowsOf(layout) : null, grouped, marks, tiles, step, menu, gatherNew, groupNew, ungroup, folds, reveal, moveInto }
 }
 
