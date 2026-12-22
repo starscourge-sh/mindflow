@@ -2,6 +2,7 @@
 import { Notification } from 'electron'
 import servicesFile from '../../resources/services.node?asset&asarUnpack'
 import { captureSent, setting } from './captures'
+import { clip } from './clip'
 import { plural } from './dates'
 
 /**
@@ -45,7 +46,7 @@ export function registerServices(): void {
       if (!sent.text || !captureSent(sent.text, sent) || process.env.HALIGTREE_QA_AWAY) return
       const words = sent.text.replace(/\s+/g, ' ').trim()
       const sounds = setting('sounds', true)
-      new Notification({ title: 'In your Inbox', body: `${words.length > 90 ? `${words.slice(0, 89)}…` : words}${sent.app ? `\nFrom ${sent.app}` : ''}`, silent: !sounds }).show()
+      new Notification({ title: 'In your Inbox', body: `${clip(words, 90)}${sent.app ? `\nFrom ${sent.app}` : ''}`, silent: !sounds }).show()
     })
     send = module.exports.send ?? null
     const phone = module.exports as { iphone?: (told: (sent: { files?: string }) => void) => void; iphoneMenu?: () => boolean }

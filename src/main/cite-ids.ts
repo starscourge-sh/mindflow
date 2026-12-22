@@ -1,4 +1,5 @@
 /** How a DOI or an ISBN is known in typed or pasted words; shared by the main process and the page. */
+import { clip } from './clip.ts'
 
 /** A DOI in what was typed or pasted: bare, "doi:", or a doi.org link. */
 export const doiIn = (text: string): string | null => {
@@ -35,4 +36,4 @@ export function chipLabel(attrs: { work?: string; authors?: string; year?: strin
   const lead = who.length > 2 ? `${surname(who[0])} et al.` : who.length === 2 ? `${surname(who[0])} and ${surname(who[1])}` : who.length ? surname(who[0]) : shortTitle(attrs.work ?? '')
   return `(${[lead, attrs.year].filter(Boolean).join(' ')}${attrs.page ? `, p. ${attrs.page}` : ''})`
 }
-const shortTitle = (title: string): string => (title.length > 28 ? `${title.slice(0, 26).trim()}…` : title)
+const shortTitle = (title: string): string => clip(title, 28)

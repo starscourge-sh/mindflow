@@ -3489,7 +3489,7 @@ export function TaskDetail({ task: first, onClose, onOpen, top }: { task: TaskFu
           <div data-priority-choices className="grid grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 p-1 @[17rem]:grid-cols-[repeat(5,minmax(min-content,1fr))]">
             {[1, 2, 3, 4, 0].map((level) => (
               <Tip key={level} label={<>{PRIORITY_NAMES[level]} <Kbd>{level}</Kbd></>}>
-                <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-1 py-1.5" onClick={() => setPriority(task, level)} aria-label={PRIORITY_NAMES[level]}>
+                <Button variant={task.priority === level ? 'secondary' : 'ghost'} size="sm" className="h-auto min-w-0 flex-col gap-1 px-1 py-1.5" onClick={() => setPriority(task, level)} aria-label={level ? PRIORITY_NAMES[level] : `None: ${PRIORITY_NAMES[level].toLowerCase()}`}>
                   <PriorityRing level={level} />
                   <span className="text-[0.65rem] leading-none text-muted-foreground">{level ? PRIORITY_NAMES[level] : 'None'}</span>
                 </Button>

@@ -5252,7 +5252,7 @@ async function importFiles(dropped?: ImportFile[]): Promise<void> {
           // Its pictures said in words after it ("with a picture"), never a raw "[picture]" inside the card's own words.
           const asWords = (side: string): string => {
             const pictures = side.match(/!\[\]\([^)]*\)/g)?.length ?? 0
-            const words = side.replace(/!\[\]\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)
+            const words = clip(side.replace(/!\[\]\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim(), 90)
             return `“${words || 'a picture'}”${pictures && words ? ` with ${pictures === 1 ? 'a picture' : `${num(pictures)} pictures`}` : ''}`
           }
           if (got.sample) lines.push(`A card as Review asks it: ${asWords(got.sample.question)}. Answer: ${asWords(got.sample.answer)}`)

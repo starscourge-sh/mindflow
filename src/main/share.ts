@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Notification, app } from 'electron'
 import { captureShared, setting } from './captures'
+import { clip } from './clip'
 
 /**
  * "Share › Haligtree" in the Share menu of Safari, Dia and most apps (item 69). Mac only: the extension
@@ -29,7 +30,7 @@ async function take(folder: string, name: string): Promise<void> {
   const made = captureShared({ url: asText(shared.url, 4000), title: asText(shared.title, 500), text: asText(shared.text, 60_000) })
   if (!made || process.env.HALIGTREE_QA_AWAY) return
   const words = asText(shared.text, 60_000).replace(/\s+/g, ' ').trim() || asText(shared.title, 500) || asText(shared.url, 4000)
-  new Notification({ title: 'In your Inbox', body: words.length > 90 ? `${words.slice(0, 89)}…` : words, silent: !setting('sounds', true) }).show()
+  new Notification({ title: 'In your Inbox', body: clip(words, 90), silent: !setting('sounds', true) }).show()
 }
 
 let watcher: FSWatcher | null = null

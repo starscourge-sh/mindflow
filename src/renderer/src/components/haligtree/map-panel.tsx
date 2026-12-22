@@ -87,7 +87,7 @@ export function MapPanel({ look, groups, nodes, onChange, onClose }: {
             {groups.map((group, at) => (
               <div key={at} data-map-group={group.query} className="flex items-center gap-1.5">
                 <GroupPick nodes={nodes} pick={(query) => setGroups(groups.map((one, n) => (n === at ? { ...one, query } : one)))}>
-                  <button type="button" aria-label="Which notes" data-map-group-pick
+                  <button type="button" aria-label={`${groupName(group.query)}: which notes`} data-map-group-pick
                     className="flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-md bg-accent/60 px-2 text-left text-foreground transition-colors hover:bg-accent">
                     <span className="truncate">{groupName(group.query)}</span>
                   </button>

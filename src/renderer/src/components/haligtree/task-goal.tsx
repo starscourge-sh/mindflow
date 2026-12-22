@@ -104,7 +104,7 @@ export function TaskGoal({ task }: { task: Pick<Task, 'id' | 'goal' | 'title'> }
       <div data-task-goal={goal?.id ?? ''} className="flex items-center">
         <div className="min-w-0 flex-1">
           <GoalMenu goals={goals} value={task.goal ?? null} onPick={(picked) => void forMany.goal([task], picked)}>
-            <button type="button" data-task-goal-pick aria-label={`Part of a goal: ${goal ? goal.title : 'none'}. ${taskName(task.title).text}`}
+            <button type="button" data-task-goal-pick aria-label={`${goal ? `Part of a goal: ${goal.title}` : 'No goal'}. ${taskName(task.title).text}`}
               className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent hover:text-foreground data-[state=open]:bg-accent">
               {goal ? <GoalMark item={goal} className="size-3.5 shrink-0" /> : <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />}
               <span className={cn('min-w-0 flex-1 truncate', !goal && 'text-muted-foreground')}>{goal ? goal.title : 'No goal'}</span>

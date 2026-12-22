@@ -5,6 +5,7 @@ import { sortNamed } from './title-names'
 import { tagsKept } from './property-tags'
 import { tagsIn, withoutTags } from './tag-words'
 import { everyday } from './name-match'
+import { clip } from './clip'
 import { LABEL } from './book-words'
 import { RootIndex, alreadyWrote, cluesFor, linksIn, peopleIn, tagsNear, whichFolder, type Lemmas, type RootNote } from './roots'
 
@@ -244,7 +245,7 @@ export function bookOffers(db: DatabaseSync, { keptFile, understand, named }: Of
     const [read] = await readAll([text])
     return cluesFor(book, text, read.lemmas, leave, await meaningFor(book, all, text, read.lemmas, leave)).map((one) => {
       const row = all.find((each) => each.key === one.key)
-      return { key: one.key, title: row?.title || 'Untitled', words: (row?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 280) }
+      return { key: one.key, title: row?.title || 'Untitled', words: clip((row?.text ?? '').replace(/\s+/g, ' ').trim(), 280) }
     })
   }
 

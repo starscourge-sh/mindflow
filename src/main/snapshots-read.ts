@@ -3,6 +3,7 @@ import { readdir, rm, stat } from 'fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'path'
 import { pathToFileURL } from 'node:url'
+import { clip } from './clip.ts'
 
 /** One day's whole copy of a book, and what it held. */
 export type Snapshot = { day: string; notes: number; pages: number; said: string }
@@ -153,7 +154,7 @@ export function snapshotRow(file: string, table: 'captures' | 'nuggets', id: str
 }
 
 function firstLine(body: string | null): string {
-  return plain(body).split('\n').map((line) => line.trim()).find(Boolean)?.slice(0, 80) ?? ''
+  return clip(plain(body).split('\n').map((line) => line.trim()).find(Boolean) ?? '', 80)
 }
 
 /** TipTap JSON or plain text, as words. */

@@ -162,7 +162,7 @@ export function ColorHighlightPopoverContent({
           <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
           <Button
             onClick={handleRemoveHighlight}
-            aria-label="Remove highlight"
+            aria-label="None: remove highlight"
             tooltip="Remove highlight"
             tabIndex={selectedIndex === colors.length ? 0 : -1}
             type="button"

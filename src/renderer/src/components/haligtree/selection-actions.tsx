@@ -63,7 +63,7 @@ export function selectionActions(origin: Origin, { reading = false }: { reading?
               menu's "Copy as synced" (one way in, as Notion has it), never a page made behind your back. */}
           <Tooltip delay={200}>
             <TooltipTrigger asChild>
-              <button type="button" className={button} aria-label="Move to a new note" data-turn-into-page
+              <button type="button" className={button} aria-label="Move out to a new note" data-turn-into-page
                 onClick={() => void moveOut(editor)}>
                 <FileOutput /> <span className="tiptap-button-text">Move out</span>
               </button>

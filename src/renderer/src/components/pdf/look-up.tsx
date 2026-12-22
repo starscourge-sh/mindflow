@@ -104,6 +104,7 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
   const [known, setKnown] = useState<Known>(null)
   // The closest article is not the words' own: the headword, Keep and the library's check stay on the words asked.
   const named = found || !page || page.near ? words : page.title
+  const heldSince = !known ? "" : known.gem ? "Kept as a gem" : `In your Lookups since ${dayOf(known.since)}`
   const pageTitle = page && !page.near ? page.title : undefined
   useEffect(() => {
     let live = true
@@ -206,10 +207,10 @@ export function LookUpCard({ words, at, inside, from, range, put, onClose }: { w
           className="look-up-known"
           data-look-known={known.type}
           // No tip: one over the headword would hide the word it is about.
-          aria-label={canSplit() ? "Open it. ⌥-click opens it to the side" : "Open it"}
+          aria-label={`${heldSince}. ${canSplit() ? "Open it. ⌥-click opens it to the side" : "Open it"}`}
           onClick={(event) => (event.altKey && canSplit() ? openAside(known.type, known.id) : openReader(known.type, known.id), onClose())}
         >
-          {!known.gem ? `In your Lookups since ${dayOf(known.since)}` : "Kept as a gem"}
+          {heldSince}
         </button>
       )}
       {(one || phrase) &&
