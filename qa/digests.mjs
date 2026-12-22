@@ -845,6 +845,7 @@ try {
     if (wide) (await s.size(1890, 1050), await wait(800))
     const jumpsOpen = await openFrom(period)
     await h.waitForSelector('[data-wrap-card]', { timeout: 15000 })
+    let opensTo = null
     // The full arrival, every 50 ms of painted frames for its first part, then pictures at its moments.
     const opened = jumpsIn(await jumpsOpen)
     console.log(`${period} open jumps:`, JSON.stringify(opened.slice(0, 8)))
@@ -863,6 +864,7 @@ try {
         // card's own corners, the issue line ran off the top of a wide window (the owner, 14 Dec, at 1890 by 1050).
         if (t === 8000) {
           const cover = await h.evaluate(() => [...document.querySelectorAll('[data-wrap-prelude] p, [data-wrap-prelude] h2')].map((one) => { const r = one.getBoundingClientRect(); return { words: one.textContent.trim().slice(0, 30), inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, top: Math.round(r.top) } }))
+          opensTo = cover.map((one) => one.words.match(/^\d+ \w+ to (\d+ \w{3})/)?.[1]).find(Boolean) ?? null
           check(`${period}: the opening cover's words all stand inside the window (${wide ? 1890 : WIDTH} wide)`, cover.length >= 3 && cover.every((one) => one.inside), JSON.stringify(cover))
         }
       }
@@ -898,6 +900,12 @@ try {
     if (wide) (await s.size(WIDTH, 860), await wait(800))
     await pastArrival(h)
     await wait(1500)
+    // One digest, one last day: the year's opening said "1 Jan to 31 Dec" on 20 December, over a page that said "to 20
+    // December" (22 Dec).
+    if (opensTo) {
+      const dated = await h.evaluate(() => document.querySelector('[data-wrap-dateline]')?.textContent ?? '')
+      check(`${period}: the opening and its first page name the same last day`, dated.includes(` to ${opensTo}`), JSON.stringify({ opensTo, dated }))
+    }
     // Held, so nothing turns by itself under the walk.
     const foot = await h.locator('[data-wrap-controls]').boundingBox().catch(() => null)
     if (foot) await h.mouse.move(foot.x + 6, foot.y + foot.height / 2)

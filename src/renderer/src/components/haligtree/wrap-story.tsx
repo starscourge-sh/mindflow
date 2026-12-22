@@ -278,6 +278,10 @@ type Facts = {
   /** The first picture in each goal's own notes, by its id. */
   goalPictures: Map<string, string>
 }
+/** The last day a digest counts: today while its span still runs (a year's is out in December, before the year ends). */
+const lastOf = (span: { to: string }): string => (dayKey() < span.to ? dayKey() : span.to)
+/** A year's digest is the year in full once the year is over, and the year so far until then. */
+const yearSaid = (span: { to: string }): string => (lastOf(span) < span.to ? 'so far' : 'in full')
 type MoodPatterns = { days: number; lines: string[]; words: { word: string; n: number }[] }
 type Draft = { monday: string; text: string }
 
@@ -351,7 +355,7 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
   const learned = linesOf(pages.map((page) => page.fields.learned))
   const drafts = withDrafts ? await draftsOf(mondays, pages.map((page) => page.fields.summary)) : []
   const inSpan = read.rows.filter((one) => one.lastAt <= until)
-  const end = dayKey() < to ? dayKey() : to
+  const end = lastOf({ to })
   return {
     period, from, to, book,
     name: period === 'year' ? dayjs(from).format('YYYY') : period === 'month' ? dayjs(from).format(dayjs(from).isSame(dayjs(), 'year') ? 'MMMM' : 'MMMM YYYY') : `the week of ${dayjs(from).format('D MMMM')}`,
@@ -1441,7 +1445,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
               <motion.p className="m-0 self-start" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
                 initial={{ opacity: 0, transform: corner(1, 1) }} animate={{ opacity: 1, transform: corner(0, 0) }}
                 transition={{ opacity: { duration: 0.6, ease: MOVE, delay: gap + tl.mark[0] }, transform: DRAW_IN }}>
-                {shelf?.name ?? APP_NAME} · {facts.period === 'year' ? 'The year in full' : `Digest No. ${issueOf(facts.period, facts.from)}`}
+                {shelf?.name ?? APP_NAME} · {facts.period === 'year' ? `The year ${yearSaid(facts)}` : `Digest No. ${issueOf(facts.period, facts.from)}`}
               </motion.p>
               <div className="flex items-end justify-between gap-8">
                 <motion.div className="min-w-0" initial={{ transform: corner(1, -1) }} animate={{ transform: corner(0, 0) }} transition={DRAW_IN}>
@@ -1461,7 +1465,7 @@ function Story({ id, worst, origin, onClose }: { id: string; worst?: Partial<Fac
                 <motion.p className="m-0 shrink-0 pb-[0.6em] text-right" style={{ ...ROLE.label, color: 'rgb(255 255 255 / 0.8)', fontSize: '12px', letterSpacing: '0.18em' }}
                   initial={{ opacity: 0, transform: corner(-1, -1) }} animate={{ opacity: 1, transform: corner(0, 0) }}
                   transition={{ opacity: { duration: 0.6, ease: MOVE, delay: gap + tl.name[1] }, transform: DRAW_IN }}>
-                  {dayjs(facts.from).format('D MMM')} to {dayjs(facts.to).format('D MMM YYYY')}
+                  {dayjs(facts.from).format('D MMM')} to {dayjs(lastOf(facts)).format('D MMM YYYY')}
                 </motion.p>
               </div>
             </div>
@@ -2031,7 +2035,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
   // with its page instead of on a page of its own (the 13 Dec audit).
   const head = kind === 'intro' ? '' : <><span data-wrap-section style={{ color: 'var(--wp-ink)' }}>{LABEL[kind]}</span> · {span}</>
   // The postmark's day: the span's last, or today while it still runs.
-  const date = dayKey() < f.to ? dayKey() : f.to
+  const date = lastOf(f)
   const tab = kind === 'intro' ? 'Digest' : kind === 'drafts' && f.period !== 'week' ? 'Weeks' : TAB[kind]
   const sheet = (props: Omit<SheetProps, 'head' | 'date' | 'tab'>): React.JSX.Element => <Sheet head={head} date={date} tab={tab} {...props} />
   switch (kind) {
@@ -2067,17 +2071,17 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
         [b.journal.days, b.journal.days === 1 ? 'day in the journal' : 'days in the journal']
       ] as [number, string][]).filter(([n]) => n > 0)
       // A week across two months names both ("30 November to 6 December", never "30 to 6 December").
-      const small = f.period === 'year' ? `1 January to ${dayjs(f.days >= 365 ? f.to : dayKey()).format('D MMMM')}` : f.period === 'month' ? `1 to ${dayjs(f.days < dayjs(f.to).date() ? dayKey() : f.to).format('D MMMM YYYY')}` : `${dayjs(f.from).format(dayjs(f.from).month() === dayjs(f.to).month() ? 'D' : 'D MMMM')} to ${dayjs(f.to).format('D MMMM YYYY')}`
+      const small = f.period === 'year' ? `1 January to ${dayjs(date).format('D MMMM')}` : f.period === 'month' ? `1 to ${dayjs(date).format('D MMMM YYYY')}` : `${dayjs(f.from).format(dayjs(f.from).month() === dayjs(f.to).month() ? 'D' : 'D MMMM')} to ${dayjs(f.to).format('D MMMM YYYY')}`
       const picture = f.pictures[0]
       return sheet({
         ratio: `${COVER_SHARE[f.period]}fr 1fr`,
         // The issue as the thing it is printed as: a stamp, three tickets, a length of film (digest-prints.tsx).
-        a: <Cover period={f.period} from={f.from} to={dayKey() < f.to ? dayKey() : f.to} running={dayKey() < f.to} kept={bookName} at={accent}
+        a: <Cover period={f.period} from={f.from} to={date} running={date < f.to} kept={bookName} at={accent}
           pictures={f.pictures.map((one) => ({ src: one.stored ?? one.src, title: one.title }))}
           caption={picture && { name: cut(picture.title.replace(/\.[a-z0-9]+$/i, ''), 90), said: `your picture of ${dayjs(picture.at ?? f.from).format('D MMMM')}` }} />,
         // From the page's own top line (the label's), as the left column is: the sheet's one-em lift is taken back.
         b: <div className="-mt-[1em]">
-          <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} in full` : `No. ${issueOf(f.period, f.from)}`}</Label>
+          <Label>{bookName}, a digest · {f.period === 'year' ? `${f.name} ${yearSaid(f)}` : `No. ${issueOf(f.period, f.from)}`}</Label>
           <h1 data-wrap-dateline className="m-0 mt-[0.35em] mb-[1.1em] text-balance" style={{ ...ROLE.lead, color: 'var(--wp-ink)' }}>{f.period === 'week' ? `The week of ${small}` : f.period === 'month' ? small : `${f.name}, ${small}`}</h1>
           {/* What is in this issue, as a book's contents page: each page's name and its number, and no figure yet (item
               132's roast: the title page spent every figure the last page then said again, so nothing was left to turn
@@ -2352,7 +2356,7 @@ function PageOf({ kind, contents = [], f, lead, bookName, accent }: { kind: Kind
       // Every day of the span written on says so once: "30 days of 30" and "a run of 30 days, 1 to 30 November" were the
       // same fact twice on one page (the roast, item 132).
       const every = b.wroteOn.length >= f.days
-      const ofSpan = f.period === 'year' ? 'of the year so far' : f.days < dayjs(f.to).diff(dayjs(f.from), 'day') + 1 ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`
+      const ofSpan = f.period === 'year' ? (date < f.to ? 'of the year so far' : 'of the year') : date < f.to ? 'so far' : `${f.period === 'week' ? 'in the week' : `in ${f.name}`}`
       const heading = every ? 'You wrote every day' : b.wroteOn.length * 2 > f.days ? 'You wrote on most days' : 'You wrote now and then'
       // The year is twelve small months of squares, read at a glance; 365 frames of film could not be.
       if (f.period === 'year') return sheet({ ratio: '1fr', a: <>

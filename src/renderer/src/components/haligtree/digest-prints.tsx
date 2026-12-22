@@ -203,7 +203,7 @@ export function IssueStamp({ period, from, picture, kept }: { period: Period; fr
         <text x="5" y="82.4" textLength="90" lengthAdjust="spacingAndGlyphs" style={{ fontFamily: HEAVY, fontSize: size }}>{name}</text>
         <text x="5.2" y="87.6" textLength="89.6" lengthAdjust={fine.length < 24 ? 'spacing' : 'spacingAndGlyphs'} style={{ fontFamily: TYPE.label, fontSize: Math.min(4, 89.6 / (fine.length * 0.64)), fontWeight: 400 }}>{fine}</text>
         <text x="5" y="94" textLength="19.5" lengthAdjust="spacingAndGlyphs" style={{ fontFamily: HEAVY, fontSize: 5.9 }}>{dayjs(from).format('YYYY')}</text>
-        <text x="27.6" y="93.8" textLength="42" lengthAdjust="spacing" style={{ fontFamily: TYPE.label, fontSize: 4, fontWeight: 400 }}>{period === 'year' ? 'A DIGEST IN FULL' : `DIGEST NO. ${issue}`}</text>
+        <text x="27.6" y="93.8" textLength="42" lengthAdjust="spacing" style={{ fontFamily: TYPE.label, fontSize: 4, fontWeight: 400 }}>{period === 'year' ? 'THE YEAR’S DIGEST' : `DIGEST NO. ${issue}`}</text>
         <circle cx="87.6" cy="91.9" r="2.6" fill={dark ? '#a9742c' : second} />
         <circle cx="91.6" cy="91.9" r="2.6" fill={dark ? '#93b2ea' : SPAN_INK.week} style={{ mixBlendMode: dark ? 'normal' : 'multiply' }} />
       </svg>
