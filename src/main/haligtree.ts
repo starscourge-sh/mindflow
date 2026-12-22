@@ -9,7 +9,7 @@ import { chipLabel } from './cite-ids'
 import { mediaForget, mediaFromBin, mediaInBin, mediaPeek } from './media'
 import { foldMeeting, transcriptLines, voiceName, type MeetingLine } from './meeting-doc'
 import { awayDays } from './away'
-import { NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
+import { ADDED_NOTE, NOTES_IN_BOOK, countSpan, freshSince, sessionMs, sinceFresh, spanBounds, type SpanName } from './counts'
 import { overIntoWorked, settleOver } from './overrun'
 import { BrowserWindow, Notification, app, dialog, ipcMain, session } from 'electron'
 import { createHash, randomBytes, randomUUID } from 'crypto'
@@ -5129,7 +5129,7 @@ export function registerHaligtree(): void {
     // if anything was caught in it; otherwise this month so far.
     if (!from && period === 'month' && end.date() < 7) {
       const before = start.subtract(1, 'month')
-      if ((db.prepare('select count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null').get(sinceFresh(db, before.toISOString()), start.toISOString()) as { n: number }).n) {
+      if ((db.prepare(`select count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).get(sinceFresh(db, before.toISOString()), start.toISOString()) as { n: number }).n) {
         end = start
         start = before
         finished = true
@@ -5137,7 +5137,7 @@ export function registerHaligtree(): void {
     }
     // From “Start fresh…” at the earliest (counts.ts `sinceFresh`): the old book's captures, reviews and kinds count for nothing.
     const [since, until] = [sinceFresh(db, start.toISOString()), end.toISOString()]
-    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at, fields from captures where captured_at >= ? and captured_at < ? and archived_at is null`).all(since, until) as { title: string; body: string; fields: string | null; status: string; attribution: string | null; private: number; at: string }[]
+    const rows = db.prepare(`select ${LABEL} as title, body, status, attribution, private, captured_at as at, fields from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE}`).all(since, until) as { title: string; body: string; fields: string | null; status: string; attribution: string | null; private: number; at: string }[]
     // Counted whole, but a private one never named: its tags and source stay out.
     const open = rows.filter((row) => !row.private)
     const top = (values: string[], limit = 5): { name: string; n: number }[] =>
@@ -5161,7 +5161,7 @@ export function registerHaligtree(): void {
       .map((book) => ({ title: book.title, by: book.by, finished: book.state === 'Finished', lines: (lines.get(since, until, book.title) as { n: number }).n }))
     // What was caught, by kind, and the same for the span before it, for the
     // shape of it: counts only, so a private one counts here as everywhere.
-    const byKind = db.prepare('select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and archived_at is null group by kind order by n desc')
+    const byKind = db.prepare(`select kind, count(*) n from captures where captured_at >= ? and captured_at < ? and ${ADDED_NOTE} group by kind order by n desc`)
     const before = start.subtract(1, period)
     const kindsBefore = byKind.all(sinceFresh(db, before.toISOString()), start.toISOString()) as { kind: string; n: number }[]
     return {
@@ -5169,16 +5169,12 @@ export function registerHaligtree(): void {
       // A month already over has no "yet" about it.
       finished,
       captures: rows.length,
-      words: rows.reduce((sum, row) => sum + plain(JSON.parse(row.body ?? 'null')).split(/\s+/).filter(Boolean).length, 0),
       busiestDay,
       // Each hour of the day, its captures in the span (local time): when ideas tend to come, for Wrapped.
       hours: rows.reduce((counts, row) => (counts[new Date(row.at).getHours()] += 1, counts), Array<number>(24).fill(0)),
       busiestMonth: busiestMonth && { name: monthName(Number(busiestMonth.name)), n: busiestMonth.n },
       tags: top(open.flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))),
       sources: top(open.map((row) => row.attribution ?? '').filter(Boolean)),
-      kept: rows.filter((row) => row.status === 'promoted').length,
-      resolved: rows.filter((row) => row.status === 'resolved').length,
-      discarded: rows.filter((row) => row.status === 'discarded').length,
       reviews: (db.prepare('select count(*) n from review_log where reviewed_at >= ? and reviewed_at < ?').get(since, until) as { n: number }).n,
       mostReviewed: reviewed ?? null,
       books,
@@ -6178,7 +6174,7 @@ export function registerHaligtree(): void {
       stopped: one<{ n: number }>("select count(*) n from hint_events where shown_at >= ? and (reaction = 'up' or dwell_ms >= 4000)", month).n,
       firstUse: one<{ days: number | null }>('select avg(julianday(first_used_at) - julianday(captured_at)) days from captures where first_used_at >= ? and archived_at is null', month).days,
       // Private notes' tags are not counted: a tag can say as much as a title.
-      tagsMonth: (db.prepare('select title, body, fields from captures where captured_at >= ? and private = 0 and archived_at is null').all(month) as { title: string; body: string; fields: string | null }[])
+      tagsMonth: (db.prepare(`select title, body, fields from captures where captured_at >= ? and private = 0 and ${ADDED_NOTE}`).all(month) as { title: string; body: string; fields: string | null }[])
         .flatMap((row) => tagsBeside(tagsIn(`${row.title} ${plain(JSON.parse(row.body ?? 'null'))}`), row.fields))
         .reduce<Record<string, number>>((counts, tag) => ({ ...counts, [tag]: (Object.hasOwn(counts, tag) ? counts[tag] : 0) + 1 }), {}),
       retention: settings().retention,
@@ -6197,7 +6193,7 @@ export function registerHaligtree(): void {
       // What waited in the Inbox a week ago, by the Inbox's one definition (open, not put away).
       inboxWeekAgo: one<{ n: number }>("select coalesce(sum(captured_at < ? and (status = 'open' or exited_at >= ?)), 0) n from captures where archived_at is null", ago(7), ago(7)).n,
       busiestMonth: one<{ month: string | null } | undefined>(
-        "select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and archived_at is null group by month order by count(*) desc limit 1", year)?.month ?? null,
+        `select strftime('%m', captured_at, 'localtime') month from captures where captured_at >= ? and ${ADDED_NOTE} group by month order by count(*) desc limit 1`, year)?.month ?? null,
       // Leeches, named: a card forgotten four times wants rewriting, not hiding.
       // Private cards never by name, and none at all in safe mode or quiet hours, as the recap.
       leeches: gate().held ? [] : all<{ title: string }>(

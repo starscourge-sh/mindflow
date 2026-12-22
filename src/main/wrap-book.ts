@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { database } from './captures'
 import { dayjs, dayKey } from './dates'
-import { bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
+import { ADDED_NOTE, bookOf as workOf, keptFrom as keptFromGems, SITE, sinceFresh, type KeptFrom } from './counts'
 import { tagsIn, withoutTags } from './tag-words'
 import { tagsBeside } from './property-tags'
 import { gate, plain } from './haligtree'
@@ -393,7 +393,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   const from = sinceFresh(db, asked)
   const [since, until] = [sinceFresh(db, dayjs(from).startOf('day').toISOString()), dayjs(to).endOf('day').toISOString()]
   const notes = db.prepare(`select id, title, body, kind, private, status, captured_at as at, fields from captures
-    where status != 'discarded' and archived_at is null and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string; fields: string | null }[]
+    where ${ADDED_NOTE} and captured_at >= ? and captured_at <= ?`).all(since, until) as { id: string; title: string | null; body: string | null; kind: string; private: number; status: string; at: string; fields: string | null }[]
   // Gems: notes marked to remember in the span (kept-things.ts), a passage opened at the note it came from. A gem is a note too: it is written once below, never as a note and again as a gem.
   const gems = db.prepare(`select id, coalesce(origin_id, id) as note, title, body, kind, private, attribution, medium, remembered_at as at, fields,
       coalesce(nullif(page_url, ''), ${LINK_ADDRESS}, (select page_url from captures c where c.id = captures.origin_id)) as url from captures

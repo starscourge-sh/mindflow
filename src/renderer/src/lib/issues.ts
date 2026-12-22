@@ -16,8 +16,6 @@ export type MonthTold = {
   sources: { name: string; n: number }[]
   questions: string[]
   articles: string[]
-  promoted: number
-  letGo: number
   reviewed: { title: string; n: number } | null
   fields: Record<string, string>
 }

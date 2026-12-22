@@ -1061,7 +1061,7 @@ try {
     // Where captures go: its parts add up to the whole said under them. 39, 3, 4 and 122 of 177 left the 9 questions unsaid (22 Dec).
     const split = await h.evaluate(() => {
       const chart = document.querySelector('[data-chart="exits"]')
-      const whole = chart?.parentElement?.innerText.match(/Captures made in \d{4}[^\d]*([\d,]+)/)?.[1]
+      const whole = chart?.parentElement?.innerText.match(/Everything caught in \d{4}[^\d]*([\d,]+)/)?.[1]
       return { parts: [...(chart?.querySelectorAll('p strong') ?? [])].map((one) => Number(one.textContent.replace(/,/g, ''))), whole: Number((whole ?? '').replace(/,/g, '')) }
     })
     check("Journal › Year: “Where captures go” adds up to every capture made in the year", split.parts.length > 2 && split.parts.reduce((sum, n) => sum + n, 0) === split.whole, JSON.stringify(split))

@@ -168,16 +168,12 @@ export type Recap = {
   label: string
   finished: boolean
   captures: number
-  words: number
   busiestDay: { name: string; n: number } | null
   /** Captures in each hour of the day (0 to 23), local time. */
   hours: number[]
   busiestMonth: { name: string; n: number } | null
   tags: { name: string; n: number }[]
   sources: { name: string; n: number }[]
-  kept: number
-  resolved: number
-  discarded: number
   reviews: number
   mostReviewed: { title: string; n: number } | null
   /** The books begun in it, finished or still going, and how many lines were kept from each. */

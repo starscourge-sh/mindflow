@@ -208,14 +208,14 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
   // Only what happened today: the first figure leads, large; the rest under it, each a row of its own
   // (tasks closed count as much as captures caught), never the lead's figure again. Nothing, no card.
   const todayFigures = [
-    { n: today.captures, one: 'thing noted down', many: 'things noted down', label: 'Noted down' },
+    { n: today.captures, one: 'note caught', many: 'notes caught', label: 'Notes caught' },
     { n: today.tasksDone, one: 'task closed', many: 'tasks closed', label: 'Tasks closed' },
     { n: today.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' },
     { n: today.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }
   ]
   const todayLead = strongest(todayFigures)
   const todayRest = todayFigures.filter((one) => one.n > 0 && one !== todayLead)
-  const weekLead = strongest([{ n: week.captures, one: 'thing noted down', many: 'things noted down' }, { n: week.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: week.reviews, one: 'card reviewed', many: 'cards reviewed' }])
+  const weekLead = strongest([{ n: week.captures, one: 'note caught', many: 'notes caught' }, { n: week.tasksDone, one: 'task closed', many: 'tasks closed' }, { n: week.reviews, one: 'card reviewed', many: 'cards reviewed' }])
   const doing = nonZero([
     { n: stats.lead.exits, one: 'thing from your Inbox dealt with', many: 'things from your Inbox dealt with', label: 'From your Inbox, dealt with' },
     { n: stats.lead.glosses, one: 'thought added to your notes', many: 'thoughts added to your notes', label: 'Thoughts added to your notes' },
@@ -223,7 +223,8 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
     { n: week.pages, one: 'page started', many: 'pages started', label: 'Pages started' }
   ])
   const by = year.went
-  const yearTotal = year.captures
+  // Everything caught, the Bin and what became tasks too: more than the notes caught, which leave both out (counts.ts).
+  const yearTotal = Object.values(by).reduce((sum, n) => sum + n, 0)
   // Tones of the one ink in even steps from full down to the floor that still passes 3:1 on the card (mono-card INK_FLOOR).
   const toneAt = (at: number): number => 1 - (at * (1 - INK_FLOOR)) / 6
   const exits = nonZero([
@@ -238,8 +239,8 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
     { status: 'discarded', label: 'moved to the Bin', n: by.discarded ?? 0 }
   ].map((one, at) => ({ ...one, tone: toneAt(at) })))
   const tags = Object.entries(stats.tagsMonth).sort((a, b) => b[1] - a[1]).slice(0, 3)
-  const yearLead = strongest([{ n: year.captures, one: 'capture', many: 'captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.pages, one: 'page written', many: 'pages written' }])
-  const yearParts = nonZero([{ n: year.captures, one: 'capture', many: 'captures', label: 'Captures' }, { n: year.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept', label: 'Terms kept' }, { n: year.pages, one: 'page written', many: 'pages written', label: 'Pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' }])
+  const yearLead = strongest([{ n: year.captures, one: 'note caught', many: 'notes caught' }, { n: year.gems, one: 'gem kept', many: 'gems kept' }, { n: year.pages, one: 'page written', many: 'pages written' }])
+  const yearParts = nonZero([{ n: year.captures, one: 'note caught', many: 'notes caught', label: 'Notes caught' }, { n: year.gems, one: 'gem kept', many: 'gems kept', label: 'Gems kept' }, { n: year.terms, one: 'term kept', many: 'terms kept', label: 'Terms kept' }, { n: year.pages, one: 'page written', many: 'pages written', label: 'Pages written' }, { n: year.reviews, one: 'card reviewed', many: 'cards reviewed', label: 'Reviews' }])
 
   return (
       <>
@@ -364,7 +365,7 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
             <div className="flex justify-between text-control text-muted-foreground">
               {[0, 6, 12, 18, 23].map((hour) => <span key={hour}>{hourSaid(hour)}</span>)}
             </div>
-            <p>Every capture you made in {dayjs().year()}, by the hour it was caught.</p>
+            <p>Every note you caught in {dayjs().year()}, by the hour you caught it.</p>
           </Section>
         )}
 
@@ -410,7 +411,7 @@ function Figures({ part, stats }: { part: Part; stats: Stats }): React.JSX.Eleme
               </div>
             )}
             {/* The whole the split adds up to, as a figure; the parts are counted in the key above. */}
-            <Fact label={`Captures made in ${dayjs().year()}`} value={num(yearTotal)} note="Letting one go counts as much as keeping it; the split says what you tend to capture." />
+            <Fact label={`Everything caught in ${dayjs().year()}, the Bin and tasks too`} value={num(yearTotal)} note="Letting one go counts as much as keeping it; the split says what you tend to capture." />
           </Section>
         )}
 

@@ -1023,7 +1023,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
       className={`group/day relative flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden p-1.5 transition-colors ${onPress ? 'select-none' : ''} ${isOver ? 'bg-accent ring-1 ring-foreground/25 ring-inset' : adding ? 'bg-[color-mix(in_oklab,var(--foreground)_7%,var(--background))]' : rest} ${outside ? '[&_:is([data-plan-more],[data-plan-task])]:[--foreground:var(--muted-foreground)] [&_:is([data-plan-more],[data-plan-task])]:text-foreground [&_:is([data-plan-more],[data-plan-task],[data-mark-flag])_:is(svg,img)]:opacity-50' : ''}`}>
       {/* A count tucked beside the date ends where the day's weather does, off the day's own line: at the smallest window it stood on it (22 Dec). */}
       <div className={`flex items-center ${tucked ? 'gap-0.5' : 'gap-1.5'}`}>
-        <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${picture ? `. ${picture.more ? `${num(picture.more + 1)} pictures` : 'A picture'} kept` : ''}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'capture')}` : caught === 0 ? '. Nothing captured' : ''}`}
+        <button type="button" onClick={() => (chime('open'), onDay(key))} aria-label={`Open ${day.format('dddd D MMMM')}${picture ? `. ${picture.more ? `${num(picture.more + 1)} pictures` : 'A picture'} kept` : ''}${count ? `. Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : ''}${caught ? `. ${plural(caught, 'note')} caught` : caught === 0 ? '. No note caught' : ''}`}
           aria-current={key === today ? 'date' : undefined}
           data-day-number className={dayNumberLook(key === today, !!outside, day.date() === 1)}>
           {/* Beside a tucked count there is no room for the month's name: “1 Jan” pushed its “+2” out of the day (22 Dec). */}
@@ -1031,7 +1031,7 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
         </button>
         {/* The dots say what the day held: a click opens the day's page, where it is. */}
         {(count > 0 || caught !== undefined) && (
-          <Tip label={`${[count ? `Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : '', caught ? `${plural(caught, 'capture')}` : caught === 0 ? 'Nothing captured' : ''].filter(Boolean).join(', ')}. Click to open the day`}>
+          <Tip label={`${[count ? `Opened ${APP_NAME}${count > 1 ? ` ${num(count)} times` : ''}` : '', caught ? `${plural(caught, 'note')} caught` : caught === 0 ? 'No note caught' : ''].filter(Boolean).join(', ')}. Click to open the day`}>
             <button type="button" data-day-dots tabIndex={-1} onClick={() => (chime('open'), onDay(key))} className="flex h-5 items-center rounded-sm px-1 transition-colors hover:bg-accent"><DayDots opened={count} caught={caught} /></button>
           </Tip>
         )}
