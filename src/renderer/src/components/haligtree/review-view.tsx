@@ -724,7 +724,7 @@ export function ReviewView({ compact = false, tag, actions, lead, onLeave }: { c
       {/* One card at a time in the middle of the page, never a narrow card with an empty half beside it. */}
       <div className="page-sheet mx-auto w-full">
       {/* One quiet line over the card: where you are, and practice, new cards and exams folded into it. */}
-      {round ? <><RoundLine round={round} onLeave={leaveRound} /><Through at={at} total={queue.length} /></> : <TopLine at={earlier + at} total={earlier + queue.length} fresh={queue.filter((one) => one.first).length} exams={exams} onPick={startRound} onLearn={() => setLearning(true)} onTrim={(cards) => {
+      {round ? <><RoundLine round={round} onLeave={leaveRound} /><div className="mt-3 px-5"><Through at={at} total={queue.length} /></div></> : <TopLine at={earlier + at} total={earlier + queue.length} fresh={queue.filter((one) => one.first).length} exams={exams} onPick={startRound} onLearn={() => setLearning(true)} onTrim={(cards) => {
         // The queue is most at risk first: the first ones that fit the time are the ones to do now.
         chime('settled')
         setQueue((all) => all && all.slice(0, at + cards))

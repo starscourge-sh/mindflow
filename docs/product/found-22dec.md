@@ -69,3 +69,4 @@ Every problem found while working through the queue, why, and where it stands. N
 | 63 | A card made from a note was offered a link to that very note: “Mentions “Lima, on the Pacific coast”, a note of yours” | Only links in its words were left out of the offers, not the note it came from | Fixed, step in study, waiting for its run |
 | 64 | When one notice took another's place, their words lay over each other for a moment | Both faded in the same spot at once | Fixed: the old one goes first, in a blink; step in study, waiting for its run |
 | 65 | “Year” had no line under it in “What Haligtree can do”, where every other page has one | It was added to the list by hand, with no words | Fixed, no step |
+| 66 | In an extra round of Review, “1 of 4” and its bar began 20px left of the card and everything else | The count was put there without the page's side margin | Fixed, step in study, waiting for its run |
