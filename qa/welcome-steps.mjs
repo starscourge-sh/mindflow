@@ -114,12 +114,15 @@ try {
     const top = (sel) => Math.round(sec?.querySelector(sel)?.getBoundingClientRect().top ?? -999)
     const size = (sel) => parseFloat(getComputedStyle(sec.querySelector(sel)).fontSize)
     const next = document.querySelector('.mf-welcome footer [data-next]')
-    return { tag: top('[data-step-tag]'), list: top('[data-grants]'), title: size('h1'), line: size('[data-words-line]'), rows: sec.querySelectorAll('[data-grant]').length, kbd: next?.querySelectorAll('kbd').length ?? -1, arrow: document.querySelectorAll('.mf-welcome [data-next-arrow]').length }
+    const words = document.createRange()
+    if (next) words.selectNodeContents(next)
+    const mid = (box) => box.left + box.width / 2
+    return { off: next ? Math.round((mid(words.getBoundingClientRect()) - mid(next.getBoundingClientRect())) * 10) / 10 : null, tag: top('[data-step-tag]'), list: top('[data-grants]'), title: size('h1'), line: size('[data-words-line]'), rows: sec.querySelectorAll('[data-grant]').length, kbd: next?.querySelectorAll('kbd').length ?? -1, arrow: document.querySelectorAll('.mf-welcome [data-next-arrow]').length }
   })
   check('the title is the largest words on the step, at least twice its one line', look.title >= 2 * look.line, JSON.stringify(look))
   check('the words and the list start on one top edge', Math.abs(look.tag - look.list) <= 2, `${look.tag} vs ${look.list}`)
   check('every permission Settings lists is a row here, not two of them', look.rows >= 7, String(look.rows))
-  check('Continue stands alone: no keycap inside it, no arrow beside it', look.kbd === 0 && look.arrow === 0, JSON.stringify(look))
+  check('Continue stands alone: no keycap inside it, no arrow beside it, its word in the middle of the button', look.kbd === 0 && look.arrow === 0 && look.off !== null && Math.abs(look.off) <= 1, JSON.stringify(look))
   await shot('permissions')
   await h.keyboard.press('Escape'); await h.waitForTimeout(400)
   check('Esc with nothing playing asks "Leave the welcome?"', await h.locator('[data-leave-ask]').isVisible().catch(() => false))

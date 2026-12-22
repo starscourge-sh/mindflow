@@ -2111,26 +2111,19 @@ function TintedKey({ src, w, h, pressed = false, style }: { src: string; w: numb
   )
 }
 
-/** The one button in the accent: what this screen does next, with its key. */
 /**
- * The way on. While the page still plays (`wait`), it says so: a thin line
+ * The way on, the one button in the accent: what this screen does next. While the page still plays (`wait`), it says so: a thin line
  * fills along its foot over the time left, and the button sits a shade back
  * (a press now shows the end at once). Once the page waits for you, the line
- * is full and gone, the button comes up to full colour, and a ring goes out
- * from it once. With Motion off: no line and no ring, just the ready state.
+ * is full and gone and the button comes up to full colour: said on the
+ * button itself, never by a ring round it. With Motion off: no line.
  */
 function Primary({ children, keys, onClick, hidden = false, wait = null }: { children: ReactNode; keys?: ReactNode; onClick: () => void; hidden?: boolean; wait?: Part | null }): React.JSX.Element {
-  const [rang, setRang] = useState(0)
-  const waited = useRef(!!wait)
-  useEffect(() => {
-    if (waited.current && !wait && !still()) setRang((n) => n + 1)
-    waited.current = !!wait
-  }, [!!wait]) // eslint-disable-line react-hooks/exhaustive-deps
   const left = wait ? Math.max(0, wait.to - performance.now()) : 0
   const gone = wait && wait.to > wait.from ? Math.min(1, Math.max(0, (performance.now() - wait.from) / (wait.to - wait.from))) : 0
   return (
     <button type="button" onClick={onClick} tabIndex={hidden ? -1 : 0} aria-hidden={hidden || undefined} data-next data-ready={wait ? undefined : ''}
-      className={`relative flex h-[clamp(2.25rem,4.6vmin,2.75rem)] items-center gap-2.5 rounded-[0.6rem] pr-2 pl-3.5 text-[clamp(0.875rem,1.8vmin,1.0625rem)] font-semibold whitespace-nowrap text-primary-foreground transition-[opacity,transform,scale,background-color] duration-300 ease-(--mf-ease) active:scale-[0.97] ${wait ? 'bg-[color-mix(in_oklab,var(--primary)_62%,var(--background))]' : 'bg-primary hover:bg-primary/90'} ${hidden ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+      className={`relative flex h-[clamp(2.25rem,4.6vmin,2.75rem)] items-center gap-2.5 rounded-[0.6rem] ${keys ? 'pr-2 pl-3.5' : 'px-3.5'} text-[clamp(0.875rem,1.8vmin,1.0625rem)] font-semibold whitespace-nowrap text-primary-foreground transition-[opacity,transform,scale,background-color] duration-300 ease-(--mf-ease) active:scale-[0.97] ${wait ? 'bg-[color-mix(in_oklab,var(--primary)_62%,var(--background))]' : 'bg-primary hover:bg-primary/90'} ${hidden ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
       {/* The part still to play, filling along the foot of the button. */}
       {wait && wait.to > wait.from && !still() && (
         <span aria-hidden className="pointer-events-none absolute inset-x-2.5 bottom-[3px] h-[2px] overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--primary-foreground)_30%,var(--primary))]">
@@ -2138,8 +2131,6 @@ function Primary({ children, keys, onClick, hidden = false, wait = null }: { chi
             style={{ ['--from' as string]: gone, animationDuration: `${Math.round(left)}ms` }} />
         </span>
       )}
-      {/* Ready: one ring, going out once. */}
-      {rang > 0 && <span key={rang} aria-hidden className="mf-next-ready pointer-events-none absolute -inset-[3px] rounded-[0.8rem] border-2 border-primary" />}
       {children}
       {/* Continue carries no keycap, as Setup Assistant's does not (↵ still goes on); a button that teaches its own keys shows them. */}
       {keys && <span className="flex items-center gap-0.5">{keys}</span>}
