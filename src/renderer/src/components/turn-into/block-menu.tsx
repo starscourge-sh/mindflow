@@ -35,6 +35,7 @@ import { BLOCK_COLORS, COLORABLE } from "@/extensions/block-color"
 import { host, said } from "@/lib/host"
 import { listDirection } from "@/lib/menu-keys"
 import { fitToWidth } from "@/lib/table"
+import { MenuPoint } from "./menu-point"
 import { SpellingRows, type Misspelling } from "./spelling"
 import { BLOCK_TYPES, LIST_ITEMS, nameBlock } from "@/extensions/block-ids"
 import { haligtree, isNote } from "@/lib/haligtree"
@@ -686,26 +687,11 @@ export function BlockMenu({
     >
       {/* The grip cannot be the trigger: Radix preventDefaults its pointerdown,
           which kills the handle's native drag. This anchors the menu instead. */}
-      <DropdownMenuTrigger asChild>
-        <span
-          className="tiptap-block-menu-anchor"
-          // At the click, measured against whatever box the anchor sits in:
-          // the window can sit inside a moved (transformed) box, where a
-          // fixed position is not the screen's.
-          ref={(node) => {
-            anchor.current = node
-            if (!node) return
-            if (!point) {
-              node.style.position = ""
-              return
-            }
-            node.style.position = "absolute"
-            const box = (node.offsetParent ?? document.body).getBoundingClientRect()
-            node.style.left = `${point.x - box.left}px`
-            node.style.top = `${point.y - box.top}px`
-          }}
-        />
-      </DropdownMenuTrigger>
+      {point ? <MenuPoint at={point} /> : (
+        <DropdownMenuTrigger asChild>
+          <span className="tiptap-block-menu-anchor" ref={anchor} />
+        </DropdownMenuTrigger>
+      )}
 
       <DropdownMenuContent
         align="start"

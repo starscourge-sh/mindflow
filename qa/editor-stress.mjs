@@ -359,6 +359,10 @@ const rightClick = async (spec) => {
   await h.mouse.click(point.x, point.y, { button: 'right' })
   await h.locator(MENU).first().waitFor({ timeout: 3000 }).catch(async () => { await shot(`no-menu-${(spec.words ?? spec.kind ?? '').slice(0, 12)}`.replace(/\W+/g, '-')); throw new Error(`no menu came on the right-click; open: ${JSON.stringify(await stillOpen())}; at ${Math.round(point.x)},${Math.round(point.y)} of ${await h.evaluate(() => `${innerWidth}x${innerHeight}`)}; under it: ${await h.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} in ${el.parentElement?.tagName.toLowerCase()}.${[...(el.parentElement?.classList ?? [])].join('.')}` : 'nothing' }, [point.x, point.y])}`) })
   await frame()
+  // It hangs from the spot pressed and stands whole in the window: the grip, on its way to the block, carried the menu
+  // off above the window's top (22 Dec).
+  const off = await h.evaluate(([MENU, x, y]) => { const r = document.querySelector(MENU)?.getBoundingClientRect(); return !r || (r.top >= 0 && r.bottom <= innerHeight && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12) ? '' : `${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)} for a press at ${Math.round(x)},${Math.round(y)}` }, [MENU, point.x, point.y])
+  if (off) throw new Error(`the menu stands away from the press: ${off}`)
 }
 const menuTitle = () => h.evaluate((MENU) => {
   const menu = document.querySelector(MENU)

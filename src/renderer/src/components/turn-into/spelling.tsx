@@ -4,7 +4,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from "@/components/tiptap-ui-primitive/dropdown-menu"
 import { useEffect, useState } from "react"
 import { host } from "@/lib/host"
@@ -12,6 +11,7 @@ import { spellFixes } from "@/lib/grammar"
 import { domOf } from '@/lib/editor-dom'
 import { toast } from "@/components/haligtree/ui"
 import { MenuGlyph } from "@/components/ui/menu-icon"
+import { MenuPoint } from "./menu-point"
 
 /** A misspelt word in the document, where it sits, and what it might be. */
 export interface Misspelling {
@@ -222,20 +222,7 @@ export function SpellingMenu({
 }) {
   return (
     <DropdownMenu modal={false} open={!!spelling && !!at} onOpenChange={(open) => open || onClose()}>
-      <DropdownMenuTrigger asChild>
-        <span
-          className="tiptap-block-menu-anchor"
-          // Against whatever box it sits in, as the block menu's anchor is:
-          // a moved box is not the screen.
-          ref={(node) => {
-            if (!node || !at) return
-            node.style.position = "absolute"
-            const box = (node.offsetParent ?? document.body).getBoundingClientRect()
-            node.style.left = `${at.x - box.left}px`
-            node.style.top = `${at.y - box.top}px`
-          }}
-        />
-      </DropdownMenuTrigger>
+      {at && <MenuPoint at={at} />}
       <DropdownMenuContent align="start" side="right" className="tiptap-block-menu">
         <div className="tiptap-block-menu-list">
           {spelling ? <SpellingRows editor={editor} spelling={spelling} /> : null}
