@@ -15,6 +15,7 @@ import { AppWindow, Columns2 } from 'lucide-react'
 import { chime, click, crumple as crumpleSound } from '@/lib/sound'
 import { detent, edge as edgeTap } from '@/lib/haptics'
 import { canSplit } from '@/lib/split'
+import { dropPlaces } from '@/lib/drop-places'
 import { enqueue } from '@/lib/reading-queue'
 import { CAPTURE_TYPES } from '../capture-kinds/capture-kind-picker'
 import { EASE, still } from '@/lib/motion'
@@ -141,8 +142,6 @@ const REACH = 120
 const EDGE = 48
 /** A place's width beside a list's own drag: a strip at the edge, never over what it could drop in. The page makes room for it (main.css). */
 const NARROW = 104
-/** How far a place sits in from the page's side. */
-const INSET = 24
 /** How far past a list's column, to either side, a list's own drag goes before the places come up. */
 const OUTSIDE = 24
 /** How far the pointer moves before anything is carried. */
@@ -353,22 +352,19 @@ type Zone = { key: string; side: Side; at: number; left: number; top: number; wi
  * a thin strip that grows, beside a list's drag too.
  */
 const zonesIn = (area: DOMRect, gaps: number[], column?: DOMRect, edge = false): Zone[] => {
-  const full = Math.max(180, Math.min(320, area.width * 0.24))
   // One look for every drag, Home's: a full floating place at each side, never a strip squeezed into the room beside a
-  // list (the owner, 29 Nov, a narrow "Open on the left" beside a folder's list and an open note).
-  const width = full
+  // list (the owner, 29 Nov, a narrow "Open on the left" beside a folder's list and an open note). A place on each
+  // divider too, a pane's edge in the middle of the page, for what is not a list's own drag: all one size, and apart
+  // from each other however many panes there are (lib/drop-places.ts).
+  const places = dropPlaces(area.left, area.right, column || edge ? [] : gaps)
   // Nearer square than tall (the owner, 30 Nov: "more square less tall"): a tall card covered the rows beside it, a
   // project to drop on among them.
-  const height = Math.round(Math.max(200, Math.min(area.height * 0.6, width * 1.15)))
+  const height = Math.round(Math.max(200, Math.min(area.height * 0.6, places[0].width * 1.15)))
   const top = area.top + (area.height - height) / 2
-  // A place on each divider too, a pane's edge in the middle of the page, for what is not a list's own drag.
-  // The same size as the sides': three places, one card (the owner, 29 Nov: "why are they uneven?").
-  const middle = width
-  return [
-    { key: 'left', side: 'left', at: 0, left: area.left + INSET, top, width, height, reach: { left: area.left - 40, right: area.left + INSET + width, top: area.top, bottom: area.bottom } },
-    ...(column || edge ? [] : gaps.map((x, at): Zone => ({ key: `gap${at}`, side: 'between', at: at + 1, left: x - middle / 2, top, width: middle, height, reach: { left: x - middle / 2, right: x + middle / 2, top: area.top, bottom: area.bottom } }))),
-    { key: 'right', side: 'right', at: gaps.length + 1, left: area.right - INSET - width, top, width, height, reach: { left: area.right - INSET - width, right: area.right + 40, top: area.top, bottom: area.bottom } }
-  ]
+  return places.map(({ side, at, left, width }): Zone => ({
+    key: side === 'between' ? `gap${at - 1}` : side, side, at, left, top, width, height,
+    reach: { left: side === 'left' ? area.left - 40 : left, right: side === 'right' ? area.right + 40 : left + width, top: area.top, bottom: area.bottom }
+  }))
 }
 /** How far the pointer is from a place: 0 inside it. */
 const distance = (zone: Zone, x: number, y: number): number => {

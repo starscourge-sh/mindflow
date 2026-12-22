@@ -630,6 +630,28 @@ try {
     check('…and pressing it opens Writing, its pages listed', (await pageId()) === 'articles' && (await h.locator('[data-page] [data-row]').count()) > 0, await pageId())
   }
 
+  // ── A milestone's card, at the foot of the dark sidebar ──
+  // “Preview” on one of the moments: its name reads on its card. It was the page's dark ink on the frame's dark, "100
+  // captures kept" hard to make out (22 Dec), and once before the frame's light ink on paper (2 Dec).
+  await openSettings()
+  await section('Appearance')
+  const preview100 = h.locator('button[aria-label^="Preview "]:not([disabled])').first()
+  await preview100.scrollIntoViewIfNeeded(); await preview100.click()
+  await until(() => shown('[data-celebration] [role="status"]'))
+  await wait(400)
+  const cardInk = await h.evaluate(() => {
+    const card = document.querySelector('[data-celebration] [role="status"]')
+    const head = card?.querySelector('[data-celebration-headline]')
+    if (!card || !head) return null
+    const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const light = (color, under) => { dot.fillStyle = under ?? '#fff'; dot.fillRect(0, 0, 1, 1); dot.fillStyle = color; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n / 255).map((n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)).reduce((sum, n, i) => sum + n * [0.2126, 0.7152, 0.0722][i], 0) }
+    const paper = getComputedStyle(card).backgroundColor
+    const [a, b] = [light(getComputedStyle(head).color, paper), light(paper)].sort((x, y) => y - x)
+    return { said: head.textContent.trim(), ratio: Math.round(((a + 0.05) / (b + 0.05)) * 10) / 10 }
+  })
+  check('a milestone previewed: its name reads on its card, 4.5 to 1 or better', !!cardInk && cardInk.ratio >= 4.5, JSON.stringify(cardInk))
+  await h.keyboard.press('Escape')
+
   // ── Import and backups: unused files ──
   await openSettings()
   await h.locator('[data-section="Import and backups"]').first().click(); await wait(80)

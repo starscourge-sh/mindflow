@@ -6,6 +6,7 @@ import { EASE, shift } from '@/lib/motion'
 import { chime } from '@/lib/sound'
 import { unloaded, useLive, haligtree, when, type Gloss, type LogEntry, type Session } from '@/lib/haligtree'
 import { useReading } from '@/lib/reads-in'
+import { sessionMs, sessionTo, spentWords } from '@/lib/session-words'
 import { cn } from '@/lib/cn'
 import { GlossLine, useGlossKey } from './gloss-line'
 import { Island, Kbd, Rolling, toast, Typed } from './ui'
@@ -21,12 +22,6 @@ import { Quote as MessageSquareText, Timer } from '@/components/ui/icons'
  * task is; the log is what happened to it, one dated row at a time, so
  * past-you is never written over.
  */
-
-/** Time worked, the way you would say it: 25 min, 1 h 20 min. */
-export const worked = (session: Session): string => {
-  const minutes = Math.max(1, Math.round((new Date(session.endedAt!).getTime() - new Date(session.startedAt).getTime() - session.pausedMs) / 60000))
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
-}
 
 /** Keep "how it went" on a session already ended, with its sound and a way back. */
 async function keepRecap(id: string, text: string, onUndo?: (words: string) => void): Promise<void> {
@@ -88,7 +83,7 @@ function RecapLine({ id, focus = true, onDone, className, again = '', onUndone }
   )
 }
 
-type Entry = { key: string; at: string; text: string | null; session?: Session; gloss?: Gloss }
+type Entry = { key: string; at: string; text: string | null; session?: Session & { endedAt: string }; gloss?: Gloss }
 
 /**
  * The log, on the task's detail panel: sessions and thoughts in one column,
@@ -121,7 +116,7 @@ export function TaskLog({ taskId }: { taskId: string }): React.JSX.Element {
   }, [sessions])
 
   const entries: Entry[] = [
-    ...(sessions ?? []).filter((one) => one.endedAt && !one.practice).map((one) => ({ key: `s-${one.id}`, at: one.endedAt!, text: one.recap?.trim() || null, session: one })),
+    ...(sessions ?? []).filter((one): one is Session & { endedAt: string } => !!one.endedAt && !one.practice).map((one) => ({ key: `s-${one.id}`, at: sessionTo(one), text: one.recap?.trim() || null, session: one })),
     ...(glosses ?? []).map((one) => ({ key: `g-${one.id}`, at: one.createdAt, text: one.body, gloss: one }))
   ].sort((a, b) => b.at.localeCompare(a.at))
   // A long log shows its newest, and the rest a click away, so a task worked on for months opens at once.
@@ -181,7 +176,7 @@ export function TaskLog({ taskId }: { taskId: string }): React.JSX.Element {
                 <>
                   <Timer className="size-3 shrink-0" />
                   {/* Abandoned: kept here as it happened, counted in no total. */}
-                  <span className="truncate tabular-nums">{one.session.abandonedAt ? `Abandoned after ${worked(one.session)}` : `${worked(one.session)} of focus`} · {when(one.at, false)}</span>
+                  <span className="truncate tabular-nums">{one.session.abandonedAt ? `Abandoned after ${spentWords(sessionMs(one.session))}` : `${spentWords(sessionMs(one.session))} of focus`} · {when(one.at, false)}</span>
                 </>
               ) : (
                 <>

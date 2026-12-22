@@ -226,9 +226,8 @@ export function FadedLine({ type, id, className }: { type: string; id: string; c
   const faded = useLive(() => call<number>('feed:faded', type, id), 0, [type, id], ['capture', 'item'])
   if (!faded) return null
   return (
-    <p data-faded-line className={cn('flex flex-wrap items-baseline gap-x-1.5 text-control text-muted-foreground', className)}>
+    <p data-faded-line className={cn('mf-facts text-control text-muted-foreground', className)}>
       <span>Shown less often ({timesSaid(faded)})</span>
-      <span aria-hidden>·</span>
       <button type="button" data-show-as-before onClick={() => showAsBefore(type, id)} className="rounded-sm text-foreground underline-offset-2 hover:underline">Show as before</button>
     </p>
   )
@@ -941,13 +940,10 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
             <MenuButton small label="More" name="post" items={menu} />
           </div>
           {!preview && (history.length > 0 || faded > 0) && (
-            <p data-feed-history className="flex flex-wrap items-baseline gap-x-1.5 text-control text-muted-foreground">
-              {history.map((line, at) => (
-                <span key={line} className="flex items-baseline gap-1.5">{at > 0 && <span aria-hidden>·</span>}{line}</span>
-              ))}
+            <p data-feed-history className="mf-facts text-control text-muted-foreground">
+              {history.map((line) => <span key={line}>{line}</span>)}
               {faded > 0 && post.type !== 'day' && (
                 <span data-feed-faded className="flex items-baseline gap-1.5">
-                  {history.length > 0 && <span aria-hidden>·</span>}
                   Shown less often ({timesSaid(faded)})
                   <span aria-hidden>·</span>
                   <button type="button" data-show-as-before onClick={() => (setChosen(null), showAsBefore(post.type, post.id))} className="rounded-sm text-foreground underline-offset-2 hover:underline">Show as before</button>

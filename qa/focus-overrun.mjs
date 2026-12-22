@@ -252,6 +252,9 @@ try {
   check('and the task’s time grows by the 23 active minutes, not the 25 since', Math.round((await spentMs(task)) / MIN) === 24, `${(await spentMs(task)) / MIN} min`)
   const stats = await v('focus:task', task)
   check('the task’s focus numbers say the same', stats.minutes === 24, JSON.stringify(stats.minutes))
+  // The task's log too, right under the total: it said "1 min of focus" under 24 min (22 Dec).
+  const logged = await until(() => h.evaluate(() => /24 min of focus/.test(document.querySelector('[data-task-page], [data-pane-front]')?.innerText ?? '')))
+  check('the task’s log says “24 min of focus”', logged, await h.evaluate(() => (document.body.innerText.match(/\S+ \S+ of focus/g) ?? ['none']).join(' | ')))
 
   // The next one, on another task, the way the evening goes on (the owner, 14 Dec: the day page showed the ended
   // session as running and missed the new one). Typed on Today's line, started from its page; then the Journal,

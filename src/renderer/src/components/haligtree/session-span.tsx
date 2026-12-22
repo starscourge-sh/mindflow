@@ -6,7 +6,7 @@ import { RowMenu, type RowItem } from './row-menu'
 import { Tip, toast } from './ui'
 import { OverDraft } from './over-draft'
 import { howLong } from '../../../../main/dates'
-import { spanWords, spentWords } from '@/lib/session-words'
+import { sessionMs, sessionTo, spanWords, spentWords } from '@/lib/session-words'
 
 /**
  * A focus session in time: when it began and when it ends. A running one
@@ -15,7 +15,7 @@ import { spanWords, spentWords } from '@/lib/session-words'
  * minutes past its time once those are counted. Null with no length.
  */
 export const sessionEnd = (one: { startedAt: string; plannedMs?: number | null; pausedMs: number; pausedAt?: string | null; endedAt?: string | null } & Overrun, now = Date.now()): number | null => {
-  if (one.endedAt) return Date.parse((one.overState === 'counted' && one.overTo) || one.endedAt)
+  if (one.endedAt) return Date.parse(sessionTo({ ...one, endedAt: one.endedAt }))
   if (!one.plannedMs) return null
   const worked = now - Date.parse(one.startedAt) - one.pausedMs - (one.pausedAt ? now - Date.parse(one.pausedAt) : 0)
   return now + one.plannedMs - worked
@@ -60,19 +60,10 @@ const sessionMenu = (one: SpanSession): RowItem[] => [
   }
 ]
 
-/**
- * Time worked in an ended session, the way you would say it (25 min, 1 h 20 min): its start to its end less its pauses,
- * plus the minutes past its end once counted (main/counts.ts sessionMs). The one wording for it: Today by the hour said
- * "Done" where the Sessions list under it said "1 min" for the same session (13 Dec frames).
- */
-export const sessionSpent = (one: { startedAt: string; endedAt: string; pausedMs: number } & Overrun): string => {
-  return spentWords(Date.parse(one.endedAt) - Date.parse(one.startedAt) - one.pausedMs + (one.overState === 'counted' ? one.overMs ?? 0 : 0))
-}
-
 /** What a block says under its name: from and to, and how it stands. */
 const standing = (one: SpanSession, end: number | null, now: number): string => {
   const to = end === null ? 'no end set' : clock(end)
-  if (one.endedAt) return spanWords(clock(one.startedAt), to, sessionSpent({ ...one, endedAt: one.endedAt }))
+  if (one.endedAt) return spanWords(clock(one.startedAt), to, spentWords(sessionMs({ ...one, endedAt: one.endedAt })))
   if (one.pausedAt) return `${clock(one.startedAt)} to ${to} · Paused`
   // Past its end and still running: said as it is, never “14:10 to 14:11 · Now” at 14:35.
   if (end !== null && end <= now) return `${clock(one.startedAt)} to ${to} · Still going, ${howLong(Math.floor((now - end) / 60_000))} past its time`

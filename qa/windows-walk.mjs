@@ -677,6 +677,25 @@ try {
     check('"Mary Shelley" in a note carried like its page link: a card with her name, "Open on the right", and let go there her page opens in a new side',
       !!from && /Mary Shelley/.test(seen?.card ?? '') && !!seen?.cards.includes('Open on the right') && after === before + 1 && opened,
       JSON.stringify({ chip: !!from, seen, before, after, opened }))
+    // Three sides now, each a narrow page that scrolls whole: a long note's contents rail stays half way down its side as
+    // the words go by. It scrolled with them and ended over the “Add a thought…” bar (22 Dec).
+    const rails = await h.evaluate(async () => {
+      const out = []
+      for (const rail of [...document.querySelectorAll('[data-split-area] .note-pane .tiptap-toc.mf-rail')].filter((one) => one.checkVisibility())) {
+        const page = rail.closest('.note-pane')
+        if (page.clientWidth >= 640 || page.scrollHeight < page.clientHeight * 1.8) continue
+        const at = () => { const r = rail.getBoundingClientRect(); const p = page.getBoundingClientRect(); return Math.round(((r.top + r.height / 2 - p.top) / p.height) * 100) }
+        const was = page.scrollTop
+        const tops = [at()]
+        page.scrollTop = (page.scrollHeight - page.clientHeight) * 0.4
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        tops.push(at()); page.scrollTop = was
+        out.push(tops)
+      }
+      return out
+    })
+    check('in a narrow side a long note\'s contents rail stands half way down the side, and stays there as the note scrolls',
+      rails.length > 0 && rails.flat().every((one) => Math.abs(one - 50) <= 6), JSON.stringify(rails))
 
     // A link to a heading carried the same way opens its note at the heading, as a click on it does: "Start here"'s
     // link to “The Turn” in "Every great trick has three acts", let go on the last side's row of tabs. It opened at the top.
@@ -737,7 +756,15 @@ try {
     if (onLink && row) {
       const to = { x: row.x + row.width - 30, y: row.y + row.height / 2 }
       await h.mouse.move(start.x, start.y); await h.mouse.down()
-      for (let i = 1; i <= 14; i++) (await h.mouse.move(start.x + ((to.x - start.x) * i) / 14, start.y + ((to.y - start.y) * i) / 14), await wait(40))
+      // Over the page on its way: with three sides open, every place it could go is a card of one size, none over another.
+      // Four lay over each other, "Open betwe" under "Open on the right" (22 Dec).
+      const down = await h.evaluate(() => { const area = document.querySelector('[data-split-area]').getBoundingClientRect(); const top = Math.max(...[...document.querySelectorAll('[data-pane-divider]')].map((one) => one.getBoundingClientRect().left)); return { x: top + 4, y: area.top + area.height / 2 } })
+      for (let i = 1; i <= 8; i++) (await h.mouse.move(start.x + ((down.x - start.x) * i) / 8, start.y + ((down.y - start.y) * i) / 8), await wait(40))
+      await wait(400)
+      const cards = await h.evaluate(() => [...document.querySelectorAll('[data-split-zone]')].map((one) => ({ left: one.offsetLeft, right: one.offsetLeft + one.offsetWidth, wide: one.offsetWidth, cut: one.scrollWidth > one.clientWidth })).sort((a, b) => a.left - b.left))
+      check('three sides open, a link carried over them: four places of one size, none over another, their words whole',
+        cards.length === 4 && new Set(cards.map((one) => one.wide)).size === 1 && cards.slice(1).every((one, i) => one.left > cards[i].right) && !cards.some((one) => one.cut), JSON.stringify(cards))
+      for (let i = 1; i <= 14; i++) (await h.mouse.move(down.x + ((to.x - down.x) * i) / 14, down.y + ((to.y - down.y) * i) / 14), await wait(40))
       await wait(300); await h.mouse.up()
     }
     // Landed: “The Turn” stands in the upper half of the last side, well down from the note's top. Its words follow the

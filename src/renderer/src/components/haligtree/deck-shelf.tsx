@@ -410,20 +410,13 @@ function Fold({ id, kids, open, name, flip }: { /** The deck's tag or a shared t
 
 /**
  * A deck's counts: due first, in ink and bold when there are some, as Anki users read a deck; then those never
- * studied, never "new", which Anki users read as today's new cards. On a line that wraps between its parts, each part
- * after the first with its dot in front of it in room of its own. The line hides what stands left of its edge, so the
- * dot of a part that starts a line is never seen: a wrapped tile reads "1 due" over "17 not studied yet", never
- * "1 due ·" with the dot left hanging.
+ * studied, never "new", which Anki users read as today's new cards. On a line that wraps between its parts with no dot
+ * left at a line's start or end (main.css .mf-facts): a wrapped tile reads "1 due" over "17 not studied yet".
  */
 function CountLine({ parts }: { parts: { key: string; said: string; className?: string; mark?: Record<string, number> }[] }): React.JSX.Element {
   return (
-    <span className="flex flex-wrap gap-x-[1.1em] overflow-hidden">
-      {parts.map((part, at) => (
-        <span key={part.key} {...part.mark} className={`relative whitespace-nowrap ${at ? '-ml-[1.1em] pl-[1.1em]' : ''} ${part.className ?? ''}`}>
-          {at > 0 && <span aria-hidden className="absolute left-0 w-[1.1em] text-center font-normal text-muted-foreground"> · </span>}
-          {part.said}
-        </span>
-      ))}
+    <span className="mf-facts">
+      {parts.map((part) => <span key={part.key} {...part.mark} className={`whitespace-nowrap ${part.className ?? ''}`}>{part.said}</span>)}
     </span>
   )
 }

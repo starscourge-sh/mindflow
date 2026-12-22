@@ -274,10 +274,10 @@ export function MarginCard({ who, where }: { who?: string | null; where?: string
   const via = card.viaPage
   const line = [card.what, card.born && (card.died && card.field === 'attribution' ? `${card.born} to ${card.died}` : card.born)].filter(Boolean)
   return (
-    <aside data-margin-card data-chrome contentEditable={false} className="mf-margin-card">
+    <aside data-margin-card data-chrome contentEditable={false} className="mf-facts mf-margin-card">
       <button type="button" data-margin-title onClick={() => (chime('page'), openSource(card.field, card.name))}
         className="mf-margin-title rounded text-foreground/85 hover:underline hover:underline-offset-2">{card.name}</button>
-      {line.length > 0 && <span data-margin-line>{line.join(' · ')}</span>}
+      {line.map((fact) => <span key={fact} data-margin-line>{fact}</span>)}
       {card.author && <span data-margin-author>{card.author}</span>}
       {card.via && (
         <span data-margin-via>via {via
@@ -364,13 +364,8 @@ function Fact({ value, placeholder, label, onSave }: { value: string; placeholde
  * (main.css [data-fact-part]): pointed at, or with the keys in the line, it shows as its faint example to type into.
  * `first`: the line's invitation, kept while the line has nothing in it at all. `keep`: shown empty too ("to now").
  */
-function FactPart({ first, keep, children }: { first?: boolean; keep?: boolean; children: React.ReactNode }): React.JSX.Element {
-  return <span data-fact-part={keep ? 'keep' : first ? 'first' : ''} className="inline-flex min-w-0 items-baseline whitespace-nowrap">{children}</span>
-}
-
-/** The "·" before a fact; `lone` when no fact before it holds anything, so at rest it would lead the line alone. */
-function Dot({ lone = false }: { lone?: boolean }): React.JSX.Element {
-  return <span aria-hidden data-fact-dot={lone ? 'lone' : ''} className="px-0.5">·</span>
+function FactPart({ first, keep, lone, children }: { first?: boolean; keep?: boolean; /** No fact before it holds anything: at rest its dot would lead the line alone. */ lone?: boolean; children: React.ReactNode }): React.JSX.Element {
+  return <span data-fact-part={keep ? 'keep' : first ? 'first' : ''} data-fact-lone={lone ? '' : undefined} className="inline-flex min-w-0 items-baseline whitespace-nowrap">{children}</span>
 }
 
 /**
@@ -425,16 +420,20 @@ function PersonHead({ page, name }: { page: SourcePage | null; name: string }): 
           <SourceName field="attribution" name={name} />
           {/* A character: the work they belong to, opening its note (or its page), and who played or voiced them. Born and died do not apply. */}
           {page?.character ? <CharacterLine name={name} character={page.character} /> : (
-          <p data-person-line data-fact-line className="-ml-1 mt-0.5 flex flex-wrap items-baseline text-body text-foreground">
+          <p data-person-line data-fact-line className="mf-facts -ml-1 mt-0.5 text-body text-foreground">
             <FactPart first><Fact label="What they did" placeholder="What they did" value={page?.what ?? ''} onSave={(what) => facts({ what })} /></FactPart>
-            <FactPart><Dot lone={!page?.what} /><Fact label="Born" placeholder="Born" value={page?.born ?? ''} onSave={(born) => facts({ born })} /></FactPart>
             {/* Someone still living reads "1964 to now": "now" is only a hint, typed over once they have died. Kept at
-                rest, it says they are living. With no birth year, "died 1851" stands alone. */}
-            {(page?.born || page?.died) && (
-              <FactPart keep>
-                {/* No room of its own: the years' own padding is the space, so "1870 to 1924" reads as one span of years. */}
-                {page?.born ? <span>to</span> : <><Dot lone={!page?.what} /><span className="px-0.5 text-muted-foreground">died</span></>}
-                <Fact label="Died" placeholder="now" value={page?.died ?? ''} onSave={(died) => facts({ died })} />
+                rest, it says they are living. One fact, so the years never part over two lines. */}
+            <FactPart keep={!!page?.born} lone={!page?.what}>
+              <Fact label="Born" placeholder="Born" value={page?.born ?? ''} onSave={(born) => facts({ born })} />
+              {/* No room of its own: the years' own padding is the space, so "1870 to 1924" reads as one span of years. */}
+              {page?.born && <><span>to</span><Fact label="Died" placeholder="now" value={page.died ?? ''} onSave={(died) => facts({ died })} /></>}
+            </FactPart>
+            {/* With no birth year, "died 1851" stands alone. */}
+            {!page?.born && page?.died && (
+              <FactPart keep lone={!page.what}>
+                <span className="px-0.5 text-muted-foreground">died</span>
+                <Fact label="Died" placeholder="now" value={page.died} onSave={(died) => facts({ died })} />
               </FactPart>
             )}
           </p>
@@ -548,17 +547,18 @@ function ContactLine({ name }: { name: string }): React.JSX.Element {
 function CharacterLine({ name, character }: { name: string; character: Character }): React.JSX.Element {
   const note = character.workNote
   return (
-    <p data-character-line data-fact-line className="-ml-1 mt-0.5 flex flex-wrap items-baseline text-body text-foreground">
+    <p data-character-line data-fact-line className="mf-facts -ml-1 mt-0.5 text-body text-foreground">
+      <span className="flex max-w-full items-baseline">
       <span className="px-1 text-muted-foreground">in</span>
       <button type="button" data-character-work-open {...(note ? hoverNote(note.type, note.id) : {})}
         onClick={() => (chime('page'), note ? window.api.openInHome(note.type, note.id) : openSource('medium', character.work))}
         // On the line's own baseline by its words, not by its icon: a row of words lines a chip up by the first thing
         // in it, and an icon's baseline is its bottom edge, so the work's name sat higher than "in" and "played by".
-        className="flex max-w-full cursor-pointer items-baseline gap-1 rounded-md px-1 py-0.5 font-medium text-foreground hover:bg-accent">
+        className="flex min-w-0 cursor-pointer items-baseline gap-1 rounded-md px-1 py-0.5 font-medium text-foreground hover:bg-accent">
         <BookOpen className="size-3.5 shrink-0 self-center text-muted-foreground" /><span className="truncate">{character.work}</span>
       </button>
+      </span>
       <FactPart>
-        <span aria-hidden className="px-0.5">·</span>
         <span className="px-0.5 text-muted-foreground">played by</span>
         <Fact label="Played or voiced by" placeholder="anyone, if filmed or voiced" value={character.played} onSave={(played) => void sources.character(name, character.work, played).then(() => chime('noted'))} />
       </FactPart>
@@ -959,17 +959,16 @@ function SourceLine({ page, name }: { page: SourcePage | null; name: string }): 
   const facts = (patch: Partial<SourceFacts>): void => void sources.facts('medium', name, patch).then(() => chime('noted'))
   const via = page?.viaPage
   return (
-    <p data-source-line data-fact-line className="-ml-1 mt-0.5 flex flex-wrap items-baseline text-body text-foreground">
+    <p data-source-line data-fact-line className="mf-facts -ml-1 mt-0.5 text-body text-foreground">
       <FactPart first><Fact label="Kind" placeholder="Book, podcast, film" value={page?.what ?? ''} onSave={(what) => facts({ what })} /></FactPart>
-      <FactPart><Dot lone={!page?.what} /><Fact label="Year" placeholder="Year" value={page?.born ?? ''} onSave={(born) => facts({ born })} /></FactPart>
-      <FactPart>
-        <Dot lone={!page?.what && !page?.born} />
+      <FactPart lone={!page?.what}><Fact label="Year" placeholder="Year" value={page?.born ?? ''} onSave={(born) => facts({ born })} /></FactPart>
+      <FactPart lone={!page?.what && !page?.born}>
         <span className="px-0.5 text-muted-foreground">via</span>
         <Fact label="Via" placeholder="where you found it" value={page?.via ?? ''} onSave={(next) => facts({ via: next })} />
       </FactPart>
       {via && (
-        <button type="button" data-via-open onClick={() => (chime('page'), openSource(via.field, via.name))}
-          className="ml-1 rounded-md px-1 py-0.5 text-control text-foreground hover:bg-accent">{via.field === 'attribution' ? `Everything by ${via.name}` : `Everything from ${via.name}`}</button>
+        <button type="button" data-no-dot data-via-open onClick={() => (chime('page'), openSource(via.field, via.name))}
+          className="rounded-md px-1 py-0.5 text-control text-foreground hover:bg-accent">{via.field === 'attribution' ? `Everything by ${via.name}` : `Everything from ${via.name}`}</button>
       )}
     </p>
   )
@@ -979,11 +978,9 @@ function SourceLine({ page, name }: { page: SourcePage | null; name: string }): 
 function WorkLine({ work }: { work: Work }): React.JSX.Element {
   const link = work.doi ? `https://doi.org/${work.doi}` : ''
   return (
-    <p data-work-line className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-body text-foreground">
+    <p data-work-line className="mf-facts mt-1 text-body text-foreground">
       {work.authors && <span>{work.authors.split(';').map((one) => one.trim()).join(', ')}</span>}
-      {work.authors && work.publisher && <span aria-hidden>·</span>}
       {work.publisher && <span>{work.publisher}</span>}
-      {(work.authors || work.publisher) && (link || work.isbn) && <span aria-hidden>·</span>}
       {link ? <a href={link} target="_blank" rel="noreferrer" className="cursor-pointer text-primary underline-offset-2 hover:underline">doi:{work.doi}</a> : work.isbn && <span>ISBN {work.isbn}</span>}
     </p>
   )

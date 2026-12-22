@@ -245,21 +245,17 @@ function ProjectHead({ id, board = false, onOpen }: { id: string; /** On the boa
         </PopoverContent>
       </Popover>
       {/* Under its name, on the name's edge: where it sits (a way back up) and what it holds, quieter and smaller. */}
-      <p data-project-said="" className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 pl-8 text-meta text-muted-foreground tabular-nums">
+      <p data-project-said="" className="mf-facts mt-0.5 ml-8 min-w-0 text-meta text-muted-foreground tabular-nums">
         {counts && <span data-project-counts="">{counts}</span>}
         {/* Why tasks come here on their own: the tag it gathers (work list 278), a way to that tag's page. */}
         {project.gathers && (
-          <>
-            {counts && <span aria-hidden>·</span>}
-            <span data-project-gathers={project.gathers} className="flex items-center gap-1">
-              Gathers
-              <button type="button" onClick={() => (chime('page'), openTag(project.gathers!))}
-                className="-mx-1 cursor-pointer rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">#{project.gathers}</button>
-            </span>
-          </>
+          <span data-project-gathers={project.gathers} className="flex items-center gap-1">
+            Gathers
+            <button type="button" onClick={() => (chime('page'), openTag(project.gathers!))}
+              className="-mx-1 cursor-pointer rounded px-1 text-(--mf-muted-strong) hover:bg-accent hover:text-foreground">#{project.gathers}</button>
+          </span>
         )}
         {/* Its working folder: a way to it, or the one way to link one, on the same quiet line. */}
-        {(counts || project.gathers) && <span aria-hidden>·</span>}
         {folder ? (
           <span data-project-folder={folder.id} className="flex items-center gap-1">
             Folder:

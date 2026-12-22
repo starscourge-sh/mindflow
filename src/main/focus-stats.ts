@@ -16,7 +16,7 @@ import { freshSince, overCounted } from './counts'
 
 const ROW = `s.id, s.task_id as taskId, coalesce(s.goal, t.title, '') as title, s.started_at as startedAt, s.ended_at as endedAt,
   coalesce(s.paused_ms, 0) as pausedMs, s.planned_ms as plannedMs, s.abandoned_at as abandonedAt,
-  ${overCounted('s.')} as overMs`
+  ${overCounted('s.')} as overMs, case when s.over_state = 'counted' then s.over_to end as overTo`
 
 export function registerFocusStats(): void {
   const db = database()

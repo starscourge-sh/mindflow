@@ -489,7 +489,7 @@ function Card({ moment, media, origin, fill, docked = false, onDone, onTooLong }
         </p>
       ) : (
         <div className="px-1.5 pt-2 pb-1">
-          <p className="truncate text-sm leading-snug font-semibold text-foreground">{moment.headline}</p>
+          <p data-celebration-headline className="truncate text-sm leading-snug font-semibold text-foreground">{moment.headline}</p>
           {moment.line && <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">{moment.line}</p>}
         </div>
       )}

@@ -21,6 +21,8 @@ export type FocusRow = {
   abandonedAt: string | null
   /** The minutes past its end you counted (counts.ts sessionMs); a draft is 0. */
   overMs?: number
+  /** When those minutes ended; null for a draft, or none. */
+  overTo?: string | null
 }
 /** A break taken between sessions: a "Break" timer, or a pomodoro set's break. */
 export type BreakRow = { at: string; ms: number }
@@ -94,7 +96,7 @@ export function taskFocus(rows: FocusRow[]): TaskFocus {
   return {
     sessions: kept.length,
     minutes: minutes(kept.reduce((sum, row) => sum + focusedMs(row), 0)),
-    lastAt: sorted.length ? sorted[sorted.length - 1].endedAt : null,
+    lastAt: sorted.length ? sorted[sorted.length - 1].overTo ?? sorted[sorted.length - 1].endedAt : null,
     finished: count('finished'),
     early: count('early'),
     abandoned: count('abandoned'),

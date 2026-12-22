@@ -177,7 +177,7 @@ function MarginPerson({ person, onInsert }: { person: Margin['people'][number]; 
   const { name, quotes } = person
   const [open, setOpen] = useState(true)
   const life = person.born || person.died ? `${person.born || '?'} to ${person.died || 'now'}` : ''
-  const line = [person.what, life].filter(Boolean).join(' · ')
+  const facts = [person.what, life].filter(Boolean)
   const shown = quotes.slice(0, 3)
   return (
     <div data-margin-person={name} className="px-2 py-2.5">
@@ -187,7 +187,7 @@ function MarginPerson({ person, onInsert }: { person: Margin['people'][number]; 
           {/* Their page, as everywhere: here, or beside with ⌥-click. */}
           <button type="button" {...hoverNote('person', name)} data-margin-name onClick={() => (chime('page'), openSource('attribution', name))}
             className="-mx-1 block max-w-full truncate rounded px-1 text-left text-body font-semibold text-foreground hover:bg-accent">{name}</button>
-          {line && <p data-margin-line className="text-control text-foreground">{line}</p>}
+          {facts.length > 0 && <p data-margin-line className="mf-facts text-control text-foreground">{facts.map((fact) => <span key={fact}>{fact}</span>)}</p>}
         </div>
       </div>
       {person.thoughts.trim() && <p data-margin-bio className="mt-1.5 line-clamp-3 text-control leading-relaxed text-foreground">{person.thoughts}</p>}

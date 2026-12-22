@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { EASE, byKeys, shift, useFirstVisit } from '@/lib/motion'
 import isoWeek from 'dayjs/plugin/isoWeek.js'
@@ -40,12 +40,9 @@ const weekOfYear = (monday: string): number => noon(monday).isoWeek()
 /** Facts in a row, set in the typewriter face, a quiet dot between each. */
 export function IssueLine({ parts, className = '' }: { parts: ReactNode[]; className?: string }): React.JSX.Element {
   return (
-    <p className={`flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono text-[0.6875rem] tracking-[0.02em] text-muted-foreground tabular-nums ${className}`}>
+    <p className={`mf-facts min-w-0 font-mono text-[0.6875rem] tracking-[0.02em] text-muted-foreground tabular-nums ${className}`}>
       {parts.filter((part) => part !== null && part !== false && part !== '').map((part, index) => (
-        <Fragment key={index}>
-          {index > 0 && <span aria-hidden className="text-muted-foreground/45">·</span>}
-          <span className="whitespace-nowrap">{part}</span>
-        </Fragment>
+        <span key={index} className="whitespace-nowrap">{part}</span>
       ))}
     </p>
   )

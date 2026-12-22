@@ -1,5 +1,6 @@
 import { useLive, haligtree, type SpanSession, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
+import { sessionMs } from '@/lib/session-words'
 import { SectionHead } from './ui'
 import { dayjs, dayKey, num } from '../../../../main/dates'
 
@@ -21,8 +22,9 @@ const UNDER = 'var(--tt-color-text-green)'
 /** Past its length by more than a few minutes is over; anything else is under. */
 export const overBy = (planned: number, did: number): boolean => did > planned + 5
 
-const minutesOf = (one: SpanSession, now = Date.now()): number =>
-  Math.max(0, ((one.endedAt ? Date.parse(one.endedAt) : one.pausedAt ? Date.parse(one.pausedAt) : now) - Date.parse(one.startedAt) - (one.pausedMs || 0)) / 60_000)
+/** Minutes worked in a session, one still running up to now (or to its pause). */
+export const minutesOf = (one: SpanSession, now = Date.now()): number =>
+  sessionMs({ ...one, endedAt: one.endedAt ?? one.pausedAt ?? new Date(now).toISOString() }) / 60_000
 
 /** Focus minutes per task, from the sessions that started between two days (YYYY-MM-DD, both counted). */
 export function useFocusOn(from: string, to: string): Map<string, number> {

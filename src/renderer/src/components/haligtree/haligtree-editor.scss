@@ -932,6 +932,9 @@
   }
 }
 
+// The box round the rail: none of its own, but in a narrow pane (main.css .mf-rail-hold).
+.mf-rail-hold { display: contents; }
+
 // The outline, parked against the editor's right edge. Collapsed it is one rule
 // per heading; hovering the strip swaps the rules for the headings themselves.
 // Opened, it is the right-click menu's twin (context-menu.tsx, measured by

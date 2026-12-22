@@ -789,10 +789,10 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
           // edge and at the size of the day's line above, then the button. Beside the button in a card 268 points wide
           // inside, the words broke after a hanging “·” and ran to the card's edge (16 Dec). Each phrase is kept whole;
           // where the two do not fit one line the second starts the next, and no dot is drawn at a line's start or end
-          // (main.css .mf-phrases).
+          // (main.css .mf-facts).
           <span className="mt-auto flex min-w-0 flex-col items-start gap-2 pt-1">
-            <span data-need-logs className="mf-phrases w-full text-xs text-muted-foreground tabular-nums">
-              <span><span>{percent(way)} of the time gone</span>{item.clues ? <> <span>{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}</span>
+            <span data-need-logs className="mf-facts w-full text-xs text-muted-foreground tabular-nums *:whitespace-nowrap">
+              <span>{percent(way)} of the time gone</span>{item.clues ? <> <span>{plural(item.clues, 'log')} in {plural(span, 'day')}</span></> : null}
             </span>
             {log}
           </span>

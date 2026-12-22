@@ -26,7 +26,7 @@ import { Kbd, refuse, Tip, toast } from './ui'
 import { GoalMenu, useGoalsUnderWay } from './task-goal'
 import { settle } from './goals-view'
 import { Copy, Download, X } from 'lucide-react'
-import { plannedVsDid } from './planned-did'
+import { minutesOf, plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
 import { dayjs, dayKey, hourWords, howLong, num, plural } from '../../../../main/dates'
 import { keptSaid as keptLines } from '../../../../main/counts'
@@ -338,7 +338,7 @@ async function factsOf({ period, from, to }: Span, { drafts: withDrafts = false 
   const minutes = new Map<string, number>()
   let total = 0
   for (const one of sessions) {
-    const n = Math.max(0, ((one.endedAt ? Date.parse(one.endedAt) : Date.now()) - Date.parse(one.startedAt) - (one.pausedMs || 0)) / 60_000)
+    const n = minutesOf(one)
     minutes.set(one.taskId, (minutes.get(one.taskId) ?? 0) + n)
     total += n
   }

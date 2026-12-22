@@ -250,6 +250,8 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
   }
 
   return (
+    // In a narrow pane, where the whole note scrolls, it keeps the rail half way down the pane (main.css .mf-rail-hold).
+    <div className="mf-rail-hold">
     <nav
       ref={navRef}
       className={rail ? "tiptap-toc mf-rail" : "tiptap-toc"}
@@ -311,6 +313,7 @@ export function TableOfContents({ editor, shown = true, documentId }: { editor: 
       )}
       </div>
     </nav>
+    </div>
   )
 }
 

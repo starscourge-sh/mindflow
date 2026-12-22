@@ -12,8 +12,7 @@ import { taskName } from '@/lib/tasks'
 import { Gem, Inbox, Timer } from '@/components/ui/icons'
 import { ShowMore, useShowMore } from './show-more'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
-import { spanWords } from '@/lib/session-words'
-import { sessionEnd, sessionSpent } from './session-span'
+import { sessionMs, sessionTo, spanWords, spentWords } from '@/lib/session-words'
 
 /**
  * A session's log as a timeline: what you noted, the context you gave it and
@@ -137,7 +136,7 @@ export function DaySessions({ sessions, onOpen, menuFor }: { /** The day's sessi
               <Tags tags={taskName(one.title || '').tags} />
             </span>
             {one.bare && one.title === 'Focus' && <span className="shrink-0 text-xs font-medium text-muted-foreground">Name it</span>}
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{spanWords(clock(one.startedAt), clock(sessionEnd(one)!), one.abandonedAt ? 'abandoned' : sessionSpent(one))}</span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{spanWords(clock(one.startedAt), clock(sessionTo(one)), one.abandonedAt ? 'abandoned' : spentWords(sessionMs(one)))}</span>
           </button>
           )}
           {one.recap?.trim() && <p className="private-text mt-0.5 text-control text-muted-foreground">{one.recap}</p>}
