@@ -99,3 +99,15 @@ diff --git a/node_modules/@tiptap/extension-drag-handle/dist/index.js b/node_mod
  		const depth = $pos.depth + 1;
  		const parent = $pos.parent;
  		const index = $pos.index();
+@@ -706,6 +788,11 @@
+ 		if (!element) return;
+ 		element.style.visibility = "hidden";
+ 		element.style.pointerEvents = "none";
++		// Haligtree: a pointer move still waiting for its frame goes with it. Left waiting, it ran after the pointer had
++		// left the note, and showed the grip again beside a line nobody was pointing at (a quick flick out of the note).
++		if (rafId) cancelAnimationFrame(rafId);
++		rafId = null;
++		pendingMouseCoords = null;
+ 	}
+ 	function showHandle() {
+ 		if (!element) return;

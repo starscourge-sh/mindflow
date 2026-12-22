@@ -195,6 +195,16 @@ try {
     loose: [...document.querySelectorAll('.tiptap-drag-handle')].filter((g) => g.getClientRects().length).filter((g) => { const ed = g.parentElement?.parentElement?.querySelector(':scope > .ProseMirror, .ProseMirror'); return !ed || !ed.getClientRects().length }).length
   }))
   check('out of the note through its grip, the grip goes; and no grip stands without its drawn note', !!grip && gripGone.shown === 0 && gripGone.loose === 0, JSON.stringify({ grip, ...gripGone }))
+  // And flicked out fast, twelve times, as a hand does on its way to the sidebar: a pointer move still waiting for its
+  // frame used to run after the pointer had left, and showed the grip again (22 Dec, found by the step above).
+  const stuck = []
+  for (let n = 0; n < 12; n++) {
+    await h.mouse.move(bullet.x + 40, bullet.y + (n % 2)); await wait(120)
+    await h.mouse.move(bullet.x, bullet.y); await h.mouse.move(4, bullet.y); await wait(200)
+    // Told to go (it then fades over a second), not still held on show.
+    if (await h.evaluate(() => [...document.querySelectorAll('.tiptap-drag-handle')].some((g) => g.getClientRects().length && g.style.visibility !== 'hidden'))) stuck.push(n)
+  }
+  check('flicked out of the note fast, the grip goes every time', !stuck.length, `stayed on flicks ${stuck.join(', ')}`)
   await h.mouse.move(2, 2)
 
   // The owner, 13 Dec: "excessive line margin/padding" between a list, a divider and the heading after them. Typed: a
@@ -221,6 +231,22 @@ try {
   made = await outline()
   log('reader', 'quote, callout', made)
   check('reader: quote and callout hold their words', made.some((one) => one.startsWith('blockquote:You have power')) && made.some((one) => /callout.*Read this/i.test(one)), JSON.stringify(made))
+  // The grip beside the second line of a quote and of a callout, pointed at in turn: left of the words, never
+  // on them, in the page's one grip column (22 Dec: it stood on a quote's first words).
+  await fresh('Lines in boxes.')
+  await slash('quote'); await type('A quote, line one.'); await h.keyboard.press('Enter'); await type('A quote, line two.')
+  await h.keyboard.press('Enter'); await h.keyboard.press('Enter')
+  await slash('callout'); await type('A callout, line one.'); await h.keyboard.press('Enter'); await type('A callout, line two.'); await wait(300)
+  const boxed = []
+  for (const words of ['Lines in boxes', 'A quote, line two', 'A callout, line two']) {
+    const at = await h.evaluate(([sel, words]) => { const p = [...document.querySelector(sel).querySelectorAll('p')].find((one) => one.textContent.startsWith(words)); const r = p?.getBoundingClientRect(); return r && { x: r.left + 30, y: r.top + r.height / 2, left: r.left } }, [sel, words])
+    if (!at) { boxed.push([words, null, null]); continue }
+    await h.mouse.move(at.x, at.y, { steps: 4 }); await wait(450)
+    boxed.push([words, await gripX(), Math.round(at.left)])
+  }
+  await shot('grip-in-a-callout')
+  check('the grip beside a later line of a quote and of a callout stands in the page’s own grip column, clear of the words', boxed.every(([, x, left]) => x != null && x + 40 <= left && Math.abs(x - boxed[0][1]) <= 1), JSON.stringify(boxed))
+  await h.mouse.move(2, 2)
   await fresh('A picture of the Forum:')
   const picked = await slash('image')
   await wait(300)

@@ -258,32 +258,28 @@ const MARKDOWN_SIGNS = /^(#{1,6} |\s*[-*+] |\s*\d+[.)] |> ?|```|~~~|\|.*\|\s*$|(
 
 /**
  * Where a block's grip lines up: one column for the whole note (or for a column of a row), the words' own left edge,
- * moved right only by nesting, one indent step for each level the block stands inside (a list's item in an item, a
- * line in a quote, a callout or a toggle), as nested things are drawn. Placed by its own box, a list item's grip stood
- * past the bullet, 10px right of a paragraph's, and since the pointer beside the item's first line finds the list at
- * times and the item at others, held still it went back and forth between the two (the owner's recording, 18 Dec:
- * "why does it suddently move more right, on the bullet item"). A picture's grip, set by its centred box, stood out
- * past the words' edge too.
+ * moved right only by nesting, as nested things are drawn: a line in a list, a quote, a callout or a toggle takes that
+ * box's own left edge. Placed by its own box, a list item's grip stood past the bullet, 10px right of a paragraph's,
+ * and since the pointer beside the item's first line finds the list at times and the item at others, held still it went
+ * back and forth between the two (the owner's recording, 18 Dec: "why does it suddently move more right, on the bullet
+ * item"). A picture's grip, set by its centred box, stood out past the words' edge too.
+ *
+ * The box is read, never counted in steps: counted, a step where there was no list was the page's whole side room, and
+ * the grip beside a line of a quote or a callout stood on its first words (22 Dec).
  */
-const NESTS = "li, blockquote, details, [data-callout]"
+const HOLDS = "li, ul, ol, blockquote, [data-callout], [data-type='detailsContent']"
 function lineUp(reference: Element): number | null {
   const base = reference.closest<HTMLElement>(".mf-column") ?? reference.closest<HTMLElement>(".tiptap.ProseMirror")
   if (!base || base === reference) return null
+  // An item's own first line is the item.
+  const item = reference.closest("li")
+  const row = item?.querySelector("p, h1, h2, h3, h4, h5, h6") === reference ? item : reference
+  const holder = row.parentElement?.closest(HOLDS)
+  if (holder && base.contains(holder)) return holder.getBoundingClientRect().left
   // The words' edge: where its plain lines start, else inside its padding.
   const line = base.querySelector<HTMLElement>(":scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > ul, :scope > ol")
   const style = getComputedStyle(base)
-  const left = line ? line.getBoundingClientRect().left : base.getBoundingClientRect().left + (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.borderLeftWidth) || 0)
-  let level = 0
-  let list: Element | null = null
-  for (let at = reference.parentElement; at && at !== base; at = at.parentElement) {
-    if (!at.matches(NESTS)) continue
-    // An item's own first line is the item: the line is not inside the item it starts.
-    if (at.tagName === "LI" && at.firstElementChild?.contains(reference) && !reference.matches("li")) continue
-    level++
-    list ??= at.closest("ul, ol")
-  }
-  const indent = parseFloat(getComputedStyle(list ?? reference.closest("ul, ol") ?? base).paddingLeft) || 24
-  return left + level * indent
+  return line ? line.getBoundingClientRect().left : base.getBoundingClientRect().left + (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.borderLeftWidth) || 0)
 }
 
 /**
