@@ -28,9 +28,14 @@ test('a deck kept only in its leaves comes back as a tree: every level a row, it
   card('AnKing::Step2::Renal::Physio', 'due')
   db.exec(`update nuggets set binned_at = '${past}' where id = 'c7'`)
 
+  // A question longer than the shelf's line for it.
+  db.exec(`update nuggets set prompt = 'Which drug slows the heart by blocking calcium channels, and in whom must it never be given with a beta blocker?' where id != 'c7'`)
+
   const [shelf, ...others] = decksList(db, '2026-12-18T00:00:00.000Z')
   assert.equal(others.length, 0)
   assert.deepEqual({ name: shelf.name, cards: shelf.cards, due: shelf.due, fresh: shelf.fresh, held: shelf.held }, { name: 'AnKing', cards: 6, due: 2, fresh: 1, held: 1 })
+  // The shelf's line from a card says it was cut short, never stopping mid-word as if it ended there.
+  assert.equal(shelf.sample, 'Which drug slows the heart by blocking calcium channels, and in whom must it ne…')
   const row = (deck: string): unknown => {
     const one = shelf.topics.find((topic) => topic.deck === deck)
     return one && { label: one.label, cards: one.cards, due: one.due, fresh: one.fresh, held: one.held }

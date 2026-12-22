@@ -1,3 +1,4 @@
+import { clip } from './clip'
 import type { DatabaseSync } from 'node:sqlite'
 import { withoutStickers } from './first-pictures'
 import { occlusionOf } from './occlusion'
@@ -30,7 +31,7 @@ export const cardOfRow = (row: CardRead, known: boolean, seconds: number | null,
   const pictured = /!\[[^\]]*\]\(|"type":"image"/.test(row.body ?? '')
   const card = row.state ? (JSON.parse(row.state) as { difficulty?: number; reps?: number; state?: number }) : null
   return {
-    id: row.id, prompt: row.prompt, title: row.title ?? '', answer: `${pictured ? 'Picture · ' : ''}${answer.replace(/\s+/g, ' ').trim()}`.replace(/ · $/, '').slice(0, 240),
+    id: row.id, prompt: row.prompt, title: row.title ?? '', answer: clip(`${pictured ? 'Picture · ' : ''}${answer.replace(/\s+/g, ' ').trim()}`.replace(/ · $/, ''), 240),
     tags: tagsIn(`${row.title ?? ''} ${row.prompt} ${answer}`), dueAt: row.dueAt, createdAt: row.createdAt, paused: !!row.suspended,
     // How hard it has been, 1 to 10 (FSRS's difficulty); a card never reviewed has none yet.
     difficulty: card?.difficulty ?? null, reviews: card?.reps ?? 0,

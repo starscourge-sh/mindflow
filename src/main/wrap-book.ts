@@ -10,6 +10,7 @@ import { keyIds } from './book-feed'
 import { LEARN_TAG } from './name'
 import { ownLines } from './gem-worth'
 import { LINK_ADDRESS } from './link-facts'
+import { clip } from './clip'
 
 /** What a site gave a line from, said as a kind, never its address: "a video", "a thread", "a web page". */
 const kindOfSite = (words: string): string => (/youtu/i.test(words) ? 'From a video' : /reddit|forum|news\.ycombinator/i.test(words) ? 'From a thread' : /podcast|spotify/i.test(words) ? 'From a podcast' : 'From a web page')
@@ -199,7 +200,7 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
       for (const word of new Set(sentence.toLowerCase().match(/\p{L}+/gu) ?? [])) {
         if (!LIFTS.includes(word) && !WEIGHS.includes(word)) continue
         const was = feelings.get(word)
-        feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? sentence.trim().slice(0, 160), day: was?.day ?? one.day })
+        feelings.set(word, { n: (was?.n ?? 0) + 1, line: was?.line ?? clip(sentence.trim(), 160), day: was?.day ?? one.day })
       }
     }
   }
@@ -232,7 +233,7 @@ function journalInsight(entries: { day: string; text: string }[], from: string, 
 /** The lines of a day's words that hold a word, as sentences (a stem of it, in any form). */
 const lineWith = (text: string, stem: string): string => {
   const hit = text.split(/(?<=[.!?])\s+|\n+/).map((one) => withoutTags(one).trim()).filter((one) => one.length >= 20 && (one.toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => word.length > 3 && (word.length > 5 ? stemOf(word) : word) === stem))
-  return (hit.sort((a, b) => Math.abs(a.length - 90) - Math.abs(b.length - 90))[0] ?? '').slice(0, 180)
+  return clip(hit.sort((a, b) => Math.abs(a.length - 90) - Math.abs(b.length - 90))[0] ?? '', 180)
 }
 /** Words a journal is full of without being about them ("Read: chapter 15", "Glad of: the answer"): never a theme you keep returning to. */
 const FILLER = new Set(['chapter', 'chapters', 'answer', 'answers', 'lecture', 'lectures', 'lecturer', 'before', 'early', 'later', 'started', 'finished', 'finish', 'began', 'begin', 'again', 'together', 'people', 'person', 'always', 'enough', 'actually', 'which', 'learnt', 'learned', 'wrote', 'writing', 'reading', 'coffee', 'minute', 'minutes', 'hour', 'hours'])
@@ -317,7 +318,7 @@ function aboutYou(from: string, to: string): AboutYou | null {
   const before = pages.filter((one) => one.day >= then0 && one.day <= then1)
   const figures = (list: { text: string }[]): { days: number; words: number } => ({ days: list.length, words: list.length ? Math.round(list.reduce((n, one) => n + wordsIn(one.text).length, 0) / list.length) : 0 })
   const fullest = [...before].sort((a, b) => wordsIn(b.text).length - wordsIn(a.text).length)[0]
-  const lastYear = fullest && inSpan.length ? { then: figures(before), now: figures(inSpan), line: firstLine(fullest.text).slice(0, 180), day: fullest.day } : null
+  const lastYear = fullest && inSpan.length ? { then: figures(before), now: figures(inSpan), line: clip(firstLine(fullest.text), 180), day: fullest.day } : null
 
   return returning.length || doing.length || lastYear ? { returning, doing, lastYear } : null
 }
@@ -419,14 +420,14 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
   ].filter((one) => one.text.trim() || one.title)
   const own = written.filter((one) => one.own)
   const words = own.reduce((sum, one) => sum + wordsIn(one.text).length, 0)
-  const long = own.filter((one) => one.open).map((one) => ({ title: one.title || firstLine(one.text).slice(0, 80), words: wordsIn(one.text).length })).sort((a, b) => b.words - a.words)[0]
+  const long = own.filter((one) => one.open).map((one) => ({ title: one.title || clip(firstLine(one.text), 80), words: wordsIn(one.text).length })).sort((a, b) => b.words - a.words)[0]
   const wroteOn = [...new Set(written.map((one) => dayKey(one.at)))].filter((day) => day >= from && day <= to).sort()
   // `own` runs notes, gems, thoughts, then the journal, so read from its end the journal's line is the day's, where it has one.
   const dayLines: Record<string, string> = {}
   for (const one of own.filter((each) => each.open).reverse()) {
     const day = dayKey(one.at)
     const line = withoutTags(firstLine(one.text) || one.title).replace(/\s+/g, ' ').trim()
-    if (day >= from && day <= to && line) dayLines[day] ??= line.slice(0, 200)
+    if (day >= from && day <= to && line) dayLines[day] ??= clip(line, 200)
   }
   const hours = Array<number>(24).fill(0)
   for (const one of [...notes, ...gemsOnly]) hours[new Date(one.at).getHours()] += 1
@@ -503,7 +504,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     .sort((a, b) => Math.abs(a.text.length - 90) - Math.abs(b.text.length - 90))[0] ?? null : null
   const nightly = (question: string): { day: string; text: string }[] => answers.filter((one) => one.question === question && /\p{L}/u.test(one.answer)).map((one) => ({ day: one.day, text: one.answer.trim() }))
   // How what was kept links together, from the notes' own links; never a private note's.
-  const nameOf = (one: { title: string | null; body: string | null }): string => withoutTags((one.title ?? '').trim()).slice(0, 80) || firstLine(plain(parse(one.body))).slice(0, 80)
+  const nameOf = (one: { title: string | null; body: string | null }): string => clip(withoutTags((one.title ?? '').trim()), 80) || clip(firstLine(plain(parse(one.body))), 80)
   const shared = [...notes, ...gemsOnly].filter((one) => !one.private)
   const links = linksOf(shared.map((one) => ({ id: one.id, name: nameOf(one), body: parse(one.body) })), themes)
 
@@ -531,7 +532,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
     if (one.shown + one.opened < 3) break
     const row = (db.prepare("select label('', body) as title, coalesce(remembered_at, captured_at) as made, private from captures where id = ? and status != 'discarded' and archived_at is null and superseded_by is null").get(id)
       ?? db.prepare("select gem_name(title, body) as title, created_at as made, private from nuggets where id = ? and binned_at is null and archived_at is null and tier = 'goal'").get(id)) as { title: string | null; made: string; private: number } | undefined
-    const title = withoutTags((row?.title ?? '').trim()).slice(0, 90)
+    const title = clip(withoutTags((row?.title ?? '').trim()), 90)
     if (!row || row.private || !title) continue
     back = { id, title, shown: one.shown, opened: one.opened, kept: row.made }
     break
@@ -548,7 +549,7 @@ export async function wrapBook(asked: string, to: string): Promise<WrapBook> {
       const of = (db.prepare('select count(distinct item_id) as n from review_log where reviewed_at >= ? and reviewed_at <= ?').get(since, until) as { n: number }).n
       // A fill-in card is said by its whole sentence, never with the blank (as Review's "still knew it" does).
       const prompt = (long.prompt?.includes('_____') ? long.answer?.trim() || long.prompt : long.prompt || long.title || '').replace(/\s+/g, ' ').trim()
-      if (prompt) known = { card: { prompt: prompt.slice(0, 200), days: Math.round(long.gap) }, kept, of }
+      if (prompt) known = { card: { prompt: clip(prompt, 200), days: Math.round(long.gap) }, kept, of }
     }
   } catch { /* a book that never reviewed: nothing to know */ }
   return {

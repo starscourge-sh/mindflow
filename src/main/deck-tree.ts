@@ -1,3 +1,4 @@
+import { clip } from './clip.ts'
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
@@ -64,7 +65,7 @@ export function decksList(db: DatabaseSync, at: string): Shelf[] {
   // question, the earliest deck's first.
   for (const row of db.prepare(`select deck, prompt, min(created_at) first from nuggets where ${live} and trim(coalesce(prompt, '')) != '' and prompt not glob '![[]*](*)' group by deck order by first`).all() as { deck: string; prompt: string }[]) {
     const shelf = shelves.get(topOf(row.deck))
-    if (shelf && !shelf.sample) shelf.sample = row.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    if (shelf && !shelf.sample) shelf.sample = clip(row.prompt.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(), 80)
   }
   return [...shelves.values()]
 }

@@ -17,7 +17,7 @@ import { LIST } from './book-words'
 import { pdfsToFind } from './find-files'
 import { plain } from './card-words'
 import { mdWords } from './md-words'
-import { cut } from './clip'
+import { clip } from './clip'
 import { everyCardInParts, everyProof, rememberedByDay, studyReadInParts } from './book-cards'
 
 /** A turn of the event loop between two parts of a long read: the next ask waiting is answered there. */
@@ -54,7 +54,8 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
     let read: unknown
     try { read = JSON.parse(body ?? 'null') } catch { read = body }
     // Markdown (an import) read as words, as the editor's JSON is: no "- [ ]", no link's address.
-    return cut((typeof read === 'string' ? mdWords(read, true) : plain(read, true)).replace(/\n{2,}/g, '\n').trim(), 280)
+    // Longer than a card shows, it ends in “…”: cut at its 280th letter, a gem's card stopped mid-word as if it ended there.
+    return clip((typeof read === 'string' ? mdWords(read, true) : plain(read, true)).replace(/\n{2,}/g, '\n').trim(), 280)
   }
   type Gone = () => boolean
   return {
