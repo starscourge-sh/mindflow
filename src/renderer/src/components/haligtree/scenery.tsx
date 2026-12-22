@@ -464,14 +464,14 @@ export function Rest({ seed, children, compact = false, strip = false, off = fal
   if (off || !first || !settings?.scenery || (!scenes.length && !loading && !scanning)) return <>{children}</>
   const [height, room] = strip ? ['h-24', 'pt-14'] : compact ? ['h-60', 'pt-20'] : ['h-[min(34rem,72vh)]', 'pt-[min(9rem,16vh)]']
   // The pictures still on their way: their room kept, so the words never jump down when the scene fades in.
-  // On the page's one left edge, as the toolbar and rows above it are (DESIGN-LANGUAGE.md, Left edge): set 20px in, the
-  // painting stood in from Review's “Make a card” over it (the owner, 18 Dec: "notice the misalignment").
+  // The painting itself stands on the page's box edge, as the boxes and rows above it do (the owner, 18 Dec: "notice the
+  // misalignment"); what is laid over it keeps the page's own column, so its words and rows stand where real ones do.
   const outer = `relative isolate ${compact || strip ? 'mx-1 mt-1' : ROOM_OVER}${className ? ` flex min-w-0 flex-col ${className}` : ''}`
   const inner = `relative ${room}${className ? ' flex min-h-0 min-w-0 flex-1 flex-col' : ''}`
   if (!scenes.length) return <div data-rest="" className={outer}><div className={inner}>{children}</div></div>
   return (
     <div data-rest="" className={outer}>
-      <Scenery place="rest" seed={`rest:${seed}:${dayOf()}`} text="below" fade rounded="rounded-xl" className={`absolute inset-x-0 top-0 ${height}`} />
+      <Scenery place="rest" seed={`rest:${seed}:${dayOf()}`} text="below" fade rounded="rounded-xl" className={`absolute inset-x-(--list-edge) top-0 ${height}`} />
       <div className={inner}>{children}</div>
     </div>
   )

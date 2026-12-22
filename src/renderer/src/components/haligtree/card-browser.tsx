@@ -778,15 +778,14 @@ export function CardBrowser({ onOpen, aim, only, newest, onAll, onShow, onAimDon
   // ways in stay live in the "Try it" line; the form any of them opens takes the example's place.
   if (!cards.length)
     return (
-      <div className="list-edge flex flex-col gap-3 pt-4 pb-10">
-        {paste ?? (
+      <div className="flex flex-col gap-3 pt-4 pb-10">
+        {paste ? <div className="list-edge">{paste}</div> : (
           <Example acts={[
             { label: 'New card', run: () => (chime('open'), setAimed({ deck: null, one: true }), setPasting(true)), attrs: { 'data-make-open': '' } },
             { label: 'Add many', run: () => (chime('open'), setAimed(null), setPasting(true)), attrs: { 'data-paste-open': '' } },
             { label: 'Bring in a deck', run: () => (chime('open'), void window.api.importFrom('files')), attrs: { 'data-cards-import': '' } }
           ]} tryIt={<><strong>make a card, add many at once, or bring in an Anki deck or a spreadsheet.</strong> Each card lands here with its stage, its deck and when it comes back.</>}>
-            {/* Pulled back to where the real rows stand, on the toolbar's edge (Example reaches its rows out to the ink edge). */}
-            <div className="px-[var(--list-ink)]">{head}{body(exampleCards())}</div>
+            <div className="list-edge">{head}{body(exampleCards())}</div>
           </Example>
         )}
       </div>

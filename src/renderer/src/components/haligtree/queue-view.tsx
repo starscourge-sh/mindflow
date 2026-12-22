@@ -295,8 +295,7 @@ export function QueueView(): React.JSX.Element {
       <div className={fresh ? 'w-full pb-16' : 'w-full px-5 pb-16'}>
         {fresh ? (
           <Example tryIt="right-click any note, gem or page and choose “Reading queue”, then “Add to queue”. Then read them one after the other.">
-            {/* The example's rows reach out to the list's ink edge, as a bare list's do; an island has its own frame, so it
-                keeps the page's margin it has with rows in it (it stood 20px wider than the picture above it). */}
+            {/* An island keeps the page's margin it has with rows in it. */}
             <div className="px-[var(--list-ink)]">
               <IslandBox name="Up next" island={{ ...nextFold, total: exampleQueue().length, folded: false }} shown={exampleQueue().length} icon={UP_NEXT} uncounted>
                 {exampleQueue().map((row, at, rows) => <QueueLine key={row.id} row={row} at={at} rows={rows} pick={{ picked: false, cursor: false, onPickClick: () => true, these: null, after: () => undefined, lines: [] }} />)}

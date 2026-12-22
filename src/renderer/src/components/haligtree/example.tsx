@@ -94,9 +94,8 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
   return (
     <div ref={frame} data-example-frame className={cn('flex min-w-0 flex-col', !compact && !flush && ROOM_OVER, className)}>
       {/* One look on every page, over a picture or not: a solid line, opaque, so the scenery never shows through its words.
-          Its border on the page's box edge, flush with the painting over it (Rest stands on that edge since 18 Dec; pulled
-          out by list-out, the line stood 9px left of the painting on Books, Recent and Queue). */}
-      <div role="note" data-example-line className={cn('relative flex shrink-0 items-baseline gap-2 rounded-lg border border-foreground/15 bg-background text-control text-muted-foreground', compact ? 'mx-1 mt-2 mb-1 px-2.5 py-1.5' : flush ? 'mb-1 py-2 pr-3 pl-3' : 'mb-1 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]')}>
+          Its border on the page's box edge, flush with the painting over it (Rest). */}
+      <div role="note" data-example-line className={cn('relative flex shrink-0 items-baseline gap-2 rounded-lg border border-foreground/15 bg-background text-control text-muted-foreground', compact ? 'mx-1 mt-2 mb-1 px-2.5 py-1.5' : flush ? 'mb-1 py-2 pr-3 pl-3' : 'list-edge mb-1 py-2 pr-3 pl-[calc(var(--list-ink)-var(--list-edge)-1px)]')}>
         <span className="shrink-0 rounded-full bg-foreground/[0.06] px-2 py-px text-meta font-medium text-muted-foreground">Example</span>
         {/* Dia's way: what to do, in bold, carries it; what then happens is plain. */}
         <span className="flex min-w-0 flex-col items-start gap-2">
@@ -113,7 +112,7 @@ function Framed({ tryIt, acts, children, className, compact = false, flush = fal
         </span>
       </div>
       {/* Faded toward the foot as well as dimmed, so it reads as a picture of the page rather than your notes. */}
-      <div data-example inert aria-hidden className={cn("pointer-events-none flex min-h-0 min-w-0 flex-1 flex-col opacity-55 saturate-[0.85] select-none [mask-image:linear-gradient(to_bottom,black_calc(100%-4rem),rgb(0_0_0/0.4))]", !compact && !flush && "mx-[calc(-1*var(--list-ink))]")}>
+      <div data-example inert aria-hidden className="pointer-events-none flex min-h-0 min-w-0 flex-1 flex-col opacity-55 saturate-[0.85] select-none [mask-image:linear-gradient(to_bottom,black_calc(100%-4rem),rgb(0_0_0/0.4))]">
         {children}
       </div>
     </div>

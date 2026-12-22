@@ -371,14 +371,16 @@ try {
         const rest = box?.parentElement?.parentElement?.querySelector(':scope > [data-scene="rest"]')
         const under = box ?? ex
         const head = [...page.querySelectorAll('header, [data-list-tabs], h1')].find((one) => on(one) && (!under || one.getBoundingClientRect().bottom <= under.getBoundingClientRect().top + 1))
-        return { empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null, exRows: exRows ? Math.round(exRows.getBoundingClientRect().left) : null }
+        // How far in from its column a page's boxes stand (main.css --list-edge), as “Add a task” and every row do.
+        const boxEdge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--list-edge')) * parseFloat(getComputedStyle(document.documentElement).fontSize)
+        return { boxEdge, empties: empties.length, titles, h2: !!box?.querySelector('h2'), full, folder: !!art, painting: rest ? Math.round(rest.getBoundingClientRect().left) : null, edge: head ? Math.round(head.getBoundingClientRect().left) : null, example: !!ex, exPainting: exScene ? Math.round(exScene.getBoundingClientRect().left) : null, exLine: exLine ? Math.round(exLine.getBoundingClientRect().left) : null, exRows: exRows ? Math.round(exRows.getBoundingClientRect().left) : null }
       }, id)
       if (seen.gone) { wrong.push(`${id}: page never came`); continue }
       // It starts as far under its bar as a full page does (21 Dec: Goals' example stood 51px down, its rows 17).
       const top = id === 'map' ? null : await topGap(h)
       if (top && (top.gap < 16 || top.gap > 25)) wrong.push(`${id}: starts ${top.gap}px under its bar`)
       if (seen.example) {
-        const at = seen.edge + 12
+        const at = seen.edge + 12 + seen.boxEdge
         const off = [
           seen.exPainting !== null && Math.abs(seen.exPainting - at) > 2 && `example's painting at ${seen.exPainting}px`,
           seen.exLine !== null && Math.abs(seen.exLine - at) > 2 && `"Example" line at ${seen.exLine}px`,
@@ -394,7 +396,7 @@ try {
         seen.titles !== 1 && `${seen.titles} empty titles in the window`,
         !seen.h2 && 'no h2',
         !seen.folder && seen.painting === null && 'no painting',
-        seen.painting !== null && (seen.edge === null || Math.abs(seen.painting - seen.edge - 12) > 2) && `painting at ${seen.painting}px, the page's box edge at ${seen.edge + 12}px`
+        seen.painting !== null && (seen.edge === null || Math.abs(seen.painting - seen.edge - 12 - seen.boxEdge) > 2) && `painting at ${seen.painting}px, the page's box edge at ${seen.edge + 12 + seen.boxEdge}px`
       ].filter(Boolean)
       if (why.length) wrong.push(`${id}: ${why.join(', ')}`)
     }
