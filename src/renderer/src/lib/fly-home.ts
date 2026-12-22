@@ -16,6 +16,7 @@ import { keepRoom } from './room'
 import { EASING } from '@/lib/motion'
 import { warmLater } from './warm'
 import { holdOut } from '@/lib/held-out'
+import { PLACE_TINT } from '@/lib/place-tints'
 
 /** The app's curves (STANDARDS): out for what arrives or leaves, in-out for what travels on screen. */
 const OUT = 'cubic-bezier(0.42, 0, 0.58, 1)'
@@ -67,14 +68,11 @@ function snapshot(from: HTMLElement | null): { box: Box; picture: HTMLElement; x
   return { box, picture, x, y }
 }
 
-/**
- * Each place has its colour, so where it went reads at a glance: a gem
- * purple, a task green, back to the Inbox blue, a question in the accent.
- */
+/** Each place has its colour, the one its row in the sidebar wears, so where it went reads at a glance; the Bin is red. */
 const colourOf = (home: Home): string => {
   const root = getComputedStyle(document.documentElement)
-  const hue = { bin: '--tt-color-text-red', nugget: '--tt-color-text-purple', task: '--tt-color-text-green', capture: '--tt-color-text-blue', question: '--tt-brand-color-400', files: '--tt-color-text-purple' }[home]
-  return root.getPropertyValue(hue).trim() || root.getPropertyValue('--tt-brand-color-400').trim() || 'var(--primary)'
+  const tint = { bin: 'red', nugget: PLACE_TINT.nuggets, task: PLACE_TINT.today, capture: PLACE_TINT.inbox, question: PLACE_TINT.questions, files: PLACE_TINT.media }[home]
+  return root.getPropertyValue(`--tt-color-text-${tint}`).trim() || root.getPropertyValue('--tt-brand-color-400').trim() || 'var(--primary)'
 }
 
 /** Where a flight lands, and how that place answers. */

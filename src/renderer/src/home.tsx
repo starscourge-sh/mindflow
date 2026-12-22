@@ -228,15 +228,21 @@ const markRoom = (box: HTMLElement): void => {
   const free = getComputedStyle(box, '::after').content === 'none'
   box.setAttribute('data-new-room', stacked && free && /auto|scroll/.test(style.overflowY) ? '' : 'no')
 }
+/**
+ * Whether "New" floats over this box. The PDF reader has no "New", and the room given its pages on their first scroll
+ * grew them 103px under a G that had just landed at the end. The quiet room is laid over "New", and what scrolls there
+ * is the note's own column, which on its page does not scroll: marked in the room, it kept the spacer back on the page,
+ * and the bar for a later thought stood 118px above the pane's foot (22 Dec). Left unmarked, a box is asked again.
+ */
+const underNew = (box: HTMLElement): boolean => {
+  const fab = !box.closest('[data-room]') && document.querySelector('div[data-new-float]')?.getBoundingClientRect()
+  const own = box.getBoundingClientRect()
+  return !!fab && own.bottom >= fab.top && own.right >= fab.left
+}
 const roomForNew = (event: React.UIEvent): void => {
   const box = event.target as HTMLElement
   if (box.nodeType !== 1 || box.hasAttribute('data-new-room') || box.scrollHeight <= box.clientHeight + 1) return
-  // Only a box "New" floats over: the PDF reader has no "New", and the room given its pages on their first scroll grew
-  // them 103px under a G that had just landed at the end. Left unmarked, it is asked again while "New" may come.
-  const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
-  const own = box.getBoundingClientRect()
-  if (!fab || own.bottom < fab.top || own.right < fab.left) return
-  markRoom(box)
+  if (underNew(box)) markRoom(box)
 }
 /**
  * A page a little shorter than its box never scrolls, so a last row under "New" could never be brought clear of it:
@@ -248,11 +254,9 @@ const roomOnWheel = (event: React.WheelEvent): void => {
     if (box.hasAttribute('data-new-room')) return
     if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
     // A page's own scroller reaches down under the button; a table's or a code block's sideways scroll does not.
-    const fab = document.querySelector('div[data-new-float]')?.getBoundingClientRect()
-    const own = box.getBoundingClientRect()
-    // Only a box "New" floats over, as on a scroll (roomForNew): an open task's words stand beside its details, "New"
-    // over the details, and their column was given the room all the same.
-    if (!fab || own.bottom < fab.top || own.right < fab.left || own.height < innerHeight / 3) continue
+    // Only a box "New" floats over, as on a scroll: an open task's words stand beside its details, "New" over the
+    // details, and their column was given the room all the same.
+    if (!underNew(box) || box.clientHeight < innerHeight / 3) continue
     // A page that fills its box by growing one of its parts (a task's words, standing its subtasks at the foot) would
     // give that part's room to the spacer: everything under it jumped up 60px at the first push of the wheel, with no
     // glide (the owner, 12 Dec: "if i scroll up on the page, the content snaps up"). Such a page keeps its room from
@@ -2702,7 +2706,7 @@ export function Home(): React.JSX.Element {
       importLine
     ] },
     { island: 'Sidebar', rows: [
-      { label: 'Customize the sidebar…', run: () => setCustomizing(true) },
+      { label: 'Customize sidebar…', run: () => setCustomizing(true) },
       passagesItem(passages),
       // Notes first's Writing: the file tree, or Writing's own list with its pictures, groups and filters (16 Dec).
       ...(sideLook === 'notes' ? [writingAs()] : []),
@@ -2991,7 +2995,7 @@ export function Home(): React.JSX.Element {
             { label: 'Make everything smaller', hint: 'Text and controls, in every window', keys: '⌘−', cue: null, run: () => void window.dispatchEvent(new CustomEvent('haligtree:app-size', { detail: -1 })) },
             // The same chooser as Settings' "Selection bar", brought into view: which buttons show over selected words, and their order.
             // The wrench on a sidebar heading shows only on pointing: found here too.
-            { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
+            { label: 'Customize sidebar…', hint: 'Choose and order the pages it shows', cue: null, run: () => setCustomizing(true) },
             { label: recent ? 'Hide Newest' : 'Show Newest', hint: recent ? 'The list of what you made lately goes away' : 'Newest: everything made lately, beside the page', keys: '⇧⌘Y', cue: null, run: toggleRecent },
             { label: "Open the year's page", hint: 'Each month’s story, month by month', cue: 'season', run: () => setView({ id: 'yearpage' }) },
             ...noteActions({ day: false }),
@@ -3184,7 +3188,7 @@ export function Home(): React.JSX.Element {
                 { island: 'Sidebar', rows: [
                   // The pages switched off from the sidebar, each named with what choosing it does: put it back there.
                   hidden.length > 0 && { label: 'Hidden pages', items: hidden.map((one) => ({ label: `Show ${quoted(one.label, 80)} in the sidebar`, icon: <PlaceIcon place={one} />, run: () => void showIt(one, true) })) },
-                  { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
+                  { label: 'Customize sidebar…', hint: 'Choose and order the pages it shows', run: () => setCustomizing(true) }
                 ] }
               ]
             }
@@ -3441,7 +3445,7 @@ export function Home(): React.JSX.Element {
                   ...(group.id === LIBRARY.id ? [] : [{ label: showWords(group, true).label, run: () => void hideGroup(group) }]),
                   // Recent is the top of everything you opened: the rest of it, its page, a line away.
                   ...(group.id === SIDE_GROUPS[1].id ? [{ label: 'Open the Recent page', hint: 'Everything you opened, newest first', run: () => setView({ id: 'recent' }) }] : []),
-                  { label: 'Customize the sidebar…', hint: 'Choose and order the pages it shows', run: () => void setTimeout(() => setCustomizing(true), 120) }
+                  { label: 'Customize sidebar…', hint: 'Choose and order the pages it shows', run: () => void setTimeout(() => setCustomizing(true), 120) }
             ]
             const heading = (group: Place, open: boolean, fold: (open: boolean) => void, near?: string): React.JSX.Element =>
               narrow ? <div key={group.id} className="mt-3" /> : (

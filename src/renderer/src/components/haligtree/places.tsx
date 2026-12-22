@@ -9,6 +9,7 @@ import { RowMenu, type RowItem } from './row-menu'
 import { BlockList, SortableList, SortableRow } from './sortable'
 import { LayoutGroup } from 'motion/react'
 import { inOrder, isUsual, moved, stepped } from '@/lib/place-order'
+import { PLACE_TINT } from '@/lib/place-tints'
 import type { AnimatedIconHandle, AnimatedIconProps } from '@/components/ui/types'
 import HomeIcon from '@/components/ui/home-icon'
 import QuillIcon from '@/components/ui/quill-icon'
@@ -50,18 +51,18 @@ export const SECTIONS: (Place & { key: string })[] = [
   // On top, where you start: where things come back to you: shelves of what you opened and kept, and the card for the moment.
   { id: 'home', label: 'Home', icon: House, alive: HomeIcon, key: 'y', tint: 'orange', group: 'Write' },
   // Where everything you catch lands first, under Home.
-  { id: 'inbox', label: 'Inbox', icon: Inbox, key: 'i', tint: 'blue', group: 'Write' },
+  { id: 'inbox', label: 'Inbox', icon: Inbox, key: 'i', tint: PLACE_TINT.inbox, group: 'Write' },
   // Journal, the Day page: the day's writing on top, today's tasks under it. The window opens here.
   // Its Week, Month and Year keep this row lit (litRow), unless that page is a row of its own.
   { id: 'day', label: 'Journal', icon: Sun, key: 'p', tint: 'orange', group: 'Write' },
   { id: 'articles', label: 'Writing', icon: Quill, alive: QuillIcon, key: 'a', tint: 'brown', group: 'Write' },
   // What you keep wondering about, each collecting clues: a row of its own under Writing, never one of Writing's folders,
   // so it is not mistaken for a folder of the same name. Its Looked up tab lights it too (litRow).
-  { id: 'questions', label: 'Questions', icon: Orbit, key: 'h', tint: 'blue', group: 'Library' },
-  { id: 'nuggets', label: 'Gems', icon: Gem, key: 'n', tint: 'pink', group: 'Library' },
+  { id: 'questions', label: 'Questions', icon: Orbit, key: 'h', tint: PLACE_TINT.questions, group: 'Library' },
+  { id: 'nuggets', label: 'Gems', icon: Gem, key: 'n', tint: PLACE_TINT.nuggets, group: 'Library' },
   { id: 'review', label: 'Review', icon: Brain, key: 'r', tint: 'purple', group: 'Write' },
   // One row for every task list: Today, Upcoming, Later and Routines are its tabs (tasks-view.tsx).
-  { id: 'today', label: 'Tasks', icon: ListChecks, key: 't', tint: 'green', group: 'Write' },
+  { id: 'today', label: 'Tasks', icon: ListChecks, key: 't', tint: PLACE_TINT.today, group: 'Write' },
   // Day, week and month by the hour, the way a calendar app has them (calendar-view.tsx).
   { id: 'calendar', label: 'Calendar', icon: Calendar, key: 'c', tint: 'red', group: 'Write' },
   // Goals: a day you are working toward, and the road there. Looks ahead, so it sits with Tasks and Calendar, not in
@@ -85,7 +86,7 @@ export const SECTIONS: (Place & { key: string })[] = [
   // Every note you have linked, as a map of dots and lines.
   { id: 'map', label: 'Map', icon: Waypoints, alive: GraphIcon, key: 'x', tint: 'purple', group: 'Library' },
   // Every picture, GIF, video, recording and document your notes keep, as a grid (media-view.tsx). G and the comma: every letter is taken.
-  { id: 'media', label: 'Files', icon: Images, key: ',', tint: 'purple', group: 'Library' },
+  { id: 'media', label: 'Files', icon: Images, key: ',', tint: PLACE_TINT.media, group: 'Library' },
   { id: 'discarded', label: 'Bin', icon: Trash2, alive: TrashIcon, key: 'd', tint: 'gray' },
   // Out of sight, not let go: apart from the exits.
   { id: 'archived', label: 'Archive', icon: Archive, key: 'v', tint: 'gray' },
@@ -169,8 +170,8 @@ export function useSections(): typeof SECTIONS {
 export const risen = new Set<string>()
 /** The box's tabs, in their row's order; ⌃1 to ⌃5 reach each, shown or not. */
 export const BOX_TABS: Place[] = [
-  { id: 'inbox', label: 'Inbox', icon: Inbox, tint: 'blue' },
-  { id: 'today', label: 'Tasks', icon: ListChecks, tint: 'green' },
+  { id: 'inbox', label: 'Inbox', icon: Inbox, tint: PLACE_TINT.inbox },
+  { id: 'today', label: 'Tasks', icon: ListChecks, tint: PLACE_TINT.today },
   { id: 'review', label: 'Review', icon: Brain, tint: 'purple' },
   { id: 'kept', label: 'Saved', icon: Gem, tint: 'pink' },
   // What was made lately: "Newest", as Files' sort says it. "Recent" is what you opened lately (the Recent page, the
