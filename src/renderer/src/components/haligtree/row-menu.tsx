@@ -11,7 +11,7 @@ import { chime } from '@/lib/sound'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { keyFor } from '@/lib/keys'
 import { noteLinkText } from '@/lib/capture-links'
-import { MenuGlyph } from '@/components/ui/menu-icon'
+import { MenuEnd, MenuGlyph } from '@/components/ui/menu-icon'
 import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { SEG_LIT, SEG_TRACK } from './tab-chips'
@@ -207,7 +207,7 @@ export const lines = (items: Shown[], run: (go: () => void) => void = (go) => go
       </ContextMenuSub>
     ) : 'items' in item ? (
       <ContextMenuSub key={`${item.label}-${index}`}>
-        <ContextMenuSubTrigger data-menu-line={item.label}>{item.icon}{item.icon ? <span className={MENU_LINE}>{item.label}</span> : item.label}{item.trail}</ContextMenuSubTrigger>
+        <ContextMenuSubTrigger data-menu-line={item.label}>{item.icon}{item.icon ? <span className={MENU_LINE}>{item.label}</span> : item.label}{item.trail && <MenuEnd>{item.trail}</MenuEnd>}</ContextMenuSubTrigger>
         {/* Wider where a line carries a hint under its name, so the hint keeps to two lines. */}
         <ContextMenuSubContent className={item.items.some((one) => one && one !== 'separator' && 'hint' in one && one.hint) ? 'w-64' : 'w-52'}>{lines(item.items.filter(Boolean) as Shown[], run)}</ContextMenuSubContent>
       </ContextMenuSub>
@@ -216,8 +216,7 @@ export const lines = (items: Shown[], run: (go: () => void) => void = (go) => go
       <ContextMenuItem key={item.label} variant={item.danger ? 'destructive' : 'default'} disabled={item.disabled} onSelect={() => run(item.run)}>
         {/* A line with a hint under its name begins with markup, not words, so it is given its drawing here: every line has one. */}
         {item.hint ? <Hinted label={item.label} hint={item.hint} icon={item.icon} /> : item.icon ? <>{item.icon}<span className={MENU_LINE}>{item.label}</span></> : item.label /* Its words bare, never in a fragment: the menu draws their icon only for a line that starts with words. */}
-        {item.trail}
-        {item.keys && keyFor(item.keys) && <ContextMenuShortcut>{keyFor(item.keys)}</ContextMenuShortcut>}
+        {(item.trail || item.keys) && <MenuEnd>{item.keys && keyFor(item.keys) && <ContextMenuShortcut>{keyFor(item.keys)}</ContextMenuShortcut>}{item.trail}</MenuEnd>}
       </ContextMenuItem>
     )
   )

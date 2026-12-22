@@ -162,7 +162,13 @@ try {
     await h.mouse.click(space.x, space.y, { button: 'right' })
     await wait(300)
     const offered = await h.locator('[data-slot="context-menu-content"]').first().textContent().catch(() => '')
-    check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New note/.test(offered ?? '') && /Customize the sidebar/.test(offered ?? ''), offered?.slice(0, 120))
+    check('a right-click on the sidebar\'s empty space gives the sidebar\'s own menu', /New note/.test(offered ?? '') && /Customize sidebar/.test(offered ?? ''), offered?.slice(0, 120))
+    // A line's keys and its tick end at the menu's right edge, one under the other: “Blur private notes” had its tick against its words.
+    const ends = await h.evaluate(() => [...document.querySelectorAll('[data-slot="context-menu-content"] [data-menu-trail]')].map((end) => {
+      const row = end.closest('[role^="menuitem"]')
+      return { line: row.textContent, short: Math.round(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight) - end.getBoundingClientRect().right) }
+    }))
+    check('in it, each line’s keys and tick stand at the right edge', ends.some((one) => /Blur private notes/.test(one.line)) && ends.every((one) => Math.abs(one.short) <= 1), JSON.stringify(ends))
     // Grouped in labelled islands, as every menu is (the owner, 20 Dec: "it does not match any of our recent work"), the
     // book's colours one row of dots and “Import” one line, the whole menu inside the window: never fourteen loose lines.
     const spaceShape = await h.evaluate(() => {

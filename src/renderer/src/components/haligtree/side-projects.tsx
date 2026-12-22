@@ -283,8 +283,8 @@ export function projectMenu(these: Project[], all: Project[], { onRename, onIcon
     { island: 'Arrange', rows: [
       alone && { label: 'Rename…', keys: 'F2', run: onRename },
       alone && { label: 'Change icon…', run: onIcon },
-      // A favorite, in the words Folders' menu uses for the same star (side-folder-section.tsx `folderMenu`).
-      { label: starred ? (alone ? 'Remove from the sidebar' : `Remove ${n} projects from the sidebar`) : alone ? 'Show in the sidebar' : `Show ${n} projects in the sidebar`, hint: starred ? 'Unstar it' : 'Star it',
+      // A favorite, in the words Folders' menu uses for the same star (side-folder-section.tsx `folderMenu`). One in the archive is off the sidebar already.
+      !archived && { label: starred ? (alone ? 'Remove from the sidebar' : `Remove ${n} projects from the sidebar`) : alone ? 'Show in the sidebar' : `Show ${n} projects in the sidebar`, hint: starred ? 'Unstar it' : 'Star it',
         run: () => set({ starred: !starred }, starred ? (alone ? `Took ${project.name} off the sidebar` : `Took ${n} projects off the sidebar`) : alone ? `Starred ${project.name}` : `Starred ${n} projects`, starred ? 'off' : 'on') },
       alone && { label: 'Move to…', run: () => askProjectFor(project) },
       alone && !!parent && { label: `Move out of ${parent.name}`, run: () => void projects.nest(project.id, parent.parent).then((done) => done === true && (chime('gather'), toast(`Moved ${project.name} out of ${parent.name}`, () => void projects.nest(project.id, parent.id)))) },

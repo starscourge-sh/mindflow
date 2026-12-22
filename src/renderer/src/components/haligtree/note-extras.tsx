@@ -10,6 +10,7 @@ import { layerOpen } from '@/lib/menu-keys'
 import { createPortal } from 'react-dom'
 import { AlignLeft, CalendarDays, ChevronDown, PenLine, Plus, Star } from 'lucide-react'
 import { AliveIcon } from '@/components/ui/alive-icon'
+import { MenuEnd } from '@/components/ui/menu-icon'
 import ClockIcon from '@/components/ui/clock-icon'
 import PenIcon from '@/components/ui/pen-icon'
 import UnlinkIcon from '@/components/ui/unlink-icon'
@@ -742,9 +743,9 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     <DropdownMenuItem key={one.label} data-menu-line={one.label} variant={one.danger ? 'destructive' : 'default'}
       onSelect={(event) => (one.keep && event.preventDefault(), one.run())} {...(one.on !== undefined ? { role: 'menuitemcheckbox', 'aria-checked': one.on } : {})}>
       {hinted && one.hint ? <Hinted label={one.label} hint={one.hint} icon={one.icon} /> : one.icon ? <>{one.icon}<span className={MENU_LINE}>{one.label}</span></> : one.label}
-      {one.trail && <span className="ml-auto flex">{one.trail}</span>}
-      {one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}
-      {one.on !== undefined && <span className="ml-auto flex w-3.5 justify-center">{one.on && <Check />}</span>}
+      {(one.trail || one.keys || one.on !== undefined) && (
+        <MenuEnd>{one.keys && keyFor(one.keys) && <DropdownMenuShortcut>{keyFor(one.keys)}</DropdownMenuShortcut>}{one.trail}{one.on !== undefined && <span className="flex w-3.5 justify-center">{one.on && <Check />}</span>}</MenuEnd>
+      )}
     </DropdownMenuItem>
   )
   const shown = (items: RowItem[]): (Line | Nest | 'separator')[] => tidy(fits(items).filter((one): one is Line | Nest | 'separator' => !!one && (one === 'separator' || 'run' in one || 'items' in one)))
@@ -755,7 +756,7 @@ export function NoteHeader({ left, place, back, type = 'capture', edited, captur
     if (!extra && real.length === 1 && !trail) return entry(real[0], false)
     return (
       <DropdownMenuSub key={label}>
-        <DropdownMenuSubTrigger data-menu-line={label}>{label}{trail}</DropdownMenuSubTrigger>
+        <DropdownMenuSubTrigger data-menu-line={label}>{label}{trail && <MenuEnd>{trail}</MenuEnd>}</DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="min-w-56">
           {extra}
           {extra && real.length > 0 && <DropdownMenuSeparator />}

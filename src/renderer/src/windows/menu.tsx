@@ -20,7 +20,7 @@ type Wire =
 type Asked = { id: number; x: number; y: number; lines: Wire[] }
 
 /** On the line in use, of a few to choose from. */
-const TICK = <Check aria-hidden className="ml-auto size-3.5 shrink-0" />
+const TICK = <Check aria-hidden className="size-3.5 shrink-0" />
 
 /** Main's lines as a row menu's, each choosing its own place in the menu; a colour is `tried`, the menu staying open. */
 const items = (list: Wire[], path: number[], pick: (path: number[]) => void, tried: (path: number[]) => void): RowItem[] =>

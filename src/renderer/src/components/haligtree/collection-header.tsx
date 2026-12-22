@@ -5,6 +5,7 @@ import { chime } from '@/lib/sound'
 import { keyFor } from '@/lib/keys'
 import { smallPicture } from '@/lib/notes'
 import { AliveIcon } from '@/components/ui/alive-icon'
+import { MenuEnd } from '@/components/ui/menu-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { grouped } from '@/lib/menu-fold'
@@ -176,8 +177,7 @@ export function MenuButton({ items, label = 'More', small = false, name, icon, c
     <DropdownMenuItem key={item.label} data-menu-item={item.id} variant={item.danger ? 'destructive' : 'default'} onSelect={item.run}>
       {item.icon}
       {item.label}
-      {item.trail}
-      {item.keys && keyFor(item.keys) && <DropdownMenuShortcut>{keyFor(item.keys)}</DropdownMenuShortcut>}
+      {(item.trail || item.keys) && <MenuEnd>{item.keys && keyFor(item.keys) && <DropdownMenuShortcut>{keyFor(item.keys)}</DropdownMenuShortcut>}{item.trail}</MenuEnd>}
     </DropdownMenuItem>
   )
   return (

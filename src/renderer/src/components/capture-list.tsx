@@ -255,10 +255,10 @@ export const kindItem = (all: { id: string; kind?: string | null; label?: string
   const shown = now ? CAPTURE_TYPES.find((type) => type.id === now) : undefined
   return {
     label: 'Kind',
-    trail: shown && <span data-menu-trail="" data-kind-now={shown.id} className="ml-auto flex items-center gap-1.5 pl-2 text-meta text-muted-foreground">{dot(shown.tint)}{shown.label}</span>,
+    trail: shown && <span data-kind-now={shown.id} className="flex items-center gap-1.5 text-meta text-muted-foreground">{dot(shown.tint)}{shown.label}</span>,
     items: [
       ...CAPTURE_TYPES.map((type) => ({ id: `kind-${type.id}`, label: type.label, icon: dot(type.tint),
-        trail: type.id === now ? <Check aria-hidden data-kind-current="" className="ml-auto size-3.5 shrink-0" /> : undefined,
+        trail: type.id === now ? <Check aria-hidden data-kind-current="" className="size-3.5 shrink-0" /> : undefined,
         run: () => (type.id === now ? undefined : pick(type.id)) })),
       ...(!one ? ['separator' as const, { label: 'One task from all of them', hint: 'Linked to each of them', run: () => void oneTask(all.map((each) => each.id), (all[0].label ?? all[0].title ?? '').split('\n')[0]).then((made) => made && after()) }] : [])
     ]

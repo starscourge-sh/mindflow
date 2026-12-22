@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ChevronDown, X } from '@/components/ui/icons'
+import { Check, ChevronDown, X } from '@/components/ui/icons'
 import { cn } from '@/lib/cn'
 import { haligtree, useLive, type Item, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
@@ -50,7 +50,7 @@ const knownGoals = (): Item[] => {
 export function goalMenuItem(now: string | null | undefined, pick: (goal: Item | null) => void): RowItem {
   const goals = knownGoals()
   if (!goals.length && !now) return false
-  const tick = (on: boolean): React.ReactNode => <span aria-hidden className={cn('ml-auto pl-3 text-xs', on ? 'text-foreground' : 'invisible')}>✓</span>
+  const tick = (on: boolean): React.ReactNode => (on ? <Check aria-hidden className="size-3.5" /> : undefined)
   return {
     label: 'Part of a goal',
     items: [

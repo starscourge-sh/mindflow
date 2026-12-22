@@ -710,7 +710,7 @@ export function Post({ post, onOpen, onOpenOther, onThread, alone = false, joine
     const one = REACTIONS.find((it) => it.value === value)!
     // The tip names its icon first ("Like: more of this…"); under the name itself the menu says only the rest.
     const hint = one.tip.slice(one.label.length + 2).replace(/^./, (first) => first.toUpperCase())
-    return { id: value, label: one.label, hint, icon: <one.icon className="size-4" />, trail: chosen === value ? <Check className="ml-auto size-4 text-primary" /> : undefined, run: () => choose(value) }
+    return { id: value, label: one.label, hint, icon: <one.icon className="size-4" />, trail: chosen === value ? <Check className="size-4 text-primary" /> : undefined, run: () => choose(value) }
   }
   // The note behind it to the Bin: the post goes at once, and Undo (⌘Z too) brings both back. From ⋯, the × and ⌫.
   const toBin = (): void => {
