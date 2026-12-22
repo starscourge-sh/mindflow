@@ -524,7 +524,7 @@ Total, 131 items not marked done below: 89 fixed (67.9%), 15 partly (11.5%), 9 o
 
 ## 19 Dec, afternoon: keys you can change (queued by the owner: "you can queue that work")
 
-- [ ] A keys page in Settings where people change any shortcut. The owner, 19 Dec: "thinking more and more that we should probably have a keybind page in settings where users have customize this" (after ⌃⌥J / ⌃⌥K, next note from inside it, were built). Two steps:
+- [x] (it was there already, since Oct: Settings › Keys. 22 Dec, c7a6c9385: a clash offers “Swap their keys”, the “?” list has “Change keys…”, and the keys the list left out are in it) A keys page in Settings where people change any shortcut. The owner, 19 Dec: "thinking more and more that we should probably have a keybind page in settings where users have customize this" (after ⌃⌥J / ⌃⌥K, next note from inside it, were built). Two steps:
   1. One table of every key the app answers (home.tsx's hand-written key checks, each page's own, the menus' accelerators), read by every handler and by the shortcut sheet (shortcut-sheet.tsx). Nothing changes on screen.
   2. Settings › Keys lists them from that table, each changeable: press the new keys, a clash names the other action and offers to swap, "Reset to default" per key and for all, menus and tips show the person's own keys. Vim's own keys stay apart.
 
@@ -621,11 +621,11 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] "increase the fidelity … dino and lightsaber": run cycle, dust, ground; eased blade, glow, flicker (16 Dec, fb5c3df22).
 - [x] "where did my notes and writing go?": picking a sidebar look switches Writing on (16 Dec, 68202c026).
 - [x] Long-name list: keeps running when you leave, names in your own case, "was", Rename all with ticks (16 Dec, 345668d55).
-- [ ] "has this ever been tested" (Colours from a file): a journey being written (helper loose-ends).
-- [ ] "im curious to see what themes i rarely use": nothing records theme use today. Not built; waiting on the owner.
+- [x] (16 Dec, c2dd2185b: settings-walk loads a theme from a file and wears it) "has this ever been tested" (Colours from a file): a journey being written (helper loose-ends).
+- [x] (16 Dec, 5c02025f7: each theme tile says how long it was worn) "im curious to see what themes i rarely use": nothing records theme use today. Not built; waiting on the owner.
 - [ ] "cmd+p?": asked what they expected ⌘P to open.
-- [ ] "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
-- [ ] "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
+- [x] (16 Dec, 4728b8830) "its refusing to let me scroll to the bottom" (Settings in a split): reproduced on cuts with small pushes, the scroll snaps back 69 px; cause being found.
+- [x] (16 Dec, b9b1afe2d and 3e44ff0be: “Writing as” › List or Tree, and the look in the book menu) "the more native haligtree list … grouping, filtering, views": in Notes first, a Tree or List view choice, and a look switch in the book menu (helper side-list). The Writing page's “Pages” tab vanishing when the sidebar tree is open (same helper).
 - [ ] Week page speed (0.9 to 4 s against 0.8 s) and Calendar's narrow Week line (helper week-speed).
 - [x] Found in frames: Meditations' blank cover (made cover now), the cut tip (wraps with Motion off), the column drag label (kept inside) (16 Dec, loose-ends).
 - [x] "have a short grace period before switching on hover": a theme is tried on after 220 ms at rest (16 Dec, dbe793034).
@@ -639,43 +639,43 @@ Branch digest-story, waiting for the lead to land it once its probes are green.
 - [x] "i do" (track theme use): each theme tile says how long it was worn, or “never worn” (16 Dec, 5c02025f7).
 - [x] "you dont use this but i very much like it": numbered chips on Home, What Haligtree can do, Week, Month, Year (16 Dec, 036924938); being tested.
 - [x] "are these books really just one page???" / "i want the books please": the 12 sandbox books whole, swipe back at a book's first page, one-chapter books draw no strip (16 Dec, 7d94136f0); being tested.
-- [ ] Drops land at once (16 Dec, 42cbfba83, being tested); still lagging: an Inbox note into a folder, a note onto Favorites, the leaving row's fade.
+- [x] (16 Dec, 42cbfba83; what is left of the speed is under “20 Dec”, Drop speed) Drops land at once (16 Dec, 42cbfba83, being tested); still lagging: an Inbox note into a folder, a note onto Favorites, the leaving row's fade.
 - [x] Margin: the cue snapping, Tab to the footer, Vim in a margin note, clicking the cue pushes the page down (on main: 48f06ca38 the cue glides and Tab goes back to the line, b606195e3 Vim in a margin note, 5fa5f4b66 a click then Esc no longer moves the page; checked 18 Dec).
 - [x] Margin notes found by ⌘K and Spotlight, kept in every export, skipped by read-aloud (on main as adb75262d, the same change as 9a1520c9f, since carried onto words by fe8697a3e; its step is in search-kinds, in qa/standing.txt; checked 18 Dec).
 - [x] "the pages being abruply cut like this is getting annoying ... more padding on the page itself so that we could have a blur": pages run to the foot under the blur, room after the last row (landed on main 16 Dec as 7028702ee; checked 18 Dec, the foot itself made one thing, see 18 Dec item 8).
 - [x] "i take back my request to make all wide ... only do wide on those pages": the sample book's commonplace pages with the margin keep Wide; the default stays Narrow (landed on main 16 Dec as 7028702ee, sandbox-seed.ts asCommonplace; checked 18 Dec).
 - [x] "weird that moving from that line to the handle. the handle disappears" (a column's handle) (landed on main 16 Dec as 7028702ee, block-carry.tsx GRIP_TALL; its step is in editor-walk; checked 18 Dec).
 - [x] "i can see the goals page contract back to a narrow screen": a note's own width was written on the pane the next page shares (landed on main 16 Dec as 7028702ee, page-swap.tsx data-page-place; its step is in search-kinds; checked 18 Dec).
-- [ ] The goal on screen: "look premiumm, feel premium, not be invasive ... look like it was designed by apple themselves, allow me to see what i need to see at a glance"; the open card "jolts when i hover" (other pane: goal-glance; brief in Studio/research/goal-on-screen-16dec).
-- [ ] "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
-- [ ] Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
-- [ ] A picture's right-click: "maybe even add option to add image to 'stickers'? but please keep our premium feeling and look standards": “Add to sticker shelf” (other pane: offer-shelf 60afb9364, in test).
-- [ ] The “Tag it #study?” offer: "no real seperate between the prompt and its button secction. it looks taller that it needs to be" (other pane: offer-shelf 16f053f3a, in test).
-- [ ] Dragging a picture inside a note: "you've got some work to do here": text over text, the drop line through words, the see-through picture, another app's drop shelf (other pane: pic-drag; Studio/research/picture-drag-16dec).
-- [ ] The Year's day strokes: "why do weird gaps appear sometimes , + inconsistent width and cert zooms. fix" (other pane: year-strokes; Studio/research/year-strokes-16dec).
-- [ ] The Journal's Day page: "why does the page width shrink?": a past day's column is narrower than today's (helper day-width).
-- [ ] The Look Up badge on pictures: "add the look up badge to pictures" (helper look-up).
+- [x] (17 Dec, cd6b9ef71: a ring for each goal in the frosted notch; since 20 Dec, 030bcae36, only when asked) The goal on screen: "look premiumm, feel premium, not be invasive ... look like it was designed by apple themselves, allow me to see what i need to see at a glance"; the open card "jolts when i hover" (other pane: goal-glance; brief in Studio/research/goal-on-screen-16dec).
+- [x] (19 Dec, 4569c612f; its orbit an arc of a true circle 22 Dec, 52d283a2d) "does not look nor feel premium AT ALL" (drag to the Bin): other pane, bin-drop.
+- [x] (16 Dec, 421345d63 and e950158c3: on the example book's shelf, open on its page 3 of 10) Little Nemo is on the site (haligtree-site/app/v1) but in no book in the app: the site shows a screen the app does not have.
+- [x] (16 Dec, a58bea1af: “Add to sticker shelf”) A picture's right-click: "maybe even add option to add image to 'stickers'? but please keep our premium feeling and look standards": “Add to sticker shelf” (other pane: offer-shelf 60afb9364, in test).
+- [x] (16 Dec, 6b24cdf1a) The “Tag it #study?” offer: "no real seperate between the prompt and its button secction. it looks taller that it needs to be" (other pane: offer-shelf 16f053f3a, in test).
+- [x] (17 Dec, 738756b97; 18 Dec, e1390aecb) Dragging a picture inside a note: "you've got some work to do here": text over text, the drop line through words, the see-through picture, another app's drop shelf (other pane: pic-drag; Studio/research/picture-drag-16dec).
+- [x] (16 Dec, 885638423; 19 Dec, 056553e9e) The Year's day strokes: "why do weird gaps appear sometimes , + inconsistent width and cert zooms. fix" (other pane: year-strokes; Studio/research/year-strokes-16dec).
+- [x] (16 Dec, ccac9c508) The Journal's Day page: "why does the page width shrink?": a past day's column is narrower than today's (helper day-width).
+- [x] (16 Dec, 7caaa508d and 800133408) The Look Up badge on pictures: "add the look up badge to pictures" (helper look-up).
 - [x] "a line or two, yet 'enter' leaves the input" (the Year's questions): Return starts a line (16 Dec, cebfbc3b3, in the owner's app).
 - [x] "this looks ridiculous ... whats up with this spacing" / "its all journal inputs": lines a small step apart, the Day's lines on its rules (16 Dec, f011807e1, 9f2db0d4a, in the owner's app).
 - [x] "leaves me confused after clicking it" (“Name it”): the month's story in view with the caret (16 Dec, 6a1b924b8, in the owner's app).
 - [x] "surely size and justification can be grouped into submenus": “Size” and “Align”, no “Save a copy” on the bar (16 Dec, 972f68dfa, in the owner's app).
 - [ ] A plain line steps 49 px, a bullet line 29 px, on main (the owner, 13 Dec: "No gap"; lost on the cuts side) (helper line-gap).
-- [ ] Books: the floating “New” covers the book panel's “Start reading” in an 820-tall window (helper line-gap).
+- [x] (19 Dec, ec13e6542 and 1c16c0311: the details float beside the covers, and together-looks checks nothing is under “New”) Books: the floating “New” covers the book panel's “Start reading” in an 820-tall window (helper line-gap).
 - [ ] Seen in the owner's List pictures (16 Dec, "there is a bit of charm that exists with the haligtree filetree"): a folder inside a folder (Renaissance) has its fold chevron on the right beside "···", every other folder on the left.
-- [ ] The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
+- [x] (16 Dec, 1818f7a59) The folder's right-click menu: “Rename…” and “Change icon…” wear the same pencil.
 - [ ] The margin source beside a quote repeats its “said by” line, unlabelled (the owner: "ive never really understood how this appears here"); explained, nothing changed.
 
 ## 16 Dec, afternoon (the owner's words)
-- [ ] "why can i scroll that far?" / "notice something" (the sidebar's ↓ with nothing below): the List's empty room was a sidebar tall under its last row.
-- [ ] "its even horizontally scrolling?": the sidebar List scrolls sideways.
-- [ ] "is there a reason [↓] is not centered in the content. is this a widespread issue": the ↓ centred on the scroller, not its column (Settings beside "Settings on this page").
-- [ ] "a brief moment where the bottom content snaps in and out" (Settings › Import and backups): “Measuring…” grew into its figure and wrapped the next button.
-- [ ] "most people will not understand which is the page im looking for here" (Continue reading, "42 62 / 423"): the book's page, then a share, never two page numbers.
-- [ ] "maybe favorites should have its variant for this be a group": Favorites in the List look drawn as one of its groups.
-- [ ] Twigs: a page's twig was 3.5px (all curve, no stroke) after "still too long"; set to about 8px.
+- [x] (16 Dec, 37bb173bb) "why can i scroll that far?" / "notice something" (the sidebar's ↓ with nothing below): the List's empty room was a sidebar tall under its last row.
+- [x] (16 Dec, 37bb173bb) "its even horizontally scrolling?": the sidebar List scrolls sideways.
+- [x] (16 Dec, 37bb173bb) "is there a reason [↓] is not centered in the content. is this a widespread issue": the ↓ centred on the scroller, not its column (Settings beside "Settings on this page").
+- [x] (16 Dec, 37bb173bb) "a brief moment where the bottom content snaps in and out" (Settings › Import and backups): “Measuring…” grew into its figure and wrapped the next button.
+- [x] (16 Dec, 37bb173bb) "most people will not understand which is the page im looking for here" (Continue reading, "42 62 / 423"): the book's page, then a share, never two page numbers.
+- [x] (16 Dec, 37bb173bb) "maybe favorites should have its variant for this be a group": Favorites in the List look drawn as one of its groups.
+- [x] (16 Dec, 37bb173bb) Twigs: a page's twig was 3.5px (all curve, no stroke) after "still too long"; set to about 8px.
 - [x] "wtf is this garbage" (Settings › Your book's little cover): its mark instead (16 Dec, 43849cabc).
-- [ ] "would be supper cool if i could drag an drop stickers like i can normal images, moving or even opt+move, from one split to another": a sticker carried to the other split's note moves there; with ⌥ it is copied.
-- [ ] "none of these are working" (the picture's bar: Size, Align and the rest, on the Matrix engraving): being traced.
+- [x] (16 Dec, 43222950c) "would be supper cool if i could drag an drop stickers like i can normal images, moving or even opt+move, from one split to another": a sticker carried to the other split's note moves there; with ⌥ it is copied.
+- [x] (16 Dec, e585648a8 and 374e944f8; 22 Dec, 143797e18) "none of these are working" (the picture's bar: Size, Align and the rest, on the Matrix engraving): being traced.
 
 ## 14 Dec, evening (the owner's words, and what the frames showed)
 - [x] Sandbox notice's “Got it” drawn as an empty box on the sidebar (screenshot #5810): a word in the notice's ink now (14 Dec).
