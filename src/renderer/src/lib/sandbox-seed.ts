@@ -3146,6 +3146,7 @@ Four is not many. But I finished every one I started, which has never happened b
   await call('home:opened', 'capture', creatureReads)
   await call('home:opened', 'card', redPill)
   await call('home:opened', 'capture', matrix)
+  for (const id of [urbino, dorian, creatureReads, redPill, matrix]) await call('home:stayed', id)
 
   // --- the stickies ----------------------------------------------------------------------
   // Last, so they come out with the book: put up as their goal and tasks were written, Dune's card stood on the desktop

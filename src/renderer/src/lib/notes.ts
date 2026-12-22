@@ -23,6 +23,7 @@ import { windowRow } from '@/lib/window-row'
 import { bringBack, bringBackLine } from '@/lib/archive'
 import { useMade } from '@/lib/decoded'
 import { LOOK_FIELD } from '@/lib/page-look-keys'
+import { seenFor } from '@/lib/seen-for'
 
 /**
  * The main process's `notes:` channels, typed, and the actions built on them
@@ -215,6 +216,8 @@ const opened = new Map<string, OpenNote>()
 const currentNote = (): OpenNote | null => opened.get(frontPane() ?? '') ?? (frontPane() ? null : (opened.get('') ?? null))
 /** The note open in a pane ('' outside the panes). */
 export const openNoteIn = (pane: string): OpenNote | null => opened.get(pane) ?? null
+/** How long a note is open in front of you before the day counts as one you went back to it. */
+const STAYS = 10_000
 /** Said by whichever view has a note open, for as long as it is open. */
 export function useOpenNote(note: OpenNote | null): void {
   const pane = usePane() ?? ''
@@ -226,6 +229,9 @@ export function useOpenNote(note: OpenNote | null): void {
     if (note) void call('home:opened', note.type, note.id)
     return () => void (opened.get(pane) === note && (opened.delete(pane), window.dispatchEvent(new Event('haligtree:note-open'))))
   }, [note?.id, note?.kind, note?.archived, note?.status]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened, looked at and left is no return to a note (the owner, 22 Dec: "i dont want me cycling through notes to count").
+  const id = note?.id
+  useEffect(() => (id ? seenFor(STAYS, () => void call('home:stayed', id)) : undefined), [id])
 }
 
 // --- a note's lock: read only until it is unlocked, kept with the note (its hidden `_locked` property), so it is locked

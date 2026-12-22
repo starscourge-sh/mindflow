@@ -369,6 +369,13 @@ try {
   await openAtEnd(other, 'Copy probe last line')
   await wait(600)
   check('left before it rested: its copy is made as the note is left', copyOf(long).includes('marker-one marker-two'), JSON.stringify(copyOf(long).slice(0, 160)))
+  // A note gone past on the way to another is no return to it; one open in front of you for ten seconds is (the owner, 22 Dec: "i dont
+  // want me cycling through notes to count, if i open , look then leave, that cant count").
+  const [glanced, stayed] = [await h.evaluate((body) => window.api.captures.create({ body }), doc('Glanced at probe line')), await h.evaluate((body) => window.api.captures.create({ body }), doc('Stayed with probe line'))]
+  await openAtEnd(glanced, 'Glanced at probe line'); await wait(800)
+  await openAtEnd(stayed, 'Stayed with probe line'); await wait(10_800)
+  const goneBack = book('select id from note_open_days where id in (?, ?)', glanced, stayed).map((row) => row.id)
+  check('a note looked at and left is not counted as gone back to; one open for ten seconds is', goneBack.join() === stayed, JSON.stringify({ goneBack, glanced, stayed }))
   // Typed, then the app quit before it has rested: the copy is written on the way out.
   await openAtEnd(long, 'Long copy probe first line', true)
   await h.keyboard.type(' marker-three', { delay: 30 })

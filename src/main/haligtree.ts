@@ -6690,17 +6690,15 @@ export function registerHome(): void {
   db.exec('create table if not exists note_opens (id text primary key, type text not null, at text not null)')
   // Written at every note opened, and in no list or search: it leaves the book's stamp where it was (captures.ts),
   // or search read every note again after each one opened.
-  // Which days each note was opened on, one row a day (note_opens keeps only the latest): so a digest can say which note
-  // came back most (wrap-book.ts). Only from the day this table was made; nothing is read back from before.
+  // Which days each note was opened on and stayed open in front of you (lib/notes.ts STAYS), one row a day (note_opens
+  // keeps only the latest, at once): so a digest can say which note came back most (wrap-book.ts). Only from the day this table was made; nothing is read back from before.
   db.exec('create table if not exists note_open_days (id text not null, day text not null, primary key (id, day))')
   ipcMain.handle('haligtree:home:opened', (_event, type: string, id: string) => {
-    quietly(() => {
-      db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now())
-      db.prepare('insert or ignore into note_open_days (id, day) values (?, ?)').run(id, dayKey())
-    })
+    quietly(() => db.prepare('insert into note_opens (id, type, at) values (?, ?, ?) on conflict(id) do update set at = excluded.at, type = excluded.type').run(id, type, now()))
     // A page read in the reader is opened: a link of yours naming it leaves Writing's "To read" (link-opens.ts).
     if (type === 'web') linkOpened(id)
   })
+  ipcMain.handle('haligtree:home:stayed', (_event, id: string) => void quietly(() => db.prepare('insert or ignore into note_open_days (id, day) values (?, ?)').run(id, dayKey())))
   // The notes opened most lately, newest first, for the sidebar's Recent group and
   // the Recent page (every one): looked up one by one, never the whole shelf, and only those still there.
   ipcMain.handle('haligtree:home:recent-opened', (_event, limit: number) => {
