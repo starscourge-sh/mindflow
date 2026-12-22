@@ -1039,7 +1039,8 @@ function Cell({ wide, day, lines: all0, today, outside, count, caught, sky, flag
       {/* The bars' lanes; a bar's chip keeps its own 2px under the date, as every tinted chip does. */}
       {reserve > 0 && <span aria-hidden className="shrink-0" style={{ height: reserve * LINE() }} />}
       {/* Wide enough, each thing by name; narrow (a small window), a dot for each and the count, never words cut to a letter. */}
-      {wide && <div className={`flex min-h-0 flex-col overflow-hidden ${picture && !outside ? 'shrink' : 'flex-1'}`}>
+      {/* A day's picture takes only what its lines leave: its own padding took 3px off a full day's last line (22 Dec). */}
+      {wide && <div className={`flex flex-col overflow-hidden ${picture && !outside ? 'shrink-0' : 'min-h-0 flex-1'}`}>
         {draft}
         {held && (<FreshLine key={`fresh:${fresh}`} grow={!drafted.current}>{freshEvent ?? <LineChip line={freshLine!} late={gone} onOpen={onLine} onPick={onPickLine} menu={lineMenu} />}</FreshLine>)}
         {marked.map((one) => <MarkLine key={one.id} one={one} onItem={onItem} onDay={onDay} />)}

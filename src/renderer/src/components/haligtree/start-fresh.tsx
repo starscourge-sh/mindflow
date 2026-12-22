@@ -52,7 +52,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
     </ul>
   )
   return (
-    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page. **Nothing of yours is deleted**; test material from PDFs and every stat is."
+    <Setting title="Archive almost everything" anchor="start-fresh" note="All at once, then bring back only what you choose from the Archive page. **Deleted for good:** your PDF highlights and the passages kept from them, PDFs no note holds, and every stat. A whole copy is made first."
       more="Every folder, page, gem, deck and project is archived where it is, open tasks go into Maybe, each in its own project, goals with a day go on ice, and the Journal, the Calendar’s own events, milestones and the pages of people with nothing left in sight are put away. Apple Calendar is left as it is. The Inbox stays as it is, or its captures from before a day you pick go into one dated folder in Archived. A whole copy of the book is made first."
       keywords="start fresh over clean slate reset archive put away bring back own obsidian test pdf stats"
       below={open && (
@@ -68,7 +68,7 @@ export function StartFresh({ point }: { /** Asked for from ⌘K: unfolded. */ po
                 </div>
               </section>
               <section data-fresh-group="gone">
-                <p className="text-body text-foreground"><strong className="font-semibold">Deleted for good.</strong> Test material: what PDFs made, and every stat.</p>
+                <p className="text-body text-foreground"><strong className="font-semibold">Deleted for good.</strong> What you made in PDFs, and every stat.</p>
                 {plan.gone.length ? list(plan.gone) : <p className="mt-2 text-body text-foreground">Nothing to delete.</p>}
                 {plan.stay > 0 && <p className="mt-2 text-body text-foreground">{plural(plan.stay, 'PDF')} {plan.stay === 1 ? 'stays' : 'stay'}: {plan.stay === 1 ? 'a note of yours holds it' : 'notes of yours hold them'}, and every note stays. Their highlights and reading progress go.</p>}
               </section>

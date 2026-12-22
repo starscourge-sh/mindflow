@@ -940,7 +940,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
         </Group>
         <Group section="Scenery" title="Celebrations">
-          <Setting title="Celebrate milestones" note="A small card on the rare days worth marking, like your 100th capture." more="The Inbox emptied, a week in a row; never for an everyday tick, at most one in ten minutes, and a sticky's finished list gets its own." keywords="celebrate celebration milestone gif meme party confetti fun">
+          <Setting title="Celebrate milestones" note="A small card on the rare days worth marking, like your 100th capture." more="The Inbox emptied, a week in a row; an everyday tick only if you pick a file or Giphy for “A task done”; at most one in ten minutes, and a sticky's finished list gets its own." keywords="celebrate celebration milestone gif meme party confetti fun">
             <Button variant="outline" size="sm" onClick={() => tryCelebration()}>Try a celebration</Button>
             <Switch checked={settings.celebrate !== false} onCheckedChange={(celebrate) => set({ celebrate })} />
           </Setting>
@@ -1139,7 +1139,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           <Setting title="Marked days" note="The next three marked days in the menu bar's menu, with the days to go." more="A day is marked from its page, a right-click on any day, or !milestone in quick capture." keywords="marked days in the menu bar milestones marked days exam launch birthday menu bar countdown">
             <Switch checked={settings.milestonesInMenu !== false} onCheckedChange={(milestonesInMenu) => set({ milestonesInMenu })} />
           </Setting>
-          <Setting title="Goal nudges" note="A goal with no progress logged for a week says so in quick capture." more="More often as the quiet goes on or the day comes near; never in quiet hours." keywords="goals nudge reminder log">
+          <Setting title="Goal nudges" note="A goal with no progress logged for a week says so at the top of the Inbox." more="More often as the quiet goes on or the day comes near; never in quiet hours." keywords="goals nudge reminder log">
             <Switch checked={settings.goalNudges !== false} onCheckedChange={(goalNudges) => set({ goalNudges })} />
           </Setting>
         </Group>
@@ -1268,7 +1268,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
             <Switch checked={settings.reviewsPerDay > 0} onCheckedChange={(on) => set({ reviewsPerDay: on ? Math.max(200, settings.newPerDay * 10) : 0 })} />
           </Setting>
           <CapTuning />
-          <Setting title="Lighter days" note="Cards coming back in 3 days or more move to a nearby day, off the days you pick." more="Every card is also put on the lightest day near its own, so no day piles up. Only by a day or so, and only as far as 5% of its gap: none is put off for long." keywords="load balance balancer easy days weekend lighter spread heavy days"
+          <Setting title="Lighter days" note="Cards coming back in 3 days or more move to a nearby day, off the days you pick." more="Every card is also put on the lightest day near its own, so no day piles up. Never by more than 4 days, nor by more than 5% of its gap (a day at least): none is put off for long." keywords="load balance balancer easy days weekend lighter spread heavy days"
             below={<div className="mt-3"><Chips options={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, n) => ({ id: String((n + 1) % 7), label }))}
               on={(id) => (settings.lighterDays ?? []).includes(Number(id))}
               pick={(id) => { const day = Number(id); const was = settings.lighterDays ?? []; set({ lighterDays: was.includes(day) ? was.filter((one) => one !== day) : [...was, day].sort() }) }} /></div>} />
@@ -1288,7 +1288,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
           </Setting>
         </Group>
         <Group section="Review" title="Exams">
-          <Setting title="Exam nudges" note="A tag with an exam date says so in quick capture when its cards fall behind." more="Set the date on its page in Tags; once a day at most for each tag, never in quiet hours.">
+          <Setting title="Exam nudges" note="A tag with an exam date says so at the top of the Inbox when its cards fall behind." more="Set the date on its page in Tags; once a day at most for each tag, never in quiet hours.">
             <Switch checked={settings.examNudges} onCheckedChange={(examNudges) => set({ examNudges })} />
           </Setting>
         </Group>
@@ -1306,7 +1306,7 @@ export function SettingsView({ focus: asked, nonce }: { /** 'reader-card', from 
               <span className={SLIDER_VALUE}><Rolling text={`1 + ${settings.todayCap ?? 3} tasks`} /></span>
             </Setting>
           )}
-          <Setting title="Carried over too often" note="Carried over this many times, a task asks: pick a date, move it to Someday, or move it to the Bin." more="Each day a task is left undone past its day counts once, and so does each time it is moved later. Its row shows the count." keywords="carry over rollover rolled moved again postponed reschedule someday drop">
+          <Setting title="Carried over too often" note="Carried over this many times, a task asks: do it today, pick another day, or put it in Maybe, make it smaller or move it to the Bin." more="Each day a task is left undone past its day counts once, and so does each time it is moved later. Its row shows the count." keywords="carry over rollover rolled moved again postponed reschedule someday drop">
             <SettingSlider min={2} max={10} step={1} rest={5} value={settings.carryAsk ?? 5} onSave={(carryAsk) => set({ carryAsk })} />
             <span className={SLIDER_VALUE}><Rolling text={`${settings.carryAsk ?? 5} times`} /></span>
           </Setting>

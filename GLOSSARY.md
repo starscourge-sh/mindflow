@@ -42,10 +42,10 @@ Someone else's words, kept with who said them and where.
 Code: kind `quote` (old `excerpt` became a quote).
 _Avoid_: excerpt, highlight, clipping
 
-**Word**:
+**Term**:
 A word you want to learn; it comes back in Review asking what it means. Its meaning comes from the Mac's dictionary as you type.
 Code: kind `word`, `word_meanings`.
-_Avoid_: vocab, term, definition
+_Avoid_: word (as the kind's name), vocab, definition
 
 **Link**:
 A web page kept as a card with why it is worth reading.
@@ -257,7 +257,7 @@ Code: view id `week`.
 Not: the Week's page.
 
 **Later**:
-Tasks with no day yet: This month, This year and Someday.
+Tasks with no day yet: This month, This year and, at the foot, Maybe (a task typed “someday” goes there).
 Code: view id `later`.
 _Avoid_: Someday (as the page name), Backlog
 

@@ -629,7 +629,7 @@ const DEFAULTS = {
   writeTarget: 0,
   /** Today's "2 of 5 done", its hours planned and left, and the note past a short day: off until turned on in Settings. */
   dayHints: false,
-  /** Carried over this many times, a task asks to be scheduled, dropped or moved to Someday. */
+  /** Carried over this many times, a task asks to be scheduled, dropped or put in Maybe. */
   carryAsk: 5,
   /** Away this many days, Haligtree opens with only capture and Today until the next start. */
   gapDays: 7,

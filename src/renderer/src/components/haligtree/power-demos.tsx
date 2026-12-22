@@ -2277,8 +2277,8 @@ const SunDemo: Demo = ({ live }) => {
   )
 }
 
-/** ⌘\ splits the page, ⌘O opens something there, ⌘-click adds a tab. */
-const SPLIT_SAYS = [<><Kbd>⌘\</Kbd> splits the page</>, <><Kbd>⌘\</Kbd> splits the page</>, <><Kbd>⌘O</Kbd> opens the Week there</>, <><Kbd>⌘</Kbd> click opens a new tab</>]
+/** ⌥⌘\ opens a new side that asks what to show, ↵ opens it there, ⌘-click adds a tab. */
+const SPLIT_SAYS = [<><Kbd>⌥⌘\</Kbd> opens a side to search in</>, <><Kbd>⌥⌘\</Kbd> opens a side to search in</>, <><Kbd>↵</Kbd> opens the Week there</>, <><Kbd>⌘</Kbd> click opens a new tab</>]
 const SplitDemo: Demo = ({ live }) => {
   const at = useSteps([1100, 1200, 1300, 2400], live, 3)
   const pane = (tabs: string[], lit: number, lines: string[]): React.JSX.Element => (

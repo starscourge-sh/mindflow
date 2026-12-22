@@ -790,7 +790,7 @@ const freshCount = (task: Task): Promise<unknown> => {
 
 /**
  * The two questions a task asks of you, on its row and when it is open: after
- * being carried over too often, schedule it, drop it or move it to Someday;
+ * being carried over too often, schedule it, drop it or put it in Maybe;
  * after a routine is skipped again and again, is it still wanted? Never a
  * verdict, and every answer can be taken back.
  */

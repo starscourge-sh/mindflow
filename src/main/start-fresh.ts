@@ -84,7 +84,7 @@ const STATS: { table: string; what: [string, string]; where?: string }[] = [
   { table: 'picture_looks', what: ['picture looked at, as counted', 'pictures looked at, as counted'] },
   { table: 'recall_scores', what: ['recall score', 'recall scores'] },
   // Each time the app was opened, and each day a book was read: Stats counted them from the book's first day, so a
-  // fresh start still said "opened 40+ times" (the owner, 1 Dec). Where you are in a book (pdf_reading) is kept.
+  // fresh start still said "opened 40+ times" (the owner, 1 Dec). Where you are in a book (pdf_reading) goes with the PDFs, below.
   { table: 'app_opens', what: ['time the app was opened', 'times the app was opened'] },
   { table: 'pdf_days', what: ['day of reading, as counted', 'days of reading, as counted'] }
 ]

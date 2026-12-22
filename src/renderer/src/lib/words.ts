@@ -61,7 +61,7 @@ export const WORDS: Word[] = [
   },
   {
     id: 'promote',
-    forms: ['Remember', 'Remember this', 'Make it a gem', 'Saved as a gem'],
+    forms: ['Remember', 'Remember this', 'Saved as a gem'],
     line: 'Mark a note to remember, to see again',
     origin: 'Plain words: a note you mean to remember is one of your gems',
     here: '**Marking a kept note to remember.** It stays where it is, shows on Gems, and can come back to you later; a term comes back as a question in Review. A note in the Inbox is moved to Writing first. “Stop remembering” takes the mark off.',

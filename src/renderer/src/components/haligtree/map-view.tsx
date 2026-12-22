@@ -31,7 +31,7 @@ import { InkDot } from './dot'
  * shape of what you have joined up. Dots take their kind's colour and grow
  * with their links. Pointed at, a dot names itself and its neighbours light
  * up while the rest fades; clicked, it opens. Drag a dot, drag the space to
- * pan, pinch or ⌘-scroll to zoom. Notes with no links are left off.
+ * pan, pinch or ⌘-scroll to zoom. Notes with no links stand round the rim (a switch leaves them off).
  */
 export function MapView({ onOpen }: { onOpen: (type: string, id: string) => void }): React.JSX.Element {
   const [mode, setMode] = useState<'links' | 'sources'>(() => {
