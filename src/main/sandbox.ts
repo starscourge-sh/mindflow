@@ -10,6 +10,7 @@ import { retireKinds } from './kinds'
 import { readTheDays } from './day-moods'
 import { dayKey, dayjs, startOfDay } from './dates'
 import { plain } from './haligtree'
+import { PDF_PAGES, readUpTo } from './pdf-highlights'
 import { addWords, wordsOf } from './word-count'
 import { refuseRun } from './real-folder'
 import { moveOldIn } from './old-data'
@@ -685,7 +686,7 @@ async function layReading(lay: SandboxLay[]): Promise<number> {
       db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(one.src, one.page, one.pages, new Date(Date.now() - (one.ago ?? 0) * 86_400_000).toISOString())
       // Read a little most days for a fortnight before, so a pace is there for the books still in hand.
       for (const back of [12, 8, 5, 2, 0])
-        db.prepare('insert or replace into pdf_days (src, day, furthest) values (?, ?, ?)').run(one.src, dayKey(startOfDay(-(one.ago ?? 0) - back)), Math.max(1, Math.round(one.page * (1 - back / 16))))
+        readUpTo(one.src, Math.max(1, Math.round(one.page * (1 - back / 16))), dayKey(startOfDay(-(one.ago ?? 0) - back)))
     }
     if (one.want) keeping.setStatus(one.src, 'want')
     else if (one.said) keeping.setStatus(one.src, one.said)
@@ -729,7 +730,7 @@ async function localLibrary(): Promise<{ books: number; paintings: number }> {
     const result = await addMedia(found.map(({ path, title }) => ({ path, name: `${title}.pdf` })))
     db.exec('create table if not exists pdf_titles (src text primary key, title text not null)')
     db.exec('create table if not exists pdf_reading (src text primary key, page integer not null, pages integer not null, read_at text not null)')
-    db.exec('create table if not exists pdf_days (src text not null, day text not null, furthest integer not null, primary key (src, day))')
+    db.exec(PDF_PAGES)
     for (const one of result.added) {
       const book = found.find(({ title }) => `${title}.pdf` === one.name)
       if (!book) continue
@@ -739,7 +740,7 @@ async function localLibrary(): Promise<{ books: number; paintings: number }> {
       if (book.read && pages && pages > book.read) {
         db.prepare('insert or replace into pdf_reading (src, page, pages, read_at) values (?, ?, ?, ?)').run(one.src, book.read, pages, new Date(Date.now() - books * 5 * 3600_000).toISOString())
         for (const back of [12, 8, 5, 2, 0])
-          db.prepare('insert or replace into pdf_days (src, day, furthest) values (?, ?, ?)').run(one.src, dayKey(startOfDay(-back)), Math.round(book.read * (1 - back / 16)))
+          readUpTo(one.src, Math.round(book.read * (1 - back / 16)), dayKey(startOfDay(-back)))
       }
       books++
     }
