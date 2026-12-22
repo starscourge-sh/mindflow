@@ -479,12 +479,16 @@ async function carry(spec, to) {
   await h.mouse.up(); await wait(350)
   return sign
 }
-/** A place just above (`'above'`) or below (`'below'`) the block found by `spec`, on its words' side. */
-const beside = (spec, side) => async () => {
+/**
+ * A place just above (`'above'`) or below (`'below'`) the block found by `spec`, on its words' side. `left`: held left
+ * of its words, as a hand that takes the grip and goes straight up or down holds it: beside a quote, a callout or a
+ * toggle that is after it, where over the words it goes in (block-carry.tsx, 18 Dec).
+ */
+const beside = (spec, side, { left = false } = {}) => async () => {
   const b = await find(spec)
   const top = b.line && spec.words ? b.line.top : b.top, bottom = b.line && spec.words ? b.line.bottom : b.bottom
   const tall = bottom - top
-  return { x: b.left + 40, y: side === 'above' ? top + Math.min(6, tall / 4) : bottom - Math.min(6, tall / 4) }
+  return { x: left ? b.left - 8 : b.left + 40, y: side === 'above' ? top + Math.min(6, tall / 4) : bottom - Math.min(6, tall / 4) }
 }
 /** A drag and its checks: the block landed as `landed(place)` says, nothing doubled or lost, a drop place showed. */
 async function move(label, spec, to, landed, { margin = false, then = spec } = {}) {
@@ -624,13 +628,13 @@ try {
 
   if (ONLY.includes('move')) {
     const PLAIN = { words: 'Plain words' }
-    // Over the note's first block, whatever it is now.
+    // Over the note's first block, whatever it is now, held left of its words: over a quote's words is into the quote.
     const overFirst = async () => h.evaluate((ED) => {
       const view = [...document.querySelectorAll(ED)].find((one) => one.editor && one.checkVisibility()).editor.view
       const dom = view.nodeDOM(0)
       dom?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
       const r = dom.getBoundingClientRect()
-      return { x: r.left + 40, y: r.top + Math.min(6, r.height / 4) }
+      return { x: r.left - 8, y: r.top + Math.min(6, r.height / 4) }
     }, ED)
     // Each kind to the end (right under the last line of words) and back to the top (over the first block).
     // Columns are carried one column at a time, by a column's own grip (the last step below), never as a row: so they
@@ -639,7 +643,7 @@ try {
     for (const kind of order) {
       const { spec } = KINDS[kind]
       await move(`${kind} dragged under the last line`, spec, beside(PLAIN, 'below'), async (b) => { const plain = await find(PLAIN); return !!plain && b.index === plain.index + 1 }, { margin: kind === 'line' })
-      await move(`${kind} dragged over the first block`, spec, overFirst, (b) => b.index === 0, { margin: kind === 'line' })
+      await move(`${kind} dragged over the first block`, spec, overFirst, (b) => b.index === 0 && (kind === 'quote' || b.chain[0] !== 'blockquote'), { margin: kind === 'line' })
     }
     // The line with a margin note into the first column and out; the picture into the second and out.
     const inColumn = (b) => b.chain.includes('column')
@@ -655,8 +659,9 @@ try {
     // In the list it is one of its items, and carried out it stays one, in a list of its own, as an item does.
     const justAbove = (words) => async (b) => { const next = await find({ words }); return !!next && b.index === next.index - 1 }
     await move('the line dragged back, above the line with a margin note', { words: 'Plain words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
-    // A quote is one block with its words: a line let go under it stands under it, never inside it.
-    await move('a line dragged under the quote', { words: 'Link words' }, beside({ words: 'Quote words' }, 'below'), async (b) => { const q = await find({ words: 'Quote words' }); return !b.chain.includes('blockquote') && !!q && b.index === q.index + 1 })
+    // Held left of a quote's words, a line let go under it stands under it; held over them, it goes in as its last line.
+    await move('a line dragged under the quote', { words: 'Link words' }, beside({ words: 'Quote words' }, 'below', { left: true }), async (b) => { const q = await find({ words: 'Quote words' }); return !b.chain.includes('blockquote') && !!q && b.index === q.index + 1 })
+    await move('the line dragged into the quote, over its words', { words: 'Link words' }, beside({ words: 'Quote words' }, 'below'), (b) => b.chain[0] === 'blockquote')
     await move('the line dragged back up, above the line with a margin note', { words: 'Link words' }, beside({ words: 'Paragraph words' }, 'above'), justAbove('Paragraph words'))
     // A column's grip carries that column out of its row, under the last line: its words stand there, the other
     // column's words stay where the row was, and nothing is lost.
@@ -942,7 +947,7 @@ try {
     cell: async () => { await nextLine(); await slash('Table') },
   }
   // Pressed, these leave the app: a Mac file dialog on the person's screen, or the microphone.
-  const LEAVES = /^(Add a PDF|Attach a file|File|PDF|Image|From your iPhone…|Voice note|Call or lecture|Dictate)$/
+  const SLASH_LEAVES = /^(Add a PDF|Attach a file|File|PDF|Image|From your iPhone…|Voice note|Call or lecture|Dictate)$/
   for (const [host, make] of Object.entries(HOSTS)) {
     if (!ONLY.includes(`break-slash-${host}`)) continue
     // Every command the "/" menu lists, read from the menu itself.
@@ -952,7 +957,7 @@ try {
     console.log('SLASH', all.length, JSON.stringify(all))
     check(`9. the "/" menu lists its commands (${host})`, all.length >= 30, JSON.stringify(all))
     for (const name of all) {
-      if (LEAVES.test(name)) { console.log(`LEFT  /${name} in a ${host}: leaves the app`); continue }
+      if (SLASH_LEAVES.test(name)) { console.log(`LEFT  /${name} in a ${host}: leaves the app`); continue }
       await step(`"/${name}" inside a ${host}: nothing on other words, still runs, ⌘Z takes it all back`, async () => {
         await make()
         // The note's shape without its words: a command that leaves it the same made nothing.
