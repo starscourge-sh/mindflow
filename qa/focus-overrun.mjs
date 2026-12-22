@@ -274,6 +274,9 @@ try {
   const caught = await until(() => h.evaluate((sid) => !!document.querySelector(`[data-day-timeline] [data-line-session="${sid}"][data-running]`), second), 24)
   const runningRows = await h.evaluate(() => [...document.querySelectorAll('[data-day-timeline] [data-running]')].map((one) => one.getAttribute('data-line-session')))
   check('a second session on another task: the Journal shows it running, and the first as ended, not running', caught && runningRows.length === 1 && runningRows[0] === second && first !== second, JSON.stringify({ runningRows, second, first }))
+  // Its minutes past time were counted, so it ended when they did: “14:10 to 14:11 · 24 min” was read under both.
+  const ended = await h.evaluate((sid) => [document.querySelector(`[data-line-session="${sid}"] [data-session-when]`), document.querySelector(`[data-day-session="${sid}"]`)].map((one) => /14:10 to 14:3\d · 24 min/.test(one?.innerText.replace(/\s+/g, ' ') ?? '') || one?.innerText.slice(0, 160)), first)
+  check('the ended one says when it really ended, in the hours and in Sessions', ended.every((one) => one === true), JSON.stringify(ended))
   check('no errors on the page', !errors.length, errors.join(' | '))
 } finally {
   await c.close()

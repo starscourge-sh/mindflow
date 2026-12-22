@@ -3,7 +3,6 @@ import { ipcMain } from 'electron'
 
 import { changed, database } from './captures'
 import { cut } from './clip'
-import { overCounted } from './counts'
 import { settleOver } from './overrun'
 
 /**
@@ -54,7 +53,7 @@ export function registerSessionLog(): void {
   handle('session-log:day', (day: string) => {
     // A bare session (no task) too: its line is where it is named after.
     const sessions = db.prepare(`select s.id, s.task_id as taskId, coalesce(s.goal, t.title, 'Focus') as title, s.started_at as startedAt, s.ended_at as endedAt,
-        s.paused_ms as pausedMs, ${overCounted('s.')} as overMs, s.recap, s.abandoned_at as abandonedAt, s.kind = 'focus' as bare from sessions s left join tasks t on t.id = s.task_id
+        s.paused_ms as pausedMs, s.over_ms as overMs, s.over_to as overTo, s.over_state as overState, s.recap, s.abandoned_at as abandonedAt, s.kind = 'focus' as bare from sessions s left join tasks t on t.id = s.task_id
         where s.ended_at is not null and (t.id is not null or s.kind = 'focus') and date(s.ended_at, 'localtime') = ? order by s.started_at`).all(String(day)) as { id: string }[]
     const entries = sessions.length
       ? (db.prepare(`select ${ENTRY} from session_log l where l.session_id in (${sessions.map(() => '?').join(',')}) order by l.at`).all(...sessions.map((one) => one.id)) as LogEntry[])

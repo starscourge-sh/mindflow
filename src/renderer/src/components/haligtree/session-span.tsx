@@ -11,10 +11,11 @@ import { spanWords, spentWords } from '@/lib/session-words'
 /**
  * A focus session in time: when it began and when it ends. A running one
  * ends when its time left runs out from now, so a pause, ten more minutes
- * or a break moves it; an ended one ended when it did. Null with no length.
+ * or a break moves it; an ended one ended when it did, at the last of the
+ * minutes past its time once those are counted. Null with no length.
  */
-export const sessionEnd = (one: { startedAt: string; plannedMs: number | null; pausedMs: number; pausedAt: string | null; endedAt?: string | null }, now = Date.now()): number | null => {
-  if (one.endedAt) return Date.parse(one.endedAt)
+export const sessionEnd = (one: { startedAt: string; plannedMs?: number | null; pausedMs: number; pausedAt?: string | null; endedAt?: string | null } & Overrun, now = Date.now()): number | null => {
+  if (one.endedAt) return Date.parse((one.overState === 'counted' && one.overTo) || one.endedAt)
   if (!one.plannedMs) return null
   const worked = now - Date.parse(one.startedAt) - one.pausedMs - (one.pausedAt ? now - Date.parse(one.pausedAt) : 0)
   return now + one.plannedMs - worked
@@ -64,8 +65,8 @@ const sessionMenu = (one: SpanSession): RowItem[] => [
  * plus the minutes past its end once counted (main/counts.ts sessionMs). The one wording for it: Today by the hour said
  * "Done" where the Sessions list under it said "1 min" for the same session (13 Dec frames).
  */
-export const sessionSpent = (one: { startedAt: string; endedAt: string; pausedMs: number } & Overrun, counted = one.overState === 'counted'): string => {
-  return spentWords(Date.parse(one.endedAt) - Date.parse(one.startedAt) - one.pausedMs + (counted ? one.overMs ?? 0 : 0))
+export const sessionSpent = (one: { startedAt: string; endedAt: string; pausedMs: number } & Overrun): string => {
+  return spentWords(Date.parse(one.endedAt) - Date.parse(one.startedAt) - one.pausedMs + (one.overState === 'counted' ? one.overMs ?? 0 : 0))
 }
 
 /** What a block says under its name: from and to, and how it stands. */

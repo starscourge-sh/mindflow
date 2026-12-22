@@ -13,7 +13,7 @@ import { Gem, Inbox, Timer } from '@/components/ui/icons'
 import { ShowMore, useShowMore } from './show-more'
 import { LOOKABLE, lookAtPicture } from '@/components/image/image-look'
 import { spanWords } from '@/lib/session-words'
-import { sessionSpent } from './session-span'
+import { sessionEnd, sessionSpent } from './session-span'
 
 /**
  * A session's log as a timeline: what you noted, the context you gave it and
@@ -105,9 +105,6 @@ function BareName({ session, onDone }: { session: DaySession; onDone: () => void
   )
 }
 
-/** Time worked in a session, as Today by the hour says it: the minutes past its end count once you counted them (DaySession's overMs is those alone). */
-const spent = (one: DaySession): string => sessionSpent(one, true)
-
 /**
  * The day's page: each focus session that ended that day, from when to when,
  * with its timeline. Nothing worked on, nothing shown. One abandoned is
@@ -140,7 +137,7 @@ export function DaySessions({ sessions, onOpen, menuFor }: { /** The day's sessi
               <Tags tags={taskName(one.title || '').tags} />
             </span>
             {one.bare && one.title === 'Focus' && <span className="shrink-0 text-xs font-medium text-muted-foreground">Name it</span>}
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{spanWords(clock(one.startedAt), clock(one.endedAt), one.abandonedAt ? 'abandoned' : spent(one))}</span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{spanWords(clock(one.startedAt), clock(sessionEnd(one)!), one.abandonedAt ? 'abandoned' : sessionSpent(one))}</span>
           </button>
           )}
           {one.recap?.trim() && <p className="private-text mt-0.5 text-control text-muted-foreground">{one.recap}</p>}
