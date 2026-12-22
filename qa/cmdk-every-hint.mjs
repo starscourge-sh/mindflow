@@ -99,6 +99,28 @@ try {
   check('an action’s key sits under its sentence, near its name (under 80px), never at the card’s foot', keyed.length > 3 && keyed.every((one) => one.keysGap < 80 && !one.foot), keyed.map((one) => [one.lit, one.keysGap, one.foot]))
   const nc = seen.get('New capture')
   check('"New capture" says what it does', !!nc?.said && /capture/i.test(nc.said), nc?.said)
+
+  // Someone who was never told a search can be narrowed (the owner, 22 Dec, of `rating:`: "ive never seen before"): it is
+  // offered as they begin the word, Enter still opens what was found, and picked, it waits in the box for its number.
+  // Then “Search by…” under the box, for one who types nothing: every word their notes answer, each with one to copy.
+  await h.keyboard.press('Meta+k'); await wait(700)
+  const field = h.locator('[role=dialog][aria-label=Search] input').first()
+  const offers = () => h.evaluate(() => ({ rows: [...document.querySelectorAll('[data-action-label]')].map((one) => one.textContent), lit: document.querySelector('[data-search-at] [data-action-label]')?.textContent ?? null }))
+  await field.fill(''); await h.keyboard.type('rati', { delay: 30 }); await wait(800)
+  const begun = await offers()
+  if (shots) await c.both(`${shots}/cmdk-search-word`)
+  check('“rati” in ⌘K offers “Search by rating”, and it is not what Enter does', begun.rows.some((one) => one?.startsWith('Search by rating')) && !begun.lit?.startsWith('Search by rating'), JSON.stringify(begun))
+  await h.locator('button', { hasText: 'Search by rating' }).first().click(); await wait(300)
+  const taken = await field.inputValue()
+  await h.keyboard.type('5'); await wait(800)
+  const five = await h.evaluate(() => document.querySelectorAll('[data-cmdk-rows] button:not([data-island-head])').length)
+  check('…picked, “rating:” is in the box, the keys still there, and a 5 after it finds the five-star ones', taken === 'rating:' && (await field.inputValue()) === 'rating:5' && five > 0, JSON.stringify({ taken, five }))
+  await field.fill(''); await wait(500)
+  await h.locator('button', { hasText: 'Search by…' }).first().click(); await wait(500)
+  if (shots) await c.both(`${shots}/cmdk-search-by`)
+  await h.keyboard.type('kind'); await wait(300); await h.keyboard.press('Enter'); await wait(600)
+  check('“Search by…” lists them; ↵ on kind:quote writes “kind:” and offers each kind', (await field.inputValue()) === 'kind:' && (await offers()).rows.includes('kind:quote'), JSON.stringify(await offers()))
+  await h.keyboard.press('Escape'); await wait(300)
 } finally {
   await c.close()
 }

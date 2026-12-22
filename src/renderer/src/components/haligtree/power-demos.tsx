@@ -2672,7 +2672,31 @@ const RibbonDemo: Demo = ({ live }) => {
   )
 }
 
+/** Words typed in a field, one line after another, each with what the app makes of it: what a power you type has to show. `key`: the key that opens the field. */
+const typedIn = (key: string | null, lines: [typed: string, made: string][]): Demo => function TypedInDemo({ live }) {
+  const at = useSteps(lines.flatMap(([typed]) => [typeMs(typed, 60), 1900]), live, lines.length * 2 - 1)
+  const [typed, made] = lines[Math.floor(at / 2)]
+  const writing = at % 2 === 0
+  const text = useTyped(typed, writing, 60)
+  const shown = writing ? text : typed
+  return (
+    <Col className="h-[7.5rem] justify-center">
+      <p className="flex min-h-9 items-center gap-1.5 rounded-xl border bg-popover px-3 py-2 text-control leading-snug text-foreground">{key && <Kbd>{key}</Kbd>}<span>{shown}<Caret key={shown.length} on={writing} /></span></p>
+      <div className="h-7">
+        <AnimatePresence mode="wait">{!writing && <motion.div key={typed} {...rise}><Row><Check className="size-3.5 shrink-0 text-(--mf-accent-ink)" strokeWidth={3} /><span className="min-w-0 truncate">{made}</span></Row></motion.div>}</AnimatePresence>
+      </div>
+    </Col>
+  )
+}
+const SearchWordsDemo = typedIn('⌘K', [['rating:5', 'Dune, five stars'], ['author:le guin', 'The Dispossessed'], ['kind:quote', 'Only your quotes']])
+const TypedMarksDemo = typedIn(null, [['- [ ] Water the fern', 'A box to tick'], ['[!tip] Soak it first', 'A callout'], ['Ferns like shade[^1]', 'A footnote']])
+const AskKDemo = typedIn('⌘K', [['christmas', 'Go to 25 December'], ['20 min', 'The tasks that fit'], ['focus 20m', 'A session starts']])
+const TellItDemo = typedIn('⌘K', [['friday 3pm', 'Moved to Friday 15:00'], ['+1h', 'Moved to Friday 16:00'], ['45 min', 'Takes 45 min']])
+const EventWordsDemo = typedIn(null, [['Lunch with Sam fri 1-2pm @Cafe', 'Friday 13:00 to 14:00, at Cafe'], ['Band practice every other friday', 'Every 2 weeks, on Friday']])
+const CreditDemo = typedIn(null, [['“So it goes.” - Kurt Vonnegut, Slaughterhouse-Five', 'Said by Kurt Vonnegut']])
+
 export const DEMOS: Record<string, Demo> = {
+  searchwords: SearchWordsDemo, typedmarks: TypedMarksDemo, askk: AskKDemo, tellit: TellItDemo, eventwords: EventWordsDemo, credit: CreditDemo,
   ribbon: RibbonDemo,
   taskwords: TaskWordsDemo, pdfcard: PdfCardDemo, feed: FeedDemo, lookitup: LookItUpDemo,
   calls: CallsDemo, untitled: UntitledDemo, writinghelp: WritingHelpDemo, faces: FacesDemo, reminders: RemindersDemo, away: AwayDemo,

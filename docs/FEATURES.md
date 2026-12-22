@@ -55,9 +55,9 @@ Edit `src/renderer/src/lib/powers.ts`, not this part. Run `node scripts/features
 
 <!-- features:start -->
 
-110 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 110 pass every code check; 0 are flagged in the last column.
+118 features in 7 groups, read from `src/renderer/src/lib/powers.ts` by `node scripts/features-doc.mjs`. 118 pass every code check; 0 are flagged in the last column.
 
-### Writing (17)
+### Writing (19)
 
 A note is more than a page of text.
 
@@ -74,14 +74,16 @@ A note is more than a page of text.
 | Read it to me `readaloud` | Your Mac reads a note, a Journal day or the words in a picture aloud, lighting each word as it says it. | Open a note, press ⌘K and choose “Read it to me”. | ⌘K |  | wired |
 | Find and replace `find` | Find a word in a long note and change every one of them at once. | In any note, press ⌥⌘F. | ⌥⌘F |  | wired |
 | Other names for a note `aliases` | Give a note its nicknames, and search, ⌘K and @ links find it by any of them. | Open a gem, click “Details” at its top right, open “Also called”, and add a name. |  |  | wired |
-| Sums as you type `calc` | Write a sum and an equals sign, and the answer appears; Tab keeps it. | Type 12 × 4 = on any line. |  |  | wired |
+| Words that narrow a search `searchwords` | In ⌘K, kind:quote finds only quotes, rating:5 what you gave five stars, author:le guin what Le Guin wrote: any property works, in a list’s search too. | Press ⌘K, type rat, and pick “Search by rating”. “Search by…” under the box lists every one your notes have. | ⌘K |  | wired |
+| Blocks from a few characters `typedmarks` | Start a line with - [ ] for a box to tick, # for a heading, > for a quote or [!tip] for a callout; [^1] makes a footnote and [TOC] the note’s contents. | On an empty line, type [!tip] and a space. |  |  | wired |
+| Sums as you type `calc` | Write a sum and an equals sign, and the answer appears; Tab keeps it. Name a number to use it again, and turn 5 km in mi or $40 in EUR. | Type lunch = 25, then lunch * 2 = on the line under it. |  |  | wired |
 | Fold a heading `fold` | Tuck everything under a heading out of the way while you work on the rest. | Put the cursor in a heading and press ⌥⌘[. | ⌥⌘[ |  | wired |
 | Merge two notes into one `merge` | Merge one note into another, found by its words, and both sets of words stay. | Open a note, click “Details”, choose “Merge into another note…” under “Where it goes”, and type a few of the other’s words. |  |  | wired |
 | #bit keeps it to yourself `bit` | Tag a note #bit and it stays blurred in every list until you point at it. | Tag a note #bit, then point at it in a list. |  |  | wired |
 | Faces framed `faces` | Wherever a picture is cut to a circle or a square, your Mac centres the cut on the face in it. | Give a person a photo: their round face is centred on them. |  |  | wired |
 | Obsidian embeds come with it `embeds` | Paste a note with ![[picture.png]] in it, and the pictures and files it points to come in too. | Paste a note with ![[a picture]] into any page. |  |  | wired |
 
-### Catching (13)
+### Catching (14)
 
 Quick capture does more than keep words, and the notes you already have come in whole.
 
@@ -93,6 +95,7 @@ Quick capture does more than keep words, and the notes you already have come in 
 | Share to Haligtree, from Safari, Dia and most apps `share` | Share a page, or words picked on it, to Haligtree: it keeps the page’s exact address and name, as a quote or a link. | In Safari or Dia, open a page, click the Share button and choose “Haligtree”. (Mac only. If it is not listed, turn it on in System Settings, Extensions, Sharing.) |  |  | wired |
 | Record a call or lecture `calls` | Your microphone and your Mac’s sound kept as a page, each voice told apart, with nothing sent off this Mac. | Press ⌃⌥⌘M, or press ⌘K and choose “Record a call or lecture”. | ⌃⌥⌘M |  | wired |
 | Letters to future you `letter` | Add @1y, @6m or @2w to a note and it stays out of sight until then, then comes back on Home. | Type Will I still want the farm? @1y and press ⌘↵. | ⌘. |  | wired |
+| Who said it, read from the words `credit` | End a quote with a dash and a name, then where it is from, and both are filled in for you. | In quick capture, type “So it goes.” - Kurt Vonnegut, Slaughterhouse-Five. | ⌘. |  | wired |
 | The idea that keeps coming back `comingback` | Catch the same thought three times, in much the same words, and Haligtree puts it in front of you. | Write the same idea three times in much the same words, and it turns up in the Journal, under its tasks. |  |  | wired |
 | Words in your pictures `picturewords` | Your Mac reads every screenshot, slide and photo of handwriting, so ⌘K finds a picture by what it says. | Press ⌘K and type a word written in one of your pictures. | ⌘K |  | wired |
 | Words in a paused video `videotext` | Pause a video, your own or a YouTube one in a note, and the words in its frame can be picked, to copy them or look them up. | Open a video in Files, pause it, and choose “Live Text” at the frame’s top corner. |  |  | wired |
@@ -101,7 +104,7 @@ Quick capture does more than keep words, and the notes you already have come in 
 | Highlights and cards `files` | Bring in Readwise and Kindle highlights, Markdown files, bookmarks and Anki cards. | In Settings, “Import and backups”, choose “Files…”. |  |  | wired |
 | A scanned book you can search `scan` | A PDF of pictures of pages is read by your Mac, so you can search, highlight and listen to it like any other. | Open a scanned PDF and choose “Read the text on these pages”. |  |  | wired |
 
-### Reading and questions (9)
+### Reading and questions (10)
 
 Books and the questions you are holding open.
 
@@ -114,6 +117,7 @@ Books and the questions you are holding open.
 | A ribbon to keep your place `ribbon` | Lay a PDF’s one ribbon on a page and the book opens there, and ⇧⌘D takes you back to it. | In a PDF, right-click a page and choose “Lay the ribbon here”, or press ⌘D. | ⌘D ⇧⌘D |  | wired |
 | Your pace through a book `pace` | After two days with a PDF, it says the day you will finish at the pages a day you read. | Read a PDF on two different days, then look under it on Home. |  |  | wired |
 | Translate on this Mac `translate` | Words picked in a book, a web page or a picture, put into your own language by your Mac, with nothing sent anywhere. | Pick some words in a PDF, right-click them and choose “Translate”. |  | macOS 26 and later | wired |
+| Look it up from ⌘K `lookitup` | In ⌘K, w and a word searches Wikipedia alone, wikt Wiktionary, pg Project Gutenberg and sep the Stanford Encyclopedia; define and a word gives its meaning. | Press ⌘K and type w stoicism, or define ephemeral. | ⌘K |  | wired |
 | #book: stars and a takeaway `book` | Tag a note #book to give it a reading status, a rating out of five and what you will keep from it. | Tag a note #book, then give it stars under “Details” at the top right. |  |  | wired |
 | A map of what links to what `map` | Every note you have linked, drawn as dots and lines. | Open the map and click a dot. | G X |  | wired |
 
@@ -150,14 +154,17 @@ What you keep comes back, so it stays with you.
 | A reminder to review `reviewreminder` | At the time you pick, a notification says how many cards are due, and stays quiet when none are. | In Settings, turn on “Review reminder” and pick a time. |  |  | wired |
 | Learn Haligtree by reviewing it `learnhaligtree` | One click adds about twenty cards on what Haligtree does without showing it, a few a day. | Add the deck here, or from Getting started. |  |  | wired |
 
-### Tasks and time (25)
+### Tasks and time (28)
 
 Tasks, timers and goals that check in on you.
 
 | Feature | What it does | How to try it | Keys | Needs | Code check |
 | --- | --- | --- | --- | --- | --- |
 | Write out your day `writeday` | Write Today’s list a task a line: ↵ for the next, ⇥ for a subtask, and O on a task starts one under it. | On Today, click the space under the list, then write a line and press ↵. | O ↵ ⇥ |  | wired |
-| Put it in a project with > `projectpicker` | Type > in a task and pick a project from the list that drops down, or name a new one. | Type a task, then > and the start of a project’s name, and pick it from the list. | > |  | wired |
+| A task read from plain words `taskwords` | Say when as you would aloud: tomorrow 5pm, by friday, end of month, every other monday until June, snooze until friday, someday, or p1 for urgent. | Type Passport 3 March get ready 2 weeks before. |  |  | wired |
+| A day, or the time you have, in ⌘K `askk` | Type a day in ⌘K to go to it on the Calendar, 20 min for the tasks that fit it, or focus 20m to start a session at once. | Press ⌘K and type christmas, or 20 min. | ⌘K |  | wired |
+| Tell a task what to do `tellit` | With a task or an event picked on the Calendar, ⌘K does what you type to it: friday 3pm, +1h, 45 min, every last friday, duplicate to next week, delete. | Click a task on the Calendar, press ⌘K and type +1h. | ⌘K |  | wired |
+| Put it in a project with > `projectpicker` | Type > in a task and pick a project from the list that drops down, or name a new one. In quick capture, a folder’s name keeps a note there. | Type a task, then > and the start of a project’s name, and pick it from the list. | > |  | wired |
 | Priority on the tick `prioritytick` | A task’s tick wears its priority, red for Urgent, orange for High and blue for Medium, so the list reads at a glance. | End a task with !!! for Urgent, !! for High or ! for Medium. | !! |  | wired |
 | A project as a board `projectboard` | See a project as columns, one for each section and “Done” last, and drag a task across to move it or tick it. | Open a project and choose “Board” at its top. |  |  | wired |
 | Goals with a road there `goals` | Each goal counts the days left and keeps a log of how it is going, in one list you sort by any column. | Right-click a task and choose “Turn into a goal…”. | G E |  | wired |
@@ -167,7 +174,7 @@ Tasks, timers and goals that check in on you.
 | Eisenhower matrix `matrix` | Your tasks in four boxes, by how soon and how much they matter. | Drag a task to another box, or pick one with J and K and press 1 to 4. | G Q |  | wired |
 | 1-3-5 `135` | Lay Today out as one big thing, three medium and five small, in the order you give them. | In Today, press F and pick “1-3-5” under “Grouping”. |  |  | wired |
 | Eat the frog `frog` | Mark the one task to do first, and it leads Today until the day is out. | Right-click a task and choose “Date”, then “Do this first today”. |  |  | wired |
-| How long a task takes `lengths` | Write ~30m on a task, and with planning hints on, Today sets the hours planned beside the hours left. | Type a task that ends with ~30m. |  |  | wired |
+| How long a task takes `lengths` | Write ~30m on a task (or ~2p, two rounds of 25 minutes), and with planning hints on, Today sets the hours planned beside the hours left. | Type a task that ends with ~30m. |  |  | wired |
 | Reminders, loud or quiet `remind` | End a task with !alert to be interrupted, !quiet to have it counted in the menu bar, or !pull to see it only when you look. | Open a task to set how it reminds you, or add !alert, !quiet or !pull as you write it. |  |  | wired |
 | A task in your Reminders `reminders` | Put a task in your Mac’s Reminders to have it on your phone, and a tick in either place ticks both. | Right-click a task and choose “Add to Reminders”. |  |  | wired |
 | Tags that make a task `tagtask` | Mark a tag as one that makes tasks, and anything you write with it lands in your tasks. | Open a tag, choose “Manage”, turn on “Tagged notes become tasks”, and pick a day beside “dated:”. |  |  | wired |
@@ -176,13 +183,13 @@ Tasks, timers and goals that check in on you.
 | A reminder that asks `checkback` | Give a decision or a trial a day and a question, and on that day Haligtree asks you on Home and keeps your answer. | In a note’s details, choose “Remind me…”, write the question under “Ask me then” and pick a day. |  |  | wired |
 | Close the day `closeday` | Each evening, a short look back sends each open task to tomorrow, next week or away, and picks tomorrow’s first. | Press ⌘K and choose “Close the day”. | ⌘K |  | wired |
 | Welcome back `away` | Back after hours away, one line says what came due, and a day your Mac slept never breaks a streak. | On, unless you turn it off here. |  |  | wired |
-| Timers in plain words `timer` | Type 5m tea in quick capture and a timer starts, with a bell when it is done. | Type 5m tea and press ⌘↵. | ⌘. |  | wired |
+| Timers in plain words `timer` | Type 5m tea in quick capture, or start 25m email, and a timer starts, with a bell when it is done. | Type 5m tea and press ⌘↵. | ⌘. |  | wired |
 | Focus on one task `focus` | Start a session on a task, and the session bubble floats over your screen until you are done. | Open a task, choose “Start a focus session”, then “Start”. |  |  | wired |
-| Focus rounds `rounds` | Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each in the session bubble. | Type 4x25 essay and press ⌘↵. | ⌘. |  | wired |
+| Focus rounds `rounds` | Type 4x25 in quick capture for four 25-minute rounds with breaks between, a dot for each in the session bubble; 4x25/10 makes each break ten minutes. | Type 4x25 essay and press ⌘↵. | ⌘. |  | wired |
 | Where you pick up `pickup` | As a focus session ends, say where you will pick up, and the task shows it when you next open it. | Finish a focus session, and answer “Where do you pick up next time?” |  |  | wired |
 | The five-second rule `countin` | A session can count 5, 4, 3, 2, 1 with a tick each before its clock starts. | In Settings, turn on “Count in a session”. |  |  | wired |
 
-### Days and seasons (9)
+### Days and seasons (10)
 
 Days add up to weeks, months and seasons.
 
@@ -191,6 +198,7 @@ Days add up to weeks, months and seasons.
 | A page for every day, week and month `pages` | Write on today’s page in the Journal, then step back to the week, the month and the year. | Switch between “Day”, “Week”, “Month” and “Year” at the foot of the Journal. | G P |  | wired |
 | Your month’s digest `wrapped` | Your week, month or year made into a book you page through: the lines you kept, what you read, your days. | Press ⌘K and choose “Your month’s digest”. | ⌘K |  | wired |
 | The month at a glance `calendar` | Each day on the Month page shows whether it has a page, your reviews, its marked days and the cards to come. | What each mark means. Click a day to open it. | G M |  | wired |
+| An event in one line `eventwords` | Write a new event as you would say it, and the day, the hours, who is coming, the place after @ and every other friday are all read from it. | On the Calendar, make a new event and type Lunch with Sam fri 1-2pm @Cafe. |  |  | wired |
 | Mark a day `milestones` | Give a day a purpose, like Exam or Mum’s birthday, and count down to it from the Journal and the menu bar. | Right-click any day on the year, month or week, or type !milestone Exam on 3 Dec in quick capture. |  |  | wired |
 | Your year, month by month `year` | Write “The month's story” on each month’s page, and see the year as the story it was. | Write “The month's story” on a month’s page, and it shows here. |  |  | wired |
 | Your week, in a paragraph `weekparagraph` | Hal AI writes your week in a few sentences from its notes as you open its page. It goes in the summary only when you say; until then the digest and the Calendar show it, marked as Hal AI’s. | Open the Week page: it is written as the page opens. |  | Apple Intelligence (Apple silicon, macOS 26) | wired |

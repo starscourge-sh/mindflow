@@ -4,8 +4,9 @@ import { BookMarked, Highlighter, Image as ImageIcon } from 'lucide-react'
 import { showMediaFile } from '@/lib/media-files'
 import { aimAt } from '@/lib/meeting'
 import { useSeen } from '@/lib/reads-in'
-import { Fragment, memo, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
-import { smallPicture } from '@/lib/notes'
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
+import { notes, smallPicture } from '@/lib/notes'
+import { begun, plainOf, searchWords } from '@/lib/search-words'
 import { TASK_KIND } from './haligtree/everything'
 import { GoalFacts } from './haligtree/goals-view'
 import { FLOAT } from '@/lib/float'
@@ -79,12 +80,12 @@ type Capture = Awaited<ReturnType<typeof window.api.captures.find>>[number]
 /** `choices`: one action that opens a short list in place, "Goal on screen…" and then which goal and how. */
 /** `heard`: words typed that ask for it outright ("20 min"): the action they make goes first, in its place. */
 /** `typedChoice`: in its list of choices, words typed that make one of their own (“40” for 40 minutes), offered first. */
-export type Action = { label: string; /** What it does, said in the preview beside the list (or on the row in focus where there is none), and found by search: the label stays a short name. Every action has one, so the card beside the list is never empty. */ hint: string; /** What ⌥↵ does instead: the same, to the side ("Open in the reader" on an address). */ aside?: () => void; /** One of the few offered before anything is typed; the rest are found by typing. */ first?: boolean; /** Other words a person might search for it by, never shown: "dictate" for recording. */ words?: string; keys?: string; run: () => void; cue?: Cue | null; own?: boolean; typed?: boolean; themes?: (theme: Theme, was?: Theme) => void; choices?: () => Choice[]; typedChoice?: (typed: string) => Choice | null; heard?: (typed: string) => Action | null; icon?: ComponentProps<typeof AliveIcon>['icon']; /** Its own drawing before its name, in place of an icon: a project's mark in its colour, as the sidebar draws it. */ mark?: ReactNode; /** One of the rows a search with no match offers: what the words become. */ keep?: Keep }
+export type Action = { label: string; /** What it does, said in the preview beside the list (or on the row in focus where there is none), and found by search: the label stays a short name. Every action has one, so the card beside the list is never empty. */ hint: string; /** What ⌥↵ does instead: the same, to the side ("Open in the reader" on an address). */ aside?: () => void; /** One of the few offered before anything is typed; the rest are found by typing. */ first?: boolean; /** Other words a person might search for it by, never shown: "dictate" for recording. */ words?: string; keys?: string; run: () => void; cue?: Cue | null; own?: boolean; typed?: boolean; themes?: (theme: Theme, was?: Theme) => void; choices?: () => Choice[]; typedChoice?: (typed: string) => Choice | null; heard?: (typed: string) => Action | null; icon?: ComponentProps<typeof AliveIcon>['icon']; /** Its own drawing before its name, in place of an icon: a project's mark in its colour, as the sidebar draws it. */ mark?: ReactNode; /** One of the rows a search with no match offers: what the words become. */ keep?: Keep; /** The box's words once it is picked, the palette staying open: a search word, taken whole (lib/search-words.ts). */ write?: string }
 /** What words that match nothing can be kept as, from ⌘K. `box`: written into quick capture. */
 export type Keep = 'note' | 'task' | 'question' | 'box'
 const KEPT_AS: Record<Keep, string> = { note: 'as a note', task: 'as a task', question: 'as a question', box: 'in quick capture' }
 /** One of an action's choices: what it does, and a quiet word on where it stands now. `mark`: its own drawing before its words (a book's mark in its colour). */
-export type Choice = { label: string; note?: string; mark?: ReactNode; run: () => void }
+export type Choice = { label: string; note?: string; mark?: ReactNode; run: () => void; /** As an action's: written into the box, which stays. */ write?: string }
 
 /** A row of ⌘K's "Look it up": a free site's line, one of its answers, one plain line on why there are none, or its ask under way.
  * `count`: a site asked as you type (“Look things up as I search”), folded to one row saying how many it found; `under`: one of
@@ -244,6 +245,7 @@ const ISLAND_ICON: Record<string, React.JSX.Element> = {
   'Close spellings': <SpellCheck aria-hidden className="size-4 shrink-0 text-muted-foreground" />
 }
 
+const NO_NAMES: Awaited<ReturnType<typeof notes.propNames>> = []
 /**
  * Search, the way Notion's works: type, and the matches come up grouped by when
  * they were captured, with the one under the cursor previewed on the right.
@@ -291,7 +293,11 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const [types, setTypes] = useState<string[]>([])
   const [kinds, setKinds] = useState<string[]>([])
   const flip = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id])
-  const words = query.toLowerCase().split(/\s+/).filter((word) => word && !word.startsWith('kind:'))
+  // The words that narrow a search (`rating:5`, `kind:quote`): this book's own, so none is offered that finds nothing.
+  const inUse = useLive(() => (menus ? notes.propNames() : Promise.resolve([])), NO_NAMES, [menus])
+  const narrows = useMemo(() => searchWords(CAPTURE_TYPES.map((one) => one.id), inUse), [inUse])
+  const words = plainOf(query, narrows)
+  const narrowed = words.length < query.trim().split(/\s+/).filter(Boolean).length
   // A highlight is opened in its book, never picked as a place to put or link something (menus off: a pick is all a result is for).
   const matching = (slow ? [] : found).filter((one) => (menus || one.type !== 'highlight') &&
     (!titleOnly || words.every((word) => one.label.toLowerCase().includes(word))) &&
@@ -328,7 +334,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // Answered by the last words searched, as the results are, not only once the box's words catch up: waiting for them
   // took the Keep rows away at every letter and put them back a moment later, so the list, the pane beside it and
   // Enter's word under it ("keep", "ask") flickered the whole time you typed (the owner, 16 Dec: "not a big fan of this").
-  const keeping = !!onKeep && !scoped && !pre && !!typed && !typed.startsWith('kind:') && !!searched?.trim() && !slow && !results.length
+  const keeping = !!onKeep && !scoped && !pre && !!typed && !narrowed && !!searched?.trim() && !slow && !results.length
     ? (typed.endsWith('?') ? [...keeps.filter((one) => one === 'question'), ...keeps.filter((one) => one !== 'question')] : keeps)
       .map((as): Action => ({ label: `Keep ${quoted(said, 80)} ${KEPT_AS[as]}`, hint: 'Nothing is called that yet: Enter keeps it', keep: as, cue: null, run: () => onKeep?.(as, typed) }))
     : []
@@ -337,7 +343,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // frame, when a reply lands: matched to the box instead, they changed a frame early and the Enter
   // word under the list rolled twice a letter.
   const settled = searched ?? ''
-  const settledWords = settled.toLowerCase().split(/\s+/).filter((word) => word && !word.startsWith('kind:'))
+  const settledWords = plainOf(settled, narrows)
   // Actions answer the words that mean something: "the" alone offered three theme switches above every note, as it
   // starts "Theme" (3 Dec pass). The small words still find notes; they never call up an action on their own.
   const meant = settledWords.filter((word) => !SMALL_WORDS.has(word))
@@ -368,10 +374,14 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
       .sort((a, b) => (settled.trim() ? Number(named(a) >= 5) - Number(named(b) >= 5) || Number(!!b.own) - Number(!!a.own) || learnedOf(b) - learnedOf(a) || named(a) - named(b) || usedOf(b) - usedOf(a) : Number(!!b.own) - Number(!!a.own) || usedOf(b) - usedOf(a)))
       // Before typing, only the few most used (the page's own first), as Raycast opens: the rest are a word away.
       .filter((one, _, all) => settled.trim() || scoped || !all.some((each) => each.own || each.first) || one.own || one.first || usedOf(one) > 0)
-      .slice(0, settled.trim() ? 4 : scoped ? 12 : 6)
+      .slice(0, settled.trim() ? 4 : scoped ? 12 : 6),
+    // A search word begun ("rat") or waiting for its value ("kind:"): offered last, and never what Enter does while
+    // there is anything else for it to do (`offered` below).
+    ...(menus && !scoped ? begun(settled, narrows) : []).map((one): Action => ({ label: one.write.endsWith(':') ? `Search by ${one.write.split(/\s/).pop()!.slice(0, -1).replace(/-/g, ' ')}, like ${one.example}` : one.example, hint: one.says, icon: MagnifierIcon, write: one.write, run: () => {} }))
   ]
+  const offered = acting.every((one) => one.write !== undefined)
   // An action the words name ("What's new") is what Enter does; keeping the words as a note comes after it.
-  const keepFirst = !acting.length
+  const keepFirst = offered
   // Each its own island, folded or open as last left: a folded one's rows are out of the arrows' way.
   const actionsIsland = useFold('cmdk.actions', { total: acting.length })
   const keepIsland = useFold('cmdk.keep', { total: keeping.length })
@@ -381,7 +391,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const [at, setAt] = useState(0)
   // Each answer puts the light on the top row; on a thing picked after these words before, ahead of any action picked
   // after them, when there is one (the 4th "ke" lands on Kepler, wherever its island stands).
-  const thingFirst = !!suggested[0]?.picked && suggested[0].picked > Math.max(0, ...acting.map(learnedOf)) && !keepFirst
+  const thingFirst = offered ? !!results.length : !!suggested[0]?.picked && suggested[0].picked > Math.max(0, ...acting.map(learnedOf))
   const [litFor, setLitFor] = useState<string | null>(null)
   if (litFor !== searched) {
     setLitFor(searched)
@@ -392,7 +402,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   // search” on, as you type, to the ticked sites whose terms allow it (below). Its answers take the line's
   // place, or one plain line says it could not be reached; words typed since bring the line back.
   const lookWords = pre?.words ?? typed
-  const lookSites = pre ? [pre.site] : menus && !scoped && !address && lookWords.length > 1 && !typed.startsWith('kind:') ? FREE_SITES : []
+  const lookSites = pre ? [pre.site] : menus && !scoped && !address && lookWords.length > 1 && !narrowed ? FREE_SITES : []
   const [outside, setOutside] = useState<{ site: FreeSite['id']; words: string; hits: FreeHit[] | null; suggest?: string; offline?: boolean; failed?: boolean; resting?: number } | null>(null)
   // “Look things up as I search” (Settings, off at first): the ticked sites whose terms allow it are asked once your own
   // results are in, with the words typed and nothing else. Each that found something is one folded row under your
@@ -588,7 +598,9 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const ownChoice = choosing && choiceQuery.trim() ? choosing.action.typedChoice?.(choiceQuery) ?? null : null
   const choices = choosing ? [...(ownChoice ? [ownChoice] : []), ...choosing.list.filter((one) => choiceQuery.trim().toLowerCase().split(/\s+/).every((word) => `${one.label} ${one.note ?? ''}`.toLowerCase().includes(word)))] : []
   const unchoose = (): void => (chime('fold'), setChoosing(null))
+  const write = (words: string): void => (chime('tap'), setChoosing(null), setQuery(words), box.current?.focus())
   const choose = (one: Choice): void => {
+    if (one.write !== undefined) return write(one.write)
     leave()
     one.run()
   }
@@ -653,6 +665,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
   const rows = useRef<HTMLDivElement>(null)
   const lit = useChosen(rows, '[data-search-at], [data-theme-at], [data-choice-at]', `${picking ? 'theme' : choosing ? 'choice' : 'row'}:${picking ? themeAt : choosing ? choiceAt : at}`)
   const run = (action: Action, aside = false): void => {
+    if (action.write !== undefined) return write(action.write)
     if (action.themes) return (remember(`action:${action.label}`), pickTheme(action))
     if (action.choices) {
       remember(`action:${action.label}`)
@@ -667,6 +680,10 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
     leave()
     ;(aside && action.aside ? action.aside : action.run)()
   }
+
+  // Every search word this book answers, each with one to copy: picked, it is written into the box after what is there.
+  const searchBy: Action = { label: 'Search by…', hint: 'A kind, an author, a rating or any property your notes have', run: () => {},
+    choices: () => narrows.map((one) => ({ label: one.example, note: one.says, run: () => {}, write: `${query.trim()} ${one.word}:`.trimStart() })) }
 
   // One action's row, at `index` among the rows the arrows walk.
   const actionRow = (one: Action, index: number): React.JSX.Element => (
@@ -899,6 +916,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
           <Chips options={[{ id: 'kind', label: kinds.length ? `Kind · ${num(kinds.length)}` : 'Kind…', tip: kindsOpen ? undefined : 'Quotes, terms, links and the other kinds of capture' }]} on={() => kindsOpen || kinds.length > 0} pick={() => setKindsOpen(!kindsOpen)} />
           {kindsOpen && <span aria-hidden className="mx-1 h-3.5 w-px bg-border" />}
           {kindsOpen && <Chips options={[...CAPTURE_TYPES]} on={(id) => kinds.includes(id)} pick={(id) => setKinds(flip(kinds, id))} />}
+          {menus && !scoped && <Chips options={[{ id: 'words', label: 'Search by…', tip: `Words that narrow it, typed straight in: ${narrows.slice(0, 3).map((one) => one.example).join(', ')}` }]} on={() => false} pick={() => run(searchBy)} />}
           </>}
         </div>
         <div className="flex min-h-0 flex-1">
@@ -966,7 +984,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
               )
             })}
             {!query.trim() && !doing.length && !acting.length && (
-              <p className="px-2 py-3 text-body text-muted-foreground"><Typed text="Type to search notes, gems, writing and tasks. kind:quote narrows to one kind." /></p>
+              <p className="px-2 py-3 text-body text-muted-foreground"><Typed text="Type to search notes, gems, writing and tasks. “Search by…” narrows it to a kind, an author or a rating." /></p>
             )}
             {slow && query.trim() && (
               // The orb only if it is a real wait: a search back at once never shows it.
@@ -981,7 +999,7 @@ export function Search({ onOpen: told, onAside: toldAside, onTab: toldTab, onClo
             )}
             {/* Found only by close spellings: said first, so none of them reads as a match (the user, 15 Nov 2026, of
                 "faustian": "why is it lying about occurence?"). */}
-            {!pre && query.trim() && searched === query && results.length > 0 && results.every((one) => one.match === 'near') && !acting.length && (
+            {!pre && query.trim() && searched === query && results.length > 0 && results.every((one) => one.match === 'near') && offered && (
               <p data-search-none className="px-2 py-3 text-sm text-muted-foreground">
                 <Typed text={`Nothing has ${quoted(query.trim(), 40)} as you typed it. Below, words spelled close to it.`} />
               </p>

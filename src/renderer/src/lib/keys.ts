@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { READS, SHORTCUTS } from './shortcuts'
+import { SHORTCUTS, TYPED } from './shortcuts'
 
 /**
  * Keys you have changed. Every key is still handled where it works, under its
@@ -60,7 +60,7 @@ export const fixed = (keys: string): boolean =>
   /Esc|↵|←|→|↑|↓|Space|⇥|⌫/.test(keys) || /^[⌃⌥⇧⌘]+$/.test(keys) || /^⌥⌘\d$/.test(keys) ||
   ['⌘,', '⌘O', '⌘Q', '⌘W', '⌘A', '⌘C', '⌘X', '⌘V', '⌘Z', '⇧⌘Z', '⌘1', '1', '⌘B', '⌘I', '⌘U', '⇧⌘S', '⌥⌘T', '+'].includes(keys) ||
   // Words typed in a task ("!alert") or read by quick capture, and characters typed in a note: not keys to press.
-  keys.startsWith('!') || SHORTCUTS.some((one) => one.keys === keys && (one.group === READS || (one.where === 'In a note' && !/[⌃⌥⇧⌘]/.test(keys))))
+  keys.startsWith('!') || SHORTCUTS.some((one) => one.keys === keys && (TYPED.includes(one.group) || (one.where === 'In a note' && !/[⌃⌥⇧⌘]/.test(keys))))
 
 /** Each changeable default, once, with every place it works. */
 export const KEYED = [...new Set(SHORTCUTS.map((one) => one.keys))]

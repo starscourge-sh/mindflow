@@ -22,6 +22,11 @@ export type Shortcut = {
 
 /** Not keys: the words quick capture reads, said in the same list so ? finds them. Never changed in Settings. */
 export const READS = 'Words quick capture reads'
+/** The words ⌘K reads, and a new event's line: typed too, never pressed (lib/search-words.ts, main/task-words.ts, main/event-words.ts). */
+export const ASKS = 'Words ⌘K reads'
+export const PLANS = 'Words a new event reads'
+/** Every group of words, not keys. */
+export const TYPED = [READS, ASKS, PLANS]
 
 export const SHORTCUTS: Shortcut[] = [
   // From anywhere on the Mac, Haligtree in front or not.
@@ -158,6 +163,14 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Editing', keys: '= =', does: 'With Vim keys, in a code block: set the line in by how many brackets are open above it (3== three lines, =j, =G and =ip as far as the motion, = on selected lines); Python and YAML, whose indents mean something, are left as they are', where: 'In a note' },
   { group: 'Editing', keys: '.', does: 'With Vim keys: do the last change again where the cursor is (dw, ciw and the words typed, x, >>, an insert); 3. does it three times, and one ⌘Z takes it back', where: 'In a note' },
   { group: 'Editing', keys: '4 j', does: 'With Vim keys: four rows down on the screen (k up); with “Jump by line numbers” on, to the line the margin marks 4, and 7 G goes to line 7', where: 'In a note' },
+  { group: 'Editing', keys: 'Author::\u00a0Le\u00a0Guin', does: 'On a line of its own, then ↵: a property of the note', where: 'In a note' },
+  { group: 'Editing', keys: 'question\u00a0::\u00a0answer', does: 'A space either side of the ::, a review card', where: 'In a note' },
+  { group: 'Editing', keys: 'lunch\u00a0=\u00a025', does: 'A name for a number: “lunch * 2 =” under it answers 50 (“5 km in mi =” and “$40 in EUR =” too)', where: 'In a note' },
+  { group: 'Editing', keys: '-\u00a0[\u00a0]', does: 'At the start of a line, then a space: a box to tick (“- ” a bullet, “1. ” a number, “> ” a quote, “# ” a heading)', where: 'In a note' },
+  { group: 'Editing', keys: '[!tip]', does: 'At the start of a line, then a space: a callout (“[!warning]”, “[!question]” and the rest)', where: 'In a note' },
+  { group: 'Editing', keys: '[^1]', does: 'A footnote', where: 'In a note' },
+  { group: 'Editing', keys: '%%\u2026%%', does: 'A comment to yourself: it stays in the line, in faint ink', where: 'In a note' },
+  { group: 'Editing', keys: '[TOC]', does: 'Alone on a line: the note’s contents', where: 'In a note' },
   { group: 'Editing', keys: '#', does: 'Tag: offers the tags you already use, most used first', where: 'In a note' },
   { group: 'Editing', keys: '⇧⌘O', does: 'Outline: move with arrows, ↵ to go there', where: 'In a note' },
   { group: 'Editing', keys: '⇧⌘W', does: 'How long the note is: its lines, words, time to read, and how far in you are', where: 'In a note' },
@@ -423,8 +436,10 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Settings', keys: '⇧⌘O', does: 'Contents of this section, and of Stats: move with arrows, ↵ to go there', where: 'Main window' },
   // Words, not keys: what quick capture reads in what you write, each lit as you type (lib/box-tokens.ts).
   { group: READS, keys: '“…”\u00a0-\u00a0who,\u00a0where', does: 'After a quote: fills who said it and where it is from', where: READS },
-  { group: READS, keys: '5m', does: 'Alone, or with a few words (“5m tea”): a timer, not a capture', where: READS },
-  { group: READS, keys: '4x25', does: '“4x25 essay”: four 25 minute rounds, with breaks', where: READS },
+  { group: READS, keys: '5m', does: 'Alone, or with a few words (“5m tea”, “start 25m email”, “timer tea 10 minutes”): a timer, not a capture', where: READS },
+  { group: READS, keys: '4x25', does: '“4x25 essay”: four 25 minute rounds, with breaks (“4x25/10” makes each break ten minutes)', where: READS },
+  { group: READS, keys: '+name:', does: 'First, with a question’s or a goal’s name: what follows joins it', where: READS },
+  { group: READS, keys: '>thesis', does: 'A folder or a project by its name: a note kept there, or a task made there', where: READS },
   { group: READS, keys: 'https://…', does: 'An address alone: kept as a link, with its page’s name', where: READS },
   { group: READS, keys: '!milestone', does: 'First line “!milestone Exam on 3 Dec” (or “!mark”): that day marked on your calendar, nothing captured', where: READS },
   { group: READS, keys: '@1y', does: 'A letter to future you (@6m, @3m, @2w too): out of sight until then, back on Home saying when you wrote it', where: READS },
@@ -436,7 +451,25 @@ export const SHORTCUTS: Shortcut[] = [
   { group: READS, keys: 'every\u00a0mon', does: 'In a task: it repeats (“every 3 days” keeps to the days it was due; “every! 3 days”, with the “!”, counts from the day you tick it; “until June” ends it)', where: READS },
   { group: READS, keys: 'someday', does: 'In a task: into Maybe, not counted (“this month” and “next year” plan it)', where: READS },
   { group: READS, keys: '!!', does: 'In a task: its priority, ! to !!! or p1 to p4', where: READS },
-  { group: READS, keys: '~30m', does: 'In a task: how long it should take', where: READS }
+  { group: READS, keys: '~30m', does: 'In a task: how long it should take (“~1h30m”, or “~2p” for two rounds of 25 minutes)', where: READS },
+  { group: READS, keys: 'get\u00a0ready\u00a02\u00a0weeks\u00a0before', does: 'In a task: shown that long before its day', where: READS },
+  { group: READS, keys: 'snooze\u00a0until\u00a0monday', does: 'In a task: out of sight until then (“show again friday” too)', where: READS },
+  { group: READS, keys: 'end\u00a0of\u00a0month', does: 'In a task: a day said as you say it (“eod”, “end of next week”, “day after tomorrow”)', where: READS },
+  // What ⌘K does with words typed in it, each its first row as you type it.
+  { group: ASKS, keys: 'kind:quote', does: 'Only one kind: quote, word, link, todo, question or note', where: ASKS },
+  { group: ASKS, keys: 'rating:5', does: 'Only notes with that property: author:le guin, status:reading, year:1965, or any your notes have; rating: alone finds every one with a rating. Works in a list’s own search too', where: ASKS },
+  { group: ASKS, keys: 'christmas', does: 'A day (“fri”, “3 nov”, “in 2 weeks”): goes to it on the Calendar', where: ASKS },
+  { group: ASKS, keys: '20\u00a0min', does: 'The time you have (“i have 45”): the tasks that fit it', where: ASKS },
+  { group: ASKS, keys: 'focus\u00a020m', does: 'Starts a focus session that long, with no task', where: ASKS },
+  { group: ASKS, keys: 'define\u00a0ephemeral', does: 'What a word means, from the dictionary on this Mac', where: ASKS },
+  { group: ASKS, keys: 'gem?', does: 'What one of the app’s own words means', where: ASKS },
+  { group: ASKS, keys: 'w\u00a0stoicism', does: 'Wikipedia alone (wikt for Wiktionary, pg for Project Gutenberg, sep for the Stanford Encyclopedia)', where: ASKS },
+  { group: ASKS, keys: '+1h', does: 'With a task or an event picked on the Calendar: moves it (“friday 3pm”, “45 min”, “every last friday”, “duplicate to next week”, “delete”)', where: ASKS },
+  { group: ASKS, keys: 'new\u00a03pm\u00a0call\u00a0the\u00a0bank', does: 'With the Calendar in front: a task on the day you are looking at', where: ASKS },
+  { group: PLANS, keys: 'fri\u00a01-2pm', does: 'Its day and hours (“for 2h” says how long, “all day” gives it the day)', where: PLANS },
+  { group: PLANS, keys: '@Cafe', does: 'Last: where it is', where: PLANS },
+  { group: PLANS, keys: 'with\u00a0Sam', does: 'Who is coming (“with Ann, Bo and Cy”)', where: PLANS },
+  { group: PLANS, keys: 'every\u00a0other\u00a0friday', does: 'It repeats (“every weekday”, “every 2 weeks”)', where: PLANS }
 ]
 
 /** Groups that only exist in the main window: their rows need not say so. */
