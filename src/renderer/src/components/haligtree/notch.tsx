@@ -133,12 +133,19 @@ export function Notch(): React.JSX.Element | null {
       <svg aria-hidden data-clear width={NOTCH_WINDOW.width} height={NOTCH_WINDOW.height} className="absolute inset-0 overflow-visible">
         <defs>
           <clipPath id="notch-inside"><path /></clipPath>
+          <mask id="notch-outside" maskUnits="userSpaceOnUse" x="-40" y="-40" width={NOTCH_WINDOW.width + 80} height={NOTCH_WINDOW.height + 80}>
+            <rect x="-40" y="-40" width={NOTCH_WINDOW.width + 80} height={NOTCH_WINDOW.height + 80} fill="#fff" />
+            <path />
+          </mask>
           <linearGradient id="notch-light" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0.08" stopOpacity={1} />
             <stop offset="0.4" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <path data-notch-shade />
+        <g mask="url(#notch-outside)">
+          <path data-notch-shade />
+          <path data-notch-shade="near" />
+        </g>
         <path data-notch-edge fill="none" />
         <path data-notch-glass fill="none" />
         <path data-notch-light fill="none" />

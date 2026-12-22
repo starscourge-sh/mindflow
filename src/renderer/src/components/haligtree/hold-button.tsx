@@ -6,29 +6,34 @@ import { cn } from '@/lib/cn'
 import { EASING, EASE, still } from '@/lib/motion'
 import { chime, holding } from '@/lib/sound'
 import { FLOAT } from '@/lib/float'
+import { embers } from '@/lib/embers'
 import { Tip } from './ui'
 
 /** How long a hold takes to go through. */
 const HOLD_MS = 1200
 /** How long the "hold it" note stays after a plain click. */
 const NOTE_MS = 3000
+/** What is seen of the red when it has come this share of the way across. */
+const upTo = (share: number): string => `inset(0 ${(1 - share) * 100}% 0 0)`
 const keyed = (key: string): boolean => key === ' ' || key === 'Enter'
 
 /**
- * For the few things Haligtree cannot undo: held, never clicked. A red wash
- * sweeps across while you hold; let go early and it runs straight back. Held
- * to the end, its words change to say it is happening, and `onHold` runs.
+ * For what is ended for good, and for giving a goal up: held, never clicked. A
+ * deep red burns across under its words, sparks off its front edge
+ * (lib/embers.ts); let go early and it runs straight back. Held to the end, its
+ * words change to say it is happening, and `onHold` runs.
  * It is heard too: a tone climbs while you hold, settles bright when it goes
  * through, and sinks away if you let go early.
- * Space or Return held on it does the same. With Motion off the wash still
- * sweeps, since it says how long is left, but the words simply change.
+ * Space or Return held on it does the same. With Motion off the red still
+ * comes across, since it says how long is left, but with no sparks, and the
+ * words simply change.
  *
  * Its words say so on its face ("Hold to reset"), so the one thing to know
  * is never only in a tip. Clicked rather than held, it gives a quick shake and
  * "Keep holding until it fills" springs in under it for a few seconds, so a
  * click that seemed to do nothing explains itself.
  */
-export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline', size = 'sm', className, disabled, ref, children }: {
+export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline', size = 'sm', className, style, disabled, ref, children }: {
   onHold: () => void
   /** Said in its tip: what holding it does. None where the question beside it says so already: the tip only lay over it. */
   hint?: string
@@ -40,6 +45,7 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
   variant?: 'outline' | 'ghost' | 'destructive' | null
   size?: 'sm' | 'default'
   className?: string
+  style?: React.CSSProperties
   disabled?: boolean
   ref?: Ref<HTMLButtonElement>
   children: ReactNode
@@ -51,9 +57,13 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
   const pressed = useRef(0)
   // The rising tone while it is held, and how to end it.
   const tone = useRef<((how: 'done' | 'early') => void) | null>(null)
+  const fire = useRef<ReturnType<typeof embers>>(null)
   const hush = (how: 'done' | 'early'): void => {
     tone.current?.(how)
     tone.current = null
+    if (how === 'done') fire.current?.burst()
+    else fire.current?.out()
+    fire.current = null
   }
   useEffect(() => () => hush('early'), [])
   // Where to show the note after a plain click, and when it was asked for (a new click starts it again).
@@ -75,15 +85,15 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
     setNote({ x: box.left + box.width / 2, y: box.bottom + 44 > window.innerHeight ? box.top - 38 : box.bottom + 8, at: performance.now() })
     if (!still()) el.animate([0, -4, 4, -3, 3, -1, 0].map((x) => ({ translate: `${x}px 0` })), { duration: 300, easing: 'ease-in-out' })
   }
-  // As far across as the wash is now, mid-sweep or not.
-  const at = (): number => (fill.current ? new DOMMatrixReadOnly(getComputedStyle(fill.current).transform).a : 0)
+  // As far across as the red is now, mid-sweep or not: its clip's right inset, the other way round.
+  const at = (): number => (fill.current ? 1 - (parseFloat(getComputedStyle(fill.current).clipPath.split(' ')[1]) || 0) / 100 : 0)
   // Played by the page rather than CSS, so Motion off (which stops every
   // transition) still shows how long is left.
   const sweep = (to: number, ms: number, easing: string): Animation | undefined => {
-    // A press shows at once: the wash starts a sliver in, not from nothing.
+    // A press shows at once: the red starts a sliver in, not from nothing.
     const from = to === 1 ? Math.max(at(), 0.06) : at()
     run.current?.cancel()
-    run.current = fill.current?.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }], { duration: ms, easing, fill: 'forwards' }) ?? null
+    run.current = fill.current?.animate([from, to].map((share) => ({ clipPath: upTo(share) })), { duration: ms, easing, fill: 'forwards' }) ?? null
     return run.current ?? undefined
   }
   const start = (): void => {
@@ -92,6 +102,7 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
     const left = HOLD_MS * (1 - at())
     hush('early')
     tone.current = holding(left)
+    if (button.current) fire.current = embers(button.current, at)
     void sweep(1, left, 'linear')?.finished.then(() => {
       setHeld(true)
       hush('done')
@@ -113,6 +124,13 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
     if (early) nudge()
   }
   const swap = still() ? {} : { initial: { opacity: 0, filter: 'blur(3px)' }, animate: { opacity: 1, filter: 'blur(0px)' }, exit: { opacity: 0, filter: 'blur(3px)', transition: { duration: 0.1, ease: [0.42, 0, 0.58, 1] as const } }, transition: { duration: 0.18, ease: EASE } }
+  const words = (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span key={held ? 'done' : 'rest'} {...swap} className="relative inline-flex items-center gap-[inherit]">
+        {held ? done : children}
+      </motion.span>
+    </AnimatePresence>
+  )
   return (
     <>
     <Tip label={hint}>
@@ -140,14 +158,13 @@ export function HoldButton({ onHold, hint, done, cue = null, variant = 'outline'
           if (!event.repeat) start()
         }}
         onKeyUp={(event) => keyed(event.key) && release()}
-        className={cn(variant && buttonVariants({ variant, size }), 'relative overflow-hidden', className)}
+        data-hold={held ? 'done' : ''}
+        style={style}
+        className={cn(variant && buttonVariants({ variant, size }), 'relative', className)}
       >
-        <span ref={fill} aria-hidden style={{ transform: 'scaleX(0)' }} className="pointer-events-none absolute inset-0 origin-left bg-[color-mix(in_srgb,var(--tt-color-text-red)_30%,transparent)]" />
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span key={held ? 'done' : 'rest'} {...swap} className="relative inline-flex items-center gap-[inherit]">
-            {held ? done : children}
-          </motion.span>
-        </AnimatePresence>
+        {words}
+        {/* The red, with the same words over it in white: seen as far across as it has come. */}
+        <span ref={fill} aria-hidden data-hold-red style={{ clipPath: upTo(0) }} className="mf-hold-red pointer-events-none absolute -inset-px inline-flex items-center justify-center gap-[inherit] rounded-[inherit]">{words}</span>
       </button>
     </Tip>
     {createPortal(

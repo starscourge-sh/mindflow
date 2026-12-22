@@ -42,6 +42,7 @@ import { wordFor } from '@/lib/words'
 import { KindAsker } from './note-extras'
 import { QuestionAsker } from './questions-view'
 import { BookAsker } from './books'
+import { HoldButton } from './hold-button'
 import { NameInPlace } from './name-in-place'
 import { VaultPicker } from './vault-picker'
 import { ImportFolders } from './import-folders'
@@ -1637,7 +1638,7 @@ function AskSheet({ at, review, label, onLeave, children, ...rest }: { at: Eleme
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent side="bottom" align={at ? 'start' : 'center'} sideOffset={8} collisionPadding={FLOAT_ROOM} aria-label={label} data-finish-sheet={review || undefined} {...rest}
         // The field takes the focus, not the sheet; a menu closing never takes it back (quietClose).
-        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('input, [data-sure-yes]')?.focus() }}
+        onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('input, [data-sure-yes], [data-hold]')?.focus() }}
         // Only a press outside, Esc or Cancel lets it go: the menu that opened it still moves the focus about as it closes.
         onFocusOutside={(event) => event.preventDefault()}
         className="z-[80] w-[min(22rem,calc(100vw-1.5rem))] gap-3 rounded-xl p-3.5 text-control">
@@ -1673,13 +1674,13 @@ export function AskKey({ children, label }: { children: ReactNode; label: string
  * The button in the accent, its ink picked for 4.5:1 or more on it (assets/main.css --primary-foreground), at full
  * strength under the pointer too: a fill gone pale on hover took the words' contrast with it.
  */
-function AskFoot({ go, no = 'Cancel', ready = true, danger = false, onGo, onCancel, children }: { go: string; /** The way out's own word ("Keep"), Cancel unless said. */ no?: string; ready?: boolean; /** Deleting: the button in the red tint every destructive action wears, never the accent. */ danger?: boolean; onGo: () => void; onCancel: () => void; children?: ReactNode }): React.JSX.Element {
+function AskFoot({ go, no = 'Cancel', ready = true, danger = false, held, onGo, onCancel, children }: { go: string; /** The way out's own word ("Keep"), Cancel unless said. */ no?: string; ready?: boolean; /** Deleting: the button in the red tint every destructive action wears, never the accent. */ danger?: boolean; /** The button is held, not pressed (hold-button.tsx): its words once held. */ held?: string; onGo: () => void; onCancel: () => void; children?: ReactNode }): React.JSX.Element {
   return (
     <div data-ask-keys className="flex flex-wrap items-center gap-1 pt-0.5">
       {children}
       <span className="flex-1" />
       <Button type="button" variant="ghost" size="sm" data-ask-cancel className="cursor-pointer text-(--mf-muted-strong) hover:text-foreground" onClick={onCancel}>{no}<AskKey label="Escape">Esc</AskKey></Button>
-      <Button type="button" size="sm" variant={danger ? 'destructive' : 'default'} data-ask-go data-sure-yes="" disabled={!ready} className={`cursor-pointer ${danger ? '' : 'hover:bg-primary hover:brightness-110'}`} onClick={onGo}>{go}<AskKey label="Return">↵</AskKey></Button>
+      {held ? <HoldButton variant="destructive" done={held} onHold={onGo}>{go}</HoldButton> : <Button type="button" size="sm" variant={danger ? 'destructive' : 'default'} data-ask-go data-sure-yes="" disabled={!ready} className={`cursor-pointer ${danger ? '' : 'hover:bg-primary hover:brightness-110'}`} onClick={onGo}>{go}<AskKey label="Return">↵</AskKey></Button>}
     </div>
   )
 }
@@ -1789,11 +1790,11 @@ function RenameHere(): React.JSX.Element | null {
 }
 
 /** A yes or no, asked in the same sheet as a question: true for `yes`, false for Cancel, Escape or a click away. */
-export const askSure = (question: string, detail: ReactNode, yes: string, { at, danger = false, no, tag }: { at?: Element | null; /** It deletes or replaces: the button in the red tint. */ danger?: boolean; /** The way out's word, Cancel unless said. */ no?: string; /** Its `data-sure`, for the key that asked to find it again (a pinned tab's second ⌘W). */ tag?: string } = {}): Promise<boolean> =>
-  new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:sure', { detail: { question, detail, yes, danger, no, tag, at: at ?? opener(), review: inReview(at), answer } })))
+export const askSure = (question: string, detail: ReactNode, yes: string, { at, danger = false, held, no, tag }: { at?: Element | null; /** It deletes or replaces: the button in the red tint. */ danger?: boolean; /** Held, not pressed: the button's words once it has been. */ held?: string; /** The way out's word, Cancel unless said. */ no?: string; /** Its `data-sure`, for the key that asked to find it again (a pinned tab's second ⌘W). */ tag?: string } = {}): Promise<boolean> =>
+  new Promise((answer) => void window.dispatchEvent(new CustomEvent('haligtree:sure', { detail: { question, detail, yes, danger, held, no, tag, at: at ?? opener(), review: inReview(at), answer } })))
 
 function SureAsker(): React.JSX.Element | null {
-  const [asked, setAsked] = useState<{ question: string; detail: ReactNode; yes: string; danger: boolean; no?: string; tag?: string; at: Element | DOMRect | null; review: boolean; answer: (ok: boolean) => void } | null>(null)
+  const [asked, setAsked] = useState<{ question: string; detail: ReactNode; yes: string; danger: boolean; held?: string; no?: string; tag?: string; at: Element | DOMRect | null; review: boolean; answer: (ok: boolean) => void } | null>(null)
   useEffect(() => {
     const onAsk = (event: Event): void => (chime('open'), setAsked((event as CustomEvent).detail))
     window.addEventListener('haligtree:sure', onAsk)
@@ -1801,7 +1802,8 @@ function SureAsker(): React.JSX.Element | null {
   }, [])
   if (!asked) return null
   const answer = (ok: boolean): void => {
-    chime(ok ? 'tap' : 'fold')
+    // Held, it was heard going through.
+    if (!ok || !asked.held) chime(ok ? 'tap' : 'fold')
     asked.answer(ok)
     setAsked(null)
   }
@@ -1810,7 +1812,7 @@ function SureAsker(): React.JSX.Element | null {
       // Its keys stay its own; Enter presses the button that has the focus (the yes, at first), as a button does.
       onKeyDown={(event) => event.stopPropagation()}>
       <AskHead title={asked.question} hint={asked.detail} />
-      <AskFoot go={asked.yes} no={asked.no} danger={asked.danger} onGo={() => answer(true)} onCancel={() => answer(false)} />
+      <AskFoot go={asked.yes} no={asked.no} danger={asked.danger} held={asked.held} onGo={() => answer(true)} onCancel={() => answer(false)} />
     </AskSheet>
   )
 }

@@ -11,7 +11,7 @@ import './digest-form.css'
  * and one button, whole before there is anything to keep, never a faded one.
  */
 export function Press({ quiet = false, idle = false, keys, children, className = '', ref, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { /** The lesser of two. */ quiet?: boolean; /** Nothing to keep yet: pressed, it takes you to the field. */ idle?: boolean; keys?: string; ref?: Ref<HTMLButtonElement> }): React.JSX.Element {
-  return <button ref={ref} type="button" {...rest} data-quiet={quiet ? '' : undefined} aria-disabled={idle || undefined} className={`wf-press ${className}`} style={{ fontFamily: TYPE.label, ...rest.style }}>{children}{keys && <kbd aria-hidden>{keys}</kbd>}</button>
+  return <button ref={ref} type="button" {...rest} aria-disabled={idle || undefined} className={`wf-press ${quiet ? 'wf-quiet' : ''} ${className}`} style={{ fontFamily: TYPE.label, ...rest.style }}>{children}{keys && <kbd aria-hidden>{keys}</kbd>}</button>
 }
 
 const caps = { fontFamily: TYPE.label, fontSize: '0.66em', fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--wp-quiet)' } as const

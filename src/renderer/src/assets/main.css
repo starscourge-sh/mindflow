@@ -4461,25 +4461,36 @@ html:not([data-light]) {
   cursor: pointer;
 }
 
+/* What burns across a held button (hold-button.tsx): the theme's own red at coal's depth, so its words in white keep
+   7:1 and more in every theme, lit along its top. */
+.mf-hold-red {
+  color: #fff;
+  background: linear-gradient(oklch(from var(--tt-color-text-red) 0.42 0.165 h), oklch(from var(--tt-color-text-red) 0.32 0.13 h));
+  box-shadow: inset 0 1px 0 rgb(255 138 122 / 0.25), inset 0 0 0 1px oklch(from var(--tt-color-text-red) 0.25 0.1 h);
+}
+
 /* A goal's card on the desktop (goal-beacon.tsx): the float colour, whole, a hairline in the ink, a hairline of light
-   inside its top edge, and one soft shadow. No tape, lean or grain: those are a note's. */
+   inside its top edge, and its shadow. No tape, lean or grain: those are a note's. */
 /* Its light, edge and depth are the session bubble's and the notch's too, so the three read as one material. */
 .mf-glance, .mf-pill-lit, [data-notch] { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.6); }
 .mf-glance, [data-notch] {
   --glance-edge: 0 0 0 0.5px color-mix(in oklab, var(--foreground) 16%, transparent);
-  --glance-depth: 0 6px 16px -6px color-mix(in oklab, var(--mf-shadow-ink) 32%, transparent);
+  /* A tight dark line of shadow at the edge, then a wide soft one: it stands off any desktop. All of it falls within the
+     20 points of clear room a card's window leaves round it (goal-beacon.tsx). */
+  --glance-depth: 0 1px 2.5px color-mix(in oklab, var(--mf-shadow-ink) 34%, transparent), 0 5px 18px -4px color-mix(in oklab, var(--mf-shadow-ink) 52%, transparent);
 }
 .mf-glance {
   background-color: var(--mf-float, var(--popover));
   box-shadow: var(--glance-light), var(--glance-edge), var(--glance-depth);
 }
 :root.dark :is(.mf-glance, .mf-pill-lit, [data-notch]) { --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.14); }
-:root.dark :is(.mf-glance, [data-notch]) { --glance-depth: 0 6px 16px -6px rgb(0 0 0 / 0.55); }
+:root.dark :is(.mf-glance, [data-notch]) { --glance-depth: 0 1px 2.5px rgb(0 0 0 / 0.45), 0 5px 18px -4px rgb(0 0 0 / 0.7); }
 /* Paper prints everything flat: no shadow, its hairline only (data-flat is set by the worn look). */
 .mf-glance[data-flat] { box-shadow: var(--glance-edge); }
 /* The notch (notch.tsx): frosted glass flush with the screen's edge, the Mac's blur under its very shape (lib/glass.ts).
-   Dark it is smoked, light it is paper held to the light; its inks keep 4.5:1 over a black and a white desktop. With
-   Reduce Transparency there is no data-glass, and it is the theme's own solid paper and ink. */
+   Dark it is smoked, light it is paper held to the light. A strip and a name are as clear as their words can bear, 4.5:1
+   over a black and a white desktop, so their inks are near black and near white; open, it holds a card to read, and is
+   thicker. With Reduce Transparency there is no data-glass, and it is the theme's own solid paper and ink. */
 [data-notch] {
   --notch-glass: var(--mf-float, var(--popover));
   --notch-gold: #86591d;
@@ -4490,14 +4501,18 @@ html:not([data-light]) {
   transition: transform 0.34s var(--notch-out) 0.12s;
 }
 :root.dark [data-notch] { --notch-gold: #e2b36c; }
-:root[data-glass='light'] [data-notch] { --notch-glass: rgb(239 230 212 / 0.79); --notch-gold: #86591d; --foreground: #40382f; --muted-foreground: #4b4238; --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.75); }
-:root[data-glass='dark'] [data-notch] { --notch-glass: rgb(36 28 23 / 0.77); --notch-gold: #e2b36c; --foreground: #f3ead9; --muted-foreground: #dccfbc; }
+:root[data-glass='light'] [data-notch] { --notch-glass: rgb(250 244 232 / 0.62); --notch-gold: #86591d; --foreground: #2a231c; --muted-foreground: #372f27; --glance-light: inset 0 0.5px 0 rgb(255 255 255 / 0.75); }
+:root[data-glass='dark'] [data-notch] { --notch-glass: rgb(20 15 12 / 0.64); --notch-gold: #e2b36c; --foreground: #fdf8ee; --muted-foreground: #eee5d5; }
+:root[data-glass='light'] [data-notch][data-open] { --notch-glass: rgb(239 230 212 / 0.79); }
+:root[data-glass='dark'] [data-notch][data-open] { --notch-glass: rgb(36 28 23 / 0.77); }
 /* An app fills the screen: all but 9 points of it in the edge, until the pointer comes near. */
 [data-notch][data-tucked] { transition-delay: 0s; }
 [data-notch='right'][data-tucked] { transform: translateX(45px); }
 [data-notch='left'][data-tucked] { transform: translateX(-45px); }
-[data-notch-glass] { fill: var(--notch-glass); pointer-events: auto; cursor: grab; }
-[data-notch-shade] { fill: #000; filter: blur(9px); opacity: 0.26; transform: translateY(5px); }
+[data-notch-glass] { fill: var(--notch-glass); pointer-events: auto; cursor: grab; transition: fill 0.3s; }
+/* Outside its shape only (the mask in notch.tsx): under see-through glass a shadow would only dirty it. */
+[data-notch-shade] { fill: #000; filter: blur(11px); opacity: 0.46; transform: translateY(5px); }
+[data-notch-shade='near'] { filter: blur(1.5px); opacity: 0.34; transform: translateY(1px); }
 /* The glass's own hairline, outside it, and the light on its top edge, inside it: as on its card and its names. */
 [data-notch-edge] { stroke: color-mix(in oklab, var(--foreground) 16%, transparent); stroke-width: 1; }
 [data-notch-light] { stroke: url(#notch-light); stroke-width: 1.5; clip-path: url(#notch-inside); opacity: 0.2; pointer-events: none; }

@@ -2,7 +2,8 @@ import { chime, binSound } from '@/lib/sound'
 import { useLive, haligtree, type Item, type PeriodPage, type Task } from '@/lib/haligtree'
 import { taskName } from '@/lib/tasks'
 import { Island, SectionHead, toast } from './ui'
-import { openOnes } from './goals-view'
+import { GIVE_UP, openOnes } from './goals-view'
+import { HoldButton } from './hold-button'
 import { isDaily, overCap } from '../../../../main/cadence'
 import { num } from '../../../../main/dates'
 import { quoted } from '../../../../main/clip'
@@ -14,6 +15,8 @@ import { quoted } from '../../../../main/clip'
  * Past seven active ones, a soft line says so; nothing is
  * stopped. Drop sends a routine to the Bin and lets a goal go, each with Undo.
  */
+const DROP = 'h-7 rounded-md px-2.5 text-control font-medium text-[var(--tt-color-text-red)] transition-colors hover:bg-accent'
+
 export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; period: string; page: PeriodPage | null }): React.JSX.Element | null {
   const tasks = useLive(haligtree.tasks, [] as Task[])
   const goals = openOnes(useLive(() => haligtree.items('goal'), [] as Item[], [], ['item']))
@@ -73,9 +76,8 @@ export function KeepOrDrop({ scale, period, page }: { scale: 'week' | 'month'; p
                 className={`h-7 rounded-md px-2.5 text-control font-medium transition-colors ${kept.has(row.id) ? 'bg-foreground text-background' : 'text-foreground hover:bg-accent'}`}>
                 {kept.has(row.id) ? 'Kept' : 'Keep'}
               </button>
-              <button type="button" onClick={() => void drop(row)} className="h-7 rounded-md px-2.5 text-control font-medium text-[var(--tt-color-text-red)] transition-colors hover:bg-accent">
-                Drop
-              </button>
+              {row.type === 'goal' ? <HoldButton variant={null} done={GIVE_UP.done} onHold={() => void drop(row)} className={DROP}>{GIVE_UP.say}</HoldButton>
+                : <button type="button" onClick={() => void drop(row)} className={DROP}>Drop</button>}
             </div>
           ))}
         </Island>

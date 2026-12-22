@@ -84,6 +84,18 @@ try {
   await h.locator('[data-road-card]').first().waitFor(); await wait(1500)
   const near = await h.evaluate(() => ['[data-ring]', '[data-heat-name]'].map((sel) => [...document.querySelector('[data-road-card]').querySelectorAll(sel)].map((one) => one.textContent)))
   check('on a goal set today for a month away, “Today” and “The day” are both named under their rings', near[0].length === near[1].length && near[1].includes('Today') && near[1].includes('The day'), JSON.stringify(near))
+  // A goal whose day has passed asks how it went. Giving it up is held, never pressed (the owner, 23 Dec: "should trigger the
+  // hold to confirm interface"): a first-timer's click leaves the goal as it was.
+  const proust = await v('goal:new', 'Read all of Proust', day(-1), day(-40))
+  await send('goal', proust)
+  const giveUp = h.locator('[data-hold]:visible', { hasText: 'Hold to give it up' }).first()
+  await giveUp.waitFor(); await wait(400)
+  const how = async () => (await v('items', 'goal')).find((one) => one.id === proust)?.closedHow ?? null
+  await giveUp.click(); await wait(500)
+  const pressed = await how()
+  await giveUp.hover(); await h.mouse.down(); await wait(1500); await h.mouse.up(); await wait(400)
+  const heldTo = await how()
+  check('“Hold to give it up”: a click leaves the goal open, a hold ends it', pressed === null && heldTo === 'let go', JSON.stringify({ pressed, heldTo }))
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {
@@ -176,6 +188,9 @@ try {
     return Math.min(...['#000', '#fff'].flatMap((ground) => [...document.querySelectorAll('[data-ring-number], [data-notch-name], [data-notch-said]')].map((el) => { const [a, b] = [lum(over(ground, fill)), lum(over(ground, fill, getComputedStyle(el).color))].sort((m, n) => n - m); return (a + 0.05) / (b + 0.05) })))
   })
   check('every word on the glass keeps 4.5:1 over a black and a white desktop', least >= 4.5, String(least))
+  // Frosted glass, not a wall: over a third of the desktop comes through while no card is open (the owner, 22 Dec: "is frosted glass possble there?").
+  const thick = await notch.evaluate(() => Number(getComputedStyle(document.querySelector('[data-notch-glass]')).fill.match(/[\d.]+(?=\)$)/)[0]))
+  check('the notch at rest is glass: over a third of the desktop shows through', thick <= 0.65, String(thick))
   const hands = await notch.evaluate(() => [...document.querySelectorAll('[data-notch-ring]')].flatMap((ring) => { const r = ring.getBoundingClientRect(); return [0.2, 0.5, 0.8].map((share) => getComputedStyle(document.elementFromPoint(r.left + r.width * share, r.top + 20)).cursor) }))
   check('the hand shows over every ring and the “+”', hands.every((one) => one === 'pointer'), hands.join(' '))
   // Beside the notch clicks go to the app behind.

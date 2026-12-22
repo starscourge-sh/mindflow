@@ -24,7 +24,8 @@ import { curiousOf } from './wrap-curious'
 import { PAGES, STAGE, TYPE, WASH, type PageInk } from './wrap-look'
 import { Kbd, refuse, Tip, toast } from './ui'
 import { GoalMenu, useGoalsUnderWay } from './task-goal'
-import { settle } from './goals-view'
+import { GIVE_UP, settle } from './goals-view'
+import { HoldButton } from './hold-button'
 import { Copy, Download, X } from 'lucide-react'
 import { minutesOf, plannedVsDid } from './planned-did'
 import { bySite, sentAwaySince, siteSaid, timesSaid } from './site-block-field'
@@ -602,7 +603,7 @@ function MoodDot({ day, mood }: Mood): React.JSX.Element {
 /**
  * The goals that got nothing in the span, set apart and plain, each with how long it has gone untouched and the choice
  * it asks for (the owner, 6 Dec: "it would force me to decide whether the goal is even worth it"): keep it, or give it up
- * (Goals' own “Give it up”, with its Undo).
+ * (held, as it is in Goals, with its Undo).
  */
 function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
   const none = f.goals.filter((one) => !touchedIn(one))
@@ -624,7 +625,7 @@ function GoalsUntouched({ f }: { f: Facts }): React.JSX.Element {
               <div className="mt-[0.7em] flex items-center gap-[0.6em]">
                 {gaveUp ? <Note>Given up: kept under “Ended” in Goals.</Note> : kept.includes(one.id) ? <Note>Kept: still under way.</Note> : <>
                   <Press data-wrap-goal-keep onClick={() => (chime('tap'), setKept((was) => [...was, one.id]))}>Keep it</Press>
-                  <Press quiet data-wrap-goal-give-up onClick={() => settle(one, 'let go')}>Give it up</Press>
+                  <HoldButton variant={null} done={GIVE_UP.done} onHold={() => settle(one, 'let go')} className="wf-press wf-quiet" style={{ fontFamily: TYPE.label }}>{GIVE_UP.say}</HoldButton>
                 </>}
               </div>
             </li>

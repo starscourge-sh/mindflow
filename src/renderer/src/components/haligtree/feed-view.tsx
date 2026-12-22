@@ -23,6 +23,7 @@ import { backIn } from '@/lib/back-in'
 import { openSource, sources, type SourceSummary } from '@/lib/sources'
 import { distinctInitials } from '@/lib/people'
 import { Act, Empty, MenuRows, Kbd, Page, SectionHead, Tip, askSure, jumpTo, openTag, quietly, toast, typing } from './ui'
+import { HoldButton } from './hold-button'
 import { sameAnswer } from '../../../../main/study'
 import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { setBack } from '@/lib/come-back'
@@ -1199,7 +1200,7 @@ function CheckBackPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: 
 
 /**
  * A someday goal, asked "Still want this?" once in a while (Settings' "What comes back", goals' dial): “Keep” leaves it
- * on the life list until it is asked again, “Make it a real goal” opens it to give it a day, “Let it go” ends it as a
+ * on the life list until it is asked again, “Make it a real goal” opens it to give it a day, “Hold to let it go” ends it as a
  * goal given up, with Undo. Laid out as a check back is, the same buttons in the same place.
  */
 function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: string, id: string) => void; mark?: Mark }): React.JSX.Element {
@@ -1253,10 +1254,10 @@ function SomedayPost({ post, onOpen, mark }: { post: FeedPost; onOpen: (type: st
                   className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
                   <CalendarCheck className="size-4 shrink-0" /> Make it a real goal
                 </button>
-                <button type="button" data-someday-let-go onClick={() => void letGo()}
+                <HoldButton variant={null} done="Letting it go…" onHold={() => void letGo()}
                   className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-control transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
-                  <X className="size-4 shrink-0" /> Let it go
-                </button>
+                  <X className="size-4 shrink-0" /> Hold to let it go
+                </HoldButton>
               </>
             )}
           </div>

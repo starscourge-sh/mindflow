@@ -42,7 +42,8 @@ import { calendarsNow, events, useCalendars } from '@/lib/events'
 import { PICKED } from './row-shape'
 import { runAt } from '@/lib/picked-run'
 import { usePickLines } from '@/lib/pick-lines'
-import { AskKey, NewButton, Grows, Island, Kbd, OpenHead, OpenWords, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { askSure, AskKey, NewButton, Grows, Island, Kbd, OpenHead, OpenWords, PANEL_FIELD, PanelRow, POP_ISLANDS, Page, Prop, Props, Rolling, SectionHead, Stepper, Tip, refuse, toast, typing, useListKeys, quietly } from './ui'
+import { HoldButton } from './hold-button'
 import { TABLE_CURSOR, TABLE_ROW, TableHead, sortColumn } from './table-look'
 import { pickFiles } from '@/lib/pick-files'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -766,7 +767,7 @@ export function NeedBody({ item, today, quiet, onLog, onAnswer, corner, extra }:
           <span className="flex flex-wrap items-center gap-2">
             <span {...loud('late', 'text-lead font-semibold')}>{leftSaid(left)}</span>
             <span className="text-control font-medium text-foreground">Did you make it?</span>
-            <span {...HELD}><Answers item={item} small onPick={onAnswer} /></span>
+            <Answers item={item} small onPick={onAnswer} />
           </span>
         ) : (
           <span className="flex items-baseline gap-2">
@@ -823,7 +824,7 @@ export const wantGoalLog = (id: string): void => wantField(id, 'log')
 const ACT = {
   made: (item: Pick<Item, 'goalAt'>): string => (someday(item) ? 'Cross it off' : 'Made it'),
   missed: 'Missed',
-  giveUp: 'Give it up',
+  giveUp: 'Give it up…',
   ice: 'Put on ice',
   thaw: 'Take off ice',
   reopen: 'Open it again',
@@ -832,6 +833,12 @@ const ACT = {
   someday: 'Make it someday',
   rename: 'Rename',
   day: (item: Pick<Item, 'goalAt'>): string => (someday(item) ? 'Give it a day…' : 'Change its day…')
+}
+/** The words on the button that ends a goal not reached: it is held, never pressed, wherever it stands (the owner, 23 Dec: "give it up, should trigger the hold to confirm interface"). */
+export const GIVE_UP = { say: 'Hold to give it up', done: 'Giving it up…' }
+/** From a menu or the panel, which cannot be held: asked first, its button held. */
+const giveUp = async (item: Item): Promise<void> => {
+  if (await askSure('Give it up?', 'It leaves your goals, and is kept under “Ended” with its logs.', GIVE_UP.say, { held: GIVE_UP.done, no: 'Not now' })) settle(item, 'let go')
 }
 /** A panel line's icon: the one its words wear in every menu. */
 const ICON = menuIcon
@@ -852,7 +859,7 @@ const endings = (item: Item): MenuItem[] => onIce(item) ? [{ label: ACT.thaw, hi
   : [
     { label: ACT.made(item), run: () => settle(item, 'made it') },
     ...(someday(item) ? [] : [{ label: ACT.missed, run: () => settle(item, 'missed') }]),
-    { label: ACT.giveUp, hint: 'Kept under “Ended”', run: () => settle(item, 'let go') },
+    { label: ACT.giveUp, hint: 'Kept under “Ended”', run: () => void giveUp(item) },
     { label: ACT.ice, hint: someday(item) ? 'Paused: out of the list until taken off' : 'Paused: its countdown stops', run: () => settle(item, 'on ice') }
   ]
 
@@ -1211,6 +1218,7 @@ export function GoalsView({ focus, onOpen, inTasks = false }: { focus?: string; 
 /** The three answers once the day has passed, as small buttons. */
 export function Answers({ item, small = false, onPick }: { item: { id: string; goalAt?: string | null }; small?: boolean; /** In place of settling it here: a window that says the answer its own way. */ onPick?: (how: 'made it' | 'missed' | 'let go') => void }): React.JSX.Element {
   const size = small ? 'h-6 rounded-float px-2 text-xs' : 'h-8 rounded-md px-3 text-control'
+  const quiet = `inline-flex items-center text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`
   const pick = (how: 'made it' | 'missed' | 'let go'): void => (onPick ? onPick(how) : settle(item, how))
   // Its day passed and not there yet: a week more, the goal's “+10 min”, with Undo.
   const more = (): void => {
@@ -1223,21 +1231,16 @@ export function Answers({ item, small = false, onPick }: { item: { id: string; g
   }
   return (
     // Each answer whole on its line: in a narrow card they wrap as chips, never inside one.
-    <span className="flex max-w-full shrink-0 flex-wrap items-center gap-1 whitespace-nowrap">
-      <button type="button" onClick={(event) => (event.stopPropagation(), pick('made it'))}
+    <span {...HELD} className="flex max-w-full shrink-0 flex-wrap items-center gap-1 whitespace-nowrap">
+      <button type="button" onClick={() => pick('made it')}
         // On a goal's own page it is the page's one filled button; small, on a card or a row, the page's main button is
         // elsewhere, so it is the quiet box.
         className={`flex items-center gap-1.5 border font-medium transition-transform duration-150 motion-safe:hover:scale-[1.03] active:scale-[0.97] ${small ? 'border-foreground/15 text-foreground hover:bg-foreground/[0.07]' : 'border-transparent bg-primary text-primary-foreground'} ${size}`}>
         <Check className="size-3.5" /> Made it
       </button>
-      {(['missed', 'let go'] as const).map((how) => (
-        <button key={how} type="button" onClick={(event) => (event.stopPropagation(), pick(how))}
-          className={`text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`}>
-          {how === 'missed' ? ACT.missed : ACT.giveUp}
-        </button>
-      ))}
-      <button type="button" data-goal-more title="Not yet: give it seven more days" onClick={(event) => (event.stopPropagation(), more())}
-        className={`text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground ${size}`}>
+      <button type="button" onClick={() => pick('missed')} className={quiet}>{ACT.missed}</button>
+      <HoldButton variant={null} done={GIVE_UP.done} onHold={() => pick('let go')} className={quiet}>{GIVE_UP.say}</HoldButton>
+      <button type="button" data-goal-more title="Not yet: give it seven more days" onClick={more} className={quiet}>
         A week more
       </button>
     </span>

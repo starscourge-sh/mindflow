@@ -104,7 +104,14 @@ try {
   // Held as settings-books holds: 1,500 ms on the button's centre.
   await h.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2); await h.mouse.down(); await wait(600)
   await shot('mid-hold')
+  // The red has burned about half across under the words, with sparks off its edge.
+  const burning = await button.evaluate((el) => {
+    const red = el.querySelector('[data-hold-red]')
+    const sparks = [...document.querySelectorAll('body > canvas[aria-hidden]')].some((one) => one.getContext('2d').getImageData(0, 0, one.width, one.height).data.some((n, k) => k % 4 === 3 && n > 0))
+    return { across: 100 - parseFloat(getComputedStyle(red).clipPath.split(' ')[1]), sparks, words: getComputedStyle(red).color }
+  })
   await wait(900); await h.mouse.up()
+  await check('while held, the red comes across under the words with sparks at its edge', burning.across > 30 && burning.across < 90 && burning.sparks, JSON.stringify(burning))
   let ran = false
   for (let i = 0; i < 40 && !ran; i++) (await wait(200), (ran = /Started fresh/.test(await notice())))
   await shot('after')
