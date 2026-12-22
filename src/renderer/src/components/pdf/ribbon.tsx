@@ -7,7 +7,7 @@ import { call } from '@/lib/haligtree'
 import { detent } from '@/lib/haptics'
 import { HUES, hueName, hueVar, type Hue } from '@/lib/books'
 import { Swatch } from '@/components/haligtree/dot'
-import { MenuIsland } from '@/components/haligtree/row-menu'
+import { MenuIsland } from '@/components/haligtree/menu-island'
 import { useClearOfFootHole } from '@/components/haligtree/blur-edge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 

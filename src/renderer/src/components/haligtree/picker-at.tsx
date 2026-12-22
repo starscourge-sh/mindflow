@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
 import { PEEK_SURFACE } from './peek'
-import { ISLAND, Pressed } from './ui'
+import { ISLAND } from '@/lib/float'
+import { Pressed } from './ui'
 
 /**
  * A picker that answers one question (which folder, which note), drawn as the sidebar's own cards are (peek.tsx: the

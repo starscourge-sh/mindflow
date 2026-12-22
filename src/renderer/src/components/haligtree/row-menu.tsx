@@ -1,9 +1,10 @@
 import { glideWay } from '@/lib/motion'
 import { MENU_HINT, MENU_LINE } from '@/lib/float'
-import { Children, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { Swatch } from './dot'
-import { ISLAND, refuse, toast, Tip } from './ui'
+import { MenuIsland } from './menu-island'
+import { refuse, toast, Tip } from './ui'
 import { cn } from '@/lib/cn'
 import { fold, grouped } from '@/lib/menu-fold'
 import { chime } from '@/lib/sound'
@@ -29,25 +30,6 @@ export const Hinted = ({ label, hint, icon, nameClass }: { label: string; hint: 
     <span className="flex min-w-0 flex-col"><span className={cn(MENU_LINE, nameClass)}>{label}</span><span data-menu-hint className={MENU_HINT}>{hint}</span></span>
   </>
 )
-/**
- * A labelled rounded island of menu lines: the one way every menu groups its rows (a task's When, Do and Elsewhere, a
- * note's “…”, a block's Change, Add and Copy and move), whatever menu kind draws the rows inside it. Its name sits over
- * it in small bold muted words, unless `said` is false; nothing is drawn when none of its lines is.
- */
-export function MenuIsland({ title, said = true, children }: { title: string; said?: boolean; children: ReactNode }): React.JSX.Element | null {
-  if (!Children.toArray(children).length) return null
-  return (
-    // A line that draws nothing (a component with no lines here) leaves its body empty: the island hides itself then.
-    // The first in a menu comes after the row's gliding light, which is no line: it stands at the top as at the foot.
-    // One line alone in it (whatever menu drew it, the block menu's too) stands without the name: never a named
-    // group of one line. A row of picks keeps it, the name saying what they are.
-    <div role="group" aria-label={title} data-menu-group={title} className="mt-1.5 first:mt-0 [[data-glide]+&]:mt-0 has-[[data-island-body]:empty]:hidden [&:has(>[data-island-body]>:only-child:not([role=group]))>[data-menu-island-label]]:hidden">
-      {said && <div data-menu-island-label className="px-2 pt-0.5 pb-1 text-meta font-semibold text-muted-foreground select-none">{title}</div>}
-      <div data-island-body className={cn(ISLAND, 'divide-y-0 rounded-sm p-0.5')}>{children}</div>
-    </div>
-  )
-}
-
 export type RowItem = MenuItem | { label: string; items: RowItem[]; icon?: ReactNode; /** Said at its end, before the arrow: what it holds now (Kind's “Note”). */ trail?: ReactNode } | { heading: string }
   /** Lines that belong together in a labelled rounded island, as a page's “…” menu and the list's Sort and View menu group theirs (a task's menu: When, Do, Open, Move, Share). */
   | { island: string; rows: RowItem[]; /** False: drawn without its name (a group left with one line, lib/menu-fold.ts). */ said?: boolean }

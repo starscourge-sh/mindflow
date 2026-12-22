@@ -40,3 +40,6 @@ export const MENU_HINT = 'text-[0.6875rem] leading-[0.9375rem] whitespace-nowrap
  */
 export const shortcutClass = (keys: unknown): string =>
   `ml-auto shrink-0 pl-3 whitespace-nowrap text-key text-muted-foreground ${typeof keys === 'string' && /\p{L}{2}/u.test(keys) ? 'tracking-normal' : 'tracking-widest'}`
+
+/** The ground of a rounded group of rows (ui.tsx Island, menu-island.tsx MenuIsland). */
+export const ISLAND = 'mf-island divide-y divide-border/60 overflow-hidden border bg-accent/25'

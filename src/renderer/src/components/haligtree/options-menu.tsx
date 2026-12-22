@@ -20,7 +20,7 @@ import { cn } from '@/lib/cn'
 import { Swatch } from '../theme/theme-picker'
 import { keyFor } from '@/lib/keys'
 import { MenuGlyph } from '@/components/ui/menu-icon'
-import { MenuIsland } from './row-menu'
+import { MenuIsland } from './menu-island'
 
 /** One setting the box can have switched on or off. */
 type Option = { label: string; /** What it means, as a tip on the line: the label stays a short name. */ hint?: string; on: boolean; keys?: string; set: (on: boolean) => void; icon?: ComponentProps<typeof AliveIcon>['icon'] }
@@ -79,7 +79,7 @@ function ThemeTiles(): React.JSX.Element {
     // Put back only when the pointer is really off the grid: while a theme turns the window over (a view transition)
     // the page is a picture over everything, and the grid got a leave whenever the pointer moved on it, so the window
     // flickered back to yours mid-pass (the owner, 15 Dec, of the same in Settings' tiles).
-    // A group itself, so its island keeps the name "Theme" (row-menu.tsx MenuIsland hides the name over one plain line).
+    // A group itself, so its island keeps the name "Theme" (menu-island.tsx MenuIsland hides the name over one plain line).
     <div data-theme-tiles role="group" aria-label="Themes" onPointerLeave={(event) => {
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
       if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) back()
@@ -129,7 +129,7 @@ function Item({ one }: { one: Option | Action }): React.JSX.Element {
   )
 }
 
-/** The sections, each in its labelled island (row-menu.tsx MenuIsland), as every menu groups its rows; the theme a
+/** The sections, each in its labelled island (menu-island.tsx MenuIsland), as every menu groups its rows; the theme a
  *  grid of swatches in an island of its own, after the part it is listed in. */
 function MenuSections({ sections }: { sections: Section[] }): React.JSX.Element {
   const shown = sections.filter((one) => one.items.length > 0)

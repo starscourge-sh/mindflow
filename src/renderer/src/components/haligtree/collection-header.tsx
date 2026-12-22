@@ -8,7 +8,8 @@ import { AliveIcon } from '@/components/ui/alive-icon'
 import DotsHorizontalIcon from '@/components/ui/dots-horizontal-icon'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { grouped } from '@/lib/menu-fold'
-import { dangerLast, fits, MenuIsland, type MenuItem } from './row-menu'
+import { MenuIsland } from './menu-island'
+import { dangerLast, fits, type MenuItem } from './row-menu'
 import { Tip } from './ui'
 
 /**

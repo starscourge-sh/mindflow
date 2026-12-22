@@ -6,7 +6,7 @@ import { useState, type CSSProperties, type ReactElement } from 'react'
 import { YOU, avatarOf, hueOf, initials, isMe, pasteAvatar, peopleRead, pickAvatar, setAvatar, setMe, useAvatar, useMe } from '@/lib/people'
 import { useDecoded } from '@/lib/decoded'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { MenuIsland } from './row-menu'
+import { MenuIsland } from './menu-island'
 import { SHAPES, TINTS } from './coolshapes'
 import './box-extras.css'
 

@@ -27,7 +27,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { MenuIsland } from '@/components/haligtree/row-menu'
+import { MenuIsland } from '@/components/haligtree/menu-island'
 import { Swatch } from '@/components/haligtree/dot'
 
 // The drawing editor's own styles come with it, the first time a drawing is

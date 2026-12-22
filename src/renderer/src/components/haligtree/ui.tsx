@@ -70,7 +70,9 @@ import { pasteAvatar, pickAvatar, setAvatar } from '@/lib/people'
 import { near } from '../../../../main/near'
 import { asideItem, canSplit, openAside, useHere, useListHere, usePane } from '@/lib/split'
 import { grouped } from '@/lib/menu-fold'
-import { MenuIsland, RowMenu, RowMenuButton, copyLinkItem, type RowItem } from './row-menu'
+import { ISLAND } from '@/lib/float'
+import { MenuIsland } from './menu-island'
+import { RowMenu, RowMenuButton, copyLinkItem, type RowItem } from './row-menu'
 import { useCloseBeside } from '@/lib/show-in-list'
 import { openApart, openSmall, smallHolds } from '@/lib/apart'
 import { windowRow } from '@/lib/window-row'
@@ -4161,7 +4163,6 @@ export const writeHere = (event: React.MouseEvent<HTMLElement>): void => {
   getSelection()?.addRange(end)
 }
 
-export const ISLAND = 'mf-island divide-y divide-border/60 overflow-hidden border bg-accent/25'
 const ISLAND_COMPACT = 'rounded-lg [&>*]:rounded-none [&>button]:w-full [&>textarea]:border-0 [&>textarea]:bg-transparent [&>textarea]:shadow-none [&>textarea]:focus-visible:ring-0 [&>input]:border-0 [&>input]:bg-transparent [&>input]:shadow-none [&>input]:focus-visible:ring-0'
 
 /**

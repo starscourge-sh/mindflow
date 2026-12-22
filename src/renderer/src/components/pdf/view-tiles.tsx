@@ -1,5 +1,5 @@
 import { chime } from "@/lib/sound"
-import { MenuIsland } from "@/components/haligtree/row-menu"
+import { MenuIsland } from "@/components/haligtree/menu-island"
 import { MenuTiles, type Tile } from "@/components/haligtree/menu-tiles"
 import { LAYOUTS, LOOKS, PAGE_COLOURS, type PageLayout, type PageLook } from "./paper"
 

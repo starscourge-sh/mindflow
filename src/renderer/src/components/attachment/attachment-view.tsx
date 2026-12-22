@@ -3,7 +3,7 @@ import { NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/rea
 import { NodeSelection } from "@tiptap/pm/state"
 import { AlignCenter, AlignLeft, AlignRight, ListTree, PanelLeft } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MenuIsland } from "@/components/haligtree/row-menu"
+import { MenuIsland } from "@/components/haligtree/menu-island"
 import { MenuTiles } from "@/components/haligtree/menu-tiles"
 import { PageColourIsland, PagesArt } from "@/components/pdf/view-tiles"
 import { AliveIcon } from "@/components/ui/alive-icon"

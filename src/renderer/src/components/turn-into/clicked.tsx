@@ -5,7 +5,8 @@ import { TextSelection } from "@tiptap/pm/state"
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/tiptap-ui-primitive/dropdown-menu"
 import { MenuGlyph } from "@/components/ui/menu-icon"
 import { removeLink } from "@/components/haligtree/link-editor"
-import { MenuIsland, copyLink } from "@/components/haligtree/row-menu"
+import { MenuIsland } from "@/components/haligtree/menu-island"
+import { copyLink } from "@/components/haligtree/row-menu"
 import { ask, renameHere } from "@/components/haligtree/ui"
 import { openPdf } from "@/components/pdf/pdf-reader"
 import { isWebPage, openArticle } from "@/components/pdf/web-reader"
@@ -466,7 +467,7 @@ export function clickedLines(editor: Editor, clicked: Clicked): Line[] {
 
 /**
  * The clicked thing's lines, drawn as the block menu draws its own: in an island named for what was clicked ("Link",
- * "Picked words"), as every menu groups its lines (row-menu.tsx MenuIsland); among the block's own island when `within`.
+ * "Picked words"), as every menu groups its lines (menu-island.tsx MenuIsland); among the block's own island when `within`.
  */
 export function ClickedRows({ editor, clicked, matches, onDone, within = false }: { editor: Editor; clicked: Clicked; matches: (label: string) => boolean; onDone: () => void; /** Among the block's own lines (a picture is its block): no heading of its own, nothing the block's lines say already. */ within?: boolean }): React.JSX.Element {
   const rows = <ClickedLines editor={editor} clicked={clicked} matches={matches} onDone={onDone} />

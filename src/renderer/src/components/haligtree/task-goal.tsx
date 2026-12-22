@@ -7,7 +7,8 @@ import { taskName } from '@/lib/tasks'
 import { GoalMark } from './goals-view'
 import { Island, Tip } from './ui'
 import { forMany } from './late-tasks'
-import { MenuIsland, type RowItem } from './row-menu'
+import { MenuIsland } from './menu-island'
+import type { RowItem } from './row-menu'
 
 /**
  * A task as a step toward a goal (its `goal`): the open task's "Goal" row, the task menu's "Part of a goal", and the Week

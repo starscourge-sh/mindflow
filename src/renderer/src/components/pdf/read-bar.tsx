@@ -10,7 +10,7 @@ import { helpWords, type Away } from "@/components/haligtree/writing-help"
 import { MenuPeek, type MenuPeekEntry } from "@/components/haligtree/menu-peeks"
 import { MCard } from "@/components/haligtree/peek"
 import { Swatch } from "@/components/haligtree/dot"
-import { MenuIsland } from "@/components/haligtree/row-menu"
+import { MenuIsland } from "@/components/haligtree/menu-island"
 import { BLANK } from "@/lib/blanks"
 import { chime } from "@/lib/sound"
 import { quoted } from '../../../../main/clip'
