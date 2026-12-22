@@ -1,3 +1,4 @@
+import { plainWords } from './near.ts'
 import { siteSaid } from './site-hosts.ts'
 
 /**
@@ -11,7 +12,7 @@ import { siteSaid } from './site-hosts.ts'
  * name is named by the next; when none does, the address names it.
  */
 export function articleNames(page: { titles: string[]; siteName: string; publisher: string; hostname: string }): { title: string; site: string } {
-  const plain = (words: string): string => words.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const plain = (words: string): string => plainWords(words).replaceAll(' ', '')
   const host = page.hostname.replace(/^www\./, '')
   const titles = page.titles.map((one) => one.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const trailOf = (title: string): string => /\s+[|\-–—:·]\s+([^|–—·]{2,40})$/.exec(title)?.[1]?.trim() ?? ''

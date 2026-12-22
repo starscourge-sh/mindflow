@@ -155,6 +155,7 @@ import { BIG_PASTE, BigPaste } from './extensions/big-paste'
 import { breath, markdownToDocumentGently } from './lib/markdown-doc'
 import { sizeOfStored } from './lib/note-size'
 import { APP_NAME } from '../../main/name'
+import { plainWords } from '../../main/near'
 import { domOf } from '@/lib/editor-dom'
 import { ArrowUpDown, Layers2 } from 'lucide-react'
 import { CollectChip } from '@/components/haligtree/collect-pill'
@@ -339,8 +340,8 @@ const siteName = (host: string): string => {
 const linkSite = (url: URL, title = ''): string => {
   const plain = siteName(url.hostname)
   const tail = title.match(/\s[-|–—·:]\s([^-|–—·:]{2,40})$/)?.[1]?.trim()
-  const squash = (words: string): string => words.toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '')
-  return tail && (squash(tail).includes(squash(plain)) || squash(plain).includes(squash(tail))) ? tail : plain
+  const squash = (words: string): string => plainWords(words).replace(/^the /, '').replaceAll(' ', '')
+  return tail && squash(tail) && (squash(tail).includes(squash(plain)) || squash(plain).includes(squash(tail))) ? tail : plain
 }
 
 /**

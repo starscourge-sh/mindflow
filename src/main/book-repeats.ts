@@ -1,22 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { LABEL } from './book-words'
+import { grams, overlap } from './near'
 
 /**
  * "The same idea, caught again and again", as a read of the book and nothing
  * else (no Electron in it): it reads every capture's name, so it is asked of
  * the reading thread (reader.ts) and never holds main.
  */
-
-/** Trigrams of a line, for "the same idea again": enough to notice, no model needed. */
-const grams = (text: string): Set<string> => {
-  const clean = ` ${text.toLowerCase().replace(/[^a-z0-9 ]/g, '')} `
-  return new Set(Array.from({ length: Math.max(0, clean.length - 2) }, (_, index) => clean.slice(index, index + 3)))
-}
-const overlap = (a: Set<string>, b: Set<string>): number => {
-  let shared = 0
-  for (const gram of a) if (b.has(gram)) shared++
-  return shared / (a.size + b.size - shared || 1)
-}
 
 export type Repeat = { n: number; ids: { id: string; number: number; title: string }[]; article: { id: string; title: string } | null }
 

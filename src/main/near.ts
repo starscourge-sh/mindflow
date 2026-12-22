@@ -85,3 +85,22 @@ export function forgiven(words: string[], text: string, there = wordsOf(text)): 
 
 /** Whether `text` answers the words asked for, spelling forgiven as `forgiven` does. */
 export const forgives = (words: string[], text: string, there?: string[]): boolean => forgiven(words, text, there) !== null
+
+/**
+ * Words for telling whether two lines say the same: lower case, their letters and numbers in any writing, one space
+ * between words. Kept to a to z, every line of Russian, Greek or Japanese was the same nothing, and each new one was
+ * told "you have written this before".
+ */
+export const plainWords = (text: string): string => text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim()
+/** A line's letters three at a time (trigrams), for "the same idea again": enough to notice, no model needed. */
+export function grams(text: string): Set<string> {
+  const plain = plainWords(text)
+  const clean = plain && ` ${plain} `
+  return new Set(Array.from({ length: Math.max(0, clean.length - 2) }, (_, index) => clean.slice(index, index + 3)))
+}
+/** How much of two lines' trigrams they share, 0 to 1. */
+export function overlap(a: Set<string>, b: Set<string>): number {
+  let shared = 0
+  for (const gram of a) if (b.has(gram)) shared++
+  return shared / (a.size + b.size - shared || 1)
+}

@@ -86,6 +86,7 @@ import { dueAt } from './session-log'
 import { SIDEBAR_SHAPE } from './sidebar-shape'
 import { linkOf, resolveWaiting, watchName } from './renames'
 import { APP_NAME, NOTE_KEY, OLDER_CAPTURES } from './name'
+import { grams, overlap } from './near'
 import { bookName } from './clean-title'
 import { bookNamer } from './find-files'
 import { broughtBack } from './start-fresh'
@@ -1947,14 +1948,10 @@ export function registerHaligtree(): void {
   })
   db.exec('create table if not exists mcp_log (id integer primary key, at text not null, client text not null, what text not null)')
   const mcpBook = {
-    search: (query: string) => {
-      const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`
-      return db.prepare(`select id, title from (
-        select id, coalesce(nullif(trim(${LABEL}), ''), 'Note') as title from captures where private = 0 and status != 'discarded' and archived_at is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
-        union all
-        select id, coalesce(nullif(trim(title), ''), 'Page') from nuggets where private = 0 and binned_at is null and archived_at is null and superseded_by is null and (coalesce(title, '') like ? escape '\\' or coalesce(body, '') like ? escape '\\')
-      ) limit 20`).all(like, like, like, like) as { id: string; title: string }[]
-    },
+    // The search ⌘K has (book-find.ts), without anything private. Read out of the notes as they are stored, "text" or
+    // "paragraph" gave twenty notes with no such word in them: every note's own JSON says both.
+    search: async (query: string) => (await askReader('find', [bookStamp(), query, ['capture', 'goal'], true]))
+      .filter((one) => one.match !== 'near').slice(0, 20).map(({ id, label }) => ({ id, title: label.trim() || 'Note' })),
     read: (id: string) => {
       const cap = db.prepare(`select ${LABEL} as title, body, private from captures where id = ?`).get(id) as { title: string; body: string | null; private: number } | undefined
       const nug = cap ? undefined : db.prepare('select title, body, private from nuggets where id = ?').get(id) as { title: string; body: string | null; private: number } | undefined
@@ -5892,12 +5889,8 @@ export function registerHaligtree(): void {
   })
 
   // --- the same idea again: a vote, not a duplicate
-  // Trigrams, not a model: enough to notice "you have written this before"
+  // Trigrams (near.ts), not a model: enough to notice "you have written this before"
   // while the new one still lands, because different wording is data too.
-  const grams = (text: string): Set<string> => {
-    const clean = ` ${text.toLowerCase().replace(/[^a-z0-9 ]/g, '')} `
-    return new Set(Array.from({ length: Math.max(0, clean.length - 2) }, (_, index) => clean.slice(index, index + 3)))
-  }
   handle('similar', (text: string) => {
     // Too short to share letters by chance: only the same words again count ("test 3" kept twice).
     if (text.trim().length < 12)
@@ -5905,9 +5898,7 @@ export function registerHaligtree(): void {
     const mine = grams(text)
     let best: { id: string; number: number; title: string; score: number } | null = null
     for (const row of db.prepare(`select id, number, ${LABEL} as title from captures where status != 'discarded' and archived_at is null`).all() as { id: string; number: number; title: string }[]) {
-      const theirs = grams(row.title)
-      const shared = [...mine].filter((gram) => theirs.has(gram)).length
-      const score = shared / (mine.size + theirs.size - shared || 1)
+      const score = overlap(mine, grams(row.title))
       if (score > (best?.score ?? 0.55)) best = { ...row, score }
     }
     return best

@@ -9,7 +9,7 @@ import { createServer, type Server } from 'node:http'
 export const MCP_PORT = 47321
 
 export type McpBook = {
-  search: (query: string) => { id: string; title: string }[]
+  search: (query: string) => Promise<{ id: string; title: string }[]>
   read: (id: string) => { title: string; text: string } | 'private' | 'missing'
   note: (client: string, what: string) => void
 }
@@ -24,7 +24,7 @@ const tools = [
 const text = (value: unknown) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }] })
 
 /** One JSON-RPC message, answered. A notification answers nothing. */
-export function mcpAnswer(message: unknown, book: McpBook, state: State): unknown | null {
+export async function mcpAnswer(message: unknown, book: McpBook, state: State): Promise<unknown | null> {
   const msg = message as { jsonrpc?: string; id?: unknown; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; clientInfo?: { name?: string } } }
   if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string')
     return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } }
@@ -41,7 +41,7 @@ export function mcpAnswer(message: unknown, book: McpBook, state: State): unknow
     const args = msg.params?.arguments ?? {}
     if (name === 'search_notes') {
       const query = String(args.query ?? '')
-      const rows = book.search(query)
+      const rows = await book.search(query)
       book.note(state.client, `searched “${query}”`)
       return { jsonrpc: '2.0', id, result: text(rows) }
     }
@@ -83,14 +83,12 @@ export function startMcp(book: McpBook): string {
     req.on('end', () => {
       let message: unknown
       try { message = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') } catch { message = null }
-      const answered = mcpAnswer(message, book, state)
-      if (answered == null) {
-        res.writeHead(202)
-        res.end()
-        return
-      }
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify(answered))
+      void mcpAnswer(message, book, state)
+        .catch((error: unknown) => ({ jsonrpc: '2.0', id: null, error: { code: -32603, message: error instanceof Error ? error.message : 'The book could not be read.' } }))
+        .then((answered) => {
+          res.writeHead(answered == null ? 202 : 200, answered == null ? {} : { 'content-type': 'application/json' })
+          res.end(answered == null ? undefined : JSON.stringify(answered))
+        })
     })
   })
   server.on('error', (error: NodeJS.ErrnoException) => { failed = error.code === 'EADDRINUSE' ? 'That port is already in use.' : (error.message || 'Could not listen.') })

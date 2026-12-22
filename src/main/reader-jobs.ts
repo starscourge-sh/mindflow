@@ -61,7 +61,7 @@ export function bookJobs(db: DatabaseSync, pictures: Pictures, needs: OffersNeed
   return {
     jobs: {
       /** ⌘K: every word typed, in a note's name or its words (book-find.ts). */
-      find: (_gone: Gone, stamp: number, query: unknown, only?: unknown) => finder.find(stamp, query, only),
+      find: (_gone: Gone, stamp: number, query: unknown, only?: unknown, forOthers?: unknown) => finder.find(stamp, query, only, forOthers),
       /** `@`: notes by name or handle. */
       search: (_gone: Gone, query: unknown) => finder.search(query),
       /** `@`: gems, pages and questions by name. */

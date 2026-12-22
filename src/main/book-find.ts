@@ -26,12 +26,18 @@ import { frecency, readPicks } from './picks'
 const propertyNames = (db: DatabaseSync): string[] =>
   (db.prepare(`select distinct key from (select j.key from captures, json_each(captures.fields) j where json_valid(captures.fields)
     union select j.key from nuggets, json_each(nuggets.fields) j where json_valid(nuggets.fields)) where key not in (${KEPT_SQL})`).all() as { key: string }[]).map((row) => row.key)
-/** A note's properties, read for a filter. */
-const fieldsOf = (db: DatabaseSync, type: string, id: string): Record<string, unknown> => {
-  try {
-    return JSON.parse((db.prepare(`select fields from ${type === 'capture' ? 'captures' : 'nuggets'} where id = ?`).get(id) as { fields: string | null } | undefined)?.fields ?? '{}') ?? {}
-  } catch {
-    return {}
+/** Whether a note or page passes every filter typed (`rating:5`), by its own properties; nothing else has any. */
+function filtering(db: DatabaseSync, filters: { name: string; value: string }[]): (one: Searchable) => boolean {
+  const fields = { capture: db.prepare('select fields from captures where id = ?'), goal: db.prepare('select fields from nuggets where id = ?') }
+  // Its properties are among its words as they are stored: one without the name there is passed over without reading it.
+  const names = filters.map((one) => JSON.stringify(one.name).toLowerCase())
+  return (one) => {
+    if ((one.type !== 'capture' && one.type !== 'goal') || !names.every((name) => one.text.includes(name))) return false
+    try {
+      return passes(JSON.parse((fields[one.type].get(one.id) as { fields: string | null } | undefined)?.fields ?? '{}'), filters)
+    } catch {
+      return false
+    }
   }
 }
 
@@ -40,7 +46,7 @@ const NEAR_ROWS = 3000
 
 /** `remembered`: a note marked to remember (a gem, kept-things.ts); its `kind` says a passage or a question apart from a note. */
 type Found = { type: string; id: string; number: number | null; kind: string; status: string; source: string; attribution: string | null; label: string; capturedAt: string; remembered?: number }
-type Searchable = Found & { text: string; raw?: string; there?: string[] }
+type Searchable = Found & { text: string; raw?: string; there?: string[]; private?: number }
 /** `near`: for a row found by close spellings only, the words in it that stood in for those typed (near.ts). */
 /** `used`: how much ⌘K has seen it picked lately; `picked`: how much it was picked after these same words (picks.ts). */
 export type FoundRow = Found & { line?: string; picture?: string; match?: 'name' | 'words' | 'picture' | 'near'; near?: string[]; used?: number; picked?: number }
@@ -48,7 +54,7 @@ export type FoundRow = Found & { line?: string; picture?: string; match?: 'name'
 export type Named = { captures: Record<string, unknown>[]; items: Record<string, unknown>[]; files: FoundRow[] }
 
 export function bookFinder(db: DatabaseSync, pictures: Pictures): {
-  find: (stamp: number, query: unknown, only?: unknown) => FoundRow[]
+  find: (stamp: number, query: unknown, only?: unknown, forOthers?: unknown) => FoundRow[]
   search: (query: unknown) => Record<string, unknown>[]
   items: (query: unknown) => Record<string, unknown>[]
   named: (stamp: number, query: unknown, exact?: unknown) => Named
@@ -84,17 +90,17 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       `select * from (
          select 'capture' as type, id, number, kind, status, source, attribution, ${LABEL} as label, captured_at as capturedAt,
            (${LABEL} || ' ' || words(id, body) || ${MEANT} || char(31) || coalesce(medium, '') || ' ' || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')) as text,
-           remembered_at is not null as remembered
+           remembered_at is not null as remembered, private
            from captures where status not in ('discarded', 'promoted') and (archived_at is null or id in (select id from put_away where folder is not null))
          union all
          select tier, id, null, case when tier = 'goal' then (case when goal_at is null then 'someday' when closed_how = 'on ice' then 'iced' else 'dated' end) else kind end, 'open', '', attribution, gem_name(title, body), created_at,
-           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')), 0 from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
+           (gem_name(title, body) || ' ' || ${SHOWN_WORDS} || char(31) || coalesce(attribution, '') || ' ' || coalesce(fields, '') || ' ' || kept_tags_said(fields) || ' ' || coalesce(aliases, '')), 0, private from nuggets where tier not in ('card', 'deck') and binned_at is null and archived_at is null
          union all
-         select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')), 0 from tasks where status != 'dropped'
+         select 'task', id, number, 'todo', status, '', null, title, created_at, (title || ' ' || coalesce(words('task:' || id, notes), '')), 0, 0 from tasks where status != 'dropped'
          union all
-         select 'event', id, null, 'event', 'open', '', null, title, created_at, ${EVENT_WORDS}, 0 from events where binned_at is null and series_id is null
+         select 'event', id, null, 'event', 'open', '', null, title, created_at, ${EVENT_WORDS}, 0, 0 from events where binned_at is null and series_id is null
          union all
-         select 'day', day, null, 'day', 'open', '', null, day, day || 'T12:00:00.000Z', ${DAY_WORDS}, 0 from (${DAYS}) d
+         select 'day', day, null, 'day', 'open', '', null, day, day || 'T12:00:00.000Z', ${DAY_WORDS}, 0, 0 from (${DAYS}) d
        ) order by capturedAt desc`
     ).all() as unknown as Searchable[]
     // A note whose words did not change keeps what was made of them last time (its lower case, its words one by
@@ -119,18 +125,22 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
   // newest first, each saying what it is. Names only: the preview asks for its
   // one note (captures:peek). Nothing typed gives the most recent.
   // `only`: nothing but these types is looked through (a link finding the PDF or article of its name asks for
-  // those two, and reads a few dozen names instead of every note's words).
-  const find = (stamp: number, query: unknown, only?: unknown): FoundRow[] => {
+  // those two, and reads a few dozen names instead of every note's words). `forOthers`: asked by another app (an
+  // assistant): nothing private is looked through.
+  const find = (stamp: number, query: unknown, only?: unknown, forOthers?: unknown): FoundRow[] => {
     const types = Array.isArray(only) && only.length ? new Set(only.map(String)) : null
     const said = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean)
-    // `author:le guin`: a property filter (property-words.ts), its value running to the next filter.
+    // `author:le guin`: a property filter (property-words.ts), its value running to the next filter. It is asked of the
+    // properties alone, and before any cut: tested on the first 60 finds, `rating:5` missed every older note, and its
+    // "5" had to stand among the words as well, so `read:yes` found nothing (22 Dec).
     const { filters, rest: words } = propertyFilters(said, said.some((word) => word.includes(':')) ? propertyNames(db) : [])
     // The kinds that went: kind:excerpt is a quote, kind:bit and kind:book their tags.
     const asked = words.find((word) => word.startsWith('kind:'))?.slice(5)
     const retired = asked ? RETIRED[asked] : undefined
     const kind = retired ? (retired.tag ? undefined : retired.kind) : asked
-    const terms = [...words.filter((word) => !word.startsWith('kind:')), ...(retired?.tag ? [`#${retired.tag}`] : []), ...filters.map((one) => one.value).filter(Boolean)].map((word) => word.toLowerCase())
-    const rows = searchable(stamp).filter((one) => (!kind || one.kind === kind) && (!types || types.has(one.type)))
+    const terms = [...words.filter((word) => !word.startsWith('kind:')), ...(retired?.tag ? [`#${retired.tag}`] : [])].map((word) => word.toLowerCase())
+    const fits = filters.length ? filtering(db, filters) : null
+    const rows = searchable(stamp).filter((one) => (!kind || one.kind === kind) && (!types || types.has(one.type)) && !(forOthers && one.private) && (!fits || fits(one)))
     // What ⌘K has seen picked (picks.ts): within each tier below, what was picked after these words first, then what
     // is picked most and most lately, then the newest. Never across tiers: a note named with the words stays over one
     // that only holds them. One picked is never left out by the cap on how many are looked at.
@@ -202,7 +212,7 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
     }
     // A line read in a picture says so, and brings the picture to show beside it.
     // `near`: the words a close spelling found, the line they are on shown in place of the words typed.
-    const shown = ({ text: _, there: __, raw: ___, ...one }: Searchable, near = terms): Found & { line?: string; picture?: string } => {
+    const shown = ({ text: _, there: __, raw: ___, private: ____, ...one }: Searchable, near = terms): Found & { line?: string; picture?: string } => {
       const line = lineOf({ text: _, raw: ___, ...one }, near)
       if (!line?.startsWith(IN_PICTURE)) return { ...one, line }
       return { ...one, line: line.slice(1), picture: pictureHolding(pictures.known(), line.slice(1)) }
@@ -221,13 +231,12 @@ export function bookFinder(db: DatabaseSync, pictures: Pictures): {
       ...rest.filter((one) => !one.picture).map((one) => ({ ...one, match: 'words' as const })),
       ...rest.filter((one) => one.picture).map((one) => ({ ...one, match: 'picture' as const }))
     ]).slice(0, 60))
-    if (filters.length) return found.filter((one) => one.type !== 'task' && one.type !== 'event' && one.type !== 'day' && passes(fieldsOf(db, one.type, one.id), filters))
     // Nothing as typed: spelling forgiven (near.ts), a word a slip of the keys away standing in. Only then, as ⌘K's
     // own line says ("Nothing has … as you typed it"): with one real match, 52 notes holding "fault" and "fast" stood
     // under "faust" (17 Nov 2026). The fewest slips first, then the newest, never the longest notes; each row names
     // the words that stood in. Read over the newest 3000 only, so a slip in a big book never stalls the typing.
     const plain = words.filter((word) => !word.startsWith('kind:'))
-    if (found.length || !plain.some((word) => word.length >= 4)) return found
+    if (found.length || filters.length || !plain.some((word) => word.length >= 4)) return found
     const close = rows.slice(0, NEAR_ROWS).flatMap((one, at) => {
       const by = forgiven(plain, one.text, (one.there ??= wordsOf(one.text)))
       return by ? [{ one, at, ...by }] : []
