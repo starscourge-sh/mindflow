@@ -33,19 +33,19 @@ Items:
   that cannot be reordered does not lift its rows for reordering (no gap, no warning after); a drag from it only
   carries out to places that take it ("Goals", "Someday", another goal).
 - **The Bin's orbit** (the owner: "still waiting for this arc to look like it belongs to a circle"): now a circle rising
-  from below the sidebar's edge (0ac32ccb2), geometry checked (room 24/25 px); its picture not yet read by eye. **queued: look**
-- **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **queued: measure first**
+  from below the sidebar's edge (0ac32ccb2), geometry checked (room 24/25 px); its picture read by eye. **Done 20 Dec** (52d283a2d)
+- **Drop speed**: carry 1 63+130 ms, carry 2 62 ms, ring 109+58 ms (out-q2); limits 20 to 50 ms. **Better, not done**: the drop is 57 ms on 22 Dec (7fdabf5b7); what is left is the list and the sidebar drawn again together
 - **Week digest card's opening** drops frames (up to 133 ms, limit 34). **Mended 22 Dec, not proven** (2f36218d9): its moving
   light was drawn at the whole window's size; one opening on each build dropped nothing over 20 ms, the old build included
 - **Reds from out-q2**: a lit folder shows no line (since 953b689dc); Feed › Liked pill glide; gestures lists card step
-  67 px; Undo puts the tree row back off its place. **queued**
-- **Kind › Question in keep-walk**: probe fixed (defeeeab8), not yet run. **queued: run**
+  67 px; Undo puts the tree row back off its place. **Done 22 Dec** (d9f35fd58, 82f7e7406), proven by the round now running
+- **Kind › Question in keep-walk**: **Done 22 Dec**, it passes (its only reds were slow drops)
 - **The questions update on the owner's book**: ran; the question left Writing (the owner's screenshot, 20 Dec 09:46). **done**
 - **Floating controls over words** (the ↓ "more below" mark on row words, "New note", the Journal and Feed switches): asked
   "should every list leave an empty strip at the bottom so nothing floating sits on words?"; no answer yet. **ask first**
 - **End key**: moves to the line's end only on lines with a margin note, scrolls elsewhere. **ask first**
 - **Habits cut side changes**: a sample gem and the welcome's "habit that carries over" were reworded; can be put back. **ask first**
-- **Frame findings not yet confirmed** (found-19dec #22, #26, #27, and Gems "44" vs sidebar "51"): need pictures from a current build. **queued**
+- **Frame findings not yet confirmed** (found-19dec #22, #26, #27, and Gems "44" vs sidebar "51"): #22 is fixed; #26, #27 and the two numbers are read on a current build. **working** (22 Dec, the lead)
 - **A timer in the quick box** (the owner's screenshot, 20 Dec, no words): "start 10min run" lights the timer and says
   "Start a 10 min timer for run", but the kind chip says “Task” and the line adds "from Ghostty: “herdr”", the window
   behind. A timer is neither a task nor something kept from an app; what is made, and what each part of that line means,
@@ -376,7 +376,7 @@ Items:
   10. A crash in the owner's app (6497.png, the dev log, no words): "Window error (view=home&arrived=1&bars=saber) Uncaught Error: Cannot read properties of undefined (reading 'some')". **Done 22 Dec**: the dev app was started before 516a829b5 (20 Dec 22:55), which changed the preload and the pages together; the pages reloaded by themselves, the preload did not, so every save with a note open threw. Beta 238 has both. The dev server now builds the preload again on a change and reloads the windows with it.
   11. Gems and the sidebar: "notice how it seems every othe rpage leaves the sidebar to writing except for gems which tries to immitate writing's folder system, im thinking we keep it consistent. wrting owns the sidebar and gems and their folders etc show up in the actual page. the way they techcally already do". **Done 22 Dec** (2184ddc4c): Writing owns the sidebar on every page.
 - **Three charts, where to use them** (the owner, 22 Dec: "this is pretty cool, suggest places to use it", activity rings; "this too", a donut chart and a radar chart; pictures, film and notes in ~/Documents/haligtree/Studio/research/charts-22dec). Places suggested the same day, nothing built. **waiting for the owner's pick** **22 Dec, the owner: "show me mockups first"**: mock-ups of the tick ring on the focus timer and the donut made (claude.ai/artifact/W1xrQmRQL1g2iNHi3WjF7X; copies in charts-22dec/mock). The donut's place is the Journal's Year page (“Where captures go”), not Stats. Build nothing before their yes. **Redone 22 Dec** after "look and act nothing like the referece" and "new options, dig deeper": see 22 Dec, 10:59, points 2 and 3.
-- **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.238. **queued**
+- **Cleanup and a Mac build**: out-* builds, scratch branches (git branch -d only), then 0.4.0-beta.239, once the round now running is in the app. **queued**
 
 ## 22 Dec, 10:59: thirteen points from the owner, and one since
 
@@ -406,6 +406,13 @@ Pictures 6517 to 6522 in the same folder.
 3. "why do goals just appear here if i did not explicitly put them on desk top?". **Built** there too (row 222).
 4. "the problem with t he way you work is that once you get going i can never tell what you are on ... what if we create a standard where per session we have an arficat that always shows the current work list and the progress and whats currently happening ?", "as well as what branch things are in", "i want a single place with very minimal yet sleek and dia-like way of showing everythign , and progressively too, dont just dumpe information", "if you got some images too or screenshots , references ou can include them". **Done**: claude.ai/artifact/Ls3PXjqpY1cWy6vXC3HD9C, one entry for each session; the rule is in ~/.claude/CLAUDE.md and playbook/tools/progress/README.md.
 5. "what are the dots and underlines, and why are they suddenly appearing?". **Answered**: “Mark mistakes as I write”, on in their dev app for a long time (row 212).
+
+### 22 Dec, 13:20 to 13:45 (the owner)
+
+1. "review for oversight". **Answered 13:55**: rows 240 to 250 of found-22dec; what was left marked open, one round instead of two, the old copies of the project.
+2. "'Was rating:5 in the docs? No, it was nowhere…' yes and all things similar, i just dont want functionality and tricks undocumented". **Working**: every file with a key, a held key, a typed word, a drag or a double-click is being read (367 files) and set against powers.ts, the keys list and the site's docs page; what is missing goes in all three.
+3. "what was youor answer as to why im seeing dots under words?". **Answered**: “Mark mistakes as I write” is on; the checker names “often”, “i”, “screen shot” and the space before a comma. Off in the note's “⋯” › “Writing tools”.
+4. (picture 6523: picked goals in the Table) "i think corners should be rounded to follow the standard of other pages". **Built** 22 Dec for every table (row 251); it replaces 20 Dec's "no border radius" for table rows.
 
 ## Audit, 14 Dec: the true state of every item not marked done below
 
