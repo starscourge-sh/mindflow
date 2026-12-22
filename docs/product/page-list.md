@@ -20,6 +20,13 @@ gate (`playbook/handbook/3-check.md`) and the two artifacts (Mistakes, What the 
 | 5 | Menus, right-click menus, popovers, notices (toasts), hover tips | `ui.tsx`, `float.ts` | distill, clarify, emil-design-eng | |
 | 6 | "New note" button | `home.tsx` | polish | |
 
+## 1b. Onboarding (the welcome's eleven steps are `welcome.tsx`; then `getting-started.tsx`, `page-hint.tsx`, `tour.tsx`, `whats-new.tsx`)
+
+Welcome 1 Why, 2 You, 3 Catch, 4 Write, 5 Remember, 6 Out of the box, 7 Name it, 8 Make it yours, 9 Permissions,
+10 Your notes (imports), 11 Ready; Getting started on Home; a page's first-visit line; every first-time empty page;
+"Show me" and What's new. Skills: onboard, clarify, choreograph, review-animations. The owner's checklist page lists
+them one row each (claude.ai/artifact/E5cNH1X5SbpJy9cjpFwuhL, 70 rows).
+
 ## 2. Pages in the main window (sidebar order)
 
 | # | Page | `view.id` | Holds | Skills | Done |
@@ -80,8 +87,6 @@ gate (`playbook/handbook/3-check.md`) and the two artifacts (Mistakes, What the 
 
 | # | Moment | Skills | Done |
 |---|---|---|---|
-| 53 | First run: welcome and the example book | onboard | |
-| 54 | Every first-time empty page (the faded examples) | onboard, clarify | |
 | 55 | "Start fresh…" | clarify | |
 | 56 | Dark, light and the other looks, on every page above | audit (theming) | |
 | 57 | A narrow window, on every page above | harden, break-ui | |
