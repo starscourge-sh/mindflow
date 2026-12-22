@@ -4,7 +4,7 @@ import { defineConfig } from 'electron-vite'
 import { searchForWorkspaceRoot, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { oneReload } from './scripts/one-reload'
+import { oneReload } from './scripts/one-reload.ts'
 
 // Excalidraw loads its hand-drawn fonts at runtime and falls back to a CDN
 // when it cannot find them locally, which an offline app has no business
