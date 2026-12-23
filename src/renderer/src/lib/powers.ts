@@ -302,7 +302,7 @@ export const POWERS: Power[] = [
     show: { view: 'settings', settings: 'What comes back to you', find: 'Your digest, on Home', at: '[data-setting]', text: 'On by default; turn it off here.' } },
 
   // Windows and your Mac
-  { id: 'stickies', group: 'Windows and your Mac', name: 'Sticky notes on your desktop', line: 'Put a note or today’s tasks on your desktop like paper, and ⌃⌥⌘N hides or shows them all.', keys: ['⌃⌥⌘N'],
+  { id: 'stickies', group: 'Windows and your Mac', name: 'Sticky notes on your desktop', line: 'Put a note or today’s tasks on your desktop like paper. Folded, each is a ring at the edge of the screen: press Today’s and tick your tasks right there. ⌃⌥⌘N hides or shows them all.', keys: ['⌃⌥⌘N'],
     show: { view: 'articles', at: ROW, text: 'Right-click a note in Writing and choose “Stick on the desktop”; today’s page has “Stick on the desktop” for its tasks.' }, used: (s) => s.steps.stick },
   { id: 'split', group: 'Windows and your Mac', name: 'Splits and tabs', line: 'Press ⌘\\ to split the page, or ⌥⌘\\ to pick what opens beside it, each side with its own tabs.', keys: ['⌘\\', '⌥⌘\\', '⌃Tab'],
     show: { view: 'inbox', at: ROW, text: 'Press ⌥⌘\\, type the name of a page, then ↵.' } },

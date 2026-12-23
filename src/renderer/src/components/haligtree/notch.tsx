@@ -9,6 +9,7 @@ import { useAppearance } from '@/lib/haligtree'
 import { Rolling, Toaster } from './ui'
 import { GoalCard, GoalsCard } from './goal-beacon'
 import { useToday } from './goals-view'
+import { TODAY_TALL, TodayCard } from './today-card'
 import { TimerHere } from './focus-pill'
 import { StripRoom, type Strip } from './timer-shell'
 import { nameLines, type NotchRing, type NotchState, type RingWords } from '../../../../main/goal-glance'
@@ -19,7 +20,7 @@ import { holdsOut, NOTCH, NOTCH_WINDOW, notchSpan, notchTall, STEP, TIMER_ROOM }
 const GLIDE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] } as const
 /** The notch's middle is always its window's (main's placeNotch), so nothing in it moves as it is carried or swells. */
 const MIDDLE = NOTCH_WINDOW.height / 2
-/** How tall a goal's card is, open in the notch, and the goals' together. */
+/** How tall a goal's card is, open in the notch, and the goals' together; Today's says its own (today-card.tsx). */
 const tallOf = (key: string): number => (key.startsWith('goals:') ? 380 : 396)
 /** A ring's far side from the screen's edge, and its name's, from the ring's own edge side. */
 const RING_IN = (NOTCH.wide - NOTCH.ring) / 2
@@ -39,8 +40,8 @@ function outline({ wide, top: t, bottom: b, round: r }: Shape, right: boolean): 
 /**
  * The notch: a strip of frosted glass that is part of the screen's edge, with a ring for each folded card and a “+” for
  * a new note (main's index.ts says what it holds and where it stands). Pointed at, a ring says its name beside it. A
- * goal pressed swells the glass itself into its card, its ring staying where it was and turning gold; another ring
- * switches to that goal; “–”, Esc or a click away folds it. Pressed and carried, the whole of it slides along the edge.
+ * goal or Today pressed swells the glass itself into its card, its ring staying where it was and turning gold; another
+ * ring switches to its card; “–”, Esc or a click away folds it. A note comes out as the paper it is. Pressed and carried, the whole of it slides along the edge.
  * The session timer put on it stands at its top, over a faint line, and the glass swells round its card the same way; the
  * rings never move for it. Carried by its own ring, it comes off the strip as the floating pill (timer-shell.tsx).
  */
@@ -66,9 +67,11 @@ export function Notch(): React.JSX.Element | null {
   const above = now?.timer ? TIMER_ROOM : 0
   const [timer, setTimer] = useState({ open: false, tall: 0, up: false })
   const swollen = open !== null || timer.open
+  const [today, setToday] = useState(TODAY_TALL.least)
+  const tall = !open ? 0 : open === 'today:today' ? today : tallOf(open)
   // The screen's ends, and never past the window's own.
   const ends: [number, number] | null = now && [Math.max(now.room[0], 0), Math.min(now.room[1], NOTCH_WINDOW.height)]
-  const span = notchSpan(MIDDLE, rings.length, open ? tallOf(open) : 0, swollen ? ends : null, above, timer.open ? timer.tall + 28 : 0)
+  const span = notchSpan(MIDDLE, rings.length, tall, swollen ? ends : null, above, timer.open ? timer.tall + 28 : 0)
   const shape: Shape = { wide: swollen ? NOTCH.wide + NOTCH.card : NOTCH.wide, ...span, round: open ? 26 : timer.open ? 22 : 20 }
   // One card at a time: the timer pressed open folds the goal's (and the timer folds for a goal, focus-pill.tsx).
   useEffect(() => void (timer.open && window.api.notchPress(null)), [timer.open])
@@ -172,8 +175,8 @@ export function Notch(): React.JSX.Element | null {
           <motion.div key={open} data-clear data-notch-card={open} className="pointer-events-auto absolute"
             initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.22, delay: 0.14 } }} exit={{ opacity: 0, transition: { duration: 0.12 } }}
             // As tall as its own card, in the middle of a notch that its rings make taller.
-            style={{ [edge]: NOTCH.wide, width: NOTCH.card, top: (span.top + span.bottom - tallOf(open)) / 2, height: tallOf(open) }}>
-            {open.startsWith('goals:') ? <GoalsCard /> : <OneGoal id={open.slice(5)} />}
+            style={{ [edge]: NOTCH.wide, width: NOTCH.card, top: (span.top + span.bottom - tall) / 2, height: tall }}>
+            {open === 'today:today' ? <TodayCard onTall={setToday} /> : open.startsWith('goals:') ? <GoalsCard /> : <OneGoal id={open.slice(5)} />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -195,8 +198,9 @@ export function Notch(): React.JSX.Element | null {
           <Plus aria-hidden className="size-[18px]" strokeWidth={1.75} />
         </Ring>
       </AnimatePresence>
-      {/* A goal answered on its card says so here, beside the notch it has just left. */}
-      <div data-clear className="pointer-events-none absolute" style={{ [edge]: NOTCH.wide, width: NOTCH.card, top: MIDDLE - 120, height: 240, transform: 'translateZ(0)' }}><Toaster /></div>
+      {/* A goal answered on its card says so here, beside the notch it has just left; with a card open (a task of Today's
+          moved to another day), at that card's foot, off its rows. */}
+      <div data-clear className="pointer-events-none absolute transition-[top,height] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ [edge]: NOTCH.wide, width: NOTCH.card, top: open ? (span.top + span.bottom - tall) / 2 : MIDDLE - 120, height: open ? tall : 240, transform: 'translateZ(0)' }}><Toaster /></div>
     </div>
   )
 }

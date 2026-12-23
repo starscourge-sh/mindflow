@@ -8,6 +8,7 @@
 //   3. the welcome's goal question                     : welcome-steps (its card is this card: GoalCardPreview)
 //   4. a card stuck by hand (the goal's menu)          : sandbox-works
 //   5. the notch's “+” (a note, not a goal)            : step 9 here
+// Today's ring, the strip's other card: opened, ticked in and kept on screen in step 5b; as a yellow note, windows-walk.
 // Each way it leaves: its card's − , Esc, a click away (step 6), its right-click “Take it down” and its goal ending
 // (sandbox-works), its page's “Keep this goal on screen: Off”.
 // Every look it is drawn in: light and dark (QA_LOOK=dark), the right edge and, carried, the left (step 7b).
@@ -237,6 +238,22 @@ try {
   check('the card’s foot: “… of the time gone · … logs” has a line of its own on the card’s left edge, sized as the day’s line, above “Log progress”, 16 or more from the right edge, no dot hanging',
     !!foot && foot.left === 0 && foot.buttonLeft === 0 && foot.aboveButton && foot.fromRight >= 16 && foot.size[0] === foot.size[1] && foot.hung === 0, JSON.stringify(foot))
 
+  // 4b. Its days pointed at, the first, the last logged and the last: the tip stands inside the card, over none of that
+  // month's days (the owner, 23 Dec: a log's tip cut off at the window's edge; 20 Dec: "that way the other blocks of
+  // current month arent covered").
+  const tipDays = await notch.evaluate(() => { const all = [...document.querySelectorAll('[data-goal-card] [data-day]')].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left); const logged = all.filter((one) => Number(one.dataset.n) > 0); return [all[0], logged.at(-1), all.at(-1)].filter(Boolean).map((one) => one.dataset.day) })
+  for (const one of tipDays) {
+    await notch.hover(`[data-goal-card] [data-day="${one}"]`); await wait(700)
+    const tip = await notch.evaluate((day) => {
+      const [face, line] = [document.querySelector('[data-heat-tip]'), document.querySelector('[data-goal-grid]')].map((el) => el.getBoundingClientRect())
+      const month = [...document.querySelectorAll(`[data-goal-card] [data-day^="${day.slice(0, 7)}"]`)].map((el) => el.getBoundingClientRect())
+      return { inside: face.left >= line.left - 0.5 && face.right <= line.right + 0.5, over: month.filter((m) => m.left < face.right - 0.5 && m.right > face.left + 0.5 && m.top < face.bottom - 0.5 && m.bottom > face.top + 0.5).length, shown: Number(getComputedStyle(document.querySelector('[data-heat-tip]')).opacity), words: document.querySelector('[data-heat-tip]').innerText }
+    }, one)
+    check(`the tip on ${one} is whole inside the card and covers no day of its month`, tip.shown > 0.9 && tip.inside && tip.over === 0, JSON.stringify(tip))
+  }
+  await shot(notch, '4b-tip')
+  await away(); await wait(300)
+
   // 5. Another ring pressed with a card open: that goal's card in the same glass, the pressed ring gold and no other.
   await notch.click(ringOf(odyssey))
   const turned = await frames('5-switch', 600)
@@ -245,6 +262,53 @@ try {
   const golden = await notch.evaluate(() => { const glass = document.documentElement.dataset.glass; return { glass, ink: getComputedStyle(document.querySelector('[data-notch-ring][aria-expanded="true"] [data-ring] circle:last-child')).stroke } })
   check('the open ring is the gold that reads on its glass', !golden.glass || golden.ink === (golden.glass === 'light' ? 'rgb(134, 89, 29)' : 'rgb(226, 179, 108)'), JSON.stringify(golden))
   check('another ring: its card, in glass that never narrows, only its ring gold', turned.at(-1).cards.length === 1 && turned.at(-1).open === `goal:${odyssey}` && turned.every((one) => one.shape.w === 390) && ringsStay(turned) && gold.open === `goal:${odyssey}` && gold.alone === 1, JSON.stringify(gold))
+
+  // 5b. Today, its yellow note put into its ring by its −, and the ring pressed: its tasks open out of the strip as a goal
+  // does, in the same glass, never as the note (the owner, 23 Dec: "shoulldnt the tasks be made to be more native like the
+  // way you did goals here. we can still have stickies for when i want to keep them on screen").
+  const todayRing = '[data-notch-ring="today:today"]'
+  const yellow = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes('type=today') && w.isVisible()))
+  const paper = () => electron.windows().find((w) => w.url().includes('type=today'))
+  if (!(await yellow())) { await h.evaluate(() => window.api.stick('today', 'today', true)); await wait(2500) }
+  await paper().locator('[data-sticky-close]').click({ force: true }); await wait(1500)
+  check('Today’s − puts it into its ring, the first of them', !(await yellow()) && (await read()).rings[0].key === 'today:today')
+  // The card's large number and its ring's, which must never disagree.
+  const counts = () => notch.evaluate(() => { const read = (el) => el?.querySelector('[data-roll]')?.getAttribute('aria-label') ?? el?.textContent ?? ''; return [read(document.querySelector('[data-today-left]')), read(document.querySelector('[data-notch-ring="today:today"] [data-ring-number]'))] })
+  await notch.click(todayRing)
+  const day1 = await frames('5b-today', 700)
+  await notch.waitForFunction(() => document.querySelector('[data-notch-card="today:today"]') && !document.querySelector('[data-notch-card^="goal"]'), null, { timeout: 8000 }); await wait(500)
+  const todayIn = await read()
+  check('Today pressed: its card in the same glass, no ring moved, no yellow note', todayIn.open === 'today:today' && todayIn.shape.w === 390 && ringsStay(day1) && todayIn.cards.length === 1 && todayIn.cards[0].box[3] <= todayIn.shape.h + 0.5 && !(await yellow()), JSON.stringify({ shape: todayIn.shape, cards: todayIn.cards }))
+  // Used where it is: a tick is kept in the book, and the card and its ring count one less, together (the ring once kept
+  // the count its note was folded with).
+  const [had] = await counts()
+  const undone = () => notch.evaluate(() => [...document.querySelectorAll('[data-today-card] [data-sticky-row]')].filter((row) => row.querySelector('[data-task-tick]').getAttribute('aria-checked') === 'false').map((row) => row.dataset.stickyRow))
+  const tickOf = (id) => notch.locator(`[data-today-card] [data-sticky-row="${id}"] [data-task-tick]`).first()
+  const [chore] = await undone()
+  await tickOf(chore).click(); await wait(1500)
+  const now = await counts()
+  check('a task ticked on it is done in the book, and the card and its ring say one fewer', !(await v('tasks')).some((one) => one.id === chore && one.status === 'open' && one.dueAt?.slice(0, 10) <= day(0)) && Number(now[0]) === Number(had) - 1 && now[1] === now[0], JSON.stringify({ had, now }))
+  await shot(notch, '5b-today')
+  // The rest ticked too, a task over days (a press on it only says it was touched today) from its own menu: celebrated on
+  // the card they were ticked on.
+  for (const id of await undone()) {
+    await tickOf(id).click({ timeout: 3000 }).catch(() => {}); await wait(300)
+    if (!(await undone()).includes(id)) continue
+    await notch.locator(`[data-today-card] [data-sticky-task="${id}"]`).click({ button: 'right' }); await wait(1000)
+    await electron.windows().find((w) => w.url().includes('view=menu'))?.getByRole('menuitem', { name: /^Mark it done/ }).first().click({ timeout: 4000 }).catch(() => {}); await wait(600)
+  }
+  const cheered = await notch.locator('[data-today-card] [data-sticky-cheer] > *').first().waitFor({ state: 'attached', timeout: 6000 }).then(() => true, () => false)
+  const over1 = await counts()
+  check('every task ticked in the strip: “All done”, celebrated there, and its ring at 0', cheered && over1[0] === 'All done' && over1[1] === '0', JSON.stringify({ cheered, over1 }))
+  await wait(400); await shot(notch, '5b-all-done')
+  // Esc puts the celebration away and leaves the list open under it.
+  await notch.keyboard.press('Escape'); await wait(700)
+  check('Esc puts the celebration away, not the list', !(await notch.locator('[data-sticky-cheer] > *').count()) && (await read()).open === 'today:today')
+  // “Keep on screen”: that is the yellow note, and the strip lets go of the keys with the card it held.
+  await notch.click('[data-today-keep]'); await wait(1800)
+  const kept = { out: await yellow(), rings: (await read()).rings.map((one) => one.key), open: (await read()).open, keys: await electron.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).isFocusable(), at.id) }
+  check('“Keep on screen” brings the yellow note out and folds the strip, which takes no keys', kept.out && !kept.rings.includes('today:today') && kept.open === null && kept.keys === false, JSON.stringify(kept))
+  await notch.click(ringOf(odyssey)); await wait(900)
 
   // 6. Each way it folds, only ever smaller, and never open again by itself.
   await notch.keyboard.press('Escape')

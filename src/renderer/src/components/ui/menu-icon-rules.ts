@@ -521,7 +521,6 @@ const RULES: [RegExp, LucideIcon | typeof CABINET][] = [
   [/^take it down$/i, PinOff],
   [/^all stickies$/i, Layers],
   [/^put stickies back/i, Undo2],
-  [/^keep open$/i, Pin],
   [/card/i, StickyNote],
   [/sticky|desktop|^stick all/i, StickyNote],
   // Pages and places.

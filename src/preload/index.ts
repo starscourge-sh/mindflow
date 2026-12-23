@@ -560,6 +560,8 @@ const api = {
   },
   /** A card's page: what its ring in the notch reads. */
   ringWords: (words: RingWords): void => ipcRenderer.send('notch:words', words),
+  /** Whether this card is on the screen now, not folded into its ring. */
+  cardSeen: (): Promise<boolean> => ipcRenderer.invoke('sticky:seen'),
   /** A ring pressed, by its card's key, at this point; null folds the goal open in the notch. */
   notchPress: (key: string | null, x = 0, y = 0): void => ipcRenderer.send('notch:press', key, x, y),
   /** A ring right-clicked: its card's own menu, at this point. */

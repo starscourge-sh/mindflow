@@ -338,6 +338,14 @@ export const bookStamp = (): number => writes() - unread
 // Hidden windows are told once, when they show, rather than reloading every
 // list on every autosave while nobody sees them.
 const untold = new WeakMap<BrowserWindow, Change[] | null>()
+/**
+ * Hidden, and told at once all the same: a card folded into its ring at the screen's edge, for the ring reads what its
+ * page says (index.ts `peeking`). Told only once shown, a ring kept the count its card was folded with: a task ticked
+ * anywhere, and Today's ring still said six (23 Dec).
+ */
+let ringUp: (win: BrowserWindow) => boolean = () => false
+export const tellFolded = (folded: (win: BrowserWindow) => boolean): void => void (ringUp = folded)
+const hears = (win: BrowserWindow): boolean => win.isVisible() || ringUp(win)
 
 /**
  * Tell every window the list changed, so whichever is showing it reloads.
@@ -399,7 +407,7 @@ export const changed = (what?: Change): void => {
   } else listed = null
   const tells = toldAs(what)
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isVisible()) {
+    if (hears(win)) {
       win.webContents.send('captures:changed', tells)
       continue
     }
@@ -414,7 +422,7 @@ export const changed = (what?: Change): void => {
       }
       // 'show' is not always told on macOS (a window shown without taking
       // the focus never hears it), so it is looked for as well.
-      const look = setInterval(() => (win.isDestroyed() ? clearInterval(look) : win.isVisible() && tell()), 300)
+      const look = setInterval(() => (win.isDestroyed() ? clearInterval(look) : hears(win) && tell()), 300)
       win.once('show', tell)
     }
     untold.set(win, was === null || !tells ? null : [...(was ?? []), ...tells].slice(-50))
