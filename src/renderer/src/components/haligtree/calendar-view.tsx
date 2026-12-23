@@ -163,7 +163,7 @@ const spotAt = (x: number, y: number): Spot | null => {
  * its days or by its middle to move it (`span`; `grab`, the day it was taken on; `to`, the day under the pointer).
  */
 type Carry =
-  | { kind: 'move'; task: Task; grab: number; length: number; x: number; y: number; to: Spot | null }
+  | { kind: 'move'; task: Task; grab: number; length: number; to: Spot | null }
   | { kind: 'resize'; task: Task; day: string; start: number; length: number }
   | { kind: 'new'; day: string; from: number; to: number }
   | { kind: 'days'; from: string; to: string }
@@ -711,14 +711,22 @@ export function CalendarView({ focus, onOpen }: { focus?: string; onOpen?: (type
       if (day !== now.to && day) dayTicks(day)
       return day === now.to ? now : { ...now, to: day }
     }
-    if (now.kind === 'move') return { ...now, x, y, to: spot && spot.minute !== null ? { ...spot, minute: snap(spot.minute - now.grab) } : spot }
+    // The same carry given back while it is over the same quarter hour: the Calendar is drawn again only as that changes.
+    // Every move of the pointer made a new one, and drew the whole month or week again for each (the owner, 23 Dec:
+    // “hunt down all other areas of the app that stutter”). The card in the hand follows the pointer by itself (CardAt).
+    if (now.kind === 'move') {
+      const to = spot && spot.minute !== null ? { ...spot, minute: snap(spot.minute - now.grab) } : spot
+      return to?.day === now.to?.day && to?.minute === now.to?.minute ? now : { ...now, to }
+    }
     if (now.kind === 'resize') {
       const col = document.querySelector<HTMLElement>(`[data-cal-col="${now.day}"]`)
       const end = col ? snap(((y - col.getBoundingClientRect().top) / HOUR) * 60) : now.start + now.length
-      return { ...now, length: Math.max(SNAP, end - now.start) }
+      const length = Math.max(SNAP, end - now.start)
+      return length === now.length ? now : { ...now, length }
     }
     const col = document.querySelector<HTMLElement>(`[data-cal-col="${now.day}"]`)
-    return { ...now, to: col ? snap(((y - col.getBoundingClientRect().top) / HOUR) * 60) : now.to }
+    const to = col ? snap(((y - col.getBoundingClientRect().top) / HOUR) * 60) : now.to
+    return to === now.to ? now : { ...now, to }
   }
   const land = (now: Carry): void => {
     if (now.kind === 'move') {
@@ -1959,7 +1967,7 @@ function Block({ task, day, at, length, lane, lifted, did, carry, start, onPick,
         onPointerDown={(event) => {
           const box = event.currentTarget.getBoundingClientRect()
           const grab = ((event.clientY - box.top) / HOUR) * 60
-          start(event, (x, y) => ({ kind: 'move', task, grab, length, x, y, to: null }))
+          start(event, () => ({ kind: 'move', task, grab, length, to: null }))
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') (event.preventDefault(), onPick(task.id, event.currentTarget))
@@ -2009,7 +2017,7 @@ function Untimed({ task, due, kids, carry, start, onPick, taskNow, landed }: { t
     <RowMenu items={() => taskMenu(task, { open: () => onPick(task.id), now: taskNow })}>
       <Tip label={`${due ? 'Due: ' : ''}${name}`}>
       <button type="button" data-cal-untimed={task.id} data-landed={(!due && landed?.id === task.id && landed.due === task.dueAt) || undefined} data-cal-due={due || undefined}
-        onPointerDown={due ? undefined : (event) => start(event, (x, y) => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, x, y, to: null }))}
+        onPointerDown={due ? undefined : (event) => start(event, () => ({ kind: 'move', task, grab: 0, length: task.estimate ?? USUAL, to: null }))}
         // A click or ↵ opens it; ⇧- or ⌘-click only picks it (the page's own press, above).
         onClick={(event) => clickOpens(event) && onPick(task.id, event.currentTarget)}
         onDoubleClick={(event) => event.stopPropagation()}
