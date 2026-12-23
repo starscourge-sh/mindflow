@@ -133,7 +133,7 @@ export const readAgain = <T>(read: Promise<T>, then: (found: T | null) => void):
 
 /**
  * The notices' clock (ui.tsx) waits while a note is opened again from the book, so the notice of what changed it
- * (and its Undo) is still there once it is drawn; the next editor made (haligtree-editor.tsx `onCreate`) lets it go on.
+ * (and its Undo) is still there once it is drawn; the next editor on the page (haligtree-editor.tsx `tell`) lets it go on.
  */
 const drawing = (on: boolean): boolean => window.dispatchEvent(new CustomEvent('haligtree:note-drawing', { detail: on }))
 
