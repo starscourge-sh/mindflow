@@ -456,6 +456,27 @@ try {
   const sixPm = mum?.dueAt && new Date(mum.dueAt)
   check('an empty place of the three takes a task written in it: "call Mum 11:59pm", ↵, and it is the third of the three, today at 11:59pm', slotAt === 2 && mumBand && !!sixPm && sixPm.getHours() === 23 && sixPm.toDateString() === new Date().toDateString(), JSON.stringify({ title: mum?.title, due: mum?.dueAt, slotAt, mumBand }))
 
+  // Come back to Today from another page: the three's paper stands behind every one of their rows from the first frame
+  // that shows them, never growing after rows that already stand below it.
+  await s.go('home'); await h.waitForTimeout(600)
+  await h.evaluate(() => {
+    const seen = (window.__threePaper = { frames: 0, bare: [] })
+    const start = performance.now()
+    const look = () => {
+      const three = JSON.parse(Object.entries(localStorage).filter(([key]) => key.startsWith('three:')).sort().at(-1)?.[1] ?? '[]')
+      const rows = [...document.querySelectorAll('[data-pane] [data-task-row]')].filter((row) => (three.includes(row.dataset.id) || three.includes(row.dataset.subtaskOf)) && row.getBoundingClientRect().height)
+      const bands = [...document.querySelectorAll('[data-three-band]')].map((one) => one.getBoundingClientRect())
+      if (rows.length) seen.frames++
+      const out = rows.filter((row) => { const r = row.getBoundingClientRect(); return !bands.some((b) => r.top >= b.top - 1.5 && r.bottom <= b.bottom + 1.5) })
+      if (out.length) seen.bare.push(`${Math.round(performance.now() - start)} ms: ${out.length} of ${rows.length}`)
+      if (performance.now() - start < 2500) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await s.go('alltasks'); await h.waitForTimeout(2600)
+  const paper = await h.evaluate(() => window.__threePaper)
+  check('opening Today, the three\'s paper stands behind all their rows in every frame', paper.frames > 20 && paper.bare.length === 0, JSON.stringify({ frames: paper.frames, bare: paper.bare.slice(0, 6), many: paper.bare.length }))
+
   // A power user renames a subtask by double-clicking its name: the words picked, typed over, ↵ keeps them.
   await h.locator(`[data-task-row][data-id="${second}"] [data-title]`).first().dblclick(); await h.waitForTimeout(300)
   const field = h.locator(`[data-task-rename="${second}"]`)

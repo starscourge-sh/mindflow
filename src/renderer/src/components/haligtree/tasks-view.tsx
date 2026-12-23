@@ -4518,7 +4518,8 @@ function ThreeSlot({ n, choices, onPick, onWrite, ghost }: { n: number; choices:
  */
 function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
   type Piece = { top: number; height: number; left: number; width: number }
-  const [at, setAt] = useState<Piece[]>([])
+  // `of`: which three, and which of their rows were on the page as it was measured.
+  const [{ at, glide }, setAt] = useState<{ at: Piece[]; of: string; drawn: string; glide: boolean }>({ at: [], of: '', drawn: '', glide: false })
   // Following rows that fold in place, frame by frame: no glide of its own then.
   const [moving, setMoving] = useState(false)
   // The list it lies in is its own parent: the list's ref is set only once its rows are drawn.
@@ -4562,7 +4563,11 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
         const left = Math.min(...run.map((r) => r.left)) - box.left - GAP_X
         return { top, height: run.at(-1)!.bottom - box.top + GAP_Y - top, left, width: Math.max(...run.map((r) => r.right)) - box.left + GAP_X - left }
       })
-      setAt((now) => (now.length === next.length && now.every((one, n) => (Object.keys(one) as (keyof Piece)[]).every((key) => Math.abs(one[key] - next[n][key]) < 0.5)) ? now : next))
+      // The same three with more of their rows drawn (the page opening, or scrolled): the paper is there with them. It
+      // glides only when a row moves; growing after rows that already stood below it, it came in half as long as they
+      // were (24 Dec, seen on a sheet).
+      const drawn = rows.map((row) => row.dataset.id).join(' ')
+      setAt((now) => (now.at.length === next.length && now.at.every((one, n) => (Object.keys(one) as (keyof Piece)[]).every((key) => Math.abs(one[key] - next[n][key]) < 0.5)) ? now : { at: next, of: ids, drawn, glide: now.of !== ids || now.drawn === drawn }))
     }
     read()
     // The rows come in after the list (it draws only what is in view), and grow and shrink: read again on each.
@@ -4595,7 +4600,7 @@ function ThreeBand({ three }: { three: string[] }): React.JSX.Element {
   return (
     <>
       <div ref={own} hidden />
-      {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className={`pointer-events-none absolute -z-10 rounded-lg ${moving ? '' : 'transition-[top,height] duration-200'} motion-reduce:transition-none`} style={{ ...one, transitionTimingFunction: EASING }} />)}
+      {at.map((one, n) => <div key={n} data-three-band="" aria-hidden className={`pointer-events-none absolute -z-10 rounded-lg ${moving || !glide ? '' : 'transition-[top,height] duration-200'} motion-reduce:transition-none`} style={{ ...one, transitionTimingFunction: EASING }} />)}
     </>
   )
 }
