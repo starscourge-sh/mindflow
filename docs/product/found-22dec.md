@@ -419,5 +419,7 @@ Every problem found while working through the queue, why, and where it stands. N
 | 506 | Dictation, transcription and Quick Look helpers could no longer be built | They were aimed at macOS 11 and 12, which today's Apple tools no longer link; the app itself needs 13 | Fixed on `helpers-23dec`: aimed at 13 and up |
 | 507 | A source by “Simone de Beauvoir” was cited as Beauvoir, and the digest's disc called Leonardo da Vinci “Vinci” | The surname was taken to be the last word | Fixed on `helpers-23dec`: the small words a surname begins with go with it. Step in `test/cite-style.test.ts`, red before |
 | 508 | A note just filed showed its old folder again for a tenth of a second on its own page | The first page to read again let the move go for every page showing it | Fixed on `helpers-23dec`: each page keeps the move until its own answer has it (`lib/landing.ts`). Step in `test/landing.test.ts` |
+| 509 | A goal that is over, or past its day, said of its squares “the hollow ones still to come” with none left | The line was the same for every goal | Fixed on `helpers-23dec`. Step in `desk-pills` |
+| 510 | Settings › Writing › “Word meanings”: the picture over “Only for Term” wore a chip saying “Word” | The kind was renamed, the picture was not | Fixed on `helpers-23dec`: “Term” |
 
 The second hunt (22 Dec, 21:00 to 21:30) looked for the usual kinds by a list. What else it found is being fixed on branches of its own, for the update after this one; each gets a row here as it is done. What it did not look at is at the end of `hardcoded-audit.md`.

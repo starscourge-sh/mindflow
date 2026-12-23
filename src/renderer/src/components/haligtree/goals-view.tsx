@@ -1758,8 +1758,8 @@ function RoadCard({ item, from, target, today: now, picked, onPick, steps = [] }
           {iced && <span data-road-pill className="rounded-sm px-1.5 py-px text-meta" style={{ color: ICE, background: `color-mix(in oklab, ${ICE} 14%, transparent)` }}>Frozen {dayMonth(`${today}T12:00`)}</span>}
         </span>
       </div>
-      {/* How to read it, in one line: what a square is, and which are still to come. */}
-      <p data-road-rule className="mt-1.5 text-meta text-(--mf-muted-strong)">Each square is a {each}, the hollow ones still to come</p>
+      {/* How to read it, in one line: what a square is, and which are still to come, while any are. */}
+      <p data-road-rule className="mt-1.5 text-meta text-(--mf-muted-strong)">Each square is a {each}{left > 0 && !item.closedAt && ', the hollow ones still to come'}</p>
       <div className="mt-3">
         {width > 0 && (
           <RoadHeat road={road} today={today} days={days} ink={iced ? ICE : lit} rings={roadRings(road, marks, nowInk)} names={names} room={width - 26}

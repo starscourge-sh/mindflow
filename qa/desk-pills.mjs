@@ -99,6 +99,9 @@ try {
   // Its road then says how it stood, in words that go together (it read “1 day past left when it ended”).
   const stood = await h.locator('[data-goal-left]:visible').first().evaluate((one) => `${one.textContent} ${one.nextElementSibling.textContent}`)
   check('an ended goal says how late it ended', stood === '1 day past the day when it ended', stood)
+  // Nothing is still to come on a road that is over (23 Dec frames: “the hollow ones still to come” over a road with none).
+  const rule = await h.locator('[data-road-rule]:visible').first().textContent()
+  check('…and promises no days still to come', rule === 'Each square is a day', rule)
   const ringOf = (id) => `[data-notch-ring="goal:${id}"]`
   // What the notch draws now: its shape (from the glass it asks for), its rings, the name out, the card open.
   const read = () => notch.evaluate(() => {
