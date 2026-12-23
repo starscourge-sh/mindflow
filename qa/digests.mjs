@@ -653,6 +653,17 @@ const objectPages = async (kind, said) => {
   // brings out its own print, lit and the only one lit.
   if (['goals', 'moods', 'about'].includes(kind) && await h.locator('[data-wrap-room] [data-tall-pile] [data-tall-print]').count()) {
     const pile = h.locator('[data-wrap-room] [data-tall-print]')
+    // The clip holds the top print by its picture: it lay on the first words of the painting's credit ("[The Ri]ver of Light").
+    const clipped = await h.evaluate(() => {
+      const wire = document.querySelector('[data-wrap-room] [data-tall-clip] path')?.getBoundingClientRect()
+      const foot = [...document.querySelectorAll('[data-wrap-room] [data-tall-print]')][0]?.querySelector('.truncate')
+      if (!wire || !foot?.textContent) return null
+      const range = document.createRange()
+      range.selectNodeContents(foot)
+      const words = range.getBoundingClientRect()
+      return { over: Math.round(wire.bottom - words.top), beside: wire.right <= words.left }
+    })
+    check(`${said}: the paperclip lies on the top print's picture, never on the words under it`, !clipped || clipped.beside || clipped.over <= 0, JSON.stringify(clipped))
     const line = h.locator('[data-wrap-room] .dp-line').first()
     let lit = null
     if (await line.count()) {
