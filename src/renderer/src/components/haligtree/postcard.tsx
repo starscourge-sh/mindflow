@@ -3,6 +3,7 @@ import { animate, useMotionValue, useMotionValueEvent, type MotionValue } from '
 
 import { useSurface } from '@/lib/use-alive'
 import { small as smallCopy } from '@/lib/small-picture'
+import { readyWords, stillWords } from '@/lib/still-words'
 import { dayjs } from '../../../../main/dates'
 import { Postmark } from './memory-postcard'
 import { FIBRE, IssueStamp, STAIN, TOOTH, TYPED, type Issue } from './digest-prints'
@@ -49,8 +50,13 @@ export function PostcardFace({ day, lands, issue, children }: { day: string; /**
   const c = CARD[dark ? 'dark' : 'light']
   const small: CSSProperties = { fontFamily: TYPED, fontSize: 'max(0.74em, var(--wp-floor, 0px))', color: c.ink }
   const rule = `color-mix(in srgb, ${c.ink} 42%, transparent)`
+  const card = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const soon = requestIdleCallback(() => readyWords(card.current!))
+    return () => cancelIdleCallback(soon)
+  }, [day, lands, issue.from, dark]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div data-postcard-face className="absolute inset-0 overflow-hidden" style={{ background: dark ? '#5b5040' : '#f6ecd2', color: c.ink, fontFamily: TYPED, ...CUT }}>
+    <div ref={card} data-postcard-face className="absolute inset-0 overflow-hidden" style={{ background: dark ? '#5b5040' : '#f6ecd2', color: c.ink, fontFamily: TYPED, ...CUT }}>
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: TOOTH, backgroundSize: '160px', opacity: 0.3 }} />
       {/* The printed side: aged to buff inside a clean margin, foxed and fibrous, darker toward its foot. */}
       <div aria-hidden className="pointer-events-none absolute overflow-hidden" style={{ inset: '1.35em', background: dark ? '#3a3228' : '#e2d9c6' }}>
@@ -121,8 +127,8 @@ const LIGHT = [-0.42, -0.62, 0.66] as const
 function Sheet({ clock, pose, face, back, em }: { clock: MotionValue<number>; pose: (v: number) => Pose; face: ReactNode; back: ReactNode; em: number }): React.JSX.Element {
   const body = useRef<HTMLDivElement>(null)
   const pieces = useRef<(HTMLDivElement | null)[]>([])
-  const shade = useRef<SVGPathElement>(null)
-  const ground = useRef<SVGSVGElement>(null)
+  const ground = useRef<HTMLCanvasElement>(null)
+  const across = Math.ceil(W * em * 1.8)
   const latest = useRef(pose)
   latest.current = pose
   const draw = (v: number): void => {
@@ -132,7 +138,7 @@ function Sheet({ clock, pose, face, back, em }: { clock: MotionValue<number>; po
     const turn = (from: number, to: number): number => seg(p.fold, from, to)
     const whole = new DOMMatrix().translateSelf(p.x, p.y, 0).scaleSelf(p.size).rotateAxisAngleSelf(0, 0, 1, p.yaw).rotateAxisAngleSelf(0, 1, 0, p.pitch).rotateAxisAngleSelf(1, 0, 0, p.roll).translateSelf((-W / 2) * em, (-H / 2) * em, 0)
     body.current!.style.transform = whole.toString()
-    const cast: string[] = []
+    const cast = new Path2D()
     for (const [i, one] of PIECES.entries()) {
       const late = one.s > 0 ? 0 : 0.05
       const [corner, edge, shut, wing] = [180 * turn(0.03 + late, 0.21 + late), 180 * turn(0.28 + late, 0.46 + late), 85 * turn(0.53, 0.73), 78 * turn(0.74, 0.96)]
@@ -163,25 +169,35 @@ function Sheet({ clock, pose, face, back, em }: { clock: MotionValue<number>; po
         return [q.x + high * 0.34, q.y + high * 0.6]
       })
       const area = at.reduce((sum, [x, y], n) => { const [x2, y2] = at[(n + 1) % at.length]; return sum + x * y2 - x2 * y }, 0)
-      cast.push(`M${(area < 0 ? at.reverse() : at).map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`)
+      ;(area < 0 ? at.reverse() : at).forEach(([x, y], n) => (n ? cast.lineTo(x, y) : cast.moveTo(x, y)))
+      cast.closePath()
     }
-    shade.current!.setAttribute('d', cast.join(''))
+    // Painted on a sheet of its own that goes along under the plane: as an outline in the page it had the whole page laid out again at every frame.
+    const pen = ground.current!.getContext('2d')!
+    const [left, top] = [p.x + p.high * 0.34 - across / 2, p.y + p.high * 0.6 - across / 2]
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+    pen.clearRect(0, 0, across, across)
+    pen.translate(-left, -top)
+    pen.fillStyle = 'rgb(28 16 6)'
+    pen.fill(cast)
+    ground.current!.style.transform = `translate(${left}px, ${top}px)`
     ground.current!.style.filter = `blur(${(em * 0.14 + p.high * 0.085).toFixed(2)}px)`
     ground.current!.style.opacity = (p.ink * (0.42 / (1 + p.high / (em * 5)))).toFixed(3)
     body.current!.style.opacity = String(p.ink)
   }
+  useLayoutEffect(() => stillWords(body.current!), [])
   useLayoutEffect(() => draw(clock.get()))
   useMotionValueEvent(clock, 'change', draw)
   return (
     <div aria-hidden className="pointer-events-none absolute" style={{ left: 0, top: 0, width: 0, height: 0, perspective: `${em * 95}px` }}>
-      <svg ref={ground} width="1" height="1" className="absolute top-0 left-0 overflow-visible"><path ref={shade} fill="rgb(28 16 6)" /></svg>
+      <canvas ref={ground} width={across} height={across} className="absolute top-0 left-0 max-w-none" style={{ width: across, height: across, willChange: 'transform, filter, opacity' }} />
       <div ref={body} data-paper-plane className="absolute top-0 left-0" style={{ width: `${W * em}px`, height: `${H * em}px`, fontSize: em, transformStyle: 'preserve-3d', transformOrigin: '0 0', willChange: 'transform' }}>
         {PIECES.map((one, i) => (
-          <div key={i} ref={(node) => void (pieces.current[i] = node)} className="absolute inset-0" style={{ transformOrigin: '0 0', clipPath: `polygon(${one.shape.map(([x, y]) => `${((x / W) * 100).toFixed(3)}% ${((y / H) * 100).toFixed(3)}%`).join(', ')})` }}>
+          <div key={i} ref={(node) => void (pieces.current[i] = node)} className="absolute inset-0" style={{ transformOrigin: '0 0', willChange: 'transform', clipPath: `polygon(${one.shape.map(([x, y]) => `${((x / W) * 100).toFixed(3)}% ${((y / H) * 100).toFixed(3)}%`).join(', ')})` }}>
             <div className="absolute inset-0">{face}</div>
             <div className="absolute inset-0" style={{ transform: 'scaleY(-1)' }}>{back}</div>
-            <div className="absolute inset-0 opacity-0" style={{ background: 'rgb(34 19 8)', ...CUT }} />
-            <div className="absolute inset-0 opacity-0" style={{ background: 'rgb(255 248 232)', ...CUT }} />
+            <div className="absolute inset-0 opacity-0" style={{ background: 'rgb(34 19 8)', willChange: 'opacity', ...CUT }} />
+            <div className="absolute inset-0 opacity-0" style={{ background: 'rgb(255 248 232)', willChange: 'opacity', ...CUT }} />
           </div>
         ))}
       </div>

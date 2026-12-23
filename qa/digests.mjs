@@ -1187,6 +1187,8 @@ try {
       const field = h.locator('[data-letter-field]')
       const writing = (await field.count()) === 1
       // Where the plane was last seen in the air, from the day's point: it goes into the pin, so its last place is at it.
+      // And how many of its drawn words were still words: laid out again on every frame it turned, they made it stutter.
+      let drawnWords = null
       const flight = async () => {
         let last = null
         for (let i = 0; i < 120 && !(await h.locator('[data-wrap-letter-pin]').count() && !(await h.locator('[data-plane-run]').count())); i++) {
@@ -1197,6 +1199,7 @@ try {
             return f.width > 0 ? Math.round(Math.hypot((f.left + f.right) / 2 - m.left, (f.top + f.bottom) / 2 - m.top)) : null
           })
           if (seen !== null) last = seen
+          drawnWords ??= await h.evaluate(() => { const plane = document.querySelector('[data-plane-run]'); return plane && { pictures: plane.querySelectorAll('svg image').length, words: [...plane.querySelectorAll('svg text')].filter((one) => getComputedStyle(one).display !== 'none').length } })
           await wait(100)
         }
         await wait(900)
@@ -1248,6 +1251,7 @@ try {
       const words = await h.evaluate(() => { const line = document.querySelector('[data-wrap-letter-line]').getBoundingClientRect().top; return [...document.querySelector('[data-wrap-letter-line]').parentElement.querySelectorAll('p')].map((one) => ({ said: one.textContent, under: Math.round(one.getBoundingClientRect().top - line) })) })
       check(`${said}: “Today” and the day it lands stand under the line of days, level with each other`, words.length === 2 && words[0].said === 'Today' && words.every((one) => one.under >= 2) && Math.abs(words[0].under - words[1].under) <= 1, JSON.stringify(words))
       check(`${said}: the pin is a real map pin's size, its head as large as the words beside it`, !!one.head && one.head >= 1.2 * one.em, JSON.stringify(one))
+      if (writing) check(`${said}: the plane's drawn words are pictures while it flies, so nothing is laid out again under it`, !!drawnWords && drawnWords.pictures > 0 && drawnWords.words === 0, JSON.stringify(drawnWords))
       // Someone writes a second: “Write another” leaves the first one's pin in, and the second gets its own beside it
       // (the owner, 18 Dec: "dont like the fact that pin disppaers when i choose 'write another'").
       if (writing) {
